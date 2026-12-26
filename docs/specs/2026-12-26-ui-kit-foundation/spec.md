@@ -5,11 +5,11 @@ status: approved
 size: standard
 created: 2026-12-26
 approved: "2026-12-26 by alfin-efendy"
-approved_digest: "sha256:2f539d8ec492c562747fcf6653109c2f46fbf5252b3e2dc36e3228f5f2099c97"
+approved_digest: "sha256:e2e639b9e79b9c0b7aeb298e224d3f32ea33bd347409e8c5a55e2d0d3cd8663f"
 language: id
 published: []
-tickets: ""
-tracker: ""
+tickets: docs/specs/2026-12-26-ui-kit-foundation/tickets/
+tracker: local
 tracker_epic: ""
 ---
 
@@ -66,13 +66,13 @@ Anti-goals, even if someone asks for them later:
 
 ### Repository and packages
 
-- **R1** The repository has the layout shown under "Modules and interfaces". On every platform the code has three layers: values, behaviour, components. Imports point only from a later layer to an earlier one, and a check fails when one does not.
+- **R1** The repository has the layout shown under "Modules and interfaces". On every platform the code has three layers: values, behaviour, components. Imports point only from a later layer to an earlier one, and a check fails when one does not. A component may use other components, but never in a circle.
 - **R2** Everything that reaches a user of the kit is written in this repository, except the dependencies listed under Constraints. Code or values adapted from another project carry its notice in `THIRD_PARTY_NOTICES.md`.
 - **R3** Every script and every check runs with Bun as the only JavaScript runtime.
-  - Given a machine without Node on its PATH, when `bun install` and `bun run check` run, then both finish without an error.
+  - Given a machine that has Flutter, Rust and the browsers of the check, and no Node on its PATH, when `bun install` and `bun run check` run, then both finish without an error.
 - **R4** An application can take each package by path and by git tag. All packages carry the same version number.
 - **R5** Generated files are committed. The check fails when a generated file differs from what the generator writes.
-- **R6** `bun run check` is the one entrance for every check of the repository except iOS: formatting, types, layers, contracts, generated files, vectors, cases, pictures and the coverage of R17. It compares only the pictures of the system it runs on (R28) and says which it left out.
+- **R6** `bun run check` is the one entrance for every check of the repository except iOS: formatting, types, layers, contracts, generated files, vectors, cases, pictures and the coverage of R17. It compares only the pictures of the system it runs on (R28) and says which it left out. When a tool is missing, such as Flutter, the check fails and names it.
 
 ### Tokens and theme
 
@@ -82,28 +82,28 @@ Anti-goals, even if someone asks for them later:
   - the name of a token is not on the word list, is only digits, or is a reserved word in Dart or Rust;
   - a pair of colours listed under Constraints is below its minimum;
   - a contract breaks its schema, or names an unknown token, axis, entry or part;
-  - the name or a value of an option is a reserved word in the language of a platform where the option exists;
-  - in a contract, a text stands below 4.5:1 on the part that its `on` names, or a filled part has neither a fill nor a line that reaches 3:1 there.
-- **R9** An application sets three things while it runs, and every component shows the change at once:
+  - the name of an option or of a part, or a value of an option, is a reserved word in the language of a platform where it exists;
+  - in a contract, a text stands below 4.5:1 on the part that its `on` names, or a part with an `on` that carries no text has neither a fill nor a line that reaches 3:1 there.
+- **R9** An application sets three things while it runs, and every component shows the change at once, without fading from the old colours to the new:
   - `mode`: `system`, `light` or `dark`;
   - `primary`: one colour, or a pair for light and dark;
   - `motion`: `system` or `reduced`.
 - **R10** The family of a colour is calculated by the rule in [accent-rule.md](contracts/accent-rule.md), with the same results in the generator, Svelte, Dart and Rust.
   - Given `primary` set to `#0285f7`, then a primary button is filled with exactly `#0285f7` and its text is black.
 - **R11** On the web, the first paint already has the right theme. With `mode` set to `system` this needs no JavaScript.
-- **R12** Text follows the size that the user has set: through `rem` on the web, the system's text scale in Flutter and the zoom factor in egui. Controls grow with it, and nothing is cut off at 200%.
+- **R12** Text follows the size that the user has set: through `rem` on the web, the system's text scale in Flutter and the zoom factor in egui. Controls grow with it, and nothing is cut off at 200%. The one-line texts named in section 1 of [components.md](contracts/components.md) are the exception: they end with an ellipsis when the room is too small.
 
 ### Motion
 
 - **R13** Springs are stored as stiffness, damping coefficient and mass, and computed exactly, not step by step. Positions in [springs.json](contracts/vectors/springs.json) and [curves.json](contracts/vectors/curves.json) are met on every platform within the tolerance given there.
 - **R14** Reduced motion follows one rule: whatever changes position, size or scale jumps to its end; opacity and colour keep their motion.
-- **R15** When nothing moves, nothing is drawn again. Given any gallery page at rest, then egui asks for no further frame, Flutter schedules none, and the web page runs no animation and no timer.
+- **R15** When nothing moves, nothing is drawn again. Given any gallery page at rest, then egui asks for no further frame, Flutter schedules none, and the web page runs no animation and no timer. Examples that move for ever, such as a Spinner, are marked as such and left out.
 
 ### Components
 
 - **R16** Every component has one contract in `design/components/`, valid against [component.schema.json](contracts/component.schema.json). The generator makes the option types and the look values of each platform from it.
   - Given an option that is in the contract and missing in the code of one platform, then that platform does not compile.
-- **R17** A check fails when a component misses its code, a passing case, a gallery page or a documentation page on a platform that its contract names. A platform that is left out needs a reason in the contract.
+- **R17** A check fails when a component misses its code, a passing case, a gallery page or a documentation page on a platform that its contract names. A platform that is left out needs a reason in the contract. Until a platform is built, the reason is "Not built yet.", and none of these is left at the end of a wave.
 - **R18** The 26 components of wave 1 behave and look as [components.md](contracts/components.md), [button.json](contracts/components/button.json) and [switch.json](contracts/components/switch.json) say.
   - They are Button, Badge, Label, Field, Input, Input Group, Textarea, Checkbox, Radio Group, Switch, Toggle, Toggle Group, Select, Combobox, Dialog, Alert Dialog, Dropdown Menu, Popover, Tooltip, Toast, Card, Item, Separator, Tabs, Spinner, Typography.
 - **R19** Components, options, parts, variants and sizes have the same names on all platforms, in each language's own form. Dart classes start with `Pm`, CSS variables with `--pm-`.
@@ -115,10 +115,10 @@ Anti-goals, even if someone asks for them later:
 ### Documentation, gallery and proof
 
 - **R24** One documentation page per component, in Markdown, is generated from its contract and its gallery examples. All pages have the same order: use and alternatives, an example in three languages, parts, options, states and keys, motion, differences between platforms, wording. The pages are part of the packages.
-- **R25** Each platform has a gallery with the same pages and the same examples, and with switches for mode, accent and reduced motion.
-- **R26** `bun run compare` writes one HTML page that shows each gallery example of all three platforms side by side, in light and dark.
+- **R25** Each platform has a gallery with the same pages and the same examples, taken from `design/gallery/`, and with switches for mode, accent and reduced motion.
+- **R26** `bun run compare` writes one HTML page that shows each gallery example of all three platforms side by side, in light and dark. It makes these pictures itself on the machine it runs on, and accepts none of them.
 - **R27** The sample settings screen exists on all three platforms with the content and behaviour of S1 to S5. It is made of the kit's components. The colour circles in S1 are the only thing it draws itself.
-- **R28** Pictures of every gallery page, in light and dark, are compared with the last accepted ones, each platform only with itself. Those of the web and Flutter are made and compared on Linux, those of egui on Windows.
+- **R28** Pictures of every gallery page, in light and dark, are compared with the last accepted ones, each platform only with itself. Those of the web and Flutter are made and compared on Linux, those of egui on Windows. One picture shows one example. Panels have examples that start open, and an example that moves for ever is pictured at its start.
 
 ## Current state
 
@@ -143,7 +143,7 @@ Versions and dependencies:
 
 | Package | Pulls into an application | Needs |
 |---|---|---|
-| `@pickman/svelte` | nothing; `svelte` is a peer dependency, from the oldest version that is really tested, at least 5.29 | browsers from January 2026, when anchor positioning works in all engines; a fallback for `closedby` |
+| `@pickman/svelte` | nothing; `svelte` is a peer dependency, from 5.46.4, the oldest version that is really tested | browsers from January 2026, when anchor positioning works in all engines; a fallback for `closedby` |
 | `pickman` (Dart) | only the Flutter SDK | Flutter 3.50 or newer; no import of `material` or `cupertino` |
 | `pickman-tokens` | nothing | Rust 1.95 |
 | `pickman-behavior` | `pickman-tokens` | Rust 1.95 |
@@ -152,16 +152,18 @@ Versions and dependencies:
 Other fixed points:
 
 - Bun 1.5.0 or newer runs all JavaScript and TypeScript. Build and test tools may be npm packages, because they do not reach the kit's users. A version younger than two days is not installed (`minimumReleaseAge`).
+- The exact versions of Bun, Flutter, Rust, Playwright and its browsers that the checks use are written down once, for the user's machine and for GitHub. Svelte is tested with the oldest and the newest version that the package allows.
 - The generator and the checker use no npm packages.
 - Rust: edition 2024, `unsafe_code` forbidden, `unwrap` and `expect` denied outside tests, no crate features, egui from crates.io. Unit tests stand beside the code, and each crate has one integration binary, `tests/it/main.rs`.
 - Colours are sRGB with 8 bits per channel.
 - WCAG 2.2 level AA: text 4.5:1, controls and their state 3:1, press areas at least 24 by 24. The outline of text fields, Textarea and Select is a chosen exception (D16). What is disabled is exempt.
 - Text and names in the repository are in English. Prose is in British English, names in code in American English.
 - Text files have LF line ends, set by `.gitattributes`. The check for generated files compares bytes.
-- The repository is private, and nothing is published to a registry in phase one.
+- The repository is private, and nothing is published to a registry in phase one. The packages are marked "All rights reserved", and publishing them is switched off.
 - Building for Android on the user's machine needs the Android command-line tools and accepted licences. He installs them himself.
-- iOS cannot be built on the user's Windows machine. It is tested on GitHub's macOS runners. The free allowance of $12 a month covers about 193 macOS minutes.
-- Fonts: Inter and JetBrains Mono, both under the SIL Open Font License, with their licence files. They are cut to Latin, Latin Extended, Greek and Cyrillic, and an application can replace them.
+- iOS cannot be built on the user's Windows machine. It is tested on GitHub's macOS runners. The free allowance of $12 a month covers about 193 macOS minutes, and it pays for the Linux and Windows runs too. No paid minutes are used.
+- The pictures of the web and Flutter are made on the user's machine, in its Linux distribution `my-ubuntu` (WSL). He allowed installing Bun, Flutter and Playwright's browsers there, and Playwright's Firefox and WebKit on Windows.
+- Fonts: Inter and JetBrains Mono, both under the SIL Open Font License, with their licence files. They are cut to Latin, Latin Extended, Greek and Cyrillic, with general punctuation and currency signs, and keep their figures of equal width. An application can replace them.
 
 The pairs of colours that the generator measures, in light and in dark (R8). Today's values pass all of them:
 
@@ -203,6 +205,8 @@ The design system file is [DESIGN.md](contracts/DESIGN.md), approved together wi
 
 On the panels the user said "terpisah": they open apart from their trigger, and the trigger never turns into the panel. On the three smaller choices he said "1a 2a 3a": a dark scrim of 40%, the hairline around text fields, and text of 14 on phones.
 
+Where this file and [components.md](contracts/components.md) differ, that one wins for what happens inside a component, and this one for the screens, the tools and everything else.
+
 Where a picture and a contract file differ, the contract file wins. Known differences:
 
 - The pictures show exits of 150 and 180 ms; the tokens allow 160.
@@ -215,7 +219,8 @@ Not drawn. The text is enough to build these, and the user judges them on the bu
 
 - panels in dark;
 - in S1 the states Too long, Wrong colour and Deleted, in S2 No match, in S4 Edit, Empty and Twice;
-- an open Combobox, Tabs in `line`, a mixed Checkbox, a submenu, and a Toast with a description.
+- an open Combobox, Tabs in `line`, a mixed Checkbox, a submenu, a Toast with a description, and Toasts behind each other;
+- the line around the colour circles, and the icons `search`, `eyeOff`, `info`, `warning`, `error` and `plus`.
 
 The sample settings screen is made for the gallery. Its data is invented and lives in memory: a restart brings back what the pictures show. Everything it holds acts at once, without a "Save" button.
 
@@ -236,26 +241,28 @@ Components: Typography, Tabs, Card, Field, Input, Textarea, Item, Toggle Group, 
 
 - They are six buttons of 24, each with the name of its colour and the state pressed.
 - The chosen one carries the icon `check`, 14, in black or white by the accent rule. Around it stands a `ring` line, 2 wide, with a gap of 2. Its focus line stands another 2 outside of that.
+- Each has a line of 1 in the `outline` that the accent rule gives for its colour. Without it, Amber and Green are too pale in light.
 - On the web and in egui the panel is 264 wide, and the circles are spread evenly over its width. In Flutter it is 320 wide, and the circles stand 24 apart, so that each has a press area of 48.
 
 What the controls do:
 
 - Theme sets `mode`, Reduce motion sets `motion` to `reduced` or back to `system`, and the accent sets `primary`. All three act on the whole gallery.
 - Accent colour: the trigger is an outline Button in `sm` with a circle of 14 in the colour, its name and the icon `chevron`. It is announced as "Accent colour: Black and white", with the name of the chosen colour (`accessibleName`). A circle in the panel sets the colour at once and leaves the panel open. The choices are "Black and white" (the kit's own pair), "Sky" `#0285f7`, "Violet" `#7c4dff`, "Green" `#00be6a`, "Amber" `#f9a300` and "Red" `#ee343b`.
-- "Your own" takes `#` and six hexadecimal digits. A complete value acts at once, and the trigger then shows it as its name.
-- Text size: "Small" is 90%, "Default" 100%, "Large" 115%, "Extra large" 130%. "Follow the system" takes the system's own scale. On the web that is the browser's text size, and "Default" is 16 px to 1 rem. egui cannot read a system text size, so there it equals "Default". The size is not part of the theme: the sample itself sets the root's font size on the web, the text scaler in Flutter and the zoom factor in egui.
+- "Your own" takes `#` and six hexadecimal digits, in capitals or not. A complete value acts at once, and the trigger then shows it as it was typed. An empty field is no error, and a press on a circle empties it.
+- Text size: "Small" is 90%, "Default" 100%, "Large" 115%, "Extra large" 130%. "Follow the system" takes the system's own scale. On the web that is the browser's text size, and "Default" is 16 px to 1 rem. "Default" is chosen when the gallery starts. egui cannot read a system text size, so there it equals "Default". The size is not part of the theme: the sample itself sets the root's font size on the web, the text scaler in Flutter and the zoom factor in egui.
 - "Delete all…" opens S5.
+- Two names are only heard: "Settings" for the list of tabs, and "Accent colour" for the accent panel.
 
 States:
 
 | State | When | What the user sees and can do |
 |---|---|---|
 | Default | the screen opens | the content of the picture |
-| Too long | as soon as the instructions have more than 2,000 characters | the error "Shorten this by 12 characters.", with the real number |
-| Wrong colour | "Your own" loses the focus without a complete value | the error "Enter a colour like #0285f7."; the old accent stays |
+| Too long | as soon as the instructions have more than 2,000 characters | the error "Shorten this by 12 characters.", with the real number, and "1 character" for one. It is announced once, when it appears |
+| Wrong colour | "Your own" loses the focus with something in it that is not a complete value | the error "Enter a colour like #0285f7."; the old accent stays |
 | Deleted | S5 was confirmed | the row says "No sessions on this device.", its button is disabled, and a success toast says "1,284 sessions deleted" |
 
-Widths: from 640 the content is one column of at most 720, centred, with 48 above and below and 32 at the sides, and 24 between the cards. The Select for the text size is 208 wide there. Below 640 and in Flutter the sides are 16, the top 16 below the safe area, the lower edge 32 and the gap between the cards 16. There the tabs and the Theme group take the whole width, and Theme and Text size stand below their texts.
+Widths: from 640 the content is one column of at most 720, centred, with 48 above and below and 32 at the sides, and 24 between the cards. The Select for the text size is 208 wide there. Below 640 and in Flutter the sides are 16, the top 16 below the safe area, the lower edge 32 and the gap between the cards 16. There the tabs and the Theme group take the whole width, and Theme and Text size stand below their texts. The on-screen keyboard counts as the lower edge of the window, and the page brings the field with the focus into view above it. The gallery colours the phone's system bars to match the mode.
 
 Keyboard: Tab goes through the tab list, then the content of the chosen tab. Nothing takes the focus when the screen opens.
 
@@ -301,7 +308,7 @@ What the controls do:
 
 - Provider has "Halden Cloud", "Norrby" and "On this device". A new choice puts the connection into the state Connecting for 1.5 s. Another choice during that time starts the 1.5 s again. Halden Cloud and On this device then connect. Norrby refuses the key.
 - "Show key" shows the whole key, `hk-sample-key-for-the-gallery-7f2c`, and becomes "Hide key" with the icon `eyeOff`.
-- "Replace" puts the connection into Connecting for 1.5 s and then into Connected, for every provider. The description then says "Added just now."
+- "Replace" puts the connection into Connecting for 1.5 s and then into Connected, for every provider. The description then says "Added just now." The key itself stays the same.
 - Model has eight options: "kestrel-3-large-2026-11-preview" (chosen), "kestrel-3-large", "kestrel-3-medium", "kestrel-3-small", "kestrel-2-large", "kestrel-2-small", "merlin-1-code" and "merlin-1-code-mini". They are the same for every provider. After Connecting, Model shows its earlier choice again, also when the key was refused.
 
 States:
@@ -309,9 +316,9 @@ States:
 | State | When | What the user sees and can do |
 |---|---|---|
 | Connected | the screen opens, or a key was accepted | the Badge "Connected" in `success` |
-| Connecting | a provider was chosen, or "Replace" pressed | the Badge "Connecting…" in `secondary` with `loading`; Model is empty, `loading`, with the placeholder "Loading models…"; everything else works |
+| Connecting | a provider was chosen, or "Replace" pressed | the Badge "Connecting…" in `secondary` with `loading`; Model is empty, `loading`, with the placeholder "Loading models…"; the error of a refused key goes, and the earlier description stands until the connection is made; everything else works |
 | Refused | Norrby has answered | the Badge "Not connected" in `destructive`; the key has the error "Norrby refused this key just now. Replace it to go on." |
-| Wrong limit | the limit loses the focus and is not a number of 0 or more with at most two decimals | the error "Enter an amount of 0 or more." |
+| Wrong limit | the limit loses the focus and is not an amount | the error "Enter an amount of 0 or more." |
 | No match | the text typed in Model fits no option | "No results" in the list |
 
 Widths: as S1. Below 640 nothing changes its order.
@@ -334,7 +341,8 @@ Copy:
 Content rules:
 
 - The masked key shows its first three and its last four characters: `hk-•••••••••7f2c`.
-- An amount shows two decimals once the field loses the focus.
+- An amount is one or more digits, and after a point or a comma one or two more. It has no signs for thousands, and spaces around it are dropped. An empty field is not an amount.
+- An amount shows a point and two decimals once the field loses the focus.
 
 Open: none.
 
@@ -351,13 +359,13 @@ Regions, in reading order:
 
 Components: those of S1, and Checkbox, Badge, Dropdown Menu, Tooltip, Toast.
 
-A row of the list is 40 high with 4 between the rows, and its parts stand 12 apart. The menu's trigger is called "Actions for git status", with the command of its row.
+A row of the list is 40 high, and its parts stand 12 apart. Between the rows are 4, and 16 below 640 and in Flutter. The menu and its trigger are called "Actions for git status", with the command of their row. The trigger has no Tooltip.
 
 What the controls do:
 
 - "Add command" opens S4 empty. "Edit" opens it with the values of the row. A new command goes to the end of the list, an edited one keeps its place.
-- "Copy" puts the command into the clipboard and shows the success toast "Command copied".
-- "Remove" takes the row away and shows the success toast "Command removed" with the action "Undo". Undo puts it back in its old place.
+- "Copy" puts the command into the clipboard and shows the success toast "Command copied". When the browser refuses it, an `error` toast says "Could not copy the command."
+- "Remove" takes the row away and shows the success toast "Command removed" with the action "Undo". Undo puts it back in its old place among the rows that are there by then. When the same command stands on the list again with the same place, nothing is added.
 - The menu holds "Edit" (`pencil`), "Copy" (`copy`), a separator, and "Remove" (`trash`, destructive). It is aligned to the end of its trigger.
 
 States:
@@ -393,7 +401,7 @@ Copy:
 
 Content rules:
 
-- A command that starts with `rm`, `del` or `rmdir` as a word has the Badge "Deletes files" instead of its place.
+- A command that starts with `rm`, `del` or `rmdir` as a word, in capitals or not, has the Badge "Deletes files" instead of its place.
 - A command is shown exactly as it was typed.
 
 Open: none.
@@ -442,7 +450,7 @@ States: one. The action closes it and puts S1 into its state Deleted.
 
 Widths: as S4.
 
-Keyboard: the focus starts on "Keep them". After "Keep them" or Escape it returns to "Delete all…". After "Delete sessions" that button is disabled, so the focus goes to the tab "General".
+Keyboard: the focus starts on "Keep them". After "Keep them" or Escape it returns to "Delete all…". After "Delete sessions" that button is disabled, so the focus goes to the tab "General", and the page scrolls to it.
 
 Motion: that of an Alert Dialog. Copy: as above. Open: none.
 
@@ -451,9 +459,10 @@ Motion: that of an Alert Dialog. Copy: as above. Open: none.
 No mockup. It is a tool for the user and the builder, and its layout is left to the builder.
 
 - A list of all pages, and one page per component with all its examples: every variant, size and state, a long text, and a disabled form.
-- One page with all tokens, one with all springs and curves in motion, and the settings screen.
-- Three switches on every page: mode, accent and reduced motion.
-- The names of pages and examples are the same on all platforms.
+- One page with all tokens and icons, one with all springs and curves in motion, and the settings screen.
+- Three switches on every page: mode, accent with the six colours of S1, and reduced motion. The settings screen fills the window without them, because its own controls set the same three.
+- The names of pages and examples are the same on all platforms. They stand in `design/gallery/`, one file per component, written together with its contract. The first example of a page is also the one on its documentation page.
+- What no option can set, such as hover, pressed and focus, an example reaches with the steps of a case.
 - Each page can be opened by name from the command line, so that the pictures for R26 and R28 need nobody to click.
 
 Open: none.
@@ -474,9 +483,13 @@ THIRD_PARTY_NOTICES.md
 package.json, bunfig.toml    Bun workspace, one entrance: bun run check
 design/
   tokens/                    base, light, dark
-  components/                one contract per component, and the schema
+  component.schema.json      the form of a contract
+  components/                one contract per component
+  gallery/                   the examples of each component
   vectors/                   springs, curves, accent
   icons/                     one SVG per icon
+  fonts/                     Inter and JetBrains Mono, with their licences
+  words.json                 the words of the kit
 tools/                       generator, checker, compare; Bun, no npm packages
 docs/components/             generated pages
 web/svelte/                  @pickman/svelte
@@ -490,18 +503,22 @@ rust/                        Cargo workspace with its own toolchain and lint fil
   gallery/
 ```
 
-In Rust the three layers are three crates, because Ryuzi's terminal program will need the first two without egui. In the web and Flutter packages they are the folders `tokens`, `behavior` and one folder per component. A component's folder has the same name everywhere and equals its contract file, for example `dropdown-menu`, or `dropdown_menu` where the language asks for it. In Svelte, each part of a component is a file of its own, and each component has an import path of its own. In code the accent is called `primary`, because `accent` means a hover fill in shadcn/ui.
+In Rust the three layers are three crates, because Ryuzi's terminal program will need the first two without egui. In the web and Flutter packages they are the folders `tokens`, `behavior` and one folder per component. Two more folders count as components: `theme`, for what the theme needs from the platform, and `shared`, for what several components draw alike, such as the focus line. In Rust both are part of `pickman-egui`. The data of the theme and the words of the kit belong to behaviour, icons and fonts to values. A component's folder has the same name everywhere and equals its contract file, for example `dropdown-menu`, or `dropdown_menu` where the language asks for it. In Svelte, each part of a component is a file of its own, and each component has an import path of its own. In code the accent is called `primary`, because `accent` means a hover fill in shadcn/ui.
 
 **Tools**
 
 | Command | Reads | Gives |
 |---|---|---|
-| `bun run generate` | `design/`, the gallery examples | the token files, look values and option types of each platform, one file per platform that uses every option of every component once, the icons, the letter table for comparing text, `docs/components/`, five groups in the front matter of `DESIGN.md` |
-| `bun run check` | everything | exit code 0, or a list of what failed, each with the file and the reason |
-| `bun run compare` | the pictures of the galleries | one HTML page (R26) |
+| `bun run generate` | `design/`, the gallery examples | the token files, look values and option types of each platform, one file per platform that uses every option of every component once, the lists of the components that a package exports and of the pages in a gallery, the icons, the letter table for comparing text, `docs/components/`, five groups in the front matter of `DESIGN.md` |
+| `bun run check` | everything | exit code 0, or a list of what failed, each with the file and the reason. With `web`, `flutter`, `rust` or `design` behind it, it runs that part only and says so |
+| `bun run gallery <web\|flutter\|egui> [page]` | the gallery | the gallery, open at that page, with the mode, the accent and reduced motion as further choices |
+| `bun run pictures <web\|flutter\|egui> [page]` | the gallery | new pictures beside the accepted ones, made on the system of R28: on Windows, those of the web and Flutter come from WSL. With `--accept` they become the accepted ones |
+| `bun run compare` | the galleries | one HTML page (R26) |
 | `bun run release <version>` | the repository | the version in every package, the tag `v<version>`, and the tag `svelte-v<version>`, which holds only the built Svelte package |
 
-Names change by one rule per platform. `color.primary.text` becomes `--pm-color-primary-text` in CSS, `primaryText` in Dart and `primary_text` in Rust. Only theme tokens become CSS variables. The values of a component are written into its own stylesheet.
+`bun run release` starts only on a clean `main` with a green check and a free tag. Everything it does stays on the machine, and it takes everything back when a step fails. It prints the line that pushes, and the user runs it. Until 0.1.0 the packages carry the number 0.0.0.
+
+Names change by one rule per platform. `color.primary.text` becomes `--pm-color-primary-text` in CSS, `primaryText` in Dart and `primary_text` in Rust. An application reads them from the theme, group by group: `PmTheme.of(context).colors.primaryText` and `Theme::of(ctx).colors.primary_text`, and in the same way `space`, `radius`, `text`, `shadow` and `motion`. Only theme tokens become CSS variables. The values of a component are written into its own stylesheet.
 
 **Behaviour**, once per platform, without any drawing. In Rust this is the crate `pickman-behavior`.
 
@@ -522,9 +539,10 @@ Flutter uses its own `SpringSimulation` for the first unit. The rules behind the
 
 **Theme**
 
-- Svelte: `<Theme>` at the root, with `mode`, `primary`, `motion` and `words`. It writes its variables into the page's head, also when the page is rendered on a server. A switch between the modes changes `color-scheme` and needs no new values.
-- Dart: `PmTheme` around the application, with the same four. `system` follows both settings of the platform, "reduce motion" and "disable animations".
-- Rust: a `Theme` value with the same four, given to egui's context. `system` follows the system for light and dark. It cannot do so for motion, because egui does not know that setting: the application passes `reduced` itself.
+- Svelte: `<Theme>` at the root, with `mode`, `primary`, `motion`, `words` and `fonts`. It writes its variables into the page's head, also when the page is rendered on a server. A switch between the modes changes `color-scheme` and needs no new values.
+- Dart: `PmTheme` around the application, with the same five. `system` follows both settings of the platform, "reduce motion" and "disable animations".
+- Rust: a `Theme` value with the same five, given to egui's context. `system` follows the system for light and dark. It cannot do so for motion, because egui does not know that setting: the application passes `reduced` itself.
+- `fonts` names two families, `sans` and `mono`. They replace Inter and JetBrains Mono in every text style. The application loads its own fonts.
 
 **Runner for cases**, one per platform. It loads the contracts, mounts the component with the options of a case, does the steps and compares. The web runner drives a browser with Playwright, the Flutter one uses `flutter_test`, the egui one `egui_kittest`. Section 8 of [components.md](contracts/components.md) maps the roles.
 
@@ -534,7 +552,9 @@ A case that needs more than its component names a fixture. The contract describe
 
 ## Behaviour, edge cases and errors
 
-The rules for all components are in sections 1 and 2 of [components.md](contracts/components.md). Beyond them:
+The rules for all components are in sections 1 and 2 of [components.md](contracts/components.md). Where a text says that development builds report something, they write one line to the console that starts with "pickman:", once for each place, and go on.
+
+Beyond those rules:
 
 - **An accent close to the page**, such as navy on dark: the line in `primary.outline` keeps the control visible. Its hover hardly shows, and this is accepted.
 - **An accent with transparency, or not a colour**: refused. Development builds report it, and the last valid accent stays.
@@ -578,6 +598,9 @@ The main seam is the case runner: options and steps go in, option values, events
 | 6 | Nothing is left behind | open and close every panel 200 times, then count listeners, timers, frames and elements; and R15 |
 | 7 | The three look alike | `bun run compare` beside the mockup, looked at by a person for every component |
 | 8 | Keyboard and screen reader in earnest | SC3, by hand, once at the end of wave 1, by the user |
+| 9 | The sample does what S1 to S5 say | one test for each row of their States tables and each rule under Keyboard, with the same names on every platform |
+| 10 | The web without JavaScript (R11, R23) | each gallery page, rendered on a server and opened with JavaScript off, in light and dark |
+| 11 | Text at 200% (R12) | each gallery page at twice the text size: no text is cut except the one-line texts, and nothing overflows |
 
 A good test here asserts what a user or a screen reader gets, and relations such as "inside" or "wider than". It does not repeat a number that somebody chose, because the generator already carries those.
 
@@ -593,29 +616,33 @@ Wave 1 is built in five steps. Each rests on behaviour that the step before has 
 
 | Step | What it adds | Components |
 |---|---|---|
-| 1 | layout, generator, checker, tokens, springs, theme, base icons, gallery shell, the case runner on three platforms | Button, Switch, Spinner |
+| 1 | layout, generator, checker, tokens, springs, theme, fonts, words, icons, gallery shell, the case runner on three platforms, pictures, documentation pages, `compare`, continuous integration | Button, Switch, Spinner |
 | 2 | states that stay, moving in groups, the gliding pill | Toggle, Toggle Group, Checkbox, Radio Group, Tabs, Badge, Card, Item, Separator, Label, Typography |
 | 3 | text input, with handles and a toolbar in Flutter | Input, Textarea, Input Group, Field |
-| 4 | panels: being there and leaving, placement, focus trap, toast queue; tooltips for texts that are cut, in the earlier components too | Dialog, Alert Dialog, Popover, Dropdown Menu, Tooltip, Toast |
-| 5 | lists with type-ahead and filter, and the settings screen | Select, Combobox |
+| 4 | panels: being there and leaving, placement, focus trap, toast queue, type-ahead; tooltips for texts that are cut, in the earlier components too | Dialog, Alert Dialog, Popover, Dropdown Menu, Tooltip, Toast |
+| 5 | lists that unroll, with a filter, and the settings screen | Select, Combobox |
 
 **Gate after step 1.** The cases of Button and Switch must run unchanged on all three platforms. If one cannot, the work stops and the user decides, because the chosen approach rests on this.
 
 Continuous integration:
 
-- on every push, on Linux: generator, checks, Svelte, Flutter and Rust, with the pictures of the web and Flutter;
+- on every pull request and on `main`, on Linux: generator, checks, Svelte, Flutter and Rust, with the pictures of the web and Flutter;
 - on `main`, on Windows: the pictures of egui;
 - before a release or by hand, on macOS: the Flutter tests on iOS.
 
-When a picture is new or differs, the run offers it as a download. Committing it accepts it.
+A newer run cancels the older one of the same branch. When a picture is new or differs, the run fails and offers it as a download.
 
-Wave 1 ends with version 0.1.0, as tags in the repository. Until then Ryuzi can take the packages by path from the folder beside its own. There is nothing to migrate and nothing to switch off. To step back, an application stays on the tag it has.
+Committing a picture accepts it. Whoever builds a component looks at its pictures and commits them. At the end of each step, the user gets the page of `bun run compare` with everything built so far.
+
+Wave 1 ends with version 0.1.0, as tags in the repository. The three applications of SC5 are tried against the local tags first. Then the user pushes the tags. Until then Ryuzi can take the packages by path from the folder beside its own. There is nothing to migrate and nothing to switch off. To step back, an application stays on the tag it has.
 
 An egui release that breaks its interface brings a new pickman release. In 2026 there were five of them. This is a running cost of the egui package.
 
 ## Decision log
 
 "Agent's call, shown" means that the user was told during the design and did not object. "Agent's call, new" was filled in while writing this spec, and the user has not seen it before.
+
+D71 to D113 came from cutting the spec into tickets. "User, from a list" means that the agent proposed it in a list of 23 and the user agreed to all of them.
 
 | # | Decision | Options | Recommended | Decided by |
 |---|---|---|---|---|
@@ -689,6 +716,49 @@ An egui release that breaks its interface brings a new pickman release. In 2026 
 | D68 | While a dialog is open, toasts can be seen but not pressed | not pressable, pressable | not pressable: the browser shuts off everything outside a modal `<dialog>`, and the platforms stay alike | agent's call, new |
 | D69 | A press outside closes one panel, the topmost | one, all | one | agent's call, new |
 | D70 | The chosen colour circle has a check mark besides its ring | ring, ring and check | ring and check: the focus line is a ring too | agent's call, new |
+| D71 | The pictures of the web and Flutter are made in WSL on the user's machine, and GitHub checks them again in a pull request | WSL, GitHub only | WSL: free, and without a push | user |
+| D72 | GitHub Actions runs on pull requests and on `main`, a newer run cancels the older one, and no minutes are bought | those, every push, by hand | those: the allowance pays for Linux and Windows too | user |
+| D73 | Text fields, Select, Combobox, Field, Card, Item and Separator fill the width of their parent | fill, as wide as the content, an option | fill | user, from a list |
+| D74 | Actions of a dialog that do not fit wrap, and a Toggle Group that does not fit scrolls | wrap, ellipsis, below each other | wrap | user, from a list |
+| D75 | A long Toast wraps. Toasts behind the front one have its size and show no text | | | user, from a list |
+| D76 | The colour circles have a line, because Amber (1.99) and Green (2.39) miss 3:1 in light | a line, a written exception | a line | user, from a list |
+| D77 | The row of a submenu has an arrow. In Flutter, the row that leads back is announced as "Back" | with, without | with | user, from a list |
+| D78 | Cards from the bottom are at most 416 wide | 416, the whole width | 416 | user, from a list |
+| D79 | 16 between the commands of S3 on phones, as in the picture | 16, 4 | 16 | user, from a list |
+| D80 | A change of `mode` or `primary` jumps | jumps, fades in 160 ms | jumps | user, from a list |
+| D81 | Under the pointer, only Button and Toggle change their primary fill | those, everything chosen | those | user, from a list |
+| D82 | The builder draws the six icons that no picture shows. The user judges them on the token page | builder, drawings first | builder | user, from a list |
+| D83 | A press on the trigger of an open panel closes it | closes, stays open | closes | user, from a list |
+| D84 | At an error, every control with the frame of an Input moves sideways once. The error text leaves at once | | | user, from a list |
+| D85 | A card from the bottom can be dragged anywhere, on its list only while that is at its top | anywhere, on the title only | anywhere | user, from a list |
+| D86 | The user cannot close a `loading` toast | cannot, can | cannot: its result would never show | user, from a list |
+| D87 | An amount may have a point or a comma. An empty "Your own" is no error | point and comma, point only | both: some phone keyboards offer only the comma | user, from a list |
+| D88 | After "Delete sessions" the page scrolls to the tab General | scrolls, stays | scrolls: the focus is there | user, from a list |
+| D89 | New texts: "Could not copy the command.", and "1 character" for one | | | user, from a list |
+| D90 | Plain text can be selected on the web and in egui, not in Flutter | as each platform does, everywhere | as each platform does | user, from a list |
+| D91 | The theme has a fifth value, `fonts` | theme value, web only, dropped | theme value | user, from a list |
+| D92 | `mixed` of a Checkbox has its own event, `onMixedChange` | own event, only `onCheckedChange`, one value with three states | own event | user, from a list |
+| D93 | A release stays on the machine until the user pushes it | stays, pushes | stays | user, from a list |
+| D94 | The packages are marked "All rights reserved", and publishing is switched off | that, MIT | that | user, from a list |
+| D95 | Whoever builds a component accepts its pictures. The user sees all of them after each step | builder, user, nobody | builder | user, from a list |
+| D96 | Inside a component, components.md wins over this file | components.md, this file | components.md | agent's call, new |
+| D97 | A contract lands before its code, with "Not built yet." for each platform | that, all three platforms at once | that | agent's call, new |
+| D98 | The generator measures a part against 3:1 only when the contract names what it stands on and no text stands on it | that, every filled part | that: a Button is recognised by its text | agent's call, new |
+| D99 | A component may use another one. What several draw alike stands in `shared` | that, copies | that | agent's call, new |
+| D100 | A theme token is read by its group, as in `colors.primaryText` | by group, flat, not public | by group | agent's call, new |
+| D101 | The schema of the contracts gets places for delays and distances, keys, the focus line, a long press, selected text and the text size | in the schema, in prose | in the schema | agent's call, new |
+| D102 | In the cases, only the events of the component itself count, text is typed letter by letter, and a timer that only waits stands still | | | agent's call, new |
+| D103 | When a choice closes a panel, the new value is reported before the closing | value first, closing first | value first | agent's call, new |
+| D104 | Names that an application writes: the kinds of menu entries, `toast(…)` in three languages, `multiple` for Toggle Group, the ends of an Input Group, the keys of the words | | | agent's call, new |
+| D105 | Rows of a menu or a list show only their highlight. A panel of Tabs and a Toast show the focus line when they have the focus | | | agent's call, new |
+| D106 | Enter does nothing in Radio Group and Switch, as in Checkbox | nothing, like Space | nothing | agent's call, new |
+| D107 | The kit announces a Toast by its title and description, and the error of a Field with the role status | | | agent's call, new |
+| D108 | The small rules for S1 to S5 that this list does not name are in their sections | | | agent's call, new |
+| D109 | In the Combobox in Flutter, the label of the active row is announced by itself after an arrow key | that, nothing | that: Flutter has no active descendant | user |
+| D110 | A Toast that comes forward again has its whole time again | the whole time, what was left of it | the whole time | user |
+| D111 | The toolbar of a text field in Flutter shows only what can act, and a read-only field on iOS gets the kit's toolbar | that, always all four | that | user |
+| D112 | The oldest Svelte is 5.46.4, the lowest version that the Vite plugin for Svelte takes | 5.46.4, 5.29 with an older plugin | 5.46.4 | user |
+| D113 | A Toggle in a Field keeps its own label, like Checkbox and Switch | | | agent's call, new |
 
 ## Left to the builder
 

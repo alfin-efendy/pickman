@@ -4,7 +4,13 @@
   "use": "Starts an action.",
   "insteadOf": { "Toggle": "the button stays on or off", "Switch": "it turns a setting on or off" },
   "wording": ["Name the action with a verb: \"Add command\".", "End with an ellipsis when a dialog asks before anything happens: \"Delete all…\"."],
-  "platforms": { "web": true, "flutter": true, "egui": true },
+  "platforms": {
+    "web": true,
+
+    "flutter": true,
+
+    "egui": true
+  },
   "options": {
     "label": { "type": "string", "required": true, "about": "The visible text. In the icon sizes it is not drawn and gives the accessible name." },
     "accessibleName": { "type": "string", "about": "Announced instead of the label. It contains the label: \"Accent colour: Black and white\"." },
@@ -47,6 +53,9 @@
         "variant": { "primary": "{color.primary.outline}", "secondary": "{color.border}", "outline": "{color.borderStrong}", "ghost": "none", "destructive": "none", "link": "none" }
       },
       "lineWidth": 1,
+      "ring": { "state": { "focus": "{color.ring}" } },
+      "ringWidth": 2,
+      "ringGap": 2,
       "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } },
       "scale": { "state": { "rest": 1, "pressed": 0.97 } }
     },
@@ -75,9 +84,10 @@
   "motion": [
     { "what": "control.scale", "when": "pressed or released", "spring": "{motion.spring.press}" },
     { "what": "control.fill", "when": "hover or press changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
-    { "what": "spinner.width", "when": "loading changes", "from": 0, "to": 1, "spring": "{motion.spring.swap}" },
+    { "what": "spinner.width", "when": "loading changes", "unit": "share", "from": 0, "to": 1, "spring": "{motion.spring.swap}" },
     { "what": "spinner.scale", "when": "loading changes", "from": 0.7, "to": 1, "spring": "{motion.spring.swap}" }
   ],
+  "keys": [{ "key": "Enter, Space", "does": "Presses it." }],
   "access": { "role": "button", "name": ["accessibleName", "label"], "states": ["disabled", "busy"], "press": { "device": { "pointer": 24, "touch": 48 } } },
   "cases": [
     { "it": "is announced as a button with its label", "with": { "label": "Add command" }, "do": [], "expect": { "access": { "role": "button", "name": "Add command" } } },

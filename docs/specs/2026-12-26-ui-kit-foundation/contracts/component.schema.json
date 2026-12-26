@@ -18,18 +18,44 @@
       "required": ["web", "flutter", "egui"],
       "properties": { "web": { "$ref": "#/$defs/platform" }, "flutter": { "$ref": "#/$defs/platform" }, "egui": { "$ref": "#/$defs/platform" } }
     },
-    "options": { "$ref": "#/$defs/options", "description": "No option may be called choice, state, device or window, because those are axes of value." },
+    "options": { "$ref": "#/$defs/options", "description": "No option may be called choice, state, device, window or entry, because those are axes of value." },
     "events": { "type": "object", "propertyNames": { "$ref": "#/$defs/name" }, "additionalProperties": { "type": "string" }, "description": "Events that do not belong to an option: name, and when it fires." },
-    "parts": { "type": "object", "propertyNames": { "$ref": "#/$defs/name" }, "additionalProperties": { "$ref": "#/$defs/part" } },
+    "parts": { "type": "object", "propertyNames": { "allOf": [{ "$ref": "#/$defs/name" }, { "not": { "const": "page" } }] }, "additionalProperties": { "$ref": "#/$defs/part" } },
+    "numbers": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["value", "about"],
+        "properties": {
+          "value": { "type": "number" },
+          "unit": { "enum": ["px", "ms", "px/s", "share"], "description": "Missing: a plain number." },
+          "about": { "type": "string" },
+          "only": { "$ref": "#/$defs/only" }
+        }
+      },
+      "description": "Numbers that are neither the look of a part nor a movement: a delay, the distance of a swipe, the rows of a page."
+    },
     "motion": { "type": "array", "items": { "$ref": "#/$defs/motion" } },
+    "keys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "does"],
+        "properties": { "key": { "type": "string", "description": "As in a step. Several keys with one effect: \"ArrowLeft, ArrowRight\"." }, "does": { "type": "string" }, "only": { "$ref": "#/$defs/only" } }
+      },
+      "description": "What the keyboard does, for the documentation page."
+    },
     "access": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["role", "name"],
+      "required": ["role"],
       "properties": {
         "role": { "$ref": "#/$defs/roleValue" },
         "name": {
-          "description": "The option that gives the accessible name. A list: the first of them that is set.",
+          "description": "The option that gives the accessible name. A list: the first of them that is set. Missing: the component has no name of its own, such as a Separator.",
           "oneOf": [{ "$ref": "#/$defs/name" }, { "type": "array", "items": { "$ref": "#/$defs/name" }, "minItems": 2 }]
         },
         "states": { "$ref": "#/$defs/states" },
@@ -71,10 +97,10 @@
   },
   "$defs": {
     "name": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
-    "platform": { "description": "true, or the reason why the component does not exist there.", "oneOf": [{ "const": true }, { "type": "string", "minLength": 1 }] },
+    "platform": { "description": "true, or the reason why the component does not exist there. Until a platform is built, the reason is \"Not built yet.\".", "oneOf": [{ "const": true }, { "type": "string", "minLength": 1 }] },
     "options": {
       "type": "object",
-      "propertyNames": { "allOf": [{ "$ref": "#/$defs/name" }, { "not": { "enum": ["choice", "state", "device", "window"] } }] },
+      "propertyNames": { "allOf": [{ "$ref": "#/$defs/name" }, { "not": { "enum": ["choice", "state", "device", "window", "entry"] } }] },
       "additionalProperties": { "$ref": "#/$defs/option" }
     },
     "option": {
@@ -87,7 +113,7 @@
           "description": "entry: the value of one entry of a list, or null when nothing is chosen; a list of them while the option multiple is true. list: entries names its kinds of entries. group: values that belong together, in fields. event: only inside an entry or a group. target: another control, an element id in Svelte, a FocusNode in Dart, an egui::Id in Rust."
         },
         "values": { "type": "array", "items": { "$ref": "#/$defs/name" }, "minItems": 2 },
-        "default": { "type": ["boolean", "string", "number", "null"] },
+        "default": { "type": ["boolean", "string", "number", "null"], "description": "Missing where it is not a fixed value. about then says what holds." },
         "required": { "enum": [true, false, "outsideField"], "description": "outsideField: a Field around the control gives it. Without a Field and without a value, development builds report it." },
         "event": { "type": "string", "pattern": "^on[A-Z]", "description": "Fires with the new value when the component changes this option." },
         "entries": {
@@ -107,7 +133,7 @@
     "only": { "type": "array", "items": { "enum": ["web", "flutter", "egui"] }, "minItems": 1, "description": "The platforms it exists on. Missing: all of them." },
     "token": { "type": "string", "pattern": "^\\{[a-z][A-Za-z0-9]*(\\.[A-Za-z][A-Za-z0-9]*)+\\}$" },
     "value": {
-      "description": "A number in px, a token, none, or a map along one axis. A map has one key, the axis, and under it a value for each entry: {\"variant\": {\"primary\": 1, \"ghost\": 0}}. Maps can nest. The axes are: an enum option by its name, with its values; a boolean option by its name, with true and false; any other option by its name, with set and unset; in a part that belongs to an entry of a list, the fields of that entry in the same way; choice, with rest, checked, mixed, selected, open; state, with rest, hover, active, pressed, focus, error, loading, disabled; device, with pointer (web and egui) and touch (Flutter); window, with compact and wide. When several choices or states hold, only those that the map names compete, and the last one in the order above wins. When the map names none of them, rest counts. An entry that is missing leaves the property unset.",
+      "description": "A number in px, a token, none, or a map along one axis. A map has one key, the axis, and under it a value for each entry: {\"variant\": {\"primary\": 1, \"ghost\": 0}}. Maps can nest. The axes are: an enum option by its name, with its values; a boolean option by its name, with true and false; any other option by its name, with set and unset; in a part that belongs to an entry of a list, the fields of that entry in the same way, and entry, with the names of its kinds; choice, with rest, checked, mixed, selected, open; state, with rest, hover, active, pressed, focus, error, loading, disabled; device, with pointer (web and egui) and touch (Flutter); window, with compact and wide. When several choices or states hold, only those that the map names compete, and the last one in the order above wins. When the map names none of them, rest counts. An entry that is missing leaves the property unset.",
       "oneOf": [
         { "type": "number" },
         { "const": "none" },
@@ -132,7 +158,7 @@
       "additionalProperties": false,
       "properties": {
         "about": { "type": "string" },
-        "on": { "$ref": "#/$defs/name", "description": "The part it stands on, for the contrast check. Missing: the page and a card." },
+        "on": { "$ref": "#/$defs/name", "description": "What it stands on, for the contrast check: a part, or page for the page and a card. A text without it stands on page. A fill is measured only with it, and only when no text stands on the part." },
         "width": { "$ref": "#/$defs/value" },
         "height": { "$ref": "#/$defs/value", "description": "A minimum: it grows when the text is larger." },
         "minWidth": { "$ref": "#/$defs/value" },
@@ -149,6 +175,9 @@
         "fill": { "$ref": "#/$defs/value" },
         "line": { "$ref": "#/$defs/value", "description": "Colour of the line, drawn inside the edge." },
         "lineWidth": { "$ref": "#/$defs/value" },
+        "ring": { "$ref": "#/$defs/value", "description": "Colour of a line outside the edge, such as the focus line." },
+        "ringWidth": { "$ref": "#/$defs/value" },
+        "ringGap": { "$ref": "#/$defs/value", "description": "Distance between the edge and the ring. The ring's radius is the part's radius plus gap and width." },
         "color": { "$ref": "#/$defs/value", "description": "Colour of text and icons." },
         "text": { "$ref": "#/$defs/value" },
         "underline": { "$ref": "#/$defs/flag" },
@@ -165,8 +194,10 @@
         "what": { "type": "string", "description": "part.property" },
         "when": { "type": "string" },
         "if": { "type": "object", "minProperties": 1, "description": "Options that must hold: {\"variant\": \"pill\"}." },
-        "from": { "type": "number" },
-        "to": { "type": "number" },
+        "only": { "$ref": "#/$defs/only" },
+        "unit": { "enum": ["px", "share"], "description": "Of from, to and values. share: of the natural size, 1 is all of it. Missing: px for a position or a size, and no unit for scale, opacity and turn." },
+        "from": { "type": "number", "description": "Missing: the value it has. In a panel at a trigger, positions count away from the trigger." },
+        "to": { "type": "number", "description": "Missing: its natural value." },
         "values": { "type": "array", "minItems": 2, "items": { "type": "number" }, "description": "Instead of from and to: the values it passes through, with straight lines between them." },
         "at": { "type": "array", "minItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 1 }, "description": "When it reaches each of values, as a share of the whole. Missing: evenly." },
         "follows": { "type": "string", "description": "The what of another movement. This one has no time of its own and takes that one's progress." },
@@ -188,7 +219,7 @@
       "enum": ["none", "button", "link", "switch", "checkbox", "radio", "radiogroup", "group", "tablist", "tab", "tabpanel", "textbox", "combobox", "listbox", "option", "dialog", "alertdialog", "menu", "menuitem", "menuitemcheckbox", "menuitemradio", "tooltip", "status", "alert", "separator", "heading"]
     },
     "roleValue": {
-      "description": "A role, or a map along one option: {\"multiple\": {\"true\": \"group\", \"false\": \"radiogroup\"}}.",
+      "description": "A role, or a map along one option or along entry: {\"multiple\": {\"true\": \"group\", \"false\": \"radiogroup\"}}.",
       "oneOf": [
         { "$ref": "#/$defs/role" },
         { "type": "object", "minProperties": 1, "maxProperties": 1, "propertyNames": { "$ref": "#/$defs/name" }, "additionalProperties": { "type": "object", "minProperties": 1, "additionalProperties": { "$ref": "#/$defs/role" } } }
@@ -224,11 +255,12 @@
       "maxProperties": 1,
       "additionalProperties": false,
       "properties": {
-        "focus": { "$ref": "#/$defs/partName" },
-        "press": { "$ref": "#/$defs/partName" },
+        "focus": { "$ref": "#/$defs/partName", "description": "As by the keyboard: the focus line shows." },
+        "press": { "$ref": "#/$defs/partName", "description": "A click, in Flutter a tap." },
+        "hold": { "type": "object", "additionalProperties": false, "required": ["part", "ms"], "properties": { "part": { "$ref": "#/$defs/partName" }, "ms": { "type": "number" } }, "description": "A press that lets go after that time." },
         "hover": { "$ref": "#/$defs/partName" },
         "key": { "type": "string" },
-        "type": { "type": "string" },
+        "type": { "type": "string", "description": "One letter after the other, each with its own event." },
         "set": { "type": "object", "description": "The application changes options." },
         "wait": { "type": "number", "description": "Milliseconds on the test's own clock." }
       }
@@ -243,7 +275,8 @@
         "fixture": { "type": "string", "description": "A name from fixtures. Missing: the component alone." },
         "window": { "type": "object", "additionalProperties": false, "required": ["width", "height"], "properties": { "width": { "type": "number" }, "height": { "type": "number" } }, "description": "Missing: 1200 by 800, in Flutter 390 by 812." },
         "motion": { "const": "reduced", "description": "Missing: motion is on." },
-        "do": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "After the last step the runner lets all motion end, loops aside." },
+        "textScale": { "type": "number", "exclusiveMinimum": 0, "description": "The text size of the user. Missing: 1, which is 100%." },
+        "do": { "type": "array", "items": { "$ref": "#/$defs/step" }, "description": "After the last step the runner lets all motion end, loops aside. Time goes on only while something moves, so a timer that only waits stands still." },
         "expect": {
           "type": "object",
           "additionalProperties": false,
@@ -253,13 +286,14 @@
             "events": {
               "type": "array",
               "items": { "type": "array", "minItems": 1, "maxItems": 2 },
-              "description": "All events since the start, in order: the name, then the value if it has one. An event of an entry carries its part: row/copy-path.onPress."
+              "description": "All events of the component since the start, in order: the name, then the value if it has one. Events of other components in the fixture do not count. An event of an entry carries its part: row/copy-path.onPress."
             },
             "focus": { "oneOf": [{ "$ref": "#/$defs/partName" }, { "type": "null" }], "description": "The part that has the keyboard focus. null: nothing inside the component or its fixture." },
             "visible": { "type": "object", "propertyNames": { "$ref": "#/$defs/partName" }, "additionalProperties": { "type": "boolean" } },
             "access": { "$ref": "#/$defs/accessTree" },
             "accessOf": { "type": "object", "propertyNames": { "$ref": "#/$defs/partName" }, "additionalProperties": { "$ref": "#/$defs/accessTree" }, "description": "The same for single parts." },
             "announced": { "type": "array", "items": { "type": "string" }, "description": "Texts that were announced by themselves, in order." },
+            "selection": { "type": "string", "description": "The selected text in the part that has the focus." },
             "size": {
               "type": "object",
               "propertyNames": { "$ref": "#/$defs/partName" },

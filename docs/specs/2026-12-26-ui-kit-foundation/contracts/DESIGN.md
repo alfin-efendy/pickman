@@ -271,7 +271,7 @@ Motion shows where something came from, never more.
 - What appears fades in and makes a small hop, 8 at most, with a duration. A dialog is the exception: it rises 20, on its spring. Leaving is quicker than entering.
 - Colours change in 160 ms.
 - Panels open apart from their trigger. A list unrolls from the trigger's edge and then lets go of it. The trigger never turns into the panel.
-- What the keyboard opens is there at once.
+- A menu or a list that the keyboard opens is there at once.
 - With reduced motion, everything jumps to its place. Only fades and colours stay.
 
 ## Voice & Content Strategy
