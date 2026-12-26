@@ -4,7 +4,7 @@ type: epic
 title: "pickman, foundation and wave 1: 26 components on Svelte, Flutter and egui"
 status: in-progress
 approved: "2026-12-26 by alfin-efendy"
-approved_digest: "sha256:07b782c2a23a3ad59a39e975b3d8da1fba8a2372cd4b80b49a3c111524055c65"
+approved_digest: "sha256:2dc0ee57d5c09f49f839ae7bdd897f64123ab9a6b0d4c3f7c7b3cdf3a470ae8b"
 spec: docs/specs/2026-12-26-ui-kit-foundation/spec.md
 spec_digest: "sha256:e2e639b9e79b9c0b7aeb298e224d3f32ea33bd347409e8c5a55e2d0d3cd8663f"
 method: flow

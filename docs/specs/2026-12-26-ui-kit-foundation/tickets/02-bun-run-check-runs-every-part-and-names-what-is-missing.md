@@ -42,7 +42,7 @@ Produces (exact, because 17 tickets build on it):
 
 ## Acceptance criteria
 
-- [ ] AC1 Given a clean checkout and all tools, when `bun run check` runs, then it names the four parts and ends with exit code 0. Verify: the output of the command.
+- [ ] AC1 Given a clean checkout and all tools, when `bun install --frozen-lockfile` and then `bun run check` run, then the install leaves the lock files unchanged, and the check names the four parts and ends with exit code 0. Verify: the output of both commands in a fresh clone of the branch, in the pull request.
 - [ ] AC2 Given one changed letter in a generated file, then the check fails and names that file and `bun run generate`. Files are compared byte by byte. Verify: a test of the freshness check in a temporary copy.
 - [ ] AC3 Given a file that Prettier, `dart format` or rustfmt would change, or a type error in one language, then the check fails and names the file. It looks only at files that git tracks, and leaves generated files and everything below `design/` and `docs/` as they are. Verify: one test for each language, and one with an unformatted file in `docs/specs/` that passes.
 - [ ] AC4 Given a PATH without Flutter, then `bun run check` fails and names Flutter, and `bun run check web` passes. Verify: a test that runs both commands with a changed PATH.
@@ -50,6 +50,7 @@ Produces (exact, because 17 tickets build on it):
 - [ ] AC6 Given a machine with no Node on its PATH, when `bun install` and `bun run check` run, then both end with exit code 0. Verify: a manual run with the folder of Node taken off the PATH, its output in the pull request.
 - [ ] AC7 Given a test that fails in one language, then the check fails and names the test. Verify: one trial for each of TypeScript, Dart and Rust.
 - [ ] AC8 Given a command without a file, then it answers "Not built yet." with exit code 2. Verify: a test of the entrance, with a name that no ticket ever fills.
+- [ ] AC9 Given a checkout where the dependencies of this ticket are not installed yet, then every test of the check that calls a development tool either passes after `bun install --frozen-lockfile` or says which tool is missing, and none of them reports a tool breaking down with an empty reason. Verify: a run of the suite in a fresh clone before and after the install, with both outputs in the pull request.
 
 ## Test seam
 
@@ -63,9 +64,9 @@ The command itself, run against temporary copies of the repository with one faul
 
 ## Scope
 
-Owns: the entrance of the check, formatting, types, the tests of each language, freshness, and the exact versions.
+Owns: the entrance of the check, formatting, types, the tests of each language, freshness, and the exact versions. Also, deliberately widened after ticket 01 merged: the repair of `tools/generate/rules/`, which ticket 01 left as an empty folder that git does not record, so that `bun run generate` throws in every fresh clone. The folder's absence means no rules, not a failure, and a test pins it.
 Touches shared: the lock files and the manifests of all packages. After this ticket no ticket changes them for a new dependency.
-Out of scope: rules for tokens (03), contracts (04), layers (08), pictures (09) and the coverage of components (27).
+Out of scope: rules for tokens (03), contracts (04), layers (08), pictures (09) and the coverage of components (27). The repair above adds no rule file: that stays ticket 03's.
 
 ## Hints (may be stale)
 
