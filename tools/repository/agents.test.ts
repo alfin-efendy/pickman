@@ -20,6 +20,13 @@ describe("AGENTS.md", () => {
     }
   })
 
+  test("names the input a writer and a rule of the generator are called with", () => {
+    const text = agents()
+    for (const part of ["GenerateInput", "tools/generate/types.ts", "{ root, tokens }"]) {
+      expect({ part, named: text.includes(part) }).toEqual({ part, named: true })
+    }
+  })
+
   test("holds the three layers and the direction of an import", () => {
     const text = agents()
     for (const layer of ["values", "behaviour", "components"]) {

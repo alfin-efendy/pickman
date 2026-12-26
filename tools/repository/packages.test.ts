@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 const ROOT = join(import.meta.dir, "..", "..")
@@ -67,9 +68,10 @@ describe("@pickman/svelte", () => {
     })
   })
 
-  test("gives tokens, behavior and shared no path", () => {
+  test("gives tokens, behavior and shared no path, and nothing inside them either", () => {
     const exports = manifest().exports
-    for (const folder of ["./tokens", "./behavior", "./shared"]) {
+    // "./*" matches a path with a slash too, so each folder needs its own pattern beside its root.
+    for (const folder of ["./tokens", "./tokens/*", "./behavior", "./behavior/*", "./shared", "./shared/*"]) {
       expect({ folder, path: exports[folder] }).toEqual({ folder, path: null })
     }
   })
@@ -81,6 +83,49 @@ describe("@pickman/svelte", () => {
     expect(Bun.resolveSync("@pickman/svelte/package.json", application)).toContain("package.json")
     expect(() => Bun.resolveSync("@pickman/svelte/behavior", application)).toThrow()
     expect(() => Bun.resolveSync("@pickman/svelte/behavior/accent", application)).toThrow()
+  })
+
+  test("a folder inside tokens, behavior or shared finds nothing either, while a component folder resolves", () => {
+    // The layout of a later ticket: each of these units is a folder with an index, not a file.
+    // Built outside the checkout, so the real package keeps the layout it has today.
+    const application = mkdtempSync(join(tmpdir(), "pickman-exports-"))
+    const unit = ["tokens/ramp", "behavior/accent", "shared/portal", "button"]
+    try {
+      const installed = join(application, "node_modules", "@pickman", "svelte")
+      mkdirSync(installed, { recursive: true })
+      writeFileSync(join(installed, "package.json"), read("web/svelte/package.json"))
+      for (const folder of unit) {
+        mkdirSync(join(installed, "src", ...folder.split("/")), { recursive: true })
+        writeFileSync(join(installed, "src", ...folder.split("/"), "index.ts"), "export const unit = 1\n")
+      }
+      const resolves = (path: string) => {
+        try {
+          Bun.resolveSync(`@pickman/svelte/${path}`, application)
+          return true
+        } catch {
+          return false
+        }
+      }
+      expect(Object.fromEntries(unit.map((folder) => [folder, resolves(folder)]))).toEqual({
+        "tokens/ramp": false,
+        "behavior/accent": false,
+        "shared/portal": false,
+        button: true,
+      })
+    } finally {
+      rmSync(application, { recursive: true })
+    }
+  })
+})
+
+describe("pickman, the Flutter package", () => {
+  test("switches publishing off with publish_to at the top level", () => {
+    // `publish_to: none` is the switch: a real `pub publish` refuses with
+    // "A private package cannot be published". Dart 3.14.4 ignores the field in a dry run, which
+    // then only reports the missing README, CHANGELOG and repository, so this assertion is the
+    // guard the criterion needs: take the field away, or indent it under another key, and it bites.
+    const lines = read("flutter/pickman/pubspec.yaml").split("\n")
+    expect(lines.filter((line) => line.trimEnd() === "publish_to: none")).toEqual(["publish_to: none"])
   })
 })
 

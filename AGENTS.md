@@ -19,6 +19,10 @@ Bun is the only JavaScript runtime. Every command runs from the root of the repo
 | `bun run release <version>` | the version in every package and the tags, all on this machine |
 | `bun test` | the tests of `tools/` and of the web |
 
+A writer in `tools/generate/writers/` and a rule in `tools/generate/rules/` are each one file,
+found by its folder, and are called with one object, `GenerateInput` from
+`tools/generate/types.ts`: `{ root, tokens }`.
+
 Per platform: `cargo build`, `cargo clippy --workspace --all-targets` and `cargo test` in
 `rust/`; `flutter analyze` and `flutter test` in `flutter/pickman` and `flutter/gallery`.
 Flutter is not on the PATH of every shell; add it before a `flutter` or `dart` command.
