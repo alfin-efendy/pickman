@@ -65,6 +65,17 @@ it was asked for something that is no part.
   `bun run gallery <platform>` starts `open(page, choices)` in `tools/gallery/<platform>.ts`.
   Without that file, a command answers "Not built yet." with exit code 2.
 
+## Tokens and DESIGN.md
+
+- Every step of a token name stands on the word list in `tools/generate/token-words.ts`. A new
+  name is added there first; a name of digits only or a word reserved in Dart or Rust is refused.
+- The pairs of colours whose contrast is measured stand in `tools/generate/rules/tokens-contrast.ts`,
+  as the spec lists them. A colour that is refused gets another value, never a lower minimum.
+- `DESIGN.md` is generated in part, so it has no line that says so: `bun run generate` writes
+  `colors`, `typography`, `rounded`, `spacing` and `springs` of its front matter. `motion`,
+  `components` and the text are written by hand, and every value in those two groups has to be the
+  value of a token.
+
 ## Layout and layers
 
 ```text
