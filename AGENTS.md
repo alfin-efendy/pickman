@@ -27,6 +27,33 @@ Per platform: `cargo build`, `cargo clippy --workspace --all-targets` and `cargo
 `rust/`; `flutter analyze` and `flutter test` in `flutter/pickman` and `flutter/gallery`.
 Flutter is not on the PATH of every shell; add it before a `flutter` or `dart` command.
 
+## The check
+
+`bun run check` runs the parts `design`, `web`, `flutter` and `rust`, and lists every failure with
+its place and its reason. A missing tool is a failure too. With a part behind it, it runs that part
+only. It ends with 0 when nothing failed, with 1 and the list when something did, and with 2 when
+it was asked for something that is no part.
+
+- A check is one file in `tools/check/checks/` that exports `part` and `run()`, and is found by
+  its folder. `run()` is given `{ root, versions }` (`CheckInput` in `tools/check/types.ts`) and
+  gives `{ failures: [{ place, reason }], notes: [text] }`. A note is printed under its part and
+  changes no exit code. The checks of a part run in the order of their file names, so the numbers
+  in front of their names are the order: versions first, then formatting, types and tests.
+- `versions.json` holds the exact version of every tool: Bun, Flutter with its Dart, Rust,
+  Playwright with the revision of each browser, and the oldest and the newest Svelte. Every check
+  and every workflow reads them from there, and nothing writes a version anywhere else.
+- The formatting checks look only at files that git tracks, and leave generated files and
+  everything below `design/` and `docs/` as they are. Prettier reads `.ts`, `.svelte`, `.css`,
+  `.json`, `.yaml` and `.html`; Markdown is left to the people who read it and to the lint of
+  `DESIGN.md`. Dart is read by `dart format`, Rust by `rustfmt`.
+- The tests of a check run against a copy of the repository with one fault in it, never against
+  this checkout. `tools/check/sandbox.ts` makes such a copy; it leaves `*.test.ts` out, so that
+  `bun test` inside a copy can never start `bun run check` again.
+- `bun run pictures`, `bun run compare` and `bun run release` each start one file in
+  `tools/commands/`, named after the command, exporting `start(args)`, which gives the exit code.
+  `bun run gallery <platform>` starts `open(page, choices)` in `tools/gallery/<platform>.ts`.
+  Without that file, a command answers "Not built yet." with exit code 2.
+
 ## Layout and layers
 
 ```text

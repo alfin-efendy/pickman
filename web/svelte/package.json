@@ -5,8 +5,12 @@
   "description": "pickman for the web: 26 components in Svelte, with one look, one set of names and one motion. All rights reserved.",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
-  "sideEffects": ["**/*.css"],
-  "files": ["src"],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "files": [
+    "src"
+  ],
   "exports": {
     "./package.json": "./package.json",
     "./tokens": null,

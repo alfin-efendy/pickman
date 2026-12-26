@@ -157,7 +157,10 @@ describe("the Rust workspace", () => {
   test("holds the three crates and the gallery, each with one integration binary", () => {
     expect(workspace()).toContain('members = ["crates/tokens", "crates/behavior", "crates/egui", "gallery"]')
     for (const crate of ["rust/crates/tokens", "rust/crates/behavior", "rust/crates/egui"]) {
-      expect({ crate, tests: existsSync(join(ROOT, crate, "tests", "it", "main.rs")) }).toEqual({ crate, tests: true })
+      expect({ crate, tests: existsSync(join(ROOT, crate, "tests", "it", "main.rs")) }).toEqual({
+        crate,
+        tests: true,
+      })
     }
   })
 })

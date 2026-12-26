@@ -14,3 +14,11 @@ dependencies:
     sdk: flutter
   pickman:
     path: ../pickman
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  # The cases of a contract run here, on a device as well (17, 20). No ticket after 02 adds a
+  # dependency, so it stands from the start.
+  integration_test:
+    sdk: flutter

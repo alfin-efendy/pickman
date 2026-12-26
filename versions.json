@@ -1,0 +1,17 @@
+{
+  "bun": "1.5.0",
+  "flutter": "3.50.4",
+  "dart": "3.14.4",
+  "rust": "1.101.0",
+  "playwright": "1.66.1",
+  "browsers": {
+    "chromium": "1260",
+    "chromium-headless-shell": "1260",
+    "firefox": "1589",
+    "webkit": "2413"
+  },
+  "svelte": {
+    "oldest": "5.46.4",
+    "newest": "5.63.0"
+  }
+}

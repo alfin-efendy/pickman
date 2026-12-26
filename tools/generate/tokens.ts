@@ -10,17 +10,16 @@ import { readFileSync } from "node:fs"
 import { accentFamily, alphaToByte, parseColor, type Rgb } from "../../web/svelte/src/behavior/accent"
 
 export type TokenType =
-  | "color"
-  | "dimension"
-  | "fontFamily"
-  | "fontWeight"
-  | "number"
-  | "duration"
-  | "cubicBezier"
-  | "shadow"
+  "color" | "dimension" | "fontFamily" | "fontWeight" | "number" | "duration" | "cubicBezier" | "shadow"
 
 export type ColorValue = Rgb
-export type ShadowValue = { color: ColorValue; offsetX: number; offsetY: number; blur: number; spread: number }
+export type ShadowValue = {
+  color: ColorValue
+  offsetX: number
+  offsetY: number
+  blur: number
+  spread: number
+}
 export type TokenValue = ColorValue | ShadowValue | number | number[] | string[]
 
 export type Token = {
@@ -53,12 +52,20 @@ function flatten(node: RawNode, path: string[] = [], inherited?: string): RawTok
   const type = (node.$type as string | undefined) ?? inherited
   if ("$value" in node) {
     if (!type) throw new Error(`the token ${path.join(".")} has no type`)
-    return [{ path, type: type as TokenType, value: node.$value, description: node.$description as string | undefined }]
+    return [
+      {
+        path,
+        type: type as TokenType,
+        value: node.$value,
+        description: node.$description as string | undefined,
+      },
+    ]
   }
   const leaves: RawToken[] = []
   for (const [key, child] of Object.entries(node)) {
     if (key.startsWith("$")) continue
-    if (!isNode(child)) throw new Error(`the entry ${[...path, key].join(".")} is neither a group nor a token`)
+    if (!isNode(child))
+      throw new Error(`the entry ${[...path, key].join(".")} is neither a group nor a token`)
     leaves.push(...flatten(child, [...path, key], type))
   }
   return leaves
@@ -148,7 +155,13 @@ export function readTokens(designRoot: string = DESIGN_ROOT): Map<string, Token>
   }
 
   const tokens = new Map<string, Token>()
-  const add = (path: string[], type: TokenType, light: TokenValue, dark: TokenValue, description?: string) => {
+  const add = (
+    path: string[],
+    type: TokenType,
+    light: TokenValue,
+    dark: TokenValue,
+    description?: string,
+  ) => {
     const name = path.join(".")
     if (tokens.has(name)) throw new Error(`the token ${name} stands twice`)
     const token: Token = { name, path, group: path[0]!, type, light, dark }
@@ -160,7 +173,9 @@ export function readTokens(designRoot: string = DESIGN_ROOT): Map<string, Token>
   const colorsOf = (mode: "light" | "dark") => {
     const tree = { ...base, ...modes[mode] }
     const leaves = flatten(modes[mode])
-    return new Map(leaves.map((leaf) => [leaf.path.join("."), { leaf, value: readValue(leaf, tree) as ColorValue }]))
+    return new Map(
+      leaves.map((leaf) => [leaf.path.join("."), { leaf, value: readValue(leaf, tree) as ColorValue }]),
+    )
   }
   const colors = { light: colorsOf("light"), dark: colorsOf("dark") }
 

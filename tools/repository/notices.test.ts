@@ -4,7 +4,9 @@ import { join } from "node:path"
 
 const ROOT = join(import.meta.dir, "..", "..")
 const notices = () =>
-  existsSync(join(ROOT, "THIRD_PARTY_NOTICES.md")) ? readFileSync(join(ROOT, "THIRD_PARTY_NOTICES.md"), "utf8") : ""
+  existsSync(join(ROOT, "THIRD_PARTY_NOTICES.md"))
+    ? readFileSync(join(ROOT, "THIRD_PARTY_NOTICES.md"), "utf8")
+    : ""
 
 describe("THIRD_PARTY_NOTICES.md", () => {
   test("names beUI with its MIT notice", () => {

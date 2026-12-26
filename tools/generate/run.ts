@@ -42,10 +42,15 @@ async function modulesOf<T>(folder: string): Promise<{ file: string; module: T }
   return modules
 }
 
-export async function generate(options: GenerateOptions = {}): Promise<GenerateResult> {
+/**
+ * What `bun run generate` would write, without writing anything. The check for generated files
+ * reads it and compares the bytes, so the generator stays the one source of what belongs there.
+ * While a rule returns an entry, there are no files: the run would write nothing.
+ */
+export async function plan(
+  options: GenerateOptions = {},
+): Promise<{ files: GeneratedFile[]; refusals: Refusal[] }> {
   const root = options.root ?? REPOSITORY_ROOT
-  const log = options.log ?? ((line: string) => console.log(line))
-  const warn = options.warn ?? ((line: string) => console.error(line))
   const input: GenerateInput = {
     root,
     tokens: readTokens(options.designRoot ?? join(root, "design")),
@@ -56,16 +61,28 @@ export async function generate(options: GenerateOptions = {}): Promise<GenerateR
     if (typeof module.refuse !== "function") throw new Error(`the rule ${file} exports no refuse()`)
     refusals.push(...module.refuse(input))
   }
+  if (refusals.length > 0) return { files: [], refusals }
+
+  const files: GeneratedFile[] = []
+  for (const { file, module } of await modulesOf<Writer>(
+    options.writersDir ?? join(import.meta.dir, "writers"),
+  )) {
+    if (typeof module.write !== "function") throw new Error(`the writer ${file} exports no write()`)
+    files.push(...module.write(input))
+  }
+  return { files, refusals }
+}
+
+export async function generate(options: GenerateOptions = {}): Promise<GenerateResult> {
+  const root = options.root ?? REPOSITORY_ROOT
+  const log = options.log ?? ((line: string) => console.log(line))
+  const warn = options.warn ?? ((line: string) => console.error(line))
+
+  const { files, refusals } = await plan(options)
   if (refusals.length > 0) {
     warn("bun run generate wrote nothing:")
     for (const refusal of refusals) warn(`  ${refusal.place}: ${refusal.reason}`)
     return { code: 1, changed: [], refusals }
-  }
-
-  const files: GeneratedFile[] = []
-  for (const { file, module } of await modulesOf<Writer>(options.writersDir ?? join(import.meta.dir, "writers"))) {
-    if (typeof module.write !== "function") throw new Error(`the writer ${file} exports no write()`)
-    files.push(...module.write(input))
   }
 
   const changed: string[] = []
@@ -84,6 +101,10 @@ export async function generate(options: GenerateOptions = {}): Promise<GenerateR
   }
 
   for (const path of changed) log(`  ${path}`)
-  log(changed.length === 0 ? `${files.length} files, none changed.` : `${changed.length} of ${files.length} files changed.`)
+  log(
+    changed.length === 0
+      ? `${files.length} files, none changed.`
+      : `${changed.length} of ${files.length} files changed.`,
+  )
   return { code: 0, changed, refusals: [] }
 }

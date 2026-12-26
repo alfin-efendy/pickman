@@ -16,7 +16,10 @@ const variable = (name: string) =>
 
 const declaration = (name: string) => {
   const line = css.split("\n").find((candidate) => candidate.trim().startsWith(`${variable(name)}:`))
-  return line?.trim().replace(`${variable(name)}: `, "").replace(/;$/, "")
+  return line
+    ?.trim()
+    .replace(`${variable(name)}: `, "")
+    .replace(/;$/, "")
 }
 
 describe("the CSS writer", () => {
@@ -76,7 +79,7 @@ describe("the CSS writer", () => {
   })
 
   test("writes families, weights, numbers, durations, curves and shadows in CSS form", () => {
-    expect(declaration("text.family.sans")).toBe('Inter, system-ui, sans-serif')
+    expect(declaration("text.family.sans")).toBe("Inter, system-ui, sans-serif")
     expect(declaration("text.code.family")).toBe('"JetBrains Mono", ui-monospace, monospace')
     expect(declaration("text.title.weight")).toBe("500")
     expect(declaration("text.title.tracking")).toBe("-0.025")

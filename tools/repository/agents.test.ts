@@ -3,7 +3,8 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 const ROOT = join(import.meta.dir, "..", "..")
-const agents = () => (existsSync(join(ROOT, "AGENTS.md")) ? readFileSync(join(ROOT, "AGENTS.md"), "utf8") : "")
+const agents = () =>
+  existsSync(join(ROOT, "AGENTS.md")) ? readFileSync(join(ROOT, "AGENTS.md"), "utf8") : ""
 
 describe("AGENTS.md", () => {
   test("holds the commands of the repository", () => {
@@ -27,6 +28,38 @@ describe("AGENTS.md", () => {
     }
   })
 
+  test("names what a check of bun run check is, and where the versions stand", () => {
+    const text = agents()
+    for (const part of [
+      "tools/check/checks/",
+      "{ root, versions }",
+      "tools/check/types.ts",
+      "{ failures: [{ place, reason }], notes: [text] }",
+      "versions.json",
+    ]) {
+      expect({ part, named: text.includes(part) }).toEqual({ part, named: true })
+    }
+  })
+
+  test("names the four parts of the check", () => {
+    const text = agents()
+    for (const part of ["design", "web", "flutter", "rust"]) {
+      expect({ part, named: text.includes(`\`${part}\``) }).toEqual({ part, named: true })
+    }
+  })
+
+  test("names the seam of the commands and of the gallery", () => {
+    const text = agents()
+    for (const seam of [
+      "tools/commands/",
+      "start(args)",
+      "tools/gallery/<platform>.ts",
+      "open(page, choices)",
+    ]) {
+      expect({ seam, named: text.includes(seam) }).toEqual({ seam, named: true })
+    }
+  })
+
   test("holds the three layers and the direction of an import", () => {
     const text = agents()
     for (const layer of ["values", "behaviour", "components"]) {
@@ -36,7 +69,11 @@ describe("AGENTS.md", () => {
 
   test("holds the rules for names", () => {
     const text = agents()
-    for (const name of ["--pm-color-primary-text", "PmColors.light.primaryText", "Colors::LIGHT.primary_text"]) {
+    for (const name of [
+      "--pm-color-primary-text",
+      "PmColors.light.primaryText",
+      "Colors::LIGHT.primary_text",
+    ]) {
       expect({ name, named: text.includes(name) }).toEqual({ name, named: true })
     }
   })

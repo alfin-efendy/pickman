@@ -101,7 +101,12 @@ export function write(input: GenerateInput): GeneratedFile[] {
   for (const [group, tokens] of groups) {
     const name = rustType(group)
     const constants: [string, "light" | "dark"][] =
-      group === "color" ? [["LIGHT", "light"], ["DARK", "dark"]] : [["BASE", "light"]]
+      group === "color"
+        ? [
+            ["LIGHT", "light"],
+            ["DARK", "dark"],
+          ]
+        : [["BASE", "light"]]
     lines.push(
       "",
       `/// The ${group} tokens. Read them from the theme, group by group.`,

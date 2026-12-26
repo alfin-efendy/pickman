@@ -64,7 +64,10 @@ describe("accentFamily against design/vectors/accent.json", () => {
         outline: formatColor(family.outline),
       }
       const roles = ["fill", "on", "hover", "pressed", "text", "outline"] as const
-      const report = roles.map((role) => `${role}: ${got[role]} against ${kase[role]}, ${channelsApart(got[role], kase[role])} apart`)
+      const report = roles.map(
+        (role) =>
+          `${role}: ${got[role]} against ${kase[role]}, ${channelsApart(got[role], kase[role])} apart`,
+      )
       const tooFarApart = roles.filter((role) => channelsApart(got[role], kase[role]) > tolerance)
       expect({ tooFarApart, report }).toEqual({ tooFarApart: [], report })
     })

@@ -55,7 +55,10 @@ describe("bun run generate", () => {
     const place = sandbox()
     const first = run(place)
     // bun run itself echoes the command it starts; nothing else belongs on the error stream.
-    expect({ code: first.code, err: first.err.trim() }).toEqual({ code: 0, err: "$ bun tools/generate/index.ts" })
+    expect({ code: first.code, err: first.err.trim() }).toEqual({
+      code: 0,
+      err: "$ bun tools/generate/index.ts",
+    })
     for (const path of GENERATED) {
       expect({ path, written: existsSync(join(place, path)) }).toEqual({ path, written: true })
       expect(first.out).toContain(path)
@@ -66,7 +69,10 @@ describe("bun run generate", () => {
     const place = sandbox()
     expect(existsSync(join(place, "tools", "generate", "rules"))).toBe(false)
     const first = run(place)
-    expect({ code: first.code, err: first.err.trim() }).toEqual({ code: 0, err: "$ bun tools/generate/index.ts" })
+    expect({ code: first.code, err: first.err.trim() }).toEqual({
+      code: 0,
+      err: "$ bun tools/generate/index.ts",
+    })
     expect(GENERATED.filter((path) => !existsSync(join(place, path)))).toEqual([])
   })
 
@@ -106,7 +112,13 @@ describe("bun run generate", () => {
     const place = sandbox()
     run(place)
     const file = join(place, "design", "tokens", "base.tokens.json")
-    writeFileSync(file, readFileSync(file, "utf8").replace('"s16": { "$value": { "value": 16', '"s16": { "$value": { "value": 18'))
+    writeFileSync(
+      file,
+      readFileSync(file, "utf8").replace(
+        '"s16": { "$value": { "value": 16',
+        '"s16": { "$value": { "value": 18',
+      ),
+    )
     const again = run(place)
     expect(again.code).toBe(0)
     expect(again.out).toContain("web/svelte/src/tokens/tokens.css")
@@ -138,7 +150,13 @@ describe("bun run generate", () => {
     run(place)
     const before = GENERATED.map((path) => readFileSync(join(place, path), "utf8"))
     const file = join(place, "design", "tokens", "base.tokens.json")
-    writeFileSync(file, readFileSync(file, "utf8").replace('"s16": { "$value": { "value": 16', '"s16": { "$value": { "value": 18'))
+    writeFileSync(
+      file,
+      readFileSync(file, "utf8").replace(
+        '"s16": { "$value": { "value": 16',
+        '"s16": { "$value": { "value": 18',
+      ),
+    )
     writeFileSync(
       join(rulesDir(place), "trial.ts"),
       [

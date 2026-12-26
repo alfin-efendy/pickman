@@ -3,12 +3,35 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "workspaces": ["web/svelte", "web/gallery"],
+  "workspaces": [
+    "web/svelte",
+    "web/gallery"
+  ],
   "scripts": {
     "generate": "bun tools/generate/index.ts",
+    "check": "bun tools/check/index.ts",
+    "gallery": "bun tools/gallery/index.ts",
+    "pictures": "bun tools/commands/index.ts pictures",
+    "compare": "bun tools/commands/index.ts compare",
+    "release": "bun tools/commands/index.ts release",
     "test": "bun test"
   },
   "engines": {
     "bun": ">=1.5.0"
+  },
+  "devDependencies": {
+    "@google/design.md": "0.5.0",
+    "@playwright/test": "1.66.1",
+    "@sveltejs/package": "4.0.1",
+    "@sveltejs/ts-content-mapper": "0.2.2",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@types/bun": "1.5.0",
+    "prettier": "3.10.3",
+    "prettier-plugin-svelte": "4.2.0",
+    "svelte": "5.63.0",
+    "svelte-check": "4.8.2",
+    "svelte-oldest": "npm:svelte@5.46.4",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
   }
 }

@@ -20,7 +20,8 @@ const TYPES: Record<Token["type"], string> = {
 
 const double = (value: number) => (Number.isInteger(value) ? `${value}.0` : String(value))
 const pair = (value: number) => value.toString(16).toUpperCase().padStart(2, "0")
-const color = (value: ColorValue) => `Color(0x${pair(value.a)}${pair(value.r)}${pair(value.g)}${pair(value.b)})`
+const color = (value: ColorValue) =>
+  `Color(0x${pair(value.a)}${pair(value.r)}${pair(value.g)}${pair(value.b)})`
 
 function shadow(value: ShadowValue): string {
   return (
@@ -58,13 +59,7 @@ export function write(input: GenerateInput): GeneratedFile[] {
     groups.set(token.group, kept)
   }
 
-  const lines = [
-    `// ${GENERATED_BY}`,
-    "",
-    "import 'dart:ui';",
-    "",
-    "import 'value.dart';",
-  ]
+  const lines = [`// ${GENERATED_BY}`, "", "import 'dart:ui';", "", "import 'value.dart';"]
 
   for (const [group, tokens] of groups) {
     const name = dartClass(group)

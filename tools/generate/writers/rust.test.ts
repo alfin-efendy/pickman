@@ -11,7 +11,11 @@ const tokens = readTokens()
 const files = write({ root: "/nowhere", tokens })
 const rust = files[0]!.content
 
-/** What rustfmt would change in the written file, read with the settings of rust/rustfmt.toml. */
+/**
+ * What rustfmt would change in the written file, read with the settings of rust/rustfmt.toml.
+ * The agreement that this writer emits what rustfmt would stays pinned here: `bun run check rust`
+ * leaves generated files alone (its AC3), so the writer itself is the place that holds it.
+ */
 function rustfmtDiff(content: string): { code: number | null; diff: string } {
   const place = mkdtempSync(join(tmpdir(), "pickman-rustfmt-"))
   try {
@@ -22,7 +26,10 @@ function rustfmtDiff(content: string): { code: number | null; diff: string } {
       { stdout: "pipe", stderr: "pipe" },
     )
     const decode = new TextDecoder()
-    return { code: result.exitCode, diff: (decode.decode(result.stdout) + decode.decode(result.stderr)).trim() }
+    return {
+      code: result.exitCode,
+      diff: (decode.decode(result.stdout) + decode.decode(result.stderr)).trim(),
+    }
   } finally {
     rmSync(place, { recursive: true, force: true })
   }

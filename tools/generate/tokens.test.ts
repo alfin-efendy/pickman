@@ -7,7 +7,8 @@ const tokens = readTokens()
 
 const token = (name: string): Token => {
   const found = tokens.get(name)
-  if (!found) throw new Error(`no token ${name}: the file holds ${[...tokens.keys()].slice(0, 8).join(", ")} …`)
+  if (!found)
+    throw new Error(`no token ${name}: the file holds ${[...tokens.keys()].slice(0, 8).join(", ")} …`)
   return found
 }
 
@@ -15,7 +16,13 @@ const hex = (name: string, mode: "light" | "dark") => formatColor(token(name)[mo
 
 describe("readTokens", () => {
   test("gives a token by its name, with its type and both values", () => {
-    expect(token("space.s4")).toMatchObject({ name: "space.s4", group: "space", type: "dimension", light: 4, dark: 4 })
+    expect(token("space.s4")).toMatchObject({
+      name: "space.s4",
+      group: "space",
+      type: "dimension",
+      light: 4,
+      dark: 4,
+    })
   })
 
   test("reads the colours of light and of dark from their own files", () => {
@@ -97,7 +104,17 @@ describe("readTokens", () => {
 
   test("holds every name of the token files and nothing else", () => {
     const groups = [...new Set([...tokens.values()].map((t) => t.group))]
-    expect(groups).toEqual(["color", "space", "radius", "control", "breakpoint", "opacity", "text", "shadow", "motion"])
+    expect(groups).toEqual([
+      "color",
+      "space",
+      "radius",
+      "control",
+      "breakpoint",
+      "opacity",
+      "text",
+      "shadow",
+      "motion",
+    ])
     expect([...tokens.keys()].filter((name) => name.includes("$"))).toEqual([])
     expect(tokens.get("color.primary")).toBeUndefined()
   })

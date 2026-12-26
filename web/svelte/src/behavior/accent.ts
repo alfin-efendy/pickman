@@ -172,7 +172,10 @@ export function accentFamily(fill: Rgb, surfaces: Surfaces, mode: Mode): AccentF
   const tint: Rgb = { ...opaqueFill, a: alphaToByte(0.1) }
   const tintHover: Rgb = { ...opaqueFill, a: alphaToByte(0.16) }
   const under = [surfaces.page, surfaces.card]
-  const surfacesBelow = [...under, ...under.flatMap((surface) => [over(tint, surface), over(tintHover, surface)])]
+  const surfacesBelow = [
+    ...under,
+    ...under.flatMap((surface) => [over(tint, surface), over(tintHover, surface)]),
+  ]
 
   return {
     fill: opaqueFill,
