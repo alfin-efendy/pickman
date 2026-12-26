@@ -127,6 +127,30 @@ describe("the check with cargo clippy", () => {
     300_000,
   )
 
+  testWithCargo(
+    "settings of clippy that it cannot read fail the check, with their file and what is wrong in it",
+    () => {
+      const ran = runCheck(place(sound, { "rust/clippy.toml": "no-such-setting = true\n" }), "rust")
+      expect(ran.code).toBe(1)
+      expect(ran.text).toContain("rust/clippy.toml:1:1: error: unknown field name")
+      expect(ran.text).toContain("1 failure in")
+    },
+    300_000,
+  )
+
+  testWithCargo(
+    "cargo that gives up before it reads a file fails the check, and says why",
+    () => {
+      const manifest = trialRust(sound)["rust/crates/trial/Cargo.toml"]!
+      const missing = '\n[dependencies]\nnowhere = { path = "../nowhere" }\n'
+      const ran = runCheck(place(sound, { "rust/crates/trial/Cargo.toml": `${manifest}${missing}` }), "rust")
+      expect(ran.code).toBe(1)
+      expect(ran.text).toContain("failed to load manifest for dependency `nowhere`")
+      expect(ran.text).toContain("1 failure in")
+    },
+    300_000,
+  )
+
   test("a PATH without cargo fails the check and names it", () => {
     const ran = runCheckWith(place(sound), pathWithout("cargo"), "rust")
     expect(ran.code).toBe(1)

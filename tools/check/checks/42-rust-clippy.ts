@@ -17,11 +17,14 @@ export const part = "rust"
 /** What cargo says at the end of findings it has named with their file already. */
 const SUMMARY = /^error: (`[^`]+` \(.+\) generated \d+ warning|warnings are denied by |could not compile `)/
 
-/** The short format writes one line per finding: path:line:column: error|warning: what it is. */
+/**
+ * The short format writes one line per finding: path:line:column: error|warning: what it is. The path
+ * is that of a Rust file, or of rust/clippy.toml when clippy cannot read its settings.
+ */
 function findingsOf(ran: Ran, root: string): Finding[] {
   const findings: Finding[] = []
   for (const line of ran.text.split("\n")) {
-    const said = /^(.+?\.rs):(\d+):(\d+): (error|warning)(\[[^\]]+\])?: (.*)$/.exec(line.trim())
+    const said = /^(.+?):(\d+):(\d+): (error|warning)(\[[^\]]+\])?: (.*)$/.exec(line.trim())
     if (!said) continue
     findings.push({
       file: placeIn(root, said[1] as string, "rust"),
@@ -47,6 +50,11 @@ export function run(input: CheckInput): CheckResult {
   if (ran.code === 0) return { failures: [], notes: [] }
 
   const findings = findingsOf(ran, input.root)
+  if (findings.length === 0) {
+    // Cargo gave up before it read a file, over a manifest or a build script, and says why below its
+    // first line.
+    return { failures: [{ place: "cargo clippy", reason: brokeDownReason("cargo clippy", ran) }], notes: [] }
+  }
   const { failures, notes } = byTracked(input.root, findings)
   const errors = ran.text
     .split("\n")
@@ -63,7 +71,5 @@ export function run(input: CheckInput): CheckResult {
     ))
       ofNoFile.push({ place: "cargo clippy", reason: `${line}, so what builds on it was not read` })
   }
-  if (findings.length + ofNoFile.length === 0)
-    ofNoFile.push({ place: "cargo clippy", reason: brokeDownReason("cargo clippy", ran) })
   return { failures: [...failures, ...ofNoFile], notes }
 }
