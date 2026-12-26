@@ -5,14 +5,17 @@ import { existsSync } from "node:fs"
 import { join } from "node:path"
 
 import { flutterPackages } from "../packages"
+import { placeIn } from "../place"
 import { brokeDownReason, missingReason, start } from "../tool"
+import type { Ran } from "../tool"
 import type { CheckInput, CheckResult, Failure } from "../types"
 
 export const part = "flutter"
 
 type Event = {
   type?: string
-  test?: { id?: number; name?: string; url?: string | null; root_url?: string | null }
+  suite?: { id?: number; path?: string }
+  test?: { id?: number; name?: string; suiteID?: number }
   testID?: number
   result?: string
   hidden?: boolean
@@ -34,6 +37,39 @@ function events(text: string): Event[] {
     })
 }
 
+/**
+ * Each test that failed, at the file it was started from. That file is the path of its suite, on
+ * every system: the `url` of a test is where test() or testWidgets() was called, which for a widget
+ * test lies inside flutter_test.
+ */
+export function fromFlutterTest(ran: Ran, root: string, unit: string): Failure[] {
+  const failures: Failure[] = []
+  const said = events(ran.text)
+  const suites = new Map<number, string>()
+  const tests = new Map<number, Event["test"]>()
+  for (const event of said) {
+    if (event.suite?.id !== undefined && event.suite.path) suites.set(event.suite.id, event.suite.path)
+    if (event.type === "testStart" && event.test?.id !== undefined) tests.set(event.test.id, event.test)
+    if (event.type !== "testDone" || event.hidden === true) continue
+    if (event.result !== "failure" && event.result !== "error") continue
+    const test = tests.get(event.testID ?? -1)
+    const path = suites.get(test?.suiteID ?? -1)
+    failures.push({
+      place: path === undefined ? unit : placeIn(root, path, unit),
+      // A file that does not compile fails as a test of this name, before any of its own.
+      reason:
+        path !== undefined && test?.name === `loading ${path}`
+          ? "this test file cannot be loaded"
+          : `the test "${test?.name ?? "of no name"}" fails`,
+    })
+  }
+  // The last event says that the run came to its end. Without it, there may be more to tell.
+  if (failures.length === 0 || !said.some((event) => event.type === "done")) {
+    failures.push({ place: unit, reason: brokeDownReason(`flutter test in ${unit}`, ran) })
+  }
+  return failures
+}
+
 export function run(input: CheckInput): CheckResult {
   const failures: Failure[] = []
   const notes: string[] = []
@@ -50,24 +86,7 @@ export function run(input: CheckInput): CheckResult {
         notes: [],
       }
     }
-    if (ran.code === 0) continue
-
-    const said = events(ran.text)
-    const names = new Map<number, Event["test"]>()
-    for (const event of said)
-      if (event.type === "testStart" && event.test?.id !== undefined) names.set(event.test.id, event.test)
-    const before = failures.length
-    for (const event of said) {
-      if (event.type !== "testDone" || event.hidden === true) continue
-      if (event.result !== "failure" && event.result !== "error") continue
-      const test = names.get(event.testID ?? -1)
-      const url = (test?.url ?? test?.root_url ?? "").replace(/^file:\/\/\/?/, "")
-      const file = url === "" ? unit : `${unit}/${url.slice(where.replaceAll("\\", "/").length + 1)}`
-      failures.push({ place: file, reason: `the test "${test?.name ?? "of no name"}" fails` })
-    }
-    if (failures.length === before) {
-      failures.push({ place: unit, reason: brokeDownReason(`flutter test in ${unit}`, ran) })
-    }
+    if (ran.code !== 0) failures.push(...fromFlutterTest(ran, input.root, unit))
   }
   return { failures, notes }
 }

@@ -1,6 +1,7 @@
 // dart format reads every tracked Dart file. The generated Dart is left alone: `bun run generate`
 // writes it, and the check for generated files is what holds it to its writer.
 
+import { placeIn } from "../place"
 import { brokeDownReason, start } from "../tool"
 import { inGroups, trackedOfKind } from "../tracked"
 import type { CheckInput, CheckResult, Failure } from "../types"
@@ -27,19 +28,33 @@ export function run(input: CheckInput): CheckResult {
         notes: [],
       }
     }
-    // dart format writes "Changed <path>" for every file it would change.
-    const named = ran.text
-      .split("\n")
-      .map((line) => /^Changed (.+)$/.exec(line.trim())?.[1])
-      .filter((path): path is string => path !== undefined)
-      .map((path) => path.replaceAll("\\", "/"))
-    for (const file of named) {
-      failures.push({
-        place: file,
-        reason: "dart format would change this file. Run `dart format .` in flutter/.",
-      })
+    // dart format writes "Changed <path>" for every file it would change, and for one it cannot
+    // read "line 1, column 2 of <path>: <what is wrong>", as often as it stumbles over it.
+    const unreadable = new Map<string, Failure>()
+    let changed = 0
+    for (const line of ran.text.split("\n").map((entry) => entry.trim())) {
+      const would = /^Changed (.+)$/.exec(line)
+      const broken = /^line (\d+), column (\d+) of (.+?): (.+)$/.exec(line)
+      if (would) {
+        changed += 1
+        const file = placeIn(input.root, would[1] as string)
+        // The file is named rather than the folder: `dart format .` would rewrite the generated Dart.
+        failures.push({
+          place: file,
+          reason: `dart format would change this file. Run \`dart format ${file}\`.`,
+        })
+      } else if (broken) {
+        const file = placeIn(input.root, broken[3] as string)
+        if (unreadable.has(file)) continue
+        unreadable.set(file, {
+          place: `${file}:${broken[1]}:${broken[2]}`,
+          reason: `dart format cannot read this file: ${broken[4]}`,
+        })
+      }
     }
-    if (ran.code !== 0 && named.length === 0) {
+    failures.push(...unreadable.values())
+    // It ends with 1 when a file would change, and with another code when something went wrong.
+    if (ran.code !== 0 && unreadable.size === 0 && (changed === 0 || ran.code !== 1)) {
       failures.push({ place: "dart format", reason: brokeDownReason("dart format", ran) })
     }
   }
