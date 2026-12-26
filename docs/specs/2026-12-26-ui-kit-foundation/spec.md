@@ -1,7 +1,7 @@
 ---
 title: "pickman: one UI kit for Svelte, Flutter and egui, foundation and wave 1"
 spec_id: ui-kit-foundation
-status: approved
+status: in-progress
 size: standard
 created: 2026-12-26
 approved: "2026-12-26 by alfin-efendy"
