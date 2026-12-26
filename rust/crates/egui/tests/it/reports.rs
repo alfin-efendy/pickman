@@ -1,0 +1,89 @@
+//! What a development build writes to the console. The test starts itself again as a program of its
+//! own, because only there the console can be read.
+
+use std::process::Command;
+
+use egui::Context;
+use pickman_egui::theme::report;
+use pickman_egui::{Color, Fonts, Theme};
+
+use crate::frames::{frame, rested};
+
+/// Set in the second program: it then makes the mistakes instead of reading them.
+const INSIDE: &str = "PICKMAN_TEST_MAKES_THE_MISTAKES";
+
+/// Runs `mistakes` in a program of its own and gives the lines of its console that name pickman.
+fn reported(test: &str, mistakes: impl FnOnce()) -> Option<Vec<String>> {
+    if std::env::var_os(INSIDE).is_some() {
+        mistakes();
+        return None;
+    }
+    let ran = std::env::current_exe().and_then(|program| {
+        Command::new(program)
+            .args([&format!("reports::{test}"), "--exact", "--nocapture"])
+            .env(INSIDE, "1")
+            .output()
+    });
+    let ran = ran.unwrap_or_else(|error| panic!("the test cannot start itself: {error}"));
+    assert!(ran.status.success(), "{ran:?}");
+    let console = String::from_utf8_lossy(&ran.stderr);
+    let lines = console.lines().filter(|line| line.contains("pickman"));
+    Some(lines.map(str::to_owned).collect())
+}
+
+#[test]
+fn a_mistake_is_one_line_for_each_place() {
+    let lines = reported("a_mistake_is_one_line_for_each_place", || {
+        let ctx = Context::default();
+        for _ in 0..3 {
+            report(&ctx, "Select", "\"merlin\" is not among the options.");
+            report(&ctx, "Button", "It has no label.");
+        }
+    });
+    let Some(lines) = lines else { return };
+    assert_eq!(
+        lines,
+        [
+            "pickman: Select: \"merlin\" is not among the options.",
+            "pickman: Button: It has no label.",
+        ]
+    );
+}
+
+#[test]
+fn an_accent_with_transparency_is_one_line() {
+    let lines = reported("an_accent_with_transparency_is_one_line", || {
+        let ctx = rested();
+        let theme = Theme {
+            primary: Color::new(0x02, 0x85, 0xf7, 0x80).into(),
+            ..Theme::default()
+        };
+        for ms in [16.0, 32.0, 48.0] {
+            frame(&ctx, ms, |ui| theme.apply(ui.ctx()));
+        }
+    });
+    let Some(lines) = lines else { return };
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].starts_with("pickman: "), "{lines:?}");
+    assert!(lines[0].contains("#0285f780"), "{lines:?}");
+}
+
+#[test]
+fn a_family_that_the_application_never_loads_is_one_line() {
+    let lines = reported("a_family_that_the_application_never_loads_is_one_line", || {
+        let ctx = rested();
+        let theme = Theme {
+            fonts: Fonts {
+                sans: Some(egui::FontFamily::Name("Plus Jakarta Sans".into())),
+                mono: None,
+            },
+            ..Theme::default()
+        };
+        for ms in [16.0, 32.0, 48.0] {
+            frame(&ctx, ms, |ui| theme.apply(ui.ctx()));
+        }
+    });
+    let Some(lines) = lines else { return };
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("Plus Jakarta Sans"), "{lines:?}");
+}
