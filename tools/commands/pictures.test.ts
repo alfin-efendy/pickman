@@ -268,7 +268,7 @@ describe("bun run pictures", () => {
     async () => {
       const where = copyWith(HERE.platform, trialPlatform(TWO), [HERE.check])
       const go = join(where, "go.txt")
-      redraw(where, trialPlatform(TWO, { before: untilTold(go) }))
+      redraw(where, trialPlatform(TWO, { after: untilTold(go) }))
       const command = startPictures(HERE.platform, where, "--accept")
       await command.said("the trial draws")
       redraw(where, trialPlatform(TWO))
@@ -380,7 +380,7 @@ async function twoInOneCheckout(platform: string): Promise<void> {
   const source = join(where, "tools", "pictures", `${platform}.ts`)
   const go = join(where, "go.txt")
   const seen = platform === "web" && process.platform === "win32" ? inLinux(go) : go
-  writeFileSync(source, trialPlatform(TWO, { before: untilTold(seen) }))
+  writeFileSync(source, trialPlatform(TWO, { after: untilTold(seen) }))
   const first = startPictures(platform, where, "--accept")
   await first.said("the trial draws")
   writeFileSync(source, trialPlatform(CHANGED))
@@ -445,7 +445,8 @@ describe("bun run pictures web, on Windows", () => {
         const fromInside = () => startInside(where)
         const [one, two] = order === "Windows first" ? [fromWindows, fromInside] : [fromInside, fromWindows]
 
-        writeFileSync(source, trialPlatform(TWO, { before: untilTold(inLinux(go)) }))
+        // Its pictures are laid down already when the other one starts.
+        writeFileSync(source, trialPlatform(TWO, { after: untilTold(inLinux(go)) }))
         const first = one()
         await first.said("the trial draws")
         writeFileSync(source, trialPlatform(CHANGED))
