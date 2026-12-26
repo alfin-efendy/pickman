@@ -111,6 +111,9 @@ export function runCheckWith(place: string, env: Record<string, string>, ...args
   return runIn(place, ["bun", "run", "check", ...args], env)
 }
 
+/** What a tool said, as text: for the code that reads it, tried with the words of another system. */
+export const said = (code: number, text: string) => ({ code, out: text, err: "", text, missing: false })
+
 /** The folders of the PATH, as this machine writes them. */
 const pathEntries = (): string[] =>
   (process.env["PATH"] ?? "").split(process.platform === "win32" ? ";" : ":")

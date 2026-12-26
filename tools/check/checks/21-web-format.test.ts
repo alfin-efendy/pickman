@@ -43,6 +43,35 @@ describe("the check for the formatting of the web", () => {
   )
 
   test(
+    "every file Prettier cannot read is named beside the files it would change",
+    () => {
+      const ran = runCheck(
+        place({
+          "web/svelte/src/behavior/crooked.ts": unformatted,
+          "web/svelte/src/a.css": "a { color: red\n",
+          "web/svelte/src/b.ts": "export const b = (\n",
+        }),
+        "web",
+      )
+      expect(ran.code).toBe(1)
+      expect(ran.text).toContain("web/svelte/src/behavior/crooked.ts: Prettier would change this file")
+      expect(ran.text).toMatch(/web\/svelte\/src\/a\.css:1:\d+: Prettier cannot read this file: ./)
+      expect(ran.text).toMatch(/web\/svelte\/src\/b\.ts:1:\d+: Prettier cannot read this file: ./)
+      expect(ran.text).toContain("3 failures in")
+    },
+    SLOW,
+  )
+
+  test(
+    "the command the check advises names the file, so that no generated file is written over",
+    () => {
+      const ran = runCheck(place({ "web/svelte/src/behavior/crooked.ts": unformatted }), "web")
+      expect(ran.text).toContain("`bun x prettier --write web/svelte/src/behavior/crooked.ts`")
+    },
+    SLOW,
+  )
+
+  test(
     "an unformatted file in docs/specs/ passes: the check leaves docs/ as it is",
     () => {
       const ran = runCheck(

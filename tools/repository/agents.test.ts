@@ -48,6 +48,13 @@ describe("AGENTS.md", () => {
     }
   })
 
+  test("says where a browser test stands, what it is called and which runner starts it", () => {
+    const text = agents()
+    for (const part of ["web/gallery/tests/", "*.spec.ts", "@playwright/test", "bun:test", "bunfig.toml"]) {
+      expect({ part, named: text.includes(part) }).toEqual({ part, named: true })
+    }
+  })
+
   test("names the seam of the commands and of the gallery", () => {
     const text = agents()
     for (const seam of [

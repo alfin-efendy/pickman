@@ -6,6 +6,7 @@ import { join } from "node:path"
 
 import { GENERATED_BY } from "../generate/types"
 import { start } from "./tool"
+import type { CheckResult, Failure } from "./types"
 
 /** Folders whose files the formatting checks leave alone. */
 export const LEFT_ALONE = ["design/", "docs/"]
@@ -39,6 +40,36 @@ export function trackedOfKind(root: string, endings: string[]): string[] {
       !LEFT_ALONE.some((folder) => path.startsWith(folder)) &&
       !isGenerated(root, path),
   )
+}
+
+/** What a tool says is wrong at one place of one file, by its path from the root. */
+export type Finding = { file: string; at: string; reason: string }
+
+/** What a tool said: its findings, and as failures whatever it said of no file at all. */
+export type Reading = { findings: Finding[]; failures: Failure[] }
+
+/**
+ * A type check reads whatever lies below its folders, and the check answers only for what git
+ * tracks. A finding in a tracked file is a failure; a file git does not track is one note, which
+ * names the file and what stands first in it. What two tools say in the same words is listed once.
+ */
+export function byTracked(root: string, findings: Finding[]): CheckResult {
+  if (findings.length === 0) return { failures: [], notes: [] }
+  const ours = new Set(tracked(root))
+  const failures = new Map<string, Failure>()
+  const loose = new Map<string, Map<string, Failure>>()
+  for (const { file, at, reason } of findings) {
+    const failure = { place: `${file}:${at}`, reason }
+    const key = `${failure.place} ${reason}`
+    if (ours.has(file)) failures.set(key, failure)
+    else loose.set(file, (loose.get(file) ?? new Map<string, Failure>()).set(key, failure))
+  }
+  const notes = [...loose.values()].map((of) => {
+    const [first, ...more] = [...of.values()] as [Failure, ...Failure[]]
+    const rest = more.length === 0 ? "" : ` (and ${more.length} more in this file)`
+    return `${first.place}, in a file that git does not track: ${first.reason}${rest}`
+  })
+  return { failures: [...failures.values()], notes }
 }
 
 /** Files in groups, so that no command line grows past what a system takes. */

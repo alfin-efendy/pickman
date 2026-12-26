@@ -60,6 +60,26 @@ describe("the check for the tests of TypeScript", () => {
   )
 
   test(
+    "a test file that cannot be read is named beside a test that fails",
+    () => {
+      const ran = runCheck(
+        place({
+          "web/svelte/src/behavior/trial.test.ts": failing,
+          "web/svelte/src/behavior/unread.spec.ts": 'throw new TypeError("nothing to test")\n',
+        }),
+        "web",
+      )
+      expect(ran.code).toBe(1)
+      expect(ran.text).toContain('web/svelte/src/behavior/trial.test.ts: the test "two and two make five"')
+      expect(ran.text).toContain(
+        "web/svelte/src/behavior/unread.spec.ts: this test file cannot be read: nothing to test",
+      )
+      expect(ran.text).toContain("2 failures in")
+    },
+    SLOW,
+  )
+
+  test(
     "a part with no test yet is a note, not a failure",
     () => {
       const ran = runCheck(place(), "web")

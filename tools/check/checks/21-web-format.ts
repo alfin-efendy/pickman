@@ -23,18 +23,32 @@ export function run(input: CheckInput): CheckResult {
     const ran = start([BUN, "x", "prettier", "--check", "--no-color", "--log-level", "warn", ...group], {
       cwd: input.root,
     })
-    // Prettier ends with 1 when a file differs and with 2 when it could not read one.
-    const named = ran.text
-      .split("\n")
-      .map((line) => line.replace(/^\[warn] /, "").trim())
-      .filter((line) => group.includes(line))
-    for (const file of named) {
-      failures.push({
-        place: file,
-        reason: "Prettier would change this file. Run `bun x prettier --write .`.",
-      })
+    // Prettier writes "[warn] <path>" for a file it would change, and for one it cannot read
+    // "[error] <path>: <what is wrong> (line:column)", with the lines around that place below it.
+    let changed = 0
+    let unreadable = 0
+    for (const line of ran.text.split("\n").map((entry) => entry.trim())) {
+      const would = group.find((file) => line === `[warn] ${file}`)
+      const broken = group.find((file) => line.startsWith(`[error] ${file}: `))
+      if (would !== undefined) {
+        changed += 1
+        // The file is named rather than the folder, which may hold generated files as well.
+        failures.push({
+          place: would,
+          reason: `Prettier would change this file. Run \`bun x prettier --write ${would}\`.`,
+        })
+      } else if (broken !== undefined) {
+        unreadable += 1
+        const what = line.slice(`[error] ${broken}: `.length)
+        const at = /^(.*) \((\d+:\d+)\)$/.exec(what)
+        failures.push({
+          place: at ? `${broken}:${at[2]}` : broken,
+          reason: `Prettier cannot read this file: ${at ? at[1] : what}`,
+        })
+      }
     }
-    if (ran.code !== 0 && named.length === 0) {
+    // It ends with 1 when a file would change, and with 2 when something went wrong.
+    if (ran.code !== 0 && unreadable === 0 && (changed === 0 || ran.code !== 1)) {
       failures.push({ place: "prettier", reason: brokeDownReason("prettier --check", ran) })
     }
   }

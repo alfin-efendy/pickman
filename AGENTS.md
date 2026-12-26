@@ -17,15 +17,16 @@ Bun is the only JavaScript runtime. Every command runs from the root of the repo
 | `bun run pictures <web\|flutter\|egui> [page]` | makes the pictures of a platform and compares them with the accepted ones |
 | `bun run compare` | one HTML page with all three platforms side by side |
 | `bun run release <version>` | the version in every package and the tags, all on this machine |
-| `bun test` | the tests of `tools/` and of the web |
+| `bun test` | the tests of `tools/` and of the web, without the browser tests |
 
 A writer in `tools/generate/writers/` and a rule in `tools/generate/rules/` are each one file,
 found by its folder, and are called with one object, `GenerateInput` from
 `tools/generate/types.ts`: `{ root, tokens }`.
 
 Per platform: `cargo build`, `cargo clippy --workspace --all-targets` and `cargo test` in
-`rust/`; `flutter analyze` and `flutter test` in `flutter/pickman` and `flutter/gallery`.
-Flutter is not on the PATH of every shell; add it before a `flutter` or `dart` command.
+`rust/`, where a warning fails the check as an error does; `flutter analyze` and `flutter test` in
+`flutter/pickman` and `flutter/gallery`. Flutter is not on the PATH of every shell; add it before a
+`flutter` or `dart` command.
 
 ## The check
 
@@ -46,6 +47,16 @@ it was asked for something that is no part.
   everything below `design/` and `docs/` as they are. Prettier reads `.ts`, `.svelte`, `.css`,
   `.json`, `.yaml` and `.html`; Markdown is left to the people who read it and to the lint of
   `DESIGN.md`. Dart is read by `dart format`, Rust by `rustfmt`.
+- The type checks, which are `tsc`, `svelte-check`, `flutter analyze` and `cargo clippy`, fail only
+  for files that git tracks. What they find in another file is a note that names it. An error of no
+  file at all, such as a broken configuration, is always a failure.
+- A test of TypeScript is called `*.test.ts`, stands beside what it tests and imports from
+  `bun:test`. A browser test is called `*.spec.ts`, stands in `web/gallery/tests/` and imports from
+  `@playwright/test`. The folder decides which runner starts a test: `bunfig.toml` keeps Bun out of
+  `web/gallery/tests/`, and Playwright looks nowhere else. No list names a test.
+- A test that calls a tool which may be missing is written with `testNeeding("flutter")` from
+  `tools/check/needs.ts`. Without the tool it shows as skipped, under a name that says which one is
+  missing.
 - The tests of a check run against a copy of the repository with one fault in it, never against
   this checkout. `tools/check/sandbox.ts` makes such a copy; it leaves `*.test.ts` out, so that
   `bun test` inside a copy can never start `bun run check` again.
