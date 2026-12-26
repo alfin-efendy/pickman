@@ -2,7 +2,7 @@
 // It reads the tokens, asks every rule, and writes every file a writer gives.
 // While a rule returns an entry, no file is written.
 
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 
@@ -26,9 +26,13 @@ export type GenerateOptions = {
 
 export type GenerateResult = { code: number; changed: string[]; refusals: Refusal[] }
 
-/** Every module of a folder, in the order of the file names. Tests are not modules of it. */
+/**
+ * Every module of a folder, in the order of the file names. Tests are not modules of it.
+ * A folder that does not stand holds no module: git records no empty folder, so a fresh clone
+ * has no `rules/` until the first rule lands.
+ */
 async function modulesOf<T>(folder: string): Promise<{ file: string; module: T }[]> {
-  const names = readdirSync(folder)
+  const names = (existsSync(folder) ? readdirSync(folder) : [])
     .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
     .sort()
   const modules = []

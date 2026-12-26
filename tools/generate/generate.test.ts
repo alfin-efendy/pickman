@@ -3,6 +3,8 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { generate } from "./run"
+
 const ROOT = join(import.meta.dir, "..", "..")
 const GENERATED = [
   "web/svelte/src/tokens/tokens.css",
@@ -23,7 +25,16 @@ function sandbox(): string {
     join(place, "web", "svelte", "src", "behavior", "accent.ts"),
   )
   for (const file of ["package.json", "bunfig.toml"]) cpSync(join(ROOT, file), join(place, file))
+  // Git records no empty folder, so a fresh clone has no rules/ folder at all. A sandbox starts the same way.
+  rmSync(join(place, "tools", "generate", "rules"), { recursive: true, force: true })
   return place
+}
+
+/** The folder a rule has to stand in. A test that lands a trial rule makes it, as ticket 03 will. */
+function rulesDir(place: string): string {
+  const folder = join(place, "tools", "generate", "rules")
+  mkdirSync(folder, { recursive: true })
+  return folder
 }
 
 function run(place: string) {
@@ -49,6 +60,27 @@ describe("bun run generate", () => {
       expect({ path, written: existsSync(join(place, path)) }).toEqual({ path, written: true })
       expect(first.out).toContain(path)
     }
+  })
+
+  test("writes every generated file in a copy of tools/ that has no rules/ folder", () => {
+    const place = sandbox()
+    expect(existsSync(join(place, "tools", "generate", "rules"))).toBe(false)
+    const first = run(place)
+    expect({ code: first.code, err: first.err.trim() }).toEqual({ code: 0, err: "$ bun tools/generate/index.ts" })
+    expect(GENERATED.filter((path) => !existsSync(join(place, path)))).toEqual([])
+  })
+
+  test("a folder the generator scans that does not stand holds no module, and is no failure", async () => {
+    const place = sandbox()
+    const result = await generate({
+      root: place,
+      designRoot: join(place, "design"),
+      rulesDir: join(place, "tools", "generate", "rules"),
+      writersDir: join(place, "tools", "generate", "nowhere"),
+      log: () => {},
+      warn: () => {},
+    })
+    expect(result).toEqual({ code: 0, changed: [], refusals: [] })
   })
 
   test("prints the path of a changed file with forward slashes on Windows too", () => {
@@ -84,7 +116,7 @@ describe("bun run generate", () => {
   test("a rule that returns an entry stops the run, with its place and its reason", () => {
     const place = sandbox()
     writeFileSync(
-      join(place, "tools", "generate", "rules", "trial.ts"),
+      join(rulesDir(place), "trial.ts"),
       [
         'import type { GenerateInput, Refusal } from "../types"',
         "",
@@ -108,7 +140,7 @@ describe("bun run generate", () => {
     const file = join(place, "design", "tokens", "base.tokens.json")
     writeFileSync(file, readFileSync(file, "utf8").replace('"s16": { "$value": { "value": 16', '"s16": { "$value": { "value": 18'))
     writeFileSync(
-      join(place, "tools", "generate", "rules", "trial.ts"),
+      join(rulesDir(place), "trial.ts"),
       [
         'import type { GenerateInput, Refusal } from "../types"',
         "",
