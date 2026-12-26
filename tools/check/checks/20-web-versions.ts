@@ -1,6 +1,6 @@
 // Playwright, its browsers and the two Svelte versions are the ones versions.json names.
 // The pictures of a component depend on the browser down to its revision, so another one is a
-// failure. A browser that is not installed yet is a note: ticket 09 installs Firefox and WebKit.
+// failure, and so is a browser that is not installed.
 
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -13,14 +13,10 @@ export const part = "web"
 /** The browsers the kit draws with. The others of Playwright are tools of its own. */
 const BROWSERS = ["chromium", "chromium-headless-shell", "firefox", "webkit"]
 
-/** The browser the web tests need today. Firefox and WebKit come with ticket 09. */
-const NEEDED = ["chromium", "chromium-headless-shell"]
-
 const installed = (name: string, root: string) => ({ name, root })
 
 export function run(input: CheckInput): CheckResult {
   const failures: Failure[] = []
-  const notes: string[] = []
   void installed
 
   const missing = notInstalled(input.root, ["@playwright/test"])
@@ -68,16 +64,11 @@ export function run(input: CheckInput): CheckResult {
         browsers,
         new RegExp(`\\(playwright ${name} v${revision}\\)[\\s\\S]*?Install location:\\s+(\\S[^\\n]*)`),
       )
-      const stands = where !== undefined && existsSync(where.trim())
-      if (stands) continue
-      if (NEEDED.includes(name)) {
-        failures.push({
-          place: "playwright",
-          reason: `${name} ${wanted} is not installed. Run \`bun x playwright install ${name}\`.`,
-        })
-      } else {
-        notes.push(`${name} ${wanted} is not installed here; the pictures of ticket 09 install it`)
-      }
+      if (where !== undefined && existsSync(where.trim())) continue
+      failures.push({
+        place: "playwright",
+        reason: `${name} ${wanted} is not installed. Run \`bun x playwright install ${name}\`.`,
+      })
     }
   }
 
@@ -103,5 +94,5 @@ export function run(input: CheckInput): CheckResult {
     }
   }
 
-  return { failures, notes }
+  return { failures, notes: [] }
 }

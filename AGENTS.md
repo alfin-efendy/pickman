@@ -65,6 +65,31 @@ it was asked for something that is no part.
   `bun run gallery <platform>` starts `open(page, choices)` in `tools/gallery/<platform>.ts`.
   Without that file, a command answers "Not built yet." with exit code 2.
 
+## The pictures
+
+`bun run pictures <web|flutter|egui> [page]` makes the pictures of a gallery, compares them pixel by
+pixel with the accepted ones, and names each that is new, differs or is left over. It then ends
+with 1, and `build/pictures/<platform>/` holds the `new` ones, the `accepted` ones and the marked
+`difference`. With `--accept` the new ones become the accepted ones; committing them accepts them
+for everybody, so look at them first.
+
+- The accepted pictures stand in `web/gallery/pictures/`, `flutter/gallery/pictures/` and
+  `rust/gallery/pictures/`, in scale 1. Letters and edges differ between systems, so those of the
+  web and of Flutter are made on Linux and those of egui on Windows. `bun run check` compares the
+  pictures of the system it runs on and says which it left out.
+- A platform takes part with one file, `tools/pictures/<platform>.ts`, that exports
+  `make(pages, folder, scale)`. It writes `<page>/<example>.<mode>.png` below `folder`, in lower case
+  with hyphens, and `mode` is `light` or `dark`. With no pages it makes every page. It runs in the
+  root of the checkout, as a process of its own.
+- From Windows, the command draws in the WSL distribution `my-ubuntu`. It copies the files that git
+  tracks or would track into the distribution, one folder for each checkout, and installs the
+  packages there. One run at a time uses the distribution; the next one says whom it waits for.
+- `wsl -d my-ubuntu -- bash tools/pictures/setup-linux.sh` installs the versions of `versions.json`
+  there. Run it again when that file changes. Everything stays below `~/.local/share/pickman`, and
+  `. tools/pictures/linux-env.sh` puts it on the PATH of a shell. Removing that folder removes it all.
+- To install a browser for Playwright on Windows, set `PLAYWRIGHT_SKIP_BROWSER_GC=1`: without it,
+  Playwright removes browsers that other projects on the machine may use.
+
 ## Layout and layers
 
 ```text

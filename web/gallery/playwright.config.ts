@@ -1,6 +1,5 @@
 // The browser tests of the web gallery. `bun run check web` starts them with Bun as the runtime.
-// The pages themselves, the pictures and the sweeps come with tickets 09, 16 and 19; until then
-// the folder `tests/` does not stand, and the check says so under its part rather than failing.
+// The cases of the contracts and the sweeps over the pages come with tickets 16 and 19.
 
 import { defineConfig } from "@playwright/test"
 

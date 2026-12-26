@@ -4,6 +4,12 @@
 node_modules/
 dist/
 
+# What a command makes to be looked at: bun run pictures writes below build/pictures/
+/build/
+
+# What Playwright keeps of a browser test that failed
+web/gallery/test-results/
+
 # Rust. Two worktrees never share a target folder, so every one of them builds its own.
 target/
 

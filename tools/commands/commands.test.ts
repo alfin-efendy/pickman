@@ -13,19 +13,19 @@ describe("the entrance of bun run pictures, compare and release", () => {
   test(
     "a command without a file answers Not built yet. with exit code 2",
     () => {
-      const ran = runIn(place(), ["bun", "run", "pictures", "web"])
+      const ran = runIn(place(), ["bun", "run", "compare"])
       expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 2 })
       expect(ran.text).toContain("Not built yet.")
-      expect(ran.text).toContain("tools/commands/pictures.ts")
+      expect(ran.text).toContain("tools/commands/compare.ts")
     },
     SLOW,
   )
 
   test(
-    "each of the three commands of the plan answers the same, until its ticket fills it",
+    "each command of the plan answers the same, until its ticket fills it",
     () => {
       const where = place()
-      for (const command of ["pictures", "compare", "release"]) {
+      for (const command of ["compare", "release"]) {
         const ran = runIn(where, ["bun", "run", command])
         expect({ command, code: ran.code, told: ran.text.includes("Not built yet.") }).toEqual({
           command,

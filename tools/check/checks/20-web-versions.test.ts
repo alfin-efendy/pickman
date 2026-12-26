@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { removeSandboxes, runCheck, sandbox } from "../sandbox"
+import { removeSandboxes, runCheck, runCheckWith, sandbox } from "../sandbox"
 import { SLOW } from "../slow"
 
 afterEach(removeSandboxes)
@@ -72,12 +72,17 @@ describe("the check for the versions of Playwright, its browsers and Svelte", ()
   )
 
   test(
-    "a browser that is not installed yet is a note, not a failure",
+    "a browser that is not installed fails the check, each by its name and its revision",
     () => {
-      // Chromium is installed; Firefox and WebKit come with ticket 09. Until then they are notes.
-      const ran = runCheck(place(), "web")
-      expect(ran.code).toBe(0)
-      expect(ran.text).toContain("note")
+      // Playwright looks for its browsers in this folder, and nothing stands there.
+      const where = place()
+      const env = { ...process.env, PLAYWRIGHT_BROWSERS_PATH: join(where, "no-browsers") }
+      const ran = runCheckWith(where, env as Record<string, string>, "web")
+      expect(ran.code).toBe(1)
+      const browsers = JSON.parse(readFileSync(join(where, "versions.json"), "utf8")).browsers
+      for (const [name, revision] of Object.entries(browsers)) {
+        expect(ran.text).toContain(`${name} ${revision} is not installed. Run`)
+      }
     },
     SLOW,
   )

@@ -33,6 +33,8 @@ export type SandboxOptions = {
   git?: boolean
   /** Reach the installed development tools of this checkout, without installing them again. */
   modules?: boolean
+  /** How the name of the folder begins, for a test that wants a space in the path. */
+  name?: string
 }
 
 const places: string[] = []
@@ -51,7 +53,7 @@ const copy = (from: string, to: string) => {
 }
 
 export function sandbox(options: SandboxOptions = {}): string {
-  const place = mkdtempSync(join(tmpdir(), "pickman-check-"))
+  const place = mkdtempSync(join(tmpdir(), options.name ?? "pickman-check-"))
   places.push(place)
 
   // The settings of the repository, so that a tool in a copy reads what it reads here. Not
