@@ -234,9 +234,7 @@ pub struct Breakpoint {
 }
 
 impl Breakpoint {
-    pub const BASE: Breakpoint = Breakpoint {
-        compact: 640.0,
-    };
+    pub const BASE: Breakpoint = Breakpoint { compact: 640.0 };
 }
 
 /// The opacity tokens. Read them from the theme, group by group.
@@ -246,9 +244,7 @@ pub struct Opacity {
 }
 
 impl Opacity {
-    pub const BASE: Opacity = Opacity {
-        disabled: 0.5,
-    };
+    pub const BASE: Opacity = Opacity { disabled: 0.5 };
 }
 
 /// The text tokens. Read them from the theme, group by group.
@@ -374,8 +370,20 @@ pub struct Shadow {
 
 impl Shadow {
     pub const BASE: Shadow = Shadow {
-        panel: BoxShadow { color: Color::new(0x00, 0x00, 0x00, 0x29), offset_x: 0.0, offset_y: 8.0, blur: 24.0, spread: -8.0 },
-        dialog: BoxShadow { color: Color::new(0x00, 0x00, 0x00, 0x40), offset_x: 0.0, offset_y: 25.0, blur: 50.0, spread: -12.0 },
+        panel: BoxShadow {
+            color: Color::new(0x00, 0x00, 0x00, 0x29),
+            offset_x: 0.0,
+            offset_y: 8.0,
+            blur: 24.0,
+            spread: -8.0,
+        },
+        dialog: BoxShadow {
+            color: Color::new(0x00, 0x00, 0x00, 0x40),
+            offset_x: 0.0,
+            offset_y: 25.0,
+            blur: 50.0,
+            spread: -12.0,
+        },
     };
 }
 

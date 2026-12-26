@@ -7,5 +7,8 @@ use pickman_egui as _;
 fn main() {
     println!("pickman gallery for egui, version {}", env!("CARGO_PKG_VERSION"));
     println!("pages: not built yet");
-    println!("the page is drawn on {:?}", pickman_tokens::Colors::LIGHT.background);
+    println!(
+        "the page is drawn on {:?}",
+        pickman_tokens::Colors::LIGHT.background
+    );
 }

@@ -18,18 +18,40 @@ const TYPES: Record<Token["type"], string> = {
   shadow: "BoxShadow",
 }
 
+/**
+ * What rustfmt would do with a struct literal, so that the generated file needs no formatting.
+ * `max_width` is the one setting of rust/rustfmt.toml; `struct_lit_width` is rustfmt's default
+ * heuristic, 18% of it, below which the body of a literal stays on its line.
+ */
+const MAX_WIDTH = 110
+const STRUCT_LIT_WIDTH = Math.floor(MAX_WIDTH * 0.18)
+
+/** `<prefix>Name { a: 1 }<suffix>` while rustfmt would keep it on one line, else nothing. */
+function oneLine(prefix: string, name: string, fields: string[], suffix: string): string | undefined {
+  const body = fields.join(", ")
+  const line = `${prefix}${name} { ${body} }${suffix}`
+  return body.length <= STRUCT_LIT_WIDTH && line.length <= MAX_WIDTH ? line : undefined
+}
+
+/** A struct literal over several lines: one field per line, each with its comma. */
+function manyLines(prefix: string, name: string, fields: string[], suffix: string, indent: string): string[] {
+  return [`${prefix}${name} {`, ...fields.map((field) => `${indent}    ${field},`), `${indent}}${suffix}`]
+}
+
 const float = (value: number) => (Number.isInteger(value) ? `${value}.0` : String(value))
 const pair = (value: number) => `0x${value.toString(16).padStart(2, "0")}`
 const color = (value: ColorValue) =>
   `Color::new(${pair(value.r)}, ${pair(value.g)}, ${pair(value.b)}, ${pair(value.a)})`
 
-function shadow(value: ShadowValue): string {
-  return (
-    `BoxShadow { color: ${color(value.color)}, offset_x: ${float(value.offsetX)}, ` +
-    `offset_y: ${float(value.offsetY)}, blur: ${float(value.blur)}, spread: ${float(value.spread)} }`
-  )
-}
+const shadowFields = (value: ShadowValue) => [
+  `color: ${color(value.color)}`,
+  `offset_x: ${float(value.offsetX)}`,
+  `offset_y: ${float(value.offsetY)}`,
+  `blur: ${float(value.blur)}`,
+  `spread: ${float(value.spread)}`,
+]
 
+/** The value of a token on one line. A shadow is longer than rustfmt allows; see fieldLines(). */
 function value(token: Token, mode: "light" | "dark"): string {
   const raw = token[mode]
   switch (token.type) {
@@ -47,8 +69,17 @@ function value(token: Token, mode: "light" | "dark"): string {
     case "cubicBezier":
       return `Cubic::new(${(raw as number[]).map(float).join(", ")})`
     case "shadow":
-      return shadow(raw as ShadowValue)
+      return `BoxShadow { ${shadowFields(raw as ShadowValue).join(", ")} }`
   }
+}
+
+/** One field of a group's constant. A `BoxShadow` takes a nested literal of its own. */
+function fieldLines(indent: string, field: string, token: Token, mode: "light" | "dark"): string[] {
+  if (token.type !== "shadow") return [`${indent}${field}: ${value(token, mode)},`]
+  const fields = shadowFields(token[mode] as ShadowValue)
+  const prefix = `${indent}${field}: `
+  const single = oneLine(prefix, "BoxShadow", fields, ",")
+  return single ? [single] : manyLines(prefix, "BoxShadow", fields, ",", indent)
 }
 
 export function write(input: GenerateInput): GeneratedFile[] {
@@ -81,8 +112,15 @@ export function write(input: GenerateInput): GeneratedFile[] {
     lines.push("}", "", `impl ${name} {`)
     constants.forEach(([constant, mode], index) => {
       if (index > 0) lines.push("")
-      lines.push(`    pub const ${constant}: ${name} = ${name} {`)
-      for (const token of tokens) lines.push(`        ${rustField(token.path)}: ${value(token, mode)},`)
+      const prefix = `    pub const ${constant}: ${name} = `
+      const fields = tokens.map((token) => `${rustField(token.path)}: ${value(token, mode)}`)
+      const single = oneLine(prefix, name, fields, ";")
+      if (single) {
+        lines.push(single)
+        return
+      }
+      lines.push(`${prefix}${name} {`)
+      for (const token of tokens) lines.push(...fieldLines("        ", rustField(token.path), token, mode))
       lines.push("    };")
     })
     lines.push("}")

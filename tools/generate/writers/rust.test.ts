@@ -1,11 +1,32 @@
 import { describe, expect, test } from "bun:test"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
 import { readTokens } from "../tokens"
 import { write } from "./rust"
 
+const ROOT = join(import.meta.dir, "..", "..", "..")
 const tokens = readTokens()
 const files = write({ root: "/nowhere", tokens })
 const rust = files[0]!.content
+
+/** What rustfmt would change in the written file, read with the settings of rust/rustfmt.toml. */
+function rustfmtDiff(content: string): { code: number | null; diff: string } {
+  const place = mkdtempSync(join(tmpdir(), "pickman-rustfmt-"))
+  try {
+    const file = join(place, "tokens.rs")
+    writeFileSync(file, content)
+    const result = Bun.spawnSync(
+      ["rustfmt", "--check", "--config-path", join(ROOT, "rust", "rustfmt.toml"), file],
+      { stdout: "pipe", stderr: "pipe" },
+    )
+    const decode = new TextDecoder()
+    return { code: result.exitCode, diff: (decode.decode(result.stdout) + decode.decode(result.stderr)).trim() }
+  } finally {
+    rmSync(place, { recursive: true, force: true })
+  }
+}
 
 /** The Rust type of a group and the field of a token, worked out from the path. */
 const typeName = (group: string) =>
@@ -71,7 +92,24 @@ describe("the Rust writer", () => {
     expect(rust).toContain("        duration_d160: Duration::from_millis(160),")
     expect(rust).toContain("        curve_out: Cubic::new(0.16, 1.0, 0.3, 1.0),")
     expect(rust).toContain(
-      "        panel: BoxShadow { color: Color::new(0x00, 0x00, 0x00, 0x29), offset_x: 0.0, offset_y: 8.0, blur: 24.0, spread: -8.0 },",
+      [
+        "        panel: BoxShadow {",
+        "            color: Color::new(0x00, 0x00, 0x00, 0x29),",
+        "            offset_x: 0.0,",
+        "            offset_y: 8.0,",
+        "            blur: 24.0,",
+        "            spread: -8.0,",
+        "        },",
+      ].join("\n"),
     )
+  })
+
+  test("writes a constant of one field on one line", () => {
+    expect(rust).toContain("    pub const BASE: Breakpoint = Breakpoint { compact: 640.0 };")
+    expect(rust).toContain("    pub const BASE: Opacity = Opacity { disabled: 0.5 };")
+  })
+
+  test("needs no change from rustfmt, with the settings of rust/rustfmt.toml", () => {
+    expect(rustfmtDiff(rust)).toEqual({ code: 0, diff: "" })
   })
 })
