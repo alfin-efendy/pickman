@@ -94,11 +94,12 @@ pub fn transition_at(transition: Transition, start: MotionStart, ms: f64) -> Mot
         Transition::Spring(spring) => return spring_at(spring, start, ms),
         Transition::Timed { duration, curve } => (duration.as_secs_f64() * 1000.0, curve),
     };
-    if ms >= duration {
+    let time = ms.max(0.0);
+    if time >= duration {
         return at_rest(start.target);
     }
     let way = start.target - start.position;
-    let share = ms / duration;
+    let share = time / duration;
     MotionState {
         position: start.position + way * curve_at(curve, share),
         speed: way * curve_slope_at(curve, share) * 1000.0 / duration,
@@ -320,5 +321,15 @@ mod tests {
             curve,
         };
         assert_eq!(transition_at(at_once, WAY, 0.0), at_rest(30.0));
+    }
+
+    #[test]
+    fn a_duration_of_0_answers_with_the_target_also_at_a_time_before_the_start() {
+        let curve = Motion::BASE.curve_standard;
+        let at_once = Transition::Timed {
+            duration: Duration::ZERO,
+            curve,
+        };
+        assert_eq!(transition_at(at_once, WAY, -3.0), at_rest(30.0));
     }
 }

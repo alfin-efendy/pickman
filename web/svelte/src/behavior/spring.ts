@@ -68,9 +68,10 @@ export function springAt(spring: Spring, start: MotionStart, ms: number): Motion
 export function transitionAt(transition: Transition, start: MotionStart, ms: number): MotionState {
   if ("stiffness" in transition) return springAt(transition, start, ms)
   const { duration, curve } = transition
-  if (ms >= duration) return atRest(start.target)
+  const time = Math.max(0, ms)
+  if (time >= duration) return atRest(start.target)
   const way = start.target - start.position
-  const share = ms / duration
+  const share = time / duration
   return {
     position: start.position + way * curveAt(curve, share),
     speed: (way * curveSlopeAt(curve, share) * 1000) / duration,

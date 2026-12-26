@@ -101,9 +101,10 @@ PmMotionState transitionAt(
       return springAt(transition, start, ms);
     case PmTimed(:final curve):
       final duration = transition.duration.inMicroseconds / 1000;
-      if (ms >= duration) return _atRest(start.target);
+      final time = math.max(0.0, ms);
+      if (time >= duration) return _atRest(start.target);
       final way = start.target - start.position;
-      final share = ms / duration;
+      final share = time / duration;
       return PmMotionState(
         position: start.position + way * curveAt(curve, share),
         speed: way * curveSlopeAt(curve, share) * 1000 / duration,

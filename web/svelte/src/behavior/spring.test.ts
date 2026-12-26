@@ -140,4 +140,9 @@ describe("transitionAt", () => {
     const at = transitionAt({ duration: 0, curve: timed.curve }, start, 0)
     expect(at).toEqual({ position: 30, speed: 0, settled: true })
   })
+
+  test("a duration of 0 answers with the target also at a time before the start", () => {
+    const at = transitionAt({ duration: 0, curve: timed.curve }, start, -3)
+    expect(at).toEqual({ position: 30, speed: 0, settled: true })
+  })
 })

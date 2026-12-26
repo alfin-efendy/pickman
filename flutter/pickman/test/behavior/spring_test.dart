@@ -214,5 +214,13 @@ void main() {
       final atOnce = PmTimed(duration: Duration.zero, curve: timed.curve);
       expect(transitionAt(atOnce, start, 0), isAtRestAt(30));
     });
+
+    test(
+      'a duration of 0 answers with the target also at a time before the start',
+      () {
+        final atOnce = PmTimed(duration: Duration.zero, curve: timed.curve);
+        expect(transitionAt(atOnce, start, -3), isAtRestAt(30));
+      },
+    );
   });
 }
