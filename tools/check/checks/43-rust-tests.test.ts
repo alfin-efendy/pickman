@@ -100,6 +100,22 @@ describe("the check for the tests of Rust", () => {
     300_000,
   )
 
+  testWithCargo(
+    "tests that do not compile fail the check by their name, beside a doc test that fails",
+    () => {
+      const where = place({
+        ...twoCrates(passing, '#[test]\nfn no() {\n    let _two: i32 = "two";\n}\n'),
+        "rust/crates/trial/src/lib.rs": `/// \`\`\`\n/// assert_eq!(trial::two(), 3);\n/// \`\`\`\n${source}`,
+      })
+      const ran = runCheck(where, "rust")
+      expect(ran.code).toBe(1)
+      expect(ran.text).toContain('cargo test: could not compile `other` (test "it") due to 1 previous error')
+      expect(ran.text).toContain("rust/crates/trial/src/lib.rs:1: the doc test of two fails")
+      expect(ran.text).toContain("2 failures in")
+    },
+    300_000,
+  )
+
   test("a PATH without cargo fails the check and names it", () => {
     const ran = runCheckWith(place(trialRust(source)), pathWithout("cargo"), "rust")
     expect(ran.code).toBe(1)

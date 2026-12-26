@@ -128,8 +128,9 @@ describe("the two runners of the web, side by side", () => {
     }
     const ran = runCheck(place(files, BOTH), "web")
     const times = (title: string) => ran.text.split("\n").filter((line) => line.includes(`"${title}"`)).length
-    expect(wanted.filter((title) => times(title) !== 1)).toEqual([])
+    // The whole output first, so that a checkout without Playwright says that it is not installed.
     expect(ran.text).toContain(`${wanted.length} failures in`)
+    expect(wanted.filter((title) => times(title) !== 1)).toEqual([])
   }, 300_000)
 })
 

@@ -98,12 +98,18 @@ export function run(input: CheckInput): CheckResult {
       }
     if (ran.code === 0) continue
     const read = fromCargoTest(ran, input.root, cratesOf(input.root))
-    if (read.length > 0) failures.push(...read)
-    else {
-      failures.push({ place: "cargo test", reason: brokeDownReason(`cargo test ${targets}`, ran) })
-      // What does not compile would only say the same again.
-      break
+    if (read.length === 0) {
+      // Cargo starts no test while one of them does not compile. The check with clippy names the
+      // file; a library says the same again in the second run, and is listed once.
+      const stuck = [...ran.text.matchAll(/^error: (could not compile .+?)\r?$/gm)]
+      for (const [, what] of stuck) read.push({ place: "cargo test", reason: `${what}, so no test ran` })
     }
+    if (read.length === 0) {
+      read.push({ place: "cargo test", reason: brokeDownReason(`cargo test ${targets}`, ran) })
+    }
+    for (const failure of read)
+      if (!failures.some((one) => one.place === failure.place && one.reason === failure.reason))
+        failures.push(failure)
   }
   return { failures, notes: [] }
 }
