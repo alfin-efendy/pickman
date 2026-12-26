@@ -226,6 +226,17 @@ describe("the contrast in a contract", () => {
     )
   })
 
+  test("of several states that hold, the last one that a map names wins", () => {
+    // Held down is also under the pointer. The fill of hover would hide the text of pressed.
+    const lines = refusalsOf((c) => {
+      c.parts.control.fill = {
+        state: { hover: "{color.background}", rest: "{color.background}", pressed: "{color.foreground}" },
+      }
+      c.parts.label.color = { state: { rest: "{color.foreground}", pressed: "{color.background}" } }
+    })
+    expect(lines).toEqual([])
+  })
+
   test("a part with an on and no text needs 3 on its fill or on its line", () => {
     const track = (look: Loose) => refusalsOf((c) => (c.parts.track = { on: "page", ...look }))
     const lines = track({ fill: "{color.border}", line: "{color.card}" })
