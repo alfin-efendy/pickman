@@ -86,6 +86,10 @@ colour that cannot be read on what it stands on.
 - A text is measured on the fill of its own part, or without one on the part that `on` names. A
   part with `on` and without a text needs 3:1 in every branch that gives it a fill or a line, so a
   mark that is not drawn at rest has no colour there.
+- Where a contract leaves open what a text stands on, every reading is measured: each kind of entry,
+  also one without the field that the fill runs along, an enum without a value, and the opacity of
+  the parts. When only one is meant, the colour says so with a map along `entry` or that field, or
+  the enum gets a `default` or `required`.
 
 ## Layout and layers
 

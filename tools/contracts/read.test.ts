@@ -120,6 +120,122 @@ describe("a contract that names something unknown", () => {
     expect(only(refusalsOf((c) => (c.cases[0].expect.options = { variant: "outline" })))).toContain("outline")
     expect(only(refusalsOf((c) => (c.access.name = "title")))).toContain("there is no option title")
   })
+
+  test("a name in access is an option, a field of an entry or a field of a group", () => {
+    const group = { type: "group", fields: { title: { type: "string" }, onPress: { type: "event" } } }
+    const named = (name: string, place: (c: Loose) => void) =>
+      refusalsOf((c) => {
+        place(c)
+        c.access.parts = { row: { role: "button", name } }
+      })
+    const alone = (c: Loose) => (c.options.undo = group)
+    const inEntry = (c: Loose) => (c.options.items.entries.action.undo = group)
+    for (const place of [alone, inEntry]) {
+      expect(named("title", place)).toEqual([])
+      expect(named("on", place)).toEqual([])
+      expect(only(named("titel", place))).toStartWith(
+        "trial.json at access.parts.row.name: there is no option and no field titel",
+      )
+    }
+  })
+
+  test("the entries of a list inside a group are known as those of any other list", () => {
+    const withList = (change: (c: Loose) => void) =>
+      refusalsOf((c) => {
+        const entries = { link: { title: { type: "string" }, onOpen: { type: "event" } } }
+        c.options.more = { type: "group", fields: { links: { type: "list", entries } } }
+        change(c)
+      })
+    expect(withList((c) => (c.parts.row.height = { entry: { link: 4 } }))).toEqual([])
+    expect(withList((c) => (c.parts.row.height = { title: { set: 4 } }))).toEqual([])
+    expect(withList((c) => (c.access.parts = { row: { role: "link", name: "title" } }))).toEqual([])
+    expect(withList((c) => (c.cases[0].expect.events = [["row/a.onOpen"]]))).toEqual([])
+    expect(only(withList((c) => (c.parts.row.height = { entry: { lnk: 4 } })))).toContain("no entry lnk")
+  })
+
+  test("an entry below a field that its kind does not have, in this order too", () => {
+    const height = (value: Loose) =>
+      refusalsOf((c) => {
+        c.options.items.entries.check.tone = { type: "enum", values: ["calm", "loud"] }
+        c.parts.row.height = value
+      })
+    expect(only(height({ tone: { calm: { entry: { action: 4 } } } }))).toStartWith(
+      "trial.json at parts.row.height.tone.calm.entry.action: the axis entry has no entry action",
+    )
+    expect(only(height({ on: { true: { entry: { action: 4 } } } }))).toContain("no entry action")
+    // A yes or no that a kind does not have is a no.
+    expect(height({ on: { true: 8, false: { entry: { action: 4, check: 6 } } } })).toEqual([])
+    expect(height({ tone: { calm: { entry: { check: 4 } } } })).toEqual([])
+  })
+
+  test("an option or a value in the if of a movement", () => {
+    const when = (given: Loose, change: (c: Loose) => void = () => {}) =>
+      refusalsOf((c) => {
+        c.motion[0].if = given
+        change(c)
+      })
+    expect(only(when({ varient: "ghost" }))).toStartWith(
+      "trial.json at motion[0].if.varient: there is no option varient",
+    )
+    const line = only(when({ variant: "pill" }))
+    expect(line).toStartWith("trial.json at motion[0].if.variant: ")
+    expect(line).toContain("primary, ghost")
+    expect(line).toContain('"pill"')
+    expect(only(when({ pressed: "yes" }))).toContain("true or false")
+    // An option with a default is never unset, and neither is a yes or no.
+    expect(only(when({ variant: null }))).toStartWith("trial.json at motion[0].if.variant: ")
+    expect(only(when({ pressed: null }))).toStartWith("trial.json at motion[0].if.pressed: ")
+    expect(when({ variant: "ghost", pressed: true })).toEqual([])
+    expect(when({ hint: null }, (c) => (c.options.hint = { type: "string" }))).toEqual([])
+  })
+
+  test("a value in the if of a movement, for a field of an entry or of a group", () => {
+    const when = (given: Loose) =>
+      refusalsOf((c) => {
+        c.options.undo = { type: "group", fields: { strong: { type: "boolean" } } }
+        c.options.items.entries.check.variant = { type: "enum", values: ["round", "flat"] }
+        c.motion[0].if = given
+      })
+    expect(when({ on: true })).toEqual([])
+    expect(when({ strong: true })).toEqual([])
+    expect(when({ undo: { strong: true } })).toEqual([])
+    expect(only(when({ on: "yes" }))).toStartWith("trial.json at motion[0].if.on: ")
+    expect(only(when({ strong: 1 }))).toStartWith("trial.json at motion[0].if.strong: ")
+    expect(only(when({ undo: { strong: 1 } }))).toStartWith("trial.json at motion[0].if.undo.strong: ")
+    // One name for an option and for a field: a value of either is right.
+    expect(when({ variant: "ghost" })).toEqual([])
+    expect(when({ variant: "flat" })).toEqual([])
+    expect(only(when({ variant: "pill" }))).toStartWith("trial.json at motion[0].if.variant: ")
+  })
+
+  test("an option in the if of a movement that a platform of that movement does not have", () => {
+    const when = (platforms: Loose) =>
+      refusalsOf((c) => {
+        c.options.raised = { type: "boolean", default: false, only: ["web"] }
+        Object.assign(c.motion[0], { if: { raised: true } }, platforms)
+      })
+    expect(only(when({}))).toContain("the option raised does not exist on flutter, egui")
+    expect(when({ only: ["web"] })).toEqual([])
+  })
+
+  test("a value that an event of a case cannot carry", () => {
+    const fires = (...event: Loose[]) => refusalsOf((c) => (c.cases[0].expect.events = [event]))
+    const line = only(fires("onPressedChange", "yes"))
+    expect(line).toStartWith("trial.json at cases[0].expect.events[0][1]: ")
+    expect(line).toContain("true or false")
+    expect(only(fires("onPressedChange", null))).toContain("cases[0].expect.events[0][1]")
+    expect(fires("onPressedChange", false)).toEqual([])
+    // The contract does not say what an event without an option carries.
+    expect(fires("onPress", "anything")).toEqual([])
+    const chosen = (value: Loose) =>
+      refusalsOf((c) => {
+        c.options.value = { type: "entry", default: null, event: "onValueChange" }
+        c.cases[0].expect.events = [["onValueChange", value]]
+      })
+    expect(chosen("light")).toEqual([])
+    expect(chosen(null)).toEqual([])
+    expect(only(chosen(5))).toContain("a text")
+  })
 })
 
 describe("a part of another component", () => {
@@ -277,6 +393,148 @@ describe("the contrast in a contract", () => {
       refusalsOf((c) => (c.parts.badge = { on: "page", fill: "{color.primary.fill}", color }))
     expect(badge("{color.primary.on}")).toEqual([])
     expect(badge("{color.foreground}").length).toBeGreaterThan(0)
+  })
+
+  const TONE = { type: "enum", values: ["calm", "loud"], required: true }
+  const PAGE = "{color.background}"
+  /** A fill along `tone`, on which `primary.on` can be read while there is a tone. */
+  const TONED = { tone: { calm: "{color.primary.fill}", loud: "{color.primary.fill}" } }
+  const listOf = (entries: Loose) => ({ type: "list", entries })
+
+  test("a text of one entry is measured where the fill below runs along a field of another", () => {
+    const text = (color: string) =>
+      refusalsOf((c) => {
+        c.options.items.entries.check.tone = TONE
+        c.parts.highlight = { fill: { tone: { calm: PAGE, loud: PAGE } } }
+        c.parts.text = { on: "highlight", color: { entry: { action: color, check: "{color.foreground}" } } }
+      })
+    const lines = text("{color.outline}")
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toStartWith("trial.json at parts.text.color: in light, with entry action, tone unset, ")
+    expect(lines[0]).toContain("3.72")
+    expect(lines[1]).toContain("3.97")
+    expect(text("{color.foreground}")).toEqual([])
+  })
+
+  test("a text that names no entry is measured for the kinds without the field of the fill, too", () => {
+    const text = (color: Loose) =>
+      refusalsOf((c) => {
+        c.options.items.entries.check.tone = TONE
+        c.parts.highlight = { fill: TONED }
+        c.parts.text = { on: "highlight", color }
+      })
+    const lines = text("{color.primary.on}")
+    expect(lines).toHaveLength(2)
+    // White on the page has 1.02 in light, black has 1.14 in dark.
+    expect(lines[0]).toContain("with entry action, tone unset")
+    expect(lines[0]).toContain("1.02")
+    expect(lines[1]).toContain("1.14")
+    // A contract can say for which kind or for which tone the text is.
+    expect(text({ entry: { check: "{color.primary.on}" } })).toEqual([])
+    expect(text({ tone: { calm: "{color.primary.on}", loud: "{color.primary.on}" } })).toEqual([])
+  })
+
+  test("a field counts only for the kind that has it, not for another kind of the same name", () => {
+    const lines = refusalsOf((c) => {
+      c.options.first = listOf({ item: { tone: TONE } })
+      c.options.second = listOf({ item: {} })
+      c.parts.highlight = { fill: TONED }
+      c.parts.text = { on: "highlight", color: { entry: { item: "{color.primary.on}" } } }
+    })
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toContain("entry item, tone unset")
+  })
+
+  test("a field of the rows inside an entry does not hide that the entry itself has none", () => {
+    const lines = refusalsOf((c) => {
+      c.options.headings = listOf({ heading: { rows: listOf({ line: { tone: TONE } }) } })
+      c.parts.highlight = { fill: TONED }
+      c.parts.text = { on: "highlight", color: { entry: { heading: "{color.primary.on}" } } }
+    })
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toContain("entry heading, tone unset")
+  })
+
+  test("the rows inside an entry stand in the fields of that entry", () => {
+    const text = (color: string) =>
+      refusalsOf((c) => {
+        c.options.headings = listOf({ heading: { tone: TONE, rows: listOf({ line: {} }) } })
+        c.parts.highlight = { fill: { tone: { calm: PAGE, loud: "{color.foreground}" } } }
+        c.parts.text = { on: "highlight", color: { entry: { line: color } } }
+      })
+    expect(text("{color.foreground}")).toHaveLength(2)
+    expect(text("{color.foreground}")[0]).toContain("entry line, tone loud")
+  })
+
+  test("the values that two kinds give to one field are not mixed", () => {
+    const lines = refusalsOf((c) => {
+      const { action, check } = c.options.items.entries
+      check.tone = TONE
+      action.tone = { type: "enum", values: ["calm", "dark"] }
+      c.parts.highlight = { fill: { tone: { calm: PAGE, loud: PAGE, dark: "{color.foreground}" } } }
+      c.parts.text = {
+        on: "highlight",
+        color: {
+          entry: {
+            action: { tone: { calm: "{color.foreground}", dark: PAGE } },
+            check: "{color.foreground}",
+          },
+        },
+      }
+    })
+    expect(lines).toEqual([])
+  })
+
+  test("an option that can be without a value is measured without one", () => {
+    const text = (rest: Loose) =>
+      refusalsOf((c) => {
+        c.options.tone = { type: "enum", values: ["calm", "loud"], ...rest }
+        c.parts.highlight = { fill: TONED }
+        c.parts.text = { on: "highlight", color: "{color.primary.on}" }
+      })
+    expect(text({})).toHaveLength(2)
+    expect(text({})[0]).toContain("with tone unset")
+    expect(text({ required: true })).toEqual([])
+    expect(text({ default: "calm" })).toEqual([])
+    // On a platform without the option, no value of it holds.
+    expect(text({ default: "calm", only: ["web"] })).toHaveLength(2)
+  })
+
+  test("a text is measured at its opacity", () => {
+    const note = (opacity: Loose) =>
+      refusalsOf((c) => (c.parts.note = { color: "{color.foreground}", opacity }))
+    // Half of 11 and 245 is 128, which has 3.62 on 245. In dark the text keeps 4.74.
+    const line = only(note(0.5))
+    expect(line).toStartWith("trial.json at parts.note.color: in light, ")
+    expect(line).toContain("3.62")
+    expect(line).toContain("opacity")
+    expect(only(note("{opacity.disabled}"))).toContain("3.62")
+    expect(only(note({ state: { rest: 1, loading: 0.5 } }))).toContain("state loading")
+    expect(note({ state: { rest: 1, disabled: "{opacity.disabled}" } })).toEqual([])
+    // What is not drawn is not measured.
+    expect(note(0)).toEqual([])
+  })
+
+  test("a text is measured with the opacity of what it stands on, whether it fades with it or not", () => {
+    const note = (opacity: Loose, fill: string, color: string) =>
+      refusalsOf((c) => {
+        c.parts.panel = { fill, opacity }
+        c.parts.note = { on: "panel", color }
+      })
+    // White fades with the dark panel to 3.42 in light, and dark text with a pale panel to 3.55.
+    expect(only(note(0.5, "{color.primary.fill}", "{color.primary.on}"))).toContain("3.42")
+    expect(only(note(0.5, "{color.card}", "{color.foreground}"))).toContain("3.55")
+    expect(note(1, "{color.primary.fill}", "{color.primary.on}")).toEqual([])
+    // The text can stand there while what is behind it is not drawn.
+    expect(note(0, "{color.primary.fill}", "{color.primary.on}")).toHaveLength(2)
+    expect(note(0, "{color.primary.fill}", "{color.foreground}")).toEqual([])
+  })
+
+  test("a fill and a line are measured at the opacity of their part", () => {
+    const track = (opacity: number) =>
+      refusalsOf((c) => (c.parts.track = { on: "page", fill: "{color.outline}", opacity }))
+    expect(track(1)).toEqual([])
+    expect(track(0.5)).toHaveLength(2)
   })
 
   test("parts that stand on each other in a circle are refused", () => {

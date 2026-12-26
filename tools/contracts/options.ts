@@ -2,34 +2,56 @@
 // entries in its lists, its events, and the values that a case or an example may set.
 
 import { isObject, shown, type Path } from "./schema"
-import type { Contract, Option, Options, Platform } from "./types"
+import { platformsOf, type Contract, type Option, type Options, type Platform } from "./types"
 import { AXES } from "./value"
 
 export type Report = (path: Path, reason: string) => void
 
-/** One kind of entry, with its own fields and those of the lists inside it. */
-export type Kind = { name: string; fields: Map<string, Option[]> }
+/** One kind of entry in a list. */
+export type Kind = {
+  name: string
+  own: Options
+  /** Its own fields and those of the lists inside it. */
+  fields: Map<string, Option[]>
+  /** The fields of the entries around it, when its list stands inside another one. */
+  around: Options[]
+}
 
 /** The kinds that a list writes out itself. One that borrows them from another list has none here. */
 const ownKinds = (option: Option): [string, Options][] =>
   isObject(option.entries) ? Object.entries(option.entries as { [kind: string]: Options }) : []
+
+/** The kinds of a list, or of every list inside a group. */
+const kindsIn = (option: Option): [string, Options][] => [
+  ...ownKinds(option),
+  ...Object.values(option.fields ?? {}).flatMap(kindsIn),
+]
 
 function fieldsWithin(options: Options): Map<string, Option[]> {
   const fields = new Map<string, Option[]>()
   const add = (name: string, found: Option[]) => fields.set(name, [...(fields.get(name) ?? []), ...found])
   for (const [name, option] of Object.entries(options)) {
     add(name, [option])
-    for (const [, inner] of ownKinds(option)) fieldsWithin(inner).forEach((found, field) => add(field, found))
+    for (const [, inner] of kindsIn(option)) fieldsWithin(inner).forEach((found, field) => add(field, found))
   }
   return fields
 }
 
-/** Every kind of entry in the lists of a contract, also in the lists inside them. */
-export const kindsOf = (options: Options): Kind[] =>
+/** Every kind of entry in the lists of a contract, also in the lists inside them and in groups. */
+export const kindsOf = (options: Options, around: Options[] = []): Kind[] =>
   Object.values(options).flatMap((option) =>
-    ownKinds(option).flatMap(([name, fields]) => [
-      { name, fields: fieldsWithin(fields) },
-      ...kindsOf(fields),
+    kindsIn(option).flatMap(([name, own]) => [
+      { name, own, fields: fieldsWithin(own), around },
+      ...kindsOf(own, [own, ...around]),
+    ]),
+  )
+
+/** Every field of the entries and the groups of a contract, wherever they stand. */
+export const fieldsOf = (options: Options): [string, Option][] =>
+  Object.values(options).flatMap((option) =>
+    [...ownKinds(option).map(([, fields]) => fields), option.fields ?? {}].flatMap((fields) => [
+      ...Object.entries(fields),
+      ...fieldsOf(fields),
     ]),
   )
 
@@ -40,6 +62,35 @@ const entriesOf = (option: Option): string[] =>
     : option.type === "enum"
       ? (option.values ?? [])
       : ["set", "unset"]
+
+/** The entry of an axis while its option has no value or is not there. An enum then has none. */
+const entryWithout = (option: Option): string | undefined =>
+  option.type === "boolean" ? "false" : option.type === "enum" ? undefined : "unset"
+
+/**
+ * What an axis can be in a part that belongs to one kind of entry, or to none. Undefined stands for
+ * an enum without a value: it need not have one, a platform does not have it, or the kind does not.
+ */
+export function entriesFor(
+  axis: string,
+  contract: Contract,
+  kinds: Kind[],
+  kind: Kind | undefined,
+): (string | undefined)[] {
+  const at = (options: Options) => (Object.hasOwn(options, axis) ? [options[axis]!] : [])
+  const always = (option: Option) =>
+    (option.required === true || option.default !== undefined) &&
+    platformsOf(contract).every((platform) => option.only?.includes(platform) ?? true)
+  const own = at(contract.options)
+  const known = [...own, ...(kind ? [...(kind.fields.get(axis) ?? []), ...kind.around.flatMap(at)] : [])]
+  const entries = known.flatMap((option) => [
+    ...entriesOf(option),
+    ...(always(option) ? [] : [entryWithout(option)]),
+  ])
+  if (own.length === 0 && !(kind && Object.hasOwn(kind.own, axis)))
+    entries.push(...kinds.flatMap((other) => (other.fields.get(axis) ?? []).map(entryWithout)))
+  return [...new Set(entries)]
+}
 
 /**
  * The axes that a map of this contract can run along, each with its entries. The schema cannot say
@@ -116,29 +167,24 @@ function expectedFor(option: Option, value: unknown, options: Options): string |
   }
 }
 
-/** Every option that a case, a step or an example sets, held against the contract. */
-export function checkOptions(
-  given: { [option: string]: unknown },
-  contract: Contract,
+/** Where a value stands: its contract, the platforms that read it, and who hears what is wrong. */
+type Reading = { contract: Contract; platforms: readonly Platform[]; report: Report }
+
+/** One value, held against its option, down to the fields of a group and of the entries of a list. */
+function checkValue(
+  name: string,
+  option: Option,
+  value: unknown,
   path: Path,
-  platforms: readonly Platform[],
-  report: Report,
+  reading: Reading,
+  what = "option",
 ): void {
-  const walk = (values: { [name: string]: unknown }, options: Options, at: Path, what: string) => {
-    for (const [name, value] of Object.entries(values)) {
-      const here = [...at, name]
-      const option = Object.hasOwn(options, name) ? options[name] : undefined
-      if (!option) {
-        report(here, `there is no ${what} ${name}; there are ${listed(Object.keys(options))}`)
-        continue
-      }
-      const without = platforms.filter((platform) => option.only && !option.only.includes(platform))
-      if (without.length > 0)
-        report(here, `the ${what} ${name} does not exist on ${listed(without)}; name the others in only`)
-      const expected = expectedFor(option, value, contract.options)
-      if (expected) report(here, `${name} takes ${expected}, found ${shown(value)}`)
-      else if (option.type === "group" && isObject(value)) walk(value, option.fields ?? {}, here, "field")
-      else if (option.type === "list" && Array.isArray(value)) entries(value, option, here)
+  const { contract, platforms, report } = reading
+  const walk = (values: { [field: string]: unknown }, options: Options, at: Path) => {
+    for (const [field, inner] of Object.entries(values)) {
+      const here = [...at, field]
+      if (Object.hasOwn(options, field)) checkValue(field, options[field]!, inner, here, reading, "field")
+      else report(here, `there is no field ${field}; there are ${listed(Object.keys(options))}`)
     }
   }
   const entries = (values: unknown[], option: Option, at: Path) => {
@@ -155,8 +201,53 @@ export function checkOptions(
         const wanted = listed(kinds.map(([one]) => one))
         return report([...here, "kind"], `there is no kind ${shown(name ?? null)}; the kinds are ${wanted}`)
       }
-      walk(fields, kind[1], here, "field")
+      walk(fields, kind[1], here)
     })
   }
-  walk(given, contract.options, path, "option")
+
+  const without = platforms.filter((platform) => option.only && !option.only.includes(platform))
+  if (without.length > 0)
+    report(path, `the ${what} ${name} does not exist on ${listed(without)}; name the others in only`)
+  const expected = expectedFor(option, value, contract.options)
+  if (expected) report(path, `${name} takes ${expected}, found ${shown(value)}`)
+  else if (option.type === "group" && isObject(value)) walk(value, option.fields ?? {}, path)
+  else if (option.type === "list" && Array.isArray(value)) entries(value, option, path)
+}
+
+/** Every option that a case, a step or an example sets, held against the contract. */
+export function checkOptions(
+  given: { [option: string]: unknown },
+  contract: Contract,
+  path: Path,
+  platforms: readonly Platform[],
+  report: Report,
+): void {
+  const { options } = contract
+  for (const [name, value] of Object.entries(given)) {
+    const here = [...path, name]
+    if (Object.hasOwn(options, name))
+      checkValue(name, options[name]!, value, here, { contract, platforms, report })
+    else report(here, `there is no option ${name}; there are ${listed(Object.keys(options))}`)
+  }
+}
+
+/**
+ * A value that an option or a field has at some moment, instead of one that somebody sets. So null
+ * is right only where it can be without a value. An option and several fields can share the name
+ * that is meant; it is enough when one of them takes the value.
+ */
+export function checkHeld(
+  value: unknown,
+  meant: [name: string, option: Option][],
+  path: Path,
+  reading: Reading,
+): void {
+  const faults = meant.map(([name, option]) => {
+    const found: Parameters<Report>[] = []
+    const always = option.type === "boolean" || (option.default !== undefined && option.default !== null)
+    if (value === null && always) found.push([path, `${name} always has a value, found null`])
+    else checkValue(name, option, value, path, { ...reading, report: (...fault) => found.push(fault) })
+    return found
+  })
+  if (faults.every((found) => found.length > 0)) faults[0]?.forEach((fault) => reading.report(...fault))
 }

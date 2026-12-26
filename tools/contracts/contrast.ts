@@ -3,10 +3,14 @@
 //
 // Every branch is measured, in light and in dark, on the page and on a card. What is disabled is
 // exempt, and a value that a branch leaves out is unset and not measured.
+//
+// Where a contract leaves open which of two looks holds, both are measured: a text that could belong
+// to several kinds of entry, an option that can be without a value, an opacity of what lies below.
+// So a contract that means only one of them has to say so, and none passes in silence.
 
-import { contrast, over, type Mode, type Rgb } from "../../web/svelte/src/behavior/accent"
+import { contrast, mix, over, type Mode, type Rgb } from "../../web/svelte/src/behavior/accent"
 import type { Token } from "../generate/tokens"
-import { axesOf, kindsOf, type Report } from "./options"
+import { entriesFor, kindsOf, type Kind, type Report } from "./options"
 import type { Contract, Part, Value, ValueEnd } from "./types"
 import { AXES, mapOf } from "./value"
 
@@ -16,8 +20,16 @@ const GRAPHIC = 3
 type Holding = "choice" | "state"
 const isHolding = (axis: string): axis is Holding => axis === "choice" || axis === "state"
 
-/** One look of a component: the entry of each axis, and the choices and the states that hold. */
-type Look = { entries: Map<string, string>; choice: string[]; state: string[] }
+/**
+ * One look of a component: the entry of each axis, and the choices and the states that hold. An
+ * axis without an entry is an enum without a value. `words` is what a refusal says of it.
+ */
+type Look = {
+  entries: Map<string, string | undefined>
+  choice: string[]
+  state: string[]
+  words: [axis: string, entry: string][]
+}
 
 /** What a value is in one look, or nothing when that branch leaves it out. */
 function valueIn(value: Value | undefined, look: Look): ValueEnd | undefined {
@@ -25,7 +37,10 @@ function valueIn(value: Value | undefined, look: Look): ValueEnd | undefined {
   const map = mapOf(value)
   if (!map) return value as ValueEnd
   const entries = new Map(map.entries)
-  if (!isHolding(map.axis)) return valueIn(entries.get(look.entries.get(map.axis)!), look)
+  if (!isHolding(map.axis)) {
+    const entry = look.entries.get(map.axis)
+    return entry === undefined ? undefined : valueIn(entries.get(entry), look)
+  }
   // Only what the map names competes, and the last one in the order of the axis wins.
   const winner = look[map.axis].filter((entry) => entries.has(entry)).at(-1) ?? "rest"
   return valueIn(entries.get(winner), look)
@@ -58,50 +73,65 @@ const subsets = (entries: string[]): string[][] =>
 /** Every look in which some values can differ. */
 function looksOf(contract: Contract, values: (Value | undefined)[]): Look[] {
   const kinds = kindsOf(contract.options)
-  const axes = axesOf(contract, kinds)
   const names = named(values)
-  let looks: Look[] = [{ entries: new Map(), choice: [], state: [] }]
-  for (const axis of names.keys()) {
-    if (isHolding(axis)) continue
-    const entries = (axes.get(axis) ?? []).filter((entry) => !(axis === "disabled" && entry === "true"))
-    looks = looks.flatMap((look) =>
-      entries.map((entry) => ({ ...look, entries: new Map(look.entries).set(axis, entry) })),
-    )
+  const axes = [...names.keys()].filter((axis) => !isHolding(axis))
+  const isField = (axis: string) => !Object.hasOwn(AXES, axis) && !Object.hasOwn(contract.options, axis)
+
+  const entriesIn = (axis: string, kind: Kind | undefined): readonly (string | undefined)[] => {
+    if (axis === "entry") return [kind?.name]
+    if (Object.hasOwn(AXES, axis)) return AXES[axis as keyof typeof AXES]
+    const entries = entriesFor(axis, contract, kinds, kind)
+    return axis === "disabled" ? entries.filter((entry) => entry !== "true") : entries
   }
-  // A kind of entry without a field has that field in no look: it is off, or unset.
-  looks = looks.filter(({ entries }) => {
-    const kind = entries.get("entry")
-    if (kind === undefined) return true
-    return [...entries].every(
-      ([axis, entry]) =>
-        axis === "entry" ||
-        axis in AXES ||
-        Object.hasOwn(contract.options, axis) ||
-        kinds.some((one) => one.name === kind && one.fields.has(axis)) ||
-        entry === "false" ||
-        entry === "unset",
+
+  // A contract does not say which part belongs to which kind of entry, so a part can belong to each.
+  // Only one that no field has a say in can belong to none.
+  const owners: (Kind | undefined)[] = axes.some(isField) ? kinds : [undefined, ...kinds]
+  const found = new Map<string, Look>()
+  for (const kind of owners) {
+    const ways = axes.reduce<[string, string | undefined][][]>(
+      (all, axis) => all.flatMap((way) => entriesIn(axis, kind).map((entry) => [...way, [axis, entry]])),
+      [[]],
     )
-  })
+    for (const way of ways) {
+      const words = way.map(([axis, entry]): [string, string] => [axis, entry ?? "unset"])
+      // A field that is missing can only be understood with the kind that misses it.
+      const missing = way.some(([axis, entry]) => entry === undefined && isField(axis))
+      if (kind && missing && !axes.includes("entry")) words.unshift(["entry", kind.name])
+      found.set(JSON.stringify([way, words]), { entries: new Map(way), choice: [], state: [], words })
+    }
+  }
+
+  let looks = [...found.values()]
   for (const axis of ["choice", "state"] as const) {
     const entries = AXES[axis].filter(
       (entry) => entry !== "rest" && entry !== "disabled" && names.get(axis)?.has(entry),
     )
-    looks = looks.flatMap((look) => subsets(entries).map((held) => ({ ...look, [axis]: held })))
+    if (entries.length === 0) continue
+    looks = looks.flatMap((look) =>
+      subsets(entries).map((held): Look => ({
+        ...look,
+        [axis]: held,
+        words: [...look.words, [axis, held.join(" and ") || "rest"]],
+      })),
+    )
   }
-  return looks.map((look) => ({
-    ...look,
-    // The words of a refusal name an axis only when a value names it.
-    entries: new Map([
-      ...look.entries,
-      ...(["choice", "state"] as const)
-        .filter((axis) => names.has(axis))
-        .map((axis): [string, string] => [axis, look[axis].join(" and ") || "rest"]),
-    ]),
-  }))
+  return looks
 }
 
-/** What something stands on: a colour without alpha, and which of the two surfaces lies below it all. */
-type Ground = { color: Rgb; base: "page" | "card" }
+/** One part in one look: its fill, and how much of the part is seen. */
+type Layer = { fill: Rgb | undefined; opacity: number }
+
+/**
+ * What is seen where parts stand on each other, the lowest first, with something drawn on the last
+ * one or without it. `fades` says whether the opacity of a part also holds for what stands on it.
+ */
+function seen([layer, ...above]: Layer[], surface: Rgb, drawn: Rgb | undefined, fades: boolean): Rgb {
+  if (!layer) return drawn ? over(drawn, surface) : surface
+  const filled = layer.fill ? over(layer.fill, surface) : surface
+  if (fades || above.length === 0) return mix(surface, seen(above, filled, drawn, fades), layer.opacity)
+  return seen(above, mix(surface, filled, layer.opacity), drawn, fades)
+}
 
 export function checkContrast(contract: Contract, tokens: Map<string, Token>, report: Report): void {
   const parts = new Map(Object.entries(contract.parts))
@@ -126,20 +156,17 @@ export function checkContrast(contract: Contract, tokens: Map<string, Token>, re
     return tokens.get(end.slice(1, -1))![mode] as Rgb
   }
 
-  /** What lies on top of a stack of parts: each fill, laid over the one below it. */
-  const groundsOf = (stack: Part[], look: Look, mode: Mode): Ground[] => {
-    const surface = (name: string) => tokens.get(name)![mode] as Rgb
-    const fills = stack.map((part) => colorOf(part.fill, look, mode)).reverse()
-    return (
-      [
-        ["page", "color.background"],
-        ["card", "color.card"],
-      ] as const
-    ).map(([base, name]) => ({
-      base,
-      color: fills.reduce<Rgb>((below, fill) => (fill ? over(fill, below) : below), surface(name)),
-    }))
+  const opacityOf = (part: Part, look: Look, mode: Mode): number => {
+    const end = valueIn(part.opacity, look)
+    if (end === undefined || end === "none") return 1
+    const share = typeof end === "number" ? end : Number(tokens.get(end.slice(1, -1))![mode])
+    return Math.min(1, Math.max(0, share))
   }
+
+  const surfaces = [
+    { base: "the page", token: tokens.get("color.background")! },
+    { base: "a card", token: tokens.get("color.card")! },
+  ]
 
   for (const [name, part] of parts) {
     const stack = stackOf(name)
@@ -154,39 +181,53 @@ export function checkContrast(contract: Contract, tokens: Map<string, Token>, re
     // A text stands on the fill of its own part, where that has one. A fill or a line stands on
     // what is below the part.
     const drawn = isText ? [part.color] : [part.fill, part.line]
-    const below = isText ? stack : stack.slice(1)
     const minimum = isText ? TEXT : GRAPHIC
     const said = new Set<string>()
-    for (const look of looksOf(contract, [...drawn, ...below.map((one) => one.fill)])) {
+    for (const look of looksOf(contract, [...drawn, ...stack.flatMap((one) => [one.fill, one.opacity])])) {
       for (const mode of ["light", "dark"] as const) {
         const colors = drawn.map((value) => colorOf(value, look, mode)).filter((color) => color !== undefined)
-        if (colors.length === 0) continue
-        const [worst] = groundsOf(below, look, mode)
-          .map(({ base, color: ground }) => ({
-            base,
-            ratio: Math.max(...colors.map((color) => contrast(over(color, ground), ground))),
-          }))
+        const layers = stack
+          .map((one, index): Layer => {
+            const fill = index === 0 && !isText ? undefined : colorOf(one.fill, look, mode)
+            return { fill, opacity: opacityOf(one, look, mode) }
+          })
+          .reverse()
+        if (colors.length === 0 || layers.at(-1)!.opacity === 0) continue
+        const below = layers.slice(0, -1)
+        // Whether what stands on a part fades with it, a contract does not say.
+        const ways = below.some(({ opacity }) => opacity < 1)
+          ? [false, ...(below.some(({ opacity }) => opacity === 0) ? [] : [true])]
+          : [true]
+        const [worst] = surfaces
+          .flatMap(({ base, token }) =>
+            ways.map((fades) => {
+              const surface = token[mode] as Rgb
+              const ground = seen(layers, surface, undefined, fades)
+              const ratios = colors.map((color) => contrast(seen(layers, surface, color, fades), ground))
+              return { base, ratio: Math.max(...ratios) }
+            }),
+          )
           .sort((a, b) => a.ratio - b.ratio)
         if (!worst || worst.ratio >= minimum) continue
 
         // Rounded down, so that no refusal says that 4.50 is below 4.5.
         const ratio = (Math.floor(worst.ratio * 100) / 100).toFixed(2)
-        const options = [...look.entries].filter(([axis]) => !isHolding(axis)).flat()
+        const options = look.words.filter(([axis]) => !isHolding(axis)).flat()
         // More states that change nothing are the same look.
         const same = [mode, ratio, ...options].join(" ")
         if (said.has(same)) continue
         said.add(same)
 
-        const branch = [...look.entries].map(([axis, entry]) => `${axis} ${entry}`).join(", ")
-        const surface = worst.base === "page" ? "the page" : "a card"
+        const branch = look.words.map(([axis, entry]) => `${axis} ${entry}`).join(", ")
         const own = isText && part.fill !== undefined ? "its own fill" : part.on
-        const ground = own === undefined || own === "page" ? surface : `${own} over ${surface}`
+        const ground = own === undefined || own === "page" ? worst.base : `${own} over ${worst.base}`
+        const faded = layers.some(({ opacity }) => opacity < 1) ? ", with the opacity" : ""
         const found = isText
           ? `the text has a contrast of ${ratio}:1`
           : `the fill and the line reach only ${ratio}:1`
         report(
           ["parts", name, ...(isText ? ["color"] : [])],
-          `in ${mode}${branch === "" ? "" : `, with ${branch}`}, ${found} on ${ground}; it needs ${minimum}:1`,
+          `in ${mode}${branch === "" ? "" : `, with ${branch}`}, ${found} on ${ground}${faded}; it needs ${minimum}:1`,
         )
       }
     }

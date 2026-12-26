@@ -3,7 +3,18 @@
 
 import type { Token } from "../generate/tokens"
 import { componentNamed, COMPONENTS } from "./names"
-import { axesOf, checkOptions, eventsOf, kindsOf, listed, type Kind, type Report } from "./options"
+import {
+  axesOf,
+  checkHeld,
+  checkOptions,
+  entriesFor,
+  eventsOf,
+  fieldsOf,
+  kindsOf,
+  listed,
+  type Kind,
+  type Report,
+} from "./options"
 import { shown, type Path } from "./schema"
 import {
   COLOR_PROPERTIES,
@@ -18,7 +29,7 @@ import {
   type Step,
   type Value,
 } from "./types"
-import { mapOf, type End } from "./value"
+import { AXES, mapOf, type End } from "./value"
 
 /** The parts of another component by its name, or nothing while its contract is not there. */
 export type PartsOf = (component: string) => string[] | undefined
@@ -74,7 +85,15 @@ export function checkReferences(
     else if (kind !== takes) report(path, `expected ${takes}, and the token ${name} is ${kind}`)
   }
 
-  /** Every map of a value, down to its ends. A map along `entry` narrows the kinds below it. */
+  /** The kinds that count below an entry of a map: the one it names, or those whose field can be that. */
+  const kindsBelow = (axis: string, entry: string, within: Kind[]): Kind[] =>
+    axis === "entry"
+      ? within.filter((kind) => kind.name === entry)
+      : Object.hasOwn(AXES, axis)
+        ? within
+        : within.filter((kind) => entriesFor(axis, contract, kinds, kind).includes(entry))
+
+  /** Every map of a value, down to its ends. */
   const value = <E extends End>(
     given: E | AxisMap<E>,
     path: Path,
@@ -95,7 +114,7 @@ export function checkReferences(
       const here = [...path, map.axis, entry]
       if (!entries.includes(entry))
         report(here, `the axis ${map.axis} has no entry ${entry}; its entries are ${listed(entries)}`)
-      const below = map.axis === "entry" ? within.filter((kind) => kind.name === entry) : within
+      const below = entries.includes(entry) ? kindsBelow(map.axis, entry, within) : within
       value(inner, here, end, builtIn, below)
     }
   }
@@ -143,7 +162,9 @@ export function checkReferences(
       value(given, ["parts", name, property], (end, path) => token(end, TAKES[property]!, path))
   }
 
-  const fields = new Set(kinds.flatMap((kind) => [...kind.fields.keys()]))
+  /** The options and every field, because a name can mean either in a movement and in access. */
+  const holders = [...Object.entries(contract.options), ...fieldsOf(contract.options)]
+  const meant = (name: string) => holders.filter(([other]) => other === name)
   const movements = contract.motion ?? []
   movements.forEach((motion, index) => {
     const path: Path = ["motion", index]
@@ -159,12 +180,13 @@ export function checkReferences(
       !movements.some((other) => other !== motion && other.what === motion.follows)
     )
       report([...path, "follows"], `there is no movement ${motion.follows} to follow`)
-    for (const name of Object.keys(motion.if ?? {}))
-      if (!Object.hasOwn(contract.options, name) && !fields.has(name))
-        report(
-          [...path, "if", name],
-          `there is no option ${name}; there are ${listed(Object.keys(contract.options))}`,
-        )
+    const platforms = motion.only ?? platformsOf(contract)
+    for (const [name, held] of Object.entries(motion.if ?? {})) {
+      const here = [...path, "if", name]
+      if (meant(name).length === 0)
+        report(here, `there is no option ${name}; there are ${listed(Object.keys(contract.options))}`)
+      else checkHeld(held, meant(name), here, { contract, platforms, report })
+    }
     if (motion.spring !== undefined) token(motion.spring, "a spring", [...path, "spring"])
     if (motion.duration !== undefined) token(motion.duration, "a duration", [...path, "duration"])
     if (motion.curve !== undefined) token(motion.curve, "a curve", [...path, "curve"])
@@ -186,7 +208,7 @@ export function checkReferences(
     const path: Path = ["access", "parts", name]
     ownPart(name, path)
     value(part.role, [...path, "role"], () => {}, false)
-    if (part.name !== undefined && !Object.hasOwn(contract.options, part.name) && !fields.has(part.name))
+    if (part.name !== undefined && meant(part.name).length === 0)
       report([...path, "name"], `there is no option and no field ${part.name}`)
   }
 
@@ -210,7 +232,7 @@ export function checkReferences(
       partAt(other, "place", place, 2)
     })
     const { own, carried } = eventsOf(contract)
-    expect.events?.forEach(([event], place) => {
+    expect.events?.forEach(([event, ...values], place) => {
       const at: Path = [...path, "expect", "events", place]
       // row/copy-path.onPress: the part that carries the event, then its name.
       const [, part, name] = /^(?:(.+)\.)?([^.]+)$/.exec(String(event)) ?? [
@@ -221,7 +243,11 @@ export function checkReferences(
       if (part !== undefined && !ownPart(part.split("/")[0]!, at)) return
       const known = part === undefined ? [...own, ...carried] : carried
       if (!known.includes(name!))
-        report(at, `there is no event ${name}${part ? ` of ${part}` : ""}; there are ${listed(known)}`)
+        return report(at, `there is no event ${name}${part ? ` of ${part}` : ""}; there are ${listed(known)}`)
+      // It carries the new value of its option. What another event carries, the contract does not say.
+      const changing = holders.filter(([, option]) => option.event === name)
+      if (values.length > 0 && !Object.hasOwn(contract.events ?? {}, name!))
+        checkHeld(values[0], changing, [...at, 1], { contract, platforms, report })
     })
   })
 }
