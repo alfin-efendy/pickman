@@ -4,9 +4,6 @@
 //! groups, type-ahead, filtering, placement, being there, hovering and the queue of toasts.
 //! It depends on pickman-tokens and on no egui crate.
 
-// The values of the kit: the units of a later ticket read springs, curves and colours from it.
-use pickman_tokens as _;
-
 pub mod accent;
 pub mod curve;
 pub mod filter;
