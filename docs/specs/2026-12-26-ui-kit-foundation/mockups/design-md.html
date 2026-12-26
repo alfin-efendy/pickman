@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design system: pickman</title>
+<style id="design-tokens">
+/* Generated from DESIGN.md ("pickman") by design-tokens.mjs: regenerate, never edit here. */
+:root {
+  --color-light-background: #fcfcfc;
+  --color-light-card: #f5f5f5;
+  --color-light-foreground: #0b0b0b;
+  --color-light-muted-foreground: #626262;
+  --color-light-border: #0b0b0b0f;
+  --color-light-border-strong: #0b0b0b1f;
+  --color-light-outline: #7e7e7e;
+  --color-light-ring: #626262;
+  --color-light-hover: #0b0b0b12;
+  --color-light-pressed: #0b0b0b1a;
+  --color-light-selection: #17171740;
+  --color-light-scrim: #00000066;
+  --color-light-primary: #171717;
+  --color-light-on-primary: #ffffff;
+  --color-light-primary-hover: #2e2e2e;
+  --color-light-primary-pressed: #454545;
+  --color-light-destructive: #ee343b;
+  --color-light-destructive-text: #c60020;
+  --color-light-destructive-outline: #ed333b;
+  --color-light-destructive-tint: #ee343b1a;
+  --color-light-success: #00be6a;
+  --color-light-success-text: #007640;
+  --color-light-success-outline: #009753;
+  --color-light-success-tint: #00be6a1a;
+  --color-light-warning: #f9a300;
+  --color-light-warning-text: #935e00;
+  --color-light-warning-outline: #ba7800;
+  --color-light-warning-tint: #f9a3001a;
+  --color-dark-background: #151515;
+  --color-dark-card: #1c1c1c;
+  --color-dark-foreground: #f2f2f2;
+  --color-dark-muted-foreground: #989898;
+  --color-dark-border: #ffffff0d;
+  --color-dark-border-strong: #ffffff1a;
+  --color-dark-outline: #7a7a7a;
+  --color-dark-ring: #989898;
+  --color-dark-hover: #f2f2f212;
+  --color-dark-pressed: #f2f2f21a;
+  --color-dark-selection: #f5f5f540;
+  --color-dark-scrim: #00000066;
+  --color-dark-primary: #f5f5f5;
+  --color-dark-on-primary: #000000;
+  --color-dark-primary-hover: #dfdfdf;
+  --color-dark-primary-pressed: #c8c8c8;
+  --color-dark-destructive: #ee343b;
+  --color-dark-destructive-text: #ff4e4e;
+  --color-dark-destructive-outline: #ee343b;
+  --color-dark-destructive-tint: #ee343b1a;
+  --color-dark-success: #00be6a;
+  --color-dark-success-text: #00be6a;
+  --color-dark-success-outline: #00be6a;
+  --color-dark-success-tint: #00be6a1a;
+  --color-dark-warning: #f9a300;
+  --color-dark-warning-text: #f9a300;
+  --color-dark-warning-outline: #f9a300;
+  --color-dark-warning-tint: #f9a3001a;
+  --spacing-s2: 2px;
+  --spacing-s4: 4px;
+  --spacing-s6: 6px;
+  --spacing-s8: 8px;
+  --spacing-s12: 12px;
+  --spacing-s16: 16px;
+  --spacing-s20: 20px;
+  --spacing-s24: 24px;
+  --spacing-s32: 32px;
+  --rounded-mark: 6px;
+  --rounded-row: 8px;
+  --rounded-panel: 16px;
+  --rounded-container: 24px;
+  --rounded-full: 999px;
+  --typography-display-font-family: "Inter", sans-serif;
+  --typography-display-font-size: 48px;
+  --typography-display-font-weight: 600;
+  --typography-display-line-height: 48px;
+  --typography-display-letter-spacing: -0.025em;
+  --typography-title-font-family: "Inter", sans-serif;
+  --typography-title-font-size: 30px;
+  --typography-title-font-weight: 500;
+  --typography-title-line-height: 36px;
+  --typography-title-letter-spacing: -0.025em;
+  --typography-heading-font-family: "Inter", sans-serif;
+  --typography-heading-font-size: 20px;
+  --typography-heading-font-weight: 500;
+  --typography-heading-line-height: 28px;
+  --typography-heading-letter-spacing: -0.025em;
+  --typography-subheading-font-family: "Inter", sans-serif;
+  --typography-subheading-font-size: 16px;
+  --typography-subheading-font-weight: 500;
+  --typography-subheading-line-height: 24px;
+  --typography-subheading-letter-spacing: 0em;
+  --typography-body-font-family: "Inter", sans-serif;
+  --typography-body-font-size: 14px;
+  --typography-body-font-weight: 400;
+  --typography-body-line-height: 20px;
+  --typography-body-letter-spacing: 0em;
+  --typography-label-font-family: "Inter", sans-serif;
+  --typography-label-font-size: 14px;
+  --typography-label-font-weight: 500;
+  --typography-label-line-height: 20px;
+  --typography-label-letter-spacing: 0em;
+  --typography-caption-font-family: "Inter", sans-serif;
+  --typography-caption-font-size: 12px;
+  --typography-caption-font-weight: 400;
+  --typography-caption-line-height: 16px;
+  --typography-caption-letter-spacing: 0em;
+  --typography-caption-strong-font-family: "Inter", sans-serif;
+  --typography-caption-strong-font-size: 12px;
+  --typography-caption-strong-font-weight: 500;
+  --typography-caption-strong-line-height: 16px;
+  --typography-caption-strong-letter-spacing: 0em;
+  --typography-micro-font-family: "Inter", sans-serif;
+  --typography-micro-font-size: 11px;
+  --typography-micro-font-weight: 500;
+  --typography-micro-line-height: 16px;
+  --typography-micro-letter-spacing: 0em;
+  --typography-code-font-family: "JetBrains Mono", monospace;
+  --typography-code-font-size: 13px;
+  --typography-code-font-weight: 400;
+  --typography-code-line-height: 20px;
+  --typography-code-letter-spacing: 0em;
+  --motion-colour-duration: 160ms;
+  --motion-colour-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-enter-small-duration: 200ms;
+  --motion-enter-small-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-enter-fade-duration: 120ms;
+  --motion-enter-fade-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-leave-duration: 160ms;
+  --motion-leave-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-draw-duration: 300ms;
+  --motion-draw-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  --component-button-primary-light-background-color: var(--color-light-primary);
+  --component-button-primary-light-text-color: var(--color-light-on-primary);
+  --component-button-primary-light-font-family: var(--typography-label-font-family);
+  --component-button-primary-light-font-size: var(--typography-label-font-size);
+  --component-button-primary-light-font-weight: var(--typography-label-font-weight);
+  --component-button-primary-light-line-height: var(--typography-label-line-height);
+  --component-button-primary-light-letter-spacing: var(--typography-label-letter-spacing);
+  --component-button-primary-light-rounded: var(--rounded-full);
+  --component-button-primary-light-height: 40px;
+  --component-button-primary-light-padding: 0 20px;
+  --component-button-primary-dark-background-color: var(--color-dark-primary);
+  --component-button-primary-dark-text-color: var(--color-dark-on-primary);
+  --component-button-primary-dark-font-family: var(--typography-label-font-family);
+  --component-button-primary-dark-font-size: var(--typography-label-font-size);
+  --component-button-primary-dark-font-weight: var(--typography-label-font-weight);
+  --component-button-primary-dark-line-height: var(--typography-label-line-height);
+  --component-button-primary-dark-letter-spacing: var(--typography-label-letter-spacing);
+  --component-button-primary-dark-rounded: var(--rounded-full);
+  --component-button-primary-dark-height: 40px;
+  --component-button-primary-dark-padding: 0 20px;
+  --component-card-light-background-color: var(--color-light-background);
+  --component-card-light-text-color: var(--color-light-foreground);
+  --component-card-light-rounded: var(--rounded-panel);
+  --component-card-light-padding: 24px;
+  --component-card-dark-background-color: var(--color-dark-background);
+  --component-card-dark-text-color: var(--color-dark-foreground);
+  --component-card-dark-rounded: var(--rounded-panel);
+  --component-card-dark-padding: 24px;
+  --component-caption-light-background-color: var(--color-light-card);
+  --component-caption-light-text-color: var(--color-light-muted-foreground);
+  --component-caption-light-font-family: var(--typography-caption-font-family);
+  --component-caption-light-font-size: var(--typography-caption-font-size);
+  --component-caption-light-font-weight: var(--typography-caption-font-weight);
+  --component-caption-light-line-height: var(--typography-caption-line-height);
+  --component-caption-light-letter-spacing: var(--typography-caption-letter-spacing);
+  --component-caption-dark-background-color: var(--color-dark-card);
+  --component-caption-dark-text-color: var(--color-dark-muted-foreground);
+  --component-caption-dark-font-family: var(--typography-caption-font-family);
+  --component-caption-dark-font-size: var(--typography-caption-font-size);
+  --component-caption-dark-font-weight: var(--typography-caption-font-weight);
+  --component-caption-dark-line-height: var(--typography-caption-line-height);
+  --component-caption-dark-letter-spacing: var(--typography-caption-letter-spacing);
+}
+.type-display { font-family: var(--typography-display-font-family); font-size: var(--typography-display-font-size); font-weight: var(--typography-display-font-weight); line-height: var(--typography-display-line-height); letter-spacing: var(--typography-display-letter-spacing); }
+.type-title { font-family: var(--typography-title-font-family); font-size: var(--typography-title-font-size); font-weight: var(--typography-title-font-weight); line-height: var(--typography-title-line-height); letter-spacing: var(--typography-title-letter-spacing); }
+.type-heading { font-family: var(--typography-heading-font-family); font-size: var(--typography-heading-font-size); font-weight: var(--typography-heading-font-weight); line-height: var(--typography-heading-line-height); letter-spacing: var(--typography-heading-letter-spacing); }
+.type-subheading { font-family: var(--typography-subheading-font-family); font-size: var(--typography-subheading-font-size); font-weight: var(--typography-subheading-font-weight); line-height: var(--typography-subheading-line-height); letter-spacing: var(--typography-subheading-letter-spacing); }
+.type-body { font-family: var(--typography-body-font-family); font-size: var(--typography-body-font-size); font-weight: var(--typography-body-font-weight); line-height: var(--typography-body-line-height); letter-spacing: var(--typography-body-letter-spacing); }
+.type-label { font-family: var(--typography-label-font-family); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); letter-spacing: var(--typography-label-letter-spacing); }
+.type-caption { font-family: var(--typography-caption-font-family); font-size: var(--typography-caption-font-size); font-weight: var(--typography-caption-font-weight); line-height: var(--typography-caption-line-height); letter-spacing: var(--typography-caption-letter-spacing); }
+.type-caption-strong { font-family: var(--typography-caption-strong-font-family); font-size: var(--typography-caption-strong-font-size); font-weight: var(--typography-caption-strong-font-weight); line-height: var(--typography-caption-strong-line-height); letter-spacing: var(--typography-caption-strong-letter-spacing); }
+.type-micro { font-family: var(--typography-micro-font-family); font-size: var(--typography-micro-font-size); font-weight: var(--typography-micro-font-weight); line-height: var(--typography-micro-line-height); letter-spacing: var(--typography-micro-letter-spacing); }
+.type-code { font-family: var(--typography-code-font-family); font-size: var(--typography-code-font-size); font-weight: var(--typography-code-font-weight); line-height: var(--typography-code-line-height); letter-spacing: var(--typography-code-letter-spacing); }
+.component-button-primary-light { background-color: var(--component-button-primary-light-background-color); color: var(--component-button-primary-light-text-color); font-family: var(--component-button-primary-light-font-family); font-size: var(--component-button-primary-light-font-size); font-weight: var(--component-button-primary-light-font-weight); line-height: var(--component-button-primary-light-line-height); letter-spacing: var(--component-button-primary-light-letter-spacing); border-radius: var(--component-button-primary-light-rounded); height: var(--component-button-primary-light-height); padding: var(--component-button-primary-light-padding); }
+.component-button-primary-dark { background-color: var(--component-button-primary-dark-background-color); color: var(--component-button-primary-dark-text-color); font-family: var(--component-button-primary-dark-font-family); font-size: var(--component-button-primary-dark-font-size); font-weight: var(--component-button-primary-dark-font-weight); line-height: var(--component-button-primary-dark-line-height); letter-spacing: var(--component-button-primary-dark-letter-spacing); border-radius: var(--component-button-primary-dark-rounded); height: var(--component-button-primary-dark-height); padding: var(--component-button-primary-dark-padding); }
+.component-card-light { background-color: var(--component-card-light-background-color); color: var(--component-card-light-text-color); border-radius: var(--component-card-light-rounded); padding: var(--component-card-light-padding); }
+.component-card-dark { background-color: var(--component-card-dark-background-color); color: var(--component-card-dark-text-color); border-radius: var(--component-card-dark-rounded); padding: var(--component-card-dark-padding); }
+.component-caption-light { background-color: var(--component-caption-light-background-color); color: var(--component-caption-light-text-color); font-family: var(--component-caption-light-font-family); font-size: var(--component-caption-light-font-size); font-weight: var(--component-caption-light-font-weight); line-height: var(--component-caption-light-line-height); letter-spacing: var(--component-caption-light-letter-spacing); }
+.component-caption-dark { background-color: var(--component-caption-dark-background-color); color: var(--component-caption-dark-text-color); font-family: var(--component-caption-dark-font-family); font-size: var(--component-caption-dark-font-size); font-weight: var(--component-caption-dark-font-weight); line-height: var(--component-caption-dark-line-height); letter-spacing: var(--component-caption-dark-letter-spacing); }
+</style>
+<style id="chrome">
+  :root { color-scheme: light; }
+  body { margin: 0; padding: 2rem; background: #f4f4f5; color: #18181b; font: 14px/1.5 system-ui, sans-serif; }
+  main { max-width: 64rem; margin: 0 auto; }
+  h1 { margin: 0; font-size: 1.5rem; }
+  h2 { margin: 2.5rem 0 0.75rem; font-size: 1.1rem; border-bottom: 1px solid #d4d4d8; padding-bottom: 0.25rem; }
+  h3 { margin: 1.5rem 0 0.5rem; font-size: 0.95rem; }
+  code { font: 12px/1.4 ui-monospace, monospace; }
+  .meta, .note { color: #52525b; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.75rem; padding: 0; margin: 0; list-style: none; }
+  .card { background: #fff; border: 1px solid #d4d4d8; border-radius: 6px; overflow: hidden; }
+  .card > div { padding: 0.5rem 0.75rem; display: grid; gap: 0.1rem; }
+  .chip { display: block; height: 4.5rem; border-bottom: 1px solid #d4d4d8; }
+  .row { display: grid; grid-template-columns: 12rem 1fr; gap: 1rem; align-items: center; background: #fff; border: 1px solid #d4d4d8; border-radius: 6px; padding: 0.75rem; margin: 0 0 0.5rem; }
+  .row > div:first-child { display: grid; gap: 0.1rem; }
+  .specimen { overflow-wrap: anywhere; }
+  .bar { display: block; height: 0.75rem; background: #18181b; min-width: 1px; }
+  .corner { display: block; width: 5rem; height: 3rem; border: 2px solid #18181b; background: #e4e4e7; }
+  table { border-collapse: collapse; width: 100%; background: #fff; }
+  th, td { text-align: left; padding: 0.4rem 0.6rem; border: 1px solid #d4d4d8; vertical-align: middle; }
+  .pair { display: inline-block; padding: 0.25rem 0.6rem; }
+  .low { font-weight: 600; }
+  pre { white-space: pre-wrap; background: #fff; border: 1px solid #d4d4d8; border-radius: 6px; padding: 0.75rem; margin: 0; font: inherit; }
+</style>
+</head>
+<body>
+<main>
+<h1>pickman</h1>
+<p>One quiet, monochrome look for the web, phones and the desktop, with one colour that the application chooses.</p>
+<p class="meta">Drawn from DESIGN.md by design-tokens.mjs. Every sample uses the token it names, so the page shows what the file holds. Draw it again after a change; never edit it.</p>
+<section id="colors">
+<h2>Colours</h2>
+<ul class="grid">
+<li class="card"><span class="chip" style="background-color: var(--color-light-background)"></span><div><code>colors.light.background</code><span>#fcfcfc</span><code>--color-light-background</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-card)"></span><div><code>colors.light.card</code><span>#f5f5f5</span><code>--color-light-card</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-foreground)"></span><div><code>colors.light.foreground</code><span>#0b0b0b</span><code>--color-light-foreground</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-muted-foreground)"></span><div><code>colors.light.muted-foreground</code><span>#626262</span><code>--color-light-muted-foreground</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-border)"></span><div><code>colors.light.border</code><span>#0b0b0b0f</span><code>--color-light-border</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-border-strong)"></span><div><code>colors.light.border-strong</code><span>#0b0b0b1f</span><code>--color-light-border-strong</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-outline)"></span><div><code>colors.light.outline</code><span>#7e7e7e</span><code>--color-light-outline</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-ring)"></span><div><code>colors.light.ring</code><span>#626262</span><code>--color-light-ring</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-hover)"></span><div><code>colors.light.hover</code><span>#0b0b0b12</span><code>--color-light-hover</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-pressed)"></span><div><code>colors.light.pressed</code><span>#0b0b0b1a</span><code>--color-light-pressed</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-selection)"></span><div><code>colors.light.selection</code><span>#17171740</span><code>--color-light-selection</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-scrim)"></span><div><code>colors.light.scrim</code><span>#00000066</span><code>--color-light-scrim</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-primary)"></span><div><code>colors.light.primary</code><span>#171717</span><code>--color-light-primary</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-on-primary)"></span><div><code>colors.light.on-primary</code><span>#ffffff</span><code>--color-light-on-primary</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-primary-hover)"></span><div><code>colors.light.primary-hover</code><span>#2e2e2e</span><code>--color-light-primary-hover</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-primary-pressed)"></span><div><code>colors.light.primary-pressed</code><span>#454545</span><code>--color-light-primary-pressed</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-destructive)"></span><div><code>colors.light.destructive</code><span>#ee343b</span><code>--color-light-destructive</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-destructive-text)"></span><div><code>colors.light.destructive-text</code><span>#c60020</span><code>--color-light-destructive-text</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-destructive-outline)"></span><div><code>colors.light.destructive-outline</code><span>#ed333b</span><code>--color-light-destructive-outline</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-destructive-tint)"></span><div><code>colors.light.destructive-tint</code><span>#ee343b1a</span><code>--color-light-destructive-tint</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-success)"></span><div><code>colors.light.success</code><span>#00be6a</span><code>--color-light-success</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-success-text)"></span><div><code>colors.light.success-text</code><span>#007640</span><code>--color-light-success-text</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-success-outline)"></span><div><code>colors.light.success-outline</code><span>#009753</span><code>--color-light-success-outline</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-success-tint)"></span><div><code>colors.light.success-tint</code><span>#00be6a1a</span><code>--color-light-success-tint</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-warning)"></span><div><code>colors.light.warning</code><span>#f9a300</span><code>--color-light-warning</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-warning-text)"></span><div><code>colors.light.warning-text</code><span>#935e00</span><code>--color-light-warning-text</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-warning-outline)"></span><div><code>colors.light.warning-outline</code><span>#ba7800</span><code>--color-light-warning-outline</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-light-warning-tint)"></span><div><code>colors.light.warning-tint</code><span>#f9a3001a</span><code>--color-light-warning-tint</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-background)"></span><div><code>colors.dark.background</code><span>#151515</span><code>--color-dark-background</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-card)"></span><div><code>colors.dark.card</code><span>#1c1c1c</span><code>--color-dark-card</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-foreground)"></span><div><code>colors.dark.foreground</code><span>#f2f2f2</span><code>--color-dark-foreground</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-muted-foreground)"></span><div><code>colors.dark.muted-foreground</code><span>#989898</span><code>--color-dark-muted-foreground</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-border)"></span><div><code>colors.dark.border</code><span>#ffffff0d</span><code>--color-dark-border</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-border-strong)"></span><div><code>colors.dark.border-strong</code><span>#ffffff1a</span><code>--color-dark-border-strong</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-outline)"></span><div><code>colors.dark.outline</code><span>#7a7a7a</span><code>--color-dark-outline</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-ring)"></span><div><code>colors.dark.ring</code><span>#989898</span><code>--color-dark-ring</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-hover)"></span><div><code>colors.dark.hover</code><span>#f2f2f212</span><code>--color-dark-hover</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-pressed)"></span><div><code>colors.dark.pressed</code><span>#f2f2f21a</span><code>--color-dark-pressed</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-selection)"></span><div><code>colors.dark.selection</code><span>#f5f5f540</span><code>--color-dark-selection</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-scrim)"></span><div><code>colors.dark.scrim</code><span>#00000066</span><code>--color-dark-scrim</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-primary)"></span><div><code>colors.dark.primary</code><span>#f5f5f5</span><code>--color-dark-primary</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-on-primary)"></span><div><code>colors.dark.on-primary</code><span>#000000</span><code>--color-dark-on-primary</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-primary-hover)"></span><div><code>colors.dark.primary-hover</code><span>#dfdfdf</span><code>--color-dark-primary-hover</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-primary-pressed)"></span><div><code>colors.dark.primary-pressed</code><span>#c8c8c8</span><code>--color-dark-primary-pressed</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-destructive)"></span><div><code>colors.dark.destructive</code><span>#ee343b</span><code>--color-dark-destructive</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-destructive-text)"></span><div><code>colors.dark.destructive-text</code><span>#ff4e4e</span><code>--color-dark-destructive-text</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-destructive-outline)"></span><div><code>colors.dark.destructive-outline</code><span>#ee343b</span><code>--color-dark-destructive-outline</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-destructive-tint)"></span><div><code>colors.dark.destructive-tint</code><span>#ee343b1a</span><code>--color-dark-destructive-tint</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-success)"></span><div><code>colors.dark.success</code><span>#00be6a</span><code>--color-dark-success</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-success-text)"></span><div><code>colors.dark.success-text</code><span>#00be6a</span><code>--color-dark-success-text</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-success-outline)"></span><div><code>colors.dark.success-outline</code><span>#00be6a</span><code>--color-dark-success-outline</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-success-tint)"></span><div><code>colors.dark.success-tint</code><span>#00be6a1a</span><code>--color-dark-success-tint</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-warning)"></span><div><code>colors.dark.warning</code><span>#f9a300</span><code>--color-dark-warning</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-warning-text)"></span><div><code>colors.dark.warning-text</code><span>#f9a300</span><code>--color-dark-warning-text</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-warning-outline)"></span><div><code>colors.dark.warning-outline</code><span>#f9a300</span><code>--color-dark-warning-outline</code></div></li>
+<li class="card"><span class="chip" style="background-color: var(--color-dark-warning-tint)"></span><div><code>colors.dark.warning-tint</code><span>#f9a3001a</span><code>--color-dark-warning-tint</code></div></li>
+</ul>
+<h3>Text on colour</h3>
+<table>
+<tr><th>Pair</th><th>Sample</th><th>Contrast</th></tr>
+<tr><td>colors.light.on-primary on colors.light.primary</td><td><span class="pair" style="color: var(--color-light-on-primary); background-color: var(--color-light-primary)">Text 123</span></td><td>17.92:1</td></tr>
+<tr><td>colors.dark.on-primary on colors.dark.primary</td><td><span class="pair" style="color: var(--color-dark-on-primary); background-color: var(--color-dark-primary)">Text 123</span></td><td>19.26:1</td></tr>
+<tr><td>components.button-primary-light</td><td><span class="pair" style="color: var(--component-button-primary-light-text-color); background-color: var(--component-button-primary-light-background-color)">Text 123</span></td><td>17.92:1</td></tr>
+<tr><td>components.button-primary-dark</td><td><span class="pair" style="color: var(--component-button-primary-dark-text-color); background-color: var(--component-button-primary-dark-background-color)">Text 123</span></td><td>19.26:1</td></tr>
+<tr><td>components.card-light</td><td><span class="pair" style="color: var(--component-card-light-text-color); background-color: var(--component-card-light-background-color)">Text 123</span></td><td>19.18:1</td></tr>
+<tr><td>components.card-dark</td><td><span class="pair" style="color: var(--component-card-dark-text-color); background-color: var(--component-card-dark-background-color)">Text 123</span></td><td>16.31:1</td></tr>
+<tr><td>components.caption-light</td><td><span class="pair" style="color: var(--component-caption-light-text-color); background-color: var(--component-caption-light-background-color)">Text 123</span></td><td>5.59:1</td></tr>
+<tr><td>components.caption-dark</td><td><span class="pair" style="color: var(--component-caption-dark-text-color); background-color: var(--component-caption-dark-background-color)">Text 123</span></td><td>5.90:1</td></tr>
+</table>
+<p class="note">The WCAG 2 contrast ratio, for opaque hex colours only. Body text needs 4.5:1, large text 3:1.</p>
+</section>
+<section id="typography">
+<h2>Typography</h2>
+<p class="note">The page loads no font: a typeface shows only where it is installed, and its fallback elsewhere.</p>
+<div class="row"><div><code>typography.display</code><span class="meta">fontFamily Inter, fontSize 48px, fontWeight 600, lineHeight 48px, letterSpacing -0.025em</span></div><div class="specimen type-display">The quick brown fox jumps over the lazy dog 0123456789</div></div>
+<div class="row"><div><code>typography.title</code><span class="meta">fontFamily Inter, fontSize 30px, fontWeight 500, lineHeight 36px, letterSpacing -0.025em</span></div><div class="specimen type-title">The quick brown fox jumps over the lazy dog 0123456789</div></div>
+<div class="row"><div><code>typography.heading</code><span class="meta">fontFamily Inter, fontSize 20px, fontWeight 500, lineHeight 28px, letterSpacing -0.025em</span></div><div class="specimen type-heading">The quick brown fox jumps over the lazy dog 0123456789</div></div>
+<div class="row"><div><code>typography.subheading</code><span class="meta">fontFamily Inter, fontSize 16px, fontWeight 500, lineHeight 24px, letterSpacing 0em</span></div><div class="specimen type-subheading">The quick brown fox jumps over the lazy dog 0123456789</div></div>
+<div class="row"><div><code>typography.body</code><span class="meta">fontFamily Inter, fontSize 14px, fontWeight 400, lineHeight 20px, letterSpacing 0em</span></div><div class="specimen type-body">The quick brown fox jumps over the lazy dog 0123456789</div></div>
+<div class="row"><div><code>typography.label</code><span class="meta">fontFamily Inter, fontSize 14px, fontWeight 500, lineHeight 20px, letterSpacing 0em</span></div><div class="specimen type-label">The quick brown fox jumps over the lazy dog 0123456789</div></div>
+<div class="row"><div><code>typography.caption</code><span class="meta">fontFamily Inter, fontSize 12px, fontWeight 400, lineHeight 16px, letterSpacing 0em</span></div><div class="specimen type-caption">The quick brown fox jumps over the lazy dog 0123456789</div></div>
+<div class="row"><div><code>typography.caption-strong</code><span class="meta">fontFamily Inter, fontSize 12px, fontWeight 500, lineHeight 16px, letterSpacing 0em</span></div><div class="specimen type-caption-strong">The quick brown fox jumps over the lazy dog 0123456789</div></div>
+<div class="row"><div><code>typography.micro</code><span class="meta">fontFamily Inter, fontSize 11px, fontWeight 500, lineHeight 16px, letterSpacing 0em</span></div><div class="specimen type-micro">The quick brown fox jumps over the lazy dog 0123456789</div></div>
+<div class="row"><div><code>typography.code</code><span class="meta">fontFamily JetBrains Mono, fontSize 13px, fontWeight 400, lineHeight 20px, letterSpacing 0em</span></div><div class="specimen type-code">The quick brown fox jumps over the lazy dog 0123456789</div></div>
+</section>
+<section id="spacing">
+<h2>Spacing</h2>
+<div class="row"><div><code>spacing.s2</code><span>2px</span></div><span class="bar" style="width: var(--spacing-s2)"></span></div>
+<div class="row"><div><code>spacing.s4</code><span>4px</span></div><span class="bar" style="width: var(--spacing-s4)"></span></div>
+<div class="row"><div><code>spacing.s6</code><span>6px</span></div><span class="bar" style="width: var(--spacing-s6)"></span></div>
+<div class="row"><div><code>spacing.s8</code><span>8px</span></div><span class="bar" style="width: var(--spacing-s8)"></span></div>
+<div class="row"><div><code>spacing.s12</code><span>12px</span></div><span class="bar" style="width: var(--spacing-s12)"></span></div>
+<div class="row"><div><code>spacing.s16</code><span>16px</span></div><span class="bar" style="width: var(--spacing-s16)"></span></div>
+<div class="row"><div><code>spacing.s20</code><span>20px</span></div><span class="bar" style="width: var(--spacing-s20)"></span></div>
+<div class="row"><div><code>spacing.s24</code><span>24px</span></div><span class="bar" style="width: var(--spacing-s24)"></span></div>
+<div class="row"><div><code>spacing.s32</code><span>32px</span></div><span class="bar" style="width: var(--spacing-s32)"></span></div>
+</section>
+<section id="rounded">
+<h2>Corners</h2>
+<ul class="grid">
+<li class="card"><div><span class="corner" style="border-radius: var(--rounded-mark)"></span><code>rounded.mark</code><span>6px</span></div></li>
+<li class="card"><div><span class="corner" style="border-radius: var(--rounded-row)"></span><code>rounded.row</code><span>8px</span></div></li>
+<li class="card"><div><span class="corner" style="border-radius: var(--rounded-panel)"></span><code>rounded.panel</code><span>16px</span></div></li>
+<li class="card"><div><span class="corner" style="border-radius: var(--rounded-container)"></span><code>rounded.container</code><span>24px</span></div></li>
+<li class="card"><div><span class="corner" style="border-radius: var(--rounded-full)"></span><code>rounded.full</code><span>999px</span></div></li>
+</ul>
+</section>
+<section id="motion">
+<h2>Motion</h2>
+<table>
+<tr><th>Token</th><th>Values</th></tr>
+<tr><td><code>motion.colour</code></td><td>duration 160ms, timingFunction cubic-bezier(0.4, 0, 0.2, 1)</td></tr>
+<tr><td><code>motion.enter-small</code></td><td>duration 200ms, timingFunction cubic-bezier(0.16, 1, 0.3, 1)</td></tr>
+<tr><td><code>motion.enter-fade</code></td><td>duration 120ms, timingFunction cubic-bezier(0.16, 1, 0.3, 1)</td></tr>
+<tr><td><code>motion.leave</code></td><td>duration 160ms, timingFunction cubic-bezier(0.16, 1, 0.3, 1)</td></tr>
+<tr><td><code>motion.draw</code></td><td>duration 300ms, timingFunction cubic-bezier(0.16, 1, 0.3, 1)</td></tr>
+</table>
+</section>
+<section id="components">
+<h2>Components</h2>
+<p class="note">Each sample has the properties its component names and nothing else. A variant such as a hover state is a sample of its own.</p>
+<div class="row"><div><code>components.button-primary-light</code><span class="meta">backgroundColor {colors.light.primary}, textColor {colors.light.on-primary}, typography {typography.label}, rounded {rounded.full}, height 40px, padding 0 20px</span></div><div><span class="component-button-primary-light" style="display: inline-block">button-primary-light</span></div></div>
+<div class="row"><div><code>components.button-primary-dark</code><span class="meta">backgroundColor {colors.dark.primary}, textColor {colors.dark.on-primary}, typography {typography.label}, rounded {rounded.full}, height 40px, padding 0 20px</span></div><div><span class="component-button-primary-dark" style="display: inline-block">button-primary-dark</span></div></div>
+<div class="row"><div><code>components.card-light</code><span class="meta">backgroundColor {colors.light.background}, textColor {colors.light.foreground}, rounded {rounded.panel}, padding 24px</span></div><div><span class="component-card-light" style="display: inline-block">card-light</span></div></div>
+<div class="row"><div><code>components.card-dark</code><span class="meta">backgroundColor {colors.dark.background}, textColor {colors.dark.foreground}, rounded {rounded.panel}, padding 24px</span></div><div><span class="component-card-dark" style="display: inline-block">card-dark</span></div></div>
+<div class="row"><div><code>components.caption-light</code><span class="meta">backgroundColor {colors.light.card}, textColor {colors.light.muted-foreground}, typography {typography.caption}</span></div><div><span class="component-caption-light" style="display: inline-block">caption-light</span></div></div>
+<div class="row"><div><code>components.caption-dark</code><span class="meta">backgroundColor {colors.dark.card}, textColor {colors.dark.muted-foreground}, typography {typography.caption}</span></div><div><span class="component-caption-dark" style="display: inline-block">caption-dark</span></div></div>
+</section>
+<section id="overview">
+<h2>Overview</h2>
+<pre>pickman is a tool's look, not a stage. Everything is black, white and grey, so that the content and the one accent colour carry the meaning. Surfaces are flat and lines are thin. What the user touches answers at once and settles without a wobble.
+
+It has the same names, values and behaviour in Svelte, Flutter and egui. It adapts where the hand differs from the mouse: controls grow on phones, and dialogs and lists come up from the lower edge. The text keeps its size.</pre>
+</section>
+<section id="dos-and-donts">
+<h2>Do's and Don'ts</h2>
+<pre>- Do use one primary button per view. A second action is `outline`, `secondary` or `ghost`.
+- Do put a label on every control, also when only the icon shows.
+- Do let a setting act at once, and offer &quot;Undo&quot; where that can hurt. Do ask first only when there is no way back.
+- Don't use the accent for decoration, or for focus: the focus line is grey in every theme, so that it is seen beside any accent.
+- Don't show a state by colour alone. A chosen row has a check, an error has a text.
+- Don't put a shadow on something that does not float.
+- Don't add a colour, a size or a duration that has no token. When one is missing, that is a question about the design.
+- Don't blur what lies behind a panel.</pre>
+</section>
+</main>
+</body>
+</html>

@@ -1,0 +1,78 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Switch",
+  "use": "Turns one setting on or off at once.",
+  "insteadOf": { "Checkbox": "the choice counts only after a form is sent, or it is one of several", "Toggle": "it is a button in a toolbar" },
+  "wording": ["The label names the setting, not its state: \"Reduce motion\", not \"Motion reduced\"."],
+  "platforms": { "web": true, "flutter": true, "egui": true },
+  "options": {
+    "label": { "type": "string", "required": true, "about": "The accessible name. An Item draws the visible text beside the switch." },
+    "checked": { "type": "boolean", "default": false, "event": "onCheckedChange" },
+    "disabled": { "type": "boolean", "default": false },
+    "name": { "type": "string", "only": ["web"], "about": "Name of the value in a form." }
+  },
+  "parts": {
+    "track": {
+      "width": 48,
+      "height": 28,
+      "paddingX": 4,
+      "radius": "{radius.full}",
+      "fill": { "choice": { "rest": "{color.outline}", "checked": "{color.primary.fill}" } },
+      "line": { "choice": { "rest": "none", "checked": "{color.primary.outline}" } },
+      "lineWidth": 1,
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } }
+    },
+    "thumb": {
+      "about": "No shadow: its fill alone separates it from the track.",
+      "on": "track",
+      "size": 20,
+      "radius": "{radius.full}",
+      "fill": { "choice": { "rest": "{color.background}", "checked": "{color.primary.on}" } },
+      "scale": { "state": { "rest": 1, "pressed": 0.9 } }
+    }
+  },
+  "motion": [
+    { "what": "thumb.x", "when": "checked changes", "from": 0, "to": 20, "spring": { "stiffness": 800, "damping": 80, "mass": 4 } },
+    { "what": "thumb.scale", "when": "pressed or released", "spring": "{motion.spring.press}" },
+    { "what": "track.fill", "when": "checked changes", "duration": "{motion.duration.d200}", "curve": "{motion.curve.standard}" }
+  ],
+  "access": { "role": "switch", "name": "label", "states": ["checked", "disabled"], "press": { "device": { "pointer": 28, "touch": 48 } } },
+  "cases": [
+    {
+      "it": "is announced as a switch that is off",
+      "with": { "label": "Reduce motion" },
+      "do": [],
+      "expect": { "access": { "role": "switch", "name": "Reduce motion", "checked": false } }
+    },
+    {
+      "it": "turns on with the pointer",
+      "with": { "label": "Reduce motion" },
+      "do": [{ "press": "track" }],
+      "expect": { "options": { "checked": true }, "events": [["onCheckedChange", true]], "access": { "role": "switch", "name": "Reduce motion", "checked": true } }
+    },
+    {
+      "it": "turns on with Space",
+      "with": { "label": "Reduce motion" },
+      "do": [{ "focus": "track" }, { "key": "Space" }],
+      "expect": { "options": { "checked": true }, "events": [["onCheckedChange", true]], "focus": "track" }
+    },
+    {
+      "it": "turns off again",
+      "with": { "label": "Reduce motion", "checked": true },
+      "do": [{ "focus": "track" }, { "key": "Space" }],
+      "expect": { "options": { "checked": false }, "events": [["onCheckedChange", false]] }
+    },
+    {
+      "it": "ends where the last press says when pressed twice quickly",
+      "with": { "label": "Reduce motion" },
+      "do": [{ "press": "track" }, { "wait": 50 }, { "press": "track" }],
+      "expect": { "options": { "checked": false }, "events": [["onCheckedChange", true], ["onCheckedChange", false]] }
+    },
+    {
+      "it": "does nothing while disabled",
+      "with": { "label": "Reduce motion", "disabled": true },
+      "do": [{ "press": "track" }],
+      "expect": { "options": { "checked": false }, "events": [], "access": { "role": "switch", "name": "Reduce motion", "checked": false, "disabled": true } }
+    }
+  ]
+}
