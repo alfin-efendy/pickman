@@ -29,8 +29,15 @@ What was read, and where it stands today, is written down in
 - **Radii and control heights**: 6 for the checkbox, 8 for rows, 16 for panels and cards, 24
   for large containers, pills for every other control; the concentric rule inner = outer minus
   the gap; heights 32, 40 and 48. The touch heights 40, 48 and 56 are pickman's own.
-- **Shadows**: `0 8px 24px -8px` black at 16% for what floats, and `0 25px 50px -12px` black
-  at 25% for dialogs.
+- **Shadows**: `0 8px 24px -8px` black at 16% for what floats, beUI's soft panel shadow, and
+  `0 25px 50px -12px` black at 25% for dialogs, the one its MorphingModal carries. Changed here:
+  these two are the whole set, where beUI's code gives several floating surfaces a shadow of
+  their own — the centre dialog `0 25px 25px` black 15%, the bottom sheet the two layers
+  `0 20px 25px -5px` and `0 8px 10px -6px` black 10%, the morph popover `0 10px 18px` black 14%,
+  the Switch thumb two more — and gives a toast none at all; here a card from the bottom carries
+  the dialog shadow, a toast the panel one, and nothing stacks two layers, because every value
+  has to reach all three platforms as one token and egui has to approximate each soft shadow
+  itself.
 - **Curves**: `cubic-bezier(0.16, 1, 0.3, 1)` for entering and leaving, and
   `cubic-bezier(0.77, 0, 0.175, 1)` for loops. The colour curve
   `cubic-bezier(0.4, 0, 0.2, 1)` comes from Tailwind's theme, which beUI uses.

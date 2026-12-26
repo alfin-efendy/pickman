@@ -29,6 +29,18 @@ describe("THIRD_PARTY_NOTICES.md", () => {
     expect(text).toContain("research/beui-style.md")
   })
 
+  test("says of the shadows what was changed from beUI's own, as it does of the colours", () => {
+    const bullet = notices()
+      .split("\n- **")
+      .find((part) => part.startsWith("Shadows"))
+    expect(bullet).toBeDefined()
+    // beUI's code gives the bottom sheet this shadow; pickman gives it the dialog one instead.
+    expect({ bullet: "Shadows", names: (bullet ?? "").includes("0 20px 25px -5px") }).toEqual({
+      bullet: "Shadows",
+      names: true,
+    })
+  })
+
   test("has one section per project, so that a later ticket appends its own", () => {
     const text = notices()
     const sections = [...text.matchAll(/^## /gm)]
