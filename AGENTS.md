@@ -23,6 +23,11 @@ A writer in `tools/generate/writers/` and a rule in `tools/generate/rules/` are 
 found by its folder, and are called with one object, `GenerateInput` from
 `tools/generate/types.ts`: `{ root, tokens }`.
 
+An icon is one file in `design/icons/`, and its name is the name of the icon. It stands on a grid of
+16 with lines of 1.5, and its paths use only `M`, `L`, `H`, `V` and `C` and are never closed: a
+platform draws them as lines and fills nothing. The words of the kit stand in `design/words.json`.
+Texts are compared with `fold`, which stands in the behaviour layer of each platform.
+
 Per platform: `cargo build`, `cargo clippy --workspace --all-targets` and `cargo test` in
 `rust/`, where a warning fails the check as an error does; `flutter analyze` and `flutter test` in
 `flutter/pickman` and `flutter/gallery`. Flutter is not on the PATH of every shell; add it before a

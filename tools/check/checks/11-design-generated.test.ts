@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
+import { plan } from "../../generate/run"
 import { removeSandboxes, runCheck, sandbox } from "../sandbox"
 import { SLOW } from "../slow"
 
@@ -16,12 +17,15 @@ const GENERATED = [
 /** The generator reads the accent rule from the Svelte package. */
 const READS = ["web/svelte/src/behavior/accent.ts"]
 
+/** Every file that a writer gives, so that a new writer needs no line here. */
+const WRITTEN = (await plan()).files.map((file) => file.path)
+
 /** A copy that holds everything the generator reads and writes, and the freshness check. */
 const place = () =>
   sandbox({
     checks: ["11-design-generated.ts"],
     folders: ["design"],
-    files: [...READS, ...GENERATED],
+    files: [...READS, ...WRITTEN],
     git: true,
   })
 
