@@ -1,0 +1,364 @@
+{
+  "$schema": "../../../design/component.schema.json",
+  "name": "EveryForm",
+  "use": "Uses every form of the schema once, for the tests of what reads a contract. It is no component.",
+  "insteadOf": { "Button": "something has to happen" },
+  "wording": ["Say what the entry does: \"Copy path\"."],
+  "platforms": {
+    "web": true,
+
+    "flutter": true,
+
+    "egui": true
+  },
+  "options": {
+    "label": { "type": "string", "required": "outsideField", "about": "Its name." },
+    "trigger": { "type": "content", "required": true, "about": "A Button." },
+    "items": {
+      "type": "list",
+      "required": true,
+      "entries": {
+        "action": {
+          "label": { "type": "string", "required": true },
+          "icon": { "type": "icon" },
+          "destructive": { "type": "boolean", "default": false },
+          "onPress": { "type": "event" }
+        },
+        "radio": {
+          "value": { "type": "string", "event": "onValueChange" },
+          "options": {
+            "type": "list",
+            "entries": {
+              "item": {
+                "value": { "type": "string", "required": true },
+                "label": { "type": "string", "required": true },
+                "disabled": { "type": "boolean", "default": false }
+              }
+            }
+          }
+        },
+        "submenu": {
+          "label": { "type": "string", "required": true },
+          "items": { "type": "list", "entries": "items" }
+        },
+        "separator": {}
+      }
+    },
+    "multiple": {
+      "type": "boolean",
+      "default": false,
+      "about": "While it is on, value is a list, in the order of items."
+    },
+    "value": { "type": "entry", "default": null, "event": "onValueChange" },
+    "pressed": {
+      "type": "boolean",
+      "default": false,
+      "event": "onPressedChange",
+      "about": "An option with the name of a state."
+    },
+    "variant": { "type": "enum", "values": ["primary", "ghost"], "default": "primary" },
+    "icon": { "type": "icon", "required": false },
+    "rows": { "type": "number", "default": 3 },
+    "undo": {
+      "type": "group",
+      "fields": { "label": { "type": "string", "required": true }, "onPress": { "type": "event" } }
+    },
+    "control": { "type": "target", "about": "The control it names." },
+    "loading": { "type": "boolean", "default": false },
+    "disabled": { "type": "boolean", "default": false },
+    "name": { "type": "string", "only": ["web"], "about": "Name of the value in a form." }
+  },
+  "events": { "onSubmit": "Enter, unless it is disabled." },
+  "parts": {
+    "control": {
+      "about": "One property of every kind, and a fill that names hover, pressed and disabled.",
+      "on": "page",
+      "width": 208,
+      "height": { "device": { "pointer": "{control.pointer.md}", "touch": "{control.touch.md}" } },
+      "minWidth": { "window": { "compact": 160, "wide": 200 } },
+      "maxWidth": 320,
+      "maxHeight": 480,
+      "paddingX": { "variant": { "primary": "{space.s16}", "ghost": 0 } },
+      "paddingY": "{space.s4}",
+      "gap": "{space.s8}",
+      "offset": 8,
+      "radius": "{radius.full}",
+      "fill": {
+        "state": {
+          "rest": "{color.card}",
+          "hover": "{color.hover}",
+          "pressed": "{color.pressed}",
+          "disabled": "{color.background}"
+        }
+      },
+      "line": "{color.outline}",
+      "lineWidth": 1,
+      "ring": {
+        "state": {
+          "rest": "none",
+          "hover": "{color.border}",
+          "active": "{color.borderStrong}",
+          "pressed": "{color.outline}",
+          "focus": "{color.ring}",
+          "error": "{color.destructive.tintHover}",
+          "loading": "{color.primary.tint}",
+          "disabled": "none"
+        }
+      },
+      "ringWidth": 2,
+      "ringGap": 2,
+      "shadow": "{shadow.panel}",
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } },
+      "scale": { "state": { "rest": 1, "pressed": 0.97 } }
+    },
+    "face": {
+      "about": "Four fills: the option pressed, on or off, each at rest and held down.",
+      "on": "control",
+      "paddingStart": { "icon": { "set": "{space.s8}", "unset": "{space.s16}" } },
+      "paddingEnd": "{space.s16}",
+      "fill": {
+        "pressed": {
+          "true": { "state": { "rest": "{color.primary.fill}", "pressed": "{color.primary.pressed}" } },
+          "false": { "state": { "rest": "{color.background}", "pressed": "{color.card}" } }
+        }
+      }
+    },
+    "label": {
+      "on": "face",
+      "text": { "variant": { "primary": "{text.label}", "ghost": "none" } },
+      "color": { "pressed": { "true": "{color.primary.on}", "false": "{color.foreground}" } },
+      "underline": { "variant": { "ghost": { "state": { "rest": false, "hover": true } } } }
+    },
+    "row": {
+      "about": "One for each entry of items.",
+      "text": {
+        "entry": {
+          "action": "{text.body}",
+          "radio": "{text.body}",
+          "submenu": "{text.label}",
+          "separator": "none"
+        }
+      },
+      "color": {
+        "entry": {
+          "action": { "destructive": { "true": "{color.destructive.text}", "false": "{color.foreground}" } },
+          "radio": "{color.foreground}",
+          "submenu": "{color.mutedForeground}"
+        }
+      },
+      "underline": false
+    },
+    "mark": {
+      "on": "page",
+      "size": 16,
+      "line": {
+        "choice": {
+          "rest": "none",
+          "checked": "{color.primary.outline}",
+          "mixed": "{color.outline}",
+          "selected": "{color.foreground}",
+          "open": "{color.mutedForeground}"
+        }
+      }
+    }
+  },
+  "numbers": {
+    "pageRows": { "value": 10, "about": "Rows that PageUp and PageDown move by." },
+    "edge": { "value": 8, "unit": "px", "about": "Distance to the edges of the window." },
+    "opensAfter": {
+      "value": 120,
+      "unit": "ms",
+      "about": "The pointer rests on the trigger.",
+      "only": ["web", "egui"]
+    },
+    "dragSpeed": {
+      "value": 900,
+      "unit": "px/s",
+      "about": "Faster than this it closes.",
+      "only": ["flutter"]
+    },
+    "smaller": { "value": 0.05, "unit": "share", "about": "How much smaller the one behind is." }
+  },
+  "motion": [
+    { "what": "control.scale", "when": "pressed or released", "spring": "{motion.spring.press}" },
+    {
+      "what": "mark.x",
+      "when": "value changes",
+      "if": { "multiple": false },
+      "unit": "px",
+      "from": 0,
+      "to": 20,
+      "spring": { "stiffness": 800, "damping": 80, "mass": 4 }
+    },
+    {
+      "what": "control.fill",
+      "when": "hover or press changes",
+      "duration": "{motion.duration.d160}",
+      "curve": "{motion.curve.standard}"
+    },
+    {
+      "what": "control.x",
+      "when": "an error appears",
+      "values": [0, -6, 6, -4, 4, -2, 0],
+      "duration": 450,
+      "curve": "linear",
+      "delay": 40,
+      "reduced": "jump"
+    },
+    {
+      "what": "face.height",
+      "when": "it opens",
+      "only": ["web", "egui"],
+      "unit": "share",
+      "from": 0,
+      "to": 1,
+      "spring": "{motion.spring.unroll}"
+    },
+    {
+      "what": "face.opacity",
+      "when": "it opens",
+      "only": ["web", "egui"],
+      "follows": "face.height",
+      "values": [0, 1, 1],
+      "at": [0, 0.12, 1]
+    },
+    {
+      "what": "mark.turn",
+      "when": "loading",
+      "from": 0,
+      "to": 360,
+      "duration": 1000,
+      "curve": "linear",
+      "loop": true,
+      "reduced": "pulse"
+    },
+    {
+      "what": "mark.opacity",
+      "when": "loading, under reduced motion",
+      "values": [1, 0.4, 1],
+      "duration": 1400,
+      "curve": "{motion.curve.inOut}",
+      "loop": true,
+      "reduced": "keep"
+    }
+  ],
+  "keys": [
+    { "key": "ArrowLeft, ArrowRight", "does": "Moves to the entry before or after." },
+    { "key": "Escape", "does": "Closes it.", "only": ["web", "egui"] }
+  ],
+  "access": {
+    "role": { "multiple": { "true": "group", "false": "radiogroup" } },
+    "name": ["label", "name"],
+    "states": [
+      "checked",
+      "mixed",
+      "pressed",
+      "selected",
+      "expanded",
+      "disabled",
+      "busy",
+      "invalid",
+      "required"
+    ],
+    "press": { "device": { "pointer": 24, "touch": 48 } },
+    "parts": {
+      "row": {
+        "role": {
+          "entry": {
+            "action": "menuitem",
+            "radio": "menuitemradio",
+            "submenu": "menuitem",
+            "separator": "separator"
+          }
+        },
+        "name": "label",
+        "states": ["checked", "expanded"]
+      },
+      "face": { "role": "button" }
+    }
+  },
+  "fixtures": {
+    "menu": {
+      "about": "A Button \"File\" as the trigger. Rows: \"Copy path\", and the radio rows \"Compact\" and \"Wide\".",
+      "uses": { "trigger": "Button" }
+    }
+  },
+  "cases": [
+    {
+      "it": "takes every step",
+      "with": {
+        "label": "File",
+        "rows": 4,
+        "variant": "ghost",
+        "undo": { "label": "Undo" },
+        "items": [
+          { "kind": "action", "label": "Copy path", "icon": "copy", "destructive": false },
+          {
+            "kind": "radio",
+            "value": "compact",
+            "options": [
+              { "value": "compact", "label": "Compact" },
+              { "value": "wide", "label": "Wide", "disabled": true }
+            ]
+          },
+          { "kind": "submenu", "label": "Share", "items": [{ "kind": "action", "label": "Copy link" }] },
+          { "kind": "separator" }
+        ]
+      },
+      "fixture": "menu",
+      "window": { "width": 639, "height": 800 },
+      "motion": "reduced",
+      "textScale": 2,
+      "do": [
+        { "focus": "trigger.control" },
+        { "press": "control" },
+        { "hold": { "part": "face", "ms": 500 } },
+        { "hover": "row/copy-path" },
+        { "key": "Shift+Tab" },
+        { "type": "co" },
+        { "set": { "multiple": true, "value": ["compact"] } },
+        { "wait": 120 }
+      ],
+      "expect": {
+        "options": { "value": ["compact"] },
+        "events": [["onSubmit"], ["onPressedChange", true], ["row/copy-path.onPress"]],
+        "focus": "row/copy-path",
+        "visible": { "mark": true, "trigger.control": true },
+        "access": {
+          "role": "group",
+          "name": "File",
+          "description": "Rows of a file.",
+          "value": "Compact",
+          "level": 2,
+          "checked": false,
+          "mixed": false,
+          "pressed": true,
+          "selected": false,
+          "expanded": true,
+          "disabled": false,
+          "busy": false,
+          "invalid": false,
+          "required": false
+        },
+        "accessOf": { "row/copy-path": { "role": "menuitem", "name": "Copy path" } },
+        "announced": ["Copied"],
+        "selection": "path",
+        "size": { "control": { "width": 208, "height": 48 } },
+        "place": [["row/copy-path", "below", "trigger.control"]],
+        "moving": false
+      }
+    },
+    {
+      "it": "loses the focus with Escape",
+      "with": { "label": "File", "value": null },
+      "do": [{ "focus": "control" }, { "key": "Escape" }],
+      "expect": { "focus": null, "events": [] },
+      "only": ["web", "egui"]
+    }
+  ],
+  "differences": {
+    "web": [],
+    "flutter": ["It closes by a drag instead of Escape."],
+    "egui": []
+  }
+}
