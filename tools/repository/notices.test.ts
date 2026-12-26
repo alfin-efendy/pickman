@@ -43,6 +43,21 @@ describe("THIRD_PARTY_NOTICES.md", () => {
     })
   })
 
+  test("names Inter and JetBrains Mono, each in a section with its copyright and its licence", () => {
+    const sections = notices().split(/^## /m)
+    const fonts = {
+      Inter: "Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)",
+      "JetBrains Mono":
+        "Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)",
+    }
+    for (const [family, copyright] of Object.entries(fonts)) {
+      const section = sections.find((part) => part.startsWith(`${family}\n`)) ?? ""
+      expect({ family, copyright: section.includes(copyright) }).toEqual({ family, copyright: true })
+      expect(section).toContain("SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007")
+      expect(section).toContain('THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND')
+    }
+  })
+
   test("has one section per project, so that a later ticket appends its own", () => {
     const text = notices()
     const sections = [...text.matchAll(/^## /gm)]

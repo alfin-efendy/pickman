@@ -1,0 +1,24 @@
+/*
+ * Inter and JetBrains Mono, for an application that takes the fonts of the kit:
+ *
+ *   import "@pickman/svelte/fonts.css"
+ *
+ * Without it, a text takes the next family of its token, which is a font of the system. The files
+ * are cut by design/fonts/cut.py, and each has its licence beside it.
+ */
+
+@font-face {
+  font-family: "Inter";
+  src: url("./fonts/Inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./fonts/JetBrainsMono.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
