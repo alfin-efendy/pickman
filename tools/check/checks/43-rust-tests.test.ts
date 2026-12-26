@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 
 import { testNeeding } from "../needs"
 import { pathWithout, removeSandboxes, runCheck, runCheckWith, said, sandbox, trialRust } from "../sandbox"
-import { fromCargoTest } from "./43-rust-tests"
+import { fromCargoBuild, fromCargoTest } from "./43-rust-tests"
 
 afterEach(removeSandboxes)
 
@@ -116,11 +116,91 @@ describe("the check for the tests of Rust", () => {
     300_000,
   )
 
+  testWithCargo(
+    "tests that cannot be linked fail the check with what the linker misses: clippy links nothing",
+    () => {
+      const script = 'fn main() {\n    println!("cargo::rustc-link-lib=nobody_has_this");\n}\n'
+      const ran = runCheck(place({ ...trialRust(source), "rust/crates/trial/build.rs": script }), "rust")
+      expect(ran.code).toBe(1)
+      expect(ran.text).toMatch(/could not compile `trial` \(lib test\).*nobody_has_this/)
+    },
+    300_000,
+  )
+
+  testWithCargo(
+    "an error that only the build of a test meets is named with its file, not that of the macro in it",
+    () => {
+      const half = [
+        "pub const fn half<const N: usize>() -> usize {",
+        "    const {",
+        '        assert!(N % 2 == 0, "N is odd");',
+        "        N / 2",
+        "    }",
+        "}",
+        "",
+      ].join("\n")
+      const test = "#[test]\nfn halves() {\n    assert_eq!(trial::half::<3>(), 1);\n}\n"
+      const ran = runCheck(place(trialRust(half, { test })), "rust")
+      expect(ran.code).toBe(1)
+      // rustc gives the line where the function begins for the caller of a macro.
+      expect(ran.text).toMatch(
+        /could not compile `trial` \(test "it"\).*: rust\/crates\/trial\/src\/lib\.rs:1: .*N is odd/,
+      )
+      expect(ran.text).toContain("1 failure in")
+    },
+    300_000,
+  )
+
   test("a PATH without cargo fails the check and names it", () => {
     const ran = runCheckWith(place(trialRust(source)), pathWithout("cargo"), "rust")
     expect(ran.code).toBe(1)
     expect(ran.text).toContain("cargo is not on the PATH")
   }, 300_000)
+})
+
+describe("what cargo test writes of what it cannot build", () => {
+  test("is read as Linux writes it: each target with the errors above it", () => {
+    const text = [
+      "   Compiling pickman-gallery v0.0.0 (/home/somebody/pickman/rust/gallery)",
+      "error: linking with `cc` failed: exit status: 1",
+      "  |",
+      '  = note:  "cc" "-m64" "/tmp/rustcX/symbols.o" "-lxcb" "-o" "/home/somebody/pickman/rust/target/debug/deps/gallery"',
+      "  = note: some arguments are omitted. use `--verbose` to show all linker arguments",
+      "  = note: /usr/bin/ld: cannot find -lxcb: No such file or directory",
+      "          collect2: error: ld returned 1 exit status",
+      "          ",
+      "",
+      "warning: unused variable: `one`",
+      " --> crates/egui/src/lib.rs:9:9",
+      "  |",
+      "  = note: `#[warn(unused_variables)]` on by default",
+      "",
+      'error: could not compile `pickman-gallery` (bin "gallery" test) due to 1 previous error',
+      "warning: build failed, waiting for other jobs to finish...",
+      "error[E0308]: mismatched types",
+      " --> crates/egui/tests/it/main.rs:3:21",
+      "  |",
+      '3 |     let _two: i32 = "two";',
+      "  |               ---   ^^^^^ expected `i32`, found `&str`",
+      "",
+      "error[E0425]: cannot find value `three` in this scope",
+      " --> crates/egui/tests/it/space.rs:7:5",
+      "  |",
+      "",
+      'error: could not compile `pickman-egui` (test "it") due to 2 previous errors',
+      "",
+    ].join("\n")
+    expect(fromCargoBuild(said(101, text), "/home/somebody/pickman")).toEqual([
+      {
+        what: 'could not compile `pickman-gallery` (bin "gallery" test) due to 1 previous error',
+        why: "linking with `cc` failed: exit status: 1: /usr/bin/ld: cannot find -lxcb: No such file or directory",
+      },
+      {
+        what: 'could not compile `pickman-egui` (test "it") due to 2 previous errors',
+        why: "rust/crates/egui/tests/it/main.rs:3:21: mismatched types / rust/crates/egui/tests/it/space.rs:7:5: cannot find value `three` in this scope",
+      },
+    ])
+  })
 })
 
 describe("what cargo test writes of a failing test", () => {

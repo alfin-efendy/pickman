@@ -72,6 +72,40 @@ export function fromCargoTest(ran: Ran, root: string, crates: Record<string, str
   return failures
 }
 
+/**
+ * Each target that cargo could not build, with the errors that stand above that line. An error has the
+ * place of its first arrow into the repository, because one inside a macro points into the library
+ * first. An error of the linker has no arrow, and says in its last note what is wrong.
+ */
+export function fromCargoBuild(ran: Ran, root: string): { what: string; why: string }[] {
+  const unbuilt: { what: string; why: string }[] = []
+  type CompilerError = { what: string; at?: string; note?: string }
+  let errors: CompilerError[] = []
+  let read: CompilerError | undefined // The error whose lines are being read.
+  for (const line of ran.text.replaceAll("\r", "").split("\n")) {
+    const stuck = /^error: (could not compile .+)$/.exec(line)
+    const error = /^error(?:\[\w+\])?: (.+)$/.exec(line)
+    const arrow = /^\s*(?:-->|:::) (.+?)(:\d+(?::\d+)?)$/.exec(line)
+    const note = /^\s+= note: (.+)$/.exec(line)
+    if (stuck) {
+      const why = errors.map(({ what, at, note }) =>
+        at !== undefined ? `${at}: ${what}` : note !== undefined ? `${what}: ${note}` : what,
+      )
+      unbuilt.push({ what: stuck[1] as string, why: why.join(" / ") })
+      errors = []
+      read = undefined
+    } else if (error) {
+      read = { what: error[1] as string }
+      errors.push(read)
+    } else if (/^(warning|note|help)\b/.test(line)) read = undefined
+    else if (read && arrow) {
+      const at = `${placeIn(root, arrow[1] as string, "rust")}${arrow[2]}`
+      if (read.at === undefined || (isWhole(read.at) && !isWhole(at))) read.at = at
+    } else if (read && note) read.note = note[1] as string
+  }
+  return unbuilt
+}
+
 /** The folder of each crate of the workspace, by its name. */
 function cratesOf(root: string): Record<string, string> {
   const ran = start(["cargo", "metadata", "--no-deps", "--format-version", "1"], { cwd: join(root, "rust") })
@@ -84,6 +118,7 @@ function cratesOf(root: string): Record<string, string> {
 
 export function run(input: CheckInput): CheckResult {
   const failures: Failure[] = []
+  const unbuilt = new Set<string>()
   // --all-targets leaves the documentation out, so its tests are a run of their own. Cargo stops at
   // the first binary with a failing test, unless it is told not to.
   for (const targets of ["--all-targets", "--doc"]) {
@@ -98,18 +133,20 @@ export function run(input: CheckInput): CheckResult {
       }
     if (ran.code === 0) continue
     const read = fromCargoTest(ran, input.root, cratesOf(input.root))
-    if (read.length === 0) {
-      // Cargo starts no test while one of them does not compile. The check with clippy names the
-      // file; a library says the same again in the second run, and is listed once.
-      const stuck = [...ran.text.matchAll(/^error: (could not compile .+?)\r?$/gm)]
-      for (const [, what] of stuck) read.push({ place: "cargo test", reason: `${what}, so no test ran` })
+    failures.push(...read)
+    if (read.length > 0) continue
+    // Cargo starts no test while one of them does not build. Clippy links nothing and leaves out what
+    // only a build computes, so the reason stands here too.
+    const stuck = fromCargoBuild(ran, input.root)
+    for (const { what, why } of stuck) {
+      // A library says the same again in the second run, and is listed once.
+      if (unbuilt.has(what)) continue
+      unbuilt.add(what)
+      failures.push({ place: "cargo test", reason: `${what}, so no test ran${why === "" ? "" : `: ${why}`}` })
     }
-    if (read.length === 0) {
-      read.push({ place: "cargo test", reason: brokeDownReason(`cargo test ${targets}`, ran) })
+    if (stuck.length === 0) {
+      failures.push({ place: "cargo test", reason: brokeDownReason(`cargo test ${targets}`, ran) })
     }
-    for (const failure of read)
-      if (!failures.some((one) => one.place === failure.place && one.reason === failure.reason))
-        failures.push(failure)
   }
   return { failures, notes: [] }
 }
