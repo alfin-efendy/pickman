@@ -168,6 +168,19 @@ describe("a contract that names something unknown", () => {
     expect(height({ tone: { calm: { entry: { check: 4 } } } })).toEqual([])
   })
 
+  test("an entry of a borrowed list below a field of the entry around it", () => {
+    const height = (rows: Loose, entry: string) =>
+      refusalsOf((c) => {
+        const tone = { type: "enum", values: ["calm", "loud"], required: true }
+        c.options.items.entries = { line: {}, heading: { tone, rows: { type: "list", entries: rows } } }
+        c.parts.row.height = { tone: { calm: { entry: { [entry]: 4 } } } }
+      })
+    expect(height({ inner: {} }, "inner")).toEqual([])
+    expect(height("items", "line")).toEqual([])
+    expect(height("items", "heading")).toEqual([])
+    expect(only(height("items", "lin"))).toContain("no entry lin")
+  })
+
   test("an option or a value in the if of a movement", () => {
     const when = (given: Loose, change: (c: Loose) => void = () => {}) =>
       refusalsOf((c) => {
@@ -459,6 +472,19 @@ describe("the contrast in a contract", () => {
     const text = (color: string) =>
       refusalsOf((c) => {
         c.options.headings = listOf({ heading: { tone: TONE, rows: listOf({ line: {} }) } })
+        c.parts.highlight = { fill: { tone: { calm: PAGE, loud: "{color.foreground}" } } }
+        c.parts.text = { on: "highlight", color: { entry: { line: color } } }
+      })
+    expect(text("{color.foreground}")).toHaveLength(2)
+    expect(text("{color.foreground}")[0]).toContain("entry line, tone loud")
+  })
+
+  test("the rows of a borrowed list stand in the fields of the entry around them, too", () => {
+    const text = (color: string) =>
+      refusalsOf((c) => {
+        const heading = { tone: TONE, rows: { type: "list", entries: "items" } }
+        c.options.items.entries = { line: {}, heading }
+        c.parts.row = {}
         c.parts.highlight = { fill: { tone: { calm: PAGE, loud: "{color.foreground}" } } }
         c.parts.text = { on: "highlight", color: { entry: { line: color } } }
       })

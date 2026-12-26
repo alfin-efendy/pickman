@@ -21,10 +21,13 @@ export type Kind = {
 const ownKinds = (option: Option): [string, Options][] =>
   isObject(option.entries) ? Object.entries(option.entries as { [kind: string]: Options }) : []
 
-/** The kinds of a list, or of every list inside a group. */
-const kindsIn = (option: Option): [string, Options][] => [
-  ...ownKinds(option),
-  ...Object.values(option.fields ?? {}).flatMap(kindsIn),
+/**
+ * The kinds of a list, or of every list inside a group. With `lists`, the options of the contract,
+ * also those that a list borrows.
+ */
+const kindsIn = (option: Option, lists: Options = {}): [string, Options][] => [
+  ...ownKinds(typeof option.entries === "string" ? (lists[option.entries] ?? option) : option),
+  ...Object.values(option.fields ?? {}).flatMap((field) => kindsIn(field, lists)),
 ]
 
 function fieldsWithin(options: Options): Map<string, Option[]> {
@@ -37,14 +40,24 @@ function fieldsWithin(options: Options): Map<string, Option[]> {
   return fields
 }
 
-/** Every kind of entry in the lists of a contract, also in the lists inside them and in groups. */
-export const kindsOf = (options: Options, around: Options[] = []): Kind[] =>
-  Object.values(options).flatMap((option) =>
-    kindsIn(option).flatMap(([name, own]) => [
-      { name, own, fields: fieldsWithin(own), around },
-      ...kindsOf(own, [own, ...around]),
-    ]),
-  )
+/**
+ * Every kind of entry in the lists of a contract, also in the lists inside them and in groups. A
+ * list that borrows its kinds puts them into the entry around it as well.
+ */
+export function kindsOf(options: Options): Kind[] {
+  const found = new Map<Options, Kind>()
+  const visit = (within: Options, around: Options[]) => {
+    for (const [name, own] of Object.values(within).flatMap((option) => kindsIn(option, options))) {
+      const kind = found.get(own) ?? { name, own, fields: fieldsWithin(own), around: [] }
+      kind.around = [...new Set([...kind.around, ...around])]
+      found.set(own, kind)
+      // A kind can stand in itself, as a submenu does.
+      if (!around.includes(own)) visit(own, [own, ...around])
+    }
+  }
+  visit(options, [])
+  return [...found.values()]
+}
 
 /** Every field of the entries and the groups of a contract, wherever they stand. */
 export const fieldsOf = (options: Options): [string, Option][] =>
