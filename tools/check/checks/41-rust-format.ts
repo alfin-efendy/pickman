@@ -4,7 +4,9 @@
 
 import { join } from "node:path"
 
+import { placeIn } from "../place"
 import { brokeDownReason, start } from "../tool"
+import type { Ran } from "../tool"
 import { inGroups, trackedOfKind } from "../tracked"
 import type { CheckInput, CheckResult, Failure } from "../types"
 
@@ -15,9 +17,44 @@ export function run(input: CheckInput): CheckResult {
   if (files.length === 0) return { failures: [], notes: ["no Rust file for rustfmt to read"] }
 
   const settings = join(input.root, "rust", "rustfmt.toml")
-  const failures: Failure[] = []
+  const read = (some: string[]) =>
+    start(["rustfmt", "--check", "--config-path", settings, ...some], { cwd: input.root })
+
+  const wouldChange = new Set<string>()
+  const failures = new Map<string, Failure>()
+  /** What rustfmt says of some files: those it would change, and those it cannot read. */
+  const take = (some: string[], ran: Ran): void => {
+    const wrong = /^error/im.test(ran.text)
+    if (wrong && some.length > 1) {
+      // It gives up at the second file it cannot read, so then every file is read on its own.
+      for (const file of some) take([file], read([file]))
+      return
+    }
+    // It writes "Diff in <path>:<line>:", the path whole, and follows a module into its file. A
+    // file that is not among ours is one git does not track, or a generated one.
+    let diffs = 0
+    for (const line of ran.text.split("\n")) {
+      const said = /^Diff in (.+?):\d+:$/.exec(line.trim())
+      if (!said) continue
+      diffs += 1
+      const file = placeIn(input.root, said[1] as string)
+      if (files.includes(file)) wouldChange.add(file)
+    }
+    if (!wrong && (ran.code === 0 || diffs > 0)) return
+    // It writes "error: <what is wrong>", and below it " --> <path>:<line>:<column>".
+    const said = /^error(?:\[\w+\])?: (.+)\r?\n\s*--> (.+?):(\d+:\d+)\r?$/m.exec(ran.text)
+    const file = said ? placeIn(input.root, said[2] as string) : ""
+    const place = files.includes(file) ? `${file}:${said?.[3]}` : (some[0] as string)
+    failures.set(place, {
+      place,
+      reason: files.includes(file)
+        ? `rustfmt cannot read this file: ${said?.[1]}`
+        : brokeDownReason("rustfmt --check", ran),
+    })
+  }
+
   for (const group of inGroups(files)) {
-    const ran = start(["rustfmt", "--check", "--config-path", settings, ...group], { cwd: input.root })
+    const ran = read(group)
     if (ran.missing) {
       return {
         failures: [
@@ -26,25 +63,16 @@ export function run(input: CheckInput): CheckResult {
         notes: [],
       }
     }
-    // rustfmt writes "Diff in <path>:<line>:" for every file it would change, the path absolute
-    // and on Windows with the \\?\ that lifts the limit on its length.
-    const root = `${input.root.replaceAll("\\", "/")}/`
-    const named = new Set<string>()
-    for (const line of ran.text.split("\n")) {
-      const said = /^Diff in (.+?):\d+:$/.exec(line.trim())
-      if (!said) continue
-      const path = (said[1] as string).replaceAll("\\", "/").replace(/^\/\/\?\//, "")
-      named.add(path.startsWith(root) ? path.slice(root.length) : path)
-    }
-    for (const file of named) {
-      failures.push({
-        place: file,
-        reason: "rustfmt would change this file. Run `cargo fmt --all` in rust/.",
-      })
-    }
-    if (ran.code !== 0 && named.size === 0) {
-      failures.push({ place: "rustfmt", reason: brokeDownReason("rustfmt --check", ran) })
-    }
+    take(group, ran)
   }
-  return { failures, notes: [] }
+  return {
+    failures: [
+      ...[...wouldChange].map((place) => ({
+        place,
+        reason: "rustfmt would change this file. Run `cargo fmt --all` in rust/.",
+      })),
+      ...failures.values(),
+    ],
+    notes: [],
+  }
 }

@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test"
 
-import { onPath, removeSandboxes, runCheck, sandbox, trialRust } from "../sandbox"
+import { testNeeding } from "../needs"
+import { pathWithout, removeSandboxes, runCheck, runCheckWith, said, sandbox, trialRust } from "../sandbox"
+import { fromCargoTest } from "./43-rust-tests"
 
 afterEach(removeSandboxes)
+
+const testWithCargo = testNeeding("cargo")
 
 const source = "pub fn two() -> i32 {\n    2\n}\n"
 
@@ -26,26 +30,168 @@ const failing = [
   "",
 ].join("\n")
 
-const place = (test: string) =>
-  sandbox({ checks: ["43-rust-tests.ts"], write: trialRust(source, { test }), git: true })
+const place = (write: Record<string, string>) => sandbox({ checks: ["43-rust-tests.ts"], write, git: true })
+
+/** The trial workspace with a second crate beside the first, each with tests of its own. */
+function twoCrates(first: string, second: string): Record<string, string> {
+  const base = trialRust(source, { test: first })
+  return {
+    ...base,
+    "rust/Cargo.toml": base["rust/Cargo.toml"]!.replace('"crates/trial"', '"crates/trial", "crates/other"'),
+    "rust/crates/other/Cargo.toml": base["rust/crates/trial/Cargo.toml"]!.replace('"trial"', '"other"'),
+    "rust/crates/other/src/lib.rs": source,
+    "rust/crates/other/tests/it/main.rs": second,
+  }
+}
 
 describe("the check for the tests of Rust", () => {
-  test("passes while every test of the workspace passes", () => {
-    const ran = runCheck(place(passing), "rust")
-    if (!onPath("cargo")) {
-      expect({ cargo: "not on the PATH", named: ran.text.toLowerCase().includes("cargo") }).toEqual({
-        cargo: "not on the PATH",
-        named: true,
-      })
-      return
-    }
-    expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 0 })
-  }, 300_000)
+  testWithCargo(
+    "passes while every test of the workspace passes",
+    () => {
+      const ran = runCheck(place(trialRust(source, { test: passing })), "rust")
+      expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 0 })
+    },
+    300_000,
+  )
 
-  test("a failing test fails the check, and names the test", () => {
-    if (!onPath("cargo")) return
-    const ran = runCheck(place(failing), "rust")
+  testWithCargo(
+    "a failing test fails the check, and names the test, its crate and its file",
+    () => {
+      const ran = runCheck(place(trialRust(source, { test: failing })), "rust")
+      expect(ran.code).toBe(1)
+      expect(ran.text).toContain("rust/crates/trial/tests/it/main.rs:5:5: the test two_is_three")
+    },
+    300_000,
+  )
+
+  testWithCargo(
+    "a failing doc test fails the check, and names the file and the line it stands at",
+    () => {
+      const documented = `/// \`\`\`\n/// assert_eq!(trial::two(), 3);\n/// \`\`\`\n${source}`
+      const ran = runCheck(place(trialRust(documented)), "rust")
+      expect(ran.code).toBe(1)
+      expect(ran.text).toContain("rust/crates/trial/src/lib.rs:1: the doc test of two fails")
+    },
+    300_000,
+  )
+
+  testWithCargo(
+    "failing tests in two crates are both named, each with its crate",
+    () => {
+      const second = failing.replace("two_is_three", "two_is_four").replaceAll("trial::", "other::")
+      const ran = runCheck(place(twoCrates(failing, second)), "rust")
+      expect(ran.code).toBe(1)
+      expect(ran.text).toContain("rust/crates/trial/tests/it/main.rs:5:5: the test two_is_three")
+      expect(ran.text).toContain("rust/crates/other/tests/it/main.rs:5:5: the test two_is_four")
+      expect(ran.text).toContain("2 failures in")
+    },
+    300_000,
+  )
+
+  testWithCargo(
+    "tests that break down fail the check beside a test that fails, with their file",
+    () => {
+      const second = "#[test]\nfn boom() {\n    std::process::abort()\n}\n"
+      const ran = runCheck(place(twoCrates(failing, second)), "rust")
+      expect(ran.code).toBe(1)
+      expect(ran.text).toContain("the test two_is_three")
+      expect(ran.text).toContain("rust/crates/other/tests/it/main.rs: the tests of this file broke down")
+    },
+    300_000,
+  )
+
+  test("a PATH without cargo fails the check and names it", () => {
+    const ran = runCheckWith(place(trialRust(source)), pathWithout("cargo"), "rust")
     expect(ran.code).toBe(1)
-    expect(ran.text).toContain("two_is_three")
+    expect(ran.text).toContain("cargo is not on the PATH")
   }, 300_000)
+})
+
+describe("what cargo test writes of a failing test", () => {
+  const root = "/home/somebody/pickman"
+  const crates = { "pickman-tokens": "rust/crates/tokens", "pickman-egui": "rust/crates/egui" }
+
+  /** One test binary on Linux, with one failing test and what stands in its output. */
+  const binary = (name: string, crate: string, target: string, output: string) =>
+    [
+      `     Running tests/it/main.rs (target/debug/deps/it-0123456789abcdef)`,
+      "",
+      "running 1 test",
+      `test ${name} ... FAILED`,
+      "",
+      "failures:",
+      "",
+      `---- ${name} stdout ----`,
+      ...output.split("\n"),
+      "",
+      "",
+      "failures:",
+      `    ${name}`,
+      "",
+      "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "",
+      `error: test failed, to rerun pass \`-p ${crate} --test ${target}\``,
+      "",
+    ].join("\n")
+
+  test("is read as Linux writes it: the file and the line where the test gave up", () => {
+    const panicked = "\nthread 'space::holds' (4211) panicked at crates/egui/tests/it/space.rs:9:13:\nno"
+    expect(
+      fromCargoTest(said(101, binary("space::holds", "pickman-egui", "it", panicked)), root, crates),
+    ).toEqual([
+      {
+        place: "rust/crates/egui/tests/it/space.rs:9:13",
+        reason: "the test space::holds of pickman-egui fails",
+      },
+    ])
+  })
+
+  test("a test that gives up in code of somebody else has the place of its own file", () => {
+    const outside =
+      "\nthread 'space::holds' (4211) panicked at /home/somebody/.cargo/registry/src/index/egui_kittest-0.38.0/src/lib.rs:5:1:\nno"
+    expect(
+      fromCargoTest(said(101, binary("space::holds", "pickman-egui", "it", outside)), root, crates),
+    ).toEqual([
+      { place: "rust/crates/egui/tests/it/main.rs", reason: "the test space::holds of pickman-egui fails" },
+    ])
+  })
+
+  test("a test that returns an error has the place of its own file", () => {
+    const text = binary("space::holds", "pickman-tokens", "it", 'Error: "no"')
+    expect(fromCargoTest(said(101, text), root, crates)).toEqual([
+      {
+        place: "rust/crates/tokens/tests/it/main.rs",
+        reason: "the test space::holds of pickman-tokens fails",
+      },
+    ])
+  })
+
+  test("a doc test is read as Linux writes it", () => {
+    const name = "crates/tokens/src/space.rs - space::Space (line 12)"
+    const text = [
+      "   Doc-tests pickman_tokens",
+      "",
+      "running 1 test",
+      `test ${name} ... FAILED`,
+      "",
+      "failures:",
+      "",
+      `---- ${name} stdout ----`,
+      "Test executable failed (exit status: 101).",
+      "",
+      "thread 'main' (4211) panicked at /tmp/rustdoctest/doctest_bundle_2024.rs:6:1:",
+      "no",
+      "",
+      "failures:",
+      `    ${name}`,
+      "",
+      "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+      "",
+      "error: doctest failed, to rerun pass `-p pickman-tokens --doc`",
+      "",
+    ].join("\n")
+    expect(fromCargoTest(said(101, text), root, crates)).toEqual([
+      { place: "rust/crates/tokens/src/space.rs:12", reason: "the doc test of space::Space fails" },
+    ])
+  })
 })

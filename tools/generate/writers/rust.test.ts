@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { testNeeding } from "../../check/needs"
 import { readTokens } from "../tokens"
 import { write } from "./rust"
 
@@ -116,7 +117,7 @@ describe("the Rust writer", () => {
     expect(rust).toContain("    pub const BASE: Opacity = Opacity { disabled: 0.5 };")
   })
 
-  test("needs no change from rustfmt, with the settings of rust/rustfmt.toml", () => {
+  testNeeding("rustfmt")("needs no change from rustfmt, with the settings of rust/rustfmt.toml", () => {
     expect(rustfmtDiff(rust)).toEqual({ code: 0, diff: "" })
   })
 })

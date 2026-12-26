@@ -2,7 +2,8 @@
 // A tool that is not on the PATH is a failure that names it; a tool that starts and breaks down is
 // a failure too, never a part left out.
 
-import { existsSync } from "node:fs"
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import type { Failure } from "./types"
@@ -31,7 +32,16 @@ export function executable(tool: string): string {
   return ["flutter", "dart"].includes(tool) ? `${tool}.bat` : tool
 }
 
-export type StartOptions = { cwd?: string; env?: Record<string, string>; stdin?: "ignore" }
+export type StartOptions = {
+  cwd?: string
+  env?: Record<string, string>
+  stdin?: "ignore"
+  /**
+   * Both streams as one, in the order they were written, for a tool whose lines on one of them say
+   * what the lines on the other belong to. It stands in `out` and in `text`.
+   */
+  oneStream?: boolean
+}
 
 /** Starts a tool and waits for it. It throws nothing: every outcome stands in what it gives back. */
 export function start(command: string[], options: StartOptions = {}): Ran {
@@ -41,23 +51,32 @@ export function start(command: string[], options: StartOptions = {}): Ran {
     const reason = `the folder ${options.cwd} does not stand, so ${tool} was not started there`
     return { code: null, out: "", err: reason, text: reason, missing: false }
   }
+  // Two pipes keep no order between them; one file, given to the tool as both of its streams, does.
+  const folder = options.oneStream ? mkdtempSync(join(tmpdir(), "pickman-said-")) : undefined
+  const file = folder === undefined ? undefined : openSync(join(folder, "said.txt"), "w")
   try {
     const result = Bun.spawnSync([executable(tool as string), ...args], {
       cwd: options.cwd,
       env: options.env,
-      stdout: "pipe",
-      stderr: "pipe",
+      stdout: file ?? "pipe",
+      stderr: file ?? "pipe",
       stdin: "ignore",
     })
     const decode = new TextDecoder()
-    const out = decode.decode(result.stdout)
-    const err = decode.decode(result.stderr)
+    const out =
+      folder === undefined
+        ? decode.decode(result.stdout as Uint8Array)
+        : readFileSync(join(folder, "said.txt"), "utf8")
+    const err = folder === undefined ? decode.decode(result.stderr as Uint8Array) : ""
     return { code: result.exitCode, out, err, text: out + err, missing: false }
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     // Bun refuses to start what it cannot find; nothing else is reported this way.
     const missing = /ENOENT|not found|No such file/i.test(reason)
     return { code: null, out: "", err: reason, text: reason, missing }
+  } finally {
+    if (file !== undefined) closeSync(file)
+    if (folder !== undefined) rmSync(folder, { recursive: true, force: true })
   }
 }
 
