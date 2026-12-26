@@ -16,3 +16,13 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+
+# Cut by design/fonts/cut.py. An application names them with `package: 'pickman'`.
+flutter:
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: fonts/Inter.ttf
+    - family: JetBrains Mono
+      fonts:
+        - asset: fonts/JetBrainsMono.ttf

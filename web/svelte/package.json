@@ -13,6 +13,7 @@
   ],
   "exports": {
     "./package.json": "./package.json",
+    "./fonts.css": "./src/tokens/fonts.css",
     "./tokens": null,
     "./tokens/*": null,
     "./behavior": null,
