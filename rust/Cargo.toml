@@ -1,0 +1,24 @@
+[workspace]
+members = ["crates/tokens", "crates/behavior", "crates/egui", "gallery"]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+authors = ["alfin-efendy"]
+license-file = "LICENSE"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[workspace.dependencies]
+egui = "0.38"
+pickman-tokens = { path = "crates/tokens", version = "0.0.0" }
+pickman-behavior = { path = "crates/behavior", version = "0.0.0" }
+pickman-egui = { path = "crates/egui", version = "0.0.0" }

@@ -1,0 +1,169 @@
+{
+  "about": "Position of a spring from 0 to 1 at each time. velocity is the starting speed per second. tolerance is the largest allowed difference. settledMs is the first whole millisecond after which the distance to 1 stays at or below 0.01, allowed to differ by 1.",
+  "tolerance": 0.0001,
+  "timesMs": [0, 16, 33, 50, 100, 150, 200, 250, 300, 400, 600, 1000],
+  "cases": [
+    {
+      "name": "press",
+      "stiffness": 500,
+      "damping": 30,
+      "mass": 0.6,
+      "velocity": 0,
+      "positions": [0, 0.081725, 0.262517, 0.45708, 0.848546, 0.979417, 1.003578, 1.003229, 1.001095, 0.999999, 1, 1],
+      "settledMs": 162
+    },
+    {
+      "name": "press",
+      "stiffness": 500,
+      "damping": 30,
+      "mass": 0.6,
+      "velocity": 8,
+      "positions": [0, 0.166765, 0.373886, 0.56199, 0.893673, 0.990217, 1.00452, 1.002747, 1.000811, 0.999986, 1, 1],
+      "settledMs": 150
+    },
+    {
+      "name": "swap",
+      "stiffness": 460,
+      "damping": 30,
+      "mass": 0.55,
+      "velocity": 0,
+      "positions": [0, 0.080315, 0.253954, 0.437866, 0.810518, 0.950848, 0.990106, 0.998728, 1.00007, 1.000048, 1, 1],
+      "settledMs": 200
+    },
+    {
+      "name": "swap",
+      "stiffness": 460,
+      "damping": 30,
+      "mass": 0.55,
+      "velocity": 8,
+      "positions": [0, 0.162726, 0.359494, 0.536258, 0.85513, 0.964642, 0.993442, 0.999339, 1.000129, 1.000038, 1, 1],
+      "settledMs": 189
+    },
+    {
+      "name": "glide",
+      "stiffness": 360,
+      "damping": 32,
+      "mass": 0.6,
+      "velocity": 0,
+      "positions": [0, 0.058215, 0.187454, 0.330975, 0.666646, 0.845765, 0.930294, 0.968745, 0.986024, 0.997212, 0.999889, 1],
+      "settledMs": 321
+    },
+    {
+      "name": "glide",
+      "stiffness": 360,
+      "damping": 32,
+      "mass": 0.6,
+      "velocity": 8,
+      "positions": [0, 0.142155, 0.299178, 0.441364, 0.733114, 0.878117, 0.945155, 0.975445, 0.989026, 0.997811, 0.999913, 1],
+      "settledMs": 306
+    },
+    {
+      "name": "pill",
+      "stiffness": 245,
+      "damping": 36,
+      "mass": 1.2,
+      "velocity": 0,
+      "positions": [0, 0.022315, 0.080621, 0.157921, 0.406783, 0.612803, 0.757, 0.85082, 0.9096, 0.96748, 0.995919, 0.999937],
+      "settledMs": 514
+    },
+    {
+      "name": "pill",
+      "stiffness": 245,
+      "damping": 36,
+      "mass": 1.2,
+      "velocity": 8,
+      "positions": [0, 0.123093, 0.242157, 0.348512, 0.59155, 0.749398, 0.848193, 0.908749, 0.94541, 0.980615, 0.997584, 0.999963],
+      "settledMs": 464
+    },
+    {
+      "name": "unroll",
+      "stiffness": 685.4,
+      "damping": 46.1,
+      "mass": 1,
+      "velocity": 0,
+      "positions": [0, 0.068657, 0.225667, 0.401978, 0.792453, 0.953005, 0.996555, 1.002918, 1.001843, 1.000153, 0.999998, 1],
+      "settledMs": 186
+    },
+    {
+      "name": "unroll",
+      "stiffness": 685.4,
+      "damping": 46.1,
+      "mass": 1,
+      "velocity": 8,
+      "positions": [0, 0.156596, 0.345629, 0.520359, 0.853285, 0.972456, 1.000482, 1.002995, 1.001491, 1.000091, 0.999999, 1],
+      "settledMs": 171
+    },
+    {
+      "name": "panel",
+      "stiffness": 420,
+      "damping": 40,
+      "mass": 0.5,
+      "velocity": 0,
+      "positions": [0, 0.072058, 0.211169, 0.349502, 0.646758, 0.810147, 0.898028, 0.945232, 0.970585, 0.991515, 0.999294, 0.999995],
+      "settledMs": 387
+    },
+    {
+      "name": "panel",
+      "stiffness": 420,
+      "damping": 40,
+      "mass": 0.5,
+      "velocity": 8,
+      "positions": [0, 0.141762, 0.291832, 0.422483, 0.688444, 0.83262, 0.910101, 0.951716, 0.974067, 0.992519, 0.999378, 0.999996],
+      "settledMs": 377
+    },
+    {
+      "name": "sheet",
+      "stiffness": 380,
+      "damping": 40,
+      "mass": 0.8,
+      "velocity": 0,
+      "positions": [0, 0.046921, 0.154015, 0.277138, 0.587757, 0.777424, 0.881631, 0.937324, 0.966855, 0.990739, 0.999277, 0.999996],
+      "settledMs": 394
+    },
+    {
+      "name": "sheet",
+      "stiffness": 380,
+      "damping": 40,
+      "mass": 0.8,
+      "velocity": 8,
+      "positions": [0, 0.133272, 0.272884, 0.399038, 0.671118, 0.824424, 0.906929, 0.950766, 0.973971, 0.992728, 0.999432, 0.999997],
+      "settledMs": 376
+    },
+    {
+      "name": "switchThumb",
+      "stiffness": 800,
+      "damping": 80,
+      "mass": 4,
+      "velocity": 0,
+      "positions": [0, 0.022978, 0.086905, 0.176933, 0.491674, 0.761645, 0.933259, 1.016636, 1.042263, 1.025833, 0.998313, 1.000063],
+      "settledMs": 466
+    },
+    {
+      "name": "switchThumb",
+      "stiffness": 800,
+      "damping": 80,
+      "mass": 4,
+      "velocity": 8,
+      "positions": [0, 0.131588, 0.273275, 0.409562, 0.739322, 0.939702, 1.031707, 1.055937, 1.047884, 1.014744, 0.997758, 1.000043],
+      "settledMs": 420
+    },
+    {
+      "name": "critical",
+      "stiffness": 100,
+      "damping": 20,
+      "mass": 1,
+      "velocity": 0,
+      "positions": [0, 0.011513, 0.043831, 0.090204, 0.264241, 0.442175, 0.593994, 0.712703, 0.800852, 0.908422, 0.982649, 0.999501],
+      "settledMs": 664
+    },
+    {
+      "name": "critical",
+      "stiffness": 100,
+      "damping": 20,
+      "mass": 1,
+      "velocity": 8,
+      "positions": [0, 0.120588, 0.233627, 0.332816, 0.558545, 0.709931, 0.810531, 0.876873, 0.920341, 0.967032, 0.994547, 0.999864],
+      "settledMs": 534
+    }
+  ]
+}

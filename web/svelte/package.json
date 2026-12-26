@@ -1,0 +1,27 @@
+{
+  "name": "@pickman/svelte",
+  "version": "0.0.0",
+  "private": true,
+  "description": "pickman for the web: 26 components in Svelte, with one look, one set of names and one motion. All rights reserved.",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "sideEffects": ["**/*.css"],
+  "files": ["src"],
+  "exports": {
+    "./package.json": "./package.json",
+    "./tokens": null,
+    "./behavior": null,
+    "./shared": null,
+    "./*": {
+      "svelte": "./src/*/index.ts",
+      "types": "./src/*/index.ts",
+      "default": "./src/*/index.ts"
+    }
+  },
+  "peerDependencies": {
+    "svelte": "^5.46.4"
+  },
+  "scripts": {
+    "build": "bun build ./src/behavior/accent.ts --target browser --outdir dist"
+  }
+}

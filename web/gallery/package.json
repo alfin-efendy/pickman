@@ -1,0 +1,14 @@
+{
+  "name": "@pickman/gallery",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The pickman gallery for the web. All rights reserved.",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "scripts": {
+    "build": "bun build ./src/main.ts --target browser --outdir dist"
+  },
+  "dependencies": {
+    "@pickman/svelte": "workspace:*"
+  }
+}

@@ -1,0 +1,16 @@
+name: pickman_gallery
+description: >-
+  The pickman gallery for Flutter: every page of every component, with switches for mode,
+  accent and reduced motion. All rights reserved.
+version: 0.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  pickman:
+    path: ../pickman

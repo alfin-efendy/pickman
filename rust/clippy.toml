@@ -1,0 +1,5 @@
+msrv = "1.95"
+
+# unwrap and expect are denied outside tests, and allowed in them.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

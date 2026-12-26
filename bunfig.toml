@@ -1,0 +1,9 @@
+# Bun is the only JavaScript runtime of this repository.
+
+[run]
+# Run every tool with Bun, also on a machine that has Node on its PATH.
+bun = true
+
+[install]
+# No npm version younger than two days, in seconds.
+minimumReleaseAge = 172800

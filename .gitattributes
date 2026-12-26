@@ -1,0 +1,28 @@
+# Every text file keeps LF, in the repository and in the working tree, also on Windows with
+# core.autocrlf=true. The check for generated files compares bytes, so one line end has to win.
+* text=auto eol=lf
+
+# What is not text. Git neither converts these nor diffs them as lines.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.figcraft binary
+*.zip binary
+*.jar binary
+*.keystore binary
+*.so binary
+*.dll binary
+*.dylib binary
+
+# Generated files are committed, and a diff of them is noise in a review.
+web/svelte/src/tokens/tokens.css linguist-generated=true
+flutter/pickman/lib/src/tokens/tokens.dart linguist-generated=true
+rust/crates/tokens/src/tokens.rs linguist-generated=true

@@ -1,0 +1,14 @@
+{
+  "name": "pickman",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": ["web/svelte", "web/gallery"],
+  "scripts": {
+    "generate": "bun tools/generate/index.ts",
+    "test": "bun test"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
+  }
+}

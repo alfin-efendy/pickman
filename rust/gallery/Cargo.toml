@@ -1,0 +1,16 @@
+[package]
+name = "pickman-gallery"
+description = "The pickman gallery for egui. All rights reserved."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+pickman-egui.workspace = true
+pickman-tokens.workspace = true
