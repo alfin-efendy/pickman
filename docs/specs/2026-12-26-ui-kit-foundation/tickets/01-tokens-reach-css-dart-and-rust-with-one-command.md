@@ -2,7 +2,7 @@
 id: ui-kit-foundation/01
 type: story
 title: "Tokens reach CSS, Dart and Rust with one command"
-status: ready-for-agent
+status: done
 blocked_by: []
 covers: [R1, R2, R5, R7, R10]
 areas: [repository, tokens, generator/tokens, web/behavior/accent]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 01: Tokens reach CSS, Dart and Rust with one command
