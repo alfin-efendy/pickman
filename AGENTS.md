@@ -65,6 +65,12 @@ it was asked for something that is no part.
 - The tests of a check run against a copy of the repository with one fault in it, never against
   this checkout. `tools/check/sandbox.ts` makes such a copy; it leaves `*.test.ts` out, so that
   `bun test` inside a copy can never start `bun run check` again.
+- The layers and the dependencies of the packages are checked by `25-web-layers.ts`,
+  `34-flutter-layers.ts` and `44-rust-layers.ts`, in the files that git tracks. They refuse an
+  import from an earlier layer to a later one, a circle of components, `material` and `cupertino`,
+  and whatever the spec does not let a package pull in. In `shared` each file or folder is a
+  component of its own, such as `shared/cut-text`. An import that takes only a type counts, and so
+  does one through a list such as `pickman.dart`. A test file and a gallery are free of the layers.
 - `bun run pictures`, `bun run compare` and `bun run release` each start one file in
   `tools/commands/`, named after the command, exporting `start(args)`, which gives the exit code.
   `bun run gallery <platform>` starts `open(page, choices)` in `tools/gallery/<platform>.ts`.
