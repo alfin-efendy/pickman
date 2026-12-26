@@ -53,6 +53,58 @@ describe("the writer of DESIGN.md", () => {
     expect(file?.content).toContain('    card-strong: "#1c1c1c"\n')
   })
 
+  /** The approved file with springs, its last generated group, moved below components. */
+  const SPRINGS = /^springs:\n(?: .*\n)+/m.exec(APPROVED)![0]
+  const SPRINGS_LAST = APPROVED.replace(SPRINGS, "").replace("\n---\n", `\n${SPRINGS}---\n`)
+
+  /** The text with a line put before the last line of each generated group. */
+  const withInside = (text: string, line: string) =>
+    GROUPS.reduce(
+      (all, group) =>
+        all.replace(
+          new RegExp(`^(${group}:\\n(?: .*\\n)*)( .*\\n)`, "m"),
+          (_, above, last) => above + line + last,
+        ),
+      text,
+    )
+
+  const written = (text: string) => write({ root: rootWith(text), tokens: readTokens(CONTRACTS) })[0]?.content
+
+  for (const [what, line] of [
+    ["a blank line", "\n"],
+    ["a comment at the margin", "# by hand: kept?\n"],
+    ["an indented comment", "  # by hand\n"],
+    ["a list at the margin", "- by hand: 1px\n"],
+  ] as const) {
+    test(`${what} inside a group is replaced with the group`, () => {
+      const text = withInside(APPROVED, line)
+      expect(text.length).toBe(APPROVED.length + 5 * line.length)
+      expect(written(text)).toBe(APPROVED)
+    })
+
+    test(`${what} inside the group that ends the front matter is replaced with the group`, () => {
+      expect(SPRINGS_LAST).toContain("    mass: 0.8\n---\n")
+      expect(written(withInside(SPRINGS_LAST, line))).toBe(SPRINGS_LAST)
+    })
+  }
+
+  test("a comment on the line of a group is replaced with the group", () => {
+    expect(written(APPROVED.replace("\nrounded:\n", "\nrounded: # by hand\n"))).toBe(APPROVED)
+  })
+
+  test("blank lines and comments between a group and the next key, or the end, stay as they stand", () => {
+    const note = "\n# Written by hand: see below.\n  \n"
+    const between = APPROVED.replace("\nmotion:\n", `\n${note}motion:\n`)
+    expect(written(between)).toBe(between)
+    const atTheEnd = SPRINGS_LAST.replace("\n---\n", `\n${note}---\n`)
+    expect(written(atTheEnd)).toBe(atTheEnd)
+  })
+
+  test("blank lines and comments inside a group written by hand stay as they stand", () => {
+    const text = APPROVED.replace("\n  leave:\n", "\n\n# Quicker than entering.\n  leave:\n")
+    expect(written(text)).toBe(text)
+  })
+
   test("a front matter without one of the groups stops the run, also when the text has such a line", () => {
     const text = APPROVED.replace("\nrounded:\n", "\ncorners:\n")
     const tokens = readTokens(CONTRACTS)

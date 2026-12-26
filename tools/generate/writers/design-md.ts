@@ -113,6 +113,24 @@ export function splitDesign(text: string): { front: string; rest: string } {
   return { front: found[1]!, rest: text.slice(found[0].length) }
 }
 
+/** A key at the margin, which opens a group: no space, no comment and no item of a list. */
+const KEY = /^(?![\s#]|-\s).*:(?:\s|$)/
+
+/**
+ * Puts a group in the place of the one that stands. A group reaches to the next key at the margin
+ * or the end of the front matter, so blank lines and comments in it go with it. Those below its
+ * last line stay: they may belong to the key that follows.
+ */
+function replaceGroup(front: string, group: string, entries: Entries): string {
+  const lines = front.split(/(?<=\n)/)
+  const start = lines.findIndex((line) => KEY.test(line) && line.startsWith(`${group}:`))
+  if (start < 0) throw new Error(`the front matter of ${PATH} has no group ${group}`)
+  const next = lines.findIndex((line, index) => index > start && KEY.test(line))
+  let end = next < 0 ? lines.length : next
+  while (/^(?:#|\s*$)/.test(lines[end - 1]!)) end--
+  return [...lines.slice(0, start), `${group}:\n${yaml(entries, "  ")}`, ...lines.slice(end)].join("")
+}
+
 export function write(input: GenerateInput): GeneratedFile[] {
   const file = join(input.root, PATH)
   // The text of DESIGN.md is written by hand, so there is no file to make out of nothing. The
@@ -120,11 +138,7 @@ export function write(input: GenerateInput): GeneratedFile[] {
   if (!existsSync(file)) return []
 
   let { front, rest } = splitDesign(readFileSync(file, "utf8"))
-  for (const [group, entries] of Object.entries(groupsOf(input.tokens))) {
-    // The line of the group and every indented line below it.
-    const standing = new RegExp(`^${group}:\\n(?: +.*\\n)*`, "m")
-    if (!standing.test(front)) throw new Error(`the front matter of ${PATH} has no group ${group}`)
-    front = front.replace(standing, () => `${group}:\n${yaml(entries, "  ")}`)
-  }
+  for (const [group, entries] of Object.entries(groupsOf(input.tokens)))
+    front = replaceGroup(front, group, entries)
   return [{ path: PATH, content: `---\n${front}---\n${rest}` }]
 }
