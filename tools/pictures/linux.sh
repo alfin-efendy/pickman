@@ -69,21 +69,4 @@ arguments=("$@")
 arguments[3]="$(wslpath -u "$4")"
 arguments[4]="$(wslpath -u "$5")"
 
-# With set -m each of the two is a group of its own, so that all of it can be ended at once.
-exec 3<&0
-set -m
-work "${arguments[@]}" 3<&- </dev/null &
-job=$!
-{
-  cat <&3 >/dev/null
-  kill -TERM -- "-$job"
-  sleep 3
-  kill -KILL -- "-$job"
-} 2>/dev/null &
-watch=$!
-set +m
-
-code=0
-wait "$job" || code=$?
-kill -TERM -- "-$watch" 2>/dev/null || true
-exit "$code"
+while_input_is_open work "${arguments[@]}"

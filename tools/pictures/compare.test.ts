@@ -1,13 +1,15 @@
 import { describe, expect, test } from "bun:test"
 
 import { said } from "../check/sandbox"
-import { differ } from "./compare"
+import { differ as differFrom } from "./compare"
 import { whatIsMissing } from "./linux"
-import { encode } from "./png"
+import { decode, encode } from "./png"
 
 /** A picture of one row, from its pixels. */
 const row = (...pixels: number[][]) =>
   encode({ width: pixels.length, height: 1, data: Uint8Array.from(pixels.flat()) })
+
+const differ = (old: Uint8Array, now: Uint8Array) => differFrom(old, decode(now))
 
 const RED = [200, 0, 0, 255]
 const BLUE = [0, 0, 200, 255]

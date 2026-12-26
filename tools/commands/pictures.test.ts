@@ -22,8 +22,8 @@ afterEach(removeSandboxes)
 /** The platform whose pictures belong to the system of this test, and where its accepted ones stand. */
 const HERE =
   process.platform === "win32"
-    ? { platform: "egui", accepted: "rust/gallery/pictures" }
-    : { platform: "web", accepted: "web/gallery/pictures" }
+    ? { platform: "egui", accepted: "rust/gallery/pictures", part: "rust", check: "45-rust-pictures.ts" }
+    : { platform: "web", accepted: "web/gallery/pictures", part: "web", check: "26-web-pictures.ts" }
 
 /** The trial platform with one colour of its eight numbers changed by one. */
 const CHANGED = {
@@ -36,10 +36,11 @@ const ALL = ["first-box.dark.png", "first-box.light.png", "second-box.dark.png",
 )
 
 /** Every copy stands in a folder with spaces in its name, as a checkout may. */
-const copyWith = (platform: string, source: string) =>
+const copyWith = (platform: string, source: string, checks?: string[]) =>
   sandbox({
     name: "pickman two words ",
     files: [".gitignore"],
+    ...(checks === undefined ? {} : { checks }),
     write: { [`tools/pictures/${platform}.ts`]: source },
     git: true,
   })
@@ -204,6 +205,85 @@ describe("bun run pictures", () => {
   )
 
   test(
+    "a new picture that cannot be read is refused by its name, beside the others, and nothing is accepted",
+    () => {
+      const where = place()
+      pictures(where, "--accept")
+      // One of the two has an accepted picture beside it and the other has none.
+      const after = `for (const name of ["second-box.light.png", "third-box.dark.png"])
+    writeFileSync(join(folder, "trial", name), "broken")`
+      redraw(where, trialPlatform(CHANGED, { after }))
+      for (const args of [[], ["--accept"], ["trial", "--accept"]]) {
+        const ran = pictures(where, ...args)
+        expect({ args, code: ran.code, text: ran.text }).toMatchObject({ args, code: 1 })
+        expect(ran.text).toMatch(/unreadable +trial\/second-box\.light\.png: .*no PNG/)
+        expect(ran.text).toMatch(/unreadable +trial\/third-box\.dark\.png: .*no PNG/)
+        expect(ran.text).toMatch(/differs +trial\/first-box\.light\.png/)
+        expect(filesOf(where, HERE.accepted)).toEqual(ALL)
+        expect(colorOf(where, `${HERE.accepted}/trial/first-box.light.png`)).toEqual([200, 30, 30])
+      }
+    },
+    SLOW,
+  )
+
+  test(
+    "an accepted picture that cannot be read is named, also when only another page is asked for",
+    () => {
+      const where = place()
+      pictures(where, "--accept")
+      const sound = readFileSync(join(where, HERE.accepted, "trial", "second-box.dark.png"))
+      mkdirSync(join(where, HERE.accepted, "other"))
+      for (const broken of ["trial/second-box.dark.png", "other/box.light.png"])
+        writeFileSync(join(where, HERE.accepted, broken), "a conflict")
+      for (const args of [[], ["trial"]]) {
+        const ran = pictures(where, ...args)
+        expect({ args, code: ran.code, text: ran.text }).toMatchObject({ args, code: 1 })
+        expect(ran.text).toMatch(/trial\/second-box\.dark\.png: .*cannot be read/)
+        expect(ran.text).toContain("other/box.light.png: ")
+      }
+
+      writeFileSync(join(where, HERE.accepted, "trial", "second-box.dark.png"), sound)
+      for (const args of [["trial"], ["trial", "--accept"]]) {
+        const ran = pictures(where, ...args)
+        expect({ args, code: ran.code, text: ran.text }).toMatchObject({ args, code: 1 })
+        expect(ran.text).toMatch(/unreadable +other\/box\.light\.png: .*cannot be read/)
+      }
+
+      writeFileSync(join(where, HERE.accepted, "trial", "second-box.dark.png"), "a conflict")
+      expect(pictures(where, "--accept").code).toBe(0)
+      expect(filesOf(where, HERE.accepted)).toEqual(ALL)
+      expect(pictures(where, "trial").code).toBe(0)
+    },
+    SLOW,
+  )
+
+  test(
+    "a second run in the same checkout waits for the first, and both make their pictures",
+    () => twoInOneCheckout(HERE.platform),
+    SLOW,
+  )
+
+  test(
+    "bun run check waits for the command in the same checkout, and then compares its own pictures",
+    async () => {
+      const where = copyWith(HERE.platform, trialPlatform(TWO), [HERE.check])
+      const go = join(where, "go.txt")
+      redraw(where, trialPlatform(TWO, { before: untilTold(go) }))
+      const command = startPictures(HERE.platform, where, "--accept")
+      await command.said("the trial draws")
+      redraw(where, trialPlatform(TWO))
+      const check = Bun.spawn(["bun", "run", "check", HERE.part], { cwd: where, stdout: "pipe" })
+      const text = new Response(check.stdout).text()
+      // The check says nothing until it ends, so it is given the time to end too early.
+      await Promise.race([check.exited, Bun.sleep(4000)])
+      writeFileSync(go, "")
+      expect(await command.ended()).toMatchObject({ code: 0 })
+      expect({ code: await check.exited, text: await text }).toMatchObject({ code: 0 })
+    },
+    SLOW,
+  )
+
+  test(
     "no platform, no choice of the command or a page too many is answered with exit code 2",
     () => {
       const where = place()
@@ -251,8 +331,17 @@ function drawsInLinux(where: string): boolean {
 }
 
 /** Starts the command and gives what it has said so far, so that a test can wait for a line. */
-function startPictures(where: string, ...args: string[]) {
-  const ran = Bun.spawn(["bun", "run", "pictures", "web", ...args], {
+const startPictures = (platform: string, where: string, ...args: string[]) =>
+  startIn(where, ["bun", "run", "pictures", platform, ...args])
+
+/** The same for the web, started inside the distribution, in a checkout that stands on Windows. */
+const startInside = (where: string) => {
+  const line = ". tools/pictures/linux-env.sh && exec bun run pictures web"
+  return startIn(where, ["wsl.exe", "-d", DISTRIBUTION, "--cd", where, "--exec", "bash", "-c", line])
+}
+
+function startIn(where: string, command: string[]) {
+  const ran = Bun.spawn(command, {
     cwd: where,
     stdout: "pipe",
     stderr: "pipe",
@@ -283,7 +372,29 @@ function startPictures(where: string, ...args: string[]) {
 /** Code for the trial platform: it says that it draws, and goes on once a file stands in the checkout. */
 const untilTold = (file: string) =>
   `console.log("the trial draws")
-  for (let turn = 0; turn < 1200 && !existsSync(${JSON.stringify(inLinux(file))}); turn++) await Bun.sleep(100)`
+  for (let turn = 0; turn < 1200 && !existsSync(${JSON.stringify(file)}); turn++) await Bun.sleep(100)`
+
+/** Every page and then one page, in one checkout whose sources change between the two starts. */
+async function twoInOneCheckout(platform: string): Promise<void> {
+  const where = copyWith(platform, trialPlatform(TWO))
+  const source = join(where, "tools", "pictures", `${platform}.ts`)
+  const go = join(where, "go.txt")
+  const seen = platform === "web" && process.platform === "win32" ? inLinux(go) : go
+  writeFileSync(source, trialPlatform(TWO, { before: untilTold(seen) }))
+  const first = startPictures(platform, where, "--accept")
+  await first.said("the trial draws")
+  writeFileSync(source, trialPlatform(CHANGED))
+  const second = startPictures(platform, where, "trial", "--accept")
+  await second.said("waits for")
+  writeFileSync(go, "")
+
+  const ends = await Promise.all([first.ended(), second.ended()])
+  expect(ends).toMatchObject([{ code: 0 }, { code: 0 }])
+  // The first one accepted its four pictures before the second one compared its own with them.
+  for (const picture of ALL) expect(ends[0]?.text).toMatch(new RegExp(`new +${picture}`))
+  expect(ends[1]?.text).toMatch(/differs +trial\/first-box\.light\.png/)
+  expect(ALL.filter((picture) => ends[1]?.text.includes(picture))).toEqual(["trial/first-box.light.png"])
+}
 
 describe("bun run pictures web, on Windows", () => {
   testInLinux(
@@ -292,12 +403,15 @@ describe("bun run pictures web, on Windows", () => {
       // The first one draws until the second one has said that it waits.
       const first = copyWith("web", trialPlatform(TWO))
       const go = join(first, "go.txt")
-      writeFileSync(join(first, "tools", "pictures", "web.ts"), trialPlatform(TWO, { before: untilTold(go) }))
+      writeFileSync(
+        join(first, "tools", "pictures", "web.ts"),
+        trialPlatform(TWO, { before: untilTold(inLinux(go)) }),
+      )
       const second = copyWith("web", trialPlatform(CHANGED))
 
-      const one = startPictures(first, "--accept")
+      const one = startPictures("web", first, "--accept")
       await one.said("the trial draws")
-      const two = startPictures(second, "--accept")
+      const two = startPictures("web", second, "--accept")
       await two.said("waits for")
       await two.said(first.replaceAll("\\", "/"))
       writeFileSync(go, "")
@@ -315,14 +429,48 @@ describe("bun run pictures web, on Windows", () => {
     },
   )
 
+  testInLinux("a second run in the same checkout waits for the first, and both make their pictures", () =>
+    twoInOneCheckout("web"),
+  )
+
+  for (const order of ["Windows first", "the distribution first"]) {
+    testInLinux(
+      `a run from inside the distribution takes turns with one from Windows, ${order}`,
+      async () => {
+        const where = copyWith("web", trialPlatform(TWO))
+        expect(await startPictures("web", where, "--accept").ended()).toMatchObject({ code: 0 })
+        const source = join(where, "tools", "pictures", "web.ts")
+        const go = join(where, "go.txt")
+        const fromWindows = () => startPictures("web", where)
+        const fromInside = () => startInside(where)
+        const [one, two] = order === "Windows first" ? [fromWindows, fromInside] : [fromInside, fromWindows]
+
+        writeFileSync(source, trialPlatform(TWO, { before: untilTold(inLinux(go)) }))
+        const first = one()
+        await first.said("the trial draws")
+        writeFileSync(source, trialPlatform(CHANGED))
+        const second = two()
+        await second.said("waits for")
+        writeFileSync(go, "")
+
+        const ends = await Promise.all([first.ended(), second.ended()])
+        expect(ends).toMatchObject([{ code: 0 }, { code: 1 }])
+        expect(ends[1]?.text).toMatch(/differs +trial\/first-box\.light\.png/)
+        expect(ALL.filter((picture) => ends[1]?.text.includes(picture))).toEqual([
+          "trial/first-box.light.png",
+        ])
+      },
+    )
+  }
+
   testInLinux("a run that is killed leaves the accepted pictures and gives its turn back", async () => {
     const where = copyWith("web", trialPlatform(TWO))
-    expect(await startPictures(where, "--accept").ended()).toMatchObject({ code: 0 })
+    expect(await startPictures("web", where, "--accept").ended()).toMatchObject({ code: 0 })
 
     // Nothing ever tells this one to go on, so it draws until it is ended.
     const platform = join(where, "tools", "pictures", "web.ts")
-    writeFileSync(platform, trialPlatform(CHANGED, { before: untilTold(join(where, "never.txt")) }))
-    const broken = startPictures(where, "--accept")
+    writeFileSync(platform, trialPlatform(CHANGED, { before: untilTold(inLinux(join(where, "never.txt"))) }))
+    const broken = startPictures("web", where, "--accept")
     await broken.said("the trial draws")
     expect(drawsInLinux(where)).toBe(true)
     // `bun run` starts the command as a process of its own; the whole tree goes, as with a closed window.
@@ -334,7 +482,7 @@ describe("bun run pictures web, on Windows", () => {
     for (let turn = 0; turn < 40 && drawsInLinux(where); turn++) await Bun.sleep(500)
     expect(drawsInLinux(where)).toBe(false)
     writeFileSync(platform, trialPlatform(TWO))
-    expect(await startPictures(where).ended()).toMatchObject({ code: 0 })
+    expect(await startPictures("web", where).ended()).toMatchObject({ code: 0 })
   })
 
   testInLinux("a file that is gone from the checkout is gone from the next run too", async () => {
@@ -343,9 +491,9 @@ describe("bun run pictures web, on Windows", () => {
     const where = copyWith("web", trialPlatform(TWO, { before: read }))
     mkdirSync(join(where, "design"))
     writeFileSync(join(where, "design", "extra.json"), "{}\n")
-    expect((await startPictures(where).ended()).text).toContain("the extra file stands")
+    expect((await startPictures("web", where).ended()).text).toContain("the extra file stands")
     rmSync(join(where, "design", "extra.json"))
-    expect((await startPictures(where).ended()).text).toContain("the extra file is gone")
+    expect((await startPictures("web", where).ended()).text).toContain("the extra file is gone")
   })
 
   testInLinux("a platform finds the packages of bun.lock and a browser that draws", async () => {
@@ -370,7 +518,7 @@ export async function make(pages: string[], folder: string, scale: number): Prom
       write: { "tools/pictures/web.ts": source },
       git: true,
     })
-    expect(await startPictures(where, "--accept").ended()).toMatchObject({ code: 0 })
+    expect(await startPictures("web", where, "--accept").ended()).toMatchObject({ code: 0 })
     expect(colorOf(where, "web/gallery/pictures/trial/sheet.light.png")).toEqual([12, 34, 56])
   })
 

@@ -22,6 +22,10 @@ export function decode(file: Uint8Array): Picture {
     const length = view.getUint32(at)
     const type = String.fromCharCode(...file.subarray(at + 4, at + 8))
     const start = at + 8
+    if (start + length + 4 > file.length) break
+    if (view.getUint32(start + length) !== crc32(file.subarray(at + 4, start + length))) {
+      throw new Error("this PNG is damaged")
+    }
     if (type === "IHDR") {
       width = view.getUint32(start)
       height = view.getUint32(start + 4)
@@ -36,9 +40,10 @@ export function decode(file: Uint8Array): Picture {
     at = start + length + 4
   }
 
+  if (width * height * channels === 0 || packed.length === 0) throw new Error("this PNG holds no picture")
   const rows = inflateSync(Buffer.concat(packed))
   const row = width * channels
-  if (channels === 0 || rows.length !== (row + 1) * height) throw new Error("this PNG is cut short")
+  if (rows.length !== (row + 1) * height) throw new Error("this PNG is cut short")
   const plain = new Uint8Array(row * height)
   for (let y = 0; y < height; y++) {
     const filter = rows[y * (row + 1)]
@@ -54,11 +59,11 @@ export function decode(file: Uint8Array): Picture {
   const data = new Uint8Array(width * height * 4)
   for (let pixel = 0; pixel < width * height; pixel++) {
     const from = pixel * channels
-    const grey = channels < 3
+    const gray = channels < 3
     const red = plain[from] as number
     data[pixel * 4] = red
-    data[pixel * 4 + 1] = grey ? red : (plain[from + 1] as number)
-    data[pixel * 4 + 2] = grey ? red : (plain[from + 2] as number)
+    data[pixel * 4 + 1] = gray ? red : (plain[from + 1] as number)
+    data[pixel * 4 + 2] = gray ? red : (plain[from + 2] as number)
     data[pixel * 4 + 3] = channels % 2 === 0 ? (plain[from + channels - 1] as number) : 255
   }
   return { width, height, data }

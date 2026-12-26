@@ -84,6 +84,10 @@ for everybody, so look at them first.
 - From Windows, the command draws in the WSL distribution `my-ubuntu`. It copies the files that git
   tracks or would track into the distribution, one folder for each checkout, and installs the
   packages there. One run at a time uses the distribution; the next one says whom it waits for.
+- In one checkout, one run at a time makes the pictures of a platform, `bun run check` included, and
+  the next one waits for it. `build/pictures/<platform>/` holds what the last one made.
+- A new picture that cannot be read is named as `unreadable`, and then `--accept` accepts nothing. An
+  accepted one that cannot be read fails every run, also one of another page.
 - `wsl -d my-ubuntu -- bash tools/pictures/setup-linux.sh` installs the versions of `versions.json`
   there. Run it again when that file changes. Everything stays below `~/.local/share/pickman`, and
   `. tools/pictures/linux-env.sh` puts it on the PATH of a shell. Removing that folder removes it all.

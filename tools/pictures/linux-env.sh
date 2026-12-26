@@ -56,11 +56,34 @@ missing_tools() {
 # process that took it. What that process starts is given 9>&-, so that nothing it leaves behind
 # keeps the turn.
 take_turn() {
-  mkdir -p "$HOME"
+  mkdir -p "$PICKMAN"
   exec 9>>"$PICKMAN/turn.lock"
   if ! flock --nonblock 9; then
     echo "waits for $(cat "$PICKMAN/turn" 2>/dev/null || echo "another run"), which uses ${WSL_DISTRO_NAME:-this system} now"
     flock 9
   fi
   printf '%s\n' "$1" >"$PICKMAN/turn"
+}
+
+# Runs a command and ends all of it when the standard input of the script closes, which it does when
+# the process that started the script is gone. So a run that is broken off does not keep its turn.
+while_input_is_open() {
+  local job watch code=0
+  # With set -m each of the two is a group of its own, so that all of it can be ended at once.
+  exec 3<&0
+  set -m
+  "$@" 3<&- </dev/null &
+  job=$!
+  {
+    cat <&3 >/dev/null
+    kill -TERM -- "-$job"
+    sleep 3
+    kill -KILL -- "-$job"
+  } 2>/dev/null &
+  watch=$!
+  set +m
+
+  wait "$job" || code=$?
+  kill -TERM -- "-$watch" 2>/dev/null || true
+  return "$code"
 }

@@ -6,15 +6,7 @@
 
 import { join } from "node:path"
 
-import {
-  acceptPictures,
-  comparePictures,
-  hasPlatform,
-  isPage,
-  isPlatform,
-  madeIn,
-  PLATFORMS,
-} from "../pictures/compare"
+import { comparePictures, hasPlatform, isPage, isPlatform, madeIn, PLATFORMS } from "../pictures/compare"
 
 const ROOT = join(import.meta.dir, "..", "..")
 
@@ -43,17 +35,29 @@ export async function start(args: string[]): Promise<number> {
 
   const command = `bun run pictures ${platform}${page === undefined ? "" : ` ${page}`}`
   try {
-    const { made, findings } = await comparePictures(ROOT, platform, page, (line) => console.log(line))
+    const { made, findings, accepted } = await comparePictures(
+      ROOT,
+      platform,
+      page,
+      (line) => console.log(line),
+      accept,
+    )
     const many = `${made} picture${made === 1 ? "" : "s"}`
     if (findings.length === 0) {
       console.log(`${command}: ${many}, each as accepted.`)
       return 0
     }
-    for (const { picture, what, why } of findings) console.log(`  ${what.padEnd(9)}  ${picture}: ${why}`)
-    if (accept) {
-      acceptPictures(ROOT, platform, findings)
+    for (const { picture, what, why } of findings) console.log(`  ${what.padEnd(10)}  ${picture}: ${why}`)
+    if (accepted) {
       console.log(`${command}: ${many}. Accepted into ${PLATFORMS[platform].accepted}/: ${findings.length}.`)
       return 0
+    }
+    const unreadable = findings.filter(({ what }) => what === "unreadable").length
+    if (unreadable > 0) {
+      console.log(
+        `${command}: ${many}. Not as accepted: ${findings.length}, and ${unreadable} of them cannot be read, so nothing ${accept ? "was" : "can be"} accepted. Look at ${madeIn(platform)}/. A broken accepted picture that is deleted comes back as a new one.`,
+      )
+      return 1
     }
     console.log(
       `${command}: ${many}. Not as accepted: ${findings.length}. Look at ${madeIn(platform)}/, and accept them with \`${command} --accept\`.`,
