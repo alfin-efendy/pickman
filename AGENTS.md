@@ -65,6 +65,28 @@ it was asked for something that is no part.
   `bun run gallery <platform>` starts `open(page, choices)` in `tools/gallery/<platform>.ts`.
   Without that file, a command answers "Not built yet." with exit code 2.
 
+## Contracts
+
+`tools/contracts/` is the kit's own reader of `design/components/` and `design/gallery/`. The check
+and the generator refuse the same things in the same words: what breaks
+`design/component.schema.json`, a name that does not exist, a name that a language reserves, and a
+colour that cannot be read on what it stands on.
+
+- `readContracts()` in `read.ts` gives every contract, typed, in the order of the names, and
+  `readDesign()` also gives the examples and the refusals. `readContract(raw)` reads one that stands
+  elsewhere, such as `tools/contracts/test/every-form.json`, which uses every form of the schema.
+- `branches(value)` in `value.ts` lists the branches of a value: `{ axes: [{ axis, entry }], end }`.
+- `sections(platform, render)` in `sections.ts` writes a generated list with one section for each of
+  the 26 names of `names.ts`. `{ comment }` as a third argument writes the marks in another language
+  than one with `//`.
+- `platforms` has one line for each platform, with an empty line between them. A branch that builds
+  one platform changes only that line.
+- A part of a component is named in a case only when it stands in `parts`, a trigger too. A part of
+  another component also needs the contract of that component.
+- A text is measured on the fill of its own part, or without one on the part that `on` names. A
+  part with `on` and without a text needs 3:1 in every branch that gives it a fill or a line, so a
+  mark that is not drawn at rest has no colour there.
+
 ## Layout and layers
 
 ```text

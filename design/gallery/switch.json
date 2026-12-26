@@ -1,0 +1,12 @@
+{
+  "examples": [
+    { "name": "on", "with": { "label": "Reduce motion", "checked": true } },
+    { "name": "off", "with": { "label": "Reduce motion" } },
+    { "name": "focus", "with": { "label": "Reduce motion", "checked": true }, "do": [{ "focus": "track" }] },
+    { "name": "off-focus", "with": { "label": "Reduce motion" }, "do": [{ "focus": "track" }] },
+    { "name": "pressed", "with": { "label": "Reduce motion", "checked": true }, "do": [{ "hold": { "part": "track", "ms": 500 } }] },
+    { "name": "off-pressed", "with": { "label": "Reduce motion" }, "do": [{ "hold": { "part": "track", "ms": 500 } }] },
+    { "name": "disabled", "with": { "label": "Reduce motion", "checked": true, "disabled": true } },
+    { "name": "off-disabled", "with": { "label": "Reduce motion", "disabled": true } }
+  ]
+}
