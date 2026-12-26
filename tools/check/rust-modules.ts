@@ -89,6 +89,23 @@ function read(entry: RustFile, modules: Map<string, Module>): string[] {
     return tokens.length
   }
 
+  /** The index behind the `>` that closes the `<` at `index`, or behind the `<` when it compares. */
+  const behindTypes = (index: number) => {
+    let depth = 0
+    let next = index
+    while (next < tokens.length && !/^[;)\]}]$/.test(text(next) as string)) {
+      if (text(next) === "<") depth += 1
+      // No type holds the `=>` of an arm, and the `>` of `->` closes nothing.
+      if (text(next) === "=" && text(next + 1) === ">") break
+      if (text(next) === ">" && text(next - 1) !== "-") depth -= 1
+      if (depth === 0) return next + 1
+      // A brace among types stands behind `<` or a comma; any other opens a body.
+      if (text(next) === "{" && !["<", ","].includes(text(next - 1) as string)) break
+      next = ["(", "[", "{"].includes(text(next) as string) ? behind(next) : next + 1
+    }
+    return index + 1
+  }
+
   /** One branch of a `use`: a name, a group, a star or an alias, behind what stands before it. */
   const readUse = (index: number, before: string[], isPublic: boolean): number => {
     const segments = [...before]
@@ -137,18 +154,28 @@ function read(entry: RustFile, modules: Map<string, Module>): string[] {
       if (ofFile) return [...onlyInTests, key(here())]
       while (text(index) === "#") index = behind(index + 1)
       // To the end of the item: its semicolon, or the brace that closes it. What stands inside other
-      // brackets, such as a field, ends with them at the latest.
+      // brackets, such as a field, ends at its comma, or with them at the latest.
       // The braces of a `use` do not end it, and a `use` inside a body does not make the item one.
       if (text(index) === "pub") index = text(index + 1) === "(" ? behind(index + 1) : index + 1
       const isUse = text(index) === "use"
+      let hasWhere = false
       while (
         index < tokens.length &&
         !/^[;)\]}]$/.test(text(index) as string) &&
-        (text(index) !== "{" || isUse)
+        (text(index) !== "{" || isUse) &&
+        // The commas between the bounds of a `where` do not end the item.
+        (text(index) !== "," || hasWhere)
       ) {
+        if (text(index) === "where") hasWhere = true
         if (text(index) === "mod" && text(index + 2) === ";")
           onlyInTests.push(key([...here(), text(index + 1) as string]))
-        index = ["(", "[", "{"].includes(text(index) as string) ? behind(index) : index + 1
+        if (text(index) === "<") index = behindTypes(index)
+        else if (text(index) === "|" && ["=", ">", ":", "move"].includes(text(index - 1) as string)) {
+          // Nor do the commas between the parameters of a closure.
+          index += 1
+          while (index < tokens.length && text(index) !== "|") index += 1
+          index += 1
+        } else index = ["(", "[", "{"].includes(text(index) as string) ? behind(index) : index + 1
       }
       if (text(index) === "{") index = behind(index)
       else if (text(index) === ";") index += 1

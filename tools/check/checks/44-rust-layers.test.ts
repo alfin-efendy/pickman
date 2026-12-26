@@ -193,6 +193,34 @@ describe("circles of egui components", () => {
     )
   }
 
+  // A field, a variant, a parameter and an arm end at their comma, not at the bracket around them.
+  for (const code of [
+    "struct Button { #[cfg(test)] probe: u8, tip: super::tooltip::Tooltip }",
+    "struct Button { #[cfg(test)] probe: Vec<Option<u8>>, tip: super::tooltip::Tooltip }",
+    "struct Button(#[cfg(test)] pub u8, super::tooltip::Tooltip);",
+    "enum Button { #[cfg(test)] Probe, Tip(super::tooltip::Tooltip) }",
+    "fn button(#[cfg(test)] probe: u8, tip: super::tooltip::Tooltip) {}",
+    "fn button() { Self { #[cfg(test)] probe: 1 < 2, tip: super::tooltip::Tooltip::new() }; }",
+    "fn button() { match 1 { #[cfg(test)] 0 => 1, _ => super::tooltip::Tooltip::new() }; }",
+    "fn button() { match 1 { #[cfg(test)] a if a < 1 => 1, b if b > 1 => super::tooltip::Tooltip::new() }; }",
+  ]) {
+    testWithCargo(
+      `a circle behind the comma fails the check: ${code}`,
+      () => {
+        failsWith(
+          egui({
+            "lib.rs": "pub mod components;\n",
+            "components.rs": "pub mod button;\npub mod tooltip;\n",
+            "components/button.rs": `${code}\n`,
+            "components/tooltip.rs": "use super::button::Button;\n",
+          }),
+          "a circle of components: button → tooltip → button",
+        )
+      },
+      SLOW,
+    )
+  }
+
   testWithCargo(
     "what only a test, a comment or a text imports closes no circle",
     () => {
@@ -217,7 +245,15 @@ describe("circles of egui components", () => {
             "struct Trial {",
             "    #[cfg(test)]",
             "    field: super::button::Button,",
+            "    #[cfg(test)]",
+            "    pair: Map<Box<dyn Fn() -> u8>, super::button::Button>,",
             "}",
+            "#[cfg(test)]",
+            "fn trial<A, B>() where A: Clone, B: Into<super::button::Button> {",
+            "    super::button::Button::new();",
+            "}",
+            "#[cfg(test)]",
+            "const DRAW: fn(u8, u8) = |a, b| super::button::Button::draw(a, b);",
             "",
           ].join("\n"),
           "components/tooltip/more.rs": "use crate::components::button::Button;\n",
