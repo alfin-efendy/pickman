@@ -163,6 +163,36 @@ describe("circles of egui components", () => {
     SLOW,
   )
 
+  // Only the item itself is there for tests alone: what stands behind it is read again.
+  for (const item of [
+    "use std::fmt::Debug;",
+    "pub(crate) use std::{fmt::Debug, rc::Rc};",
+    "mod tests;",
+    "const STEPS: [u8; 2] = [1, 2];",
+    "static STEP: u8 = 1;",
+    "type Step = u8;",
+    "extern crate std;",
+    "struct Step(u8);",
+    "fn step() { let _ = [1; 2]; }",
+    "mod tests { use super::*; }",
+  ]) {
+    testWithCargo(
+      `a circle behind #[cfg(test)] ${item} fails the check`,
+      () => {
+        failsWith(
+          egui({
+            "lib.rs": "pub mod components;\n",
+            "components.rs": "pub mod button;\npub mod tooltip;\n",
+            "components/button.rs": `#[cfg(test)]\n${item}\nuse super::tooltip::Tooltip;\n`,
+            "components/tooltip.rs": "use super::button::Button;\n",
+          }),
+          "a circle of components: button → tooltip → button",
+        )
+      },
+      SLOW,
+    )
+  }
+
   testWithCargo(
     "what only a test, a comment or a text imports closes no circle",
     () => {
@@ -182,6 +212,8 @@ describe("circles of egui components", () => {
             "}",
             "#[cfg(test)]",
             "mod more;",
+            "#[cfg(test)]",
+            "pub(crate) use super::button::{self, Button};",
             "struct Trial {",
             "    #[cfg(test)]",
             "    field: super::button::Button,",

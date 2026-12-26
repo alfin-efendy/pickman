@@ -138,10 +138,12 @@ function read(entry: RustFile, modules: Map<string, Module>): string[] {
       while (text(index) === "#") index = behind(index + 1)
       // To the end of the item: its semicolon, or the brace that closes it. What stands inside other
       // brackets, such as a field, ends with them at the latest.
-      const isUse = tokens.slice(index, index + 5).some((token) => token.text === "use")
+      // The braces of a `use` do not end it, and a `use` inside a body does not make the item one.
+      if (text(index) === "pub") index = text(index + 1) === "(" ? behind(index + 1) : index + 1
+      const isUse = text(index) === "use"
       while (
         index < tokens.length &&
-        !/^[;)]}]$/.test(text(index) as string) &&
+        !/^[;)\]}]$/.test(text(index) as string) &&
         (text(index) !== "{" || isUse)
       ) {
         if (text(index) === "mod" && text(index + 2) === ";")
