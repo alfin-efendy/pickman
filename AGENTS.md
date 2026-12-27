@@ -462,7 +462,7 @@ page by hand: change the contract or the example, and run `bun run generate`.
 
 - The example of a language is what stands between the two marks of `example.svelte`, `example.dart` or
   `example.rs` in the folder of the component in each gallery. The indentation that all of its lines share
-  goes away. A file without one of the marks stops the generator.
+  goes away. A file without one of the marks, or with nothing between them, stops the generator.
 - While a contract says `true` for a platform and that file is not there, the page says "Its example is
   missing" and names the file. `bun run generate` goes on, because the look of a component is generated
   before anybody can write its example.

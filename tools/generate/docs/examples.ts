@@ -55,7 +55,9 @@ function between(text: string, { comment }: Language, path: string): string {
   }
   const start = mark("example", 0) + 1
   const inside = lines.slice(start, mark("end of example", start))
-  const shared = Math.min(...inside.filter((line) => line.trim()).map((line) => line.search(/\S/)))
+  const written = inside.filter((line) => line.trim())
+  if (written.length === 0) throw new Error(`${path} has nothing between its two marks`)
+  const shared = Math.min(...written.map((line) => line.search(/\S/)))
   return inside.map((line) => line.slice(shared).trimEnd()).join("\n")
 }
 

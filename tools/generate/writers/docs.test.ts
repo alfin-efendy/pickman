@@ -181,6 +181,21 @@ describe("the example of a page", () => {
     expect(without("// example\n")).toThrow(`${place} has no line "// example"`)
     expect(without("// end of example")).toThrow(`${place} has no line "// end of example"`)
   })
+
+  test("stops the generator when nothing stands between the marks, with the name of the file", () => {
+    const holding = (between: string) => () =>
+      written((root) =>
+        save(
+          root,
+          EXAMPLES.web("spinner"),
+          `<!-- example -->\n${between}<!-- end of example -->\n<Spinner />\n`,
+        ),
+      )
+    const fault = "web/gallery/src/components/spinner/example.svelte has nothing between its two marks"
+    expect(holding("")).toThrow(fault)
+    expect(holding("\n  \t\n")).toThrow(fault)
+    expect(holding("  <Spinner />\n")).not.toThrow()
+  })
 })
 
 /** Every token that a value of a contract names, without its braces. */
