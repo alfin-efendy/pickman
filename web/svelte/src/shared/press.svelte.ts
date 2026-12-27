@@ -157,6 +157,8 @@ export function pressable(options: PressOptions): Pressable {
       on(element, "pointerleave", leave),
       on(element, "pointermove", enter),
       on(element, "pointerdown", goDown),
+      // While something is dragged, a browser tells only this.
+      on(element, "dragover", (event) => void givesWay(element, event)),
       on(element, "focus", focus),
       on(element, "blur", blur),
       on(element, "keydown", key),
@@ -204,7 +206,7 @@ export function pressable(options: PressOptions): Pressable {
 /** The one in which the control stands. An application may draw into another one than that of its script. */
 const windowOf = (element: Element) => element.ownerDocument.defaultView!
 
-const isIn = ({ left, top, right, bottom }: DOMRect, { clientX: x, clientY: y }: PointerEvent) =>
+const isIn = ({ left, top, right, bottom }: DOMRect, { clientX: x, clientY: y }: MouseEvent) =>
   x >= left && x < right && y >= top && y < bottom
 
 /**
@@ -212,7 +214,7 @@ const isIn = ({ left, top, right, bottom }: DOMRect, { clientX: x, clientY: y }:
  * presses. Only the ground on which the control stands gives them away. Gives whether the control has
  * stepped back, which it does until the pointer is elsewhere.
  */
-function givesWay(element: HTMLElement, event: PointerEvent): boolean {
+function givesWay(element: HTMLElement, event: MouseEvent): boolean {
   if (!element.isConnected || isIn(element.getBoundingClientRect(), event)) return false
   const there = (element.getRootNode() as Document | ShadowRoot).elementsFromPoint(
     event.clientX,

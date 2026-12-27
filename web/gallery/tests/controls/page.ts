@@ -8,6 +8,7 @@ import { openStage } from "../runner/page"
 import Beside from "./beside.svelte"
 import ByHand from "./by-hand.svelte"
 import Cut from "./cut.svelte"
+import DropZone from "./drop-zone.svelte"
 import InAField from "./in-a-field.svelte"
 import InAForm from "./in-a-form.svelte"
 import InAFrame from "./in-a-frame.svelte"
@@ -19,6 +20,7 @@ const compositions: { [name: string]: Component<any> } = {
   beside: Beside,
   "by-hand": ByHand,
   cut: Cut,
+  "drop-zone": DropZone,
   "in-a-field": InAField,
   "in-a-form": InAForm,
   "in-a-frame": InAFrame,

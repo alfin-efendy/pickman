@@ -356,6 +356,25 @@ test.describe("the press area of a control", () => {
         })
     })
 
+  test("takes nothing that is dropped beside it", async ({ open }) => {
+    await open("drop-zone", {}, async (page) => {
+      const [file, zone] = [await middleOf(page, "label"), await boxOf(page, "other")]
+      const target = { x: zone.left + 3, y: (zone.top + zone.bottom) / 2 }
+      await page.mouse.move(file.x, file.y)
+      await page.mouse.down()
+      await page.mouse.move(file.x + 10, file.y)
+      // While something is dragged, a browser sends an event again and again, also when the mouse rests.
+      for (let moves = 0; moves < 4; moves++) await page.mouse.move(target.x, target.y)
+      await page.mouse.up()
+      expect(await events(page)).toEqual([["onOther", "dropped"]])
+      // Afterwards it is pressed as before, by itself and above it, where nothing stands.
+      const { left, right, top, bottom } = await boxOf(page, "control")
+      await page.mouse.click((left + right) / 2, (top + bottom) / 2)
+      await page.mouse.click((left + right) / 2, top - 5)
+      expect(await events(page)).toEqual([["onOther", "dropped"], ["onPress"], ["onPress"]])
+    })
+  })
+
   test("is gone without a fault while the mouse is on what stands beside it", async ({ open }) => {
     await open("beside", { with: { beside: "button" } }, async (page) => {
       const { behind } = around(await boxOf(page, "control"), 2)
