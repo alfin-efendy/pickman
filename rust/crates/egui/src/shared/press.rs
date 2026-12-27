@@ -127,7 +127,8 @@ fn press_area(ui: &Ui, id: Id, rect: Rect, least: f32) -> Rect {
     if full == rect {
         return rect;
     }
-    let place = |id: Id| id.with("place");
+    let window = ui.ctx().viewport_id();
+    let place = |id: Id| id.with(("place", window));
     ui.data_mut(|data| data.insert_temp(place(id), rect));
     // Those of the last frame, because some come only after this one.
     let others: Vec<_> = ui.ctx().viewport(|viewport| {
@@ -211,7 +212,8 @@ impl Pointer {
         let is_over = response.contains_pointer();
         let most = ctx.options(|options| options.input_options.max_click_dist);
 
-        let key = response.id.with("held");
+        // An id can stand in two windows, and each has a control of its own.
+        let key = response.id.with(("held", ctx.viewport_id()));
         let frame = ctx.cumulative_frame_nr();
         // A control that was not there in the last frame holds nothing.
         let last = ctx.data(|data| data.get_temp::<Held>(key));

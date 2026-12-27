@@ -14,6 +14,7 @@ mod reports;
 mod stage;
 mod swipe;
 mod theme;
+mod windows;
 
 #[test]
 fn the_crate_carries_the_values_of_the_kit() {
