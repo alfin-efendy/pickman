@@ -10,6 +10,7 @@ import Cut from "./cut.svelte"
 import InAField from "./in-a-field.svelte"
 import InAForm from "./in-a-form.svelte"
 import InAList from "./in-a-list.svelte"
+import InRows from "./in-rows.svelte"
 import WithALabel from "./with-a-label.svelte"
 
 const compositions: { [name: string]: Component<any> } = {
@@ -18,6 +19,7 @@ const compositions: { [name: string]: Component<any> } = {
   "in-a-field": InAField,
   "in-a-form": InAForm,
   "in-a-list": InAList,
+  "in-rows": InRows,
   "with-a-label": WithALabel,
 }
 

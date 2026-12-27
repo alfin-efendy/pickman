@@ -448,6 +448,59 @@ test.describe("the room that a parent gives a control", () => {
   })
 })
 
+test.describe("a control that is moved in the page", () => {
+  /** The controls that show a state, by their ids. */
+  const showing = (page: Page, state: string) =>
+    page.locator(`[data-state-${state}]`).evaluateAll((controls) => controls.map((control) => control.id))
+
+  const middleOfRow = async (page: Page, row: string) => {
+    const { x, y, width, height } = (await page.locator(`#${row}`).boundingBox())!
+    return { x: x + width / 2, y: y + height / 2 }
+  }
+
+  for (const kind of ["button", "switch"] as const) {
+    test(`leaves no focus line where the focus is gone, a ${kind}`, async ({ open }) => {
+      await open("in-rows", { with: { kind } }, async (page) => {
+        await page.keyboard.press("Tab")
+        await draw(page)
+        expect(await showing(page, "focus")).toEqual(["first"])
+        const before = await middleOfRow(page, "first")
+        await page.keyboard.press("Space")
+        await settle(page)
+        expect((await middleOfRow(page, "first")).y).toBeGreaterThan(before.y)
+        // The browser has taken the focus from what was taken out, and may not have told it.
+        expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
+        expect(await showing(page, "focus")).toEqual([])
+        expect(
+          await page.locator("#first").evaluate((control) => getComputedStyle(control).outlineStyle),
+        ).toBe("none")
+        // With the focus, the line is back.
+        await page.evaluate(() => document.getElementById("first")!.focus())
+        await draw(page)
+        expect(await showing(page, "focus")).toEqual(["first"])
+      })
+    })
+
+    test(`is hovered only while the mouse is on it, a ${kind}`, async ({ open }) => {
+      await open("in-rows", { with: { kind } }, async (page) => {
+        const top = await middleOfRow(page, "first")
+        await mouseTo(page, top)
+        await page.mouse.down()
+        await page.mouse.up()
+        await settle(page)
+        expect((await middleOfRow(page, "first")).y).toBeGreaterThan(top.y)
+        // The row that has come here is under the mouse now, as soon as that moves.
+        await mouseTo(page, { x: top.x + 2, y: top.y })
+        expect(await showing(page, "hover")).toEqual(["second"])
+        await mouseTo(page, { x: 5, y: 5 })
+        expect(await showing(page, "hover")).toEqual([])
+        await mouseTo(page, await middleOfRow(page, "first"))
+        expect(await showing(page, "hover")).toEqual(["first"])
+      })
+    })
+  }
+})
+
 test("a control that is disabled loses the focus and its line, and has neither when it is back", async ({
   open,
 }) => {

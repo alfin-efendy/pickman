@@ -59,6 +59,8 @@ export function pressable(options: PressOptions): Pressable {
   const listens: Attachment<HTMLElement> = (element) => {
     let forgetPointer = () => {}
 
+    const hasFocus = () => (element.getRootNode() as Document | ShadowRoot).activeElement === element
+
     function letGo(event: PointerEvent) {
       if (event.pointerId === pointer) pointer = undefined
       if (pointer === undefined) forgetPointer()
@@ -109,9 +111,27 @@ export function pressable(options: PressOptions): Pressable {
     }
 
     function blur() {
-      isAway = (element.getRootNode() as Document | ShadowRoot).activeElement === element
+      isAway = hasFocus()
       if (!isAway) isLined = false
     }
+
+    // Firefox and Safari tell neither when the control is taken out and put in elsewhere, as in a list that
+    // is sorted: the focus is gone then, and the mouse may be far away.
+    $effect(() => {
+      if (!isLined) return
+      const moves = new MutationObserver(() => {
+        if (!hasFocus()) blur()
+      })
+      moves.observe(element.getRootNode(), { childList: true, subtree: true })
+      return () => moves.disconnect()
+    })
+    $effect(() => {
+      if (!isHovered) return
+      const elsewhere = (event: PointerEvent) => {
+        if (!event.composedPath().includes(element)) leave(event)
+      }
+      return on(window, "pointermove", elsewhere, { capture: true })
+    })
 
     function key(event: KeyboardEvent) {
       const name = event.key === " " ? "Space" : event.key
