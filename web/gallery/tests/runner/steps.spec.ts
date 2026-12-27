@@ -131,7 +131,7 @@ test.describe("the step", () => {
       ])
   })
 
-  test("focus fails for a part that gives the focus away", async ({ run }) => {
+  test("focus fails for a part that gives the focus away, or that goes with it", async ({ run }) => {
     const away: Build = (root) => {
       root.innerHTML = '<button data-part="control">Go</button><button data-part="panel">Rows</button>'
       const [control, panel] = root.querySelectorAll("button")
@@ -139,6 +139,13 @@ test.describe("the step", () => {
     }
     expect(await run(away, { focus: "panel" }, { do: [{ focus: "control" }] })).toEqual([
       'step {"focus":"control"}: control did not take the focus, but panel',
+    ])
+    const goes: Build = (root) => {
+      root.innerHTML = '<button data-part="control">Go</button>'
+      root.addEventListener("focusin", () => root.replaceChildren())
+    }
+    expect(await run(goes, { focus: null }, { do: [{ focus: "control" }] })).toEqual([
+      'step {"focus":"control"}: control did not take the focus, but nothing',
     ])
   })
 })

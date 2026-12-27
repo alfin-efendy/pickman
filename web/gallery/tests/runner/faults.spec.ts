@@ -171,6 +171,27 @@ test("the runner reports the focus on another component inside the part that sho
   ])
 })
 
+// As a dialog that gives the focus to an element around its title. That one belongs to neither of the two.
+test("the runner reports the focus on something between two parts, unless it stands around all of them", async ({
+  run,
+}) => {
+  const card = (around: string, beside: string) =>
+    `<div data-part="panel"><div tabindex="0">${around}</div>${beside}</div>`
+  const parts = [box("control", "", "Title"), box("row/one", "", "Rows")] as const
+  const more = { do: [{ key: "Tab" }] }
+  const between = card(parts[0], parts[1])
+  expect(await run(between, { focus: "panel" }, more)).toEqual([
+    "focus: expected panel, found something inside panel",
+  ])
+  expect(await run(between, { focus: "control" }, more)).toEqual([
+    "focus: expected control, found something inside panel",
+  ])
+  expect(await run(between, { events: [] }, { do: [{ focus: "panel" }] })).toEqual([
+    'step {"focus":"panel"}: panel cannot take the focus',
+  ])
+  expect(await run(card(parts.join(""), ""), { focus: "panel" }, more)).toEqual([])
+})
+
 test("a part has the focus of what it brought along, whatever that calls its own parts", async ({ run }) => {
   for (const part of ["control", "button"]) {
     const build = `${button()}<div data-part="panel"><button data-part="${part}">Close</button></div>`

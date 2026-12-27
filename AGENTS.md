@@ -358,7 +358,8 @@ and `build/cases/web/<component>.json` holds what became of it.
   drawn, takes the focus and is announced. `data-part` stands before `{...rest}`, so that a component
   that brings another one of the kit along can call it by a part of its own:
   `<Button data-part="close" />`. A name counts for the first element that has it.
-- The nearest part around the focus has it. What stands in a part that the contract names, or in another
+- The nearest part around the focus has it, but not for an element that stands around only some of the
+  parts in there: that one belongs to none. What stands in a part that the contract names, or in another
   component of a fixture, never counts for the part or the component around it.
 - `web/gallery/src/components/<component>/` makes a component a page of the gallery. `example.svelte`
   holds the first example between `<!-- example -->` and `<!-- end of example -->`. The others are
@@ -377,6 +378,7 @@ and `build/cases/web/<component>.json` holds what became of it.
   one's own, and `open` gives the page, in which `stage.wait(350)` lets time go on.
 - Without a colour for its line, a part is a drawing. Its `lineWidth` is also a variable, such as
   `--pm-spinner-track-line-width`.
+
 ## The cases in Flutter
 
 `flutter/gallery/test/cases_test.dart` runs every case of every contract with `"flutter": true`, from

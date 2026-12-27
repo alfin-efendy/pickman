@@ -121,7 +121,7 @@ function nameOf(element: Element): string | undefined {
 }
 
 /** The part that an element belongs to: the nearest around it, and none beyond another component. */
-export function partAround(element: Element): string | undefined {
+function partAround(element: Element): string | undefined {
   for (let at: Element | null = element; at; at = at.parentElement) {
     const name = nameOf(at)
     if (name !== undefined) return name
@@ -130,12 +130,29 @@ export function partAround(element: Element): string | undefined {
   return undefined
 }
 
+const partsIn = (element: Element) =>
+  [...element.querySelectorAll("[data-part]")].filter((part) => nameOf(part) !== undefined).length
+
+/**
+ * The part that has the focus when this element has it. What stands between two parts has that of the
+ * outer one only when it stands around every part in there. Else it belongs to neither of them.
+ */
+function partFocusedBy(element: Element): string | undefined {
+  const name = partAround(element)
+  const inside = partsIn(element)
+  if (name === undefined || name === nameOf(element) || inside === 0) return name
+  return inside === partsIn(partCalled(name)!) ? name : undefined
+}
+
 /** What has the keyboard focus: the name of its part, or null when nothing on the page has it. */
 export function focusedPart(): string | null {
   const element = document.activeElement
   if (!element || element === document.body || element === document.documentElement) return null
-  const use = useAround(element)
-  return partAround(element) ?? (use === undefined ? "something that is no part" : `something inside ${use}`)
+  const around = partAround(element) ?? useAround(element)
+  return (
+    partFocusedBy(element) ??
+    (around === undefined ? "something that is no part" : `something inside ${around}`)
+  )
 }
 
 const FOCUSABLE = "a[href], button, input, select, textarea, summary, iframe, [tabindex], [contenteditable]"
@@ -149,7 +166,7 @@ export function focusableOf(name: string): HTMLElement | undefined {
       element.matches(FOCUSABLE) &&
       !element.matches(":disabled") &&
       isDrawn(element) &&
-      partAround(element) === name,
+      partFocusedBy(element) === name,
   )
   return all.find((element) => element.tabIndex >= 0) ?? all[0]
 }
