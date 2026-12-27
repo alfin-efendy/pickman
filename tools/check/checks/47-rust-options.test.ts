@@ -30,9 +30,26 @@ const without = (method: string): string => {
   return left
 }
 
-/** `bun run check rust` where Button is built in egui with this code, with the compiler and the check. */
-function checked(name: string, code: string) {
-  const written = filesOf([button()], new Map([["Button", page("primary")]]))
+/** A panel with a main content, which goes to the closure of `show`, and another, which has a method. */
+const dialog = (): Contract => ({
+  name: "Dialog",
+  use: "For the tests of the check.",
+  platforms: { web: "Not built yet.", flutter: "Not built yet.", egui: true },
+  options: {
+    title: { type: "string", required: true },
+    open: { type: "boolean", default: false, event: "onOpenChange" },
+    content: { type: "content" },
+    trigger: { type: "content" },
+  },
+  parts: { panel: { width: 100 } },
+  access: { role: "group" },
+  cases: [{ it: "is there", do: [], expect: { moving: false } }],
+})
+
+/** `bun run check rust` where one component is built in egui with this code, with the compiler and the check. */
+function checked(name: string, code: string, contract = button()) {
+  const written = filesOf([contract], new Map([[contract.name, page("primary")]]))
+  const component = contract.name.toLowerCase()
   const crates = ["tokens", "behavior", "egui"].map((crate) => `rust/crates/${crate}`)
   const place = sandbox({
     checks: ["42-rust-clippy.ts", "47-rust-options.ts"],
@@ -42,10 +59,10 @@ function checked(name: string, code: string) {
     write: {
       ...workspace(name),
       ...Object.fromEntries(written.map(({ path, content }) => [path, content])),
-      "design/components/button.json": JSON.stringify(button()),
-      "rust/crates/egui/src/components/button.rs": code,
-      "rust/crates/egui/tests/it/button.rs": "",
-      "rust/gallery/src/components/button/example.rs": EXAMPLE,
+      [`design/components/${component}.json`]: JSON.stringify(contract),
+      [`rust/crates/egui/src/components/${component}.rs`]: code,
+      [`rust/crates/egui/tests/it/${component}.rs`]: "",
+      [`rust/gallery/src/components/${component}/example.rs`]: EXAMPLE,
     },
     git: true,
   })
@@ -91,6 +108,57 @@ describe("the check of the options in egui", () => {
     },
     SLOW,
   )
+
+  testWithCargo(
+    "fails and names a main content that `show` does not take",
+    () => {
+      const taken = ", content: impl FnOnce(&mut egui::Ui)"
+      const code = source("tools/generate/look/egui/test/dialog.rs")
+      expect(code).toContain(taken)
+      const ran = checked(
+        "no-content",
+        code.replace(taken, "").replace("content(ui);", "ui.separator();"),
+        dialog(),
+      )
+      expect(ran.code).toBe(1)
+      expect(ran.text).toContain(
+        "rust/crates/egui/src/components/dialog.rs:34: Dialog::show does not take `content`, the main content of its contract, as a closure behind `ui`",
+      )
+    },
+    SLOW,
+  )
+})
+
+describe("what `show` takes", () => {
+  const reasons = (show: string, contract = dialog()) =>
+    missingIn(contract, `impl<'a> Dialog<'a> { pub fn new(title: String) -> Self { Self } ${show} }`).map(
+      ({ reason }) => reason,
+    )
+  const missing =
+    "Dialog::show does not take `content`, the main content of its contract, as a closure behind `ui`"
+
+  test("is the main content behind `ui`, under any name and with any type of closure", () => {
+    for (const whole of [
+      "pub fn show(self, ui: &mut egui::Ui, content: impl FnOnce(&mut egui::Ui)) {}",
+      "pub fn show(mut self, ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> bool) {}",
+      "pub fn show<R>(self, ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> R {}",
+      "pub fn show<F: FnOnce(&mut Ui) -> bool>(self, ui: &mut Ui, content: F) {}",
+      "pub fn show<F>(self, ui: &mut Ui, content: F) where F: FnOnce(&mut Ui) {}",
+    ])
+      expect(reasons(whole), whole).toEqual([])
+    for (const without of [
+      "pub fn show(self, ui: &mut egui::Ui) {}",
+      "pub fn show<F: FnOnce(&mut Ui, bool)>(self, ui: &mut Ui) {}",
+    ])
+      expect(reasons(without), without).toEqual([missing])
+    expect(reasons("")).toEqual(["Dialog has no function `show`"])
+  })
+
+  test("is nothing more for a component without a main content", () => {
+    const contract = dialog()
+    delete contract.options["content"]
+    expect(reasons("pub fn show(self, ui: &mut egui::Ui) {}", contract)).toEqual([])
+  })
 })
 
 describe("what `new` takes", () => {

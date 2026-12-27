@@ -232,7 +232,8 @@ Its helpers, and what its tests share, stand in `tools/generate/look/egui/`.
   answer in the order in which the contract expects it; an event of an entry carries its part, such as
   `row/copy-path`.
 - `rust/gallery/src/mounts.rs` calls each component with every option of its contract, so one that
-  forgets an option does not compile. `47-rust-options.ts` names an option that `new` does not take.
+  forgets an option does not compile. `47-rust-options.ts` names an option that `new` does not take,
+  and a main content that `show` does not take.
   `COMPONENTS` lists the mount, the first example and the fixtures of each. Its `mount` is None when
   only a fixture can show the component. A value that changes is written back into the options; `open`
   and any further one is given to the component only when the options hold it.
