@@ -84,6 +84,8 @@ fn rows(ui: &mut Ui) {
         let name = format!("Row {row}");
         let place = piece(ui, &format!("row/{row}"), vec2(192.0, 32.0), Sense::click());
         place.widget_info(|| WidgetInfo::labeled(Role::MenuItem, true, &name));
+        ui.painter()
+            .rect_filled(place.rect, CornerRadius::same(12), Color32::GRAY);
         label(ui.painter(), &name, place.rect, 168.0, Color32::BLACK);
     }
 }
@@ -121,7 +123,12 @@ fn a_menu_that_leaves_its_window_is_named_at_each_end() {
     assert_eq!(of(json!({ "scrolls": true })), "");
     for side in ["top", "bottom"] {
         let said = of(json!({ "side": side }));
-        assert!(said.contains("does not stand in its window"), "{side}: {said}");
+        // Once, and not for every row.
+        assert_eq!(
+            said.matches("does not stand in its window").count(),
+            1,
+            "{side}: {said}"
+        );
     }
 }
 

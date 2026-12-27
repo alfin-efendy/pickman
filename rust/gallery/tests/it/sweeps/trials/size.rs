@@ -3,8 +3,8 @@
 
 use eframe::egui::text::LayoutJob;
 use eframe::egui::{
-    Align2, Area, Color32, CornerRadius, FontId, Id, Label, Rect, Role, ScrollArea, Sense, TextEdit, Ui,
-    Vec2, WidgetInfo, pos2, vec2,
+    Align2, Area, Color32, CornerRadius, FontId, Id, Label, Order, Rect, Role, ScrollArea, Sense, TextEdit,
+    Ui, Vec2, WidgetInfo, pos2, vec2,
 };
 use pickman_egui::shared::{part, use_as};
 use pickman_gallery::mounts::Mount;
@@ -145,6 +145,30 @@ fn the_other_texts_of_the_same_components_may_not() {
         let said = says(&on_the_page(page, mount, &plain()));
         assert!(said.contains("is cut"), "{page}: {said}");
     }
+}
+
+/// A Button whose text was cut, with the Tooltip that shows the whole of it.
+fn explained(ui: &mut Ui, options: &mut Options, _: &mut Emit<'_>) {
+    one_line(ui, Role::Button);
+    let tooltip = Area::new(Id::unique("tooltip")).order(Order::Tooltip);
+    tooltip.fixed_pos(pos2(8.0, 8.0)).show(ui.ctx(), |ui| {
+        ui.set_width(320.0);
+        let text = Label::new(LONG);
+        let is_cut = options.flag("cut") == Some(true);
+        let tooltip = ui.add(if is_cut { text.truncate() } else { text.wrap() });
+        part(ui, "tooltip", &tooltip);
+        tooltip.widget_info(|| WidgetInfo::labeled(Role::Tooltip, true, LONG));
+    });
+}
+
+#[test]
+fn the_tooltip_of_a_cut_text_shows_the_whole_of_it() {
+    let of = |cut: bool| {
+        let example = json!({ "name": "long", "with": { "cut": cut } });
+        says(&on_the_page("button", explained, &example))
+    };
+    assert_eq!(of(false), "");
+    assert!(of(true).contains("is cut"));
 }
 
 #[test]

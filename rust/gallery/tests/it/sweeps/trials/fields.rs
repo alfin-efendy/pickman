@@ -65,3 +65,26 @@ fn a_field_of_several_lines_scrolls_to_all_of_them() {
     assert_eq!(of(true, typed), "");
     assert!(of(false, "[]").contains("is cut"));
 }
+
+/// The same field at the lower end of a dialog that scrolls, so that two edges hide it.
+#[test]
+fn a_field_of_several_lines_scrolls_in_a_dialog_that_scrolls_too() {
+    let of = |scrolls: bool| {
+        let example = json!({ "name": "long", "with": { "scrolls": scrolls } });
+        says(&trial(
+            |ui, options, emit| {
+                ScrollArea::vertical()
+                    .id_salt("dialog")
+                    .max_height(150.0)
+                    .show(ui, |ui| {
+                        ui.set_width(300.0);
+                        ui.add_space(100.0);
+                        textarea(ui, options, emit);
+                    });
+            },
+            &example,
+        ))
+    };
+    assert_eq!(of(true), "");
+    assert!(of(false).contains("is cut"));
+}

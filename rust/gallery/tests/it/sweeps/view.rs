@@ -2,15 +2,15 @@
 //! hands over what it paints in one list, so a plugin notes the layers at the end of each frame.
 
 use core::{iter, mem};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use eframe::egui::accesskit::NodeId;
 use eframe::egui::epaint::ClippedShape;
-use eframe::egui::{Context, LayerId, Order, Plugin, Rect, Ui, Vec2, WidgetRect};
+use eframe::egui::{Context, LayerId, Order, Plugin, Pos2, Rect, Ui, Vec2, WidgetRect};
 use pickman_egui::shared::Part;
 
-use super::size::NEAR;
-use super::wheel::hidden;
+use super::size::{NEAR, begins};
+use super::wheel::{Hidden, edge, is_past, nearest, ways};
 use crate::runner::access::{self, Access};
 use crate::runner::stage::{Stage, Window};
 use crate::window::{Text, texts, texts_in};
@@ -68,15 +68,15 @@ pub fn note_layers(ctx: &Context) {
     ctx.add_plugin(Layers::default());
 }
 
-/// A node that its clip hides as a whole, and a name that nothing has painted there.
-#[derive(Clone, Debug)]
-pub struct Unpainted {
-    pub id: NodeId,
-    pub name: String,
-    pub place: Rect,
-    pub clip: Rect,
-    /// The sides on which it is hidden: where it has to go, and how far.
-    pub hidden: Vec<(Vec2, f32)>,
+/// Whatever has a place in egui, by its node.
+pub fn widgets(stage: &Stage) -> BTreeMap<NodeId, WidgetRect> {
+    stage.window.ctx.viewport(|viewport| {
+        let layers = viewport.prev_pass.widgets.layers();
+        let widgets = layers.flat_map(|(_, widgets)| widgets);
+        widgets
+            .map(|widget| (widget.id.accesskit_id(), *widget))
+            .collect()
+    })
 }
 
 /// The last frame of a stage whose layers are noted.
@@ -103,19 +103,12 @@ impl<'a> View<'a> {
         let layered =
             layered.flat_map(|(layer, shape)| texts_in([shape]).into_iter().map(|text| (*layer, text)));
         let layered = layered.collect();
-        let widgets = window.ctx.viewport(|viewport| {
-            let layers = viewport.prev_pass.widgets.layers();
-            let widgets = layers.flat_map(|(_, widgets)| widgets);
-            widgets
-                .map(|widget| (widget.id.accesskit_id(), *widget))
-                .collect()
-        });
         Self {
             window,
             texts,
             layers,
             layered,
-            widgets,
+            widgets: widgets(stage),
             without_page: false,
         }
     }
@@ -131,12 +124,12 @@ impl<'a> View<'a> {
         view
     }
 
-    /// What is painted above the page.
-    pub fn shapes_of_panels(&self) -> impl Iterator<Item = &ClippedShape> {
+    /// What is painted above the page, each with the panel that it belongs to.
+    pub fn shapes_of_panels(&self) -> impl Iterator<Item = (LayerId, &ClippedShape)> {
         let shapes = self.layers.shapes.iter();
         shapes
             .filter(|(layer, _)| self.is_above_page(*layer))
-            .map(|(_, shape)| shape)
+            .map(|(layer, shape)| (self.panel_of(*layer).unwrap_or(*layer), shape))
     }
 
     /// Whether a layer stands above the page. Of one that nobody knows, its order tells.
@@ -175,11 +168,53 @@ impl<'a> View<'a> {
         });
         found.map(|(layer, _)| *layer)
     }
+
+    /// A text with the ways that it has to go.
+    pub fn hidden_text(&self, text: &Text, ways: Vec<Vec2>) -> Hidden {
+        Hidden {
+            text: text.text.clone(),
+            place: text.letters,
+            clip: text.clip,
+            anchor: self.anchor_of(text, &ways),
+            ways,
+            is_painted: true,
+        }
+    }
+
+    /// The innermost widget that a text begins in, and that the same edges hide: it moves in the same list.
+    fn anchor_of(&self, text: &Text, ways: &[Vec2]) -> Option<(NodeId, Pos2)> {
+        let begins = begins(text);
+        let is_near = |one: Pos2, other: Pos2| one.distance(other) <= NEAR;
+        let widgets = self.widgets.iter().filter_map(|(node, widget)| {
+            let (place, clip) = self.place_of(*node)?;
+            let is_around = place.is_positive()
+                && place.expand(NEAR).contains(begins)
+                && is_near(nearest(clip, begins), nearest(text.clip, begins))
+                && ways.iter().all(|way| {
+                    !is_past(place, clip, *way) && (edge(clip, *way) - edge(text.clip, *way)).abs() <= NEAR
+                })
+                && self.is_beside(text, Some(widget));
+            is_around.then_some((*node, place))
+        });
+        let innermost = widgets.max_by_key(|(node, _)| self.depth(*node));
+        innermost.map(|(node, place)| (node, place.min))
+    }
+
+    /// How many others a widget stands in.
+    fn depth(&self, node: NodeId) -> usize {
+        let around = |node: &NodeId| Some(self.widgets.get(node)?.parent_id.accesskit_id());
+        let mut seen = BTreeSet::new();
+        // The outermost one may name itself.
+        iter::successors(Some(node), around)
+            .take_while(|node| seen.insert(*node))
+            .count()
+    }
+
     /// The nodes that are hidden as a whole. egui paints no Label there, so no text of theirs is found.
-    pub fn unpainted(&self) -> Vec<Unpainted> {
+    pub fn hidden_nodes(&self) -> Vec<Hidden> {
         let nodes = access::all(self.window).into_iter();
         let hidden = nodes.filter_map(|node| {
-            let name = node.name().filter(|name| !name.trim().is_empty())?;
+            let text = node.name().filter(|name| !name.trim().is_empty())?;
             let (place, clip) = self.place_of(node.id())?;
             if self.without_page && !self.is_above_page(self.widgets[&node.id()].layer_id) {
                 return None;
@@ -188,41 +223,48 @@ impl<'a> View<'a> {
             if !place.is_finite() || !place.is_positive() || clip.is_positive() {
                 return None;
             }
-            if self.texts_of(&name, place).next().is_some() {
+            if self.texts_of(&text, place).next().is_some() {
                 return None;
             }
-            let mut hidden = hidden(place, clip);
+            let mut ways = ways(place, clip);
             if node.role() != "none" {
                 // A control may be larger than what is drawn of it, so only the way to it counts.
                 let is_out = |way: &Vec2| if way.x == 0.0 { clip.height() } else { clip.width() } <= 0.0;
-                hidden.retain(|(way, _)| is_out(way));
+                ways.retain(is_out);
             }
-            Some(Unpainted {
-                id: node.id(),
-                name,
+            Some(Hidden {
+                text,
                 place,
                 clip,
-                hidden,
+                ways,
+                anchor: Some((node.id(), place.min)),
+                is_painted: false,
             })
         });
         hidden.collect()
     }
 
-    /// Whether the wheel has brought a node into view since then, or past it.
-    pub fn has_brought(&self, node: &Unpainted) -> bool {
-        let Some((place, clip)) = self.place_of(node.id) else {
+    /// Whether the wheel has brought something into view since then, or past it.
+    pub fn has_brought(&self, hidden: &Hidden) -> bool {
+        let Some((anchor, from)) = hidden.anchor else {
             return false;
         };
-        let gone = place.min - node.place.min;
-        if node.hidden.iter().all(|(way, far)| gone.dot(*way) >= far - NEAR) {
+        let Some((around, clip)) = self.place_of(anchor) else {
+            return false;
+        };
+        let place = hidden.place.translate(around.min - from);
+        if hidden.ways.iter().all(|way| is_past(place, clip, *way)) {
             return true;
         }
-        // The last one of a list cannot always go so far, when it is larger than what is drawn of it.
-        let mut texts = self.texts_of(&node.name, place).peekable();
+        if hidden.is_painted {
+            return false;
+        }
+        // The last control of a list cannot come as a whole when it is larger than what is drawn of it.
+        let mut texts = self.texts_of(&hidden.text, place).peekable();
         if texts.peek().is_none() {
             return clip.is_positive() && clip.contains(place.center());
         }
-        texts.any(|text| hidden(text.letters, text.clip).is_empty())
+        texts.any(|text| ways(text.letters, text.clip).is_empty())
     }
 
     /// Where a node stands, and the piece of it that can be seen, without a size when nothing can.

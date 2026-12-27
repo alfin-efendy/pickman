@@ -96,6 +96,70 @@ fn a_row_that_the_wheel_does_not_reach_is_named() {
     assert_eq!(says(&short), "trial, plain: the text \"Large\" is cut");
 }
 
+/// A dialog whose content scrolls, with a list in it that scrolls too and lies below the pointer. The last
+/// text stands behind both, painted by egui or by the component. With `short`, the list ends before its own
+/// last row does.
+fn one_in_another(ui: &mut Ui, options: &mut Options, _: &mut Emit<'_>) {
+    let is_painted = options.flag("painted") == Some(true);
+    let height = if options.flag("low") == Some(true) {
+        30.0
+    } else {
+        16.0
+    };
+    ScrollArea::vertical().max_height(120.0).show(ui, |ui| {
+        ScrollArea::vertical()
+            .id_salt("list")
+            .max_height(110.0)
+            .show(ui, |ui| {
+                for row in 0..20 {
+                    ui.add(Label::new(format!("Region {row}")));
+                }
+                if options.flag("short") == Some(true) {
+                    let (_, place) = ui.allocate_space(vec2(208.0, 8.0));
+                    let row = Rect::from_min_size(place.min, vec2(208.0, 16.0));
+                    let mut inside = ui.new_child(UiBuilder::new().max_rect(row));
+                    inside.add(Label::new("Region 20"));
+                }
+            });
+        let (_, place) = ui.allocate_space(vec2(208.0, 40.0));
+        let row = Rect::from_min_size(place.left_bottom() - vec2(0.0, 16.0), vec2(208.0, height));
+        if is_painted {
+            let font = FontId::proportional(14.0);
+            ui.painter().text(
+                row.left_bottom(),
+                Align2::LEFT_BOTTOM,
+                "The end",
+                font,
+                Color32::BLACK,
+            );
+        } else {
+            let mut inside = ui.new_child(UiBuilder::new().max_rect(row));
+            inside.add_space(height - 16.0);
+            inside.add(Label::new("The end"));
+        }
+    });
+}
+
+#[test]
+fn a_list_in_a_list_does_not_keep_the_wheel() {
+    for painted in [true, false] {
+        let of = |low: bool| {
+            let example = json!({ "name": "inner", "with": { "painted": painted, "low": low } });
+            says(&on_the_page("dialog", one_in_another, &example))
+        };
+        assert_eq!(of(false), "", "painted: {painted}");
+        assert_eq!(
+            of(true),
+            "dialog, inner: the text \"The end\" is cut",
+            "painted: {painted}"
+        );
+    }
+    // The dialog moves its list, and with it the row that the list hides.
+    let short = json!({ "name": "inner", "with": { "painted": true, "short": true } });
+    let said = says(&on_the_page("dialog", one_in_another, &short));
+    assert_eq!(said, "dialog, inner: the text \"Region 20\" is cut");
+}
+
 #[test]
 fn a_button_that_is_out_of_sight_is_named_too() {
     let hidden = trial(

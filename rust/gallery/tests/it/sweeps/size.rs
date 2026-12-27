@@ -5,11 +5,11 @@ use core::ptr;
 use std::collections::{BTreeMap, BTreeSet};
 
 use eframe::egui::epaint::ClippedShape;
-use eframe::egui::{Pos2, Rect, Shape, vec2};
+use eframe::egui::{LayerId, Pos2, Rect, Shape, vec2};
 use pickman_egui::shared::drawn;
 
 use super::view::{View, note_layers};
-use super::wheel::{hidden, nodes_out_of_reach, out_of_reach};
+use super::wheel::{out_of_reach, ways};
 use crate::runner::Fault;
 use crate::runner::access;
 use crate::runner::stage::{Setting, Stage};
@@ -113,19 +113,25 @@ fn look_at_panels(shown: &Shown, open: Open<'_>) -> Result<BTreeSet<Fault>, Faul
 /// The panels that reach out of the window on any side.
 fn outside(stage: &Stage, view: &View<'_>) -> BTreeSet<Fault> {
     let window = stage.window.ctx.content_rect();
-    let mut places = areas(stage);
-    for clipped in view.shapes_of_panels() {
-        // What something lower than the window cuts, such as a list that scrolls, does not reach out.
-        if clipped.clip_rect.top() <= window.top() && clipped.clip_rect.bottom() >= window.bottom() {
-            outlines(clipped, &mut |place| places.push(place));
+    let mut panels = areas(stage);
+    for (panel, clipped) in view.shapes_of_panels() {
+        if clipped.clip_rect.top() > window.top() || clipped.clip_rect.bottom() < window.bottom() {
+            // It is cut by something lower than the window, such as a list that scrolls.
+            continue;
         }
+        outlines(
+            clipped,
+            &mut |place| match panels.iter_mut().find(|(known, _)| *known == panel) {
+                Some((_, whole)) => *whole = whole.union(place),
+                None => panels.push((panel, place)),
+            },
+        );
     }
-    let outside = places.into_iter().filter(|place| {
-        // A panel that holds nothing has no size.
-        place.is_positive() && !window.expand(NEAR).contains_rect(*place)
-    });
+    let outside = panels
+        .into_iter()
+        .filter(|(_, place)| !window.expand(NEAR).contains_rect(*place));
     outside
-        .map(|place| {
+        .map(|(_, place)| {
             format!(
                 "a panel does not stand in its window of {} by {} points: it goes from {} to {} across and from {} to {} down",
                 window.width().round(),
@@ -139,14 +145,14 @@ fn outside(stage: &Stage, view: &View<'_>) -> BTreeSet<Fault> {
         .collect()
 }
 
-/// The places of all layers that were drawn, in the window.
-fn areas(stage: &Stage) -> Vec<Rect> {
+/// The places in the window of all layers that were drawn and hold something.
+fn areas(stage: &Stage) -> Vec<(LayerId, Rect)> {
     let ctx = &stage.window.ctx;
     let layers = ctx.memory(|memory| memory.areas().visible_layer_ids());
     let places = layers.into_iter().filter_map(|layer| {
         let to_window = ctx.layer_transform_to_global(layer).unwrap_or_default();
-        ctx.memory(|memory| memory.area_rect(layer.id))
-            .map(|place| to_window * place)
+        let place = to_window * ctx.memory(|memory| memory.area_rect(layer.id))?;
+        place.is_positive().then_some((layer, place))
     });
     places.collect()
 }
@@ -184,7 +190,7 @@ fn too_wide(stage: &Stage) -> BTreeSet<Fault> {
     if scene.size.x > room + NEAR {
         found("the example", scene.size.x + 2.0 * scene.margin.x);
     }
-    for area in areas(stage).iter().filter(|area| reaches_out(area)) {
+    for (_, area) in areas(stage).iter().filter(|(_, area)| reaches_out(area)) {
         found("a layer", area.union(window).width());
     }
     for clipped in &stage.window.output().shapes {
@@ -227,32 +233,31 @@ fn too_small(before: &[Text], seen: &[Text], one: &Stage, two: &Stage) -> BTreeS
 
 /// The texts that nobody can read to the end.
 fn cut(shown: &Shown, view: &View<'_>, open: Open<'_>) -> Result<BTreeSet<Fault>, Fault> {
-    let mut unread = Vec::new();
-    let mut clipped = Vec::new();
+    let mut unread = BTreeSet::new();
+    // What the wheel brings into view is not cut.
+    let mut hidden = view.hidden_nodes();
     for text in &view.texts {
-        let mut hidden = hidden(text.letters, text.clip);
-        if hidden.is_empty() && !text.is_elided {
+        let mut ways = ways(text.letters, text.clip);
+        if ways.is_empty() && !text.is_elided {
             continue;
         }
         let is_in_a_field = around(view, text).any(|node| node.is_field());
         if is_in_a_field {
             // It may be longer than its field, which follows the caret, but not higher.
-            hidden.retain(|(way, _)| way.x == 0.0);
+            ways.retain(|way| way.x == 0.0);
         }
         if is_second_copy(view, text) {
             continue;
         }
         if text.is_elided && !is_in_a_field && !may_be_elided(shown, view, text) {
             // The wheel brings no letters back in place of an ellipsis.
-            unread.push(text);
-        } else if !hidden.is_empty() {
-            clipped.push((text, hidden));
+            unread.insert(text.text.clone());
+        } else if !ways.is_empty() {
+            hidden.push(view.hidden_text(text, ways));
         }
     }
-    // What scrolls is not cut.
-    unread.extend(out_of_reach(clipped, open)?);
-    let mut unread: Vec<_> = unread.into_iter().map(|text| text.text.clone()).collect();
-    unread.extend(nodes_out_of_reach(view.unpainted(), open)?);
+    let lost = out_of_reach(hidden, open)?;
+    unread.extend(lost.into_iter().map(|hidden| hidden.text));
     let faults = unread.into_iter();
     Ok(faults.map(|text| format!("the text \"{text}\" is cut")).collect())
 }
@@ -306,7 +311,7 @@ fn drawn_piece(text: &Text) -> Rect {
 }
 
 /// Where a text begins: of the piece that is drawn, or when it is out of sight, of the whole of it.
-fn begins(text: &Text) -> Pos2 {
+pub fn begins(text: &Text) -> Pos2 {
     let piece = drawn_piece(text);
     let piece = if piece.is_positive() { piece } else { text.letters };
     piece.left_center()
@@ -315,6 +320,10 @@ fn begins(text: &Text) -> Pos2 {
 /// Whether a text is one of those that end with an ellipsis when their room is too small.
 fn may_be_elided(shown: &Shown, view: &View<'_>, text: &Text) -> bool {
     let has_role = |roles: &[&str]| around(view, text).any(|node| roles.contains(&node.role().as_str()));
+    if has_role(&["tooltip"]) {
+        // It is there to show the whole of a text that was cut, and may belong to that component.
+        return false;
+    }
     if has_role(&ONE_LINE_ROLES) {
         return true;
     }
