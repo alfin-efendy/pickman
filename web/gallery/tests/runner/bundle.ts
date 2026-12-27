@@ -1,0 +1,76 @@
+// A page of the runner as files, built in memory. A case opens it in a few milliseconds, and it can be
+// built with either Svelte of versions.json.
+
+import { join } from "node:path"
+
+import type { BrowserContext, Page } from "@playwright/test"
+import { svelte } from "@sveltejs/vite-plugin-svelte"
+import * as newest from "svelte/compiler"
+import { build } from "vite"
+
+export type Bundle = {
+  /** The version of the Svelte that it was built with. */
+  svelte: string
+  files: ReadonlyMap<string, string | Uint8Array>
+  script: string
+  styles: string[]
+}
+
+/** The package that holds the oldest Svelte. Its types are written for the name `svelte` alone. */
+const OLDEST: string = "svelte-oldest"
+
+/** The module `entry`, a path from `web/gallery/`, with everything that it imports. */
+export async function bundle(entry: string, which: "newest" | "oldest" = "newest"): Promise<Bundle> {
+  const compiler = which === "newest" ? newest : ((await import(`${OLDEST}/compiler`)) as typeof newest)
+  const built = await build({
+    configFile: false,
+    root: join(import.meta.dirname, "..", ".."),
+    logLevel: "error",
+    mode: "development",
+    plugins: [svelte({ configFile: false, ...(which === "oldest" && { compiler }) })],
+    // Both the kit and what its compiler writes import `svelte`.
+    resolve: {
+      alias: which === "oldest" ? [{ find: /^svelte(?=\/|$)/, replacement: OLDEST }] : [],
+    },
+    build: {
+      write: false,
+      minify: false,
+      cssCodeSplit: false,
+      assetsInlineLimit: 0,
+      modulePreload: false,
+      rollupOptions: { input: join(import.meta.dirname, "..", "..", entry) },
+    },
+  })
+  if (!("output" in built)) throw new Error(`Vite built no page of ${entry}`)
+  const files = new Map(
+    built.output.map((file) => [file.fileName, file.type === "chunk" ? file.code : file.source] as const),
+  )
+  const script = built.output.find((file) => file.type === "chunk" && file.isEntry)!.fileName
+  return {
+    svelte: compiler.VERSION,
+    files,
+    script,
+    styles: [...files.keys()].filter((name) => name.endsWith(".css")),
+  }
+}
+
+/** An address that no server answers: the bundle does. It counts as safe, as every localhost. */
+const ORIGIN = "http://localhost/"
+
+const KINDS: Record<string, string> = { js: "text/javascript", css: "text/css", woff2: "font/woff2" }
+
+/** Opens the bundle in a new page. */
+export async function openBundle(context: BrowserContext, { files, script, styles }: Bundle): Promise<Page> {
+  const links = styles.map((name) => `<link rel="stylesheet" href="${name}" />`).join("")
+  const html = `<!doctype html><html lang="en"><head><title>case</title>${links}</head><body><script type="module" src="${script}"></script></body></html>`
+  await context.route(`${ORIGIN}**`, (route) => {
+    const name = new URL(route.request().url()).pathname.slice(1)
+    const file = name === "" ? html : files.get(name)
+    if (file === undefined) return route.fulfill({ status: 404 })
+    const contentType = KINDS[name.split(".").at(-1)!] ?? "text/html"
+    return route.fulfill({ contentType, body: typeof file === "string" ? file : Buffer.from(file) })
+  })
+  const page = await context.newPage()
+  await page.goto(ORIGIN)
+  return page
+}

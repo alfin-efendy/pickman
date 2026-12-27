@@ -74,7 +74,7 @@
   // end of Separator
 
   // Spinner
-  // not built yet
+  import { Spinner } from "@pickman/svelte/spinner"
   // end of Spinner
 
   // Switch
@@ -179,7 +179,10 @@
 <!-- end of Separator -->
 
 <!-- Spinner -->
-<!-- not built yet -->
+<Spinner
+  size="lg"
+  label="label"
+/>
 <!-- end of Spinner -->
 
 <!-- Switch -->

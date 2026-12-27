@@ -45,6 +45,15 @@ export const kit = (): Contract[] => standing().map((contract) => webIs(true, co
 export const contractOf = (name: string): Contract =>
   webIs(true, parsed(`design/components/${componentNamed(name)!.file}.json`))
 
+/** The files of design/components/ with nothing turned on, for a copy that holds no component. */
+export const unbuilt = (): Record<string, string> =>
+  Object.fromEntries(
+    standing().map((contract) => [
+      `design/components/${componentNamed(contract.name)!.file}.json`,
+      JSON.stringify(webIs("Not built yet.", contract)),
+    ]),
+  )
+
 /** A small contract for whatever the one with every form does not hold. */
 export const small = (name: string, more: Partial<Contract>): Contract => ({
   name,

@@ -1,7 +1,7 @@
 // The gallery of the web: a server of its own, which renders each page and hands it to the browser.
 // The switches of the page stand in its address.
 
-import { readdirSync } from "node:fs"
+import { existsSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 
 import { notInstalled } from "../check/tool"
@@ -9,6 +9,9 @@ import type { Choices } from "./index"
 
 const ROOT = join(import.meta.dir, "..", "..")
 const GALLERY = join(ROOT, "web", "gallery")
+
+/** Where the pages stand, each in a folder of its name: the ones of the components have their own place. */
+const PAGES = ["pages", "components"].map((folder) => join(GALLERY, "src", folder))
 
 /** What a choice may say. index.ts looks at the accents. */
 const MAY: Record<string, string[]> = { mode: ["system", "light", "dark"], motion: ["system", "reduced"] }
@@ -26,7 +29,7 @@ export async function open(page: string | undefined, choices: Choices): Promise<
     if (value !== undefined && !may.includes(value))
       return refuse(`${value} is no ${choice}. The ${choice}s are ${may.join(", ")}.`)
   }
-  const pages = readdirSync(join(GALLERY, "src", "pages"))
+  const pages = PAGES.filter((folder) => existsSync(folder)).flatMap((folder) => readdirSync(folder))
   if (page !== undefined && !pages.includes(page))
     return refuse(`there is no page called ${page}. The pages are ${pages.join(", ")}.`)
 

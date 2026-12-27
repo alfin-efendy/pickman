@@ -26,6 +26,7 @@ import {
   LIBRARY,
   lookOf,
   small,
+  unbuilt,
   written,
 } from "../look/svelte/test/trial"
 import { GENERATED_BY } from "../types"
@@ -38,7 +39,7 @@ function check(files: Record<string, string>) {
     checks: ["22-web-types.ts", "28-web-options.ts"],
     folders: ["design", `${LIBRARY}/tokens`, `${LIBRARY}/behavior`, `${LIBRARY}/shared`],
     files: ["web/css.d.ts", "web/svelte/package.json", "web/gallery/package.json"],
-    write: files,
+    write: { ...unbuilt(), ...files },
     git: true,
   })
   // As `bun install` links the one package into the other.

@@ -87,4 +87,18 @@ describe("a loop through 1, 0.4 and 1 over 1400 ms", () => {
     expect(loop.value).toBe(1)
     expect(time.asked()).toBe(1)
   })
+
+  test("counts as running from its first reader to its last one", () => {
+    const before = Looping.running
+    const { leave } = pulse()
+    expect(Looping.running).toBe(before + 1)
+    leave()
+    expect(Looping.running).toBe(before)
+  })
+
+  test("does not count as running while it rests", () => {
+    const before = Looping.running
+    pulse({ reduced: true })
+    expect(Looping.running).toBe(before)
+  })
 })

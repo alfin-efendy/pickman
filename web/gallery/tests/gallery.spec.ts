@@ -127,7 +127,11 @@ test("without a name the gallery opens on the list of all pages", async ({ page 
     await page.goto(address.href)
     expect(address.pathname).toBe("/")
     const list = page.getByRole("navigation", { name: "Pages" })
-    await expect(list.getByRole("link")).toHaveText(["Tokens", "Motion"])
+    await expect(list.getByRole("link").first()).toBeVisible()
+    const [first, second, ...others] = await list.getByRole("link").allTextContents()
+    expect([first, second]).toEqual(["Tokens", "Motion"])
+    // The components follow, in the order of their names.
+    expect(others).toEqual([...others].sort())
     await list.getByRole("link", { name: "Tokens" }).click()
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tokens")
     // What was chosen comes along, there and back.
