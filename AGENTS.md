@@ -295,3 +295,31 @@ Its helpers, and what its tests share, stand in `tools/generate/look/egui/`.
 - A content or a focus node is a parameter of the mount, and one inside an entry a function of that
   entry. Where one is required, `MountedComponent.mount` is null and only a fixture shows the
   component.
+
+## The cases in egui
+
+`rust/gallery/tests/it/runner/` runs every case of every contract with `"egui": true`, straight from
+`design/components/`. In `rust/`, `cargo test --package pickman-gallery --test it cases::button` runs
+one component. `bun run check rust` names each case, and `build/cases/egui/<component>.json` holds what
+became of it. The runner's own tests stand in `rust/gallery/tests/it/trials/`.
+
+- `part(ui, "control", &response)` from `pickman_egui::shared` marks a part, in the `ui` it is drawn in.
+  Its `response` is the one that takes the press and the focus and that a screen reader gets, because
+  the runner finds all three by its id. What is not drawn is not marked. An application keeps no marks.
+- `use_as(ui, "field", |ui| …)` from the same module stands around another component of the kit, in a
+  fixture and in a component that brings one along. Its `control` is then `field.control`, and it does
+  not count when a case asks for the component itself.
+- Time stands still between the steps. It goes on in `wait` and `hold`, before a step whose part cannot
+  be seen yet, and after the last step, there only while something asks for the next frame at once. A
+  timer asks with `request_repaint_after` and so stands still. A movement without an end has to go
+  through `looping`.
+- The step `focus` goes there with Tab, so `focused_via` tells it from a click. What Tab leaves out, such
+  as a radio that is not chosen, is given the focus behind a key and without a pointer.
+- AccessKit announces nothing because of its role: a `Status` or an `Alert` needs `set_live` as well.
+- `spinner_ring(ui, rect, color)` from `shared` draws the ring of Spinner, which is not announced, for a
+  component that is busy.
+- `tools/generate/writers/cases-egui.ts` writes the pages of the components into
+  `rust/gallery/src/pages/components.rs`, from `design/gallery/`. The first example comes from
+  `example.rs`, where the documentation takes what stands between `// example` and
+  `// end of example`. An example with steps shows its start there, in the window and the text size of
+  the gallery; its picture shows the steps.
