@@ -6,7 +6,7 @@
 library;
 
 export 'src/behavior/words.dart';
-export 'src/components/components.dart';
+export 'src/components.g.dart';
 export 'src/theme/theme.dart';
 export 'src/tokens/fonts.dart';
 export 'src/tokens/icons.dart';

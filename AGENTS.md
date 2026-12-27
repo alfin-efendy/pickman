@@ -256,3 +256,27 @@ themselves use.
   and one entry of `PAGES`; an example that never rests has `moves: true`.
 - The tests of a page stand in `rust/gallery/tests/it/`. `open("tokens --mode dark")` in `window.rs`
   opens the gallery as the command line does, without a screen.
+## Flutter components and their contracts
+
+`tools/generate/writers/look-flutter.ts` writes three things from the contracts that have
+`"flutter": true`. Its helpers, and what its tests share, stand in `tools/generate/look/flutter/`.
+
+- `flutter/pickman/lib/src/<component>/look.g.dart` holds the enums and the entry classes, such as
+  `PmButtonVariant` and `PmTabsItem`, `ButtonDefaults` with the default of each option, and
+  `ButtonLook(theme.colors, theme.text)`. Its methods are named after a part and a property, such as
+  `controlFill(variant: …, states: …)`, and ask only for what that value depends on. They give the
+  value for `touch` and `compact`, and null where a value is `none` or left out. Movements are
+  constants such as `ButtonLook.controlScaleMotion`; two of one property also carry when they play.
+- `LookState`, `LookChoice`, `LookText` and `LookMotion` stand in `shared/look.dart`. Hand a method
+  every state that holds: it takes the last one that the value names.
+- `components.g.dart` is the list that `pickman.dart` exports. From a component it takes `Pm<Name>`
+  out of `<component>/<component>.dart` and the names with `Pm` out of its look file. For Toast these
+  are `PmToaster` and `PmToastHandle`, whose `update` takes the same options as `toast`.
+- `flutter/gallery/lib/mounts.g.dart` calls each component with every option and every event of its
+  contract, so one that forgets an option does not compile. It names two kinds of files that a person
+  writes in `flutter/gallery/lib/components/<component>/`: `example.dart` with
+  `Widget example(BuildContext context)`, and `<fixture>.dart` with
+  `Widget <fixture>Fixture(Map<String, Object?> options, Emit emit)`.
+- A content or a focus node is a parameter of the mount, and one inside an entry a function of that
+  entry. Where one is required, `MountedComponent.mount` is null and only a fixture shows the
+  component.

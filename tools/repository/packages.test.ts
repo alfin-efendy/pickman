@@ -207,7 +207,7 @@ describe("the entry files name every module of the plan", () => {
       "src/theme/theme.dart",
       "src/tokens/icons.dart",
       "src/behavior/words.dart",
-      "src/components/components.dart",
+      "src/components.g.dart",
     ]) {
       expect({ module, exported: entry.includes(`export '${module}';`) }).toEqual({ module, exported: true })
     }
