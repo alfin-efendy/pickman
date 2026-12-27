@@ -470,6 +470,10 @@ page by hand: change the contract or the example, and run `bun run generate`.
   branches that build the platforms of one component side by side merge without a conflict. Keep it that way.
 - A text of a contract, also the reason of a platform, is plain text with code between backticks. The writer
   escapes what Markdown would take for its own, such as a tag, emphasis, a link or the end of a cell.
+- How a language takes a content, a text or an event is asked of what makes its types: `wayOf` and
+  `pieceOf` for Svelte, `typeOf` for Dart, `modelOf` for Rust. Never write such a way down a second time.
+- `tools/generate/docs/test/to-come.ts` holds short trial contracts of components to come, and
+  `to-come.test.ts` reads their pages. A form that a page gets wrong belongs there first.
 
 ## The pictures and the sweeps of Flutter
 
