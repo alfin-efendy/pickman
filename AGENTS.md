@@ -210,3 +210,16 @@ themselves use.
   about the design, not a value to invent.
 - Nothing is published to a registry. Every package is marked "All rights reserved" and
   publishing is switched off.
+
+## The theme and the gallery of Flutter
+
+- A widget reads `PmTheme.of(context)` in its `build`, never earlier: there it gets the text scale
+  and the two settings for reduced motion that are in force where it draws.
+- What moves stands in `flutter/pickman/lib/src/theme/`: `MovingValue` and `LoopingValue` for
+  numbers, and `MovingColor` for a colour that fades. `MovingColor` takes the `colors` of the theme
+  with each target and jumps when they are others, so that a change of `mode` or `primary` never
+  fades. `boxShadow()` turns a shadow of the tokens into one that Flutter draws alike.
+- A page of the gallery is one `GalleryPage` in the list of `flutter/gallery/lib/pages.dart`. An
+  example that moves for ever says so with `moves: true`.
+- `flutter/gallery/test/flutter_test_config.dart` loads the fonts of the kit for every test there.
+  The tests in `flutter/pickman` run without them and draw letters as boxes.
