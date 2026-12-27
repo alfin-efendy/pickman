@@ -32,7 +32,7 @@ type Text = {
   node: Node
   /** What the text stands in: an element, or a field that shows it. */
   element: Element
-  /** The lines that its letters stand in. Of a field, its box. */
+  /** The lines that its letters stand in. Of a field, the box inside its own line. */
   lines: Box[]
   /** What is wrong inside a field, where no line can be measured. */
   fault?: string
@@ -365,7 +365,7 @@ function textsOnPage(): Text[] {
       words,
       node: field,
       element: field,
-      lines: [boxOf(field)],
+      lines: [innerOf(field, getComputedStyle(field))],
       ...(fault !== undefined && { fault }),
     })
   }

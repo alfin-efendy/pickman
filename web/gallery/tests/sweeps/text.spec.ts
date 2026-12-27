@@ -302,6 +302,17 @@ test.describe("the sweep of text at 200% finds", () => {
     expect(await atTwice(browser, trial({ html: html.replace(LONG, inside) }))).toEqual([])
   })
 
+  test("nothing in a field that has room and a line around it", async ({ browser, trial }) => {
+    const line = "border: 2px solid silver"
+    const html = [
+      field(`width: 600px; height: 3rem; ${line}`, `value="${LONG}"`),
+      field(`width: 600px; height: 3rem; ${line}`, `placeholder="${LONG}"`),
+      area(`overflow: auto; ${line}`),
+      area(`overflow: hidden; height: 9rem; ${line}`),
+    ].join("")
+    expect(await atTwice(browser, trial({ html }))).toEqual([])
+  })
+
   test("nothing in the same places when they have room", async ({ browser, trial }) => {
     const html = [
       // To what scrolls, the user reaches.
