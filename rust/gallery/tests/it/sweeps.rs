@@ -25,9 +25,11 @@ fn sweep(name: &str, look: impl Fn(&Shown) -> Result<(), Fault> + Sync) {
         .map(|one| json!({ "page": one.page, "example": one.example, "fault": one.fault }))
         .collect();
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/sweeps/egui");
-    fs::create_dir_all(&folder).unwrap();
+    let file = folder.join(format!("{name}.json"));
     let written = json!({ "examples": examples.len(), "failures": written });
-    fs::write(folder.join(format!("{name}.json")), format!("{written:#}\n")).unwrap();
+    fs::create_dir_all(&folder)
+        .and_then(|()| fs::write(&file, format!("{written:#}\n")))
+        .unwrap_or_else(|error| panic!("{}: {error}", file.display()));
     shown::assert_none(&failures);
 }
 

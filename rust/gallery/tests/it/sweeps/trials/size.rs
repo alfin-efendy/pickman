@@ -230,6 +230,66 @@ fn what_can_be_scrolled_to_is_not_cut() {
     assert!(said.contains("is cut"), "{said}");
 }
 
+/// Twelve tabs of a component that paints each of them, also those that are scrolled out of sight.
+fn painted_tabs(ui: &mut Ui, options: &mut Options, _: &mut Emit<'_>) {
+    let is_wide = options.flag("wide-enough") == Some(true);
+    ScrollArea::horizontal().show(ui, |ui| {
+        ui.horizontal(|ui| {
+            for name in 0..12 {
+                let (_, place) = ui.allocate_space(vec2(if is_wide { 200.0 } else { 80.0 }, 32.0));
+                let (font, ink) = (FontId::proportional(14.0), Color32::BLACK);
+                let text = format!("General settings number {name}");
+                ui.painter().text(place.min, Align2::LEFT_TOP, text, font, ink);
+            }
+        });
+    });
+}
+
+#[test]
+fn every_text_of_a_list_can_be_scrolled_to_however_many_there_are() {
+    let tabs = |is_wide: bool| {
+        let example = json!({ "name": "many", "with": { "wide-enough": is_wide } });
+        says(&trial(painted_tabs, &example))
+    };
+    assert_eq!(tabs(true), "");
+    // The last text reaches out of what can be scrolled to, and the others do not.
+    let said = tabs(false);
+    assert!(said.contains("\"General settings number 11\" is cut"), "{said}");
+}
+
+#[test]
+fn a_list_that_scrolls_does_not_excuse_the_box_below_it() {
+    let both = trial(
+        |ui, options, emit| {
+            options.set("wide-enough", true);
+            painted_tabs(ui, options, emit);
+            let place = piece(ui, "box", SIZE, Sense::empty()).rect;
+            let (font, ink) = (FontId::proportional(14.0), Color32::BLACK);
+            let clipped = ui.painter().with_clip_rect(place);
+            clipped.text(place.min, Align2::LEFT_TOP, "Delete every session", font, ink);
+        },
+        &plain(),
+    );
+    assert_eq!(
+        says(&both),
+        "trial, plain: the text \"Delete every session\" is cut"
+    );
+}
+
+#[test]
+fn a_text_of_the_application_beside_a_button_is_not_one_of_the_button() {
+    let beside = on_the_page(
+        "button",
+        |ui, _, _| {
+            one_line(ui, Role::Button);
+            ui.add(Label::new(format!("{LONG}, please")).truncate());
+        },
+        &plain(),
+    );
+    let said = says(&beside);
+    assert_eq!(said, format!("button, plain: the text \"{LONG}, please\" is cut"));
+}
+
 #[test]
 fn a_text_that_goes_away_when_the_pointer_comes_is_not_scrolled() {
     let shy = trial(

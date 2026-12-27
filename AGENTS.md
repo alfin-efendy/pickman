@@ -400,3 +400,23 @@ each case, and `build/cases/flutter/<component>.json` holds what became of it.
 - A page of the gallery is made of the examples in `design/gallery/`. The first comes from
   `example.dart`, where the documentation takes what stands between `// example` and
   `// end of example`. An example with steps shows its start there; its picture shows the steps.
+
+## The pictures and the sweeps of egui
+
+`rust/gallery/tests/it/shown.rs` opens each example of a page alone: in its own window or one of 1200 by
+800, with the gaps of its page, and after its steps, which the runner of the cases takes. The pictures and
+two sweeps go over every page with it, so a new page needs no line there.
+
+- `tools/pictures/egui.ts` starts the ignored test `pictures::make`. It draws with the software renderer of
+  Windows, never with a graphics card. All motion has ended, and a loop of `looping` stands at its start.
+- `sweeps::every_page_comes_to_rest` leaves out what has `moves`. It lets each later frame come that was
+  asked for, such as the end of a toast, and then watches for more than a second that nobody asks.
+- `sweeps::every_page_holds_at_twice_the_size` opens an example at a zoom factor of 2, 16,000 pixels high.
+  A text may end with an ellipsis in Button, Toggle, Toggle Group, Badge, a tab, a menu row and the closed
+  Select, and in a Typography whose example sets `maxLines`. It tells them by the name of the page, by `uses`
+  of the fixture and by the role, so `part` and `use_as` have to stand where the contract says.
+- What the wheel brings into view is not cut, and neither is the text of a field. A second copy of a text in
+  the same place, as below the pill of Tabs, counts only when screen readers get it too.
+- `49-rust-sweeps.ts` names the page and the example. In `rust/`, `cargo test --package pickman-gallery
+  --test it sweeps::every` runs both sweeps.
+- The first example of a page is written by hand, so no step of it can be `set`.

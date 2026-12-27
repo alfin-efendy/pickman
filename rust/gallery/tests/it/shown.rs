@@ -6,7 +6,7 @@ use core::num::NonZero;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 use std::{fs, thread};
 
 use eframe::egui::{Ui, vec2};
@@ -201,13 +201,15 @@ pub fn each(examples: &[Shown], work: impl Fn(&Shown) -> Result<(), Fault> + Syn
                     let index = next.fetch_add(1, Ordering::Relaxed);
                     let Some(shown) = examples.get(index) else { break };
                     if let Err(failure) = shown.attempt(|| work(shown)) {
-                        failures.lock().unwrap().insert(index, failure);
+                        let mut failures = failures.lock().unwrap_or_else(PoisonError::into_inner);
+                        failures.insert(index, failure);
                     }
                 }
             });
         }
     });
-    failures.into_inner().unwrap().into_values().collect()
+    let failures = failures.into_inner().unwrap_or_else(PoisonError::into_inner);
+    failures.into_values().collect()
 }
 
 /// The examples of a component that are for egui, as its file in `design/gallery/` has them.

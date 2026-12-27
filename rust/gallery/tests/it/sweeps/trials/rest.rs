@@ -218,3 +218,16 @@ fn the_caret_of_a_text_field_is_switched_off() {
     let field = trial(field, &json!({ "name": "focus", "do": steps }));
     assert_eq!(said(&field, comes_to_rest), "");
 }
+
+#[test]
+fn a_part_that_is_held_down_or_has_the_focus_rests() {
+    let hold = json!([{ "hold": { "part": "control", "ms": 500 } }]);
+    for steps in [
+        hold,
+        json!([{ "hover": "control" }]),
+        json!([{ "focus": "control" }]),
+    ] {
+        let example = json!({ "name": "state", "do": steps });
+        assert_eq!(said(&trial(still, &example), comes_to_rest), "", "{steps}");
+    }
+}

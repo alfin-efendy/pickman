@@ -54,9 +54,12 @@ impl Default for Setting {
     }
 }
 
+/// Draws a component or an example in every frame.
+type Draw = dyn FnMut(&mut Ui, &mut Options, &mut Emit<'_>);
+
 /// An application with nothing but the component, in the middle of its window.
 pub struct Scene {
-    mount: Box<dyn FnMut(&mut Ui, &mut Options, &mut Emit<'_>)>,
+    mount: Box<Draw>,
     pub options: Options,
     /// The room that stays free on every side of the window.
     pub margin: Vec2,
