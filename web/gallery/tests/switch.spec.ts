@@ -220,6 +220,20 @@ test.describe("a Switch in a form", () => {
     })
   })
 
+  for (const [shadow, form] of [
+    [true, "in a shadow root"],
+    [false, "that gets it only when it is drawn"],
+  ] as const)
+    test(`has the state it started with after a reset of a form ${form}`, async ({ open }) => {
+      await open("by-hand", { with: { shadow } }, async (page) => {
+        const control = page.getByRole("switch", { name: label })
+        await control.click()
+        await expect(control).toBeChecked()
+        await page.getByRole("button", { name: "Reset" }).click()
+        await expect(control).not.toBeChecked()
+      })
+    })
+
   test("keeps its state when the application refuses the reset", async ({ open }) => {
     await open("in-a-form", {}, async (page) => {
       await page.evaluate(() =>

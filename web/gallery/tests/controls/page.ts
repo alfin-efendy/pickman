@@ -6,6 +6,7 @@ import type { Component } from "svelte"
 import { kit } from "../../src/components"
 import { openStage } from "../runner/page"
 import Beside from "./beside.svelte"
+import ByHand from "./by-hand.svelte"
 import Cut from "./cut.svelte"
 import InAField from "./in-a-field.svelte"
 import InAForm from "./in-a-form.svelte"
@@ -16,6 +17,7 @@ import WithALabel from "./with-a-label.svelte"
 
 const compositions: { [name: string]: Component<any> } = {
   beside: Beside,
+  "by-hand": ByHand,
   cut: Cut,
   "in-a-field": InAField,
   "in-a-form": InAForm,

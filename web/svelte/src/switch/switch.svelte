@@ -45,10 +45,13 @@
 
   /** A reset of the form brings this back. As with a control of HTML, it tells no event. */
   const start = untrack(() => checked)
-  const resets: Attachment<HTMLButtonElement> = (element) =>
-    on(document, "reset", (event) => {
+  const resets: Attachment<HTMLButtonElement> = (element) => {
+    // A reset does not leave the shadow root of its form.
+    const root = element.getRootNode()
+    return on("host" in root ? root : element.ownerDocument, "reset", (event) => {
       if (event.target === element.form && !event.defaultPrevented) checked = start
     })
+  }
 </script>
 
 <button
