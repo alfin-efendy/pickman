@@ -11,6 +11,12 @@ import { pictureOf, type Mode } from "../../web/gallery/tests/sweeps/picture"
 
 const MODES: Mode[] = ["light", "dark"]
 
+/**
+ * Without it, Chromium on Linux moves the letters to whole pixels, and a text is neither as wide nor as
+ * even as its font says.
+ */
+const LETTERS = "--font-render-hinting=none"
+
 /** How many pictures are drawn side by side, each in a window of its own. */
 const AT_ONCE = 4
 
@@ -21,7 +27,7 @@ export async function make(pages: string[], folder: string, scale: number): Prom
   const wanted = asked.flatMap((exhibit) => MODES.map((mode) => ({ exhibit, mode })))
 
   let broken = 0
-  const browser = await chromium.launch()
+  const browser = await chromium.launch({ args: [LETTERS] })
   const draw = async () => {
     for (let one = wanted.shift(); one; one = wanted.shift()) {
       const { exhibit, mode } = one
