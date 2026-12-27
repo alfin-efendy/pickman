@@ -1,12 +1,14 @@
 //! What lies over the page in a layer of its own, such as a menu, a list or a dialog.
 
 use eframe::egui::{
-    Area, Id, Label, LayerId, Order, Rect, Role, Sense, TextEdit, Ui, UiBuilder, WidgetInfo, vec2,
+    Area, Color32, Id, Label, LayerId, Order, Rect, Role, ScrollArea, Sense, TextEdit, Ui, UiBuilder,
+    WidgetInfo, vec2,
 };
 use pickman_egui::shared::{part, use_as};
 use pickman_gallery::mounts::Mount;
 use serde_json::json;
 
+use super::pills::label;
 use super::size::{LONG, assert_holds, says};
 use super::{on_the_page, plain};
 use crate::trials::piece;
@@ -108,4 +110,33 @@ fn a_text_in_a_layer_that_a_part_is_moved_in_belongs_to_that_part() {
     };
     let said = says(&on_the_page("button", over, &plain()));
     assert!(said.contains("is cut"), "{said}");
+}
+
+#[test]
+fn a_row_with_an_ellipsis_may_stand_where_the_wheel_brings_it() {
+    let rows: Mount = |ui, options, _| {
+        let draw = |ui: &mut Ui| {
+            for index in 0..12 {
+                let row = piece(ui, &format!("row/{index}"), vec2(192.0, 32.0), Sense::click());
+                let name = format!("{index}: {LONG}");
+                row.widget_info(|| WidgetInfo::labeled(Role::MenuItem, true, &name));
+                label(ui.painter(), &name, row.rect, 168.0, Color32::BLACK);
+            }
+        };
+        if options.flag("scrolls") == Some(true) {
+            ScrollArea::vertical().max_height(100.0).show(ui, draw);
+        } else {
+            let place = piece(ui, "panel", vec2(192.0, 100.0), Sense::empty()).rect;
+            let mut inside = ui.new_child(UiBuilder::new().max_rect(place));
+            inside.set_clip_rect(place);
+            draw(&mut inside);
+        }
+    };
+    let of = |scrolls: bool| {
+        let example = json!({ "name": "many", "with": { "scrolls": scrolls } });
+        on_the_page("dropdown-menu", rows, &example)
+    };
+    assert_holds(&of(true));
+    let said = says(&of(false));
+    assert!(said.contains(&format!("\"11: {LONG}\" is cut")), "{said}");
 }

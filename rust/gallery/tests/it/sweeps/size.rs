@@ -147,16 +147,30 @@ fn too_small(before: &[Text], seen: &[Text], one: &Stage, two: &Stage) -> BTreeS
 
 /// The texts that nobody can read to the end.
 fn cut(shown: &Shown, view: &View<'_>, open: Open<'_>) -> Result<BTreeSet<Fault>, Fault> {
-    let is_clipped = |text: &Text| !text.clip.expand(NEAR).contains_rect(text.letters);
-    let texts = view.texts.iter();
-    let mut unread: Vec<_> = texts
-        .filter(|text| text.is_elided || is_clipped(text))
-        .filter(|text| !is_second_copy(view, text) && !is_in_a_field(view, text))
-        .filter(|text| is_clipped(text) || !may_be_elided(shown, view, text))
-        .collect();
-    // What scrolls is not cut, but the wheel brings no letters back in place of an ellipsis.
-    let clipped: Vec<_> = unread.extract_if(.., |text| !text.is_elided).collect();
-    unread.extend(out_of_reach(&clipped, open)?);
+    let mut unread = Vec::new();
+    let mut clipped = Vec::new();
+    for text in &view.texts {
+        let mut hidden = hidden(text);
+        if hidden.is_empty() && !text.is_elided {
+            continue;
+        }
+        let is_in_a_field = around(view, text).any(|node| node.is_field());
+        if is_in_a_field {
+            // It may be longer than its field, which follows the caret, but not higher.
+            hidden.retain(|(way, _)| way.x == 0.0);
+        }
+        if is_second_copy(view, text) {
+            continue;
+        }
+        if text.is_elided && !is_in_a_field && !may_be_elided(shown, view, text) {
+            // The wheel brings no letters back in place of an ellipsis.
+            unread.push(text);
+        } else if !hidden.is_empty() {
+            clipped.push((text, hidden));
+        }
+    }
+    // What scrolls is not cut.
+    unread.extend(out_of_reach(clipped, open)?);
     let faults = unread.into_iter();
     Ok(faults
         .map(|text| format!("the text \"{}\" is cut", text.text))
@@ -194,11 +208,6 @@ fn is_second_copy(view: &View<'_>, text: &Text) -> bool {
         }
     }
     is_shown && announced.into_values().all(|times| times < copies.len())
-}
-
-fn is_in_a_field(view: &View<'_>, text: &Text) -> bool {
-    let mut around = around(view, text);
-    around.any(|node| node.is_field())
 }
 
 /// The nodes that hold a text, seen from where it begins. What lies below its panel holds none of it.
@@ -262,11 +271,15 @@ struct Side<'a> {
     texts: Vec<(&'a Text, f32)>,
 }
 
-/// The texts of which the wheel does not bring the hidden end into view.
-fn out_of_reach<'a>(clipped: &[&'a Text], open: Open<'_>) -> Result<Vec<&'a Text>, Fault> {
+/// The texts of which the wheel does not bring the hidden end into view. Each comes with the sides on which
+/// it is hidden.
+fn out_of_reach<'a>(
+    clipped: Vec<(&'a Text, Vec<(Vec2, f32)>)>,
+    open: Open<'_>,
+) -> Result<Vec<&'a Text>, Fault> {
     let mut sides: Vec<Side<'a>> = Vec::new();
-    for text in clipped {
-        for (way, far) in hidden(text) {
+    for (text, hidden) in clipped {
+        for (way, far) in hidden {
             match sides
                 .iter_mut()
                 .find(|side| side.clip == text.clip && side.way == way)

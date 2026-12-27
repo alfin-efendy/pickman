@@ -15,7 +15,7 @@ use super::size::{assert_holds, says};
 use crate::trials::piece;
 
 /// A name in the middle of its item. It ends with an ellipsis when it is wider than `room`.
-fn label(painter: &Painter, name: &str, item: Rect, room: f32, color: Color32) {
+pub fn label(painter: &Painter, name: &str, item: Rect, room: f32, color: Color32) {
     let mut job = LayoutJob::simple_singleline(name.to_owned(), FontId::proportional(14.0), color);
     job.wrap = TextWrapping::truncate_at_width(room);
     let galley = painter.layout_job(job);
