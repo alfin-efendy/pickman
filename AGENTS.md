@@ -479,6 +479,8 @@ list to change.
 - A text stays inside whatever holds it, also where one sees no edge: a height is a `min-height`, or a
   second line lies over what stands below. Only in an area that scrolls may a row be longer than its box.
   No text lies on another one, unless something filled stands between them, as an open panel does.
+- What is open in the top layer or `fixed` stands in the window as a whole, also at 200%: what is too long
+  scrolls inside.
 - What scrolls does not centre its content, or does so with `safe center`: when that is too long, nobody can
   scroll to its start.
 - Without JavaScript an example has to show the same texts, names and colours as with it, before its

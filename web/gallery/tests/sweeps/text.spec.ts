@@ -208,7 +208,29 @@ test.describe("the sweep of text at 200% finds", () => {
     expect(await atTwice(browser, trial({ html, window }))).toContain(leaves)
     // Nobody can scroll to the lower end of what is fixed to the window.
     const panel = tight("position: fixed; left: 0; top: 60px; line-height: 2rem; width: 290px")
-    expect(await atTwice(browser, trial({ html: panel, window }))).toEqual([leaves])
+    expect(await atTwice(browser, trial({ html: panel, window }))).toContain(leaves)
+  })
+
+  test("an open panel that leaves the window, although the page scrolls there", async ({
+    browser,
+    trial,
+  }) => {
+    const open = (root: HTMLElement) => root.querySelector<HTMLElement>("[popover]")!.showPopover()
+    const panel = (style: string, above = "0") =>
+      `<div style="height: 60rem"></div><div data-part="panel" popover="manual" style="margin: 0; border: 0; inset: 700px auto auto 0; ${style}"><p style="margin: 0; padding-top: ${above}">${LONG}</p></div>`
+    for (const place of ["position: absolute", "position: fixed"]) {
+      const found = (html: string) => atTwice(browser, trial({ html, start: open }))
+      expect(await found(panel(place)), place).toEqual([])
+      expect(await found(panel(place, "3rem")), place).toEqual([
+        `the text "${LONG}" leaves the window`,
+        "panel reaches out of the window above or below",
+      ])
+      // Its texts are still in the window, and its edge is not.
+      const edge = `${place}; padding-bottom: 3rem`
+      expect(await found(panel(edge)), place).toEqual(["panel reaches out of the window above or below"])
+      const scrolls = `${place}; max-height: 80px; overflow-y: auto`
+      expect(await found(panel(scrolls, "3rem")), place).toEqual([])
+    }
   })
 
   /** A field without anything around its line. */

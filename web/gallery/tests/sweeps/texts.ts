@@ -69,7 +69,7 @@ const holdsPlaced = ({ position, transform, translate, scale, rotate }: CSSStyle
 type Holder = { at: Element; style: CSSStyleDeclaration }
 
 /**
- * What holds an element, from itself outwards, up to the page or to what is placed in the window. What
+ * What holds an element, from itself outwards, up to the page or to what stands in the window. What
  * lies further out than its own place is asked for goes past the ones in between, which do not cut it.
  */
 function holdersOf(element: Element): { holders: Holder[]; isInWindow: boolean } {
@@ -79,8 +79,9 @@ function holdersOf(element: Element): { holders: Holder[]; isInWindow: boolean }
     const style = getComputedStyle(at)
     const isPlaced = holdsPlaced(style)
     if (isPlaced || !isAbsolute) holders.push({ at, style })
-    if (style.position === "fixed") return { holders, isInWindow: true }
-    if (at.matches(":popover-open, dialog:modal")) break
+    // What is open above the page keeps to the window, also where it would move with the page.
+    if (style.position === "fixed" || at.matches(":popover-open, dialog:modal"))
+      return { holders, isInWindow: true }
     if (isPlaced) isAbsolute = style.position === "absolute"
   }
   return { holders, isInWindow: false }
@@ -395,8 +396,11 @@ function stillnessOf(text: Text, usual: Heights, scale: number): string | undefi
 const nameOf = (element: Element) =>
   (element as HTMLElement).dataset["part"] ?? element.classList[0] ?? element.localName
 
-/** Whatever reaches out of the window at its sides, by the outermost element that does. */
-function widerThanWindow(): string[] {
+/**
+ * Whatever reaches out of the window at its sides, by the outermost element that does, and of what stands
+ * in the window also above and below.
+ */
+function outOfWindow(): string[] {
   const room = document.documentElement.clientWidth
   const found: Element[] = []
   const faults: string[] = []
@@ -407,10 +411,14 @@ function widerThanWindow(): string[] {
     for (const { at, style } of holders)
       if (at !== element && !isInline(style) && style.overflowX !== "visible")
         box = meet(box, innerOf(at, style))
-    if (box.right <= box.left || !reachesOutAcross(box, windowOf(isInWindow))) continue
+    if (box.right <= box.left) continue
+    const isWide = reachesOutAcross(box, windowOf(isInWindow))
+    if (!isWide && !(isInWindow && hasArea(box) && reachesOutDown(box, windowOf(true)))) continue
     found.push(element)
     const width = Math.round(box.right - box.left)
-    faults.push(`${nameOf(element)} reaches out of the window: it is ${width} wide in ${room}`)
+    faults.push(
+      `${nameOf(element)} reaches out of the window${isWide ? `: it is ${width} wide in ${room}` : " above or below"}`,
+    )
   }
   const { scrollWidth } = document.documentElement
   if (faults.length === 0 && scrollWidth > room)
@@ -474,7 +482,7 @@ export function faultsOfTexts(scale: number): string[] {
   ].flatMap(({ text, fault }) => (fault === undefined ? [] : [`the text "${text.words}" ${fault}`]))
   // A text that has left its place is named already.
   const inPlace = seen.filter(({ text, cut }) => cut === undefined && !isCopy(text))
-  return [...new Set([...faults, ...piles(inPlace), ...widerThanWindow()])]
+  return [...new Set([...faults, ...piles(inPlace), ...outOfWindow()])]
 }
 
 /** A text that somebody sees, or a name that a screen reader says instead of what is drawn. */
