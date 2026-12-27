@@ -191,7 +191,7 @@ impl Pointer {
         let is_clicked = response.clicked_by(PointerButton::Primary);
         let lets_go_inside = let_go.is_some_and(|pos| {
             // Where the pointer has gone on since, or a finger has left, what was before counts.
-            let was_over = is_clicked || last.is_some_and(|last| last.is_over);
+            let was_over = last.map_or(is_clicked, |last| last.is_over);
             is_in_area(pos) && (is_over || at != Some(pos) && was_over)
         });
         Self {

@@ -3,6 +3,7 @@
 
 use std::cell::Cell;
 
+use egui::emath::TSTransform;
 use egui::{Event, Id, Key, Rect, ScrollArea, Sense, TouchPhase, Ui, vec2};
 use pickman_egui::Button;
 use pickman_egui::shared::{PressOptions, part, pressable};
@@ -156,10 +157,34 @@ fn a_panel_over_a_held_control_keeps_the_press_from_it() {
         }
     });
     let middle = stage.part("control").center();
-    stage.press_down(middle);
-    is_covered.set(true);
-    stage.rest();
-    stage.let_go(middle);
-    stage.rest();
-    assert_eq!(presses.get(), 0);
+    // A mouse is still there when it has let go, and a finger is not.
+    for gone in [vec![], vec![Event::PointerGone]] {
+        is_covered.set(false);
+        stage.rest();
+        stage.press_down(middle);
+        is_covered.set(true);
+        stage.rest();
+        stage.frame(0.0, [vec![button(middle, false)], gone].concat());
+        stage.rest();
+        assert_eq!(presses.get(), 0);
+    }
+}
+
+#[test]
+fn a_control_in_a_layer_that_is_moved_takes_a_press_where_it_is_seen() {
+    let presses = Cell::new(0);
+    let mut stage = Stage::open(|ui| {
+        let panel = egui::Area::new(Id::unique("panel")).fixed_pos(ui.min_rect().min);
+        let panel = panel.show(ui.ctx(), |ui| small(ui, Id::unique("small"), &presses));
+        let half = TSTransform::new(vec2(200.0, 100.0), 0.5);
+        ui.ctx().set_transform_layer(panel.response.layer_id, half);
+    });
+    // As the window shows it: 10 by 10 at half of the scale, with 12 on each side of its middle in there.
+    let place = stage.part("control");
+    assert_eq!(place.size(), vec2(5.0, 5.0));
+    for (away, wanted) in [(0.0, 1), (5.5, 1), (6.5, 0)] {
+        presses.set(0);
+        stage.click(place.center() + vec2(away, 0.0));
+        assert_eq!(presses.get(), wanted, "{away} from its middle");
+    }
 }
