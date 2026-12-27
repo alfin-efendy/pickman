@@ -9,5 +9,23 @@ mod runner;
 mod trials;
 mod window;
 
-/// Every case of one component.
-pub fn run_cases(_: &str) {}
+use std::path::Path;
+
+use pickman_gallery::mounts::COMPONENTS;
+
+use runner::contract::Contract;
+use runner::record;
+
+/// Runs every case of a component, straight from its contract, and writes down what became of each.
+///
+/// `cargo test --package pickman-gallery --test it cases::button` runs those of Button.
+#[track_caller]
+pub fn run_cases(name: &str) {
+    let component = COMPONENTS.iter().find(|component| component.name == name);
+    let component = component.unwrap_or_else(|| panic!("the gallery does not mount {name}"));
+    let record = record::run_contract(&Contract::read(name), component);
+    let build = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/cases/egui");
+    record::write(&record, &build);
+    let failures = record::failures(&record);
+    assert!(failures.is_empty(), "{name}\n{}", failures.join("\n"));
+}

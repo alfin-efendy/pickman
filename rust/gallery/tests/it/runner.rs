@@ -4,6 +4,7 @@
 mod access;
 pub mod contract;
 mod expect;
+pub mod record;
 mod stage;
 mod steps;
 

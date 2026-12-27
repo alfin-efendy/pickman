@@ -1,6 +1,7 @@
 //! The tests of the runner itself, with test contracts and components that do one thing right or wrong.
 
 mod faults;
+mod record;
 mod roles;
 mod steps;
 mod time;
