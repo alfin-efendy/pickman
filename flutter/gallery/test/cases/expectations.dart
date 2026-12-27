@@ -23,6 +23,8 @@ List<String> compare(Json expected, Outcome outcome) => [
   for (final key in _keys.keys)
     if (expected.containsKey(key))
       for (final fault in _keys[key]!(expected[key], outcome)) '$key: $fault',
+  for (final key in expected.keys)
+    if (!_keys.containsKey(key)) '$key: the runner does not know this key',
 ];
 
 /// One function for each key of `expect`. Each gives the faults that it finds.

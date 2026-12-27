@@ -15,6 +15,19 @@ import 'steps.dart';
 /// The window of a case that names none, in Flutter.
 const _phone = Size(390, 812);
 
+/// Every key of a case.
+const _keys = {
+  'it',
+  'with',
+  'fixture',
+  'window',
+  'motion',
+  'textScale',
+  'do',
+  'expect',
+  'only',
+};
+
 /// Runs [one] of the cases of [contract] on [component], and gives back what differs from what it
 /// expects, one line for each difference. An empty list says that it has passed.
 ///
@@ -64,7 +77,11 @@ Future<List<String>> runCase(
     contract: contract,
     set: (options) => mounted.currentState!.set(options),
   );
-  final faults = <String>[];
+  final faults = [
+    for (final key in one.keys)
+      if (!_keys.contains(key))
+        'the runner does not know the key $key of a case',
+  ];
   try {
     await tester.pumpWidget(
       _Page(

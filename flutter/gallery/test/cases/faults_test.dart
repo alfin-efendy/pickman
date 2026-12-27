@@ -551,6 +551,22 @@ void main() {
       );
     });
 
+    // The schema refuses such a key today. One that is new there must not pass unread.
+    testWidgets('a key that the runner does not know', (tester) async {
+      expect(
+        await run(
+          tester,
+          (options, emit) => box('control'),
+          expect: {'moving': false, 'colour': 'red'},
+          more: {'orientation': 'landscape'},
+        ),
+        [
+          'the runner does not know the key orientation of a case',
+          'colour: the runner does not know this key',
+        ],
+      );
+    });
+
     testWidgets('an error that the component throws', (tester) async {
       final faults = await run(
         tester,
