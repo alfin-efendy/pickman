@@ -160,6 +160,27 @@ fn a_panel_without_an_area_is_judged_by_what_it_draws() {
     assert!(said.contains("does not stand in its window"), "{said}");
 }
 
+/// The items of a list that scrolls sideways reach far out of the panel, and nobody sees them there.
+#[test]
+fn a_list_in_a_panel_may_scroll_sideways() {
+    let tabs: Mount = |ui, _, _| {
+        let panel = Area::new(Id::unique("panel")).order(Order::Foreground);
+        let panel = panel.anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0));
+        panel.show(ui.ctx(), |ui| {
+            ScrollArea::horizontal().max_width(300.0).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    for index in 0..12 {
+                        let item = piece(ui, &format!("tab/{index}"), vec2(110.0, 32.0), Sense::click());
+                        let radius = CornerRadius::same(16);
+                        ui.painter().rect_filled(item.rect, radius, Color32::GRAY);
+                    }
+                });
+            });
+        });
+    };
+    assert_holds(&on_the_page("dialog", tabs, &plain()));
+}
+
 /// What covers the whole window, such as a scrim, stands in it.
 #[test]
 fn a_layer_as_large_as_the_window_fits() {

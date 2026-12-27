@@ -5,7 +5,7 @@ use core::ptr;
 use std::collections::{BTreeMap, BTreeSet};
 
 use eframe::egui::epaint::ClippedShape;
-use eframe::egui::{LayerId, Pos2, Rect, Shape, vec2};
+use eframe::egui::{LayerId, Pos2, Rangef, Rect, Shape, vec2};
 use pickman_egui::shared::drawn;
 
 use super::view::{View, note_layers};
@@ -115,17 +115,21 @@ fn outside(stage: &Stage, view: &View<'_>) -> BTreeSet<Fault> {
     let window = stage.window.ctx.content_rect();
     let mut panels = areas(stage);
     for (panel, clipped) in view.shapes_of_panels() {
-        if clipped.clip_rect.top() > window.top() || clipped.clip_rect.bottom() < window.bottom() {
+        let clip = clipped.clip_rect;
+        if clip.top() > window.top() || clip.bottom() < window.bottom() {
             // It is cut by something lower than the window, such as a list that scrolls.
             continue;
         }
-        outlines(
-            clipped,
-            &mut |place| match panels.iter_mut().find(|(known, _)| *known == panel) {
+        // A list that scrolls sideways cuts only there. What is wider than the window is named elsewhere.
+        let sides = Rect::from_x_y_ranges(clip.x_range(), Rangef::EVERYTHING);
+        outlines(clipped, &mut |place| {
+            let place = place.intersect(sides);
+            match panels.iter_mut().find(|(known, _)| *known == panel) {
+                _ if !place.is_positive() => (),
                 Some((_, whole)) => *whole = whole.union(place),
                 None => panels.push((panel, place)),
-            },
-        );
+            }
+        });
     }
     let outside = panels
         .into_iter()
