@@ -94,12 +94,10 @@ export function openStage(find: Find) {
     /** Lets all motion end, loops aside. False: something moves for ever. */
     settle: () => clock.whileMoving(() => false),
 
-    /** Waits while something moves, until the part can be seen. Gives the middle of what is seen of it. */
-    async reach(name: string): Promise<{ x: number; y: number } | undefined> {
+    /** Waits while something moves, until the part can be seen. Gives where a step strikes it then. */
+    async reach(name: string): Promise<parts.Strike | undefined> {
       await clock.whileMoving(() => isSeen(name))
-      const part = parts.partCalled(name)
-      const seen = part && parts.seenOf(part)
-      return seen && { x: (seen.left + seen.right) / 2, y: (seen.top + seen.bottom) / 2 }
+      return parts.strikeOf(name)
     },
 
     /** Gives the focus to a part, as a key does. False: nothing in it takes the focus. */

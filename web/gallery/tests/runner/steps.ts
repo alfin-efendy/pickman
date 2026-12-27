@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test"
 
 import type { Step } from "../../../../tools/contracts/types"
 import type { Stage } from "./page"
+import type { Strike } from "./parts"
 
 /** The page of the runner puts it there. */
 declare const stage: Stage
@@ -25,7 +26,7 @@ const STEPS: { [kind in keyof Step]-?: (what: NonNullable<Step[kind]>, page: Pag
   hold: ({ part, ms }, page) => press(part, ms, page),
 
   hover: async (part, page) => {
-    const { x, y } = await reach(part, page)
+    const { x, y } = await pointOf(part, page)
     await page.mouse.move(x, y)
   },
 
@@ -63,16 +64,23 @@ export async function take(step: Step, page: Page): Promise<void> {
   await page.evaluate(() => stage.draw())
 }
 
-/** The middle of what can be seen of a part. A step waits for it only while something moves. */
-async function reach(part: string, page: Page): Promise<{ x: number; y: number }> {
+/** Where a step strikes a part that can be seen. A step waits for it only while something moves. */
+async function reach(part: string, page: Page): Promise<Strike> {
   const at = await page.evaluate((part) => stage.reach(part), part)
   if (!at) throw new StepFault(`there is no part ${part} to be seen`)
   return at
 }
 
-/** With the mouse, as a click. Whatever lies over the part at its middle gets it instead. */
+/** The same for a step that needs the mouse there, and not another part in its way. */
+async function pointOf(part: string, page: Page): Promise<{ x: number; y: number }> {
+  const at = await reach(part, page)
+  if ("under" in at) throw new StepFault(`${part} lies under ${at.under}`)
+  return at
+}
+
+/** With the mouse, as a click. What lies over the part there and is no part itself gets it instead. */
 async function press(part: string, ms: number, page: Page): Promise<void> {
-  const { x, y } = await reach(part, page)
+  const { x, y } = await pointOf(part, page)
   await page.mouse.move(x, y)
   await page.mouse.down()
   await page.evaluate((ms) => (ms > 0 ? stage.wait(ms) : stage.draw()), ms)

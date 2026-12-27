@@ -1,7 +1,7 @@
 // The steps of a case, and the time in which they happen. They run in three browsers: a case may be
 // tried in each, and none of them does the same with the focus.
 
-import type { Step } from "../../../../tools/contracts/types"
+import type { Expectation, Step } from "../../../../tools/contracts/types"
 import { expect, test, type Build } from "./trial/trial"
 
 test.describe.configure({ mode: "parallel" })
@@ -147,6 +147,134 @@ test.describe("the step", () => {
     expect(await run(goes, { focus: null }, { do: [{ focus: "control" }] })).toEqual([
       'step {"focus":"control"}: control did not take the focus, but nothing',
     ])
+  })
+})
+
+test.describe("the point that a step strikes", () => {
+  /** A scrim over the window with a card in the middle of it. A press on the scrim closes both. */
+  const dialog: Build = (root, trial) => {
+    root.innerHTML =
+      '<div data-part="scrim" style="position: fixed; inset: 0"></div>' +
+      '<div data-part="card" style="position: fixed; inset: 0; margin: auto; width: 416px; height: 200px"></div>'
+    const scrim = root.querySelector<HTMLElement>("[data-part=scrim]")!
+    scrim.onclick = () => {
+      root.replaceChildren()
+      trial.emit("onPress")
+    }
+  }
+
+  /** The same without an answer to the scrim. */
+  const alertDialog: Build = (root) => {
+    root.innerHTML =
+      '<div data-part="scrim" style="position: fixed; inset: 0"></div>' +
+      '<div data-part="card" style="position: fixed; inset: 0; margin: auto; width: 416px; height: 200px"></div>'
+  }
+
+  /** The browser shuts off all that stands outside a modal dialog, so its backdrop gets the press. */
+  const modalDialog: Build = (root, trial) => {
+    root.innerHTML =
+      '<div data-part="scrim" style="position: fixed; inset: 0"></div>' +
+      '<dialog data-part="card" style="width: 416px; height: 200px; padding: 0; border: 0"></dialog>'
+    const card = root.querySelector("dialog")!
+    card.showModal()
+    card.onclick = ({ clientX, clientY }) => {
+      const { left, top, right, bottom } = card.getBoundingClientRect()
+      if (clientX >= left && clientX < right && clientY >= top && clientY < bottom) return
+      root.replaceChildren()
+      trial.emit("onPress")
+    }
+  }
+
+  const closes: Expectation = { events: [["onPress"]], visible: { card: false } }
+  const stays: Expectation = { events: [], visible: { card: true } }
+  const onScrim = { do: [{ press: "scrim" }] }
+
+  test("is one of a scrim, not one of the card in its middle", async ({ run }) => {
+    expect(await run(dialog, closes, onScrim)).toEqual([])
+    expect(await run(alertDialog, closes, onScrim)).toEqual([
+      'events: expected [["onPress"]], found []: ["onPress"] is missing',
+      "visible: card: expected false, found true",
+    ])
+  })
+
+  test("finds the Alert Dialog that closes on its scrim", async ({ run }) => {
+    expect(await run(alertDialog, stays, onScrim)).toEqual([])
+    expect(await run(dialog, stays, onScrim)).toEqual([
+      'events: expected [], found [["onPress"]]: ["onPress"] is too many',
+      "visible: card: expected true, found false",
+    ])
+  })
+
+  test("is beside the card too when the scrim stands outside a modal dialog", async ({ run }) => {
+    expect(await run(modalDialog, closes, onScrim)).toEqual([])
+    expect(await run(modalDialog, stays, onScrim)).toHaveLength(2)
+  })
+
+  test("is found in the 16 pixels that a card leaves on a phone", async ({ run }) => {
+    const phone = { ...onScrim, window: { width: 448, height: 232 } }
+    expect(await run(dialog, closes, phone)).toEqual([])
+    expect(await run(modalDialog, closes, phone)).toEqual([])
+  })
+
+  /** Tells the part that gets each press and each move of the mouse. */
+  const telling = (html: string): Build => `(root, trial) => {
+    root.innerHTML = ${JSON.stringify(html)}
+    const tell = ({ type, target }) => trial.emit("onKey", type + " " + target.dataset.part)
+    root.onpointerdown = tell
+    root.onpointerup = tell
+    root.onpointermove = tell
+  }`
+  const at = (part: string, place: string, more = "", inside = "") =>
+    `<div data-part="${part}" style="position: fixed; ${place}; ${more}">${inside}</div>`
+  const WHOLE = "left: 100px; top: 100px; width: 100px; height: 40px"
+  const MIDDLE = "left: 140px; top: 110px; width: 20px; height: 20px"
+
+  test("is the same for hold and hover", async ({ run }) => {
+    const covered = telling(at("control", WHOLE) + at("panel", MIDDLE))
+    const heard = (...types: string[]) =>
+      ({ events: types.map((type) => ["onKey", `${type} control`]) }) as Expectation
+    expect(await run(covered, heard("pointermove"), { do: [{ hover: "control" }] })).toEqual([])
+    const hold: Step = { hold: { part: "control", ms: 500 } }
+    expect(await run(covered, heard("pointermove", "pointerdown", "pointerup"), { do: [hold] })).toEqual([])
+  })
+
+  /** Tells where a press lands. */
+  const landing = (html: string): Build => `(root, trial) => {
+    root.innerHTML = ${JSON.stringify(html)}
+    document.onclick = ({ clientX, clientY }) => trial.emit("onKey", clientX + ", " + clientY)
+  }`
+
+  for (const [what, html] of [
+    [
+      "whose middle is free",
+      at("control", WHOLE) + at("panel", "left: 100px; top: 100px; width: 20px; height: 40px"),
+    ],
+    ["that is full of another one", at("control", WHOLE, "", at("panel", WHOLE))],
+    ["that takes no pointer", at("control", WHOLE, "pointer-events: none")],
+    [
+      "that takes no pointer and lies on another one",
+      at("panel", WHOLE) + at("control", WHOLE, "pointer-events: none"),
+    ],
+    // As the native control of a checkbox, which has no part of its own and lies over what is drawn.
+    [
+      "that lies under something of the part around it",
+      at("panel", WHOLE, "", `${at("control", WHOLE)}<i style="position: fixed; ${WHOLE}"></i>`),
+    ],
+  ] as const)
+    test(`is the middle of a part ${what}`, async ({ run }) => {
+      const middle: Expectation = { events: [["onKey", "150, 120"]] }
+      expect(await run(landing(html), middle, { do: [{ press: "control" }] })).toEqual([])
+    })
+
+  test("is a fault that names the other part when that lies over all of it", async ({ run }) => {
+    const under = `${at("control", WHOLE, "", '<button style="width: 10px; height: 10px"></button>')}${at("panel", WHOLE)}`
+    const hold: Step = { hold: { part: "control", ms: 500 } }
+    for (const step of [{ press: "control" }, hold, { hover: "control" }] as Step[])
+      expect(await run(under, { events: [] }, { do: [step] })).toEqual([
+        `step ${JSON.stringify(step)}: control lies under panel`,
+      ])
+    // The focus needs no point.
+    expect(await run(under, { focus: "control" }, { do: [{ focus: "control" }] })).toEqual([])
   })
 })
 

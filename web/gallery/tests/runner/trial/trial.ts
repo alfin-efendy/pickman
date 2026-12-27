@@ -17,7 +17,7 @@ export const contract: Contract = {
     label: { type: "string" },
   },
   events: { onPress: "A press.", onKey: "A key." },
-  parts: { control: {}, panel: {}, row: {} },
+  parts: { control: {}, panel: {}, row: {}, scrim: {}, card: {} },
   access: { role: "button", parts: { row: { role: "button", name: "label" } } },
   cases: [],
 }

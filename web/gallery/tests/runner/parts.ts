@@ -130,6 +130,75 @@ function partAround(element: Element): string | undefined {
   return undefined
 }
 
+type Point = { x: number; y: number }
+
+/** Where a step strikes a part, or the other part that lies over all of it. */
+export type Strike = Point | { under: string }
+
+/** Outwards from the middle, as shares of the way to an edge: the sides first, then the corners. */
+const WAYS = [
+  [0, -1],
+  [0, 1],
+  [-1, 0],
+  [1, 0],
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+] as const
+
+/** The middle of a box, then points further and further out, up to one px from its edge. */
+function pointsIn({ left, top, right, bottom }: Box): Point[] {
+  const middle = { x: (left + right) / 2, y: (top + bottom) / 2 }
+  const across = Math.max(0, (right - left) / 2 - 1)
+  const down = Math.max(0, (bottom - top) / 2 - 1)
+  const further = [1 / 4, 1 / 2, 3 / 4, 1].flatMap((share) =>
+    WAYS.map(([x, y]) => ({ x: middle.x + x * share * across, y: middle.y + y * share * down })),
+  )
+  return [middle, ...further]
+}
+
+/** The browser counts the backdrop of a modal dialog as the dialog, but nothing of it is drawn there. */
+function isBackdrop(element: Element, { x, y }: Point): boolean {
+  const { left, top, right, bottom } = boxOf(element)
+  return element.matches("dialog:modal") && (x < left || x >= right || y < top || y >= bottom)
+}
+
+/** The first other part among these, unless it stands around this one. */
+const otherPartIn = (elements: Element[], part: Element) =>
+  elements.map(partAround).find((name) => name !== undefined && !partCalled(name)!.contains(part))
+
+/**
+ * The point at which a step strikes a part that can be seen: one of the part itself, else one of what
+ * stands inside it, else one that no other part lies over. Of each, the one nearest to the middle. A
+ * part that takes no pointer, such as a disabled control, is struck too, and does not answer.
+ */
+export function strikeOf(name: string): Strike | undefined {
+  const part = partCalled(name)
+  const seen = part && seenOf(part)
+  if (!part || !seen) return undefined
+  const all = pointsIn(seen).map((point) => {
+    const there = document.elementsFromPoint(point.x, point.y).filter((one) => !isBackdrop(one, point))
+    /** How many lie over it, or -1 when it does not lie there or takes no pointer. */
+    const over = there.findIndex((element) => part.contains(element))
+    return {
+      point,
+      over,
+      isOwn: over === 0 && partAround(there[0]!) === name,
+      under: otherPartIn(over < 0 ? there : there.slice(0, over), part),
+    }
+  })
+  const reached = all.filter(({ over }) => over >= 0)
+  const points = reached.length > 0 ? reached : all
+  const best =
+    points.find(({ isOwn }) => isOwn) ??
+    points.find(({ over }) => over === 0) ??
+    points.find(({ under }) => under === undefined)
+  if (best) return best.point
+  const { point, under } = points[0]!
+  return reached.length > 0 ? { under: under! } : point
+}
+
 const partsIn = (element: Element) =>
   [...element.querySelectorAll("[data-part]")].filter((part) => nameOf(part) !== undefined).length
 
