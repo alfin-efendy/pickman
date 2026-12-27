@@ -1,12 +1,8 @@
 // What an application has beside a control, or below it, goes on hearing what is its own. A Switch
-// reaches 10 up and 10 down, so each test meets the neighbour 5 inside its edge at the Switch.
+// reaches 10 up and 10 down, so each test meets the neighbour 5 inside its edge at the Switch. The same
+// with widgets of Material and Cupertino stands in flutter/gallery/test/material_test.dart.
 
-// ignore: deprecated_member_use, the kit has no dependency for the package that follows it
-import 'package:flutter/cupertino.dart' show CupertinoSlider;
 import 'package:flutter/gestures.dart';
-// ignore: deprecated_member_use, as above
-import 'package:flutter/material.dart'
-    show Material, MaterialApp, SelectionArea, Slider;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,8 +50,13 @@ void main() {
   final toggle = find.byType(PmSwitch);
 
   Widget app(Widget child) => PmTheme(
-    child: MaterialApp(
-      home: Material(child: Center(child: child)),
+    // What is dragged needs an overlay, so this has a route.
+    child: WidgetsApp(
+      color: PmColors.light.background,
+      onGenerateRoute: (_) => PageRouteBuilder<void>(
+        transitionDuration: Duration.zero,
+        pageBuilder: (_, _, _) => Center(child: child),
+      ),
     ),
   );
 
@@ -153,41 +154,6 @@ void main() {
       );
       await tester.tapAt(beside(tester));
       expect(heard, ['chart']);
-    });
-
-    testWidgets('a Slider of Material keeps its press and its drag', (
-      tester,
-    ) async {
-      final values = <double>[];
-      await tester.pumpWidget(
-        above(
-          SizedBox(
-            width: 200,
-            child: Slider(value: 0.5, onChanged: values.add),
-          ),
-        ),
-      );
-      await tester.tapAt(beside(tester));
-      expect(values, isNotEmpty);
-      values.clear();
-      await drag(tester, const Offset(100, 0));
-      expect(values, isNotEmpty);
-      expect(heard, isEmpty);
-    });
-
-    testWidgets('a CupertinoSlider keeps its drag', (tester) async {
-      final values = <double>[];
-      await tester.pumpWidget(
-        above(
-          SizedBox(
-            width: 200,
-            child: CupertinoSlider(value: 0, onChanged: values.add),
-          ),
-        ),
-      );
-      await drag(tester, const Offset(100, 0));
-      expect(values, isNotEmpty);
-      expect(heard, isEmpty);
     });
 
     testWidgets('a DragTarget keeps what is dropped on it, and its press', (
@@ -329,25 +295,6 @@ void main() {
         expect(heard, ['switch']);
         await tester.pumpWidget(const SizedBox.shrink());
       });
-    });
-
-    testWidgets('a text that can be selected', (tester) async {
-      await tester.pumpWidget(
-        app(
-          SelectionArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Motion', style: TextStyle(fontSize: 40)),
-                motion(),
-              ],
-            ),
-          ),
-        ),
-      );
-      await tester.tapAt(beside(tester));
-      expect(heard, ['switch']);
     });
   });
 

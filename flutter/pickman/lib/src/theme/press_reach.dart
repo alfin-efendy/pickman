@@ -249,8 +249,9 @@ class RenderPressReach extends RenderProxyBox {
     Offset position,
     Map<RenderObject, _Place?> known,
   ) {
-    if (object == this)
+    if (object == this) {
       return (toReach: Matrix4.identity(), seen: Rect.largest);
+    }
     if (known.containsKey(object)) return known[object];
     final parent = object.parent!;
     final around = _placeOf(parent, position, known);
