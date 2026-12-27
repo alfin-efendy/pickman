@@ -79,6 +79,9 @@ class _PressableState extends State<Pressable> {
   /// Whether the focus came from the keyboard.
   var _focusedByKey = false;
 
+  /// The same of the focus that it lost last, and what the user had touched until then.
+  var _lost = (byKey: false, touches: -1);
+
   bool get _takesPress => !widget.disabled && widget.onPress != null;
 
   @override
@@ -106,6 +109,20 @@ class _PressableState extends State<Pressable> {
       setState(() => _focusedByKey = false);
     }
     widget.onPress!();
+  }
+
+  void _changeFocus(bool hasFocus) {
+    setState(() {
+      if (hasFocus) {
+        // Flutter gives the focus back with the window that the user left and comes back to. The user
+        // has brought nothing here then, and the last key was Alt.
+        final isBack = _lost.touches == _LastInput.touches;
+        _focusedByKey = isBack ? _lost.byKey : _LastInput.wasKey;
+      } else {
+        _lost = (byKey: _focusedByKey, touches: _LastInput.touches);
+        _focusedByKey = false;
+      }
+    });
   }
 
   void _goDown(PointerDownEvent event) {
@@ -168,9 +185,7 @@ class _PressableState extends State<Pressable> {
                 child: Focus(
                   focusNode: _focus,
                   canRequestFocus: !widget.disabled,
-                  onFocusChange: (hasFocus) => setState(
-                    () => _focusedByKey = hasFocus && _LastInput.wasKey,
-                  ),
+                  onFocusChange: _changeFocus,
                   onKeyEvent: _onKey,
                   child: ExcludeSemantics(
                     child: Builder(
@@ -218,6 +233,9 @@ abstract final class _LastInput {
   static var _watchers = 0;
   static var _wasKey = false;
 
+  /// How often the user has pressed a key or put a pointer down.
+  static var touches = 0;
+
   /// Whether it was a key. Those of a keyboard on the screen do not count.
   static bool get wasKey =>
       _wasKey &&
@@ -238,11 +256,14 @@ abstract final class _LastInput {
 
   static bool _onKey(KeyEvent event) {
     _wasKey = true;
+    if (event is KeyDownEvent) touches++;
     return false;
   }
 
   static void _onPointer(PointerEvent event) {
-    if (event is PointerDownEvent) _wasKey = false;
+    if (event is! PointerDownEvent) return;
+    _wasKey = false;
+    touches++;
   }
 }
 

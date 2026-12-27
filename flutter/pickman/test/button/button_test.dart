@@ -398,6 +398,57 @@ void main() {
       await tester.pump();
       expect(ringOf(button), isNull);
     });
+
+    group(
+      'when the user goes to another window with Alt+Tab and comes back',
+      () {
+        /// Flutter takes the focus away with the window, and gives it back. Alt was the last key.
+        Future<void> goAwayAndBack(WidgetTester tester) async {
+          FocusManager.instance
+              .listenToApplicationLifecycleChangesIfSupported();
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.inactive,
+          );
+          await tester.pump();
+          expect(ringOf(button), isNull);
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+          await tester.pump();
+        }
+
+        final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+
+        testWidgets('it does not appear on a Button that was clicked', (
+          tester,
+        ) async {
+          final node = FocusNode();
+          addTearDown(node.dispose);
+          await tester.pumpWidget(app(save(focusNode: node)));
+          await tester.tap(button, kind: PointerDeviceKind.mouse);
+          await goAwayAndBack(tester);
+          expect(node.hasPrimaryFocus, isTrue);
+          expect(ringOf(button), isNull);
+          // A key that brings the focus later shows it as ever.
+          node.unfocus();
+          await tester.pump();
+          await tab(tester);
+          expect(node.hasPrimaryFocus, isTrue);
+          expect(ringOf(button), isNotNull);
+        }, variant: windows);
+
+        testWidgets('it is there again on a Button that had it', (
+          tester,
+        ) async {
+          await tester.pumpWidget(app(save()));
+          await tab(tester);
+          await goAwayAndBack(tester);
+          expect(ringOf(button), isNotNull);
+        }, variant: windows);
+      },
+    );
   });
 
   group('loading', () {
