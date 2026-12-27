@@ -330,6 +330,32 @@ fn a_focus_that_the_application_gives_shows_the_line_behind_a_key_and_not_behind
 }
 
 #[test]
+fn the_first_control_that_comes_with_a_click_and_gets_the_focus_shows_no_line() {
+    // Such as "Cancel" in a Dialog, on a page that has nothing else of the kit.
+    let id = Id::unique("cancel");
+    for (by_click, wanted) in [(true, false), (false, true)] {
+        let is_open = Cell::new(false);
+        let mut stage = Stage::open(|ui| {
+            if is_open.get() {
+                if ui.memory(|memory| memory.focused().is_none()) {
+                    ui.memory_mut(|memory| memory.request_focus(id));
+                }
+                Button::new("Cancel").id(id).show(ui);
+            }
+        });
+        if by_click {
+            stage.click(pos2(600.0, 400.0));
+        } else {
+            stage.key(Key::Enter);
+        }
+        is_open.set(true);
+        stage.rest();
+        assert_eq!(stage.focused(), Some(id));
+        assert_eq!(focus_line(&stage).is_some(), wanted, "by a click: {by_click}");
+    }
+}
+
+#[test]
 fn the_focus_line_is_as_before_when_the_user_comes_back_from_another_window() {
     let presses = Cell::new(0);
     let id = Id::unique("save");
