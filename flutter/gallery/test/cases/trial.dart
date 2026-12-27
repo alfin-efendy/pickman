@@ -112,21 +112,26 @@ class _ControlState extends State<Control> {
       child: FocusableActionDetector(
         enabled: widget.focusable,
         onShowFocusHighlight: (on) => setState(() => _line = on),
-        onShowHoverHighlight: widget.onHover,
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) => widget.onPress?.call(),
           ),
         },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onPress,
-          onTapDown: (_) => widget.onDown?.call(),
-          onTapUp: (_) => widget.onUp?.call(),
-          child: SizedBox(
-            width: 100,
-            height: 48,
-            child: _line ? const Part('line', child: Text('line')) : null,
+        child: MouseRegion(
+          onEnter: (_) => widget.onHover?.call(true),
+          onExit: (_) => widget.onHover?.call(false),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onPress,
+            onTapDown: (_) => widget.onDown?.call(),
+            onTapUp: (_) => widget.onUp?.call(),
+            child: SizedBox(
+              width: 100,
+              height: 48,
+              child: _line
+                  ? const Part('line', child: SizedBox.expand())
+                  : null,
+            ),
           ),
         ),
       ),

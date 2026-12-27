@@ -90,21 +90,37 @@ bool _hides(RenderObject object) => switch (object) {
 bool isRightToLeft(Placed placed) =>
     Directionality.maybeOf(placed.element) == TextDirection.rtl;
 
-/// The node with the keyboard focus. A scope that has it stands for nothing.
+/// The node with the keyboard focus, unless it belongs to the page around the component.
 FocusNode? get focused => switch (FocusManager.instance.primaryFocus) {
-  null || FocusScopeNode() => null,
-  final node => node.context == null ? null : node,
+  final node? when _isOurs(node) => node,
+  _ => null,
 };
+
+/// Whether a node stands for something in the component or its fixture. A scope stands for nothing,
+/// and what the page has around the component is not looked at.
+bool _isOurs(FocusNode node) {
+  final at = node.context;
+  if (node is FocusScopeNode || at is! Element) return false;
+  Element? component;
+  void find(Element element) {
+    if (component != null) return;
+    if (element.widget is Mounted) {
+      component = element;
+    } else {
+      element.visitChildren(find);
+    }
+  }
+
+  find(WidgetsBinding.instance.rootElement!);
+  return component == null || !_isIn(at, component!);
+}
 
 /// The node that has the focus when this part has it: the outermost one inside the part, or the one
 /// that stands around the part and around no other of its kind.
 FocusNode? focusOf(Placed placed) {
   final all = [
     for (final node in FocusManager.instance.rootScope.descendants)
-      if (node is! FocusScopeNode &&
-          node.canRequestFocus &&
-          node.context is Element)
-        node,
+      if (node.canRequestFocus && _isOurs(node)) node,
   ]..sort((one, other) => _depth(one).compareTo(_depth(other)));
   final inside = all.where(
     (node) => _isIn(placed.element, node.context! as Element),

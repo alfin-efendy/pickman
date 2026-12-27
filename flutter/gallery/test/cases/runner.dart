@@ -41,15 +41,14 @@ Future<List<String>> runCase(
   }
 
   final semantics = tester.ensureSemantics();
-  final window = one['window'] as Json?;
-  await tester.binding.setSurfaceSize(
-    window == null
-        ? _phone
-        : Size(
-            (window['width']! as num).toDouble(),
-            (window['height']! as num).toDouble(),
-          ),
-  );
+  final window = switch (one['window']) {
+    {'width': final num width, 'height': final num height} => Size(
+      width.toDouble(),
+      height.toDouble(),
+    ),
+    _ => _phone,
+  };
+  await tester.binding.setSurfaceSize(window);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   // On a device the keyboard of the system would take the letters.
   if (!tester.testTextInput.isRegistered) {
@@ -70,7 +69,7 @@ Future<List<String>> runCase(
       _Page(
         // Nothing of the case before stays.
         key: UniqueKey(),
-        window: tester.binding.renderViews.first.size,
+        window: window,
         textScale: (one['textScale'] as num? ?? 1).toDouble(),
         reduced: one['motion'] == 'reduced',
         child: Mounted(
