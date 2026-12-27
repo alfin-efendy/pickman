@@ -39,6 +39,21 @@ test.describe("the picture of an example", () => {
     expect((await look(browser, trial({ html, do: [{ press: "control" }] }))).middle).toBe(GREEN)
   })
 
+  test("shows the end of a movement that a step begins", async ({ browser, trial }) => {
+    const start = (root: HTMLElement) => {
+      const part = root.querySelector<HTMLElement>("[data-part=control]")!
+      part.onclick = () => {
+        const since = performance.now()
+        requestAnimationFrame(function frame(time) {
+          part.style.translate = `${Math.min(1, (time - since) / 400) * 50}% 0`
+          if (time - since < 400) requestAnimationFrame(frame)
+        })
+      }
+    }
+    const exhibit = trial({ html: sheet(), start, do: [{ press: "control" }] })
+    expect((await look(browser, exhibit)).red).toBe(600 * 800)
+  })
+
   test("shows it after a step that sets an option", async ({ browser, trial }) => {
     const html = greenWhere("div:has(+ [data-part=row]) [data-part=control]")
     expect((await look(browser, trial({ html }))).middle).toBe(RED)

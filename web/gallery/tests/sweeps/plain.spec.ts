@@ -32,6 +32,14 @@ test.describe("without JavaScript the sweep misses", () => {
       )
     })
 
+  test("a text that a script of the page itself shows", async ({ browser, trial, render }) => {
+    const start = (root: HTMLElement) => void (root.querySelector("p")!.hidden = false)
+    const html = '<p hidden>Settings</p><script>document.querySelector("p").hidden = false</script>'
+    expect(await missingWithoutScripts(browser, trial({ html, start }), render)).toEqual(
+      inBoth('the text "Settings" is not there without JavaScript'),
+    )
+  })
+
   test("a text that lies outside the window until a script places it", async ({ browser, trial, render }) => {
     const start = (root: HTMLElement) => root.querySelector("p")!.removeAttribute("style")
     const exhibit = trial({ html: '<p style="position: fixed; left: -999px">Settings</p>', start })

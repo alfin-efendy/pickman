@@ -198,11 +198,18 @@ test.describe("the sweep of text at 200% leaves alone", () => {
 
   test("what stands in a box that is too small for it and is not held by it", async ({ browser, trial }) => {
     const box = (inside: string) => `<div style="overflow: hidden; height: 20px; width: 20px">${inside}</div>`
-    const start = (root: HTMLElement) => root.querySelector("dialog")!.showModal()
+    const start = (root: HTMLElement) => {
+      root.querySelector("dialog")!.showModal()
+      root.querySelector<HTMLElement>("[popover]")!.showPopover()
+    }
     const html = [
       box(tight("position: absolute; left: 0; top: 0; width: 600px")),
       box(tight("position: fixed; left: 0; top: 99px; width: 600px")),
       box(`<dialog>${tight("width: 600px")}</dialog>`),
+      box(tight("position: absolute; width: 600px", "popover")).replace(
+        "overflow",
+        "position: relative; overflow",
+      ),
     ].join("")
     expect(await atTwice(browser, trial({ html, start }))).toEqual([])
     // What is placed has to be held where its place is asked for.
