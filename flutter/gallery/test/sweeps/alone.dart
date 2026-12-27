@@ -69,8 +69,8 @@ class Alone {
   final Stage stage;
   late final Steps _steps;
 
-  /// Shows [example] in its window, before its steps. [height] stands in for the height of the window.
-  /// All motion has ended, unless the example moves for ever.
+  /// Shows [example] in its window, before its steps. All motion has ended, unless the example moves for
+  /// ever.
   static Future<Alone> show(
     WidgetTester tester,
     GalleryExample example, {
@@ -78,12 +78,11 @@ class Alone {
     PmMode mode = PmMode.light,
     double textScale = 1,
     double scale = 1,
-    double? height,
   }) async {
     final window = example.window ?? phone;
     tester.view
       ..devicePixelRatio = scale
-      ..physicalSize = Size(window.width, height ?? window.height) * scale;
+      ..physicalSize = window * scale;
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
