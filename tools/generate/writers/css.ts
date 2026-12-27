@@ -35,7 +35,8 @@ function shadow(value: ShadowValue): string {
   ].join(" ")
 }
 
-function value(token: Token, mode: "light" | "dark"): string {
+/** The value of a token in one mode, as CSS writes it. */
+export function cssValue(token: Token, mode: "light" | "dark"): string {
   const raw = token[mode]
   switch (token.type) {
     case "color":
@@ -64,8 +65,8 @@ export function write(input: GenerateInput): GeneratedFile[] {
       group = token.group
       lines.push("", `  /* ${group} */`)
     }
-    const light = value(token, "light")
-    const dark = value(token, "dark")
+    const light = cssValue(token, "light")
+    const dark = cssValue(token, "dark")
     lines.push(`  ${cssVariable(token.path)}: ${light === dark ? light : `light-dark(${light}, ${dark})`};`)
   }
   lines.push("}", "")
