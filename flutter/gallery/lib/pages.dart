@@ -5,15 +5,28 @@ import 'pages/motion.dart';
 import 'pages/tokens.dart';
 
 /// One example of a page. [build] draws it alone, without the frame of the gallery, as wide as its
-/// parent allows.
+/// content and at most as wide as its parent.
 class GalleryExample {
-  const GalleryExample(this.name, this.build, {this.moves = false});
+  const GalleryExample(
+    this.name,
+    this.build, {
+    this.moves = false,
+    this.window,
+    this.steps = const [],
+  });
 
   final String name;
   final WidgetBuilder build;
 
   /// Whether it moves for ever, so that nothing waits for it to rest.
   final bool moves;
+
+  /// The window it is pictured in. Without one, that is the window of a phone.
+  final Size? window;
+
+  /// What is done on it before it is pictured, as the steps of a case. The page of the gallery shows
+  /// it before them.
+  final List<Map<String, Object?>> steps;
 }
 
 /// One page, which the command line opens by its [name].

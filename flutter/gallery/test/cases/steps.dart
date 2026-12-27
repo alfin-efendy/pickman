@@ -24,8 +24,12 @@ class Steps {
   /// The mouse, once a step has moved it.
   TestGesture? _mouse;
 
-  /// Carries out one step and draws what it changed, but lets no time go on after it.
-  Future<void> take(Json step) async {
+  /// The finger that stays down.
+  TestGesture? _finger;
+
+  /// Carries out one step and draws what it changed, but lets no time go on after it. With [keep], the
+  /// finger of a `hold` stays down until [end].
+  Future<void> take(Json step, {bool keep = false}) async {
     final MapEntry(key: kind, value: what) = step.entries.single;
     try {
       switch (kind) {
@@ -35,7 +39,7 @@ class Steps {
           await _press(what! as String, Duration.zero);
         case 'hold':
           final Json(:part, :ms) = what! as Json;
-          await _press(part, ms);
+          await _press(part, ms, keep: keep);
         case 'hover':
           await _hover(what! as String);
         case 'key':
@@ -59,7 +63,11 @@ class Steps {
   }
 
   /// Lets go of what the steps hold. The case is over.
-  Future<void> end() async => await _mouse?.removePointer();
+  Future<void> end() async {
+    // Not a press: what it would do comes too late for anyone.
+    await _finger?.cancel();
+    await _mouse?.removePointer();
+  }
 
   Future<void> _focus(String part) async {
     final node = focusOf(await stage.reach(part), contract);
@@ -74,12 +82,16 @@ class Steps {
     }
   }
 
-  Future<void> _press(String part, Duration time) async {
+  Future<void> _press(String part, Duration time, {bool keep = false}) async {
     final at = seenOf(await stage.reach(part))!.center;
     final finger = await _tester.startGesture(at);
     await stage.draw();
     if (time > Duration.zero) await stage.wait(time);
-    await finger.up();
+    if (keep) {
+      _finger = finger;
+    } else {
+      await finger.up();
+    }
   }
 
   Future<void> _hover(String part) async {
