@@ -1,11 +1,29 @@
 // The picture of one example of the gallery: the example alone in its window, after its steps.
 
-import type { Browser } from "@playwright/test"
+import type { Browser, Page } from "@playwright/test"
 
 import { StepFault } from "../runner/steps"
 import { breaksIn, openAlone, takeSteps, type Exhibit } from "./alone"
 
 export type Mode = "light" | "dark"
+
+/**
+ * Puts what the stylesheet or an SVG moves for ever back to its start. Playwright pictures a loop of the
+ * stylesheet as if there were none, so its first values become those of the element itself.
+ */
+const rewind = (page: Page) =>
+  page.evaluate(() => {
+    const loops = document
+      .getAnimations()
+      .filter(({ effect }) => !Number.isFinite(effect?.getComputedTiming().endTime))
+    for (const loop of loops) loop.currentTime = 0
+    // A `::before` has no style that could take them, and is pictured as if it had no loop.
+    for (const loop of loops) if (!(loop.effect as KeyframeEffect).pseudoElement) loop.commitStyles()
+    for (const drawing of document.querySelectorAll("svg")) {
+      drawing.pauseAnimations()
+      drawing.setCurrentTime(0)
+    }
+  })
 
 /** The picture as a PNG, with `scale` pixels to one px of the page. */
 export async function pictureOf(
@@ -18,6 +36,7 @@ export async function pictureOf(
     await takeSteps(exhibit, page)
     const [broken] = await breaksIn(page)
     if (broken !== undefined) throw new StepFault(broken)
+    await rewind(page)
     return await page.screenshot({ animations: "disabled", caret: "hide" })
   })
 }

@@ -102,6 +102,19 @@ test.describe("the picture of an example", () => {
     expect((await look(browser, waits)).corner).toBe("252, 252, 252")
   })
 
+  test("shows the start of a loop of the stylesheet, and of one inside an SVG", async ({
+    browser,
+    trial,
+  }) => {
+    // Red covers the window at their start alone.
+    const slides = `<style>@keyframes slide { from { translate: 0 } to { translate: 100% } }</style>${sheet("translate: 50%; animation: slide 1s linear infinite")}`
+    const turns = `<style>@keyframes turn { from { background: rgb(${RED}) } to { background: rgb(${GREEN}) } }</style>${sheet("background: silver; animation: turn 1s linear infinite")}`
+    const drawing = `<svg data-part="control" width="1200" height="800" style="position: fixed; inset: 0" fill="silver"><rect width="1200" height="800"><animate attributeName="fill" values="rgb(${RED}); rgb(${GREEN})" keyTimes="0; 0.1" calcMode="discrete" dur="1s" repeatCount="indefinite" /></rect></svg>`
+    for (const html of [slides, turns, drawing])
+      for (const steps of [[], [{ wait: 500 }]])
+        expect((await look(browser, trial({ html, moves: true, do: steps }))).red, html).toBe(1200 * 800)
+  })
+
   test("is not made of what moves for ever and does not say so", async ({ browser, trial }) => {
     const exhibit = trial({ html: sheet(), start: leaves })
     await expect(pictureOf(browser, exhibit, { mode: "light" })).rejects.toThrow("something still moves")

@@ -8,6 +8,10 @@ const TIMER = "it does not come to rest: a timer still runs after 30 s"
 const FRAMES = "it does not come to rest: a frame callback still runs after 30 s"
 const ANIMATION = "it does not come to rest: an animation still runs after 30 s"
 
+/** A drawing in which something slides once, or as often as `repeats` says. */
+const slides = (repeats: string) =>
+  `<svg width="16" height="16"><rect width="8" height="8"><animate attributeName="x" from="0" to="8" dur="1s" ${repeats} /></rect></svg>`
+
 test.describe("an example does not rest", () => {
   test("with a timer that runs again and again", async ({ browser, trial }) => {
     const start = () => {
@@ -40,6 +44,11 @@ test.describe("an example does not rest", () => {
   test("with an animation of the stylesheet that has no end", async ({ browser, trial }) => {
     const html = `${turns}<p style="animation: turn 1s infinite">x</p>`
     expect(await unrestOf(browser, trial({ html }))).toEqual([ANIMATION])
+  })
+
+  test("with a movement inside an SVG that has no end", async ({ browser, trial }) => {
+    for (const html of [slides('repeatCount="indefinite"'), slides('repeatDur="indefinite"')])
+      expect(await unrestOf(browser, trial({ html })), html).toEqual([ANIMATION])
   })
 
   test("with an animation that a timer starts, also when the timer runs once", async ({ browser, trial }) => {
@@ -123,6 +132,11 @@ test.describe("an example rests", () => {
       })
     }
     expect(await unrestOf(browser, trial({ html: "<p>Settings</p>", start }))).toEqual([])
+  })
+
+  test("when a movement inside an SVG has an end, or none stands there", async ({ browser, trial }) => {
+    for (const html of [slides('repeatCount="2"'), slides("")])
+      expect(await unrestOf(browser, trial({ html })), html).toEqual([])
   })
 
   test("when it takes back what it asked for", async ({ browser, trial }) => {

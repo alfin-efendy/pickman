@@ -469,7 +469,9 @@ list to change.
   as a toast that is loading, a step `wait` lets it. A step `set` does not reach the first example of a
   page, because that is written by hand.
 - To rest is to have no timer, no frame callback and no animation for a second. What comes once, such as
-  the end of a toast, may take 30 seconds before that.
+  the end of a toast, may take 30 seconds before that. An `<animate>` in an SVG counts when it has no
+  end. All that moves for ever goes through `looping(…)`: the picture shows the start of another loop too,
+  but not of one on a `::before`.
 - A text and its lines have to grow with the text size, so both are in `rem`. It ends with an ellipsis only
   where section 1 of `components.md` lets it. The list stands in `tests/sweeps/texts.ts`, by the classes
   `pm-<component>` and `pm-<component>-<part>`: a text in the open list of a Select has to wrap. A
