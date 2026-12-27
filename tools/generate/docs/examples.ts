@@ -6,6 +6,7 @@ import { join } from "node:path"
 
 import { componentNamed } from "../../contracts/names"
 import { isBuilt, type Contract, type Platform } from "../../contracts/types"
+import { importOf, isCalled } from "../look/svelte/every-option"
 import { blocks, code, prose } from "./text"
 
 type Language = {
@@ -15,9 +16,12 @@ type Language = {
   comment: (words: string) => string
   /** The file with the example, from the root of the repository. */
   file: (component: string) => string
-  /** What an application imports the component from. */
-  from: (component: string) => string
+  /** The line that gives an application the component, and what has to stand around it. */
+  use: (contract: Contract) => string
 }
+
+/** A component that an application calls, such as Toast, has a place of its own that stands in the theme. */
+const placed = (contract: Contract, place: string) => (isCalled(contract) ? `put ${code(place)}` : "use it")
 
 const slashes = (words: string) => `// ${words}`
 
@@ -27,21 +31,32 @@ export const LANGUAGES: Record<Platform, Language> = {
     fence: "svelte",
     comment: (words) => `<!-- ${words} -->`,
     file: (component) => `web/gallery/src/components/${component}/example.svelte`,
-    from: (component) => `@pickman/svelte/${component}`,
+    use: (contract) =>
+      `${code(importOf(contract))} and ${placed(contract, `<${contract.name}er>`)} inside the ${code("<Theme>")} ` +
+      `of ${code("@pickman/svelte/theme")}, which stands once at the root of the application`,
   },
   flutter: {
     name: "Dart",
     fence: "dart",
     comment: slashes,
     file: (component) => `flutter/gallery/lib/components/${component.replaceAll("-", "_")}/example.dart`,
-    from: () => "package:pickman/pickman.dart",
+    use: (contract) =>
+      `${code("import 'package:pickman/pickman.dart';")} and ${placed(contract, `Pm${contract.name}er`)} ` +
+      `inside ${code("PmTheme")}, which stands once around the application`,
   },
   egui: {
     name: "Rust",
     fence: "rust",
     comment: slashes,
     file: (component) => `rust/gallery/src/components/${component.replaceAll("-", "_")}/example.rs`,
-    from: () => "pickman_egui",
+    use: (contract) => {
+      const { name } = contract
+      const names = isCalled(contract) ? `{${name}, ${name}er}` : name
+      return (
+        `${code(`use pickman_egui::${names};`)} and use it in a context of egui that has the ${code("Theme")} ` +
+        `of the application, given with ${code("Theme::default().apply(ctx)")}`
+      )
+    },
   },
 }
 
@@ -70,8 +85,5 @@ export function exampleOf(contract: Contract, platform: Platform, root: string):
   // The options and the look of a component are generated before anybody can write its example.
   if (!existsSync(join(root, path))) return `Its example is missing: ${code(path)}.`
   const example = between(readFileSync(join(root, path), "utf8"), language, path)
-  return blocks(
-    `Import it from ${code(language.from(component))}.`,
-    `\`\`\`${language.fence}\n${example}\n\`\`\``,
-  )
+  return blocks(`Write ${language.use(contract)}.`, `\`\`\`${language.fence}\n${example}\n\`\`\``)
 }

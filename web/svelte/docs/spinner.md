@@ -10,7 +10,7 @@ Shows that something takes time and cannot say how long.
 
 ### Svelte
 
-Import it from `@pickman/svelte/spinner`.
+Write `import { Spinner } from "@pickman/svelte/spinner"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
 
 ```svelte
 <Spinner />
@@ -18,7 +18,7 @@ Import it from `@pickman/svelte/spinner`.
 
 ### Dart
 
-Import it from `package:pickman/pickman.dart`.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
 
 ```dart
 const PmSpinner();
@@ -26,7 +26,7 @@ const PmSpinner();
 
 ### Rust
 
-Import it from `pickman_egui`.
+Write `use pickman_egui::Spinner;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
 
 ```rust
 Spinner::new().show(ui);

@@ -112,11 +112,30 @@ describe("the example of a page", () => {
     expect(text).not.toContain("BuildContext")
   })
 
-  test("says where an application imports the component from", () => {
+  test("says how to import the component, as its example does, and that it needs the theme around it", () => {
     const text = page(written(), "spinner")
-    expect(example(text, "Svelte")).toStartWith("Import it from `@pickman/svelte/spinner`.\n")
-    expect(example(text, "Dart")).toStartWith("Import it from `package:pickman/pickman.dart`.\n")
-    expect(example(text, "Rust")).toStartWith("Import it from `pickman_egui`.\n")
+    const said = (language: string) => example(text, language).split("\n")[0]!
+    expect(said("Svelte")).toBe(
+      'Write `import { Spinner } from "@pickman/svelte/spinner"` and use it inside the `<Theme>` ' +
+        "of `@pickman/svelte/theme`, which stands once at the root of the application.",
+    )
+    expect(said("Dart")).toBe(
+      "Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, " +
+        "which stands once around the application.",
+    )
+    expect(said("Rust")).toBe(
+      "Write `use pickman_egui::Spinner;` and use it in a context of egui that has the `Theme` " +
+        "of the application, given with `Theme::default().apply(ctx)`.",
+    )
+    // Each file above stands in a gallery that runs, so what the page says is what works.
+    for (const [platform, language] of [
+      ["web", "Svelte"],
+      ["flutter", "Dart"],
+      ["egui", "Rust"],
+    ] as const) {
+      const line = said(language).split("`")[1]!
+      expect(readFileSync(join(ROOT, EXAMPLES[platform]("spinner")), "utf8")).toContain(line)
+    }
   })
 
   test("is the reason alone on a platform without code, which stands nowhere else", () => {

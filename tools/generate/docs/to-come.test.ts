@@ -2,42 +2,51 @@
 // The three first contracts have no content, no role that depends on an option and no entries, so a
 // page that is right for them says little about these.
 
-import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { afterAll, describe, expect, test } from "bun:test"
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 
 import { ROOT } from "../../check/sandbox"
 import { readContracts } from "../../contracts/read"
-import type { Contract } from "../../contracts/types"
+import type { Loose } from "../../contracts/test/trial"
+import { everyOption } from "../look/svelte/every-option"
 import { readTokens } from "../tokens"
 import { write } from "../writers/docs"
 import { below, headings, rowOf, SECTIONS, widths } from "./test/read-page"
 import { TO_COME } from "./test/to-come"
 
-const root = mkdtempSync(join(tmpdir(), "pickman-to-come-"))
-let pages: Map<string, string>
-let contracts: Map<string, Contract>
+const places: string[] = []
+afterAll(() => places.forEach((place) => rmSync(place, { recursive: true, force: true })))
 
-beforeAll(() => {
+/** What the writer makes of contracts to come, with these files beside them. */
+function written(contracts: Record<string, Loose>, files: Record<string, string> = {}) {
+  const root = mkdtempSync(join(tmpdir(), "pickman-to-come-"))
+  places.push(root)
   for (const part of ["tokens", "component.schema.json"])
     cpSync(join(ROOT, "design", part), join(root, "design", part), { recursive: true })
-  mkdirSync(join(root, "design", "components"))
-  for (const [file, contract] of Object.entries(TO_COME))
-    writeFileSync(join(root, "design", "components", `${file}.json`), JSON.stringify(contract))
-  const files = write({ root, tokens: readTokens(join(root, "design")) })
-  pages = new Map(files.map(({ path, content }) => [path, content]))
-  contracts = new Map(readContracts(join(root, "design")).map((contract) => [contract.name, contract]))
-})
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+  const contents = Object.entries(contracts).map(([file, contract]) => [
+    `design/components/${file}.json`,
+    JSON.stringify(contract),
+  ])
+  for (const [path, content] of [...contents, ...Object.entries(files)] as [string, string][]) {
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), content)
+  }
+  const pages = write({ root, tokens: readTokens(join(root, "design")) })
+  return {
+    pageOf: (file: string) =>
+      pages.find(({ path }) => path === `docs/components/${file}.md`)?.content ?? `there is no page ${file}`,
+    contracts: readContracts(join(root, "design")),
+  }
+}
 
-const pageOf = (file: string) => pages.get(`docs/components/${file}.md`) ?? `there is no page ${file}`
-
+const { pageOf, contracts } = written(TO_COME)
 const statesOf = (file: string) => below(pageOf(file), 2, "States and keys")
 
 describe("the page of a component to come", () => {
   test("has every section and sound tables", () => {
-    expect(contracts.size).toBe(10)
+    expect(contracts).toHaveLength(10)
     for (const file of Object.keys(TO_COME)) {
       const text = pageOf(file)
       expect({ file, sections: headings(text, 2) }).toEqual({ file, sections: SECTIONS })
@@ -92,6 +101,43 @@ describe("the page of a component to come", () => {
     expect(statesOf("tabs")).toContain("- Its look changes in the state hover.\n")
     expect(statesOf("select")).toContain(
       "- A screen reader announces the states expanded, disabled, busy and invalid.\n",
+    )
+  })
+
+  test("says how to import it, by every name that Svelte has for it, and that it needs the theme", () => {
+    const own = "<!-- example -->\n<One />\n<!-- end of example -->\n"
+    const other = "// example\none();\n// end of example\n"
+    const on = (file: string) => ({ ...TO_COME[file], platforms: { web: true, flutter: true, egui: true } })
+    const examples = (file: string) => ({
+      [`web/gallery/src/components/${file}/example.svelte`]: own,
+      [`flutter/gallery/lib/components/${file}/example.dart`]: other,
+      [`rust/gallery/src/components/${file}/example.rs`]: other,
+    })
+    const built = written(
+      { dialog: on("dialog"), toast: on("toast") },
+      { ...examples("dialog"), ...examples("toast") },
+    )
+    const said = (file: string, language: string) =>
+      below(below(built.pageOf(file), 2, "Example"), 3, language).split("\n")[0]
+    expect(said("dialog", "Svelte")).toBe(
+      'Write `import { Dialog, DialogTitle, DialogDescription, DialogContent, DialogActions, DialogTrigger } from "@pickman/svelte/dialog"` ' +
+        "and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.",
+    )
+    // The type check of the gallery holds the same line against the component.
+    const [dialog] = built.contracts
+    expect(said("dialog", "Svelte")).toContain(everyOption([dialog!]).match(/import \{.*/)![0])
+    // An application calls a toast. What has to stand inside the theme is the place for all of them.
+    expect(said("toast", "Svelte")).toBe(
+      'Write `import { toast, Toaster } from "@pickman/svelte/toast"` and put `<Toaster>` ' +
+        "inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.",
+    )
+    expect(said("toast", "Dart")).toBe(
+      "Write `import 'package:pickman/pickman.dart';` and put `PmToaster` " +
+        "inside `PmTheme`, which stands once around the application.",
+    )
+    expect(said("toast", "Rust")).toBe(
+      "Write `use pickman_egui::{Toast, Toaster};` and use it in a context of egui that has the `Theme` " +
+        "of the application, given with `Theme::default().apply(ctx)`.",
     )
   })
 

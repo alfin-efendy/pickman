@@ -9,7 +9,7 @@ import { fileOf, literal, small } from "./ts"
 import { hasTwoForms, optionsHere, pieceOf, wayOf } from "./types"
 
 /** What `toast({ … })` is called with a small letter: the function that an application calls. */
-const isCalled = (contract: Contract) => componentNamed(contract.name)?.called ?? false
+export const isCalled = (contract: Contract) => componentNamed(contract.name)?.called ?? false
 
 /** A snippet of the section, for a content inside an entry. */
 const insideOf = (contract: Contract) => `${small(contract.name)}Inside`
@@ -119,18 +119,23 @@ function useOf(
     : [...head, ">", ...contents.map((one) => `  ${one}`), `</${component}>`].join("\n")
 }
 
-function importsOf(contract: Contract): string {
+/** The line that gives a file the component, with the components for its contents. */
+export function importOf(contract: Contract): string {
   const { name } = contract
   const pieces = optionsHere(contract.options)
     .filter(([option]) => wayOf(contract, option) === "piece")
     .map(([option]) => pieceOf(contract, option))
   const names = isCalled(contract) ? [small(name), `${name}er`] : [name, ...pieces]
-  const line = `import { ${names.join(", ")} } from "@pickman/svelte/${fileOf(name)}"`
+  return `import { ${names.join(", ")} } from "@pickman/svelte/${fileOf(name)}"`
+}
+
+function importsOf(contract: Contract): string {
+  const line = importOf(contract)
   if (!isCalled(contract)) return line
   const values = optionsHere(contract.options).map(
     ([option, one]) => `  ${option}: ${valueOf(option, one, contract, false)},`,
   )
-  return [line, `${small(name)}({`, ...values, "})"].join("\n")
+  return [line, `${small(contract.name)}({`, ...values, "})"].join("\n")
 }
 
 function usesOf(contract: Contract): string {
