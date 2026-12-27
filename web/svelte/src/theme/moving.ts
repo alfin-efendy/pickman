@@ -52,7 +52,9 @@ export class Moving {
     // An effect that sends it on does not run again because the user has turned motion off.
     if (this.#kind === "place" && untrack(this.#reduced)) return this.jump(target)
     const since = this.#clock.now()
-    const { position, speed } = this.#movement ? at(this.#movement, since) : { position: this.#value, speed: 0 }
+    const { position, speed } = this.#movement
+      ? at(this.#movement, since)
+      : { position: this.#value, speed: 0 }
     this.#movement = { from: { position, target, speed }, transition, since }
     this.#asked ??= this.#clock.ask(this.#frame)
   }
@@ -84,7 +86,8 @@ export class Moving {
 }
 
 /** A frame may have begun shortly before the movement did, and then shows its start. */
-const at = ({ from, transition, since }: Movement, time: number) => transitionAt(transition, from, time - since)
+const at = ({ from, transition, since }: Movement, time: number) =>
+  transitionAt(transition, from, time - since)
 
 /** A number that moves under the theme around the component. Call it while the component starts. */
 export function moving(start: number, kind: Kind): Moving {

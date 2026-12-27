@@ -90,9 +90,9 @@ export function variables(colors: ColorsOfBothModes, fonts: Fonts = {}): Record<
   return written
 }
 
-/** The rule that gives the page these variables. */
-export function styles(colors: ColorsOfBothModes, fonts?: Fonts): string {
-  const lines = Object.entries(variables(colors, fonts)).map(([name, value]) => `${name}:${value}`)
-  // Whatever stands in the name of a font, it cannot end the element that this is written into.
-  return `:root{${lines.join(";")}}`.replaceAll("<", "\\3c ")
+/** The element for the head of the page that gives `:root` these declarations. */
+export function styleOfRoot(declarations: Record<string, string>): string {
+  const written = Object.entries(declarations).map(([name, value]) => `${name}:${value}`)
+  // Whatever stands in the name of a font, it cannot end this element.
+  return `<style>:root{${written.join(";").replaceAll("<", "\\3c ")}}</style>`
 }
