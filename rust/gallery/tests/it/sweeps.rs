@@ -5,6 +5,7 @@
 mod rest;
 mod size;
 mod trials;
+mod view;
 
 use std::fs;
 use std::path::Path;

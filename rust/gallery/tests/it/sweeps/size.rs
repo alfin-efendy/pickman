@@ -9,9 +9,10 @@ use eframe::egui::{
 };
 use pickman_egui::shared::drawn;
 
+use super::view::{View, note_layers};
 use crate::runner::Fault;
 use crate::runner::access;
-use crate::runner::stage::{FRAME, Setting, Stage, Window};
+use crate::runner::stage::{FRAME, Setting, Stage};
 use crate::shown::Shown;
 use crate::window::{Text, texts, walk};
 
@@ -44,6 +45,7 @@ pub fn holds_at_twice_the_size(shown: &Shown) -> Result<(), Fault> {
             ..Setting::default()
         };
         let mut stage = shown.start(&setting, |harness| harness);
+        note_layers(&stage.window.ctx);
         if takes_steps {
             shown.go(&mut stage)?;
         }
@@ -61,13 +63,10 @@ pub fn holds_at_twice_the_size(shown: &Shown) -> Result<(), Fault> {
 /// Everything that is wrong at the larger size, in one line.
 fn look(shown: &Shown, open: Open<'_>) -> Result<(), Fault> {
     let (one, two) = (open(1.0)?, open(2.0)?);
-    let seen = texts(&two.window).into_iter();
-    let seen: Vec<_> = seen
-        .filter(|text| text.opacity > 0.0 && !text.text.trim().is_empty())
-        .collect();
+    let view = View::new(&two);
     let mut faults = too_wide(&two);
-    faults.extend(too_small(&texts(&one.window), &seen, &one, &two));
-    faults.extend(cut(shown, &two.window, &seen, open)?);
+    faults.extend(too_small(&texts(&one.window), &view.texts, &one, &two));
+    faults.extend(cut(shown, &view, open)?);
     if faults.is_empty() {
         Ok(())
     } else {
@@ -147,13 +146,13 @@ fn too_small(before: &[Text], seen: &[Text], one: &Stage, two: &Stage) -> BTreeS
 }
 
 /// The texts that nobody can read to the end.
-fn cut(shown: &Shown, window: &Window, seen: &[Text], open: Open<'_>) -> Result<BTreeSet<Fault>, Fault> {
+fn cut(shown: &Shown, view: &View<'_>, open: Open<'_>) -> Result<BTreeSet<Fault>, Fault> {
     let is_clipped = |text: &Text| !text.clip.expand(NEAR).contains_rect(text.letters);
-    let mut unread: Vec<_> = seen
-        .iter()
+    let texts = view.texts.iter();
+    let mut unread: Vec<_> = texts
         .filter(|text| text.is_elided || is_clipped(text))
-        .filter(|text| !is_second_copy(window, seen, text) && !is_in_a_field(window, text))
-        .filter(|text| is_clipped(text) || !may_be_elided(shown, window, text))
+        .filter(|text| !is_second_copy(view, text) && !is_in_a_field(view, text))
+        .filter(|text| is_clipped(text) || !may_be_elided(shown, view, text))
         .collect();
     // What scrolls is not cut, but the wheel brings no letters back in place of an ellipsis.
     let clipped: Vec<_> = unread.extract_if(.., |text| !text.is_elided).collect();
@@ -167,7 +166,7 @@ fn cut(shown: &Shown, window: &Window, seen: &[Text], open: Open<'_>) -> Result<
 /// Whether the same text with the same end stands in the same place and shows at least as much of itself,
 /// and screen readers do not get this one. So a text changes its colour at the edge of the pill that
 /// glides below it. The one that shows more is judged for both.
-fn is_second_copy(window: &Window, seen: &[Text], text: &Text) -> bool {
+fn is_second_copy(view: &View<'_>, text: &Text) -> bool {
     let is_here = |other: &&Text| {
         other.text == text.text
             && other.place.min.distance(text.place.min) <= NEAR
@@ -177,7 +176,7 @@ fn is_second_copy(window: &Window, seen: &[Text], text: &Text) -> bool {
         let piece = drawn_piece(other);
         !piece.is_positive() || drawn_piece(one).expand(NEAR).contains_rect(piece)
     };
-    let copies: Vec<_> = seen.iter().filter(is_here).collect();
+    let copies: Vec<_> = view.texts.iter().filter(is_here).collect();
     let (before, after) = copies.split_at(copies.iter().take_while(|copy| !ptr::eq(**copy, text)).count());
     // Of two that show the same, the first is judged.
     let is_shown = before.iter().any(|other| shows(other, text))
@@ -186,8 +185,8 @@ fn is_second_copy(window: &Window, seen: &[Text], text: &Text) -> bool {
             .any(|other| shows(other, text) && !shows(text, other));
     // A tab and the label in it say the same once, and two tabs say it twice.
     let mut announced = BTreeMap::<_, usize>::new();
-    for node in access::all(window) {
-        let place = node.place(window);
+    for node in access::all(view.window) {
+        let place = node.place(view.window);
         if place.is_some_and(|place| place.expand(NEAR).contains(text.place.center()))
             && node.name().as_deref() == Some(&text.text)
         {
@@ -197,18 +196,18 @@ fn is_second_copy(window: &Window, seen: &[Text], text: &Text) -> bool {
     is_shown && announced.into_values().all(|times| times < copies.len())
 }
 
-fn is_in_a_field(window: &Window, text: &Text) -> bool {
-    let mut around = around(window, text);
+fn is_in_a_field(view: &View<'_>, text: &Text) -> bool {
+    let mut around = around(view, text);
     around.any(|node| node.is_field())
 }
 
-/// The nodes that hold a text, seen from where it begins.
-fn around<'a>(window: &'a Window, text: &Text) -> impl Iterator<Item = access::Access<'a>> {
+/// The nodes that hold a text, seen from where it begins. What lies below its panel holds none of it.
+fn around<'a>(view: &'a View<'_>, text: &'a Text) -> impl Iterator<Item = access::Access<'a>> {
     let begins = begins(text);
-    let nodes = access::all(window).into_iter();
+    let nodes = access::all(view.window).into_iter();
     nodes.filter(move |node| {
-        let place = node.place(window);
-        place.is_some_and(|place| place.expand(NEAR).contains(begins))
+        let place = node.place(view.window);
+        place.is_some_and(|place| place.expand(NEAR).contains(begins)) && view.is_beside_node(text, node)
     })
 }
 
@@ -225,12 +224,12 @@ fn begins(text: &Text) -> Pos2 {
 }
 
 /// Whether a text is one of those that end with an ellipsis when their room is too small.
-fn may_be_elided(shown: &Shown, window: &Window, text: &Text) -> bool {
-    let has_role = |roles: &[&str]| around(window, text).any(|node| roles.contains(&node.role().as_str()));
+fn may_be_elided(shown: &Shown, view: &View<'_>, text: &Text) -> bool {
+    let has_role = |roles: &[&str]| around(view, text).any(|node| roles.contains(&node.role().as_str()));
     if has_role(&ONE_LINE_ROLES) {
         return true;
     }
-    match component_of(shown, window, text) {
+    match component_of(shown, view, text) {
         // Its option `maxLines` asks for the ellipsis.
         Some(component) if component == "typography" => shown.page != component || shown.sets("maxLines"),
         Some(component) => ONE_LINE.contains(&component.as_str()),
@@ -241,11 +240,11 @@ fn may_be_elided(shown: &Shown, window: &Window, text: &Text) -> bool {
 
 /// The component that a text belongs to, by the name of its page. None for a text of the application, and
 /// for one of a component that only the one that brings it along knows.
-fn component_of(shown: &Shown, window: &Window, text: &Text) -> Option<String> {
+fn component_of(shown: &Shown, view: &View<'_>, text: &Text) -> Option<String> {
     let begins = begins(text);
-    let parts = drawn(&window.ctx).parts.into_iter();
+    let parts = drawn(&view.window.ctx).parts.into_iter();
     let innermost = parts
-        .filter(|part| part.rect.expand(NEAR).contains(begins))
+        .filter(|part| part.rect.expand(NEAR).contains(begins) && view.is_beside_part(text, part))
         .min_by(|one, other| one.rect.area().total_cmp(&other.rect.area()))?;
     let Some((name, _)) = innermost.name.split_once('.') else {
         return Some(shown.page.clone());

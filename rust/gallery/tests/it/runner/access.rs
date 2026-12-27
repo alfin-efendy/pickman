@@ -18,8 +18,13 @@ use super::stage::Window;
 pub struct Access<'a>(AccessKitNode<'a>);
 
 impl Access<'_> {
-    fn id(&self) -> NodeId {
+    pub fn id(&self) -> NodeId {
         self.0.locate().0
+    }
+
+    /// The node around it.
+    pub fn parent(&self) -> Option<Self> {
+        self.0.parent().map(Access)
     }
 
     /// Its role, and `none` when it only holds others or is plain text. A role that no contract knows
@@ -142,7 +147,7 @@ fn nodes_of_component(window: &Window) -> Vec<Access<'_>> {
     // The window and what the harness puts around the component have roles of their own.
     let around = window.state().around.map(|id| id.accesskit_id());
     let innermost = nodes.iter().find(|node| Some(node.id()) == around).copied();
-    let around = iter::successors(innermost, |node| node.0.parent().map(Access));
+    let around = iter::successors(innermost, Access::parent);
     let around: BTreeSet<_> = around.map(|node| node.id()).collect();
     nodes.retain(|node| !around.contains(&node.id()));
     nodes

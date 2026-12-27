@@ -2,6 +2,7 @@
 
 use core::time::Duration;
 
+use eframe::egui::epaint::ClippedShape;
 use eframe::egui::{Context, Rect, Shape, Vec2, ViewportId, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
@@ -57,8 +58,13 @@ pub struct Text {
 
 /// Every text that the last frame painted.
 pub fn texts<State>(window: &Harness<'_, State>) -> Vec<Text> {
+    texts_in(&window.output().shapes)
+}
+
+/// Every text in these shapes.
+pub fn texts_in<'a>(shapes: impl IntoIterator<Item = &'a ClippedShape>) -> Vec<Text> {
     let mut found = Vec::new();
-    for clipped in &window.output().shapes {
+    for clipped in shapes {
         walk(&clipped.shape, &mut |shape| {
             let Shape::Text(text) = shape else { return };
             let Some(section) = text.galley.job.sections.first() else {
