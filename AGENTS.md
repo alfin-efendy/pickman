@@ -637,6 +637,7 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
   Field, such as the Buttons of an Input Group, puts a scope of its own around that one.
 - `test/shared/stage.dart` has the application, the pointers and the look at what is drawn for the tests of a
   control. What a case cannot say stands in `test/<component>/`.
+
 ## The shared parts of a control in egui
 
 They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go together.
