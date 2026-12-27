@@ -606,9 +606,15 @@ test.describe("a page from a server whose scripts come late", () => {
   test("shows no hover for a finger that was there before them", async ({ browser, served }) => {
     const context = await browser.newContext({ ...FINGER })
     const page = await openBundle(context, served.bundle, served.rendered)
+    const { x, y } = (await page.locator("#switch").boundingBox())!
+    await page.mouse.move(x + 4, y + 4)
     await page.locator("#button").tap()
     await page.evaluate(() => (window as never as Waking).wake())
     expect((await lookOf(page, "button")).states).toEqual([])
+    // A mouse beside the touch screen tells with its next move that it is there.
+    expect((await lookOf(page, "switch")).states).toEqual([])
+    await page.mouse.move(x + 6, y + 6)
+    expect((await lookOf(page, "switch")).states).toEqual(["data-state-hover"])
     await context.close()
   })
 })
