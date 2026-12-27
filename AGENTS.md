@@ -360,6 +360,7 @@ the last line of its output does, and the user runs that line.
   of the built package, whose scripts stand in `dist/src/` and whose types in `dist/types/`. A file
   called `*.test.ts` or `*-of-a-test.ts` stays out of it.
 - A new file that carries the version of the kit gets a line in `PLACES` of `tools/release/version.ts`.
+
 ## The cases in Flutter
 
 `flutter/gallery/test/cases_test.dart` runs every case of every contract with `"flutter": true`, from
