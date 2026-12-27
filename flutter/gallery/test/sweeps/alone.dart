@@ -122,6 +122,26 @@ class Alone {
     await _settle();
   }
 
+  /// Makes the window as high as the page, so that nobody has to scroll to a piece of it.
+  Future<void> growToFit() async {
+    final page = tester.state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byType(PageColumn),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    final hidden = page.position.maxScrollExtent;
+    if (hidden == 0) return;
+    tester.view.physicalSize += Offset(
+      0,
+      hidden * tester.view.devicePixelRatio,
+    );
+    await stage.draw();
+    await _settle();
+  }
+
   /// Lets go of what the steps hold and takes the example away.
   Future<void> end() async {
     await _steps.end();

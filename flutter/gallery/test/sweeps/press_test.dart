@@ -1,0 +1,354 @@
+// The sweep for press areas, proven with trial examples that each leave a finger too little room.
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman_gallery/mounts.g.dart';
+
+import '../cases/contract.dart';
+import '../cases/trial.dart';
+import 'press.dart';
+import 'trial_page.dart';
+
+/// A button of this size. Pressing it does [onPress].
+Widget button(
+  String name, {
+  double width = 48,
+  double height = 48,
+  VoidCallback? onPress,
+}) => Semantics(
+  container: true,
+  button: true,
+  label: name,
+  child: GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onPress ?? () {},
+    child: SizedBox(width: width, height: height),
+  ),
+);
+
+/// Is pressed up to [more] outside its edges too, and takes no room for that.
+class Reaching extends SingleChildRenderObjectWidget {
+  const Reaching(this.more, {super.key, required super.child});
+
+  final double more;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderReaching(more);
+}
+
+class _RenderReaching extends RenderProxyBox {
+  _RenderReaching(this.more);
+
+  final double more;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      (Offset.zero & size).inflate(more).contains(position) &&
+      child!.hitTest(result, position: size.center(Offset.zero));
+}
+
+/// Drawn 40 by 40 and pressed on 48 by 48.
+Widget small(String name) =>
+    Reaching(4, child: button(name, width: 40, height: 40));
+
+/// A text of the usual size: 20 high.
+Widget text(String words) => Text(words, softWrap: false);
+
+/// A row with room around its children, for what reaches out of their edges.
+Widget row(double gap, List<Widget> children) => SizedBox(
+  height: 64,
+  child: Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: gap,
+    children: [const SizedBox(width: 8), ...children, const SizedBox(width: 8)],
+  ),
+);
+
+typedef _Trial = (String name, String fault, Mount mount, Json example);
+
+const _press = {
+  'do': [
+    {'press': 'control'},
+  ],
+};
+
+void main() {
+  Future<List<String>> sweep(WidgetTester tester, Mount mount, Json example) =>
+      smallPressesOf(tester, exampleOf(mount, example), contract: trial);
+
+  for (final (name, fault, mount, example) in <_Trial>[
+    (
+      'a button that is 47 wide',
+      '"Save" is 47 by 48',
+      (_, _) => button('Save', width: 47),
+      const {},
+    ),
+    (
+      'a button that is 47 high',
+      '"Save" is 100 by 47',
+      (_, _) => button('Save', width: 100, height: 47),
+      const {},
+    ),
+    (
+      'a small area that no role is given',
+      '"Save" is ',
+      (_, _) => GestureDetector(onTap: () {}, child: text('Save')),
+      const {},
+    ),
+    (
+      'an area that something around it cuts off',
+      '"Save" is 48 by 40',
+      (_, _) => SizedBox(
+        height: 40,
+        child: Center(widthFactor: 1.5, child: small('Save')),
+      ),
+      const {},
+    ),
+    (
+      'an area that something stands on',
+      '"Save" is 100 by 24',
+      (_, _) => Stack(
+        children: [
+          button('Save', width: 100),
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 24,
+            child: ColoredBox(color: Color(0xFF000000)),
+          ),
+        ],
+      ),
+      const {},
+    ),
+    (
+      'a button that only a screen reader can press',
+      '"Save" cannot be pressed with a finger',
+      (_, _) => Semantics(
+        button: true,
+        label: 'Save',
+        onTap: () {},
+        child: const SizedBox.square(dimension: 48),
+      ),
+      const {},
+    ),
+    (
+      'two areas that overlap where they reach out',
+      '"Cut" and "Copy" overlap',
+      (_, _) => row(7, [small('Cut'), small('Copy')]),
+      const {},
+    ),
+    (
+      'two large areas of which one lies on the edge of the other',
+      '"Cut" and "Copy" overlap',
+      (_, _) => SizedBox(
+        width: 200,
+        height: 48,
+        child: Stack(
+          children: [
+            button('Cut', width: 100),
+            Positioned(left: 90, child: button('Copy', width: 100)),
+          ],
+        ),
+      ),
+      const {},
+    ),
+    (
+      'a button in another one',
+      '"Row" and "Delete" overlap',
+      (_, _) => Semantics(
+        container: true,
+        button: true,
+        label: 'Row',
+        explicitChildNodes: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {},
+          child: Padding(
+            padding: const EdgeInsets.only(left: 100),
+            child: button('Delete'),
+          ),
+        ),
+      ),
+      const {},
+    ),
+    (
+      'what a step has opened',
+      '"Save" is 47 by 48, not 48 by 48, after its steps',
+      (options, emit) => stack([
+        Control(onPress: () => emit('onCheckedChange', true)),
+        if (options['checked'] == true) button('Save', width: 47),
+      ]),
+      _press,
+    ),
+  ]) {
+    testWidgets('finds $name', (tester) async {
+      expect(await sweep(tester, mount, example), [contains(fault)]);
+    });
+  }
+
+  for (final (name, _, mount, example) in <_Trial>[
+    ('a button of 48 by 48', '', (_, _) => button('Save'), const {}),
+    (
+      'a small button with a larger area',
+      '',
+      (_, _) => row(0, [small('Save')]),
+      const {},
+    ),
+    (
+      'two areas that touch each other',
+      '',
+      (_, _) => row(8, [small('Cut'), small('Copy')]),
+      const {},
+    ),
+    (
+      'a control that is disabled',
+      '',
+      (_, _) => Semantics(
+        button: true,
+        enabled: false,
+        label: 'Save',
+        child: const SizedBox(width: 40, height: 40),
+      ),
+      const {},
+    ),
+    (
+      'a label, whose press leads to its control',
+      '',
+      (_, _) => stack([
+        GestureDetector(
+          excludeFromSemantics: true,
+          onTap: () {},
+          child: text('Name'),
+        ),
+        button('Save'),
+      ]),
+      const {},
+    ),
+    (
+      'a scrim, on which the panel stands',
+      '',
+      (_, _) => Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {},
+            ),
+          ),
+          Padding(padding: const EdgeInsets.all(48), child: button('Save')),
+        ],
+      ),
+      const {},
+    ),
+    (
+      'a page under a panel',
+      '',
+      (_, _) => Stack(
+        children: [
+          button('Below', width: 358, height: 780),
+          Above(
+            ColoredBox(color: const Color(0xFF000000), child: button('Save')),
+          ),
+        ],
+      ),
+      const {},
+    ),
+    (
+      'a row that scrolls sideways and shows a piece of its last button',
+      '',
+      (_, _) => row(8, [
+        SizedBox(
+          width: 100,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final name in ['Cut', 'Copy', 'Paste'])
+                  button(name, width: 60),
+              ],
+            ),
+          ),
+        ),
+        button('Next'),
+      ]),
+      const {},
+    ),
+    (
+      'a button at the end of a long page',
+      '',
+      (_, _) => Padding(
+        padding: const EdgeInsets.only(top: 760),
+        child: button('Save'),
+      ),
+      const {},
+    ),
+    (
+      'a text field, which takes a press in its padding too',
+      '',
+      (_, emit) => Semantics(
+        container: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {},
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 17),
+            child: Writing(emit: emit),
+          ),
+        ),
+      ),
+      const {},
+    ),
+    (
+      'a text field, whose padding says nothing to a screen reader',
+      '',
+      (_, emit) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: () {},
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 17),
+          child: Writing(emit: emit),
+        ),
+      ),
+      const {},
+    ),
+    (
+      'a page that is dragged',
+      '',
+      (_, _) =>
+          GestureDetector(onVerticalDragUpdate: (_) {}, child: button('Save')),
+      const {},
+    ),
+    (
+      'a button that shrinks while it is held',
+      '',
+      (options, emit) {
+        var down = false;
+        return StatefulBuilder(
+          builder: (context, setState) => Transform.scale(
+            scale: down ? 0.9 : 1,
+            child: Control(
+              onDown: () => setState(() => down = true),
+              onUp: () => setState(() => down = false),
+              onPress: () {},
+            ),
+          ),
+        );
+      },
+      const {
+        'do': [
+          {
+            'hold': {'part': 'control', 'ms': 500},
+          },
+        ],
+      },
+    ),
+  ]) {
+    testWidgets('leaves $name alone', (tester) async {
+      expect(await sweep(tester, mount, example), isEmpty);
+    });
+  }
+}
