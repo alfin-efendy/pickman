@@ -13,7 +13,7 @@ import {
   toastContract,
   toggleGroup,
 } from "../look/flutter/test/components"
-import { lookTests, pairTests } from "../look/flutter/test/expected"
+import { lookTests, movementTests, pairTests } from "../look/flutter/test/expected"
 import {
   contractOf,
   everyForm,
@@ -64,6 +64,7 @@ describe("the files of the contract with every form", () => {
         ...page("toast"),
         ...page("tabs"),
         "flutter/pickman/test/look_test.dart": lookTests(contract),
+        "flutter/pickman/test/movements_test.dart": movementTests,
         "flutter/gallery/test/mounts_test.dart": mountTests(contract),
       })
     },
@@ -326,8 +327,15 @@ describe("the generated lists", () => {
   })
 })
 
-describe("two types of one contract with the same name", () => {
-  test("are refused, with the name", () => {
+describe("a contract that Dart cannot take", () => {
+  test("is refused before a reserved word reaches a file", () => {
+    const contract = small("Badge", {
+      options: { variant: { type: "enum", values: ["default", "quiet"], default: "quiet" } },
+    })
+    expect(() => written([contract])).toThrow(/default is a reserved word in .*Dart/)
+  })
+
+  test("is refused when two of its types would have one name", () => {
     const contract = small("Tabs", {
       options: {
         item: { type: "group", fields: { text: { type: "string" } } },

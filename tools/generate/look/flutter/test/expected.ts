@@ -203,3 +203,27 @@ export const pairTests = `${head()}
     });
   }
 `
+
+/** What the contract with every form has on other platforms only: several movements of one property,
+ * told apart by when they play and by what must hold, and one that follows another. */
+export const movementTests = `
+  import 'package:flutter_test/flutter_test.dart';
+  import 'package:pickman/src/shared/look.dart';
+  import 'package:pickman/src/tabs/look.g.dart';
+
+  void main() {
+    test('movements of one property are told apart', () {
+      expect(TabsLook.markScaleWhenItOpensIfStretchIsFalseMotion.from, 0.5);
+      expect(TabsLook.markScaleWhenItOpensIfStretchIsTrueMotion.from, 0.7);
+      expect([TabsLook.panelYWhenItOpensMotion.from, TabsLook.panelYWhenItClosesMotion.from], [1, 0]);
+      expect(TabsLook.panelYWhenItOpensMotion.unit, LookUnit.share);
+    });
+
+    test('a movement follows the one that plays with it', () {
+      final fade = TabsLook.panelOpacityMotion;
+      expect(fade.follows, same(TabsLook.panelYWhenItClosesMotion));
+      expect([fade.transition, fade.values, fade.at], [null, [1, 1, 0], [0, 0.12, 1]]);
+      expect([fade.unit, fade.reduced], [LookUnit.none, LookReduced.keep]);
+    });
+  }
+`

@@ -86,8 +86,32 @@ export const tabsContract: Contract = small("Tabs", {
     },
     value: { type: "entry", event: "onValueChange", about: "Missing: the first item." },
     actions: { type: "content" },
+    stretch: { type: "boolean", default: false },
   },
-  parts: { list: {}, tab: {} },
+  parts: { list: {}, tab: {}, mark: {}, panel: {} },
+  motion: [
+    {
+      what: "mark.scale",
+      when: "it opens",
+      if: { stretch: false },
+      from: 0.5,
+      to: 1,
+      duration: 100,
+      curve: "linear",
+    },
+    {
+      what: "mark.scale",
+      when: "it opens",
+      if: { stretch: true },
+      from: 0.7,
+      to: 1,
+      duration: 100,
+      curve: "linear",
+    },
+    { what: "panel.y", when: "it opens", unit: "share", from: 1, to: 0, duration: 200, curve: "linear" },
+    { what: "panel.y", when: "it closes", unit: "share", from: 0, to: 1, duration: 160, curve: "linear" },
+    { what: "panel.opacity", when: "it closes", follows: "panel.y", values: [1, 1, 0], at: [0, 0.12, 1] },
+  ],
   access: { role: "tablist", name: "label", parts: { tab: { role: "tab", name: "value" } } },
 })
 
@@ -103,12 +127,14 @@ export const tabs = `
       this.value,
       this.onValueChange,
       this.actions,
+      this.stretch = TabsDefaults.stretch,
     });
     final String label;
     final List<PmTabsItem> items;
     final String? value;
     final void Function(String value)? onValueChange;
     final List<Widget>? actions;
+    final bool stretch;
     ${WIDGET}
   }
 `
