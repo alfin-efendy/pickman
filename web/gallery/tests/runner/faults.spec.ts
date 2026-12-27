@@ -434,6 +434,36 @@ test("the runner reports an error of the component: at its start, in a step and 
   ])
 })
 
+test("the runner reports a timer that the component leaves behind when it goes", async ({ run }) => {
+  const stopped: Build = () => {
+    const [timer, ticks] = [setTimeout(() => {}, 4000), setInterval(() => {}, 1000)]
+    return () => {
+      clearTimeout(timer)
+      clearInterval(ticks)
+    }
+  }
+  expect(await run(stopped, { moving: false })).toEqual([])
+  const said = ["a timer still runs when it has been taken away"]
+  const once: Build = () => void setTimeout(() => {}, 4000)
+  expect(await run(once, { moving: false })).toEqual(said)
+  const again: Build = () => void setInterval(() => {}, 1000)
+  expect(await run(again, { moving: false })).toEqual(said)
+  // One that runs out before the end of the case is not left behind.
+  expect(await run(once, { moving: false }, { do: [{ wait: 4000 }] })).toEqual([])
+})
+
+test("the runner reports a component that still asks for frames when it is gone", async ({ run }) => {
+  const last: Build = () => () => void requestAnimationFrame(() => {})
+  expect(await run(last, { moving: false })).toEqual([])
+  const forever: Build = () => () =>
+    void requestAnimationFrame(function frame() {
+      requestAnimationFrame(frame)
+    })
+  expect(await run(forever, { moving: false })).toEqual([
+    "it still asks for frames when it has been taken away",
+  ])
+})
+
 test("the runner reports a fixture that nobody has written", async ({ run }) => {
   expect(await run(button(), { moving: false }, { fixture: "in-a-form" })).toEqual([
     "Trial has no fixture in-a-form here",

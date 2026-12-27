@@ -376,6 +376,7 @@ and `build/cases/web/<component>.json` holds what became of it.
 - `press`, `hold` and `hover` strike a point of the part itself, the middle first: a scrim beside its
   card. A part that is full of what stands inside it, or that takes no pointer, is struck in its middle.
   One that lies wholly under another part is a fault that names that part.
+- A component that is gone leaves no timer and no frame behind, or the case fails.
 - A live region has to stand on the page before its text comes; only an alert is heard at once.
 - `test` from `web/gallery/tests/runner/kit-test.ts` is for what a case cannot say: `run` takes a case of
   one's own, and `open` gives the page, in which `stage.wait(350)` lets time go on.

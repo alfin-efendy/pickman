@@ -73,14 +73,16 @@ export async function runCase(browser: Browser, asked: Asked, one: Case): Promis
       faults.push(error.message)
     }
     const broken = await errorsOf(page)
-    // A component also has to go without a fault.
-    await page.evaluate(() => stage.close())
+    // A component also has to go without a fault, and to leave nothing behind.
+    const left = await page.evaluate(() => stage.close())
     const atEnd = (await errorsOf(page)).slice(broken.length)
     // What broke explains the rest, so it comes first.
     return [
       ...broken.map((error) => `it breaks down: ${error}`),
       ...atEnd.map((error) => `it breaks down when it is taken away: ${error}`),
       ...faults,
+      ...(left.timers ? ["a timer still runs when it has been taken away"] : []),
+      ...(left.frames ? ["it still asks for frames when it has been taken away"] : []),
     ]
   })
 }

@@ -14,12 +14,14 @@ const shownWith = (selector: string) =>
 
 /** Tells `onPress` on the way down and `onKey` on the way up, and `onKey` with 500 in between. */
 const pressed: Build = (root, trial) => {
+  let timer: ReturnType<typeof setTimeout>
   root.innerHTML = '<button data-part="control">Go</button>'
   root.onpointerdown = () => {
     trial.emit("onPress")
-    setTimeout(() => trial.emit("onKey", 500), 500)
+    timer = setTimeout(() => trial.emit("onKey", 500), 500)
   }
   root.onpointerup = () => trial.emit("onKey")
+  return () => clearTimeout(timer)
 }
 
 /** Tells every key that it gets, with the words of the web. */
@@ -99,7 +101,10 @@ test.describe("the step", () => {
   })
 
   test("wait lets a timer run out that only waits", async ({ run }) => {
-    const waits: Build = (_, trial) => setTimeout(() => trial.emit("onPress"), 4000) && undefined
+    const waits: Build = (_, trial) => {
+      const timer = setTimeout(() => trial.emit("onPress"), 4000)
+      return () => clearTimeout(timer)
+    }
     expect(await run(waits, { events: [] })).toEqual([])
     expect(await run(waits, { events: [] }, { do: [{ wait: 3999 }] })).toEqual([])
     expect(await run(waits, { events: [["onPress"]] }, { do: [{ wait: 4000 }] })).toEqual([])
@@ -321,12 +326,13 @@ test.describe("time", () => {
   /** Asks for a frame for 300 ms, and has a timer for 200 ms and one for 4000 ms. */
   const moves: Build = (_, trial) => {
     setTimeout(() => trial.emit("onKey", 200), 200)
-    setTimeout(() => trial.emit("onKey", 4000), 4000)
+    const late = setTimeout(() => trial.emit("onKey", 4000), 4000)
     const start = performance.now()
     requestAnimationFrame(function frame(now) {
       if (now < start + 300) requestAnimationFrame(frame)
       else trial.emit("onPress")
     })
+    return () => clearTimeout(late)
   }
 
   test("goes on after the last step only while something moves", async ({ run }) => {
@@ -334,7 +340,10 @@ test.describe("time", () => {
   })
 
   test("does not go on for a loop of the kit", async ({ run }) => {
-    const waits: Build = (_, trial) => setTimeout(() => trial.emit("onPress"), 100) && undefined
+    const waits: Build = (_, trial) => {
+      const timer = setTimeout(() => trial.emit("onPress"), 100)
+      return () => clearTimeout(timer)
+    }
     expect(await run(waits, { events: [], moving: true }, { with: { loops: true } })).toEqual([])
   })
 
@@ -384,9 +393,10 @@ test.describe("time", () => {
 
   test("comes to an end: what moves for ever and is no loop of the kit is a fault", async ({ run }) => {
     const forever: Build = () => {
-      requestAnimationFrame(function frame() {
-        requestAnimationFrame(frame)
+      let next = requestAnimationFrame(function frame() {
+        next = requestAnimationFrame(frame)
       })
+      return () => cancelAnimationFrame(next)
     }
     expect(await run(forever, { moving: true })).toEqual([
       "something still moves after 10 s. A loop is one of looping()",

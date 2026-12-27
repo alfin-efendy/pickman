@@ -72,14 +72,15 @@ export function openStage(find: Find) {
       return undefined
     },
 
-    /** Takes the component away. It has to go without a fault. */
-    async close(): Promise<void> {
+    /** Takes the component away. It has to go without a fault. Gives what it leaves behind on the clock. */
+    async close(): Promise<ReturnType<typeof clock.pending>> {
       try {
         if (application) await unmount(application)
       } catch (error) {
         say(error)
       }
       await clock.draw()
+      return clock.pending()
     },
 
     async set(changes: Values): Promise<void> {
