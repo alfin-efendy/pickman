@@ -5,6 +5,7 @@ mod drawing;
 mod fonts;
 mod frames;
 mod moving;
+mod names;
 mod reports;
 mod theme;
 

@@ -222,7 +222,8 @@ Its helpers, and what its tests share, stand in `tools/generate/look/egui/`.
   `control_fill(colors, variant, state)`. A function asks only for what its value depends on and gives
   `Option` where a value can be `none`. A text is a `TextStyle`, which the theme lays out. The component
   names the file with `#[rustfmt::skip] pub(crate) mod look;`.
-- `States`, `Choices`, `Movement`, `Content` and `IconOption` stand in `shared/look.rs`.
+- `States`, `Choices`, `Movement`, `Content` and `IconOption` stand in `shared/look.rs`. An application
+  finds the last two at the root of `pickman_egui`.
   Hand a function every state that holds: it takes the last one that the value names.
 - `rust/crates/egui/src/components.rs` is the list that `pickman_egui` exports.
 - A component has `new(…)` with the required options in the order of the contract and then the value
