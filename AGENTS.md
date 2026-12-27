@@ -374,6 +374,20 @@ became of it. The runner's own tests stand in `rust/gallery/tests/it/trials/`.
   `example.rs`, where the documentation takes what stands between `// example` and
   `// end of example`. An example with steps shows its start there, in the window and the text size of
   the gallery; its picture shows the steps.
+## The release
+
+`bun run release <version>` starts on a clean `main` whose check is green. It makes one commit with the
+version in every manifest and lock file, the tag `v<version>` on it, and the tag `svelte-v<version>`,
+whose root is the built Svelte package. When a step fails, everything is as before. It never pushes:
+the last line of its output does, and the user runs that line.
+
+- Try it only in a throwaway clone, because all worktrees share one set of tags. Its tests do so, with a
+  stub for the check.
+- `exports` in `web/svelte/package.json` point at the sources. `tools/release/svelte.ts` works out those
+  of the built package, whose scripts stand in `dist/src/` and whose types in `dist/types/`. A file
+  called `*.test.ts` or `*-of-a-test.ts` stays out of it.
+- A new file that carries the version of the kit gets a line in `PLACES` of `tools/release/version.ts`.
+
 ## The cases in Flutter
 
 `flutter/gallery/test/cases_test.dart` runs every case of every contract with `"flutter": true`, from

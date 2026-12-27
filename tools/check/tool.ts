@@ -35,7 +35,8 @@ export function executable(tool: string): string {
 export type StartOptions = {
   cwd?: string
   env?: Record<string, string>
-  stdin?: "ignore"
+  /** What the tool reads from its input. Without it, there is nothing to read. */
+  input?: string
   /**
    * Both streams as one, in the order they were written, for a tool whose lines on one of them say
    * what the lines on the other belong to. It stands in `out` and in `text`.
@@ -60,7 +61,7 @@ export function start(command: string[], options: StartOptions = {}): Ran {
       env: options.env,
       stdout: file ?? "pipe",
       stderr: file ?? "pipe",
-      stdin: "ignore",
+      stdin: options.input === undefined ? "ignore" : Buffer.from(options.input),
     })
     const decode = new TextDecoder()
     const out =
