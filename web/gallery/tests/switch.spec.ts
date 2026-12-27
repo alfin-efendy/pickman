@@ -139,6 +139,16 @@ test.describe("the thumb of a Switch", () => {
   })
 })
 
+test("a disabled Switch is dimmed once and as a whole, and answers nothing", async ({ open }) => {
+  await open("Switch", { with: { label, checked: true, disabled: true } }, async (page) => {
+    await press(page)
+    expect(await statesOf(page, "track")).toEqual(["disabled"])
+    expect(await events(page)).toEqual([])
+    expect(await styleOf(page, "track", "opacity")).toEqual(["0.5"])
+    expect(await styleOf(page, "thumb", "opacity", "scale")).toEqual(["1", "1"])
+  })
+})
+
 test.describe("a finger on a Switch", () => {
   test("shows no hover and turns it on", async ({ open }) => {
     await open("Switch", { with: { label }, user: FINGER }, async (page) => {

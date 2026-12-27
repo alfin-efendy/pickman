@@ -4,6 +4,7 @@
 import type { Page } from "@playwright/test"
 
 import { decode } from "../../../tools/pictures/png"
+import { errorsOf } from "./runner/runner"
 import {
   boxOf,
   colorOf,
@@ -230,15 +231,13 @@ for (const { name, part, options, pressed, radius } of CONTROLS) {
         const left = await page.evaluate(() => (window as never as { stage: Closing }).stage.close())
         await page.mouse.up()
         expect(left).toEqual({ timers: false, frames: false })
-        expect(
-          await page.evaluate(() => (window as never as { stage: Closing }).stage.outcome().errors),
-        ).toEqual([])
+        expect(await errorsOf(page)).toEqual([])
       })
     })
   })
 }
 
-type Closing = { close: () => Promise<unknown>; outcome: () => { errors: string[] } }
+type Closing = { close: () => Promise<unknown> }
 
 /** How much of the focus line one sees: 1 where it lies, 0 where the page is, and less at its edges. */
 async function lineAround(page: Page, box: Box) {
@@ -311,6 +310,16 @@ test.describe("the press area of a control", () => {
           expect(await events(page), kind).toHaveLength(5)
         })
     })
+
+  test("is gone without a fault while the mouse is on what stands beside it", async ({ open }) => {
+    await open("beside", { with: { beside: "button" } }, async (page) => {
+      const { behind } = around(await boxOf(page, "control"), 2)
+      await mouseTo(page, behind)
+      await page.evaluate(() => (window as never as { stage: Closing }).stage.close())
+      await page.mouse.move(5, 5)
+      expect(await errorsOf(page)).toEqual([])
+    })
+  })
 
   test("takes no tap of a finger from what stands beside it", async ({ open }) => {
     for (const beside of ["button", "link", "checkbox"])

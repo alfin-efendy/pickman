@@ -190,7 +190,7 @@ const isIn = ({ left, top, right, bottom }: DOMRect, { clientX: x, clientY: y }:
  * stepped back, which it does until the pointer is elsewhere.
  */
 function givesWay(element: HTMLElement, event: PointerEvent): boolean {
-  if (isIn(element.getBoundingClientRect(), event)) return false
+  if (!element.isConnected || isIn(element.getBoundingClientRect(), event)) return false
   const there = (element.getRootNode() as Document | ShadowRoot).elementsFromPoint(
     event.clientX,
     event.clientY,
