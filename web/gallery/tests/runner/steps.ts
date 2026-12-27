@@ -12,7 +12,11 @@ declare const stage: Stage
 /** Why a case cannot go on. */
 export class StepFault extends Error {}
 
-const STEPS: { [kind in keyof Step]-?: (what: NonNullable<Step[kind]>, page: Page) => Promise<void> } = {
+type Steps = {
+  [kind in keyof Step]-?: (what: NonNullable<Step[kind]>, page: Page, keep: boolean) => Promise<void>
+}
+
+const STEPS: Steps = {
   focus: async (part, page) => {
     await reach(part, page)
     if (!(await page.evaluate((part) => stage.focus(part), part)))
@@ -21,9 +25,9 @@ const STEPS: { [kind in keyof Step]-?: (what: NonNullable<Step[kind]>, page: Pag
     if (found !== part) throw new StepFault(`${part} did not take the focus, but ${found ?? "nothing"}`)
   },
 
-  press: (part, page) => press(part, 0, page),
+  press: (part, page) => press(part, 0, page, false),
 
-  hold: ({ part, ms }, page) => press(part, ms, page),
+  hold: ({ part, ms }, page, keep) => press(part, ms, page, keep),
 
   hover: async (part, page) => {
     const { x, y } = await pointOf(part, page)
@@ -51,12 +55,15 @@ const STEPS: { [kind in keyof Step]-?: (what: NonNullable<Step[kind]>, page: Pag
   wait: (ms, page) => page.evaluate((ms) => stage.wait(ms), ms),
 }
 
-/** Carries out one step and draws what it changed, but lets no time go on after it. */
-export async function take(step: Step, page: Page): Promise<void> {
+/**
+ * Carries out one step and draws what it changed, but lets no time go on after it. With `keep`, a part
+ * that is held stays down: a picture shows it so.
+ */
+export async function take(step: Step, page: Page, keep = false): Promise<void> {
   const [kind, what] = Object.entries(step)[0] as [keyof Step, never]
   try {
     if (!Object.hasOwn(STEPS, kind)) throw new StepFault("the runner does not know this step")
-    await STEPS[kind](what, page)
+    await STEPS[kind](what, page, keep)
   } catch (error) {
     if (error instanceof StepFault) throw new StepFault(`step ${JSON.stringify(step)}: ${error.message}`)
     throw error
@@ -79,10 +86,10 @@ async function pointOf(part: string, page: Page): Promise<{ x: number; y: number
 }
 
 /** With the mouse, as a click. What lies over the part there and is no part itself gets it instead. */
-async function press(part: string, ms: number, page: Page): Promise<void> {
+async function press(part: string, ms: number, page: Page, keep: boolean): Promise<void> {
   const { x, y } = await pointOf(part, page)
   await page.mouse.move(x, y)
   await page.mouse.down()
   await page.evaluate((ms) => (ms > 0 ? stage.wait(ms) : stage.draw()), ms)
-  await page.mouse.up()
+  if (!keep) await page.mouse.up()
 }

@@ -4,16 +4,18 @@
 
 import type { Component } from "svelte"
 
+import type { Example as Written } from "../../../tools/contracts/types"
 import { kit, type KitComponent } from "./components"
 import Shown from "./shown.svelte"
 
-export type Example = {
-  name: string
+/**
+ * An example as its page and its picture show it. The page leaves out what only the picture has: the
+ * steps, the window and the text size. One that is longer than 1200 by 800 needs a window of its own.
+ */
+export type Example = Pick<Written, "name" | "moves" | "do" | "window" | "textScale"> & {
   // Whatever a component of a page takes stands in `given`.
   component: Component<any>
   given?: { [property: string]: unknown }
-  /** It moves for ever, so nothing waits for it to rest. */
-  moves?: boolean
 }
 
 export type Page = { name: string; title: string; examples: Example[] }
@@ -32,8 +34,7 @@ const examplesOf = (of: KitComponent): Example[] =>
   of.gallery.examples
     .filter(({ only }) => only?.includes("web") ?? true)
     .map((example, index) => ({
-      name: example.name,
-      moves: example.moves ?? false,
+      ...example,
       ...(index === 0 ? { component: of.example } : { component: Shown, given: { of, example } }),
     }))
 

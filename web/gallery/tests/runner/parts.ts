@@ -18,7 +18,7 @@ function nameIn(name: string): Name {
 
 const useAround = (element: Element) => element.closest<HTMLElement>("[data-use]")?.dataset["use"]
 const partOf = (element: Element) => (element as HTMLElement).dataset["part"]
-const isDrawn = (element: Element) => element.getClientRects().length > 0
+export const isDrawn = (element: Element) => element.getClientRects().length > 0
 
 /**
  * The part of this name. A component that this one brought along may use the same name, further in or
@@ -37,24 +37,24 @@ export function boxOf(element: Element): Box {
   return { left, top, right, bottom }
 }
 
-const meet = (one: Box, other: Box): Box => ({
+export const meet = (one: Box, other: Box): Box => ({
   left: Math.max(one.left, other.left),
   top: Math.max(one.top, other.top),
   right: Math.min(one.right, other.right),
   bottom: Math.min(one.bottom, other.bottom),
 })
 
-const hasArea = ({ left, top, right, bottom }: Box) => right > left && bottom > top
+export const hasArea = ({ left, top, right, bottom }: Box) => right > left && bottom > top
 
 /** Neither it nor what stands around it has an opacity of 0 or is hidden. */
-const isShown = (element: Element) =>
+export const isShown = (element: Element) =>
   element.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })
 
 /** How a text for screen readers alone is taken off the screen. */
-const isClippedAway = ({ clipPath, clip }: CSSStyleDeclaration) =>
+export const isClippedAway = ({ clipPath, clip }: CSSStyleDeclaration) =>
   /^inset\((50|100)%/.test(clipPath) || /^rect\(0px,? 0px,? 0px,? 0px\)$/.test(clip)
 
-const isClear = (color: string) => /^transparent$|^rgba\(.*, 0\)$|\/ 0\)$/.test(color)
+export const isClear = (color: string) => /^transparent$|^rgba\(.*, 0\)$|\/ 0\)$/.test(color)
 
 /** Whether it draws something of its own: a fill, a line, a shadow, a text or a picture. */
 function drawsItself(element: Element): boolean {

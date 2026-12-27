@@ -501,6 +501,48 @@ two sweeps go over every page with it, so a new page needs no line there.
 - `49-rust-sweeps.ts` names the page and the example. In `rust/`, `cargo test --package pickman-gallery
   --test it sweeps::every` runs both sweeps.
 - The first example of a page is written by hand, so no step of it can be `set`.
+## The pictures and the sweeps of the web
+
+`web/gallery/tests/sweeps.spec.ts` takes every example of every page and finds one that does not rest,
+that has no room for text at 200%, that cannot be read without JavaScript, or that its window does not
+hold. In `web/gallery`, `bun run playwright test sweeps.spec --grep "spinner,"` runs one page and says
+why. `tools/pictures/web.ts` pictures them all, in Chromium. A new page is found by both, and neither has
+a list to change.
+
+- Each looks at one example alone, through `openAlone` in `tests/sweeps/alone.ts`: in the page of the
+  cases and on its clock, in a window of 1200 by 800 or its own, before its steps and after them. When
+  the last step is a `hold`, the mouse stays down. An example that is larger than its window after its
+  steps gets no picture and is named, until its `window` is large enough.
+- An example with `moves` is pictured before any time has passed. When something has to enter first, such
+  as a toast that is loading, a step `wait` lets it. A step `set` does not reach the first example of a
+  page, because that is written by hand.
+- To rest is to have no timer, no frame callback and no animation for a second. What comes once, such as
+  the end of a toast, may take 30 seconds before that. An `<animate>` in an SVG counts when it has no
+  end. All that moves for ever goes through `looping(…)`: the picture shows the start of another loop too,
+  but not of one on a `::before`.
+- A text and its lines have to grow with the text size, so both are in `rem`. It ends with an ellipsis only
+  where section 1 of `components.md` lets it. The list stands in `tests/sweeps/texts.ts`, by the classes
+  `pm-<component>` and `pm-<component>-<part>`: a text in the open list of a Select has to wrap. A
+  Typography with `maxLines` may end with one on its last line. A second copy of a label may be cut, as in
+  the pill of Tabs, when it is `aria-hidden`. The sweep knows `maxLines` by `data-max-lines="set"` on the
+  outermost element.
+- An ellipsis shows only in the element whose own lines hold the text, not in a flex box around it.
+- A text stays inside whatever holds it, also where one sees no edge: a height is a `min-height`, or a
+  second line lies over what stands below. Only in an area that scrolls may a row be longer than its box.
+  No text lies on another one, unless something filled stands between them, as an open panel does. Look
+  for yourself at a text near an icon or over a field: the sweep knows only where other texts lie.
+- What is open in the top layer or `fixed` stands in the window as a whole, also at 200%: what is too long
+  scrolls inside.
+- What scrolls does not centre its content, or does so with `safe center`: when that is too long, nobody can
+  scroll to its start.
+- Without JavaScript an example has to show the same texts, names and colours as with it, before its
+  steps. So a server renders what is open at the start, and no text waits for a script to fade in. A
+  stylesheet may fade it in. The copy of a label in a pill, which is `aria-hidden`, may come from a script:
+  a label counts in the colours that one sees, so the chosen one has to look chosen from the start. What
+  only a script puts behind a text, such as the highlight of a row, may be missing when the text can be
+  read without it. Clip the copy with `clip-path: inset(…)` or a box that cuts it off. The sweeps know no
+  other shape.
+- A trial page that breaks one rule stands beside each sweep, in `rest.spec.ts` and the others.
 
 ## The pictures and the sweeps of Flutter
 

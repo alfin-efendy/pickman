@@ -1,5 +1,5 @@
 // The browser tests of the web gallery. `bun run check web` starts them with Bun as the runtime.
-// The cases of the contracts and the sweeps over the pages come with tickets 16 and 19.
+// cases.spec.ts runs the cases of the contracts, and sweeps.spec.ts goes over every page of the gallery.
 
 import { defineConfig } from "@playwright/test"
 
@@ -17,7 +17,7 @@ export default defineConfig({
   retries: 0,
   reporter: [["line"]],
   use: {
-    // Every picture of the kit is made at this size, on the device pixel ratio of the runner.
+    // For a page that a test opens itself. A case and a picture have 1200 by 800, or a window of their own.
     viewport: { width: 1280, height: 800 },
     trace: "off",
   },
