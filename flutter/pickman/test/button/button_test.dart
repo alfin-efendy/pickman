@@ -231,6 +231,19 @@ void main() {
       expect(presses, 1);
     });
 
+    testWidgets('a Button that goes while it is pressed breaks nothing', (
+      tester,
+    ) async {
+      await tester.pumpWidget(list());
+      final finger = await tester.startGesture(tester.getCenter(button));
+      await tester.pump(ms50);
+      await tester.pumpWidget(app(const SizedBox.shrink()));
+      await finger.moveBy(const Offset(0, 5));
+      await finger.up();
+      expect(tester.takeException(), isNull);
+      expect(presses, 0);
+    });
+
     testWidgets('a finger that scrolls presses nothing', (tester) async {
       await tester.pumpWidget(list());
       final finger = await tester.startGesture(tester.getCenter(button));
@@ -243,6 +256,61 @@ void main() {
       await finger.up();
       expect(presses, 0);
     });
+
+    // The finger stays where the Button was at first, so leaving its place is not what ends the look.
+    // Flutter reports a press after 100 ms: a list may take the finger over before that and after it.
+    for (final axis in Axis.values) {
+      for (final wait in [0, 50, 120]) {
+        testWidgets(
+          '${axis.name}: the pressed look ends when the list takes the finger over after $wait ms',
+          (tester) async {
+            final isSideways = axis == Axis.horizontal;
+            await tester.pumpWidget(
+              app(
+                SizedBox(
+                  width: 400,
+                  height: isSideways ? 56 : 200,
+                  child: ListView(
+                    scrollDirection: axis,
+                    children: [
+                      SizedBox(
+                        width: 300,
+                        child: save(
+                          variant: PmButtonVariant.secondary,
+                          size: PmButtonSize.lg,
+                        ),
+                      ),
+                      const SizedBox.square(dimension: 2000),
+                    ],
+                  ),
+                ),
+              ),
+            );
+            final first = tester.getRect(button);
+            final wide = tester.getRect(find.text('Save')).width;
+            final way = isSideways ? const Offset(-8, 0) : const Offset(0, -8);
+            // From 25 on one side of the middle to 23 on the other.
+            final start = first.center - way * (25 / 8);
+            final finger = await tester.startGesture(start);
+            await tester.pump(Duration(milliseconds: wait));
+            for (var i = 0; i < 6; i++) {
+              await finger.moveBy(way);
+              await tester.pump(ms16);
+            }
+            expect(first.contains(start + way * 6), isTrue);
+            expect(tester.getRect(button).topLeft, isNot(first.topLeft));
+            // The finger rests on the list.
+            await tester.pump(const Duration(seconds: 1));
+            await tester.pump(const Duration(seconds: 1));
+            expect(fillOf(button), light.card);
+            expect(tester.getRect(find.text('Save')).width, wide);
+            await finger.up();
+            await tester.pumpAndSettle();
+            expect(presses, 0);
+          },
+        );
+      }
+    }
   });
 
   group('the keyboard', () {

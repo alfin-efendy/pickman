@@ -89,6 +89,8 @@ class _PressableState extends State<Pressable> {
 
   @override
   void dispose() {
+    // A pointer that is down goes on sending its events to a control that is gone.
+    _pointer = null;
     _LastInput.unwatch();
     _own?.dispose();
     super.dispose();
@@ -120,12 +122,8 @@ class _PressableState extends State<Pressable> {
     if (isInside != _isInside) setState(() => _isInside = isInside);
   }
 
-  void _letGo(PointerEvent event) {
-    if (event.pointer == _pointer) _release();
-  }
-
-  void _release() {
-    if (_pointer != null) setState(() => _pointer = null);
+  void _release(int pointer) {
+    if (pointer == _pointer) setState(() => _pointer = null);
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -161,8 +159,8 @@ class _PressableState extends State<Pressable> {
             child: Listener(
               onPointerDown: _goDown,
               onPointerMove: _move,
-              onPointerUp: _letGo,
-              onPointerCancel: _letGo,
+              onPointerUp: (event) => _release(event.pointer),
+              onPointerCancel: (event) => _release(event.pointer),
               child: RawGestureDetector(
                 behavior: HitTestBehavior.opaque,
                 excludeFromSemantics: true,
@@ -194,7 +192,7 @@ class _PressableState extends State<Pressable> {
       ..onTapUp = (details) {
         if (_takesPress && _isInArea(details.localPosition)) _press();
       }
-      ..onTapCancel = _release,
+      ..onLost = _release,
   );
 }
 
@@ -202,6 +200,16 @@ class _PressableState extends State<Pressable> {
 /// scrolls still takes it over.
 class _Tap extends TapGestureRecognizer {
   _Tap() : super(preAcceptSlopTolerance: null, postAcceptSlopTolerance: null);
+
+  /// Something else took this pointer over. [onTapCancel] would come only after a press that was
+  /// reported, so not for a list that begins to scroll within 100 ms.
+  ValueChanged<int>? onLost;
+
+  @override
+  void rejectGesture(int pointer) {
+    super.rejectGesture(pointer);
+    onLost?.call(pointer);
+  }
 }
 
 /// What the user touched last: the keyboard, or a finger, a mouse or a pen. The focus line shows only
