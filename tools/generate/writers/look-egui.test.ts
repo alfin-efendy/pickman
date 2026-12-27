@@ -128,6 +128,23 @@ describe("the files that the writer gives for the test contract", () => {
   )
 })
 
+/** Clippy on the looks of these contracts. Each stands alone in its module, without its component. */
+function alone(name: string, contracts: Contract[]) {
+  const looks = filesOf(contracts, new Map(contracts.map((one) => [one.name, page("first")]))).filter(
+    ({ path }) => path.endsWith("/look.rs"),
+  )
+  expect(looks).toHaveLength(contracts.length)
+  const modules = looks.map(({ path }) => path.split("/").at(-2)!)
+  const place = trial(name, [], new Map(), {
+    ...Object.fromEntries(looks.map(({ path, content }) => [path, content])),
+    ...Object.fromEntries(
+      modules.map((module) => [`rust/crates/egui/src/components/${module}.rs`, "pub(crate) mod look;\n"]),
+    ),
+    "rust/crates/egui/src/components.rs": modules.map((module) => `mod ${module};\n`).join(""),
+  })
+  return cargo(place, "clippy", "--package", "pickman-egui", "--lib")
+}
+
 describe("the contracts of design/components/", () => {
   const files = readdirSync(join(ROOT, "design", "components")).filter((file) => file.endsWith(".json"))
 
@@ -135,20 +152,7 @@ describe("the contracts of design/components/", () => {
     `each give a look that compiles by itself: ${files.join(", ")}`,
     () => {
       const contracts = files.map((file) => onEgui(contractIn(`design/components/${file}`)))
-      const looks = filesOf(contracts, new Map(contracts.map(({ name }) => [name, page("first")]))).filter(
-        ({ path }) => path.endsWith("/look.rs"),
-      )
-      expect(looks).toHaveLength(files.length)
-      const names = looks.map(({ path }) => path.split("/").at(-2)!)
-      // Each stands alone in its module, without the component that will use it.
-      const place = trial("design", [], new Map(), {
-        ...Object.fromEntries(looks.map(({ path, content }) => [path, content])),
-        ...Object.fromEntries(
-          names.map((name) => [`rust/crates/egui/src/components/${name}.rs`, "pub(crate) mod look;\n"]),
-        ),
-        "rust/crates/egui/src/components.rs": names.map((name) => `mod ${name};\n`).join(""),
-      })
-      passes(cargo(place, "clippy", "--package", "pickman-egui", "--lib"))
+      passes(alone("design", contracts))
     },
     SLOW,
   )
@@ -273,6 +277,21 @@ const small = (name: string, rest: Partial<Contract>): Contract => ({
 })
 
 describe("the forms of components that come later", () => {
+  testWithCargo(
+    "a look whose events all end with the same word compiles by itself",
+    () => {
+      const combobox = small("Combobox", {
+        options: {
+          value: { type: "entry", default: null, event: "onValueChange" },
+          open: { type: "boolean", default: false, event: "onOpenChange" },
+          query: { type: "string", default: "", event: "onQueryChange" },
+        },
+      })
+      passes(alone("same-ending", [combobox]))
+    },
+    SLOW,
+  )
+
   testWithCargo(
     "contents, `open`, contents in entries and a Toast mount as the ticket says",
     () => {

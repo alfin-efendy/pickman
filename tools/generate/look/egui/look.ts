@@ -309,6 +309,7 @@ const ALLOWED = [
   "dead_code",
   "clippy::collapsible_else_if",
   "clippy::collapsible_match",
+  "clippy::enum_variant_names",
   "clippy::if_same_then_else",
   "clippy::large_enum_variant",
   "clippy::match_like_matches_macro",
