@@ -10,7 +10,7 @@ import type { Platform } from "../contracts/types"
 import { PLATFORMS, SYSTEMS } from "../pictures/compare"
 import { decode } from "../pictures/png"
 import { contentOf, type Box } from "./content"
-import { pagesOf, type Failure, type Made, type Page, type Place, type Row } from "./rows"
+import { pagesOf, type Example, type Failure, type Made, type Page, type Place } from "./rows"
 
 /** How many pixels of a picture are one px of its window. */
 export const SCALE = 2
@@ -52,7 +52,7 @@ ${readFileSync(join(import.meta.dir, "page.css"), "utf8")}</style>
 <body>
 <header>
 <h1>The three platforms side by side</h1>
-<p>${madeWhen()} A picture shows what stands in the window of its example. Follow it to see it whole.</p>
+<p>${madeWhen()} Each picture is cut to what stands in it. Click it to see its whole window.</p>
 ${mockups()}
 ${nowhere.length === 0 ? "" : `<p>No platform has built these yet: ${text(nowhere.join(", "))}.</p>`}
 ${faultsOf(broken, faults)}
@@ -121,32 +121,42 @@ function faultsOf(broken: (Failure & { line: string })[], faults: string[]): str
 
 /** One page of the galleries. What is wrong with its pictures goes to `faults`. */
 function sectionOf(page: Page, folder: string, faults: string[]): string {
-  const examples = page.examples.map(({ name, rows }) => {
-    const both = rows.map((row) => rowOf(row, `${page.name}, ${name}`, folder, faults))
-    return `<article>\n<h3>${text(name)}</h3>\n${both.join("\n")}\n</article>`
-  })
-  return `<section id="${text(page.name)}">\n<h2>${text(page.name)}</h2>\n${examples.join("\n")}\n</section>`
+  const examples = page.examples.map((example) => articleOf(example, page.name, folder, faults))
+  return `<section id="${text(page.name)}">
+<h2>${text(page.name)}</h2>
+${examples.join("\n")}
+</section>`
 }
 
-/** The three places of an example, which is called such as "spinner, medium", in one mode. */
-function rowOf({ mode, places }: Row, example: string, folder: string, faults: string[]): string {
-  const shown = places.map(({ platform, place }) => {
-    if ("missing" in place && place.isFault) {
-      faults.push(`${opening(platform)} made no picture of ${example} in ${mode}.`)
-    }
-    return { platform, ...show(place, folder, faults) }
-  })
-  // The widest of the three says how far all of them shrink to fit.
+/** An example with its two rows, the one in light and the one in dark. */
+function articleOf({ name, rows }: Example, page: string, folder: string, faults: string[]): string {
+  const shown = rows.map(({ mode, places }) => ({
+    mode,
+    places: places.map(({ platform, place }) => {
+      if ("missing" in place && place.isFault) {
+        faults.push(`${opening(platform)} made no picture of ${page}, ${name} in ${mode}.`)
+      }
+      return { platform, ...show(place, folder, faults) }
+    }),
+  }))
+  // The widest picture says how far all of them shrink to fit.
+  const all = shown.flatMap(({ places }) => places)
   const widest = (of: "cut" | "window") =>
-    Math.max(1, ...shown.map((one) => ("missing" in one ? 1 : one[of].width)))
-  const figures = shown.map((one) => {
-    const title = TITLES[one.platform]
-    return figure(title, one, `${title}, ${example}, ${mode}`)
-  })
-  return `<div class="row" style="--widest-cut: ${widest("cut")}; --widest-window: ${widest("window")}">
+    Math.max(1, ...all.map((one) => ("missing" in one ? 1 : one[of].width)))
+
+  const lines = shown.map(({ mode, places }) => {
+    const figures = places.map((one) => figure(one, TITLES[one.platform], `${page}, ${name}, ${mode}`))
+    return `<div class="row">
 <p class="mode">${mode}</p>
 ${figures.join("\n")}
 </div>`
+  })
+  return `<article>
+<h3>${text(name)}</h3>
+<div class="rows" style="--widest-cut: ${widest("cut")}; --widest-window: ${widest("window")}">
+${lines.join("\n")}
+</div>
+</article>`
 }
 
 /** Reads the picture of a place, to know what to show of it. */
@@ -180,7 +190,7 @@ function withMargin({ x, y, width, height }: Box, window: Box): Box {
   return { x: left, y: top, width: right - left, height: bottom - top }
 }
 
-function figure(title: string, shown: Shown, name: string): string {
+function figure(shown: Shown, title: string, example: string): string {
   if ("missing" in shown) {
     return `<figure><figcaption><b>${title}</b></figcaption><p class="missing">${text(shown.missing)}</p></figure>`
   }
@@ -191,6 +201,6 @@ function figure(title: string, shown: Shown, name: string): string {
   ].join("; ")
   return `<figure>
 <figcaption><b>${title}</b> ${size} <small>in a window of ${window.width} × ${window.height}</small></figcaption>
-<a class="picture" href="${text(path)}" style="${box}"><img src="${text(path)}" alt="${text(name)}" loading="lazy"></a>
+<a class="picture" href="${text(path)}" style="${box}"><img src="${text(path)}" alt="${text(`${title}, ${example}`)}" loading="lazy"></a>
 </figure>`
 }

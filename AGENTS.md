@@ -576,3 +576,20 @@ is found by both, and neither has a list to change.
 - In an Input Group, the Input and each text or icon hear their own press. One detector around the whole
   frame is reported as overlapping with the Buttons in it.
 - A trial page that breaks one rule stands beside each sweep, in `text_test.dart` and the others.
+
+## The three platforms side by side
+
+`bun run compare [page]` makes fresh pictures of the three galleries in scale 2, all on the machine it runs
+on, and writes `build/compare/index.html`, whose path is the last line it prints. It accepts nothing and
+changes nothing that git tracks. It ends with 1 when a platform breaks down or a picture is missing, and
+still writes the page with all the others.
+
+- `tools/compare/rows.ts` decides what stands where, `page.ts` writes it down, and `page.css` is its look.
+  Examples are paired by their names. A component gets its rows as soon as one platform has built it; until
+  then the page only names it, unless it is asked for.
+- A place without a picture says why: the reason in `platforms` of the contract, or the platforms that `only`
+  names. A page without a contract, such as `tokens`, is "Not built yet." where a platform does not have it.
+  Everything else that is missing is a fault, stands at the top of the page and in the output.
+- The pictures of an example always have one scale, whatever is chosen on the page. Each is cut to what differs
+  from the colour of its corner, and the numbers beside its name are the size of that, in px of the window.
+  They hold shadows and soft edges too, so half a px more may be a place between two pixels and no other size.
