@@ -68,7 +68,10 @@ class Steps {
     await _tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
     node.requestFocus();
     await stage.draw();
-    if (focused != node) throw StepFault('$part did not take the focus');
+    // What stood around the part may keep the focus when the part goes.
+    if (focused != node || partCalled(part) == null) {
+      throw StepFault('$part did not take the focus');
+    }
   }
 
   Future<void> _press(String part, Duration time) async {

@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
@@ -55,6 +56,15 @@ class _RisingState extends State<Rising> with SingleTickerProviderStateMixin {
     builder: (context, down, child) =>
         Transform.translate(offset: Offset(0, down), child: child),
     child: widget.child,
+  );
+}
+
+/// Shows what [build] makes of it until that calls `go`, and nothing in its place afterwards.
+Widget going(Widget Function(bool isThere, VoidCallback go) build) {
+  var isThere = true;
+  return StatefulBuilder(
+    builder: (context, change) =>
+        build(isThere, () => change(() => isThere = false)),
   );
 }
 
@@ -402,6 +412,71 @@ void main() {
         );
       }
     });
+
+    // Nothing has the focus then, and that is not the part.
+    for (final (how, component) in [
+      (
+        'with the key of the step',
+        going(
+          (isThere, go) => Living((_) {
+            bool close(KeyEvent event) {
+              go();
+              return false;
+            }
+
+            HardwareKeyboard.instance.addHandler(close);
+            return () => HardwareKeyboard.instance.removeHandler(close);
+          }, child: isThere ? const Control() : const SizedBox.shrink()),
+        ),
+      ),
+      (
+        'when it gets the focus',
+        going(
+          (isThere, go) => Focus(
+            canRequestFocus: false,
+            onFocusChange: (on) => on ? go() : null,
+            child: isThere ? const Control() : const SizedBox.shrink(),
+          ),
+        ),
+      ),
+      (
+        'and what stood around it keeps the focus',
+        going(
+          (isThere, go) => Focus(
+            onFocusChange: (on) => on ? go() : null,
+            child: isThere ? box('control') : const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    ]) {
+      testWidgets('focus is a fault where the part goes $how', (tester) async {
+        expect(
+          await run(tester, (options, emit) => component, steps: [focus]),
+          ['step $focus: control did not take the focus'],
+        );
+      });
+    }
+
+    for (final kind in ['press', 'hover', 'focus']) {
+      testWidgets('$kind is a fault where the part has gone before', (
+        tester,
+      ) async {
+        expect(
+          await run(
+            tester,
+            (options, emit) => going(
+              (isThere, go) =>
+                  isThere ? Control(onPress: go) : const SizedBox.shrink(),
+            ),
+            steps: [
+              press,
+              {kind: 'control'},
+            ],
+          ),
+          ['step {$kind: control}: there is no part control on the screen'],
+        );
+      });
+    }
   });
 
   group('time', () {
