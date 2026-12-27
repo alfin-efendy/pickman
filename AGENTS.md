@@ -472,3 +472,35 @@ two sweeps go over every page with it, so a new page needs no line there.
 - `49-rust-sweeps.ts` names the page and the example. In `rust/`, `cargo test --package pickman-gallery
   --test it sweeps::every` runs both sweeps.
 - The first example of a page is written by hand, so no step of it can be `set`.
+## The pictures and the sweeps of Flutter
+
+`flutter/gallery/test/sweeps_test.dart` takes every example of every page and finds one that does not
+rest, that cuts a text at 200% or overflows there, or that has a press area below 48 by 48 or two that
+overlap. `flutter test test/sweeps_test.dart --name "spinner,"` runs one page and says why.
+`tools/pictures/flutter.ts` starts `test/sweeps/make_pictures.dart`, which pictures them all. A new page
+is found by both, and neither has a list to change.
+
+- Each looks at one example alone, through `Alone` in `test/sweeps/alone.dart`: in a window of 390 by
+  812 or its own, before its steps and after them. When the last step is a `hold`, the finger stays
+  down. An example that is longer than its window needs a longer one, or its picture shows only the top.
+- An example with `moves` is pictured before any time has passed. When something has to enter first,
+  such as a toast that is loading, a step `wait` lets it. A step `set` does not reach the first example
+  of a page, because that is written by hand.
+- To rest is to ask for no frame for 5 seconds. What comes once, such as a toast that goes, may come
+  before.
+- A text has to grow with the text size: `RichText` does so only when it is given the `textScaler`.
+- A text ends with an ellipsis only where section 1 of `components.md` lets it. The list stands in
+  `test/sweeps/text.dart`, by the names of the components and, where only one part is meant, of that
+  part: a text in the open list of a Select has to wrap. A Typography with `maxLines` may end with one
+  on its last line. A second copy of a label may be cut, as in the pill of Tabs, when it is hidden from
+  screen readers.
+- A press area is where a press arrives, not what is drawn: a parent that is too small cuts it off. A
+  control is what a screen reader can press, or what has a role that is pressed. What only leads to a
+  control, such as a Label or a scrim, sets `excludeFromSemantics` and then counts as none.
+- The press area of a small control reaches out of its edges and takes no room in the layout. Every
+  example has room of 12 on each side in which such a press arrives, on its page and alone. Whoever
+  holds children, such as a Card, a group or a fixture, owes that a press within their reach arrives at
+  them: a `Row` that is as low as its Buttons cuts off what reaches out of them.
+- In an Input Group, the Input and each text or icon hear their own press. One detector around the whole
+  frame is reported as overlapping with the Buttons in it.
+- A trial page that breaks one rule stands beside each sweep, in `text_test.dart` and the others.
