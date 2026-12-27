@@ -1,7 +1,7 @@
 // Runs one case of a contract: it mounts the component with the options of the case, takes the steps,
 // lets all motion end and compares.
 
-import type { Browser, Page } from "@playwright/test"
+import type { Browser, BrowserContextOptions, Page } from "@playwright/test"
 
 import type { Case } from "../../../../tools/contracts/types"
 import { openBundle, type Bundle } from "./bundle"
@@ -18,23 +18,32 @@ const WINDOW = { width: 1200, height: 800 }
 /** The colours and the clock of the user do not count, only what a case can say. */
 const USER = { colorScheme: "light", locale: "en-GB", timezoneId: "UTC" } as const
 
+type Around = Omit<Case, "it" | "do" | "expect">
+
+/** The browser of the user, with the window and the setting for motion that a case asks for. */
+export const userOf = ({ window, motion }: Pick<Around, "window" | "motion">): BrowserContextOptions => ({
+  ...USER,
+  viewport: window ?? WINDOW,
+  reducedMotion: motion === "reduced" ? "reduce" : "no-preference",
+})
+
 /** Every key of a case. */
 const KEYS = ["it", "with", "fixture", "window", "motion", "textScale", "do", "expect", "only"]
 
 export type Asked = Pick<Scene, "contract" | "component" | "theme"> & { bundle: Bundle }
 
-/** Opens the page of one case and gives it to `use`. Nothing of the case before is left there. */
+/**
+ * Opens the page of one case and gives it to `use`. Nothing of the case before is left there. What a case
+ * cannot say of the user, such as a denser screen, stands in `user`.
+ */
 export async function withStage<Result>(
   browser: Browser,
   { bundle, ...scene }: Asked,
-  one: Omit<Case, "it" | "do" | "expect">,
+  one: Around,
   use: (page: Page, wrong: string | undefined) => Promise<Result>,
+  user: BrowserContextOptions = {},
 ): Promise<Result> {
-  const context = await browser.newContext({
-    ...USER,
-    viewport: one.window ?? WINDOW,
-    reducedMotion: one.motion === "reduced" ? "reduce" : "no-preference",
-  })
+  const context = await browser.newContext({ ...userOf(one), ...user })
   try {
     const page = await openBundle(context, bundle)
     if (one.textScale !== undefined)
@@ -51,7 +60,7 @@ export async function withStage<Result>(
 }
 
 /** What breaks inside the page. A line of a stack says nothing to a reader of a case. */
-const errorsOf = async (page: Page) =>
+export const errorsOf = async (page: Page) =>
   (await page.evaluate(() => stage.outcome().errors)).map((error) => error.replace(/\s*\n\s*/g, " ").trim())
 
 /**

@@ -59,10 +59,17 @@ const ORIGIN = "http://localhost/"
 
 const KINDS: Record<string, string> = { js: "text/javascript", css: "text/css", woff2: "font/woff2" }
 
-/** Opens the bundle in a new page. */
-export async function openBundle(context: BrowserContext, { files, script, styles }: Bundle): Promise<Page> {
+/** What a server has rendered of a page. */
+export type Rendered = { head: string; body: string }
+
+/** Opens the bundle in a new page, empty or as a server has rendered it. */
+export async function openBundle(
+  context: BrowserContext,
+  { files, script, styles }: Bundle,
+  { head, body }: Rendered = { head: "", body: "" },
+): Promise<Page> {
   const links = styles.map((name) => `<link rel="stylesheet" href="${name}" />`).join("")
-  const html = `<!doctype html><html lang="en"><head><title>case</title>${links}</head><body><script type="module" src="${script}"></script></body></html>`
+  const html = `<!doctype html><html lang="en"><head><title>case</title>${links}${head}</head><body>${body}<script type="module" src="${script}"></script></body></html>`
   await context.route(`${ORIGIN}**`, (route) => {
     const name = new URL(route.request().url()).pathname.slice(1)
     const file = name === "" ? html : files.get(name)
