@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
 import { ROOT } from "../../check/sandbox"
+import { SLOW } from "../../check/slow"
 import type { Loose } from "../../contracts/test/trial"
 import { readTokens } from "../tokens"
 import { GENERATED_BY } from "../types"
@@ -697,42 +698,48 @@ describe("the copies of a page in the packages", () => {
     return text
   }
 
-  test("three branches that each build one platform merge without a conflict, in any order", () => {
-    const own = {
-      web: '<!-- example -->\n<Switch label="Reduce motion" bind:checked />\n<!-- end of example -->\n',
-      flutter:
-        "    // example\n    PmSwitch(\n      label: 'Reduce motion',\n      checked: reduced,\n    );\n// end of example\n",
-      egui: '    // example\n    Switch::new("Reduce motion", reduced).show(ui);\n    // end of example\n',
-    }
-    type Platform = keyof typeof own
-    const built = (...platforms: Platform[]) =>
-      written((root) => {
-        for (const platform of platforms) {
-          edit(root, "switch", (contract) => (contract.platforms[platform] = true))
-          save(root, EXAMPLES[platform]("switch"), own[platform])
-        }
-      })
-    const base = built()
-    const branches = { web: built("web"), flutter: built("flutter"), egui: built("egui") }
-    const all = page(built("web", "flutter", "egui"), "switch")
-    expect(all).toContain("<Switch label")
-    expect(all).not.toContain("Not built yet.")
-
-    for (const order of [
-      ["web", "flutter", "egui"],
-      ["web", "egui", "flutter"],
-      ["flutter", "web", "egui"],
-      ["flutter", "egui", "web"],
-      ["egui", "web", "flutter"],
-      ["egui", "flutter", "web"],
-    ] as const)
-      for (const folder of FOLDERS) {
-        const at = (files: Map<string, string>) => files.get(`${folder}/switch.md`)!
-        const text = order.reduce(
-          (ours, platform) => merged(ours, at(base), at(branches[platform])),
-          at(base),
-        )
-        expect({ order, folder, text }).toEqual({ order, folder, text: all })
+  test(
+    "three branches that each build one platform merge without a conflict, in any order",
+    () => {
+      const own = {
+        web: '<!-- example -->\n<Switch label="Reduce motion" bind:checked />\n<!-- end of example -->\n',
+        flutter:
+          "    // example\n    PmSwitch(\n      label: 'Reduce motion',\n      checked: reduced,\n    );\n// end of example\n",
+        egui: '    // example\n    Switch::new("Reduce motion", reduced).show(ui);\n    // end of example\n',
       }
-  })
+      type Platform = keyof typeof own
+      /** The page of Switch. Its copies hold the same bytes, so what git makes of it, it makes of them. */
+      const built = (...platforms: Platform[]): string => {
+        const files = written((root) => {
+          for (const platform of platforms) {
+            edit(root, "switch", (contract) => (contract.platforms[platform] = true))
+            save(root, EXAMPLES[platform]("switch"), own[platform])
+          }
+        })
+        const copies = new Set(FOLDERS.map((folder) => files.get(`${folder}/switch.md`)))
+        expect({ platforms, versions: copies.size }).toEqual({ platforms, versions: 1 })
+        return page(files, "switch")
+      }
+      const base = built()
+      const branches = { web: built("web"), flutter: built("flutter"), egui: built("egui") }
+      const all = built("web", "flutter", "egui")
+      expect(all).toContain("<Switch label")
+      expect(all).not.toContain("Not built yet.")
+
+      for (const order of [
+        ["web", "flutter", "egui"],
+        ["web", "egui", "flutter"],
+        ["flutter", "web", "egui"],
+        ["flutter", "egui", "web"],
+        ["egui", "web", "flutter"],
+        ["egui", "flutter", "web"],
+      ] as const) {
+        const [first, ...rest] = order
+        // The first branch meets a base that nobody has changed, so its page is taken as it stands.
+        const text = rest.reduce((ours, next) => merged(ours, base, branches[next]), branches[first])
+        expect({ order, text }).toEqual({ order, text: all })
+      }
+    },
+    SLOW,
+  )
 })

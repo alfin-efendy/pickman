@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { testNeeding } from "../check/needs"
+import { SLOW } from "../check/slow"
 
 const ROOT = join(import.meta.dir, "..", "..")
 const read = (path: string) => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "")
@@ -142,33 +143,44 @@ describe("the documentation pages", () => {
     return { code: exitCode, out: stdout.toString(), err: stderr.toString() }
   }
 
-  test("are in the packed Svelte package", () => {
-    const { code, out, err } = ran([process.execPath, "pm", "pack", "--dry-run"], "web/svelte")
-    expect({ code, err }).toMatchObject({ code: 0 })
-    expect(pages()).toContain("spinner.md")
-    expect(pages().filter((page) => !out.includes(` docs/${page}`))).toEqual([])
-  })
+  test(
+    "are in the packed Svelte package",
+    () => {
+      const { code, out, err } = ran([process.execPath, "pm", "pack", "--dry-run"], "web/svelte")
+      expect({ code, err }).toMatchObject({ code: 0 })
+      expect(pages()).toContain("spinner.md")
+      expect(pages().filter((page) => !out.includes(` docs/${page}`))).toEqual([])
+    },
+    SLOW,
+  )
 
-  testNeeding("cargo")("are in the packed egui package", () => {
-    const list = ["cargo", "package", "--list", "--allow-dirty", "--package", "pickman-egui"]
-    const { code, out, err } = ran(list, "rust")
-    expect({ code, err }).toMatchObject({ code: 0 })
-    const files = out.split(/\r?\n/).map((path) => path.replaceAll("\\", "/"))
-    expect(pages().filter((page) => !files.includes(`docs/${page}`))).toEqual([])
-  })
+  testNeeding("cargo")(
+    "are in the packed egui package",
+    () => {
+      const list = ["cargo", "package", "--list", "--allow-dirty", "--package", "pickman-egui"]
+      const { code, out, err } = ran(list, "rust")
+      expect({ code, err }).toMatchObject({ code: 0 })
+      const files = out.split(/\r?\n/).map((path) => path.replaceAll("\\", "/"))
+      expect(pages().filter((page) => !files.includes(`docs/${page}`))).toEqual([])
+    },
+    SLOW,
+  )
 
-  test("are in the folder of the Flutter package, which holds all that git does not ignore", () => {
-    for (const page of pages()) {
-      const path = `flutter/pickman/docs/${page}`
-      expect({ path, same: read(path) === read(`docs/components/${page}`) }).toEqual({ path, same: true })
-      // It ends with 1 for a path that no rule ignores.
-      expect({ path, ignored: ran(["git", "check-ignore", "--no-index", path], ".").code }).toEqual({
-        path,
-        ignored: 1,
-      })
-    }
-    expect(existsSync(join(ROOT, "flutter", "pickman", ".pubignore"))).toBe(false)
-  })
+  test(
+    "are in the folder of the Flutter package, which holds all that git does not ignore",
+    () => {
+      const paths = pages().map((page) => `flutter/pickman/docs/${page}`)
+      const differing = paths.filter(
+        (path) => read(path) !== read(path.replace("flutter/pickman/docs", "docs/components")),
+      )
+      expect(differing).toEqual([])
+      // It names what a rule ignores, and ends with 1 when it has named nothing.
+      const { code, out } = ran(["git", "check-ignore", "--no-index", ...paths], ".")
+      expect({ code, out }).toEqual({ code: 1, out: "" })
+      expect(existsSync(join(ROOT, "flutter", "pickman", ".pubignore"))).toBe(false)
+    },
+    SLOW,
+  )
 })
 
 describe("the Rust workspace", () => {
