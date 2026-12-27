@@ -361,9 +361,9 @@ became of it. The runner's own tests stand in `rust/gallery/tests/it/trials/`.
   fixture and in a component that brings one along. Its `control` is then `field.control`, and it does
   not count when a case asks for the component itself.
 - Time stands still between the steps. It goes on in `wait` and `hold`, before a step whose part cannot
-  be seen yet, and after the last step, there only while something asks for the next frame at once. A
-  timer asks with `request_repaint_after` and so stands still. A movement without an end has to go
-  through `looping`.
+  be seen yet, and after the last step, there only while something moves. A request for a frame after up
+  to 100 ms counts as moving. A longer one is a timer, which stands still, also in its last 100 ms. A
+  movement without an end has to go through `looping`.
 - The step `focus` goes there with Tab, so `focused_via` tells it from a click. What Tab leaves out, such
   as a radio that is not chosen, is given the focus behind a key and without a pointer.
 - AccessKit announces nothing because of its role: a `Status` or an `Alert` needs `set_live` as well.

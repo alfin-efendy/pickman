@@ -42,6 +42,9 @@ fn toast(ui: &mut Ui, options: &mut Options, emit: &mut Emit<'_>) {
     }
 }
 
+/// What the runner says of a component that never rests.
+const WITHOUT_AN_END: &str = "something still moves after 10 s. A loop goes through `looping`";
+
 /// After the steps it is as `right` says, and not as `wrong` does.
 #[track_caller]
 fn assert_ends(mount: Mount, steps: &Json, right: &Json, wrong: &Json) {
@@ -155,8 +158,40 @@ fn a_movement_without_an_end_is_a_fault() {
         },
         &case(&json!([]), &json!({ "events": [] })),
     );
-    let wanted = "something still moves after 10 s. A loop goes through `looping`";
-    assert_eq!(faults, [wanted]);
+    assert_eq!(faults, [WITHOUT_AN_END]);
+}
+
+#[test]
+fn what_asks_for_a_frame_within_100_ms_moves_and_what_asks_for_a_later_one_is_a_timer() {
+    let faults_after = |ms: u32| {
+        let mount: Mount = |ui, options, _| {
+            control(ui, options);
+            let ms = options.number("after").unwrap_or_default();
+            ui.ctx().request_repaint_after(Duration::from_millis(ms as u64));
+        };
+        let mut one = case(&json!([]), &json!({ "moving": false }));
+        one["with"] = json!({ "after": ms });
+        run(mount, &one)
+    };
+    for ms in [1, 16, 100] {
+        assert_eq!(faults_after(ms), [WITHOUT_AN_END], "after {ms}");
+    }
+    for ms in [101, 4000] {
+        assert_eq!(faults_after(ms), Vec::<String>::new(), "after {ms}");
+    }
+}
+
+#[test]
+fn what_moves_beside_a_timer_moves_until_the_timer_ends() {
+    // Its last frame but one asks for the same moment as the timer: both are due after 4000 ms.
+    let mount: Mount = |ui, options, emit| {
+        toast(ui, options, emit);
+        if options.flag("closed").is_none() {
+            ui.ctx().request_repaint_after(Duration::from_millis(16));
+        }
+    };
+    let is_over = json!({ "events": [["onClose"]], "moving": false });
+    assert_ends(mount, &json!([]), &is_over, &json!({ "events": [] }));
 }
 
 #[test]

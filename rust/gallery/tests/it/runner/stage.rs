@@ -1,9 +1,10 @@
 //! The window of a case, with a clock that only the runner sets on. It draws one frame at a time and
 //! listens for what is announced meanwhile.
 
+use core::mem;
+use core::time::Duration;
 use std::collections::BTreeMap;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, channel};
 
 use eframe::egui::accesskit::NodeId;
 use eframe::egui::{Event, Id, Rect, Ui, UiBuilder, Vec2};
@@ -25,6 +26,9 @@ const FRAME: f64 = 16.0;
 
 /// How long something may move before it counts as a loop that does not say so.
 const LONGEST: f64 = 10_000.0;
+
+/// A request for a frame after up to so many milliseconds counts as moving, a later one is a timer.
+const SOON: u128 = 100;
 
 /// How a case wants its window.
 pub struct Setting {
@@ -88,9 +92,11 @@ pub struct Stage {
     /// The time of the last frame, in milliseconds.
     now: f64,
     text_scale: f32,
-    /// How often a frame has asked for the next one.
-    requests: Arc<AtomicU64>,
-    /// Whether the last frame has asked for the next one.
+    /// After what time the last frame has asked for another one, each time that it did.
+    requests: Receiver<Duration>,
+    /// When the timers of the last frame end, in milliseconds.
+    timers: Vec<f64>,
+    /// Whether anything moved in the last frame.
     pub asks: bool,
     /// The same without the loops.
     moves: bool,
@@ -109,8 +115,7 @@ impl Stage {
             motion: setting.motion,
             ..Theme::default()
         };
-        let requests = Arc::new(AtomicU64::new(0));
-        let counter = Arc::clone(&requests);
+        let (tell, requests) = channel();
         // The first frames bring the fonts. They pass before the component is there, so that its time
         // begins with the case.
         let window = Harness::builder()
@@ -121,9 +126,8 @@ impl Stage {
                 theme.apply(ctx);
                 record_parts(ctx);
                 ctx.set_repaint_observer(move |request| {
-                    if request.delay.is_zero() {
-                        counter.fetch_add(1, Ordering::Relaxed);
-                    }
+                    // It fails only when the stage has gone, and then nobody asks.
+                    let _ = tell.send(request.delay);
                 });
             })
             .build_ui_state(|ui, scene: &mut Scene| scene.draw(ui), scene);
@@ -132,6 +136,7 @@ impl Stage {
             window,
             text_scale,
             requests,
+            timers: Vec::new(),
             asks: false,
             moves: false,
             live: BTreeMap::new(),
@@ -159,12 +164,31 @@ impl Stage {
         input.time = Some(self.now / 1000.0);
         input.events = events;
         let of_loops = requests_of_loops(&self.window.ctx);
-        self.requests.store(0, Ordering::Relaxed);
+        self.requests.try_iter().for_each(drop);
         self.window.step();
-        let requests = self.requests.load(Ordering::Relaxed);
-        self.asks = requests > 0;
-        self.moves = requests > requests_of_loops(&self.window.ctx) - of_loops;
+        let movements = self.movements();
+        self.asks = movements > 0;
+        self.moves = movements > requests_of_loops(&self.window.ctx) - of_loops;
         self.listen();
+    }
+
+    /// How many requests of the last frame are movement. A timer is known by its end, so it stays one
+    /// also when less than `SOON` is left of it.
+    fn movements(&mut self) -> u64 {
+        let mut known = mem::take(&mut self.timers);
+        let mut movements = 0;
+        for delay in self.requests.try_iter() {
+            let end = self.now + delay.as_secs_f64() * 1000.0;
+            let is_it = |timer: &f64| !delay.is_zero() && (timer - end).abs() < 1.0;
+            if delay.as_millis() > SOON {
+                self.timers.push(end);
+            } else if let Some(at) = known.iter().position(is_it) {
+                self.timers.push(known.swap_remove(at));
+            } else {
+                movements += 1;
+            }
+        }
+        movements
     }
 
     /// Draws what has changed, without any time. A panel is there only after the frame that asked for
