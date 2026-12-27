@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman/src/theme/press_reach.dart';
 import 'package:pickman_gallery/pages.dart';
 import 'package:pickman_gallery/tiles.dart';
 
@@ -237,6 +238,15 @@ class _Control {
   /// The largest piece of the page around it that holds no other control.
   late final RenderBox _alone;
 
+  /// What a control of the kit says of its press area, which reaches out of all that stands around it.
+  late final RenderPressArea? _area = () {
+    for (RenderObject? at = listeners.first; at != null; at = at.parent) {
+      if (at is RenderPressArea) return at;
+      if (_others.any((other) => other.object == at)) return null;
+    }
+    return null;
+  }();
+
   /// The entry of the overlay that it stands in: the page itself, or a panel above it.
   late final RenderObject? _layer = _layerOf(listeners.first);
 
@@ -360,6 +370,9 @@ class _Control {
 
   /// Whether a press at this point would reach it if it stood alone.
   bool _wants(Offset point) {
+    if (_area case final control?) {
+      return control.area.contains(control.globalToLocal(point));
+    }
     final result = BoxHitTestResult();
     _alone.hitTest(result, position: _alone.globalToLocal(point));
     return _hears(result);
