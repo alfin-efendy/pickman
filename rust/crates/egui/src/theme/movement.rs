@@ -123,7 +123,9 @@ pub fn looping<'a>(
         return values.last().copied().unwrap_or_default();
     }
     let now = Now::of(ctx);
-    let since = with_kit(ctx, |kit| kit.movements.since(now, id));
+    let Some(since) = with_kit(ctx, |kit| kit.movements.since(now, id)) else {
+        return values.first().copied().unwrap_or_default();
+    };
     ctx.request_repaint();
     let at = (since / duration.as_secs_f64()).fract() * legs as f64;
     let leg = (at as usize).min(legs - 1);
@@ -136,6 +138,12 @@ pub fn looping<'a>(
 #[must_use]
 pub fn requests_of_loops(ctx: &Context) -> u64 {
     with_kit(ctx, |kit| kit.movements.requests_of_loops)
+}
+
+/// From now on, every loop stands where it starts and asks for no frame. A picture shows a loop so: it
+/// is the same each time, and what comes to an end can end beside it.
+pub fn rest_loops(ctx: &Context) {
+    with_kit(ctx, |kit| kit.movements.loops_rest = true);
 }
 
 /// Which frame of which window is being drawn, and its time in seconds.
@@ -165,6 +173,8 @@ pub(super) struct Movements {
     /// When a loop began, and the last frame that asked for it.
     loops: HashMap<(ViewportId, Id), (f64, u64)>,
     requests_of_loops: u64,
+    /// Whether every loop stands at its start.
+    loops_rest: bool,
     /// The number and the time of the last frame.
     frames: HashMap<ViewportId, (u64, f64)>,
     /// The colours in force, and how often they have changed.
@@ -263,13 +273,17 @@ impl Movements {
         Some(states.map(|state| state.position))
     }
 
-    /// How long a loop goes on, in seconds. It asks for the next frame afterwards.
-    fn since(&mut self, now: Now, id: Id) -> f64 {
+    /// How long a loop goes on, in seconds, and nothing when it rests. It asks for the next frame
+    /// afterwards.
+    fn since(&mut self, now: Now, id: Id) -> Option<f64> {
+        if self.loops_rest {
+            return None;
+        }
         let time = self.time(now);
         let (began, asked) = self.loops.entry((now.window, id)).or_insert((time, now.frame));
         *asked = now.frame;
         self.requests_of_loops += 1;
-        (time - *began).max(0.0)
+        Some((time - *began).max(0.0))
     }
 
     /// Drops what this frame did not ask for, and what belongs to a window that is closed.
