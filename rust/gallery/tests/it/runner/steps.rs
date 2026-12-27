@@ -14,12 +14,8 @@ impl Stage {
             let word = what.as_str().unwrap_or_default();
             let done = match kind.as_str() {
                 "focus" => self.focus(word),
-                "press" => self.press(word, 0.0),
-                "hold" => {
-                    only_known(what, &["part", "ms"]).map_err(|fault| format!("step {step}: {fault}"))?;
-                    let part = what["part"].as_str().unwrap_or_default();
-                    self.press(part, what["ms"].as_f64().unwrap_or_default())
-                }
+                "press" => self.press_down(word, 0.0).map(|at| self.let_go(at)),
+                "hold" => self.hold(what).map(|at| self.let_go(at)),
                 "hover" => self.reach(word).map(|place| self.point(place.center())),
                 "key" => self.key(word),
                 "type" => {
@@ -42,6 +38,16 @@ impl Stage {
             };
             done.map_err(|fault| format!("step {step}: {fault}"))?;
         }
+        self.draw();
+        Ok(())
+    }
+
+    /// Carries out the last step of an example. A part that it holds down stays so.
+    pub fn take_and_stay(&mut self, step: &Json) -> Result<(), Fault> {
+        let Some(what) = step.get("hold") else {
+            return self.take(step);
+        };
+        self.hold(what).map_err(|fault| format!("step {step}: {fault}"))?;
         self.draw();
         Ok(())
     }
@@ -79,22 +85,36 @@ impl Stage {
         }
     }
 
-    /// Presses the middle of what can be seen of a part, and lets go after `ms`.
-    fn press(&mut self, name: &str, ms: f64) -> Result<(), Fault> {
+    /// Holds a part down for the time that the step gives, and says where.
+    fn hold(&mut self, what: &Json) -> Result<Pos2, Fault> {
+        only_known(what, &["part", "ms"])?;
+        let part = what["part"].as_str().unwrap_or_default();
+        self.press_down(part, what["ms"].as_f64().unwrap_or_default())
+    }
+
+    /// Presses the middle of what can be seen of a part, for `ms`, and does not let go.
+    fn press_down(&mut self, name: &str, ms: f64) -> Result<Pos2, Fault> {
         let at = self.reach(name)?.center();
-        let button = |pressed| Event::PointerButton {
+        self.point(at);
+        self.button(at, true);
+        if ms > 0.0 {
+            self.wait(ms);
+        }
+        Ok(at)
+    }
+
+    fn let_go(&mut self, at: Pos2) {
+        self.button(at, false);
+    }
+
+    fn button(&mut self, at: Pos2, pressed: bool) {
+        let event = Event::PointerButton {
             pos: at,
             button: PointerButton::Primary,
             pressed,
             modifiers: Modifiers::NONE,
         };
-        self.point(at);
-        self.frame(0.0, vec![button(true)]);
-        if ms > 0.0 {
-            self.wait(ms);
-        }
-        self.frame(0.0, vec![button(false)]);
-        Ok(())
+        self.frame(0.0, vec![event]);
     }
 
     fn point(&mut self, at: Pos2) {

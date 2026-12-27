@@ -53,18 +53,18 @@ fn case(steps: &Json, expect: &Json) -> Json {
 }
 
 /// A piece of a trial, `size` large.
-fn piece(ui: &mut Ui, name: &str, size: Vec2, sense: Sense) -> Response {
+pub fn piece(ui: &mut Ui, name: &str, size: Vec2, sense: Sense) -> Response {
     let (_, place) = ui.allocate_space(size);
     piece_at(ui, name, place, sense)
 }
 
-fn piece_at(ui: &Ui, name: &str, place: Rect, sense: Sense) -> Response {
+pub fn piece_at(ui: &Ui, name: &str, place: Rect, sense: Sense) -> Response {
     let response = ui.interact(place, ui.unique_id().with(name), sense);
     part(ui, name, &response);
     response
 }
 
-const SIZE: Vec2 = vec2(80.0, 32.0);
+pub const SIZE: Vec2 = vec2(80.0, 32.0);
 
 /// The part `control`: a button with the option `label` as its name. Its focus line is the part `ring`,
 /// and shows only when the focus came from the keyboard.
