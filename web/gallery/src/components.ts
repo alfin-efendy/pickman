@@ -41,7 +41,9 @@ export const kit: ReadonlyMap<string, KitComponent> = new Map(
     const { file } = componentNamed(contract.name)!
     const folder = `./components/${file}/`
     const example = written[`${folder}example.svelte`]
-    const component = packages[`../../svelte/src/${file}/index.ts`]?.[contract.name]
+    // What an application calls, such as a Toast, is no component. A file of its name here calls it.
+    const component =
+      packages[`../../svelte/src/${file}/index.ts`]?.[contract.name] ?? written[`${folder}${file}.svelte`]
     if (!example || !component) return []
     const fixtures = Object.keys(contract.fixtures ?? {}).flatMap((name) => {
       const fixture = written[`${folder}${name}.svelte`]

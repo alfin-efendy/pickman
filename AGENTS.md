@@ -367,6 +367,8 @@ and `build/cases/web/<component>.json` holds what became of it.
   properties and hands them on. It writes `bind:checked` for each value that changes, because the runner
   reads an option only from its binding and an event only from its function. Every other component stands
   in an element with `data-use="field"`.
+- An application calls a Toast and does not place it. So `components/toast/toast.svelte` stands in for the
+  component: it takes the same properties and calls `toast(…)` with them.
 - The page of a case has a clock of its own, which stands still between the steps. It drives timers,
   frames and CSS transitions. After the last step it goes on only while something moves. A movement
   that never ends has to be one of `looping()`, whose running loops do not count.
