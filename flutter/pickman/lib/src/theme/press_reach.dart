@@ -158,9 +158,10 @@ class RenderPressReach extends RenderProxyBox {
 
   /// Adds the control that a press beside it at [position] is for, if there is one.
   bool _bring(BoxHitTestResult result, Offset position) {
+    final known = <RenderObject, _Place?>{};
     final near = [
       for (final area in _areas)
-        if (_pointOf(area, position) case final point?) (area, point),
+        if (_pointOf(area, position, known) case final point?) (area, point),
     ];
     if (near.isEmpty) return false;
 
@@ -211,25 +212,53 @@ class RenderPressReach extends RenderProxyBox {
 
   /// The point of a control that is nearest to [position], or null when [position] is not in its area
   /// or when the control cannot be seen.
-  Offset? _pointOf(RenderPressArea control, Offset position) {
-    if (!control.hasSize) return null;
-    var box = Offset.zero & control.size;
-    var area = control.area;
+  Offset? _pointOf(
+    RenderPressArea control,
+    Offset position,
+    Map<RenderObject, _Place?> known,
+  ) {
     // As large as its area: a press arrives by itself.
-    if (box == area) return null;
-    RenderObject child = control;
-    while (child != this) {
-      final parent = child.parent!;
-      if (!parent.paintsChild(child)) return null;
-      final step = Matrix4.identity();
-      parent.applyPaintTransform(child, step);
-      final clip = parent.describeApproximatePaintClip(child) ?? Rect.largest;
-      box = MatrixUtils.transformRect(step, box).intersect(clip);
-      area = MatrixUtils.transformRect(step, area).intersect(clip);
-      child = parent;
+    if (!control.hasSize || control.size == control.area.size) return null;
+    final place = _placeOf(control, position, known);
+    if (place == null) return null;
+    final (:toReach, :seen) = place;
+    if (!MatrixUtils.transformRect(toReach, control.area).contains(position)) {
+      return null;
     }
-    final isThere = box.width > 0 && box.height > 0 && area.contains(position);
+    final box = MatrixUtils.transformRect(
+      toReach,
+      Offset.zero & control.size,
+    ).intersect(seen);
+    final isThere = box.width > 0 && box.height > 0;
     return isThere ? _nearestIn(box, to: position) : null;
+  }
+
+  /// Where [object] stands, or null when it is not drawn, or when something around it cuts it off
+  /// before [position]: nothing in it can be pressed there then.
+  ///
+  /// The mouse asks for each control with every movement, and controls share most of what stands around
+  /// them. So [known] holds, for one hit test, what was found of it.
+  _Place? _placeOf(
+    RenderObject object,
+    Offset position,
+    Map<RenderObject, _Place?> known,
+  ) {
+    if (object == this)
+      return (toReach: Matrix4.identity(), seen: Rect.largest);
+    if (known.containsKey(object)) return known[object];
+    final parent = object.parent!;
+    final around = _placeOf(parent, position, known);
+    if (around == null || !parent.paintsChild(object)) {
+      return known[object] = null;
+    }
+    var seen = around.seen;
+    if (parent.describeApproximatePaintClip(object) case final clip?) {
+      seen = seen.intersect(MatrixUtils.transformRect(around.toReach, clip));
+      if (!seen.contains(position)) return known[object] = null;
+    }
+    final toReach = around.toReach.clone();
+    parent.applyPaintTransform(object, toReach);
+    return known[object] = (toReach: toReach, seen: seen);
   }
 
   /// Whether something in [path] keeps a press from [control]. What stands around the control does not.
@@ -281,6 +310,10 @@ class RenderPressReach extends RenderProxyBox {
     return !_silent.contains(target.runtimeType);
   }
 }
+
+/// How the coordinates of an object become those of the [RenderPressReach], and the piece of the latter
+/// in which the object can be seen.
+typedef _Place = ({Matrix4 toReach, Rect seen});
 
 /// The point of [rect] that is nearest to another one. The edges at the right and at the bottom do not
 /// belong to a box, and a transform rounds, so it keeps a little away from all four.

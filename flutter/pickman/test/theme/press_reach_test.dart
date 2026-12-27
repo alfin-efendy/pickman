@@ -2,11 +2,30 @@
 // nowhere else. A Switch is 28 high and has a press area of 48, so it reaches 10 up and 10 down.
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
 
 import '../shared/stage.dart';
+
+/// Counts how often it is asked where its child stands.
+class Asked extends SingleChildRenderObjectWidget {
+  const Asked({super.key, super.child});
+
+  @override
+  RenderAsked createRenderObject(BuildContext context) => RenderAsked();
+}
+
+class RenderAsked extends RenderProxyBox {
+  var times = 0;
+
+  @override
+  void applyPaintTransform(RenderObject child, Matrix4 transform) {
+    times++;
+    super.applyPaintTransform(child, transform);
+  }
+}
 
 void main() {
   /// Who heard a press, in order.
@@ -374,6 +393,26 @@ void main() {
       await pressAround(tester, 'off');
       expect(heard, isEmpty);
     }
+  });
+
+  testWidgets('the mouse asks what stands around many controls only once', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        Asked(
+          child: Column(children: [for (var i = 0; i < 12; i++) toggle('$i')]),
+        ),
+      ),
+    );
+    final asked = tester.renderObject<RenderAsked>(find.byType(Asked));
+    asked.times = 0;
+    // Beside them all, so no control is looked at more closely.
+    tester.binding.renderViews.single.hitTest(
+      HitTestResult(),
+      position: const Offset(5, 300),
+    );
+    expect(asked.times, 1);
   });
 
   testWidgets('a route that opens above it takes the press', (tester) async {
