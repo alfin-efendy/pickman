@@ -3,7 +3,7 @@
   "name": "Spinner",
   "use": "Shows that something takes time and cannot say how long.",
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": "Not built yet.",
 

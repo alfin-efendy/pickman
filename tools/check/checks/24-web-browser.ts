@@ -5,7 +5,7 @@
 // The folder web/gallery/tests is Playwright's alone: bunfig.toml keeps Bun's own runner out of it,
 // and playwright.config.ts collects every name in it that Bun would take for a test elsewhere.
 
-import { existsSync, readdirSync } from "node:fs"
+import { existsSync, readdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
 
 import { placeIn } from "../place"
@@ -44,6 +44,9 @@ export function fromPlaywright(ran: Ran): Failure[] {
 }
 
 export function run(input: CheckInput): CheckResult {
+  // The browser tests write down what became of each case. What an earlier run wrote must not stand for
+  // one that did not run now.
+  rmSync(join(input.root, "build", "cases", "web"), { recursive: true, force: true })
   const missing = notInstalled(input.root, ["@playwright/test"])
   if (missing.length > 0) return { failures: missing, notes: [] }
 
