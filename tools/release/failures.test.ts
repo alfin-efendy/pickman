@@ -2,6 +2,7 @@
 // And what it does when it cannot tidy up after itself: say so, and nothing else.
 
 import { afterAll, describe, expect, test } from "bun:test"
+import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { SLOW } from "../check/slow"
@@ -11,6 +12,7 @@ import {
   builtIn,
   change,
   cleanClone,
+  clone,
   git,
   gitBesideAProgram,
   gitThatRefuses,
@@ -55,6 +57,28 @@ describe("bun run release changes nothing and names the reason", () => {
       expect(ran).toMatchObject({ code: 1, checked: false })
       expect(ran.err).toContain(`this is not: ${path}`)
       expect(ran.err).not.toContain("git checkout")
+    },
+    SLOW,
+  )
+
+  // Without a word, the change would be in the commit and in the package, or lost when main moves on.
+  test.each([
+    ["skip-worktree", "web/svelte/src/theme/index.ts"],
+    ["assume-unchanged", "package.json"],
+  ])(
+    "beside a change that git update-index --%s hides, and how to see it",
+    (flag, path) => {
+      const place = clone()
+      git(place, "update-index", `--${flag}`, path)
+      write(place, path, `${readFileSync(join(place, path), "utf8")}\n`)
+      expect(git(place, "status", "--porcelain")).toBe("")
+      const ran = fails(place, [VERSION])
+      expect(ran).toMatchObject({ code: 1, checked: false })
+      expect(ran.err).toContain(`git looks for no change in ${path}`)
+      // The command that it names, as it stands there.
+      const [, see = ""] = /`git (update-index [^`]+)`/.exec(ran.err) ?? []
+      git(place, ...see.split(" "))
+      expect(git(place, "status", "--porcelain")).toBe(`M ${path}`)
     },
     SLOW,
   )

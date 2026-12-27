@@ -26,12 +26,31 @@ const changes = (root: string): string[] =>
     .map((line) => line.trim().replace(/^\S+ +/, ""))
     .filter(Boolean)
 
+/**
+ * Throws when git was told to look for no change in a file, because `git status` says nothing of it
+ * then. A release that went on would publish what nobody committed, or write over it.
+ */
+function refuseHidden(root: string): void {
+  // One letter before each path: S or s for the one mark, any small letter for the other.
+  const files = git(["ls-files", "-v"], { cwd: root }).split("\n")
+  for (const [mark, letter] of [
+    ["skip-worktree", /^S /i],
+    ["assume-unchanged", /^[a-z] /],
+  ] as const) {
+    const hidden = files.filter((line) => letter.test(line)).map((line) => line.slice(2))
+    if (hidden.length === 0) continue
+    const see = `\`git update-index --no-${mark} ${hidden.join(" ")}\` lets it look again`
+    throw new Error(`git looks for no change in ${hidden.join(", ")}, because of its mark ${mark}. ${see}`)
+  }
+}
+
 /** The commit to start from. It throws when this checkout is not ready for these tags. */
 function ready(root: string, tags: string[]): string {
   const branch = git(["branch", "--show-current"], { cwd: root })
   if (branch !== "main") {
     throw new Error(`a release starts on main, and this is ${branch === "" ? "no branch" : branch}`)
   }
+  refuseHidden(root)
   const changed = changes(root)
   if (changed.length > 0) {
     const reason = `a release starts with everything committed, and this is not: ${changed.join(", ")}`
