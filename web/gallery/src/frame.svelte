@@ -57,9 +57,6 @@
   /* One column of 720, 32 from the sides and 16 on a phone, as DESIGN.md has it for settings. */
   .frame {
     --side: var(--pm-space-s32);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--pm-space-s32);
     box-sizing: border-box;
     max-width: calc(720px + 2 * var(--side));
     margin: 0 auto;
@@ -73,19 +70,6 @@
     }
   }
 
-  header,
-  section {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--pm-space-s16);
-  }
-
-  main {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--pm-space-s32);
-  }
-
   h1,
   h2,
   p,
@@ -93,6 +77,18 @@
     margin: 0;
     padding: 0;
     overflow-wrap: anywhere;
+  }
+
+  /* Blocks and margins, because WebKit needs seconds for grids that stand in each other this deep. */
+  main,
+  section + section,
+  p + nav {
+    margin-top: var(--pm-space-s32);
+  }
+
+  header > :global(* + *),
+  section > :global(* + *) {
+    margin-top: var(--pm-space-s16);
   }
 
   ul {
@@ -113,7 +109,7 @@
   }
 
   .back {
-    justify-self: start;
+    width: fit-content;
     min-height: var(--pm-control-pointer-sm);
     padding: var(--pm-space-s4) var(--pm-space-s12);
     border-radius: var(--pm-radius-full);

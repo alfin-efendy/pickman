@@ -25,17 +25,15 @@
 
 <style>
   .named {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--pm-space-s2);
     overflow-wrap: anywhere;
   }
 
   .shown {
-    padding-bottom: var(--pm-space-s4);
+    padding-bottom: var(--pm-space-s6);
   }
 
   .value {
+    margin-top: var(--pm-space-s2);
     color: var(--pm-color-muted-foreground);
   }
 </style>

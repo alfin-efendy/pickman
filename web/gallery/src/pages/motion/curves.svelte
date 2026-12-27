@@ -19,8 +19,7 @@
 </div>
 
 <style>
-  .tracks {
-    display: grid;
-    gap: var(--pm-space-s16);
+  .tracks > :global(* + *) {
+    margin-top: var(--pm-space-s16);
   }
 </style>

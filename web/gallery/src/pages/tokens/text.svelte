@@ -47,19 +47,15 @@
 
 <style>
   .styles {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--pm-space-s16);
     overflow-wrap: anywhere;
   }
 
-  .styles > div {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--pm-space-s2);
+  .styles > div + div {
+    margin-top: var(--pm-space-s16);
   }
 
   .numbers {
+    margin-top: var(--pm-space-s2);
     color: var(--pm-color-muted-foreground);
   }
 </style>

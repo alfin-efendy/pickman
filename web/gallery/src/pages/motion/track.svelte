@@ -24,18 +24,16 @@
 <style>
   .track {
     --dot: var(--pm-space-s24);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--pm-space-s2);
     overflow-wrap: anywhere;
   }
 
   .numbers {
+    margin-top: var(--pm-space-s2);
     color: var(--pm-color-muted-foreground);
   }
 
   .line {
-    margin-top: var(--pm-space-s4);
+    margin-top: var(--pm-space-s6);
     padding: var(--pm-space-s4);
     border: 1px solid var(--pm-color-border);
     border-radius: var(--pm-radius-full);

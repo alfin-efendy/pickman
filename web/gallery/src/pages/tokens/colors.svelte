@@ -35,9 +35,8 @@
 </div>
 
 <style>
-  .groups {
-    display: grid;
-    gap: var(--pm-space-s24);
+  .groups > :global(* + *) {
+    margin-top: var(--pm-space-s24);
   }
 
   .swatch {
