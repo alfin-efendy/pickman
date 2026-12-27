@@ -409,7 +409,7 @@ describe("the page of the three platforms", () => {
     }
     const { meant } = read(comparePage({ folder, ...rest }).html)
     expect(meant).toContain(
-      "Most windows are 200 × 100 for the web, 80 × 160 for Flutter, 200 × 100 for egui, so whatever fills the width differs.",
+      "Most windows are 200 × 100 for the web, 80 × 160 for Flutter, 200 × 100 for egui, so whatever fills the width is narrower in a narrower window.",
     )
     expect(meant).toContain("A size with a half px holds a soft edge")
   })

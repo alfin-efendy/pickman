@@ -121,7 +121,9 @@ function meant(windows: Learned["windows"]): string {
   const list = most.map(({ size, name }) => `${size} for ${name}`).join(", ")
   return [
     "Some differences are on purpose and no faults.",
-    ...(areAlike ? [] : [`Most windows are ${list}, so whatever fills the width differs.`]),
+    ...(areAlike
+      ? []
+      : [`Most windows are ${list}, so whatever fills the width is narrower in a narrower window.`]),
     "A control with a height of its own for touch, such as Button, is higher in Flutter than on the web and in egui. Switch has one height on all three.",
     "A size with a half px holds a soft edge.",
   ].join(" ")
