@@ -28,7 +28,12 @@ export type ComparePage = { html: string; pages: string[]; faults: string[] }
 /** What is shown at a place: a picture, whose boxes are in px of its window, or words alone. */
 type Shown = { path: string; window: Box; cut: Box; size: string } | { missing: string }
 
+/** What the pictures tell while they are read: what is wrong with them, and the window of each. */
+type Learned = { faults: string[]; windows: { platform: Platform; size: string }[] }
+
 const text = (words: string) => Bun.escapeHTML(words)
+
+const sizeOf = ({ width, height }: Box) => `${width} × ${height}`
 
 export function comparePage(made: Made): ComparePage {
   const { pages, nowhere } = pagesOf(made)
@@ -36,8 +41,9 @@ export function comparePage(made: Made): ComparePage {
     ...failure,
     line: `${opening(platform)} broke down: ${failure.reason.replace(/\.$/, "")}.`,
   }))
-  const faults: string[] = []
-  const sections = pages.map((page) => sectionOf(page, made.folder, faults))
+  const learned: Learned = { faults: [], windows: [] }
+  const { faults } = learned
+  const sections = pages.map((page) => sectionOf(page, made.folder, learned))
   const links = pages.map(({ name }) => `<a href="#${text(name)}">${text(name)}</a>`)
 
   const html = `<!doctype html>
@@ -53,6 +59,7 @@ ${readFileSync(join(import.meta.dir, "page.css"), "utf8")}</style>
 <header>
 <h1>The three platforms side by side</h1>
 <p>${madeWhen()} Each picture is cut to what stands in it. Click it to see its whole window.</p>
+<p id="meant">${meant(learned.windows)}</p>
 ${mockups()}
 ${nowhere.length === 0 ? "" : `<p>No platform has built these yet: ${text(nowhere.join(", "))}.</p>`}
 ${faultsOf(broken, faults)}
@@ -96,6 +103,29 @@ function madeWhen(): string {
   return `Made on ${SYSTEMS[process.platform] ?? process.platform}, ${text(now)}.`
 }
 
+/**
+ * What differs on purpose, so that nobody takes it for a fault. The windows are measured, not written down
+ * again. The heights are `control.touch` and `control.pointer`, which the contracts give as a pair.
+ */
+function meant(windows: Learned["windows"]): string {
+  const most = (Object.keys(PLATFORMS) as Platform[]).flatMap((platform) => {
+    const sizes = Map.groupBy(
+      windows.filter((one) => one.platform === platform),
+      ({ size }) => size,
+    )
+    const [first] = [...sizes].sort(([, a], [, b]) => b.length - a.length)
+    return first === undefined ? [] : [{ size: first[0], name: PLATFORMS[platform].name }]
+  })
+  const areAlike = new Set(most.map(({ size }) => size)).size < 2
+  const list = most.map(({ size, name }) => `${size} for ${name}`).join(", ")
+  return [
+    "Some differences are on purpose and no faults.",
+    ...(areAlike ? [] : [`Most windows are ${list}, so whatever fills the width differs.`]),
+    "A control has its height for touch in Flutter and for a pointer on the web and in egui, so every control with a height differs.",
+    "A size with a half px holds a soft edge.",
+  ].join(" ")
+}
+
 /** The approved mockups, to be opened beside the page. */
 function mockups(): string {
   if (!existsSync(MOCKUPS)) return ""
@@ -119,9 +149,9 @@ function faultsOf(broken: (Failure & { line: string })[], faults: string[]): str
   return `<section id="faults"><h2>Not every picture is here</h2>\n<ul>\n${lines.join("\n")}\n</ul></section>`
 }
 
-/** One page of the galleries. What is wrong with its pictures goes to `faults`. */
-function sectionOf(page: Page, folder: string, faults: string[]): string {
-  const examples = page.examples.map((example) => articleOf(example, page.name, folder, faults))
+/** One page of the galleries. What its pictures tell goes to `learned`. */
+function sectionOf(page: Page, folder: string, learned: Learned): string {
+  const examples = page.examples.map((example) => articleOf(example, page.name, folder, learned))
   return `<section id="${text(page.name)}">
 <h2>${text(page.name)}</h2>
 ${examples.join("\n")}
@@ -129,14 +159,16 @@ ${examples.join("\n")}
 }
 
 /** An example with its two rows, the one in light and the one in dark. */
-function articleOf({ name, rows }: Example, page: string, folder: string, faults: string[]): string {
+function articleOf({ name, rows }: Example, page: string, folder: string, learned: Learned): string {
   const shown = rows.map(({ mode, places }) => ({
     mode,
     places: places.map(({ platform, place }) => {
       if ("missing" in place && place.isFault) {
-        faults.push(`${opening(platform)} made no picture of ${page}, ${name} in ${mode}.`)
+        learned.faults.push(`${opening(platform)} made no picture of ${page}, ${name} in ${mode}.`)
       }
-      return { platform, ...show(place, folder, faults) }
+      const one = show(place, folder, learned.faults)
+      if ("window" in one) learned.windows.push({ platform, size: sizeOf(one.window) })
+      return { platform, ...one }
     }),
   }))
   // The widest picture says how far all of them shrink to fit.
@@ -174,7 +206,7 @@ function show(place: Place, folder: string, faults: string[]): Shown {
       width: content.width / SCALE,
       height: content.height / SCALE,
     }
-    return { path, window, cut: withMargin(box, window), size: `${box.width} × ${box.height}` }
+    return { path, window, cut: withMargin(box, window), size: sizeOf(box) }
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error)
     faults.push(`The picture ${path} cannot be read: ${why}.`)
@@ -200,7 +232,7 @@ function figure(shown: Shown, title: string, example: string): string {
     `--window-width: ${window.width}; --window-height: ${window.height}`,
   ].join("; ")
   return `<figure>
-<figcaption><b>${title}</b> ${size} <small>in a window of ${window.width} × ${window.height}</small></figcaption>
+<figcaption><b>${title}</b> ${size} <small>in a window of ${sizeOf(window)}</small></figcaption>
 <a class="picture" href="${text(path)}" style="${box}"><img src="${text(path)}" alt="${text(`${title}, ${example}`)}" loading="lazy"></a>
 </figure>`
 }

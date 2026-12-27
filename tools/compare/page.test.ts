@@ -25,9 +25,8 @@ function newFolder(): string {
   return made
 }
 
-/** The picture of a window of 200 by 100 in scale 2, with one box in it, or empty without one. */
-function trialPicture(box?: Box) {
-  const [width, height] = [400, 200]
+/** The picture of a window of 200 by 100 in scale 2, or of another, with one box in it, or empty without one. */
+function trialPicture(box?: Box, [width, height] = [400, 200]) {
   const data = new Uint8Array(width * height * 4).fill(255)
   for (let y = 0; box && y < box.height; y++) {
     for (let x = 0; x < box.width; x++) data.set([200, 30, 30], ((box.y + y) * width + box.x + x) * 4)
@@ -70,6 +69,7 @@ function read(html: string) {
   let page = ""
   let example = ""
   let faults = ""
+  let meant = ""
   const last = () => rows.at(-1) as Row
   const place = (what: string) => {
     const { places } = last()
@@ -112,8 +112,12 @@ function read(html: string) {
       "#faults",
       whole((said) => (faults = said)),
     )
+    .on(
+      "header #meant",
+      whole((said) => (meant = said)),
+    )
     .transform(html)
-  return { rows, faults }
+  return { rows, faults, meant }
 }
 
 /** What stands in the rows of an example: the one in light and the one in dark. */
@@ -348,6 +352,33 @@ describe("the page of the three platforms", () => {
     const { html } = comparePage(made(both("trial/box", "web")))
     expect(html).toContain("12 × 6")
     expect(html).toContain("200 × 100")
+  })
+
+  test("says at the top what differs on purpose, with the windows in which most examples are drawn", () => {
+    const { folder, ...rest } = made([
+      ...both("trial/box", "web", "egui"),
+      ...both("trial/other", "web", "egui"),
+      "flutter/trial/box.light.png",
+    ])
+    // Flutter draws in a window of 80 by 160, and one example has a window of its own there too.
+    const narrow = encode(trialPicture({ x: 60, y: 40, width: 24, height: 12 }, [160, 320]))
+    for (const picture of ["box.dark", "other.light", "other.dark"]) {
+      writeFileSync(join(folder, `flutter/trial/${picture}.png`), narrow)
+    }
+    const { meant } = read(comparePage({ folder, ...rest }).html)
+    expect(meant).toContain(
+      "Most windows are 200 × 100 for the web, 80 × 160 for Flutter, 200 × 100 for egui, so whatever fills the width differs.",
+    )
+    expect(meant).toContain("its height for touch in Flutter and for a pointer on the web and in egui")
+    expect(meant).toContain("A size with a half px holds a soft edge")
+  })
+
+  test("says nothing of the windows when all of them are alike or none is there", () => {
+    for (const pictures of [both("trial/box", "web", "flutter", "egui"), []]) {
+      const { meant } = read(comparePage(made(pictures)).html)
+      expect(meant).toContain("for touch in Flutter")
+      expect(meant).not.toContain("window")
+    }
   })
 
   test("says so when nothing stands in a picture, and takes one that cannot be read for a fault", () => {
