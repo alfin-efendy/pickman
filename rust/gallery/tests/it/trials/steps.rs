@@ -241,6 +241,21 @@ fn type_writes_one_letter_after_the_other_each_with_its_event() {
 }
 
 #[test]
+fn a_line_break_that_is_typed_begins_a_line() {
+    let mount: Mount = |ui, options, _| {
+        let mut text = options.text("value").unwrap_or_default().to_owned();
+        let id = Id::unique("area");
+        let area = TextEdit::multiline(&mut text).id(id).show(ui).response;
+        part(ui, "input", &area);
+        ui.ctx()
+            .accesskit_node_builder(id, |node| node.set_label("Prompt"));
+        options.set("value", text);
+    };
+    let steps = json!([{ "press": "input" }, { "type": "a\nb" }]);
+    assert_leads_to(mount, &steps, &json!({ "options": { "value": "a\nb" } }));
+}
+
+#[test]
 fn what_is_typed_also_reaches_what_is_no_text_field() {
     let mount: Mount = |ui, options, emit| {
         let control = control(ui, options);

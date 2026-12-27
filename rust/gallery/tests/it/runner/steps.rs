@@ -124,9 +124,11 @@ impl Stage {
         Ok(())
     }
 
-    /// Writes one letter, also one that egui has no key for.
+    /// Writes one letter, also one that egui has no key for. A line break is the key Enter, because a text
+    /// field of egui takes none as a text.
     fn letter(&mut self, letter: char) {
         match Key::from_name(&letter.to_string()) {
+            _ if letter == '\n' => self.stroke(Key::Enter, Modifiers::NONE, None),
             Some(key) => self.stroke(key, Modifiers::NONE, Some(letter)),
             None => self.frame(0.0, vec![Event::Text(letter.to_string())]),
         }
