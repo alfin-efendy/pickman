@@ -76,6 +76,7 @@ List<_Control> _controlsOn(WidgetTester tester) {
   final view = tester.binding.renderViews.single;
   final controls = <SemanticsNode, _Control>{};
   final listeners = <RenderPointerListener>[];
+  // Those of them that belong to a detector.
   final ofDetectors = <RenderPointerListener>{};
   void visit(Element element) {
     if (element is RenderObjectElement) {
@@ -88,8 +89,12 @@ List<_Control> _controlsOn(WidgetTester tester) {
           object.onPointerDown != null &&
           _layerOf(object) != null) {
         final detector = _detectorOf(element);
-        if (detector == null || !_onlyDrags(detector)) listeners.add(object);
-        if (detector != null) ofDetectors.add(object);
+        if (detector == null) {
+          listeners.add(object);
+        } else if (!_onlyDrags(detector)) {
+          listeners.add(object);
+          ofDetectors.add(object);
+        }
       }
     }
     element.debugVisitOnstageChildren(visit);
@@ -144,7 +149,7 @@ List<_Control> _controlsOn(WidgetTester tester) {
 
   final all = controls.values.toList();
   for (final control in all) {
-    control.standAmong(all);
+    control.standAmong(all, ofDetectors);
   }
   return all;
 }
@@ -206,6 +211,9 @@ class _Control {
 
   /// Every other control of the page.
   late final List<_Control> _others;
+
+  /// Every detector of the page that hears a press, also one that belongs to no control.
+  late final Set<RenderPointerListener> _detectors;
 
   /// The largest piece of the page around it that holds no other control.
   late final RenderBox _alone;
@@ -293,21 +301,18 @@ class _Control {
         other._wants(both.center);
   }
 
-  /// Whether it takes a press on the middle of [other]: Flutter gives a tap to the first that hears it.
+  /// Whether it takes a press on the middle of [other].
   bool _covers(_Control other) {
     final middle = other._middle!;
     if (!other._shown.contains(middle)) return false;
     final result = HitTestResult();
     view.hitTest(result, position: middle);
-    for (final HitTestEntry(:target) in result.path) {
-      if (other.listeners.contains(target)) return false;
-      if (listeners.contains(target)) return true;
-    }
-    return false;
+    return _takes(result) && !other._takes(result);
   }
 
   /// Finds out what around it is its own, once every control has its listeners.
-  void standAmong(List<_Control> all) {
+  void standAmong(List<_Control> all, Set<RenderPointerListener> detectors) {
+    _detectors = detectors;
     _others = [
       for (final other in all)
         if (other != this) other,
@@ -348,7 +353,7 @@ class _Control {
     if (!_shown.contains(point)) return true;
     final result = HitTestResult();
     view.hitTest(result, position: point);
-    if (_hears(result)) return true;
+    if (_takes(result)) return true;
     final reached = {for (final entry in result.path) entry.target};
     final isCovered = reached.any(
       (target) =>
@@ -362,6 +367,15 @@ class _Control {
 
   bool _hears(HitTestResult result) =>
       result.path.any((entry) => listeners.contains(entry.target));
+
+  /// Whether a press is its own: Flutter gives a tap to the first detector that hears it.
+  bool _takes(HitTestResult result) {
+    for (final HitTestEntry(:target) in result.path) {
+      if (listeners.contains(target)) return true;
+      if (_detectors.contains(target)) return false;
+    }
+    return false;
+  }
 
   /// How far it goes from its middle to each of the four sides, as long as a point [counts].
   Rect _extent(bool Function(Offset point) counts) {

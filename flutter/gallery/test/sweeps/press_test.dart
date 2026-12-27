@@ -211,6 +211,27 @@ void main() {
         ),
         const {},
       ),
+    for (final behavior in const [
+      HitTestBehavior.opaque,
+      HitTestBehavior.translucent,
+    ])
+      (
+        'a button under something ${behavior.name} that no screen reader knows',
+        '"Save" cannot be pressed with a finger',
+        (_, _) => Stack(
+          children: [
+            button('Save', width: 100),
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: behavior,
+                excludeFromSemantics: true,
+                onTap: () {},
+              ),
+            ),
+          ],
+        ),
+        const {},
+      ),
     (
       'a button in another one',
       '"Row" and "Delete" overlap',
