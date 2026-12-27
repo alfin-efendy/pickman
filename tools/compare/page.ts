@@ -1,5 +1,5 @@
 // The page of `bun run compare`: every example in a row for light and one for dark, the web beside
-// Flutter beside egui. The three pictures of a row always have one scale, so that their sizes can be
+// Flutter beside egui. The pictures of an example always have one scale, so that their sizes can be
 // compared. The page needs no script; what it looks like stands in page.css.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs"

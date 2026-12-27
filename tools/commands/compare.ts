@@ -54,7 +54,8 @@ export async function start(args: string[]): Promise<number> {
     const file = join(FOLDER, "index.html")
     writeFileSync(file, html)
     for (const fault of faults) console.log(`  ${fault}`)
-    const missing = faults.length === 0 ? "" : ` Not every picture is there: ${faults.length} faults.`
+    const many = `${faults.length} fault${faults.length === 1 ? "" : "s"}`
+    const missing = faults.length === 0 ? "" : ` Not every picture is there: ${many}.`
     console.log(`${command}: ${pages.join(", ")}.${missing}`)
     console.log(file)
     return faults.length === 0 ? 0 : 1
