@@ -206,23 +206,27 @@ void main() {
       expect(heard, ['motion']);
     });
 
-    testWidgets('keeps it also where it covers the Switch and not the press', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        under(
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 86,
-            height: 28,
-            child: ColoredBox(color: PmColors.light.card),
+    testWidgets(
+      'keeps it also where it covers the Switch and not the press, which it does not hear',
+      (tester) async {
+        await tester.pumpWidget(
+          under(
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 86,
+              height: 28,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => heard.add('cover'),
+              ),
+            ),
           ),
-        ),
-      );
-      await pressAround(tester, 'motion');
-      expect(heard, isEmpty);
-    });
+        );
+        await pressAround(tester, 'motion');
+        expect(heard, isEmpty);
+      },
+    );
   });
 
   testWidgets('a ground that is drawn below it does not keep it', (

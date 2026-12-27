@@ -133,8 +133,9 @@ void main() {
     expect(thumb(tester), closeTo(14 + 20 * thumbAfter50, 0.01));
     await tester.pump(ms50);
     expect(thumb(tester), closeTo(14 + 20 * thumbAfter100, 0.01));
+    await tester.pump(ms80);
     expect(fillOf(control), isNot(light.primaryFill));
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 20));
     expect(fillOf(control), light.primaryFill);
     await tester.pumpAndSettle();
     expect(thumb(tester), 34);
