@@ -554,17 +554,11 @@ export function textsShown(): Shown[] {
 
 /**
  * Brings whatever the stylesheet moves to its end, on a page whose clock is the one of the browser. A
- * colour that is inherited may begin to move when the one above it has ended. A movement without an end
- * goes on, and one that is paused waits for a script.
+ * movement without an end goes on, and one that is paused waits for a script.
  */
 export function endMotion(): void {
-  const running = () =>
-    document
-      .getAnimations()
-      .filter(
-        ({ playState, effect }) =>
-          playState === "running" && Number.isFinite(effect?.getComputedTiming().endTime),
-      )
-  for (let round = 0, moving = running(); moving.length > 0 && round < 100; round++, moving = running())
-    for (const animation of moving) animation.finish()
+  for (const animation of document.getAnimations()) {
+    const { endTime } = animation.effect?.getComputedTiming() ?? {}
+    if (animation.playState === "running" && Number.isFinite(endTime)) animation.finish()
+  }
 }

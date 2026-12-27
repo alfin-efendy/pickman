@@ -163,7 +163,7 @@ test.describe("without JavaScript the sweep misses nothing", () => {
     ["@keyframes", "@keyframes enter { from { opacity: 0 } } p { animation: enter 5s step-end }"],
     ["@starting-style", "p { transition: opacity 5s step-end } @starting-style { p { opacity: 0 } }"],
     [
-      "one movement that follows another",
+      "a colour that a text takes from what is around it",
       "div, p { transition: color 5s } @starting-style { div { color: rgb(9, 9, 9) } }",
     ],
   ] as const)

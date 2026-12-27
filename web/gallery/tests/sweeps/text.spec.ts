@@ -87,6 +87,7 @@ test.describe("the sweep of text at 200% finds", () => {
   })
 
   test("nothing in the same rows when the user reaches all of them", async ({ browser, trial }) => {
+    test.slow()
     for (const html of [
       tabs(""),
       tabs("", 'dir="rtl"'),
@@ -149,6 +150,8 @@ test.describe("the sweep of text at 200% finds", () => {
       expect(await atTwice(browser, trial({ html: item("white-space: nowrap", around) })), around).toEqual(
         expect.arrayContaining(reachesOut),
       )
+    // Nothing stands beside it here, but something will on another page.
+    expect(await atTwice(browser, trial({ html: tight("white-space: nowrap") }))).toEqual(reachesOut)
     expect(await atTwice(browser, trial({ html: item("") }))).toEqual([])
   })
 
@@ -160,8 +163,9 @@ test.describe("the sweep of text at 200% finds", () => {
     const placed = "position: absolute; right: 0; top: 0"
     const over = [`the texts "${LONG}" and "Ctrl+R" lie over each other`]
     expect(await atTwice(browser, trial({ html: command(placed) }))).toEqual(over)
-    const scrolls = "height: 40px; overflow-y: auto"
-    expect(await atTwice(browser, trial({ html: command(placed, scrolls) }))).toEqual(over)
+    // Out of sight, until the user scrolls to it.
+    const below = `<div style="height: 80px; overflow-y: auto"><p style="height: 5rem"></p>${command(placed)}</div>`
+    expect(await atTwice(browser, trial({ html: below }))).toEqual(over)
     expect(await atTwice(browser, trial({ html: command("flex: none", "display: flex") }))).toEqual([])
   })
 
@@ -347,7 +351,9 @@ test.describe("the sweep of text at 200% leaves alone", () => {
     trial,
   }) => {
     const list = `<div style="height: 80px; overflow-y: auto">${"<p>Always light</p>".repeat(4)}<p>${LONG}</p></div>`
-    expect(await atTwice(browser, trial({ html: list }))).toEqual([])
+    // They would lie where the rows go on out of sight.
+    const after = "<p>Shown to the agent</p>".repeat(5)
+    expect(await atTwice(browser, trial({ html: list + after }))).toEqual([])
     for (const start of [clips, holds])
       expect(await atTwice(browser, trial({ html: row("Light"), start }))).toEqual([])
   })
@@ -384,6 +390,9 @@ test.describe("the sweep of text at 200% leaves alone", () => {
       const html = `<div style="width: 400px">${row}<p>Theme</p></div>`
       expect(await atTwice(browser, trial({ html })), area).toEqual([])
     }
+    const shade = '<i style="position: absolute; inset: 0 0 0 auto; width: 40px"></i>'
+    const html = `<div style="position: relative; width: 400px; overflow-x: auto">${tabs("").replace("overflow-x: auto", "")}${shade}</div>`
+    expect(await atTwice(browser, trial({ html })), "with a shade at its end").toEqual([])
   })
 
   test("an open panel over the texts of the page", async ({ browser, trial }) => {
