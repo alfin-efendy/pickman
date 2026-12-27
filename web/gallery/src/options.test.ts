@@ -64,7 +64,11 @@ describe("the events inside an option", () => {
   })
 
   test("carry the value of an entry in a list with one kind", () => {
-    const contract = tabs({ value: { type: "string" }, label: { type: "string" }, onPress: { type: "event" } })
+    const contract = tabs({
+      value: { type: "string" },
+      label: { type: "string" },
+      onPress: { type: "event" },
+    })
     const { made, told } = given("items", [{ value: "gpt-5.1", label: "Newest" }], contract)
     made[0]!["onPress"]!()
     expect(told).toEqual([["tab/gpt-5.1.onPress"]])

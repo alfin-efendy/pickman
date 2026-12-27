@@ -104,7 +104,7 @@ export async function readTree(page: Page, contract: Contract): Promise<Tree> {
       const own = announced.get(part.backendNodeId)
       if (own && roleOf(own) !== undefined) return read(own)
       // The part may be a box around the one element that is announced, such as a field in its frame.
-      const inside = outermost(part, (node) => {
+      const inside = outermost(part, contract, (node) => {
         const one = announced.get(node.backendNodeId)
         return one !== undefined && roleOf(one) !== undefined
       })
@@ -113,11 +113,18 @@ export async function readTree(page: Page, contract: Contract): Promise<Tree> {
   }
 }
 
-/** The elements inside one that `holds` takes, without what stands inside them. */
-function outermost(root: DomNode, holds: (node: DomNode) => boolean): DomNode[] {
+const partOf = (node: DomNode) => attributeOf(node, "data-part")?.split("/")[0]
+
+/**
+ * The elements inside one that `holds` takes, without what stands inside them. Another component and
+ * another part of the contract speak for themselves.
+ */
+function outermost(root: DomNode, contract: Contract, holds: (node: DomNode) => boolean): DomNode[] {
   return (root.children ?? []).flatMap((child) => {
-    if (attributeOf(child, "data-use") !== undefined) return []
-    return holds(child) ? [child] : outermost(child, holds)
+    const isApart =
+      attributeOf(child, "data-use") !== undefined || Object.hasOwn(contract.parts, partOf(child) ?? "")
+    if (isApart) return []
+    return holds(child) ? [child] : outermost(child, contract, holds)
   })
 }
 
@@ -127,8 +134,7 @@ function outermost(root: DomNode, holds: (node: DomNode) => boolean): DomNode[] 
  */
 function elementsOf(root: DomNode, contract: Contract): DomNode[] {
   if (attributeOf(root, "data-use") !== undefined) return []
-  const part = attributeOf(root, "data-part")?.split("/")[0]
-  if (part !== undefined && Object.hasOwn(contract.access.parts ?? {}, part)) return []
+  if (Object.hasOwn(contract.access.parts ?? {}, partOf(root) ?? "")) return []
   const isElement = root.nodeType === 1 && !["HTML", "HEAD", "BODY"].includes(root.nodeName)
   return [
     ...(isElement ? [root] : []),

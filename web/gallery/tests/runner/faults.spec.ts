@@ -376,9 +376,15 @@ test("the runner reports a part that is not there", async ({ run }) => {
 
 // The schema refuses such a key today. One that is new there must not pass unread.
 test("the runner reports a key that it does not know", async ({ run }) => {
-  const expected = { moving: false, colour: "red" } as Expectation
+  const expected = {
+    size: { control: { depth: 3 } },
+    access: { colour: "red" },
+    colour: "red",
+  } as unknown as Expectation
   expect(await run(button(), expected, { orientation: "landscape" } as object)).toEqual([
     "the runner does not know the key orientation of a case",
+    'access: colour: expected "red", found nothing',
+    "size: control: depth: the runner does not know this key",
     "colour: the runner does not know this key",
   ])
 })

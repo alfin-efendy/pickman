@@ -56,7 +56,8 @@ export function openStage(find: Find) {
       const { name } = scene.contract
       if (!component) return `${name} has no ${scene.fixture ? `fixture ${scene.fixture}` : "component"} here`
       parts.nameParts(Object.keys(scene.contract.parts))
-      await document.fonts.ready
+      // A letter that no page has drawn yet would be measured in another font.
+      await Promise.all([...document.fonts].map((face) => face.load()))
       try {
         application = mount(Application, {
           target: document.body,

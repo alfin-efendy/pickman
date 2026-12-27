@@ -346,3 +346,32 @@ Its helpers, and what its tests share, stand in `tools/generate/look/svelte/`.
 - A content or a focus node is a parameter of the mount, and one inside an entry a function of that
   entry. Where one is required, `MountedComponent.mount` is null and only a fixture shows the
   component.
+
+## The cases on the web
+
+`web/gallery/tests/cases.spec.ts` runs every case of every contract with `"web": true`, straight from
+`design/components/`, in Chromium and with both Sveltes of `versions.json`. In `web/gallery`,
+`bun run playwright test cases --grep Button` runs one component. `bun run check web` names each case,
+and `build/cases/web/<component>.json` holds what became of it.
+
+- A component gives each part `data-part="control"` or `data-part="row/large"`, on the element that is
+  drawn, takes the focus and is announced. `data-part` stands before `{...rest}`, so that a component
+  that brings another one of the kit along can call it by a part of its own:
+  `<Button data-part="close" />`. A name counts for the first element that has it.
+- The nearest part around the focus has it. What stands in a part that the contract names, or in another
+  component of a fixture, never counts for the part or the component around it.
+- `web/gallery/src/components/<component>/` makes a component a page of the gallery. `example.svelte`
+  holds the first example between `<!-- example -->` and `<!-- end of example -->`. The others are
+  mounted from `design/gallery/`, before their steps and in the text size of the page.
+- `<fixture>.svelte` beside it is a fixture. It takes the options and the events of the component as its
+  properties and hands them on. It writes `bind:checked` for each value that changes, because the runner
+  reads an option only from its binding and an event only from its function. Every other component stands
+  in an element with `data-use="field"`.
+- The page of a case has a clock of its own, which stands still between the steps. It drives timers,
+  frames and CSS transitions. After the last step it goes on only while something moves. A movement
+  that never ends has to be one of `looping()`, whose running loops do not count.
+- A live region has to stand on the page before its text comes; only an alert is heard at once.
+- `test` from `web/gallery/tests/runner/kit-test.ts` is for what a case cannot say: `run` takes a case of
+  one's own, and `open` gives the page, in which `stage.wait(350)` lets time go on.
+- Without a colour for its line, a part is a drawing. Its `lineWidth` is also a variable, such as
+  `--pm-spinner-track-line-width`.

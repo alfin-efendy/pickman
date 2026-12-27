@@ -259,6 +259,18 @@ test.describe("time", () => {
   })
 })
 
+test("a case is drawn in the fonts of the kit from its start", async ({ run }) => {
+  const told: Build = (_, trial) => {
+    for (const face of document.fonts)
+      trial.emit("onKey", `${face.family.replaceAll('"', "")} ${face.status}`)
+  }
+  const events = [
+    ["onKey", "Inter loaded"],
+    ["onKey", "JetBrains Mono loaded"],
+  ] as [string, string][]
+  expect(await run(told, { events })).toEqual([])
+})
+
 test("a case has its window, its text size and its motion", async ({ run }) => {
   const told: Build = (root, trial) => {
     root.innerHTML = '<div data-part="control" style="width: 2rem; height: 1px"></div>'

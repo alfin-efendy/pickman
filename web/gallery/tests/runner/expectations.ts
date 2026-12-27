@@ -24,6 +24,7 @@ type Outcome = {
 const TOLERANCE = 0.5
 
 const MISSING = "there is no such part on the page"
+const UNKNOWN = "the runner does not know this key"
 
 /** One function for each key of `expect`. Each gives the faults that it finds. */
 const COMPARE: { [key in keyof Expectation]-?: (expected: never, outcome: Outcome) => Promise<string[]> } = {
@@ -56,11 +57,14 @@ const COMPARE: { [key in keyof Expectation]-?: (expected: never, outcome: Outcom
 
   size: async (expected: NonNullable<Expectation["size"]>, { page }) =>
     ofParts(expected, page, async (_, size, box) => {
-      const found = { width: box.right - box.left, height: box.bottom - box.top }
-      return (["width", "height"] as const).flatMap((way) => {
-        const value = size[way]
-        if (value === undefined || Math.abs(found[way] - value) <= TOLERANCE) return []
-        return [`${way}: expected ${value}, found ${rounded(found[way])}`]
+      const found = new Map([
+        ["width", box.right - box.left],
+        ["height", box.bottom - box.top],
+      ])
+      return Object.entries(size).flatMap(([way, value]) => {
+        const is = found.get(way)
+        if (is === undefined) return [`${way}: ${UNKNOWN}`]
+        return Math.abs(is - value) <= TOLERANCE ? [] : [`${way}: expected ${value}, found ${rounded(is)}`]
       })
     }),
 
@@ -93,7 +97,7 @@ export async function compare(expected: Expectation, contract: Contract, page: P
     faults.push(...found.map((fault) => `${key}: ${fault}`))
   }
   const unknown = Object.keys(expected).filter((key) => !(key in COMPARE))
-  return [...faults, ...unknown.map((key) => `${key}: the runner does not know this key`)]
+  return [...faults, ...unknown.map((key) => `${key}: ${UNKNOWN}`)]
 }
 
 const shown = (value: unknown) => (value === undefined || value === null ? "nothing" : JSON.stringify(value))
