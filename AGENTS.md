@@ -245,6 +245,57 @@ Its helpers, and what its tests share, stand in `tools/generate/look/egui/`.
   every frame, and `emit_toast` tells its events.
 - The tests of the writer build what it writes in small workspaces below `rust/target/look-egui/`.
 
+## The theme and the gallery of the web
+
+- `<Theme>` writes every token as a variable into the head of the page. A stylesheet reads
+  `var(--pm-color-primary-text)`; `getTheme()` is for what a stylesheet cannot reach: `mode`,
+  `reduced`, `colors` and `words`. The theme stands in the context of Svelte, so nothing of it stands
+  in a module, where two pages of one server would share it.
+- Colours fade with a CSS transition. A change of `mode` or `primary` brings every fade of a colour to
+  its end, so a component does nothing for it. What changes a position, a size or a scale never uses
+  a CSS transition, which does not know `reduced`: it uses `moving(start, "place")` or `looping(…)`
+  of `web/svelte/src/theme/`. A component calls these and `getTheme()` while it starts, never later.
+- `web/svelte/src/tokens/values.ts` holds the tokens for TypeScript, with the springs, the curves and
+  the durations that `moving` and `looping` take.
+- A page of the gallery is one folder in `web/gallery/src/pages/`, whose `index.ts` gives its
+  examples; one that moves for ever says so with `moves: true`. The server of the gallery renders each
+  page before the browser takes it over, so a page may not need JavaScript to show its texts.
+- A browser test takes `test` from `web/gallery/tests/gallery-server.ts`, and gets the address of a
+  running gallery as `gallery`. `theme.spec.ts` runs in three browsers, the others in Chromium.
+- Stack blocks with margins in the gallery, not with grids inside grids: WebKit took 17 seconds for a
+  page of seven levels.
+## Svelte components and their contracts
+
+`tools/generate/writers/look-svelte.ts` writes three files from the contracts that have `"web": true`.
+Its helpers, and what its tests share, stand in `tools/generate/look/svelte/`.
+
+- `web/svelte/src/<component>/look.ts` holds `ButtonOptions`, the types of the choices and of the
+  entries, such as `ButtonVariant` and `DropdownMenuAction`, and `buttonDefaults`, `buttonMotion` and
+  `buttonNumbers`. The defaults within an entry or a group have the name of its type, such as
+  `dropdownMenuActionDefaults`. The `transition` of a movement goes to the behaviour layer as it
+  stands. `reduced` says what stays of it under reduced motion.
+- `look.css` beside it holds every value of the parts, in the cascade layer `pickman`. The component
+  imports it with `import "./look.css"` and gives a part the class `pm-button-control`. The outermost
+  element also gets the class `pm-button`; without it, the outermost part counts as that element, and
+  one component inside another of its kind takes the values of the outer one.
+- The outermost element carries the attributes: `data-variant="outline"`, `data-pressed="true"`,
+  `data-state-pressed`, `data-choice-selected`. An option that is neither a choice nor yes or no is
+  `data-icon="set"`, or has no attribute. A state counts as soon as its attribute is there, and Svelte
+  writes `data-state-pressed="false"` for `false`, so give `undefined` instead.
+- The part of an entry in a list carries `data-entry` with its kind, `item` where a list has only one
+  kind, and the attributes of its own fields, states and choices. Inside it, only these count. The
+  options of the component still come from the outermost element. No entry stands inside another one.
+- Code reads a scale and an `offset` from a variable, such as `--pm-button-control-scale`, and the
+  smallest press area from `--pm-button-press-area`. Neither the line nor the shadow of a part takes
+  room: both are its `box-shadow`. `look.css` has no transitions; the component starts them.
+- A component takes `Props<ButtonOptions>` and writes `{...rest satisfies Rest<ButtonOptions>}` on its
+  outermost element, both from `shared/rest.ts`. An option that it forgets is then an error that names
+  the option. `28-web-options.ts` fails for a component without that line.
+- `web/gallery/src/every-option.svelte` uses every option of every built component. A content is a
+  component of its own there, such as `<CardFooter>`, and stands in `CardOptions` as `footer?: never`.
+  The main content stands between the tags, beside a trigger as `<DialogContent>`. `wayOf` in
+  `types.ts` settles which is which.
+
 ## The theme and the gallery of Flutter
 
 - A widget reads `PmTheme.of(context)` in its `build`, never earlier: there it gets the text scale
