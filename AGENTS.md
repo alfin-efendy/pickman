@@ -543,6 +543,9 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
   answer holds the states hover, pressed and focus of this very frame, `fires` when it was pressed, and
   the `scale` of the press. `options.disabled` turns it off for everything; `busy` keeps the focus and takes
   no press. A component never asks `clicked()` or `hovered()` of egui.
+- `options.least` is the press area of the contract. It reaches out of a smaller control and ends where
+  another widget begins that is pressed or dragged. Two small controls meet half-way. So nobody who holds
+  controls has to do anything for it, but only what is drawn in the same layer is seen.
 - A press gives the control the focus, without the focus line. The line shows unless the pointer brought the
   focus, so a Label or a panel that moves it with `request_focus` does nothing for the line. A control that
   is not pressed, such as the panel of Tabs, asks `focused_by_key(ctx, id)`.

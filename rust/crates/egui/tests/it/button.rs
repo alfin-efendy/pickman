@@ -2,7 +2,7 @@
 
 use std::cell::Cell;
 
-use egui::accesskit::{Action, ActionRequest, Role, TreeId};
+use egui::accesskit::{Action, ActionRequest, Invalid, Role, TreeId};
 use egui::{Color32, Event, Id, Key, Rect, TouchPhase, Ui, pos2, vec2};
 use pickman_egui::shared::FieldScope;
 use pickman_egui::theme::color32;
@@ -89,6 +89,32 @@ fn a_click_that_takes_no_longer_than_a_frame_presses_once() {
     stage.frame(0.0, vec![button(middle, false), away]);
     stage.rest();
     assert_eq!(presses.get(), 2);
+}
+
+#[test]
+fn a_click_counts_however_its_events_fall_into_frames() {
+    let id = Id::unique("save");
+    let presses = Cell::new(0);
+    // The pointer comes, goes down, lets go and leaves the window.
+    for cuts in [&[1, 2, 3][..], &[1, 2], &[1, 3], &[2, 3], &[1], &[2], &[3]] {
+        presses.set(0);
+        let mut stage = Stage::open(|ui| show(ui, save().id(id), &presses));
+        let middle = stage.part("control").center();
+        let events = [
+            Event::PointerMoved(middle),
+            button(middle, true),
+            button(middle, false),
+            Event::PointerGone,
+        ];
+        let ends = cuts.iter().copied().chain([events.len()]);
+        let mut from = 0;
+        for end in ends {
+            stage.frame(16.0, events[from..end].to_vec());
+            from = end;
+        }
+        stage.rest();
+        assert_eq!((presses.get(), stage.focused()), (1, Some(id)), "cut at {cuts:?}");
+    }
 }
 
 #[test]
@@ -301,6 +327,33 @@ fn a_focus_that_the_application_gives_shows_the_line_behind_a_key_and_not_behind
     assert!(given(&mut stage));
     stage.click(pos2(600.0, 400.0));
     assert!(!given(&mut stage));
+}
+
+#[test]
+fn the_focus_line_is_as_before_when_the_user_comes_back_from_another_window() {
+    let presses = Cell::new(0);
+    let id = Id::unique("save");
+    let mut stage = Stage::open(|ui| show(ui, save().id(id), &presses));
+    let middle = stage.part("control").center();
+    let goes_and_comes = |stage: &mut Stage<'_>| {
+        // With Alt+Tab, whose Tab this window may still get.
+        let tab = Event::Key {
+            key: Key::Tab,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::ALT,
+        };
+        stage.frame(0.0, vec![tab]);
+        stage.activate(false);
+        stage.activate(true);
+        assert_eq!(stage.focused(), Some(id));
+        focus_line(stage).is_some()
+    };
+    stage.click(middle);
+    assert!(!goes_and_comes(&mut stage));
+    stage.key(Key::Tab);
+    assert!(goes_and_comes(&mut stage));
 }
 
 #[test]
@@ -846,6 +899,23 @@ fn in_a_disabled_field_it_does_nothing_and_leaves_the_dimming_to_the_field() {
     // Its name has to hold the text that it shows.
     assert_eq!(node.label(), Some("Save changes"));
     assert_eq!(node.description(), Some("Cannot be undone."));
+}
+
+#[test]
+fn in_a_field_with_an_error_it_keeps_its_name_and_is_announced_as_invalid() {
+    let scope = FieldScope {
+        label: Some("Sessions".into()),
+        description: Some("Cannot be undone.".into()),
+        error: Some("Choose a session first.".into()),
+        ..FieldScope::default()
+    };
+    let stage = Stage::open(|ui| {
+        scope.clone().show(ui, |ui| save().show(ui));
+    });
+    let node = stage.node(Role::Button);
+    assert_eq!(node.label(), Some("Save changes"));
+    assert_eq!(node.description(), Some("Choose a session first."));
+    assert_eq!(node.invalid(), Some(Invalid::True));
 }
 
 #[test]

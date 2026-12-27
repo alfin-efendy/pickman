@@ -4,8 +4,7 @@
 use std::cell::Cell;
 
 use egui::emath::TSTransform;
-use egui::{Event, Id, Key, Rect, ScrollArea, Sense, TouchPhase, Ui, vec2};
-use pickman_egui::Button;
+use egui::{Event, Id, Key, Rect, ScrollArea, Sense, TouchPhase, Ui, Vec2, vec2};
 use pickman_egui::shared::{PressOptions, Surface, part, pressable};
 use pickman_egui::theme::color32;
 use pickman_tokens::Colors;
@@ -44,6 +43,122 @@ fn a_small_control_takes_a_press_in_24_by_24_and_only_its_own_room() {
             presses.set(0);
             stage.click(place.center() + side);
             assert_eq!(presses.get(), wanted, "at {side}");
+        }
+    }
+}
+
+/// A small control in the middle of 60 by 60, close to four widgets of the application or to none. The two
+/// on the left and above are there before the control, and the others come behind it.
+fn among(ui: &mut Ui, others: &[(Vec2, Sense)], presses: &Cell<u32>, taken: &Cell<u32>, hover: &Cell<bool>) {
+    let (place, _) = ui.allocate_exact_size(vec2(60.0, 60.0), Sense::empty());
+    let other = |ui: &mut Ui, (way, sense): (Vec2, Sense)| {
+        // Its edge is 2 from the edge of the control.
+        let rect = Rect::from_center_size(place.center() + way * 17.0, vec2(20.0, 20.0));
+        let response = ui.interact(rect, Id::unique(("other", way.x as i32, way.y as i32)), sense);
+        if response.clicked() || response.drag_started() {
+            taken.set(taken.get() + 1);
+        }
+    };
+    let is_before = |way: Vec2| way.x < 0.0 || way.y < 0.0;
+    for one in others.iter().filter(|(way, _)| is_before(*way)) {
+        other(ui, *one);
+    }
+    let rect = Rect::from_center_size(place.center(), vec2(10.0, 10.0));
+    let press = pressable(ui, Id::unique("small"), rect, PressOptions::new(24.0));
+    part(ui, "control", &press.response);
+    hover.set(press.states.hover);
+    if press.fires {
+        presses.set(presses.get() + 1);
+    }
+    for one in others.iter().filter(|(way, _)| !is_before(*way)) {
+        other(ui, *one);
+    }
+}
+
+const SIDES: [Vec2; 4] = [vec2(-1.0, 0.0), vec2(0.0, -1.0), vec2(1.0, 0.0), vec2(0.0, 1.0)];
+
+#[test]
+fn what_belongs_to_a_widget_of_the_application_beside_it_stays_there() {
+    let (presses, taken, hover) = (Cell::new(0), Cell::new(0), Cell::new(false));
+    // One that is pressed, one that is dragged such as a slider, and one that does both such as a text field.
+    for sense in [Sense::click(), Sense::drag(), Sense::click_and_drag()] {
+        let others = SIDES.map(|way| (way, sense));
+        let mut stage = Stage::open(|ui| among(ui, &others, &presses, &taken, &hover));
+        let middle = stage.part("control").center();
+        for way in SIDES {
+            presses.set(0);
+            taken.set(0);
+            // Within 12 of the middle, so without the other one it would be a press on the control.
+            let at = middle + way * 9.0;
+            stage.point(at);
+            assert!(!hover.get(), "{sense:?}, at {way}");
+            stage.click(at);
+            assert_eq!((presses.get(), taken.get()), (0, 1), "{sense:?}, at {way}");
+        }
+        presses.set(0);
+        stage.click(middle + vec2(4.0, 4.0));
+        assert_eq!(presses.get(), 1);
+    }
+}
+
+#[test]
+fn where_nothing_is_beside_it_the_press_area_stays_24() {
+    let (presses, taken, hover) = (Cell::new(0), Cell::new(0), Cell::new(false));
+    let others = [(vec2(-1.0, 0.0), Sense::click())];
+    let mut stage = Stage::open(|ui| among(ui, &others, &presses, &taken, &hover));
+    let middle = stage.part("control").center();
+    // A row around it that can be pressed too, or a list that scrolls, holds it and is not beside it.
+    for way in &SIDES[1..] {
+        presses.set(0);
+        stage.click(middle + *way * 11.0);
+        assert_eq!((presses.get(), taken.get()), (1, 0), "at {way}");
+    }
+}
+
+#[test]
+fn a_ground_that_holds_the_control_does_not_make_its_press_area_smaller() {
+    let presses = Cell::new(0);
+    let mut stage = Stage::open(|ui| {
+        let row = Rect::from_min_size(ui.min_rect().min, vec2(200.0, 40.0));
+        ui.interact(row, Id::unique("row"), Sense::click_and_drag());
+        ui.add_space(15.0);
+        ui.horizontal(|ui| {
+            ui.add_space(15.0);
+            small(ui, Id::unique("small"), &presses);
+        });
+    });
+    let middle = stage.part("control").center();
+    for way in SIDES {
+        presses.set(0);
+        stage.click(middle + way * 11.0);
+        assert_eq!(presses.get(), 1, "at {way}");
+    }
+}
+
+#[test]
+fn between_two_small_controls_the_nearer_one_takes_the_press() {
+    let presses = [Cell::new(0), Cell::new(0)];
+    let mut stage = Stage::open(|ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            for (index, presses) in presses.iter().enumerate() {
+                small(ui, Id::unique(index), presses);
+            }
+        });
+    });
+    // From one middle to the other it is 16, and each reaches out by 7 of the 6 between them.
+    let left = stage.part("control").center();
+    for (away, wanted) in [(7.0, [1, 0]), (9.0, [0, 1])] {
+        // It stays so from frame to frame.
+        for _ in 0..3 {
+            presses.iter().for_each(|presses| presses.set(0));
+            stage.click(left + vec2(away, 0.0));
+            assert_eq!(
+                presses.each_ref().map(Cell::get),
+                wanted,
+                "{away} from the left one"
+            );
+            stage.frame(0.0, Vec::new());
         }
     }
 }
@@ -93,11 +208,16 @@ fn the_focus_line_has_the_radius_of_its_part_and_4_more() {
 #[test]
 fn a_finger_that_scrolls_the_page_presses_nothing() {
     let presses = Cell::new(0);
+    let looks_pressed = Cell::new(false);
     let mut stage = Stage::open(|ui| {
+        looks_pressed.set(false);
         ScrollArea::vertical().max_height(200.0).show(ui, |ui| {
             for index in 0..30 {
-                let answer = Button::new("Save changes").id(Id::unique(index)).show(ui);
-                presses.set(presses.get() + u32::from(answer.pressed()));
+                let (rect, _) = ui.allocate_exact_size(vec2(100.0, 40.0), Sense::empty());
+                let press = pressable(ui, Id::unique(index), rect, PressOptions::new(24.0));
+                part(ui, "control", &press.response);
+                presses.set(presses.get() + u32::from(press.fires));
+                looks_pressed.set(looks_pressed.get() || press.states.pressed);
             }
         });
     });
@@ -125,6 +245,7 @@ fn a_finger_that_scrolls_the_page_presses_nothing() {
     stage.rest();
 
     stage.frame(16.0, down(start));
+    assert!(looks_pressed.get());
     let mut finger = start;
     for _ in 0..8 {
         finger.y -= 6.0;
@@ -132,6 +253,9 @@ fn a_finger_that_scrolls_the_page_presses_nothing() {
             16.0,
             vec![touch(TouchPhase::Move, finger), Event::PointerMoved(finger)],
         );
+        // A finger that rests moves a little too. egui takes up to 6 for that, and so does the kit.
+        let went = start.y - finger.y;
+        assert_eq!(looks_pressed.get(), went <= 6.0, "after {went}");
     }
     stage.frame(16.0, Vec::new());
     // The page goes with the finger, which is still on the same Button when it lets go.

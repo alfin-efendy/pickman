@@ -15,8 +15,8 @@ use crate::theme::Theme;
 /// How a control takes a press.
 #[derive(Clone, Copy, Debug)]
 pub struct PressOptions {
-    /// How wide and how high its press area is at least. It reaches out of a smaller control, and takes no
-    /// room in the layout.
+    /// How wide and how high its press area is at least. It reaches out of a smaller control, takes no room
+    /// in the layout, and ends where another widget begins.
     pub least: f32,
     /// The keys that press it.
     pub keys: &'static [Key],
@@ -70,7 +70,7 @@ pub struct Press {
 /// - A press gives the control the focus too. The state focus holds only when the keyboard brought it.
 /// - The other keys do nothing but Tab, so the arrow keys and Escape leave the focus where it is.
 pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Press {
-    let area = Rect::from_center_size(rect.center(), rect.size().max(Vec2::splat(options.least)));
+    let area = press_area(ui, id, rect, options.least);
     // egui disables a whole piece of the window. It is made in any case, because egui counts the pieces, and
     // what stands behind the control has to keep its ids.
     let mut piece = UiBuilder::new().max_rect(area);
@@ -116,6 +116,53 @@ pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Pres
         fires,
         scale,
     }
+}
+
+/// Where a control takes a press: in its own place, and around it as far as nothing else is pressed or
+/// dragged there. In egui, what is drawn later would take what belongs to its neighbour.
+fn press_area(ui: &Ui, id: Id, rect: Rect, least: f32) -> Rect {
+    let full = Rect::from_center_size(rect.center(), rect.size().max(Vec2::splat(least)));
+    if full == rect {
+        return rect;
+    }
+    let place = |id: Id| id.with("place");
+    ui.data_mut(|data| data.insert_temp(place(id), rect));
+    // Those of the last frame, because some come only after this one.
+    let others: Vec<_> = ui.ctx().viewport(|viewport| {
+        let widgets = viewport.prev_pass.widgets.get_layer(ui.layer_id());
+        let others = widgets.filter(|other| {
+            let is_pressed = other.sense.senses_click() || other.sense.senses_drag();
+            is_pressed && other.id != id && other.interact_rect.intersects(full)
+        });
+        others.map(|other| (other.id, other.interact_rect)).collect()
+    });
+    let mut area = full;
+    for (other, taken) in others {
+        // Another control that reaches out of its place meets this one half-way.
+        let own = ui.data(|data| data.get_temp::<Rect>(place(other)));
+        let share = if own.is_some() { 0.5 } else { 1.0 };
+        let taken = own.unwrap_or(taken);
+        // How far it is away on each side, and how far the area reaches there. What holds the control, such
+        // as a row or a list, is on none of them.
+        let sides = [
+            (rect.left() - taken.right(), rect.left() - area.left()),
+            (rect.top() - taken.bottom(), rect.top() - area.top()),
+            (taken.left() - rect.right(), area.right() - rect.right()),
+            (taken.top() - rect.bottom(), area.bottom() - rect.bottom()),
+        ];
+        let beside = sides.into_iter().enumerate().filter(|(_, (gap, _))| *gap >= 0.0);
+        let Some((side, (gap, reach))) = beside.max_by(|(_, one), (_, two)| one.0.total_cmp(&two.0)) else {
+            continue;
+        };
+        let reach = reach.min(gap * share);
+        match side {
+            0 => area.min.x = rect.left() - reach,
+            1 => area.min.y = rect.top() - reach,
+            2 => area.max.x = rect.right() + reach,
+            _ => area.max.y = rect.bottom() + reach,
+        }
+    }
+    area
 }
 
 /// The pointer went down on a control, and has not let go yet.

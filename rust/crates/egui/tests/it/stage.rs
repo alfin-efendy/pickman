@@ -31,6 +31,7 @@ pub struct Stage<'a> {
     pub ctx: Context,
     draw: Box<dyn FnMut(&mut Ui) + 'a>,
     now: f64,
+    is_active: bool,
     shapes: Vec<ClippedShape>,
     nodes: Vec<Node>,
     asks: bool,
@@ -69,6 +70,7 @@ impl<'a> Stage<'a> {
             ctx,
             draw: Box::new(|_| ()),
             now: 0.0,
+            is_active: true,
             shapes: Vec::new(),
             nodes: Vec::new(),
             asks: false,
@@ -87,6 +89,7 @@ impl<'a> Stage<'a> {
             time: Some(self.now / 1000.0),
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))),
             events,
+            focused: self.is_active,
             ..RawInput::default()
         };
         let draw = &mut self.draw;
@@ -117,6 +120,13 @@ impl<'a> Stage<'a> {
             self.frame(step, Vec::new());
             left -= step;
         }
+    }
+
+    /// The user goes to another window, or comes back to this one.
+    pub fn activate(&mut self, is_active: bool) {
+        self.is_active = is_active;
+        self.frame(0.0, vec![Event::WindowFocused(is_active)]);
+        self.rest();
     }
 
     pub fn point(&mut self, at: Pos2) {
