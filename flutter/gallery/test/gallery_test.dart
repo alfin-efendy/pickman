@@ -499,6 +499,21 @@ void main() {
     });
   });
 
+  testWidgets('an example stands under its name, clear of all around it', (
+    tester,
+  ) async {
+    for (final (width, edge) in const [(390.0, 16.0), (700.0, 32.0)]) {
+      await open(tester, page: 'spinner', window: Size(width, 2000));
+      Rect name(String of) => tester.getRect(inside(of, of));
+      final spinner = tester.getRect(
+        find.descendant(of: example('small'), matching: find.byType(PmSpinner)),
+      );
+      expect((name('small').left, spinner.left), (edge, edge));
+      expect(spinner.top - name('small').bottom, 16);
+      expect(name('large').top - spinner.bottom, 32);
+    }
+  });
+
   testWidgets('the system bars take the mode of the theme', (tester) async {
     await open(tester, mode: 'dark');
     await tester.pump();
