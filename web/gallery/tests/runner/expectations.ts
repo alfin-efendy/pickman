@@ -53,7 +53,7 @@ const COMPARE: { [key in keyof Expectation]-?: (expected: never, outcome: Outcom
   announced: async (expected: string[], { said }) => one(expected, said),
 
   selection: async (expected: string, { page }) =>
-    one(expected, await page.evaluate(() => stage.selectedText())),
+    one(expected, (await page.evaluate(() => stage.selectedText())) ?? undefined),
 
   size: async (expected: NonNullable<Expectation["size"]>, { page }) =>
     ofParts(expected, page, async (_, size, box) => {
@@ -100,7 +100,15 @@ export async function compare(expected: Expectation, contract: Contract, page: P
   return [...faults, ...unknown.map((key) => `${key}: ${UNKNOWN}`)]
 }
 
-const shown = (value: unknown) => (value === undefined || value === null ? "nothing" : JSON.stringify(value))
+/** A value as JSON writes it. What JSON cannot write is nothing, and not null, which is a value. */
+function shown(value: unknown): string {
+  if (value === undefined) return "nothing"
+  if (typeof value === "string") return JSON.stringify(value)
+  if (Array.isArray(value)) return `[${value.map(shown).join(",")}]`
+  if (typeof value !== "object" || value === null) return String(value)
+  const fields = Object.entries(value).map(([name, field]) => `${JSON.stringify(name)}:${shown(field)}`)
+  return `{${fields.join(",")}}`
+}
 
 const differs = (expected: unknown, found: unknown) => `expected ${shown(expected)}, found ${shown(found)}`
 
@@ -146,8 +154,8 @@ function eventsOf(expected: unknown[][], found: unknown[][]): string[] {
     return at < 0
   })
   const why = [
-    ...missing.map((event) => `${JSON.stringify(event)} is missing`),
-    ...tooMany.map((event) => `${JSON.stringify(event)} is too many`),
+    ...missing.map((event) => `${shown(event)} is missing`),
+    ...tooMany.map((event) => `${shown(event)} is too many`),
   ]
   return [`${differs(expected, found)}: ${why.length === 0 ? "they are out of order" : why.join(", ")}`]
 }

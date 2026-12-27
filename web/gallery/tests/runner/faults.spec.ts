@@ -115,7 +115,41 @@ fault("an option that the component has set to null, where its default is expect
     root.innerHTML = '<button data-part="control">Go</button>'
     root.onclick = () => (trial.text = null as never)
   },
-  said: 'options: text: expected "", found nothing',
+  said: 'options: text: expected "", found null',
+})
+
+fault("an option that the component has set to undefined, where null is expected", {
+  steps: [press],
+  expected: { options: { text: null } },
+  right: (root, trial) => {
+    root.innerHTML = '<button data-part="control">Go</button>'
+    root.onclick = () => (trial.text = null as never)
+  },
+  wrong: (root, trial) => {
+    root.innerHTML = '<button data-part="control">Go</button>'
+    root.onclick = () => (trial.text = undefined as never)
+  },
+  said: "options: text: expected null, found nothing",
+})
+
+fault("an event with undefined, where null is expected", {
+  steps: [press],
+  expected: { events: [["onTextChange", null]] },
+  right: (root, trial) => {
+    root.innerHTML = '<button data-part="control">Go</button>'
+    root.onclick = () => trial.emit("onTextChange", null)
+  },
+  wrong: (root, trial) => {
+    root.innerHTML = '<button data-part="control">Go</button>'
+    root.onclick = () => trial.emit("onTextChange", undefined)
+  },
+  said: 'events: expected [["onTextChange",null]], found [["onTextChange",nothing]]: ["onTextChange",null] is missing, ["onTextChange",nothing] is too many',
+})
+
+test("the runner says that no text can be selected in what has the focus", async ({ run }) => {
+  expect(await run(button(), { selection: "path" }, { do: [{ focus: "control" }] })).toEqual([
+    'selection: expected "path", found nothing',
+  ])
 })
 
 fault("the focus", {
