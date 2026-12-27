@@ -474,7 +474,8 @@ list to change.
   where section 1 of `components.md` lets it. The list stands in `tests/sweeps/texts.ts`, by the classes
   `pm-<component>` and `pm-<component>-<part>`: a text in the open list of a Select has to wrap. A
   Typography with `maxLines` may end with one on its last line. A second copy of a label may be cut, as in
-  the pill of Tabs, when it is `aria-hidden`.
+  the pill of Tabs, when it is `aria-hidden`. The sweep knows `maxLines` by `data-max-lines="set"` on the
+  outermost element.
 - An ellipsis shows only in the element whose own lines hold the text, not in a flex box around it.
 - A text stays inside whatever holds it, also where one sees no edge: a height is a `min-height`, or a
   second line lies over what stands below. Only in an area that scrolls may a row be longer than its box.

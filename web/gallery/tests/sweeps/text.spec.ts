@@ -172,6 +172,19 @@ test.describe("the sweep of text at 200% finds", () => {
     expect(await atTwice(browser, trial({ html: tight(CLAMP) }))).toEqual([inItsHeight])
   })
 
+  // Its option is an attribute of the outermost element, as every one of a component in Svelte.
+  test("a Typography that ends early and has no `maxLines`", async ({ browser, trial }) => {
+    const text = (style: string, option = "") =>
+      `<div class="pm-typography" ${option}>${tight(style, 'class="pm-typography-text"')}</div>`
+    for (const [style, fault] of [
+      [CLAMP, inItsHeight],
+      [ELLIPSIS, atItsSide],
+    ] as const) {
+      expect(await atTwice(browser, trial({ html: text(style) })), style).toEqual([fault])
+      expect(await atTwice(browser, trial({ html: text(style, 'data-max-lines="set"') })), style).toEqual([])
+    }
+  })
+
   test("a text that does not grow, nor its lines", async ({ browser, trial }) => {
     expect(await atTwice(browser, trial({ html: tight("font-size: 16px") }))).toEqual([
       `the text "${LONG}" does not grow with the text size`,
@@ -292,8 +305,6 @@ test.describe("the sweep of text at 200% finds", () => {
       tight("overflow-y: scroll; height: 30px"),
       area("overflow: auto"),
       field("width: 100px; height: 1.5rem", `value="${LONG}"`),
-      // Section 1 of components.md lets a Typography with `maxLines` end early.
-      tight(CLAMP, 'class="pm-typography pm-typography-text"'),
       tight("height: 2.5rem; line-height: 2.5rem; width: 600px; background: silver"),
       tight("scale: 0.97; width: 600px"),
       `<div style="height: 60rem"></div>${LONG}`,

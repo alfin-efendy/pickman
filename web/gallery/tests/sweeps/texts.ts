@@ -19,8 +19,9 @@ const ONE_LINE: { [component: string]: string | undefined } = {
   select: "trigger",
 }
 
-/** The component whose option `maxLines` lets a text of several lines end with an ellipsis. */
+/** The component that may end with an ellipsis when it has the option `maxLines`, and the attribute of that. */
 const SEVERAL_LINES = "typography"
+const MAX_LINES = "[data-max-lines]"
 
 /** Less than this is rounding, and nobody sees it. */
 const LEAST = 0.5
@@ -53,7 +54,7 @@ function endOf(element: Element): "nowhere" | "in its line" | "after some lines"
       if (!found) continue
       owner ??= found.component
       if (owner !== found.component) return "nowhere"
-      if (owner === SEVERAL_LINES) return "after some lines"
+      if (owner === SEVERAL_LINES) return at.closest(MAX_LINES) ? "after some lines" : "nowhere"
       if (!Object.hasOwn(ONE_LINE, owner)) return "nowhere"
       const part = ONE_LINE[owner]
       if (part === undefined || part === found.part) return "in its line"
