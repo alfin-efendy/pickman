@@ -63,10 +63,11 @@ _keys = {
   'access': (expected, outcome) {
     final tree = expected! as Json;
     final role = tree['role'] as String?;
+    final contract = outcome.contract;
     return _access(
       tree,
-      accessOfComponent(role == null ? outcome.contract.roles : {role}),
-      isSilent: !nodesOfComponent().any((node) => node.speaks),
+      accessOfComponent(contract, role == null ? contract.roles : {role}),
+      isSilent: !nodesOfItself(contract).any((node) => node.speaks),
     );
   },
   'accessOf': (expected, outcome) => _ofParts(

@@ -6,8 +6,10 @@ import 'dart:ui';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pickman/pickman.dart';
+import 'package:pickman/src/shared/part.dart';
 import 'package:pickman_gallery/use.dart';
 
+import 'contract.dart';
 import 'scene.dart';
 
 /// What a screen reader gets of one node.
@@ -139,10 +141,22 @@ class Access {
 List<Access> nodesOfComponent() =>
     _nodesIn(WidgetsBinding.instance.rootElement!);
 
-List<Access> _nodesIn(Element root, {bool outermost = false}) {
+/// Those of the component itself: a part with a role of its own in the contract does not stand for it.
+List<Access> nodesOfItself(CaseContract contract) =>
+    _nodesIn(WidgetsBinding.instance.rootElement!, except: contract.hasRole);
+
+List<Access> _nodesIn(
+  Element root, {
+  bool outermost = false,
+  bool Function(String part)? except,
+}) {
   final nodes = <Access>[];
   void visit(Element element) {
     if (element.widget is Use && element != root) return;
+    if (element.widget case Part(:final name)
+        when except?.call(name) ?? false) {
+      return;
+    }
     if (element is RenderObjectElement) {
       if (_nodeOf(element.renderObject) case final node?) {
         nodes.add(Access(node));
@@ -163,8 +177,8 @@ SemanticsNode? _nodeOf(RenderObject object) => switch (object.debugSemantics) {
 
 /// The node that stands for the component: the first with one of these roles, else the first with
 /// any role, else the first that says something.
-Access? accessOfComponent(Set<String> roles) {
-  final nodes = nodesOfComponent();
+Access? accessOfComponent(CaseContract contract, Set<String> roles) {
+  final nodes = nodesOfItself(contract);
   return nodes.where((node) => node.roles.any(roles.contains)).firstOrNull ??
       nodes.where((node) => node.hasRole).firstOrNull ??
       nodes.where((node) => node.speaks).firstOrNull;

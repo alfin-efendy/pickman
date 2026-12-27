@@ -25,8 +25,17 @@ final trial = CaseContract({
     'label': {'type': 'string'},
   },
   'events': {'onPress': 'A press.', 'onKey': 'A key.'},
-  'parts': {'control': <String, Object?>{}, 'panel': <String, Object?>{}},
-  'access': {'role': 'button'},
+  'parts': {
+    'control': <String, Object?>{},
+    'panel': <String, Object?>{},
+    'row': <String, Object?>{},
+  },
+  'access': {
+    'role': 'button',
+    'parts': {
+      'row': {'role': 'button'},
+    },
+  },
   'cases': <Object?>[],
 });
 

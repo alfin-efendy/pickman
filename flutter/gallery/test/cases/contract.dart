@@ -39,6 +39,12 @@ class CaseContract {
   bool hasPart(String part) =>
       (json['parts']! as Json).containsKey(part.split('/').first);
 
+  /// Whether it gives this part a role of its own, as to the rows of a list.
+  bool hasRole(String part) => switch ((json['access']! as Json)['parts']) {
+    final Json parts => parts.containsKey(part.split('/').first),
+    _ => false,
+  };
+
   /// The option that each event changes.
   late final Map<String, String> changes = {
     for (final MapEntry(key: name, :value) in _options.entries)

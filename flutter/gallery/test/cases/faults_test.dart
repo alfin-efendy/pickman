@@ -408,6 +408,40 @@ void main() {
       said: 'access: role: expected "button", found "link"',
     );
 
+    // The contract gives the part `row` a role of its own.
+    Widget row(String label) => Part(
+      'row/$label',
+      child: Semantics(
+        container: true,
+        button: true,
+        label: label,
+        child: const SizedBox(width: 100, height: 48),
+      ),
+    );
+
+    fault(
+      'the role, where only a part with one of its own has it',
+      expected: {
+        'access': {'role': 'button', 'name': 'Copy path'},
+      },
+      right: (options, emit) => stack([row('Copy path'), button()]),
+      wrong: (options, emit) => stack([button(link: true), row('Copy path')]),
+      said: 'access: role: expected "button", found "link"',
+    );
+
+    fault(
+      'a role where none is expected, a part with one of its own aside',
+      expected: {
+        'access': {'role': 'none'},
+        'accessOf': {
+          'row/Rows': {'role': 'button'},
+        },
+      },
+      right: (options, emit) => stack([box('control'), row('Rows')]),
+      wrong: (options, emit) => stack([button(), row('Rows')]),
+      said: 'access: role: expected "none", found "button"',
+    );
+
     fault(
       'a role that no contract has a word for, where none is expected',
       expected: {

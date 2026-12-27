@@ -309,7 +309,8 @@ each case, and `build/cases/flutter/<component>.json` holds what became of it.
   name counts for the outermost part that has it. The focus of a part inside it that the contract names,
   or of another component in a `Use`, is not the focus of the part.
 - A fixture puts each other component into `Use('field', child: …)` from `flutter/gallery/lib/use.dart`.
-  Whatever stands in a `Use` is left out when a case asks for the component itself.
+  Whatever stands in a `Use` is left out when a case asks for the component itself, and so is a part that
+  has a role of its own under `access.parts` in the contract.
 - No time passes between two steps. A step waits only while something moves, until its part can be
   seen, and after the last step all motion ends. A movement that never ends has to be a `LoopingValue`.
 - Hover comes from a `MouseRegion`. The hover of `FocusableActionDetector` stays off after a touch.
