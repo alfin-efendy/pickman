@@ -20,6 +20,7 @@ class LoopingValue extends ChangeNotifier implements ValueListenable<double> {
        assert(duration > Duration.zero, 'a loop needs time'),
        _value = values.first {
     _ticker = vsync.createTicker(_tick)..start();
+    assert(_all.add(this));
   }
 
   final List<double> values;
@@ -30,6 +31,13 @@ class LoopingValue extends ChangeNotifier implements ValueListenable<double> {
   final bool keep;
 
   late final Ticker _ticker;
+
+  /// How many loops move now, in debug builds. Whoever waits for motion to end leaves them aside.
+  @visibleForTesting
+  static int get moving => _all.where((loop) => loop._ticker.isTicking).length;
+
+  /// Every loop that is not disposed. Empty in release builds.
+  static final Set<LoopingValue> _all = {};
 
   @override
   double get value => _value;
@@ -63,6 +71,7 @@ class LoopingValue extends ChangeNotifier implements ValueListenable<double> {
 
   @override
   void dispose() {
+    assert(_all.remove(this));
     _ticker.dispose();
     super.dispose();
   }

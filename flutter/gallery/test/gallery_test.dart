@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
 import 'package:pickman_gallery/gallery.dart';
+import 'package:pickman_gallery/mounts.g.dart';
 import 'package:pickman_gallery/pages.dart';
 import 'package:pickman_gallery/pages/tokens.dart';
 
@@ -381,10 +382,15 @@ void main() {
     testWidgets('each page and each example has a name of its own', (
       tester,
     ) async {
-      expect(galleryPages.map((page) => page.name), ['tokens', 'motion']);
+      // The pages of the components have their own test, components_test.dart.
+      expect(galleryPages.map((page) => page.name), [
+        'tokens',
+        'motion',
+        ...mountedComponents.keys,
+      ]);
       expect(
         {
-          for (final page in galleryPages)
+          for (final page in galleryPages.take(2))
             page.name: [
               for (final example in page.examples)
                 (example.name, example.moves),

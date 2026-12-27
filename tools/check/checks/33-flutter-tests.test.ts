@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { existsSync } from "node:fs"
+import { join } from "node:path"
 
 import { testNeeding } from "../needs"
 import { pathWithout, removeSandboxes, runCheck, runCheckWith, said, sandbox, trialFlutter } from "../sandbox"
@@ -91,6 +93,13 @@ describe("the check for the tests of Dart", () => {
     },
     600_000,
   )
+
+  test("what an earlier run wrote of the cases is gone, also when no test can run", () => {
+    const old = "build/cases/flutter/spinner.json"
+    const where = place(passing, { [old]: "{}" })
+    runCheckWith(where, pathWithout("flutter"), "flutter")
+    expect(existsSync(join(where, old))).toBe(false)
+  }, 600_000)
 
   test("a PATH without Flutter fails the check and names it", () => {
     const ran = runCheckWith(place(passing), pathWithout("flutter"), "flutter")
