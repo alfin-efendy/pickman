@@ -139,7 +139,15 @@ describe("the example of a page", () => {
   })
 
   test("is the reason alone on a platform without code, which stands nowhere else", () => {
-    const text = pageWith("button", (contract) => (contract.platforms.egui = "A desktop has menus."))
+    const text = pageWith(
+      "button",
+      (contract) =>
+        (contract.platforms = {
+          web: "Not built yet.",
+          flutter: "Not built yet.",
+          egui: "A desktop has menus.",
+        }),
+    )
     expect(example(text, "Svelte")).toBe("Not built yet.")
     expect(example(text, "Dart")).toBe("Not built yet.")
     expect(example(text, "Rust")).toBe("A desktop has menus.")
