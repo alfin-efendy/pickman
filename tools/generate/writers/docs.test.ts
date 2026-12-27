@@ -308,6 +308,22 @@ describe("the parts of a page", () => {
     expect(rowOf(partOf(text, "control"), "`lg`")?.[3]).toBe("not set")
   })
 
+  test("take set and unset for the two values of a choice where the option has them", () => {
+    const text = pageWith("button", (contract) => {
+      contract.options.price = { type: "enum", values: ["set", "unset"], default: "set" }
+      contract.parts.icon.gap = { price: { set: 4, unset: 0 } }
+      contract.parts.control.gap = { size: { sm: { price: { set: 6, unset: 0 } }, md: 8 } }
+      contract.access.role = { price: { set: "button", unset: "none" } }
+    })
+    expect(rowOf(partOf(text, "icon"), "`set`")).toEqual(["`set`", "4"])
+    expect(rowOf(partOf(text, "icon"), "`unset`")).toEqual(["`unset`", "0"])
+    expect(rowOf(partOf(text, "control"), "`sm`")?.[3]).toBe("`price` is `set`: 6<br>`price` is `unset`: 0")
+    expect(below(text, 2, "States and keys")).toContain(
+      "as `button` (`price` is `set`), by its `accessibleName`, or else by its `label`. " +
+        "It has no role while `price` is `unset`.",
+    )
+  })
+
   test("say of a part without a value that it has no look of its own", () => {
     const text = pageWith("spinner", (contract) => (contract.parts.track = {}))
     expect(partOf(text, "track")).toBe("It has no look of its own.")

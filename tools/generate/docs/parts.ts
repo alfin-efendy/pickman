@@ -3,7 +3,7 @@
 import type { Contract, Part } from "../../contracts/types"
 import { AXES, mapOf } from "../../contracts/value"
 import { blocks, code, prose, table } from "./text"
-import { cellOf, propertiesOf, type Property } from "./values"
+import { cellOf, propertiesOf, saysWhetherThere, type Property } from "./values"
 
 /** The properties of a part as the head of a column or of a row names them. */
 const PROPERTIES: Record<Property["name"], string> = {
@@ -41,14 +41,14 @@ function optionOf(value: Property["value"]): string | undefined {
 }
 
 /** The properties that no option chooses, one in each row. */
-const plain = (properties: Property[]) =>
+const plain = (properties: Property[], contract: Contract) =>
   table(
     ["Property", "Value"],
-    properties.map(({ name, value }) => [PROPERTIES[name], cellOf(value)]),
+    properties.map(({ name, value }) => [PROPERTIES[name], cellOf(value, contract)]),
   )
 
 /** The properties that run along one option, one in each column. */
-function along(axis: string, properties: Property[]): string {
+function along(axis: string, properties: Property[], contract: Contract): string {
   const columns = properties.map(({ name, value }) => ({
     head: PROPERTIES[name],
     // An underline that is not named is not there. Another property then keeps what it has.
@@ -56,32 +56,34 @@ function along(axis: string, properties: Property[]): string {
     entries: new Map(mapOf(value)!.entries),
   }))
   const entries = new Set(columns.flatMap((column) => [...column.entries.keys()]))
-  const named = (entry: string) => ({ set: "set", unset: "not set" })[entry] ?? code(entry)
+  const named = (entry: string) =>
+    saysWhetherThere(axis, entry, contract) ? (entry === "set" ? "set" : "not set") : code(entry)
   return table(
     [axis === "entry" ? "Entry" : code(axis), ...columns.map(({ head }) => head)],
     [...entries].map((entry) => [
       named(entry),
       ...columns.map((column) => {
         const value = column.entries.get(entry)
-        return value === undefined ? column.without : cellOf(value)
+        return value === undefined ? column.without : cellOf(value, contract)
       }),
     ]),
   )
 }
 
-function lookOf(part: Part): string {
+function lookOf(part: Part, contract: Contract): string {
   const tables = [...Map.groupBy(propertiesOf(part), ({ value }) => optionOf(value))].map(([axis, group]) =>
-    axis === undefined ? plain(group) : along(axis, group),
+    axis === undefined ? plain(group, contract) : along(axis, group, contract),
   )
   return blocks(prose(part.about), ...tables) || "It has no look of its own."
 }
 
-export function partsOf({ parts }: Contract): string {
+export function partsOf(contract: Contract): string {
+  const { parts } = contract
   const names = Object.keys(parts)
   if (names.length === 0) return "It has no parts of its own."
   return blocks(
     "A name with dots, such as `color.border`, is a token of the kit. " +
       "Any other length is in px: CSS pixels on the web, logical pixels in Flutter and points in egui.",
-    ...names.flatMap((name) => [`### ${code(name)}`, lookOf(parts[name]!)]),
+    ...names.flatMap((name) => [`### ${code(name)}`, lookOf(parts[name]!, contract)]),
   )
 }

@@ -1,19 +1,29 @@
 // A value of a contract in words: what stands at its ends, and when each of them holds.
 
-import type { AxisMap, Part, ValueProperty } from "../../contracts/types"
+import { fieldsOf } from "../../contracts/options"
+import type { AxisMap, Contract, Part, ValueProperty } from "../../contracts/types"
 import { branches, type End } from "../../contracts/value"
 import { code } from "./text"
 
 const DEVICES: Record<string, string> = { pointer: "web and egui", touch: "Flutter" }
 
+/**
+ * Whether an entry says if the option of its axis is there: `set` or `unset`. These two can also be the
+ * values of an enum.
+ */
+export const saysWhetherThere = (axis: string, entry: string, { options }: Contract): boolean =>
+  (entry === "set" || entry === "unset") &&
+  ![...Object.entries(options), ...fieldsOf(options)].some(
+    ([name, { values = [] }]) => name === axis && values.includes(entry),
+  )
+
 /** When a branch holds. It is empty for `rest`, which holds when nothing else does. */
-export function whenOf({ axis, entry }: { axis: string; entry: string }): string {
+function whenOf({ axis, entry }: { axis: string; entry: string }, contract: Contract): string {
   if (axis === "state" || axis === "choice") return entry === "rest" ? "" : entry
   if (axis === "device") return DEVICES[entry]!
   if (axis === "window") return `${entry} window`
   if (axis === "entry") return code(entry)
-  if (entry === "set") return `with ${code(axis)}`
-  if (entry === "unset") return `without ${code(axis)}`
+  if (saysWhetherThere(axis, entry, contract)) return `${entry === "set" ? "with" : "without"} ${code(axis)}`
   return `${code(axis)} is ${code(entry)}`
 }
 
@@ -32,11 +42,20 @@ export const propertiesOf = (part: Part): Property[] =>
     .map(([name, value]) => ({ name, value }) as Property)
 
 /** Each branch of a value with the words for when it holds. */
-export const readings = <E extends End>(value: E | AxisMap<E>): { when: string; end: E }[] =>
-  branches(value).map(({ axes, end }) => ({ when: axes.map(whenOf).filter(Boolean).join(", "), end }))
+export const readings = <E extends End>(
+  value: E | AxisMap<E>,
+  contract: Contract,
+): { when: string; end: E }[] =>
+  branches(value).map(({ axes, end }) => ({
+    when: axes
+      .map((branch) => whenOf(branch, contract))
+      .filter(Boolean)
+      .join(", "),
+    end,
+  }))
 
 /** A value as a cell of a table: one line for each of its branches. */
-export const cellOf = (value: End | AxisMap<End>): string =>
-  readings(value)
+export const cellOf = (value: End | AxisMap<End>, contract: Contract): string =>
+  readings(value, contract)
     .map(({ when, end }) => (when ? `${when}: ${endOf(end)}` : endOf(end)))
     .join("<br>")

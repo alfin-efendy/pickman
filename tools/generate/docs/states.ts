@@ -10,10 +10,12 @@ import { endOf, propertiesOf, readings } from "./values"
 const roleIn = ({ when, end }: { when: string; end: string }): string =>
   (end === "none" ? "no role" : code(end)) + (when && ` (${when})`)
 
-function announced({ access }: Contract): string {
+function announced(contract: Contract): string {
+  const { access } = contract
   const names = [access.name ?? []].flat().map((name) => `its ${code(name)}`)
-  const { none: without = [], role: named = [] } = Object.groupBy(readings<string>(access.role), ({ end }) =>
-    end === "none" ? "none" : "role",
+  const { none: without = [], role: named = [] } = Object.groupBy(
+    readings<string>(access.role, contract),
+    ({ end }) => (end === "none" ? "none" : "role"),
   )
   if (named.length === 0)
     return names.length === 0
@@ -48,7 +50,7 @@ const named = (states: string[]) => `the state${states.length === 1 ? "" : "s"} 
 function facts(contract: Contract): string {
   const { states = [], press, parts = {} } = contract.access
   const inLook = statesInLook(contract)
-  const area = (press === undefined ? [] : readings(press)).map(
+  const area = (press === undefined ? [] : readings(press, contract)).map(
     ({ when, end }) => `${endOf(end)} by ${endOf(end)}${when && ` (${when})`}`,
   )
   return bullets(
@@ -84,7 +86,7 @@ export function statesOf(contract: Contract): string {
         ["Part", "Role", "Name", "States"],
         parts.map(([part, { role, name, states = [] }]) => [
           code(part),
-          readings<string>(role).map(roleIn).join("<br>"),
+          readings<string>(role, contract).map(roleIn).join("<br>"),
           name ? code(name) : "none",
           and(states) || "none",
         ]),
