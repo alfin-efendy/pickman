@@ -6,7 +6,7 @@ import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { svelte } from "@sveltejs/vite-plugin-svelte"
 import * as newest from "svelte/compiler"
-import { build } from "vite"
+import { build, type InlineConfig } from "vite"
 
 export type Bundle = {
   /** The version of the Svelte that it was built with. */
@@ -16,13 +16,33 @@ export type Bundle = {
   styles: string[]
 }
 
+const NODE_ENV = process.env["NODE_ENV"]
+let building = 0
+
+/**
+ * Lets Vite work as for a page that is built. It writes that into the environment, where a gallery that
+ * a test starts later would find it and keep the reports to itself that it has for a developer. So the
+ * environment is as before when the last one is done.
+ */
+export async function asBuilt<Result>(work: () => Promise<Result>): Promise<Result> {
+  building++
+  process.env["NODE_ENV"] = "production"
+  try {
+    return await work()
+  } finally {
+    building--
+    if (building === 0 && NODE_ENV === undefined) delete process.env["NODE_ENV"]
+    else if (building === 0) process.env["NODE_ENV"] = NODE_ENV
+  }
+}
+
 /** The package that holds the oldest Svelte. Its types are written for the name `svelte` alone. */
 const OLDEST: string = "svelte-oldest"
 
 /** The module `entry`, a path from `web/gallery/`, with everything that it imports. */
 export async function bundle(entry: string, which: "newest" | "oldest" = "newest"): Promise<Bundle> {
   const compiler = which === "newest" ? newest : ((await import(`${OLDEST}/compiler`)) as typeof newest)
-  const built = await build({
+  const settings: InlineConfig = {
     configFile: false,
     root: join(import.meta.dirname, "..", ".."),
     logLevel: "error",
@@ -40,7 +60,8 @@ export async function bundle(entry: string, which: "newest" | "oldest" = "newest
       modulePreload: false,
       rollupOptions: { input: join(import.meta.dirname, "..", "..", entry) },
     },
-  })
+  }
+  const built = await asBuilt(() => build(settings))
   if (!("output" in built)) throw new Error(`Vite built no page of ${entry}`)
   const files = new Map(
     built.output.map((file) => [file.fileName, file.type === "chunk" ? file.code : file.source] as const),

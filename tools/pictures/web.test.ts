@@ -48,7 +48,7 @@ describe("the pictures of the web", () => {
     async () => {
       const file = join(folder(), "a file")
       writeFileSync(file, "")
-      await expect(make(["spinner"], file, 1)).rejects.toThrow("8 pictures were not made")
+      await expect(make(["spinner"], file, 1)).rejects.toThrow("make-pictures.ts` ended with 1")
     },
     SLOW,
   )
