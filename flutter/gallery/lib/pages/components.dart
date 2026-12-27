@@ -28,33 +28,39 @@ GalleryPage componentPage(
   for (final (index, example) in examples.indexed)
     GalleryExample(
       example['name']! as String,
-      // As wide as its content, as in an application.
-      (context) => Align(
-        alignment: AlignmentDirectional.centerStart,
-        heightFactor: 1,
-        child: index == 0
-            ? component.example(context)
-            : _scaled(
-                context,
-                example['textScale'] as num?,
-                Mounted(
-                  mount: switch (example['fixture']) {
-                    final String fixture => component.fixtures[fixture]!,
-                    _ => component.mount!,
-                  },
-                  options: example['with'] as Map<String, Object?>? ?? const {},
-                  changes: changes,
-                ),
+      (context) => index == 0
+          ? component.example(context)
+          : _scaled(
+              context,
+              example['textScale'] as num?,
+              Mounted(
+                mount: switch (example['fixture']) {
+                  final String fixture => component.fixtures[fixture]!,
+                  _ => component.mount!,
+                },
+                options: example['with'] as Map<String, Object?>? ?? const {},
+                changes: changes,
               ),
-      ),
+            ),
       moves: example['moves'] as bool? ?? false,
+      window: switch (example['window']) {
+        {'width': final num width, 'height': final num height} => Size(
+          width.toDouble(),
+          height.toDouble(),
+        ),
+        _ => null,
+      },
+      steps: (example['do'] as List<Object?>? ?? const []).cast(),
     ),
 ]);
 
-Widget _scaled(BuildContext context, num? scale, Widget child) => scale == null
-    ? child
-    : MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(textScaler: TextScaler.linear(scale.toDouble())),
-        child: child,
-      );
+/// An example with a text size of its own. Where the user has set one too, the larger one holds.
+Widget _scaled(BuildContext context, num? scale, Widget child) {
+  final ofUser = MediaQuery.textScalerOf(context).scale(1);
+  if (scale == null || ofUser != 1 && ofUser >= scale) return child;
+  return MediaQuery(
+    data: MediaQuery.of(context)
+        .copyWith(textScaler: TextScaler.linear(scale.toDouble())),
+    child: child,
+  );
+}
