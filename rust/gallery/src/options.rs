@@ -78,6 +78,11 @@ impl Options {
         self.0.insert(name.to_owned(), value.into());
     }
 
+    /// Every option that was set, also one that holds null.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {
+        self.0.iter().map(|(name, value)| (name.as_str(), value))
+    }
+
     #[must_use]
     pub fn get(&self, name: &str) -> Option<&Value> {
         self.0.get(name).filter(|value| **value != Value::Null)

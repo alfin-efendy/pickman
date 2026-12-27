@@ -214,7 +214,7 @@ fn each_switch_changes_the_whole_page_at_once() {
 
 #[test]
 fn without_a_name_the_gallery_opens_on_the_list_and_every_page_is_one_press_away() {
-    for page in PAGES {
+    for page in PAGES.iter() {
         let mut window = open("");
         assert_shows(&window, "pickman");
         window.get_by_label(page.name).click();
@@ -224,7 +224,7 @@ fn without_a_name_the_gallery_opens_on_the_list_and_every_page_is_one_press_away
         }
         window.get_by_label("All pages").click();
         window.run_ok();
-        for page in PAGES {
+        for page in PAGES.iter() {
             assert_shows(&window, page.name);
         }
         assert_eq!(window.query_all_by_label(page.examples[0].name).count(), 0);
@@ -382,7 +382,7 @@ fn no_text_is_cut_lies_on_another_or_is_wider_than_the_window() {
 
 #[test]
 fn an_example_can_be_drawn_alone() {
-    for page in PAGES {
+    for page in PAGES.iter() {
         for example in page.examples {
             let mut window = Harness::builder()
                 .with_size(vec2(1200.0, 4000.0))

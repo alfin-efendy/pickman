@@ -4,6 +4,7 @@
 pub mod choices;
 pub mod components;
 pub mod frame;
+pub mod mounted;
 #[rustfmt::skip]
 pub mod mounts;
 pub mod options;

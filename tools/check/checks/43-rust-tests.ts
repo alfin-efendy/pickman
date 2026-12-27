@@ -1,6 +1,7 @@
 // Every test of the Rust workspace: the units beside the code, the one integration binary of each
 // crate, and the examples in the documentation. A new test is found by cargo itself.
 
+import { rmSync } from "node:fs"
 import { join } from "node:path"
 
 import { isWhole, placeIn } from "../place"
@@ -119,6 +120,9 @@ function cratesOf(root: string): Record<string, string> {
 export function run(input: CheckInput): CheckResult {
   const failures: Failure[] = []
   const unbuilt = new Set<string>()
+  // The tests of the gallery write down what became of each case. What an earlier run wrote must not
+  // stand for one that did not run now.
+  rmSync(join(input.root, "build", "cases", "egui"), { recursive: true, force: true })
   // --all-targets leaves the documentation out, so its tests are a run of their own. Cargo stops at
   // the first binary with a failing test, unless it is told not to.
   for (const targets of ["--all-targets", "--doc"]) {

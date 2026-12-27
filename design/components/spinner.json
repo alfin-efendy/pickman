@@ -7,7 +7,7 @@
 
     "flutter": true,
 
-    "egui": "Not built yet."
+    "egui": true
   },
   "options": {
     "size": { "type": "enum", "values": ["sm", "md", "lg"], "default": "md" },

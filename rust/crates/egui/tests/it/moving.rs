@@ -3,7 +3,7 @@
 use core::time::Duration;
 
 use egui::{Context, Id};
-use pickman_egui::theme::{Kind, Loop, Spring, Transition, looping, moving};
+use pickman_egui::theme::{Kind, Loop, Spring, Transition, looping, moving, requests_of_loops};
 use pickman_egui::{Color, MotionPreference, Theme};
 use pickman_tokens::Motion;
 
@@ -276,4 +276,23 @@ fn a_loop_without_a_way_rests() {
         });
         assert_eq!((now.value, now.asks), (wanted, false));
     }
+}
+
+#[test]
+fn a_test_can_tell_the_requests_of_loops_from_the_others() {
+    let ctx = rested();
+    let requests = |draw: &dyn Fn()| {
+        let before = requests_of_loops(&ctx);
+        draw();
+        requests_of_loops(&ctx) - before
+    };
+    number(&ctx, 0.0, 0.0, LONG, Kind::Look);
+    let ends = || assert!(number(&ctx, 16.0, 1.0, LONG, Kind::Look).asks);
+    assert_eq!(requests(&ends), 0);
+    let repeats = || assert!(pulse(&ctx, 32.0, false).asks);
+    assert_eq!(requests(&repeats), 1);
+    // One that rests asks for nothing.
+    apply(&ctx, MotionPreference::Reduced);
+    let rests = || assert_eq!(pulse(&ctx, 48.0, false).value, 1.0);
+    assert_eq!(requests(&rests), 0);
 }

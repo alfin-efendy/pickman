@@ -71,7 +71,10 @@
 // end of Separator
 
 // Spinner
-// not built yet
+#[test]
+fn spinner() {
+    crate::run_cases("spinner");
+}
 // end of Spinner
 
 // Switch

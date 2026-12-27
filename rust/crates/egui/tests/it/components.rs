@@ -71,7 +71,8 @@
 // end of Separator
 
 // Spinner
-// not built yet
+#[path = "spinner.rs"]
+mod spinner;
 // end of Spinner
 
 // Switch

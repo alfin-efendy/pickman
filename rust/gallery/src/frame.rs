@@ -119,7 +119,7 @@ impl Gallery {
     fn list(&mut self, ui: &mut Ui) {
         let theme = Theme::of(ui.ctx());
         stack(ui, theme.space.s16, |ui| {
-            for page in PAGES {
+            for page in PAGES.iter() {
                 stack(ui, theme.space.s4, |ui| {
                     if pill(ui, page.name, Role::Link, None).clicked() {
                         self.choices.page = Some(page);

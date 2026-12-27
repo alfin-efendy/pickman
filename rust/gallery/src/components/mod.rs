@@ -71,7 +71,9 @@
 // end of Separator
 
 // Spinner
-// not built yet
+pub mod spinner {
+    pub mod example;
+}
 // end of Spinner
 
 // Switch

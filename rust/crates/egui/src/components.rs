@@ -71,7 +71,9 @@
 // end of Separator
 
 // Spinner
-// not built yet
+mod spinner;
+pub use spinner::Spinner;
+pub use spinner::look::SpinnerSize;
 // end of Spinner
 
 // Switch

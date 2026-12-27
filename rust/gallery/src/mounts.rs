@@ -99,7 +99,13 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Separator
 
     // Spinner
-    // not built yet
+    Mounted {
+        name: "spinner",
+        mount: Some(mount_spinner),
+        example: ("medium", crate::components::spinner::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Spinner
 
     // Switch
@@ -204,7 +210,19 @@ pub static COMPONENTS: &[Mounted] = &[
 // end of Separator
 
 // Spinner
-// not built yet
+use pickman_egui::{Spinner, SpinnerSize};
+
+/// Spinner with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_spinner(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>) {
+    let mut component = Spinner::new();
+    if let Some(size) = options.text("size").and_then(SpinnerSize::named) {
+        component = component.size(size);
+    }
+    if let Some(label) = options.text("label") {
+        component = component.label(label);
+    }
+    component.show(ui);
+}
 // end of Spinner
 
 // Switch

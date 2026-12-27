@@ -131,6 +131,13 @@ pub fn looping<'a>(
     (from + (to - from) * curve_at(curve, at - leg as f64)) as f32
 }
 
+/// How often loops have asked for the next frame. A test that counts every request tells by it whether
+/// something still moves that comes to an end.
+#[must_use]
+pub fn requests_of_loops(ctx: &Context) -> u64 {
+    with_kit(ctx, |kit| kit.movements.requests_of_loops)
+}
+
 /// Which frame of which window is being drawn, and its time in seconds.
 #[derive(Clone, Copy, Debug)]
 struct Now {
@@ -157,6 +164,7 @@ pub(super) struct Movements {
     movements: HashMap<(ViewportId, Id, bool), Movement>,
     /// When a loop began, and the last frame that asked for it.
     loops: HashMap<(ViewportId, Id), (f64, u64)>,
+    requests_of_loops: u64,
     /// The number and the time of the last frame.
     frames: HashMap<ViewportId, (u64, f64)>,
     /// The colours in force, and how often they have changed.
@@ -255,11 +263,12 @@ impl Movements {
         Some(states.map(|state| state.position))
     }
 
-    /// How long a loop goes on, in seconds.
+    /// How long a loop goes on, in seconds. It asks for the next frame afterwards.
     fn since(&mut self, now: Now, id: Id) -> f64 {
         let time = self.time(now);
         let (began, asked) = self.loops.entry((now.window, id)).or_insert((time, now.frame));
         *asked = now.frame;
+        self.requests_of_loops += 1;
         (time - *began).max(0.0)
     }
 

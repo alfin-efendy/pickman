@@ -1,8 +1,12 @@
 //! The pages of the gallery. Their names and the names of their examples are the same on every
 //! platform.
 
+#[rustfmt::skip]
+mod components;
 mod motion;
 mod tokens;
+
+use std::sync::LazyLock;
 
 use eframe::egui::Ui;
 
@@ -28,8 +32,9 @@ impl PartialEq for Page {
     }
 }
 
-/// Every page, in the order of the list.
-pub static PAGES: &[Page] = &[tokens::PAGE, motion::PAGE];
+/// Every page, in the order of the list: those that are written here, then one for each component.
+pub static PAGES: LazyLock<Vec<Page>> =
+    LazyLock::new(|| [&[tokens::PAGE, motion::PAGE], components::PAGES].concat());
 
 /// The page of that name.
 #[must_use]
