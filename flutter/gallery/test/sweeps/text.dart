@@ -72,7 +72,7 @@ List<String> _faultsOfTexts(
   CaseContract? contract,
   double textScale,
 ) {
-  final faults = <String>[];
+  final texts = <({String words, String? fault, bool mayBeCopy})>[];
   void visit(Element element) {
     if (element is RenderObjectElement) {
       final object = element.renderObject;
@@ -92,18 +92,32 @@ List<String> _faultsOfTexts(
         _ => ('', TextScaler.noScaling, null),
       };
       if (text.trim() != '' && !_isHidden(object)) {
-        if (!_grows(object, scaler, textScale)) {
-          faults.add('the text "$text" does not grow with the text size');
-        } else if (cut != null) {
-          faults.add('the text "$text" is cut: $cut');
-        }
+        final grows = _grows(object, scaler, textScale);
+        texts.add((
+          words: text,
+          fault: !grows
+              ? 'the text "$text" does not grow with the text size'
+              : cut != null
+              ? 'the text "$text" is cut: $cut'
+              : null,
+          mayBeCopy: grows && _isUnheard(object),
+        ));
       }
     }
     element.debugVisitOnstageChildren(visit);
   }
 
   visit(root);
-  return faults;
+  final whole = {
+    for (final text in texts)
+      if (text.fault == null) text.words,
+  };
+  return [
+    for (final (:words, :fault, :mayBeCopy) in texts)
+      // The pill of Tabs and of a Toggle Group is a window onto the labels in a second colour. No
+      // screen reader hears these, and each label stands below them as a whole.
+      if (fault != null && !(mayBeCopy && whole.contains(words))) fault,
+  ];
 }
 
 /// Whether a text is as large as the user asks for, by itself or with the line that it stands in.
@@ -176,6 +190,15 @@ bool _isHidden(RenderObject object) {
   for (RenderObject? one = object; one != null; one = one.parent) {
     if (one is RenderOpacity && one.opacity == 0) return true;
     if (one is RenderAnimatedOpacity && one.opacity.value == 0) return true;
+  }
+  return false;
+}
+
+/// Whether something around a text hides it from screen readers.
+bool _isUnheard(RenderObject text) {
+  for (RenderObject? one = text; one != null; one = one.parent) {
+    if (one is RenderExcludeSemantics && one.excluding) return true;
+    if (one is RenderSemanticsAnnotations && one.excludeSemantics) return true;
   }
   return false;
 }

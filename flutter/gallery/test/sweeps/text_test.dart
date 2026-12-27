@@ -48,6 +48,20 @@ const _line = SizedBox(
   child: Text(_words, maxLines: 1, overflow: TextOverflow.ellipsis),
 );
 
+/// A small window onto [_words], as the pill of a Toggle Group is one onto the labels in its colour.
+final _pill = ClipRect(
+  child: SizedBox(
+    width: 120,
+    height: 24,
+    child: OverflowBox(
+      maxWidth: double.infinity,
+      maxHeight: double.infinity,
+      alignment: Alignment.topLeft,
+      child: const Text(_words),
+    ),
+  ),
+);
+
 /// At most two lines, with an ellipsis at the end of the last one.
 const _twoLines = Text(_sentence, maxLines: 2, overflow: TextOverflow.ellipsis);
 
@@ -183,6 +197,18 @@ void main() {
       fault: '"$_words" does not grow',
     ),
     _trial(
+      'the piece of a label that a screen reader hears twice',
+      (_, _) => Stack(children: [const Text(_words), _pill]),
+      fault: '"$_words" is cut',
+    ),
+    _trial(
+      'a text that no screen reader hears and that stands nowhere as a whole',
+      (_, _) => ExcludeSemantics(
+        child: stack([room(height: 24, child: const Text(_words))]),
+      ),
+      fault: '"$_words" is cut',
+    ),
+    _trial(
       'what a step has opened',
       (options, emit) => stack([
         Control(onPress: () => emit('onCheckedChange', true)),
@@ -268,6 +294,14 @@ void main() {
       'a text that shrinks a little with its button',
       (_, _) => Transform.scale(scale: 0.97, child: const Text(_words)),
     ),
+    for (final (name, hidden) in [
+      ('ExcludeSemantics', ExcludeSemantics(child: _pill)),
+      ('Semantics', Semantics(excludeSemantics: true, child: _pill)),
+    ])
+      _trial(
+        'the piece of a label that is drawn twice, the second time in $name',
+        (_, _) => Stack(children: [const Text(_words), hidden]),
+      ),
     _trial(
       'the content of something that is folded up',
       (_, _) => const ClipRect(

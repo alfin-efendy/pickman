@@ -421,7 +421,8 @@ is found by both, and neither has a list to change.
 - A text ends with an ellipsis only where section 1 of `components.md` lets it. The list stands in
   `test/sweeps/text.dart`, by the names of the components and, where only one part is meant, of that
   part: a text in the open list of a Select has to wrap. A Typography with `maxLines` may end with one
-  on its last line.
+  on its last line. A second copy of a label may be cut, as in the pill of Tabs, when it is hidden from
+  screen readers.
 - A press area is where a press arrives, not what is drawn: a parent that is too small cuts it off. A
   control is what a screen reader can press, or what has a role that is pressed. What only leads to a
   control, such as a Label or a scrim, sets `excludeFromSemantics` and then counts as none.
