@@ -2,6 +2,10 @@
 //! It is a library so that its tests reach the pages; the program in `main.rs` opens the window.
 
 pub mod choices;
+pub mod components;
 pub mod frame;
+#[rustfmt::skip]
+pub mod mounts;
+pub mod options;
 pub mod pages;
 pub mod parts;

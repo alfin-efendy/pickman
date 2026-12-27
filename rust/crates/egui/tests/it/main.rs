@@ -1,9 +1,11 @@
 //! The integration tests of pickman-egui.
 
+mod components;
 mod drawing;
 mod fonts;
 mod frames;
 mod moving;
+mod names;
 mod reports;
 mod theme;
 
