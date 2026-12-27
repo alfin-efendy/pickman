@@ -70,6 +70,23 @@ describe("the page of a component to come", () => {
       expect({ file, none: statesOf(file).includes("`none`") }).toEqual({ file, none: false })
   })
 
+  test("denies its states only where neither it nor a part of it has one", () => {
+    const denied = (file: string) =>
+      statesOf(file)
+        .split("\n")
+        .find((line) => /no state/.test(line))
+    // The trigger of these two is expanded while the panel is open.
+    for (const file of ["popover", "dropdown-menu"])
+      expect({ file, denied: denied(file) }).toEqual({
+        file,
+        denied: "- It has no states of its own. Those of its parts stand in the table below.",
+      })
+    // The part of a Card with a role is its title, which has no state either.
+    for (const file of ["card", "separator"])
+      expect({ file, denied: denied(file) }).toEqual({ file, denied: "- It has no states." })
+    expect(denied("select")).toBeUndefined()
+  })
+
   test("gives each value of a movement its unit, and the share of the time behind it", () => {
     const values = (what: string) => rowOf(below(pageOf("select"), 2, "Motion"), `\`${what}\``)?.[2]
     expect(values("list.y")).toBe("0 px at 0%, 0 px at 40%, 8 px at 100%")

@@ -44,7 +44,7 @@ function statesInLook({ parts }: Contract): string[] {
 }
 
 function facts(contract: Contract): string {
-  const { states = [], press } = contract.access
+  const { states = [], press, parts = {} } = contract.access
   const inLook = statesInLook(contract)
   const area = (press === undefined ? [] : readings(press)).map(
     ({ when, end }) => `${endOf(end)} by ${endOf(end)}${when && ` (${when})`}`,
@@ -54,7 +54,11 @@ function facts(contract: Contract): string {
       announced(contract),
       states.length > 0 ? `A screen reader announces the states ${and(states)}.` : "",
       inLook.length > 0 ? `Its look changes in the states ${and(inLook)}.` : "",
-      states.length + inLook.length === 0 ? "It has no states." : "",
+      states.length + inLook.length > 0
+        ? ""
+        : Object.values(parts).some((part) => part.states?.length)
+          ? "It has no states of its own. Those of its parts stand in the table below."
+          : "It has no states.",
       area.length > 0 ? `Its press area is at least ${and(area)}.` : "",
     ].filter(Boolean),
   )
