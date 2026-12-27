@@ -190,7 +190,9 @@ void main() {
       expect(heard, isEmpty);
     });
 
-    testWidgets('a DragTarget keeps what is dropped on it', (tester) async {
+    testWidgets('a DragTarget keeps what is dropped on it, and its press', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         above(
           Column(
@@ -203,6 +205,8 @@ void main() {
         ),
       );
       await drop(tester);
+      expect(heard, ['target']);
+      await tester.tapAt(beside(tester));
       expect(heard, ['target']);
     });
 

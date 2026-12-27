@@ -181,6 +181,22 @@ void main() {
       expect(presses, 0);
     });
 
+    testWidgets('a second finger does not end the look of the first', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app(save(variant: PmButtonVariant.secondary)));
+      final first = await tester.startGesture(tester.getCenter(button));
+      final second = await tester.startGesture(
+        tester.getCenter(button) + const Offset(10, 0),
+      );
+      await second.up();
+      await tester.pump();
+      await tester.pump(ms160);
+      expect(fillOf(button), light.pressed);
+      await first.up();
+      expect(presses, 1);
+    });
+
     testWidgets('it shrinks to 0.97 while it is pressed', (tester) async {
       await tester.pumpWidget(app(save()));
       final label = find.text('Save');

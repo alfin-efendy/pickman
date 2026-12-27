@@ -250,6 +250,7 @@ void main() {
         height: 200,
         child: Stack(
           children: [
+            Positioned.fill(child: ColoredBox(color: PmColors.light.card)),
             Center(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -321,7 +322,7 @@ void main() {
       await tester.tapAt(tester.getCenter(called('motion')));
       expect(heard, ['cover']);
       await pressAround(tester, 'motion');
-      expect(heard, isNot(contains('motion')));
+      expect(heard, ['cover']);
     });
   });
 
