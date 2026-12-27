@@ -16,14 +16,14 @@ use super::{on_the_page, plain, said, trial};
 use crate::shown::Shown;
 use crate::trials::{SIZE, piece};
 
-const LONG: &str = "Save changes and run the tests of every project on this device before the next release of the kit, then tell everybody";
+pub const LONG: &str = "Save changes and run the tests of every project on this device before the next release of the kit, then tell everybody";
 
-fn says(shown: &Shown) -> String {
+pub fn says(shown: &Shown) -> String {
     said(shown, holds_at_twice_the_size)
 }
 
 #[track_caller]
-fn assert_holds(shown: &Shown) {
+pub fn assert_holds(shown: &Shown) {
     assert_eq!(says(shown), "");
 }
 

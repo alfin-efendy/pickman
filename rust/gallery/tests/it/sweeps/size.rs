@@ -1,10 +1,11 @@
 //! At a zoom factor of 2, no text is cut except the one-line texts of the contracts, every text is twice
 //! as large, and nothing is wider than the window.
 
-use std::collections::BTreeSet;
+use core::ptr;
+use std::collections::{BTreeMap, BTreeSet};
 
 use eframe::egui::{
-    Event, Modifiers, MouseWheelSource, MouseWheelUnit, Rect, Shape, TouchPhase, Vec2, pos2, vec2,
+    Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, Rect, Shape, TouchPhase, Vec2, pos2, vec2,
 };
 use pickman_egui::shared::drawn;
 
@@ -163,19 +164,37 @@ fn cut(shown: &Shown, window: &Window, seen: &[Text], open: Open<'_>) -> Result<
         .collect())
 }
 
-/// Whether the same text stands whole in the same place, and screen readers do not get this one. So a
-/// text changes its colour at the edge of the pill that glides below it.
+/// Whether the same text with the same end stands in the same place and shows at least as much of itself,
+/// and screen readers do not get this one. So a text changes its colour at the edge of the pill that
+/// glides below it. The one that shows more is judged for both.
 fn is_second_copy(window: &Window, seen: &[Text], text: &Text) -> bool {
-    let is_here = |other: &&Text| other.text == text.text && other.place.min.distance(text.place.min) <= NEAR;
+    let is_here = |other: &&Text| {
+        other.text == text.text
+            && other.place.min.distance(text.place.min) <= NEAR
+            && other.letters.max.distance(text.letters.max) <= NEAR
+    };
+    let shows = |one: &Text, other: &Text| {
+        let piece = drawn_piece(other);
+        !piece.is_positive() || drawn_piece(one).expand(NEAR).contains_rect(piece)
+    };
     let copies: Vec<_> = seen.iter().filter(is_here).collect();
-    let is_whole = |other: &Text| !other.is_elided && other.clip.expand(NEAR).contains_rect(other.letters);
-    let announced = access::all(window).into_iter().filter(|node| {
-        let is_around = node
-            .place(window)
-            .is_some_and(|place| place.expand(NEAR).contains(text.place.center()));
-        is_around && node.name().as_deref() == Some(&text.text)
-    });
-    copies.iter().any(|other| is_whole(other)) && announced.count() < copies.len()
+    let (before, after) = copies.split_at(copies.iter().take_while(|copy| !ptr::eq(**copy, text)).count());
+    // Of two that show the same, the first is judged.
+    let is_shown = before.iter().any(|other| shows(other, text))
+        || after
+            .iter()
+            .any(|other| shows(other, text) && !shows(text, other));
+    // A tab and the label in it say the same once, and two tabs say it twice.
+    let mut announced = BTreeMap::<_, usize>::new();
+    for node in access::all(window) {
+        let place = node.place(window);
+        if place.is_some_and(|place| place.expand(NEAR).contains(text.place.center()))
+            && node.name().as_deref() == Some(&text.text)
+        {
+            *announced.entry(node.role()).or_default() += 1;
+        }
+    }
+    is_shown && announced.into_values().all(|times| times < copies.len())
 }
 
 fn is_in_a_field(window: &Window, text: &Text) -> bool {
@@ -185,7 +204,7 @@ fn is_in_a_field(window: &Window, text: &Text) -> bool {
 
 /// The nodes that hold a text, seen from where it begins.
 fn around<'a>(window: &'a Window, text: &Text) -> impl Iterator<Item = access::Access<'a>> {
-    let begins = visible(text).left_center();
+    let begins = begins(text);
     let nodes = access::all(window).into_iter();
     nodes.filter(move |node| {
         let place = node.place(window);
@@ -193,16 +212,16 @@ fn around<'a>(window: &'a Window, text: &Text) -> impl Iterator<Item = access::A
     })
 }
 
-/// The piece of a text that is drawn, or the edge of its clip that is nearest to it.
-fn visible(text: &Text) -> Rect {
-    let seen = text.letters.intersect(text.clip);
-    if seen.is_positive() {
-        return seen;
-    }
-    Rect::from_min_max(
-        text.clip.clamp(text.letters.min),
-        text.clip.clamp(text.letters.max),
-    )
+/// The piece of a text that its clip lets through. It has no size when nothing does.
+fn drawn_piece(text: &Text) -> Rect {
+    text.letters.intersect(text.clip)
+}
+
+/// Where a text begins: of the piece that is drawn, or when it is out of sight, of the whole of it.
+fn begins(text: &Text) -> Pos2 {
+    let piece = drawn_piece(text);
+    let piece = if piece.is_positive() { piece } else { text.letters };
+    piece.left_center()
 }
 
 /// Whether a text is one of those that end with an ellipsis when their room is too small.
@@ -223,7 +242,7 @@ fn may_be_elided(shown: &Shown, window: &Window, text: &Text) -> bool {
 /// The component that a text belongs to, by the name of its page. None for a text of the application, and
 /// for one of a component that only the one that brings it along knows.
 fn component_of(shown: &Shown, window: &Window, text: &Text) -> Option<String> {
-    let begins = visible(text).left_center();
+    let begins = begins(text);
     let parts = drawn(&window.ctx).parts.into_iter();
     let innermost = parts
         .filter(|part| part.rect.expand(NEAR).contains(begins))
@@ -295,13 +314,25 @@ fn hidden(text: &Text) -> Vec<(Vec2, f32)> {
     x.into_iter().chain(y).collect()
 }
 
+/// The place in a clip that is nearest to a point. A clip without a size lies between the edge of an item
+/// that is out of sight and the edge of its list, and then it is the one of the list.
+fn nearest(clip: Rect, to: Pos2) -> Pos2 {
+    let near = |low: f32, high: f32, to: f32| if to > high { high } else { to.max(low) };
+    pos2(
+        near(clip.left(), clip.right(), to.x),
+        near(clip.top(), clip.bottom(), to.y),
+    )
+}
+
 /// How far the wheel moves the texts of a side, at most as far as the farthest has to go.
 fn reach(stage: &mut Stage, side: &Side<'_>) -> f32 {
     let farthest = side.texts.iter().max_by(|one, other| one.1.total_cmp(&other.1));
     let Some((text, far)) = farthest else { return 0.0 };
     // Level with the text: across its way, a list that scrolls cuts nothing, and its clip goes on.
     let clip = side.clip.intersect(stage.window.ctx.content_rect());
-    let (middle, level) = (clip.center(), clip.clamp(text.letters.center()));
+    let level = nearest(clip, text.letters.center());
+    // The clip of an item that is out of sight has no size, and only the edge of its list is known.
+    let middle = if clip.is_positive() { clip.center() } else { level };
     let over = if side.way.x == 0.0 {
         pos2(level.x, middle.y)
     } else {

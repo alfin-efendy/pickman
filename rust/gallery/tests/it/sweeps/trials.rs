@@ -1,5 +1,6 @@
 //! The tests of the sweeps, with trial examples that each break one rule, or look as if they did.
 
+mod pills;
 mod rest;
 mod size;
 
