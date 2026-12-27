@@ -42,6 +42,8 @@ pub struct Scene {
     /// Every event since the start, as a contract writes it: the name, and the value if it has one.
     pub events: Vec<Json>,
     is_open: bool,
+    /// What stands around the component. Nothing outside it belongs to the component.
+    pub around: Option<Id>,
     /// How large the component was in the last frame.
     size: Vec2,
 }
@@ -53,11 +55,13 @@ impl Scene {
             options,
             events: Vec::new(),
             is_open: false,
+            around: None,
             size: Vec2::INFINITY,
         }
     }
 
     fn draw(&mut self, ui: &mut Ui) {
+        self.around = Some(ui.unique_id());
         if !self.is_open {
             return;
         }
@@ -76,8 +80,11 @@ impl Scene {
     }
 }
 
+/// The window with the scene in it.
+pub type Window = Harness<'static, Scene>;
+
 pub struct Stage {
-    pub window: Harness<'static, Scene>,
+    pub window: Window,
     /// The time of the last frame, in milliseconds.
     now: f64,
     text_scale: f32,
@@ -216,6 +223,13 @@ impl Stage {
         parts
             .filter(|part| part.name == name)
             .min_by_key(|part| part.seen.is_none())
+    }
+
+    /// Draws the window without the component, until nothing moves any more.
+    pub fn take_away(&mut self) -> Result<(), Fault> {
+        self.scene_mut().is_open = false;
+        self.draw();
+        self.settle()
     }
 
     /// What has the keyboard focus.

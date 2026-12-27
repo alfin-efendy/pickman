@@ -16,7 +16,7 @@ use pickman_egui::MotionPreference;
 use pickman_gallery::mounts::Mounted;
 use serde_json::Value as Json;
 
-use contract::{Contract, entries, value_of};
+use contract::{Contract, entries, only_known, unknown, value_of};
 use stage::{Scene, Setting, Stage};
 
 /// Why a case has failed, in one line.
@@ -35,6 +35,18 @@ pub fn run_case(contract: &Contract, component: &Mounted, case: &Json) -> Vec<Fa
 }
 
 fn attempt(contract: &Contract, component: &Mounted, case: &Json) -> Result<Vec<Fault>, Fault> {
+    let keys = [
+        "it",
+        "with",
+        "fixture",
+        "window",
+        "motion",
+        "textScale",
+        "do",
+        "expect",
+        "only",
+    ];
+    only_known(case, &keys)?;
     let name = contract.name();
     let mount = match case["fixture"].as_str() {
         Some(wanted) => {
@@ -54,6 +66,7 @@ fn attempt(contract: &Contract, component: &Mounted, case: &Json) -> Result<Vec<
     }
     let number = |json: &Json| json.as_f64().map(|number| number as f32);
     let window = &case["window"];
+    only_known(window, &["width", "height"])?;
     let setting = Setting {
         // A window without a size in its case is that of a desktop.
         size: vec2(
@@ -61,9 +74,10 @@ fn attempt(contract: &Contract, component: &Mounted, case: &Json) -> Result<Vec<
             number(&window["height"]).unwrap_or(800.0),
         ),
         text_scale: number(&case["textScale"]).unwrap_or(1.0),
-        motion: match case["motion"].as_str() {
-            Some("reduced") => MotionPreference::Reduced,
-            _ => MotionPreference::System,
+        motion: match &case["motion"] {
+            Json::Null => MotionPreference::System,
+            motion if motion == "reduced" => MotionPreference::Reduced,
+            other => return Err(unknown(&format!("the motion {other}"))),
         },
     };
     let mut stage = Stage::open(Scene::new(mount, options), &setting);
@@ -74,7 +88,12 @@ fn attempt(contract: &Contract, component: &Mounted, case: &Json) -> Result<Vec<
     }
     stage.settle()?;
     stage.check_names()?;
-    Ok(expect::compare(&case["expect"], contract, &stage))
+    let mut faults = expect::compare(&case["expect"], contract, &stage);
+    // A case has passed only when nothing breaks down or moves on without the component.
+    if let Err(fault) = stage.take_away() {
+        faults.push(format!("taken away: {fault}"));
+    }
+    Ok(faults)
 }
 
 /// What a panic says, in one line.

@@ -4,7 +4,7 @@ use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2};
 use serde_json::Value as Json;
 
 use super::Fault;
-use super::contract::{entries, value_of};
+use super::contract::{entries, only_known, unknown, value_of};
 use super::stage::Stage;
 
 impl Stage {
@@ -16,6 +16,7 @@ impl Stage {
                 "focus" => self.focus(word),
                 "press" => self.press(word, 0.0),
                 "hold" => {
+                    only_known(what, &["part", "ms"]).map_err(|fault| format!("step {step}: {fault}"))?;
                     let part = what["part"].as_str().unwrap_or_default();
                     self.press(part, what["ms"].as_f64().unwrap_or_default())
                 }
@@ -37,7 +38,7 @@ impl Stage {
                     self.wait(what.as_f64().unwrap_or_default());
                     Ok(())
                 }
-                _ => Err("the runner does not know this step".to_owned()),
+                _ => Err(unknown(kind)),
             };
             done.map_err(|fault| format!("step {step}: {fault}"))?;
         }

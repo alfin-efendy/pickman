@@ -1,6 +1,7 @@
 //! The tests of the runner itself, with test contracts and components that do one thing right or wrong.
 
 mod faults;
+mod pinned;
 mod record;
 mod roles;
 mod steps;
@@ -26,7 +27,11 @@ fn contract() -> Contract {
             "value": { "type": "string", "event": "onValueChange" },
             "href": { "type": "string", "default": "#", "only": ["web"] }
         },
-        "access": { "role": "button", "name": "label" },
+        "access": {
+            "role": "button",
+            "name": "label",
+            "parts": { "title": { "role": "heading" } }
+        },
         "cases": []
     }))
 }

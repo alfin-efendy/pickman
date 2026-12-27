@@ -6,7 +6,7 @@ use serde_json::{Value as Json, json};
 
 use super::Fault;
 use super::access::{self, Access};
-use super::contract::{Contract, entries, json_of};
+use super::contract::{Contract, entries, json_of, only_known, unknown};
 use super::stage::Stage;
 
 /// How far a size and a place may be from what the case says, in pixels.
@@ -42,11 +42,8 @@ struct Seen<'a> {
 pub fn compare(expected: &Json, contract: &Contract, stage: &Stage) -> Vec<Fault> {
     let seen = Seen { contract, stage };
     let mut faults = Vec::new();
-    for (key, _) in entries(expected) {
-        assert!(
-            KEYS.iter().any(|(known, _)| known == key),
-            "the runner does not know {key}"
-        );
+    if let Err(fault) = only_known(expected, &KEYS.map(|(key, _)| key)) {
+        faults.push(fault);
     }
     for (key, compare) in KEYS {
         if let Some(expected) = expected.get(key) {
@@ -147,11 +144,9 @@ fn visible(expected: &Json, seen: Seen<'_>) -> Vec<Fault> {
 }
 
 fn access_of_component(expected: &Json, seen: Seen<'_>) -> Vec<Fault> {
-    let roles = match expected["role"].as_str() {
-        Some(role) => vec![role],
-        None => seen.contract.roles(),
-    };
-    access_tree(expected, access::of_component(&seen.stage.window, &roles))
+    let role = expected["role"].as_str();
+    let found = access::of_component(&seen.stage.window, seen.contract, role);
+    access_tree(expected, found)
 }
 
 fn access_of_parts(expected: &Json, seen: Seen<'_>) -> Vec<Fault> {
@@ -167,7 +162,10 @@ fn access_tree(expected: &Json, found: Option<Access<'_>>) -> Vec<Fault> {
         if is_silent {
             return Vec::new();
         }
-        one(expected, &found.map_or(Json::Null, |access| access.read(key)))
+        match found.map_or(Some(Json::Null), |access| access.read(key)) {
+            Some(found) => one(expected, &found),
+            None => vec![unknown(key)],
+        }
     })
 }
 
@@ -189,10 +187,10 @@ fn size(expected: &Json, seen: Seen<'_>) -> Vec<Fault> {
     of_parts(expected, seen, |part, expected| {
         let place = seen.stage.place(&part);
         each(expected, |way, expected| {
-            let found = if way == "width" {
-                place.width()
-            } else {
-                place.height()
+            let found = match way {
+                "width" => place.width(),
+                "height" => place.height(),
+                _ => return vec![unknown(way)],
             };
             let wanted = expected.as_f64().unwrap_or(f64::NAN) as f32;
             if (found - wanted).abs() <= TOLERANCE {
@@ -229,7 +227,7 @@ fn relate(relation: &Json, stage: &Stage) -> Option<Fault> {
         "before" => one.right() <= two.left() + TOLERANCE,
         "after" => one.left() >= two.right() - TOLERANCE,
         "inside" => two.expand(TOLERANCE).contains_rect(one),
-        _ => panic!("{how} is no relation of a case"),
+        _ => return Some(unknown(how)),
     };
     (!holds).then(|| {
         format!(
