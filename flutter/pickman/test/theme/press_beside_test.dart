@@ -307,6 +307,14 @@ void main() {
           TableRow(children: [SizedBox(height: 60, child: fill)]),
         ],
       ),
+      'a box that takes presses, and that a panel hangs on':
+          CompositedTransformTarget(
+            link: LayerLink(),
+            child: const IgnorePointer(
+              ignoring: false,
+              child: SizedBox(width: 100, height: 60, child: fill),
+            ),
+          ),
       'an icon of the kit': const PmIcon(PmIcons.eye),
       'a Spinner of the kit': const PmSpinner(),
       'a theme of its own': const PmTheme(

@@ -82,7 +82,7 @@ class PressReach extends SingleChildRenderObjectWidget {
           const ColoredBox(color: Color(0x00000000)),
           LayoutBuilder(builder: (_, _) => const SizedBox.shrink()),
         ])
-          widget.createRenderObject(context).runtimeType,
+          (widget.createRenderObject(context)..dispose()).runtimeType,
       });
 }
 
@@ -94,6 +94,7 @@ const _silent = {
   RenderPhysicalModel,
   RenderPhysicalShape,
   RenderImage,
+  TextureBox,
   RenderCustomPaint,
   // What changes how something looks.
   RenderOpacity,
@@ -110,6 +111,8 @@ const _silent = {
   RenderRotatedBox,
   RenderFittedBox,
   RenderRepaintBoundary,
+  RenderOffstage,
+  RenderLeaderLayer,
   // Layout.
   RenderPadding,
   RenderPositionedBox,
@@ -133,6 +136,9 @@ const _silent = {
   RenderTable,
   RenderCustomSingleChildLayoutBox,
   RenderCustomMultiChildLayoutBox,
+  // Two that keep a press from what stands in them, and hear none themselves.
+  RenderIgnorePointer,
+  RenderAbsorbPointer,
   // What speaks to a screen reader only, and the theme itself.
   RenderSemanticsAnnotations,
   RenderMergeSemantics,
