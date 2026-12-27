@@ -79,14 +79,18 @@ Color? fillOf(Finder component) =>
 Drawn? ringOf(Finder component) =>
     drawnBy(component).where((one) => one.width == 2).firstOrNull;
 
-/// A mouse over [at], which goes away with the test.
-Future<TestGesture> mouseOver(WidgetTester tester, Offset at) async {
-  final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-  await mouse.addPointer(location: Offset.zero);
-  addTearDown(mouse.removePointer);
-  await mouse.moveTo(at);
+/// A mouse or a pen over [at], which goes away with the test.
+Future<TestGesture> hoverOver(
+  WidgetTester tester,
+  Offset at, {
+  PointerDeviceKind kind = PointerDeviceKind.mouse,
+}) async {
+  final pointer = await tester.createGesture(kind: kind);
+  await pointer.addPointer(location: Offset.zero);
+  addTearDown(pointer.removePointer);
+  await pointer.moveTo(at);
   await tester.pump();
-  return mouse;
+  return pointer;
 }
 
 Future<void> tab(WidgetTester tester) async {

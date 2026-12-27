@@ -99,9 +99,7 @@ class _PmSwitchState extends State<PmSwitch>
             label: widget.label,
             hint: field.hint,
             isRequired: field.required ? true : null,
-            validationResult: field.invalid
-                ? SemanticsValidationResult.invalid
-                : SemanticsValidationResult.none,
+            validationResult: field.validation,
           ),
           builder: (context, states) => Opacity(
             opacity: look.trackOpacity(

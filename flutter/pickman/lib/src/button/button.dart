@@ -109,6 +109,8 @@ class _PmButtonState extends State<PmButton>
           label: widget.accessibleName ?? label,
           value: loading ? theme.words.loading : null,
           hint: field.hint,
+          isRequired: field.required ? true : null,
+          validationResult: field.validation,
         ),
         builder: (context, states) => Opacity(
           opacity: look.controlOpacity(

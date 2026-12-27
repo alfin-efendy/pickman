@@ -74,7 +74,7 @@ void main() {
       await tester.pump(ms160);
       expect(fillOf(button), PmColors.light.pressed);
       await finger.up();
-      await mouseOver(tester, below);
+      await hoverOver(tester, below);
       await tester.pump(ms160);
       expect(fillOf(button), PmColors.light.hover);
     },

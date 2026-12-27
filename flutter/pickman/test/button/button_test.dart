@@ -83,19 +83,22 @@ void main() {
   });
 
   group('a mouse and a finger', () {
-    testWidgets('a mouse shows hover while it is over the Button', (
-      tester,
-    ) async {
-      await tester.pumpWidget(app(save(variant: PmButtonVariant.secondary)));
-      expect(fillOf(button), light.card);
-      final mouse = await mouseOver(tester, tester.getCenter(button));
-      await tester.pump(ms160);
-      expect(fillOf(button), light.hover);
-      await mouse.moveTo(Offset.zero);
-      await tester.pump();
-      await tester.pump(ms160);
-      expect(fillOf(button), light.card);
-    });
+    for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.stylus]) {
+      testWidgets('${kind.name}: hover shows while it is over the Button', (
+        tester,
+      ) async {
+        await tester.pumpWidget(app(save(variant: PmButtonVariant.secondary)));
+        expect(fillOf(button), light.card);
+        final at = tester.getCenter(button);
+        final pointer = await hoverOver(tester, at, kind: kind);
+        await tester.pump(ms160);
+        expect(fillOf(button), light.hover);
+        await pointer.moveTo(Offset.zero);
+        await tester.pump();
+        await tester.pump(ms160);
+        expect(fillOf(button), light.card);
+      });
+    }
 
     testWidgets('a finger shows no hover, neither during the press nor after', (
       tester,
@@ -162,6 +165,19 @@ void main() {
       await tester.pump(ms160);
       expect(fillOf(button), light.hover);
       await mouse.up();
+      expect(presses, 0);
+    });
+
+    testWidgets('a Button that goes while it is pressed breaks nothing', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app(save()));
+      final finger = await tester.startGesture(tester.getCenter(button));
+      await tester.pump();
+      await tester.pumpWidget(app(const SizedBox.shrink()));
+      await finger.moveBy(const Offset(0, 5));
+      await finger.up();
+      expect(tester.takeException(), isNull);
       expect(presses, 0);
     });
 
@@ -430,8 +446,11 @@ void main() {
       'leaves the Button as wide as its content where there is room',
       (tester) async {
         await tester.pumpWidget(app(save()));
-        final label = tester.getSize(find.text('Save')).width;
-        expect(tester.getSize(button), Size(label + 40, 48));
+        final wide = Size(tester.getSize(find.text('Save')).width + 40, 48);
+        expect(tester.getSize(button), wide);
+        // A row sets no limit to what stands in it.
+        await tester.pumpWidget(app(Row(children: [save()])));
+        expect(tester.getSize(button), wide);
       },
     );
 
@@ -450,7 +469,7 @@ void main() {
           tester.renderObject<RenderParagraph>(find.text('Save')).text.style!;
       expect(style().decoration, isNot(TextDecoration.underline));
       expect(style().color, light.primaryText);
-      await mouseOver(tester, tester.getCenter(button));
+      await hoverOver(tester, tester.getCenter(button));
       await tester.pump(ms160);
       expect(style().decoration, TextDecoration.underline);
       expect(fillOf(button), isNull);
@@ -537,7 +556,7 @@ void main() {
       );
       double opacity() => tester.widget<Opacity>(find.byType(Opacity)).opacity;
       expect(opacity(), PmOpacity.base.disabled);
-      await mouseOver(tester, tester.getCenter(button));
+      await hoverOver(tester, tester.getCenter(button));
       await tester.pump(ms160);
       expect(fillOf(button), light.card);
       await tester.tap(button);
@@ -546,17 +565,36 @@ void main() {
       expect(opacity(), 1);
     });
 
-    testWidgets('a scope around it disables it and does not dim it', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      await tester.pumpWidget(app(FieldScope(disabled: true, child: save())));
-      expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
-      expect(announced(tester, button), isSemantics(isEnabled: false));
-      await tester.tap(button);
-      expect(presses, 0);
-      semantics.dispose();
-    });
+    testWidgets(
+      'a Field around it disables it, does not dim it, and is announced with it',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        await tester.pumpWidget(
+          app(
+            FieldScope(
+              label: 'Accent colour',
+              description: 'Of the whole application.',
+              error: 'Choose one.',
+              disabled: true,
+              child: save(),
+            ),
+          ),
+        );
+        expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
+        expect(
+          announced(tester, button),
+          isSemantics(
+            label: 'Save',
+            hint: 'Choose one.',
+            isEnabled: false,
+            validationResult: SemanticsValidationResult.invalid,
+          ),
+        );
+        await tester.tap(button);
+        expect(presses, 0);
+        semantics.dispose();
+      },
+    );
   });
 
   testWidgets('a change of the mode shows at once, also on the way', (
@@ -564,7 +602,7 @@ void main() {
   ) async {
     const secondary = PmButtonVariant.secondary;
     await tester.pumpWidget(app(save(variant: secondary)));
-    await mouseOver(tester, tester.getCenter(button));
+    await hoverOver(tester, tester.getCenter(button));
     await tester.pump(ms80);
     await tester.pumpWidget(app(save(variant: secondary), mode: PmMode.dark));
     expect(fillOf(button), PmColors.dark.hover);

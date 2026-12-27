@@ -1,8 +1,10 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 /// What a Field sets for the control in it. A control reads it with [FieldScope.of], and announces
-/// [hint], [required] and [invalid] with its name. Checkbox, Switch and Toggle keep their own label as
-/// their name, the others take [label].
+/// [hint], [required] and [validation] with its name. Checkbox, Switch and Toggle keep their own label as
+/// their name, the others take [label]. A Button keeps its own too, because its name has to hold the
+/// text that it shows.
 ///
 /// Whoever holds a second control beside the one of the Field, such as the Buttons of an Input Group,
 /// puts a scope of its own around that one, so that it does not take what is meant for the first.
@@ -31,7 +33,10 @@ class FieldScope extends InheritedWidget {
   /// What is announced behind the name of the control.
   String? get hint => error ?? description;
 
-  bool get invalid => error != null;
+  /// Whether the control is announced as invalid.
+  SemanticsValidationResult get validation => error == null
+      ? SemanticsValidationResult.none
+      : SemanticsValidationResult.invalid;
 
   /// The scope around [context], or an empty one without a Field.
   static FieldScope of(BuildContext context) =>
