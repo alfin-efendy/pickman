@@ -466,7 +466,9 @@ two sweeps go over every page with it, so a new page needs no line there.
 - `sweeps::every_page_holds_at_twice_the_size` opens an example at a zoom factor of 2, 16,000 pixels high.
   A text may end with an ellipsis in Button, Toggle, Toggle Group, Badge, a tab, a menu row and the closed
   Select, and in a Typography whose example sets `maxLines`. It tells them by the name of the page, by `uses`
-  of the fixture and by the role, so `part` and `use_as` have to stand where the contract says.
+  of the fixture and by the role, so `part` and `use_as` have to stand where the contract says. A Typography
+  in a fixture counts only when `about` of the fixture names the option behind it, before the next comma or
+  full stop: "`hint` with `maxLines` 1".
 - What the wheel brings into view is not cut, and neither is the text of a field. A second copy of a text in
   the same place, as below the pill of Tabs, counts only when screen readers get it too.
 - `49-rust-sweeps.ts` names the page and the example. In `rust/`, `cargo test --package pickman-gallery

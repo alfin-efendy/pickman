@@ -37,6 +37,8 @@ pub struct Shown {
     pub moves: bool,
     /// The other components in its fixture, each by the name that the fixture gives it.
     pub uses: BTreeMap<String, String>,
+    /// What the contract says of its fixture.
+    about: String,
     draw: Draw,
     /// As `design/gallery/` has it.
     example: Json,
@@ -61,6 +63,7 @@ impl Shown {
             name: example["name"].as_str().unwrap_or_default().to_owned(),
             moves: example["moves"] == true,
             uses: BTreeMap::new(),
+            about: String::new(),
             draw,
             example: example.clone(),
         })
@@ -88,11 +91,17 @@ impl Shown {
             };
             let mut shown = shown(draw, &example);
             if let Some(fixture) = example["fixture"].as_str() {
-                shown.uses = Contract::read(page.name).uses(fixture);
+                shown.stands_in(&Contract::read(page.name), fixture);
             }
             all.push(shown);
         }
         all
+    }
+
+    /// Notes what the contract says of the fixture that the example stands in.
+    pub fn stands_in(&mut self, contract: &Contract, fixture: &str) {
+        self.uses = contract.uses(fixture);
+        contract.about(fixture).clone_into(&mut self.about);
     }
 
     /// The window that the example asks for.
@@ -129,6 +138,16 @@ impl Shown {
     pub fn sets(&self, option: &str) -> bool {
         let is_set = |options: &Json| !options[option].is_null();
         is_set(&self.example["with"]) || self.steps().iter().any(|step| is_set(&step["set"]))
+    }
+
+    /// Whether a component in its fixture sets an option. The fixture itself is code, so its contract tells:
+    /// `about` names the option behind the component, before the next comma or full stop.
+    pub fn sets_in_fixture(&self, name: &str, option: &str) -> bool {
+        let mut phrases = self.about.split([',', '.', ';', ':']);
+        phrases.any(|phrase| {
+            let mut words = phrase.split(|letter: char| !letter.is_alphanumeric());
+            words.any(|word| word == name) && words.any(|word| word == option)
+        })
     }
 
     fn steps(&self) -> &[Json] {

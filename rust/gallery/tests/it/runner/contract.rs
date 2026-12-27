@@ -54,6 +54,11 @@ impl Contract {
             .collect()
     }
 
+    /// What a fixture is, in words.
+    pub fn about(&self, fixture: &str) -> &str {
+        self.0["fixtures"][fixture]["about"].as_str().unwrap_or_default()
+    }
+
     /// The parts with a role of their own, such as the title of a Card.
     pub fn parts_with_a_role(&self) -> Vec<&str> {
         let parts = entries(&self.0["access"]["parts"]);

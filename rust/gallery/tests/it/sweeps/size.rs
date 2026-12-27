@@ -240,26 +240,30 @@ fn may_be_elided(shown: &Shown, view: &View<'_>, text: &Text) -> bool {
     }
     match component_of(shown, view, text) {
         // Its option `maxLines` asks for the ellipsis.
-        Some(component) if component == "typography" => shown.page != component || shown.sets("maxLines"),
-        Some(component) => ONE_LINE.contains(&component.as_str()),
+        Some((component, None)) if component == "typography" => shown.sets("maxLines"),
+        Some((component, Some(name))) if component == "typography" => {
+            shown.sets_in_fixture(&name, "maxLines")
+        }
+        Some((component, _)) => ONE_LINE.contains(&component.as_str()),
         // Of all components, only Button and Toggle are a button.
         None => has_role(&["button"]),
     }
 }
 
-/// The component that a text belongs to, by the name of its page. None for a text of the application, and
-/// for one of a component that only the one that brings it along knows.
-fn component_of(shown: &Shown, view: &View<'_>, text: &Text) -> Option<String> {
+/// The component that a text belongs to, by the name of its page, and in a fixture the name that it has
+/// there. None for a text of the application, and for one of a component that only the one that brings it
+/// along knows.
+fn component_of(shown: &Shown, view: &View<'_>, text: &Text) -> Option<(String, Option<String>)> {
     let begins = begins(text);
     let parts = drawn(&view.window.ctx).parts.into_iter();
     let innermost = parts
         .filter(|part| part.rect.expand(NEAR).contains(begins) && view.is_beside_part(text, part))
         .min_by(|one, other| one.rect.area().total_cmp(&other.rect.area()))?;
     let Some((name, _)) = innermost.name.split_once('.') else {
-        return Some(shown.page.clone());
+        return Some((shown.page.clone(), None));
     };
-    let component = shown.uses.get(name)?;
-    Some(component.to_lowercase().replace(' ', "-"))
+    let component = shown.uses.get(name)?.to_lowercase().replace(' ', "-");
+    Some((component, Some(name.to_owned())))
 }
 
 /// The texts that something cuts on one side.

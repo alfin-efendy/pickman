@@ -13,6 +13,7 @@ use serde_json::{Value as Json, json};
 
 use super::super::size::holds_at_twice_the_size;
 use super::{on_the_page, plain, said, trial};
+use crate::runner::contract::Contract;
 use crate::shown::Shown;
 use crate::trials::{SIZE, piece};
 
@@ -201,6 +202,27 @@ fn a_typography_with_max_lines_may_end_with_an_ellipsis() {
     // Without it, nobody has asked for an ellipsis.
     assert!(of(json!({})).contains("is cut"));
     assert!(of(json!({ "maxLines": null })).contains("is cut"));
+}
+
+#[test]
+fn a_typography_in_a_fixture_may_do_so_when_the_fixture_says_that_it_sets_max_lines() {
+    fn fixture(ui: &mut Ui, options: &mut Options, _: &mut Emit<'_>) {
+        let name = options.text("cut").unwrap_or_default().to_owned();
+        use_as(ui, &name, elided);
+    }
+    let of = |cut: &str, about: &str| {
+        let contract = Contract::new(json!({
+            "fixtures": { "pair": { "about": about, "uses": { "title": "Typography", "hint": "Typography" } } }
+        }));
+        let example = json!({ "name": "pair", "fixture": "pair", "with": { "cut": cut } });
+        let mut shown = on_the_page("card", fixture, &example);
+        shown.stands_in(&contract, "pair");
+        says(&shown)
+    };
+    let about = "Around it the Typography `title` \"Sessions\", and `hint` with `maxLines` 1.";
+    assert_eq!(of("hint", about), "");
+    assert!(of("title", about).contains("is cut"));
+    assert!(of("hint", "Around it two Typographies, `title` and `hint`.").contains("is cut"));
 }
 
 /// Tabs that stand in a row and scroll sideways, or do not scroll.
