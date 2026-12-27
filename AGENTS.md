@@ -549,9 +549,11 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
   user touched was a key, so an application or a Label that moves the focus does nothing for it.
 - `PressScale` stands inside the builder, around what shrinks: all of a Button, only the thumb of a Switch.
 - `PressArea` in `theme/press_reach.dart` is the press area of a `Pressable`. `PmTheme` holds one
-  `PressReach` around the application, which brings a press to the nearest control whose area holds it, so nobody who
-  holds controls has to do anything. What hears a press itself beside the control keeps it, and so does
-  whatever lies above the control. Where something clips, the area ends.
+  `PressReach` around the application, which brings a press to the nearest control whose area holds it, so
+  nobody who holds controls has to do anything. What lies above the control keeps the press, and so does a
+  neighbour, unless its render object is in the list `_silent` there. So a render object of the kit that
+  hears nothing goes into that list, or a Switch beside it has a press area of 28. Where something clips,
+  the area ends.
 - `Surface` draws a fill, a line inside the edge and the focus line outside it. `ContentColor` gives texts,
   icons and the ring of a Spinner their colour. Both fade by themselves, and jump when the theme changes.
 - `CutText` is a text of one line. `look.labelText(…)?.style` from `text_style.dart` is a style of a contract

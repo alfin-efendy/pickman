@@ -283,6 +283,27 @@ void main() {
         expect(heard, isEmpty);
       },
     );
+
+    testWidgets('keeps the Switch from a press that it takes itself there', (
+      tester,
+    ) async {
+      // It lets a press through to what lies below it, and is still the first to hear it.
+      await tester.pumpWidget(
+        under(
+          Center(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: () => heard.add('cover'),
+              child: const SizedBox(width: 48, height: 28),
+            ),
+          ),
+        ),
+      );
+      await tester.tapAt(tester.getCenter(called('motion')));
+      expect(heard, ['cover']);
+      await pressAround(tester, 'motion');
+      expect(heard, isNot(contains('motion')));
+    });
   });
 
   testWidgets('a ground that is drawn below it does not keep it', (
