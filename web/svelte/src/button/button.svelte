@@ -109,13 +109,14 @@
   {/if}
 {/snippet}
 
+<!-- A Field may be required, but ARIA knows no button and no link that is. -->
 <svelte:element
   this={href === undefined ? "button" : "a"}
   bind:this={control}
   data-part="control"
   {...press.control}
   {...rest satisfies Rest<ButtonOptions, Attributes>}
-  {...describedBy(field, rest)}
+  {...describedBy({ description: field.description, error: field.error }, rest)}
   {...own}
   class={["pm-button pm-button-control", rest.class]}
   data-variant={variant}

@@ -55,6 +55,19 @@ test("a Button keeps its own label too, because its name holds the text that it 
   })
 })
 
+test("a Button is never announced as required, which only a control with a value can be", async ({
+  open,
+}) => {
+  const required = (page: Page) => page.locator("[data-pressable]").getAttribute("aria-required")
+  for (const own of [{}, { href: "#folders" }])
+    await open("in-a-field", { with: { control: "button", required: true, own } }, async (page) => {
+      expect(await required(page)).toBe(null)
+    })
+  await open("in-a-field", { with: { required: true } }, async (page) => {
+    expect(await required(page)).toBe("true")
+  })
+})
+
 test("a description of the application is announced behind that of the Field", async ({ open }) => {
   const own = { "aria-describedby": "of-the-application" }
   for (const control of ["switch", "button"])
