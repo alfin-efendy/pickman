@@ -151,11 +151,18 @@ main h3 {
 }
 
 .mode {
+  grid-row: span 2;
   margin: 0;
   color: var(--quiet);
 }
 
+/* The names of a row share one line of the grid and its pictures the next, so that the pictures begin at one
+   height, also when the words above one of them need two lines. */
 figure {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 4px;
   min-width: var(--place);
   margin: 0;
 }
@@ -164,7 +171,6 @@ figure {
 figcaption {
   width: min-content;
   min-width: 100%;
-  margin-bottom: 4px;
 }
 
 figcaption small {
@@ -196,6 +202,7 @@ figcaption small {
 
 .missing {
   box-sizing: border-box;
+  align-self: start;
   width: var(--place);
   margin: 0;
   padding: 12px;
