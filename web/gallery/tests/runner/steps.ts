@@ -1,0 +1,80 @@
+// The eight steps of a case, as a user or the application carries them out.
+
+import type { Page } from "@playwright/test"
+
+import type { Step } from "../../../../tools/contracts/types"
+import type { Stage } from "./page"
+
+/** The page of the runner puts it there. */
+declare const stage: Stage
+
+/** Why a case cannot go on. */
+export class StepFault extends Error {}
+
+const STEPS: { [kind in keyof Step]-?: (what: NonNullable<Step[kind]>, page: Page) => Promise<void> } = {
+  focus: async (part, page) => {
+    await reach(part, page)
+    if (!(await page.evaluate((part) => stage.focus(part), part)))
+      throw new StepFault(`${part} cannot take the focus`)
+    const found = await page.evaluate(() => stage.focusedPart())
+    if (found !== part) throw new StepFault(`${part} did not take the focus, but ${found ?? "nothing"}`)
+  },
+
+  press: (part, page) => press(part, 0, page),
+
+  hold: ({ part, ms }, page) => press(part, ms, page),
+
+  hover: async (part, page) => {
+    const { x, y } = await reach(part, page)
+    await page.mouse.move(x, y)
+  },
+
+  key: async (key, page) => {
+    try {
+      await page.keyboard.press(key)
+    } catch (error) {
+      if (!/Unknown key/.test(String(error))) throw error
+      throw new StepFault(`no keyboard has a key ${key}`)
+    }
+  },
+
+  type: async (text, page) => {
+    for (const letter of text) {
+      await page.keyboard.type(letter)
+      await page.evaluate(() => stage.draw())
+    }
+  },
+
+  set: (options, page) => page.evaluate((options) => stage.set(options), options),
+
+  wait: (ms, page) => page.evaluate((ms) => stage.wait(ms), ms),
+}
+
+/** Carries out one step and draws what it changed, but lets no time go on after it. */
+export async function take(step: Step, page: Page): Promise<void> {
+  const [kind, what] = Object.entries(step)[0] as [keyof Step, never]
+  try {
+    if (!Object.hasOwn(STEPS, kind)) throw new StepFault("the runner does not know this step")
+    await STEPS[kind](what, page)
+  } catch (error) {
+    if (error instanceof StepFault) throw new StepFault(`step ${JSON.stringify(step)}: ${error.message}`)
+    throw error
+  }
+  await page.evaluate(() => stage.draw())
+}
+
+/** The middle of what can be seen of a part. A step waits for it only while something moves. */
+async function reach(part: string, page: Page): Promise<{ x: number; y: number }> {
+  const at = await page.evaluate((part) => stage.reach(part), part)
+  if (!at) throw new StepFault(`there is no part ${part} to be seen`)
+  return at
+}
+
+/** With the mouse, as a click. Whatever lies over the part at its middle gets it instead. */
+async function press(part: string, ms: number, page: Page): Promise<void> {
+  const { x, y } = await reach(part, page)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.evaluate((ms) => (ms > 0 ? stage.wait(ms) : stage.draw()), ms)
+  await page.mouse.up()
+}
