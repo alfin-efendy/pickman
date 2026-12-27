@@ -213,11 +213,12 @@ test.describe("the sweep of text at 200% leaves alone", () => {
     ].join("")
     expect(await atTwice(browser, trial({ html, start }))).toEqual([])
     // What is placed has to be held where its place is asked for.
-    const held = box(tight("position: absolute")).replace("overflow", "position: relative; overflow")
-    const window = { width: 900, height: 600 }
-    expect(await cutsOf(browser, trial({ html: held, window }))).toEqual([
-      `the text "${LONG}" is cut at its side`,
-    ])
+    for (const place of ["position: relative", "scale: 0.97", "transform: none; translate: 1px"]) {
+      const held = box(tight("position: absolute")).replace("overflow", `${place}; overflow`)
+      expect(await cutsOf(browser, trial({ html: held })), place).toEqual([
+        `the text "${LONG}" is cut at its side`,
+      ])
+    }
   })
 
   test("a small label over the corner of what it belongs to", async ({ browser, trial }) => {

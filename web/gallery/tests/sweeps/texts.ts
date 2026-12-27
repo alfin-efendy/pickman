@@ -60,6 +60,10 @@ function endOf(element: Element): "nowhere" | "in its line" | "after some lines"
   return "nowhere"
 }
 
+/** Whether what asks for a place of its own finds it here. */
+const holdsPlaced = ({ position, transform, translate, scale, rotate }: CSSStyleDeclaration) =>
+  position !== "static" || [transform, translate, scale, rotate].some((moved) => moved !== "none")
+
 type Holder = { at: Element; style: CSSStyleDeclaration }
 
 /**
@@ -71,7 +75,7 @@ function holdersOf(element: Element): { holders: Holder[]; isInWindow: boolean }
   let isAbsolute = false
   for (let at: Element | null = element; at && at !== document.body; at = at.parentElement) {
     const style = getComputedStyle(at)
-    const isPlaced = style.position !== "static" || style.transform !== "none"
+    const isPlaced = holdsPlaced(style)
     if (isPlaced || !isAbsolute) holders.push({ at, style })
     if (style.position === "fixed") return { holders, isInWindow: true }
     if (at.matches(":popover-open, dialog:modal")) break
@@ -81,11 +85,14 @@ function holdersOf(element: Element): { holders: Holder[]; isInWindow: boolean }
 }
 
 /** The box inside the lines of an element, which is what it cuts off to. */
-function innerOf(element: Element): Box {
-  const { left, top } = boxOf(element)
-  const { clientLeft, clientTop, clientWidth, clientHeight } = element
-  const inner = { left: left + clientLeft, top: top + clientTop }
-  return { ...inner, right: inner.left + clientWidth, bottom: inner.top + clientHeight }
+function innerOf(element: Element, style: CSSStyleDeclaration): Box {
+  const { left, top, right, bottom } = boxOf(element)
+  return {
+    left: left + parseFloat(style.borderLeftWidth),
+    top: top + parseFloat(style.borderTopWidth),
+    right: right - parseFloat(style.borderRightWidth),
+    bottom: bottom - parseFloat(style.borderBottomWidth),
+  }
 }
 
 const reachesOutAcross = (line: Box, box: Box) =>
@@ -152,7 +159,7 @@ function cutOf({ element, lines, fault }: Text): string | undefined | null {
   for (const { at, style } of holders) {
     if (isClippedAway(style)) return null
     if (!isInline(style)) {
-      const inner = innerOf(at)
+      const inner = innerOf(at, style)
       const isCutting = cuts(style.overflowX) || cuts(style.overflowY)
       // Folded up on purpose, as the content of something that is closed.
       if (isCutting && !hasArea(inner)) return null
@@ -281,7 +288,8 @@ function widerThanWindow(): string[] {
     let box = boxOf(element)
     const { holders, isInWindow } = holdersOf(element)
     for (const { at, style } of holders)
-      if (at !== element && !isInline(style) && style.overflowX !== "visible") box = meet(box, innerOf(at))
+      if (at !== element && !isInline(style) && style.overflowX !== "visible")
+        box = meet(box, innerOf(at, style))
     if (box.right <= box.left || !reachesOutAcross(box, windowOf(isInWindow))) continue
     found.push(element)
     const width = Math.round(box.right - box.left)
