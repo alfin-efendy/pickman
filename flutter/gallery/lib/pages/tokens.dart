@@ -6,11 +6,16 @@ import '../pages.dart';
 import '../tiles.dart';
 
 /// All tokens but the springs and the curves, which move on a page of their own, and all icons.
-/// Every token stands under the name it has in Dart.
+/// Every token stands under the name it has in Dart. What is longer than a phone is pictured in a
+/// longer window.
 final tokensPage = GalleryPage('tokens', [
-  GalleryExample('colors', (_) => const _Colors()),
+  GalleryExample(
+    'colors',
+    (_) => const _Colors(),
+    window: const Size(390, 1720),
+  ),
   GalleryExample('text', (_) => const _Text()),
-  GalleryExample('sizes', (_) => const _Sizes()),
+  GalleryExample('sizes', (_) => const _Sizes(), window: const Size(390, 920)),
   GalleryExample('shadows', (_) => const _Shadows()),
   GalleryExample('icons', (_) => const _Icons()),
 ]);
