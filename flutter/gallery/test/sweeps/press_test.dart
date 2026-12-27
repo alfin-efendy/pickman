@@ -27,6 +27,18 @@ Widget button(
   ),
 );
 
+/// A button of 48 by 48 that sees the finger itself, as for its pressed look, around [child].
+Widget watching(String name, Widget child) => Semantics(
+  container: true,
+  button: true,
+  label: name,
+  child: Listener(
+    behavior: HitTestBehavior.opaque,
+    onPointerDown: (_) {},
+    child: SizedBox.square(dimension: 48, child: Center(child: child)),
+  ),
+);
+
 /// Is pressed up to [more] outside its edges too, and takes no room for that.
 class Reaching extends SingleChildRenderObjectWidget {
   const Reaching(this.more, {super.key, required super.child});
@@ -155,6 +167,19 @@ void main() {
       ),
       const {},
     ),
+    (
+      'a button that sees the finger where it hears no tap',
+      '"Save" is 40 by 40',
+      (_, _) => watching(
+        'Save',
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {},
+          child: const SizedBox.square(dimension: 40),
+        ),
+      ),
+      const {},
+    ),
     for (final (name, behavior) in const [
       ('something that takes all its presses', HitTestBehavior.opaque),
       (
@@ -229,6 +254,12 @@ void main() {
       'a small button with a larger area',
       '',
       (_, _) => row(0, [small('Save')]),
+      const {},
+    ),
+    (
+      'a button that hears the finger without any gesture',
+      '',
+      (_, _) => watching('Save', const SizedBox.shrink()),
       const {},
     ),
     (

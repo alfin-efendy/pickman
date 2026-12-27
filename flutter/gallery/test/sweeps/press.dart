@@ -76,6 +76,7 @@ List<_Control> _controlsOn(WidgetTester tester) {
   final view = tester.binding.renderViews.single;
   final controls = <SemanticsNode, _Control>{};
   final listeners = <RenderPointerListener>[];
+  final ofDetectors = <RenderPointerListener>{};
   void visit(Element element) {
     if (element is RenderObjectElement) {
       final object = element.renderObject;
@@ -85,9 +86,10 @@ List<_Control> _controlsOn(WidgetTester tester) {
       }
       if (object is RenderPointerListener &&
           object.onPointerDown != null &&
-          _layerOf(object) != null &&
-          !_onlyDrags(element)) {
-        listeners.add(object);
+          _layerOf(object) != null) {
+        final detector = _detectorOf(element);
+        if (detector == null || !_onlyDrags(detector)) listeners.add(object);
+        if (detector != null) ofDetectors.add(object);
       }
     }
     element.debugVisitOnstageChildren(visit);
@@ -129,6 +131,12 @@ List<_Control> _controlsOn(WidgetTester tester) {
       controls.remove(around.access.node);
     }
   }
+  // Beside a detector, a plain Listener only watches the finger, as for the pressed look.
+  for (final control in controls.values) {
+    if (control.listeners.any(ofDetectors.contains)) {
+      control.listeners.retainWhere(ofDetectors.contains);
+    }
+  }
   // What takes no press now, such as a radio that is chosen already, may hear none.
   controls.removeWhere(
     (_, control) => control.listeners.isEmpty && !control.isPressable,
@@ -146,24 +154,27 @@ SemanticsNode? _nodeOf(RenderObject object) => switch (object.debugSemantics) {
   _ => null,
 };
 
-/// Whether a listener belongs to a detector that hears a drag and no press, or to something that
-/// scrolls. The latter has a detector without any gesture as long as all of it is in view.
-bool _onlyDrags(Element listener) {
+/// The detector that a listener belongs to, or null when it stands for itself.
+Element? _detectorOf(Element listener) {
   Element? at = _parentOf(listener);
   // The only widget that a detector puts between itself and its listener.
   if ('${at?.widget.runtimeType}' == '_GestureSemantics') at = _parentOf(at!);
-  if (at?.widget case RawGestureDetector(:final gestures)) {
-    if (gestures.isEmpty) return _isOfScrollable(at!);
-    return gestures.values.every((factory) {
-      final recognizer = factory.constructor();
-      final drags =
-          recognizer is DragGestureRecognizer ||
-          recognizer is ScaleGestureRecognizer;
-      recognizer.dispose();
-      return drags;
-    });
-  }
-  return false;
+  return at?.widget is RawGestureDetector ? at : null;
+}
+
+/// Whether a detector hears a drag and no press, or belongs to something that scrolls. The latter
+/// has a detector without any gesture as long as all of it is in view.
+bool _onlyDrags(Element detector) {
+  final gestures = (detector.widget as RawGestureDetector).gestures;
+  if (gestures.isEmpty) return _isOfScrollable(detector);
+  return gestures.values.every((factory) {
+    final recognizer = factory.constructor();
+    final drags =
+        recognizer is DragGestureRecognizer ||
+        recognizer is ScaleGestureRecognizer;
+    recognizer.dispose();
+    return drags;
+  });
 }
 
 Element? _parentOf(Element element) {
