@@ -190,6 +190,19 @@ test.describe("the point that a step strikes", () => {
     }
   }
 
+  /** A card inside its scrim, where a press beside the card does not reach the scrim itself. */
+  const inScrim = (scrim: string, card: string): Build => `(root, trial) => {
+    root.innerHTML = '<div data-part="scrim" style="position: fixed; inset: 0; ${scrim}">${card}</div>'
+    const card = root.querySelector("[data-part=card]")
+    card.showModal?.()
+    document.onclick = ({ clientX, clientY }) => {
+      const { left, top, right, bottom } = card.getBoundingClientRect()
+      if (clientX >= left && clientX < right && clientY >= top && clientY < bottom) return
+      root.replaceChildren()
+      trial.emit("onPress")
+    }
+  }`
+
   const closes: Expectation = { events: [["onPress"]], visible: { card: false } }
   const stays: Expectation = { events: [], visible: { card: true } }
   const onScrim = { do: [{ press: "scrim" }] }
@@ -214,6 +227,30 @@ test.describe("the point that a step strikes", () => {
     expect(await run(modalDialog, closes, onScrim)).toEqual([])
     expect(await run(modalDialog, stays, onScrim)).toHaveLength(2)
   })
+
+  for (const [what, build] of [
+    [
+      "a modal dialog",
+      inScrim(
+        "",
+        '<dialog data-part="card" style="width: 416px; height: 200px; padding: 0; border: 0"></dialog>',
+      ),
+    ],
+    [
+      "it and takes no pointer",
+      inScrim(
+        "pointer-events: none",
+        '<div data-part="card" style="position: fixed; inset: 0; margin: auto; width: 416px; height: 200px; pointer-events: auto"></div>',
+      ),
+    ],
+  ] as const)
+    test(`is beside the card too when the scrim stands around ${what}`, async ({ run }) => {
+      expect(await run(build, closes, onScrim)).toEqual([])
+      expect(await run(build, stays, onScrim)).toEqual([
+        'events: expected [], found [["onPress"]]: ["onPress"] is too many',
+        "visible: card: expected true, found false",
+      ])
+    })
 
   test("is found in the 16 pixels that a card leaves on a phone", async ({ run }) => {
     const phone = { ...onScrim, window: { width: 448, height: 232 } }
@@ -255,6 +292,10 @@ test.describe("the point that a step strikes", () => {
       at("control", WHOLE) + at("panel", "left: 100px; top: 100px; width: 20px; height: 40px"),
     ],
     ["that is full of another one", at("control", WHOLE, "", at("panel", WHOLE))],
+    [
+      "with round corners that is full of another one",
+      at("control", WHOLE, "border-radius: 20px", at("panel", WHOLE, "border-radius: 20px")),
+    ],
     ["that takes no pointer", at("control", WHOLE, "pointer-events: none")],
     [
       "that takes no pointer and lies on another one",

@@ -171,7 +171,8 @@ const otherPartIn = (elements: Element[], part: Element) =>
 /**
  * The point at which a step strikes a part that can be seen: one of the part itself, else one of what
  * stands inside it, else one that no other part lies over. Of each, the one nearest to the middle. A
- * part that takes no pointer, such as a disabled control, is struck too, and does not answer.
+ * part that takes no pointer, such as a disabled control, is struck too, and does not answer. When other
+ * parts stand inside such a one, as a card in its scrim, a point beside them comes first.
  */
 export function strikeOf(name: string): Strike | undefined {
   const part = partCalled(name)
@@ -184,14 +185,18 @@ export function strikeOf(name: string): Strike | undefined {
     return {
       point,
       over,
+      takesPointer: there.includes(part),
       isOwn: over === 0 && partAround(there[0]!) === name,
       under: otherPartIn(over < 0 ? there : there.slice(0, over), part),
     }
   })
   const reached = all.filter(({ over }) => over >= 0)
   const points = reached.length > 0 ? reached : all
+  // Where a part that takes the pointer is not hit, nothing of it lies there: its corners are round.
+  const isShutOff = !all.some(({ takesPointer }) => takesPointer)
   const best =
     points.find(({ isOwn }) => isOwn) ??
+    all.find(({ over, under }) => isShutOff && over < 0 && under === undefined) ??
     points.find(({ over }) => over === 0) ??
     points.find(({ under }) => under === undefined)
   if (best) return best.point
