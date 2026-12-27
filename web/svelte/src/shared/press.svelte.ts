@@ -51,7 +51,7 @@ export function pressable(options: PressOptions): Pressable {
   /** Whether the keyboard brought the focus. */
   let isLined = $state(false)
   /** Whether the user is in another window. The control is still the active one here then. */
-  let isAway = false
+  let isAway = $state(false)
 
   const isPressed = $derived(takesPress && pointer !== undefined && isInside)
   const scale = moving(1, "place")
@@ -115,7 +115,7 @@ export function pressable(options: PressOptions): Pressable {
     // Firefox and Safari tell neither when the control is taken out and put in elsewhere, as in a list that
     // is sorted: the focus is gone then, and the mouse may be far away.
     $effect(() => {
-      if (!isLined) return
+      if (!isLined && !isAway) return
       const moves = new MutationObserver(() => {
         if (!hasFocus()) blur()
       })

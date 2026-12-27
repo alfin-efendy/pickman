@@ -502,6 +502,32 @@ test.describe("a control that is moved in the page", () => {
       })
     })
 
+    test(`shows the line for Tab when it was moved while the user was away, a ${kind}`, async ({ open }) => {
+      await open("in-rows", { with: { kind } }, async (page) => {
+        const control = page.locator("#first")
+        // A mouse that lets go elsewhere gives it the focus, and presses nothing.
+        await mouseTo(page, await middleOfRow(page, "first"))
+        await page.mouse.down()
+        await mouseTo(page, { x: 5, y: 5 })
+        await page.mouse.up()
+        await expect(control).toBeFocused()
+        // The user goes to another window, and the rows change their places meanwhile.
+        await control.evaluate((it) => it.dispatchEvent(new FocusEvent("blur")))
+        await draw(page)
+        await control.evaluate((it: HTMLElement) => it.click())
+        await settle(page)
+        expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
+        const reached: string[] = []
+        while (!reached.includes("first") && reached.length < 5) {
+          await page.keyboard.press("Tab")
+          await draw(page)
+          reached.push(await page.evaluate(() => document.activeElement!.id))
+        }
+        expect(reached.at(-1)).toBe("first")
+        expect(await showing(page, "focus")).toEqual(["first"])
+      })
+    })
+
     test(`is hovered only while the mouse is on it, a ${kind}`, async ({ open }) => {
       await open("in-rows", { with: { kind } }, async (page) => {
         const top = await middleOfRow(page, "first")
