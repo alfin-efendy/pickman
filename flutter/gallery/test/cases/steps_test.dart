@@ -502,14 +502,18 @@ void main() {
       expect(
         await run(
           tester,
-          (options, emit) => const SizedBox.expand(child: Text('all')),
+          (options, emit) => const Part('control', child: SizedBox.expand()),
+          expect: {
+            'size': {
+              'control': {'width': 639, 'height': 800},
+            },
+          },
           more: const {
             'window': {'width': 639, 'height': 800},
           },
         ),
         isEmpty,
       );
-      expect(tester.getSize(find.byType(SizedBox)), const Size(639, 800));
     });
   });
 

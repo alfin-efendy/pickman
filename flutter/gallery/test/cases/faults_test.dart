@@ -591,6 +591,21 @@ void main() {
       expect(faults, [contains('no such icon')]);
     });
 
+    testWidgets('an error that it throws when it is taken away', (
+      tester,
+    ) async {
+      Widget it(Json options, Emit emit) => Living(
+        (_) =>
+            () => throw StateError('no such timer'),
+      );
+      expect(await run(tester, it), [contains('no such timer')]);
+      // What broke first is not lost by it.
+      expect(await run(tester, it, expect: {'moving': true}), [
+        contains('no such timer'),
+        startsWith('moving: '),
+      ]);
+    });
+
     // Flutter has both roles, but throws in debug builds where one is used.
     for (final role in [SemanticsRole.comboBox, SemanticsRole.tooltip]) {
       testWidgets('a component with the role ${role.name}', (tester) async {

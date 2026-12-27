@@ -122,12 +122,18 @@ Future<List<String>> runCase(
     faults.add('it breaks down: ${_line(error)}');
   }
   await steps.end();
+  final broken = tester.takeException();
+  // A component also has to go without a fault.
+  await tester.pumpWidget(const SizedBox.shrink());
+  final brokenAtEnd = tester.takeException();
   semantics.dispose();
-  // What broke explains the rest, so it comes first.
-  if (tester.takeException() case final error?) {
-    faults.insert(0, 'it breaks down: ${_line(error)}');
-  }
-  return faults;
+  return [
+    // What broke explains the rest, so it comes first.
+    if (broken != null) 'it breaks down: ${_line(broken)}',
+    if (brokenAtEnd != null)
+      'it breaks down when it is taken away: ${_line(brokenAtEnd)}',
+    ...faults,
+  ];
 }
 
 String _line(Object error) =>
