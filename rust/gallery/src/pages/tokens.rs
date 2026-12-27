@@ -139,7 +139,8 @@ fn text(ui: &mut Ui) {
     };
     stack(ui, theme.space.s20, |ui| {
         for (style, name, family, size, line, weight, tracking) in styles {
-            stack(ui, theme.space.s2, |ui| {
+            // The line of `display` is lower than its letters are, so its tails need room below it.
+            stack(ui, theme.space.s8, |ui| {
                 write(ui, style, theme.colors.foreground, name);
                 let family = family.first().copied().unwrap_or_default();
                 let values =
