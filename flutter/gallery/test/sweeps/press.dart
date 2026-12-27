@@ -7,7 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pickman/src/shared/press_reach.dart';
+import 'package:pickman/src/theme/press_reach.dart';
 import 'package:pickman_gallery/pages.dart';
 import 'package:pickman_gallery/tiles.dart';
 

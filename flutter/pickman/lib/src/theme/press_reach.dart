@@ -8,9 +8,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-/// Hears a press on [child] in an area of at least [least] by [least], in whose middle the child
-/// stands. The area takes no room in the layout. Where it reaches out of a parent that is smaller, a
-/// [PressReach] around both brings the press in.
+/// Gives [child] a press area of at least [least] by [least], in whose middle it stands. The area takes
+/// no room in the layout. The [PressReach] around both brings a press beside the child to it.
 class PressArea extends SingleChildRenderObjectWidget {
   const PressArea({super.key, required this.least, required super.child});
 
@@ -57,20 +56,11 @@ class RenderPressArea extends RenderProxyBox {
     _reaches.clear();
     super.detach();
   }
-
-  // What stands inside is asked at the point of the child that is nearest to the press.
-  @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
-      area.contains(position) &&
-      super.hitTest(
-        result,
-        position: _nearestIn(Offset.zero & size, to: position),
-      );
 }
 
-/// Lets a press arrive at every [PressArea] inside, although what stands between is smaller than the
-/// area, such as a `Row` that is as low as its Switch. One stands in the theme, around the whole
-/// application, so nobody who holds controls has to do anything.
+/// Lets a press beside a [PressArea] arrive at its child, also where what stands around the child is
+/// smaller than the area, such as a `Row` that is as low as its Switch. One stands in the theme, around
+/// the whole application, so nobody who holds controls has to do anything.
 ///
 /// The press goes to the nearest control whose area holds it, unless it meets something else first:
 /// what hears a press of its own beside the control, or whatever stands above it, such as a panel.

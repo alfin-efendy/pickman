@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
 
-import 'stage.dart';
+import '../shared/stage.dart';
 
 void main() {
   /// Who heard a press, in order.
@@ -123,6 +123,62 @@ void main() {
       expect(heard, ['motion', 'neighbour']);
     },
   );
+
+  testWidgets('a neighbour keeps its own press on every side of a Button', (
+    tester,
+  ) async {
+    Widget neighbour(String name) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => heard.add(name),
+      child: const SizedBox.square(dimension: 40),
+    );
+    await tester.pumpWidget(
+      app(
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            neighbour('before'),
+            PmButton(
+              label: 'Show key',
+              size: PmButtonSize.iconSm,
+              icon: const PmIcon(PmIcons.eye),
+              onPress: () => heard.add('button'),
+            ),
+            neighbour('after'),
+          ],
+        ),
+      ),
+    );
+    final rect = tester.getRect(find.byType(PmButton));
+    await tester.tapAt(rect.centerLeft - const Offset(2, 0));
+    await tester.tapAt(rect.centerRight + const Offset(2, 0));
+    await tester.tapAt(rect.topCenter - const Offset(0, 2));
+    expect(heard, ['before', 'after', 'button']);
+  });
+
+  testWidgets('the nearer of two Buttons in a row gets it, too', (
+    tester,
+  ) async {
+    Widget button(String name) => PmButton(
+      label: name,
+      size: PmButtonSize.iconSm,
+      icon: const PmIcon(PmIcons.eye),
+      onPress: () => heard.add(name),
+    );
+    await tester.pumpWidget(
+      app(
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 4,
+          children: [button('left'), button('right')],
+        ),
+      ),
+    );
+    final left = tester.getRect(find.byType(PmButton).first);
+    await tester.tapAt(left.centerRight + const Offset(1, 0));
+    await tester.tapAt(left.centerRight + const Offset(3, 0));
+    expect(heard, ['left', 'right']);
+  });
 
   testWidgets('a link beside it keeps its press', (tester) async {
     final link = TapGestureRecognizer()..onTap = () => heard.add('link');

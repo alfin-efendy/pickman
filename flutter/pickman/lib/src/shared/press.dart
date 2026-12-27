@@ -7,9 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme/moving.dart';
+import '../theme/press_reach.dart';
 import '../theme/theme.dart';
 import 'look.dart';
-import 'press_reach.dart';
 
 /// A control that is pressed. [builder] draws it and is given the states that hold: hover, pressed and
 /// focus.

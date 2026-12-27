@@ -4,9 +4,9 @@ library;
 import 'package:flutter/widgets.dart';
 
 import '../behavior/words.dart';
-import '../shared/press_reach.dart';
 import '../tokens/tokens.dart';
 import 'fonts.dart';
+import 'press_reach.dart';
 import 'primary.dart';
 import 'report.dart';
 
@@ -174,7 +174,7 @@ class _PmThemeState extends State<PmTheme> {
       text: _text,
       motion: widget.motion,
       words: widget.words,
-      // So that no row and no card cuts off the press area of a control in it.
+      // So that no row and no card cuts off the press area of a control.
       child: PressReach(child: widget.child),
     );
   }
