@@ -2,7 +2,15 @@
 // repository, so the tag holds this folder alone: `dist/` with scripts, components, stylesheets and
 // types, the manifest that points at them, and the licences.
 
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { dirname, join, resolve } from "node:path"
 
 import { BUN, brokeDownReason, start } from "../check/tool"

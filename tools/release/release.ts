@@ -85,9 +85,9 @@ export function release(root: string, version: string, say: (line: string) => vo
     // The check takes its time, and somebody may have worked here meanwhile.
     if (ready(root, [ofAll, ofSvelte]) !== before) throw new Error("main has moved since the release began")
 
-    const take = (from: string) => git(["checkout", "--quiet", from, "--", ...files.keys()], { cwd: root })
+    const versionsOf = (from: string) => ["checkout", "--quiet", from, "--", ...files.keys()]
     try {
-      take(next)
+      git(versionsOf(next), { cwd: root })
       // All three or none of them.
       const refs = [
         `update refs/heads/main ${next} ${before}`,
@@ -96,8 +96,9 @@ export function release(root: string, version: string, say: (line: string) => vo
       ]
       git(["update-ref", "-m", `release ${version}`, "--stdin"], { cwd: root, input: `${refs.join("\n")}\n` })
     } catch (error) {
-      take(before)
-      throw error
+      if (start(["git", ...versionsOf(before)], { cwd: root }).code === 0) throw error
+      const left = `git could not take it back, so these may still carry ${version}: ${[...files.keys()].join(", ")}`
+      throw new Error(`${error instanceof Error ? error.message : String(error)}, and ${left}`)
     }
   } finally {
     rmSync(beside, { recursive: true, force: true })

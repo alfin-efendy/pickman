@@ -31,6 +31,10 @@ process.exit(Number(process.env["CHECK_ENDS_WITH"] ?? 0))
 
 const places: string[] = []
 
+/** The bare copy that every clone comes from, and the clone that most tests share. */
+let origin: string | undefined
+let shared: string | undefined
+
 /** A folder that `removeClones` removes. */
 export function temporary(name: string): string {
   const place = mkdtempSync(join(tmpdir(), `pickman-${name}-`))
@@ -39,7 +43,7 @@ export function temporary(name: string): string {
 }
 
 export function removeClones(): void {
-  origin = undefined
+  origin = shared = undefined
   for (const place of places.splice(0)) rmSync(place, { recursive: true, force: true })
 }
 
@@ -64,9 +68,6 @@ const signed = (place: string) => {
   git(place, "config", "user.email", "trial@example.invalid")
 }
 
-let origin: string | undefined
-
-/** The bare copy that every clone comes from, made once. */
 function bare(): string {
   if (origin !== undefined) return origin
   const source = temporary("release-source")
@@ -84,19 +85,35 @@ function bare(): string {
   return origin
 }
 
-/** A clone on `main`, with these files changed and committed. */
-export function clone(changed: Record<string, (text: string) => string> = {}): string {
+/** A clone on `main`. */
+export function clone(): string {
   const place = join(temporary("release"), "pickman")
   git(ROOT, "clone", "--quiet", bare(), place)
   signed(place)
   // Without a slash behind it, because git takes the link below for a file.
   write(place, ".git/info/exclude", "node_modules\n")
   symlinkSync(join(ROOT, "node_modules"), join(place, "node_modules"), "junction")
-  for (const [path, change] of Object.entries(changed)) {
-    write(place, path, change(readFileSync(join(place, path), "utf8")))
-  }
-  if (Object.keys(changed).length > 0) git(place, "commit", "--quiet", "--all", "--message=a change")
   return place
+}
+
+/**
+ * The clone that tests share, as its origin has it. One for each of them would take minutes. A test
+ * leaves files that git does not know only below `web/`.
+ */
+export function cleanClone(): string {
+  shared ??= clone()
+  git(shared, "switch", "--quiet", "--force", "main")
+  git(shared, "reset", "--quiet", "--hard", "origin/main")
+  git(shared, "clean", "--quiet", "--force", "-d", "--", "web")
+  const tags = git(shared, "tag").split("\n").filter(Boolean)
+  if (tags.length > 0) git(shared, "tag", "--delete", ...tags)
+  return shared
+}
+
+/** Changes a file of a clone and commits it. */
+export function change(place: string, path: string, by: (text: string) => string): void {
+  write(place, path, by(readFileSync(join(place, path), "utf8")))
+  git(place, "commit", "--quiet", "--all", "--message=a change")
 }
 
 const refsOf = (place: string) => git(place, "for-each-ref", "--format=%(refname) %(objectname)").split("\n")
@@ -118,36 +135,39 @@ export const release = (place: string, args: string[], env: Record<string, strin
 
 /**
  * An environment with a git of its own in front. It writes down what it is asked for, and refuses a
- * word or the call with that number, counted from 1.
+ * word, each time or only the time with that number, counted from 1.
  */
-export function gitThat(refuses: { word?: string; call?: number }) {
+export function gitThatRefuses(word: string, time?: number) {
   const folder = temporary("release-git")
-  const log = join(folder, "log.txt")
+  const log = join(folder, "log.json")
   const real = Bun.which("git")
   if (real === null) throw new Error("git is not on the PATH")
-  writeFileSync(log, "")
+  writeFileSync(log, "[]")
+  const script = join(folder, "git.ts")
   writeFileSync(
-    join(folder, "git.ts"),
-    `import { appendFileSync, readFileSync } from "node:fs"
-
-const args = process.argv.slice(2)
-appendFileSync(${JSON.stringify(log)}, args.join(" ") + "\\n")
-const call = readFileSync(${JSON.stringify(log)}, "utf8").split("\\n").length - 1
-if (args.includes(${JSON.stringify(refuses.word)}) || call === ${refuses.call}) {
-  console.error("this git refuses " + args[0])
+    script,
+    `const args = process.argv.slice(2)
+const log = Bun.file(${JSON.stringify(log)})
+const asked = [...(await log.json()), args]
+await Bun.write(log, JSON.stringify(asked))
+const word = ${JSON.stringify(word)}
+const time = asked.filter((call) => call.includes(word)).length
+if (args.includes(word) && time === ${time ?? "time"}) {
+  console.error("this git refuses " + word)
   process.exit(1)
 }
 const ran = Bun.spawnSync([${JSON.stringify(real)}, ...args], { stdio: ["inherit", "inherit", "inherit"] })
 process.exit(ran.exitCode)
 `,
   )
-  writeFileSync(join(folder, "git.cmd"), `@"${process.execPath}" "%~dp0git.ts" %*\r\n`)
-  writeFileSync(join(folder, "git"), `#!/bin/sh\nexec "${process.execPath}" "${folder}/git.ts" "$@"\n`)
+  writeFileSync(join(folder, "git.cmd"), `@"${process.execPath}" "${script}" %*\r\n`)
+  writeFileSync(join(folder, "git"), `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`)
   chmodSync(join(folder, "git"), 0o755)
+  // Windows writes the name of the variable as Path.
   const path = Object.keys(process.env).find((name) => /^path$/i.test(name)) ?? "PATH"
   return {
     env: { [path]: `${folder}${delimiter}${process.env[path]}` },
-    /** What it was asked for, one entry for each call. */
-    asked: () => readFileSync(log, "utf8").split("\n").filter(Boolean),
+    /** The arguments of each call. */
+    asked: () => JSON.parse(readFileSync(log, "utf8")) as string[][],
   }
 }

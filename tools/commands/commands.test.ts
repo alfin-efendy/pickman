@@ -22,22 +22,6 @@ describe("the entrance of bun run pictures, compare and release", () => {
   )
 
   test(
-    "each command of the plan answers the same, until its ticket fills it",
-    () => {
-      const where = place()
-      for (const command of ["compare", "release"]) {
-        const ran = runIn(where, ["bun", "run", command])
-        expect({ command, code: ran.code, told: ran.text.includes("Not built yet.") }).toEqual({
-          command,
-          code: 2,
-          told: true,
-        })
-      }
-    },
-    SLOW,
-  )
-
-  test(
     "a name that no ticket ever fills answers the same",
     () => {
       const ran = runIn(place(), ["bun", "tools/commands/index.ts", "nothing-ever-fills-this"])

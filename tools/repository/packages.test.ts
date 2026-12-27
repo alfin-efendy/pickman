@@ -26,11 +26,15 @@ describe("the five packages and the three galleries", () => {
     expect(missing).toEqual([])
   })
 
-  test("each carries the version 0.0.0", () => {
-    expect(JSON.parse(read("web/svelte/package.json")).version).toBe("0.0.0")
-    expect(read("flutter/pickman/pubspec.yaml")).toContain("\nversion: 0.0.0\n")
-    expect(read("flutter/gallery/pubspec.yaml")).toContain("\nversion: 0.0.0\n")
-    expect(read("rust/Cargo.toml")).toContain('version = "0.0.0"')
+  test("each carries the same version, which is 0.0.0 until 0.1.0", () => {
+    const { version } = JSON.parse(read("package.json"))
+    expect(version === "0.0.0" || Bun.semver.order(version, "0.1.0") >= 0).toBe(true)
+    for (const path of ["web/svelte/package.json", "web/gallery/package.json"]) {
+      expect({ path, version: JSON.parse(read(path)).version }).toEqual({ path, version })
+    }
+    expect(read("flutter/pickman/pubspec.yaml")).toContain(`\nversion: ${version}\n`)
+    expect(read("flutter/gallery/pubspec.yaml")).toContain(`\nversion: ${version}\n`)
+    expect(read("rust/Cargo.toml")).toContain(`\nversion = "${version}"\n`)
     for (const crate of CRATES) expect(read(`${crate}/Cargo.toml`)).toContain("version.workspace = true")
   })
 

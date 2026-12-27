@@ -1,0 +1,179 @@
+// What `bun run release` does when it may not start, and when a step of it fails: nothing that stays.
+
+import { afterAll, describe, expect, test } from "bun:test"
+import { join } from "node:path"
+
+import { SLOW } from "../check/slow"
+import { change, cleanClone, git, gitThatRefuses, release, removeClones, stateOf, write } from "./test/clone"
+
+afterAll(removeClones, SLOW)
+
+const VERSION = "0.0.1"
+
+/** Runs the command where it has to fail, and holds it to its promise that nothing changes. */
+function fails(place: string, args: string[], env: Record<string, string> = {}) {
+  const before = stateOf(place)
+  const { code, err, out } = release(place, args, env)
+  expect({ code, err, state: stateOf(place) }).toMatchObject({ state: before })
+  return { code, err, checked: out.includes("the stub of the check ran") }
+}
+
+describe("bun run release changes nothing and names the reason", () => {
+  test(
+    "on another branch than main",
+    () => {
+      const place = cleanClone()
+      git(place, "switch", "--quiet", "--force-create", "other")
+      const ran = fails(place, [VERSION])
+      expect(ran).toMatchObject({ code: 1, checked: false })
+      expect(ran.err).toContain("a release starts on main, and this is other")
+    },
+    SLOW,
+  )
+
+  test.each([
+    ["changed", "web/svelte/src/theme/index.ts"],
+    ["new", "web/svelte/src/new/index.ts"],
+  ])(
+    "beside a file that is %s",
+    (_, path) => {
+      const place = cleanClone()
+      write(place, path, "")
+      const ran = fails(place, [VERSION])
+      expect(ran).toMatchObject({ code: 1, checked: false })
+      expect(ran.err).toContain(`this is not: ${path}`)
+    },
+    SLOW,
+  )
+
+  test(
+    "when the check is red",
+    () => {
+      const ran = fails(cleanClone(), [VERSION], { CHECK_ENDS_WITH: "1" })
+      expect(ran).toMatchObject({ code: 1, checked: true })
+      expect(ran.err).toContain("the check is red")
+    },
+    SLOW,
+  )
+
+  test.each([`v${VERSION}`, `svelte-v${VERSION}`])(
+    "when the tag %s exists",
+    (tag) => {
+      const place = cleanClone()
+      git(place, "tag", tag)
+      const ran = fails(place, [VERSION])
+      expect(ran).toMatchObject({ code: 1, checked: false })
+      expect(ran.err).toContain(`the tag ${tag} exists already`)
+    },
+    SLOW,
+  )
+
+  test.each<[string, string[], string]>([
+    ["no version at all", [], '"" is no version'],
+    ["a text that is no version", ["next"], '"next" is no version'],
+    ["two versions", [VERSION, "0.0.2"], "0.0.2 is too much"],
+  ])(
+    "for %s",
+    (_, args, reason) => {
+      const ran = fails(cleanClone(), args)
+      expect(ran).toMatchObject({ code: 2, checked: false })
+      expect(ran.err).toContain(reason)
+    },
+    SLOW,
+  )
+
+  test.each([
+    ["0.0.9", "0.1.0"],
+    ["0.9.0", "0.10.0"],
+    ["0.1.0-try", "0.1.0"],
+    ["0.1.0", "0.1.0"],
+  ])(
+    "for %s when the packages carry %s",
+    (version, present) => {
+      const place = cleanClone()
+      change(place, "package.json", (text) => text.replace('"0.0.0"', `"${present}"`))
+      const ran = fails(place, [version])
+      expect(ran).toMatchObject({ code: 1, checked: false })
+      expect(ran.err).toContain(`the packages carry ${present} already`)
+    },
+    SLOW,
+  )
+
+  test(
+    "when somebody works in the checkout while the check runs",
+    () => {
+      const place = cleanClone()
+      const before = stateOf(place)
+      const ran = release(place, [VERSION], { CHECK_LEAVES: join(place, "web", "left.txt") })
+      expect({ code: ran.code, err: ran.err }).toMatchObject({ code: 1 })
+      expect(ran.err).toContain("this is not: web/left.txt")
+      const { refs, files } = stateOf(place)
+      expect(refs).toEqual(before.refs)
+      expect(files.filter((file) => !file.startsWith("web/left.txt "))).toEqual(before.files)
+    },
+    SLOW,
+  )
+})
+
+describe("bun run release takes everything back when a step fails", () => {
+  test(
+    "the versions, when one package carries another than the rest",
+    () => {
+      const place = cleanClone()
+      change(place, "rust/Cargo.toml", (text) =>
+        text.replace('tokens", version = "0.0.0"', 'tokens", version = "0.0.7"'),
+      )
+      const ran = fails(place, [VERSION])
+      expect(ran.code).toBe(1)
+      expect(ran.err).toContain("rust/Cargo.toml carries 0.0.7")
+    },
+    SLOW,
+  )
+
+  test.each<[string, string, (text: string) => string]>([
+    ["a script", "web/svelte/src/theme/index.ts", (text) => `${text}export const = 1\n`],
+    ["a component", "web/svelte/src/theme/icon.svelte", (text) => `${text}{#if}\n`],
+    [
+      "an export that leads nowhere",
+      "web/svelte/package.json",
+      (text) => text.replace("/tokens/fonts.css", "/tokens/letters.css"),
+    ],
+  ])(
+    "the build of the Svelte package, when %s breaks it",
+    (_, path, breaks) => {
+      const place = cleanClone()
+      change(place, path, breaks)
+      const ran = fails(place, [VERSION])
+      expect(ran.code).toBe(1)
+      expect(ran.err).toContain("the Svelte package cannot be built")
+    },
+    SLOW,
+  )
+
+  test.each<[string, string, number]>([
+    ["the commit of the versions", "commit-tree", 1],
+    ["the commit of the built Svelte package", "commit-tree", 2],
+    ["the versions in the files", "checkout", 1],
+    ["main and the two tags", "update-ref", 1],
+  ])(
+    "%s, when git fails",
+    (_, word, time) => {
+      const ran = fails(cleanClone(), [VERSION], gitThatRefuses(word, time).env)
+      expect(ran).toMatchObject({ code: 1, checked: true })
+      expect(ran.err).toContain(`git ${word} ended with 1: this git refuses ${word}`)
+    },
+    SLOW,
+  )
+
+  test(
+    "or says what it could not take back",
+    () => {
+      const ran = fails(cleanClone(), [VERSION], gitThatRefuses("checkout").env)
+      expect(ran.code).toBe(1)
+      expect(ran.err).toContain("git checkout ended with 1: this git refuses checkout")
+      expect(ran.err).toContain("may still carry 0.0.1")
+      expect(ran.err).toContain("rust/Cargo.toml")
+    },
+    SLOW,
+  )
+})

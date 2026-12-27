@@ -18,9 +18,9 @@ const PLACES: [string, RegExp][] = [
   ["rust/Cargo.lock", /^name = "pickman-[\w-]+"\nversion = "/],
 ]
 
-const NUMBER = "(?:0|[1-9]\d*)"
-const WORD = `(?:${NUMBER}|\d*[A-Za-z-][\dA-Za-z-]*)`
-const IS_VERSION = new RegExp(`^${NUMBER}\.${NUMBER}\.${NUMBER}(?:-${WORD}(?:\.${WORD})*)?$`)
+const NUMBER = "(?:0|[1-9][0-9]*)"
+const WORD = `(?:${NUMBER}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)`
+const IS_VERSION = new RegExp(`^${NUMBER}[.]${NUMBER}[.]${NUMBER}(?:-${WORD}(?:[.]${WORD})*)?$`)
 
 /** `0.1.0` or `0.1.0-try`. Not `0.1.0+1`: Cargo passes over what stands behind the plus, and Dart does not. */
 export const isVersion = (text: string) => IS_VERSION.test(text)

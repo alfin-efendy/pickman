@@ -7,9 +7,9 @@ import { testNeeding } from "../check/needs"
 import { ROOT, runIn } from "../check/sandbox"
 import type { Ran } from "../check/sandbox"
 import { SLOW } from "../check/slow"
-import { clone, git, gitThat, pushed, release, removeClones, stateOf, temporary, write } from "./test/clone"
+import { clone, git, gitThatRefuses, pushed, release, removeClones, temporary, write } from "./test/clone"
 
-afterAll(removeClones)
+afterAll(removeClones, SLOW)
 
 const VERSION = "0.0.1"
 const MANIFESTS = ["package.json", "web/svelte/package.json", "web/gallery/package.json"]
@@ -18,14 +18,13 @@ const CRATES = ["pickman-behavior", "pickman-egui", "pickman-gallery", "pickman-
 
 const lastLine = (text: string) => text.trimEnd().split("\n").at(-1)
 
-/** Everything named `name: version` in a list of packages. */
 type Package = { name: string; version: string }
 const versions = (packages: Package[]) =>
   Object.fromEntries(packages.map(({ name, version }) => [name, version]))
 
 // One release that every test of this group looks at, made with a git that refuses to push.
 describe("bun run release 0.0.1 on a clean main with a green check", () => {
-  const strict = gitThat({ word: "push" })
+  const strict = gitThatRefuses("push")
   let place = ""
   let before = ""
   let atOrigin: string[] = []
@@ -47,11 +46,9 @@ describe("bun run release 0.0.1 on a clean main with a green check", () => {
   })
 
   test("writes the version into every package", () => {
-    const carried = {
+    const carried: Record<string, string> = {
       ...Object.fromEntries(MANIFESTS.map((path) => [path, json(path).version])),
-      ...Object.fromEntries(
-        PUBSPECS.map((path) => [path, (Bun.YAML.parse(text(path)) as Package).version]),
-      ),
+      ...Object.fromEntries(PUBSPECS.map((path) => [path, (Bun.YAML.parse(text(path)) as Package).version])),
       "rust/Cargo.toml": (Bun.TOML.parse(text("rust/Cargo.toml")) as { workspace: { package: Package } })
         .workspace.package.version,
     }
@@ -154,7 +151,8 @@ describe("bun run release 0.0.1 on a clean main with a green check", () => {
     expect(sources.filter((to) => !to.startsWith("./src/"))).toEqual([])
     expect(built).toHaveLength(sources.length)
     // What the repository blocks stays blocked.
-    for (const folder of ["./tokens/*", "./behavior/*", "./shared/*"]) expect(inTag.exports[folder]).toBeNull()
+    for (const folder of ["./tokens/*", "./behavior/*", "./shared/*"])
+      expect(inTag.exports[folder]).toBeNull()
   })
 
   test("ends its output with the line that pushes the commit and both tags", () => {
@@ -171,7 +169,7 @@ describe("bun run release 0.0.1 on a clean main with a green check", () => {
 
   test("never calls git push, and leaves the origin as it was", () => {
     expect(strict.asked().length).toBeGreaterThan(0)
-    expect(strict.asked().filter((call) => call.split(" ").includes("push"))).toEqual([])
+    expect(strict.asked().filter((call) => call.includes("push"))).toEqual([])
     expect(pushed(place)).toEqual(atOrigin)
   })
 

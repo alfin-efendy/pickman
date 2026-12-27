@@ -346,3 +346,17 @@ Its helpers, and what its tests share, stand in `tools/generate/look/svelte/`.
 - A content or a focus node is a parameter of the mount, and one inside an entry a function of that
   entry. Where one is required, `MountedComponent.mount` is null and only a fixture shows the
   component.
+
+## The release
+
+`bun run release <version>` starts on a clean `main` whose check is green. It makes one commit with the
+version in every manifest and lock file, the tag `v<version>` on it, and the tag `svelte-v<version>`,
+whose root is the built Svelte package. When a step fails, everything is as before. It never pushes:
+the last line of its output does, and the user runs that line.
+
+- Try it only in a throwaway clone, because all worktrees share one set of tags. Its tests do so, with a
+  stub for the check.
+- `exports` in `web/svelte/package.json` point at the sources. `tools/release/svelte.ts` works out those
+  of the built package, whose scripts stand in `dist/src/` and whose types in `dist/types/`. A file
+  called `*.test.ts` or `*-of-a-test.ts` stays out of it.
+- A new file that carries the version of the kit gets a line in `PLACES` of `tools/release/version.ts`.
