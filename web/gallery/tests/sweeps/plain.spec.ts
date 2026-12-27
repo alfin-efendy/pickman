@@ -40,6 +40,26 @@ test.describe("without JavaScript the sweep misses", () => {
     )
   })
 
+  // The stylesheet moves it, and only a script keeps it there or lets it come.
+  for (const [how, style, keep] of [
+    ["the stylesheet takes away", "animation: leave 5s both", "animation: none"],
+    [
+      "the stylesheet would fade in if a script let it",
+      "animation: leave 5s reverse both paused",
+      "animation: none",
+    ],
+  ] as const)
+    test(`a text that ${how}`, async ({ browser, trial, render }) => {
+      const start = (root: HTMLElement) => {
+        const text = root.querySelector<HTMLElement>("p")!
+        text.style.cssText = text.dataset["then"]!
+      }
+      const html = `<style>@keyframes leave { to { opacity: 0 } }</style><p style="${style}" data-then="${keep}">Settings</p>`
+      expect(await missingWithoutScripts(browser, trial({ html, start }), render)).toEqual(
+        inBoth('the text "Settings" is not there without JavaScript'),
+      )
+    })
+
   test("a text that lies outside the window until a script places it", async ({ browser, trial, render }) => {
     const start = (root: HTMLElement) => root.querySelector("p")!.removeAttribute("style")
     const exhibit = trial({ html: '<p style="position: fixed; left: -999px">Settings</p>', start })
@@ -101,6 +121,20 @@ test.describe("without JavaScript the sweep misses nothing", () => {
     for (const more of [{}, { textScale: 2 }, { moves: true }, { window: { width: 320, height: 200 } }])
       expect(await missingWithoutScripts(browser, trial({ html, ...more }), render)).toEqual([])
   })
+
+  // So slow, and there only at the end, that a page read while it moves fails each time and not by chance.
+  for (const [how, style] of [
+    ["@keyframes", "@keyframes enter { from { opacity: 0 } } p { animation: enter 5s step-end }"],
+    ["@starting-style", "p { transition: opacity 5s step-end } @starting-style { p { opacity: 0 } }"],
+    [
+      "one movement that follows another",
+      "div, p { transition: color 5s } @starting-style { div { color: rgb(9, 9, 9) } }",
+    ],
+  ] as const)
+    test(`of a text that the stylesheet itself fades in: ${how}`, async ({ browser, trial, render }) => {
+      const html = `<style>${style}</style><div><p>Settings</p></div>`
+      expect(await missingWithoutScripts(browser, trial({ html }), render)).toEqual([])
+    })
 
   test("when a script takes something away", async ({ browser, trial, render }) => {
     const start = (root: HTMLElement) => root.querySelector("noscript, p")!.remove()

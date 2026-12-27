@@ -20,6 +20,15 @@ async function textsOn(page: Page): Promise<Shown[]> {
   return await page.evaluate(() => sight.textsShown())
 }
 
+/** The same where no clock of the cases runs: what the stylesheet moves needs no script to end. */
+async function textsAtTheEnd(page: Page): Promise<Shown[]> {
+  await lookInto(page)
+  return await page.evaluate(() => {
+    sight.endMotion()
+    return sight.textsShown()
+  })
+}
+
 /** The texts of a page as it came from the server, on which no script runs. */
 async function textsWithoutScripts(
   browser: Browser,
@@ -30,7 +39,7 @@ async function textsWithoutScripts(
   const context = await browser.newContext({ ...userOf(example), ...user, javaScriptEnabled: false })
   try {
     const size = `<style>:root { font-size: ${(example.textScale ?? 1) * 100}% }</style>`
-    return await textsOn(await openBundle(context, asked.bundle, { head: head + size, body }))
+    return await textsAtTheEnd(await openBundle(context, asked.bundle, { head: head + size, body }))
   } finally {
     await context.close()
   }
