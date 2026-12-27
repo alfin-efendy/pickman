@@ -2,6 +2,8 @@
 // reaches 10 up and 10 down, so each test meets the neighbour 5 inside its edge at the Switch. The same
 // with widgets of Material and Cupertino stands in flutter/gallery/test/material_test.dart.
 
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -281,6 +283,13 @@ void main() {
               child: SizedBox(width: 100, height: 60, child: fill),
             ),
           ),
+      'a picture with two filters': ColorFiltered(
+        colorFilter: const ColorFilter.mode(Color(0x00000000), BlendMode.dst),
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: 1),
+          child: const SizedBox(width: 100, height: 60, child: fill),
+        ),
+      ),
       'an icon of the kit': const PmIcon(PmIcons.eye),
       'a Spinner of the kit': const PmSpinner(),
       'a theme of its own': const PmTheme(
@@ -295,6 +304,95 @@ void main() {
         expect(heard, ['switch']);
         await tester.pumpWidget(const SizedBox.shrink());
       });
+    });
+  });
+
+  group('in a page of slivers, below a Switch,', () {
+    Widget page(Widget sliver) => app(
+      SizedBox.square(
+        dimension: 300,
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Align(alignment: Alignment.topLeft, child: motion()),
+            ),
+            sliver,
+          ],
+        ),
+      ),
+    );
+    Offset below(WidgetTester tester) =>
+        tester.getRect(toggle).bottomCenter + const Offset(0, 5);
+
+    const text = SizedBox(height: 60, child: Text('Motion'));
+    const box = SliverToBoxAdapter(child: text);
+    final silent = <String, Widget>{
+      'a box': box,
+      'a list with room around it': SliverPadding(
+        padding: const EdgeInsets.all(1),
+        sliver: SliverList.list(children: const [text]),
+      ),
+      'a list of one height': SliverFixedExtentList.list(
+        itemExtent: 60,
+        children: const [text],
+      ),
+      'a list of different heights': SliverVariedExtentList.list(
+        itemExtentBuilder: (_, _) => 60,
+        children: const [text],
+      ),
+      'a grid': SliverGrid.count(crossAxisCount: 1, children: const [text]),
+      'the rest of the page': const SliverFillRemaining(child: text),
+      'the rest of the page, which does not scroll': const SliverFillRemaining(
+        hasScrollBody: false,
+        child: text,
+      ),
+      'the rest of the page, which can be pulled': const SliverFillRemaining(
+        hasScrollBody: false,
+        fillOverscroll: true,
+        child: text,
+      ),
+      'a decorated group': const DecoratedSliver(
+        decoration: BoxDecoration(color: Color(0xFF00FF00)),
+        sliver: SliverMainAxisGroup(slivers: [box]),
+      ),
+      'two groups side by side': const SliverCrossAxisGroup(
+        slivers: [
+          SliverConstrainedCrossAxis(maxExtent: 150, sliver: box),
+          SliverConstrainedCrossAxis(maxExtent: 150, sliver: box),
+        ],
+      ),
+      'a faded box': const SliverOpacity(opacity: 0.5, sliver: box),
+      'a box that fades': const SliverAnimatedOpacity(
+        opacity: 0.5,
+        duration: ms16,
+        sliver: box,
+      ),
+      'a box that is shown and takes presses': const SliverOffstage(
+        offstage: false,
+        sliver: SliverIgnorePointer(ignoring: false, sliver: box),
+      ),
+    };
+    silent.forEach((name, sliver) {
+      testWidgets('$name leaves the press to the Switch', (tester) async {
+        await tester.pumpWidget(page(sliver));
+        await tester.tapAt(below(tester));
+        expect(heard, ['switch']);
+      });
+    });
+
+    testWidgets('a detector keeps its press', (tester) async {
+      await tester.pumpWidget(
+        page(
+          SliverToBoxAdapter(
+            child: GestureDetector(
+              onTap: () => heard.add('detector'),
+              child: const SizedBox(height: 60, child: fill),
+            ),
+          ),
+        ),
+      );
+      await tester.tapAt(below(tester));
+      expect(heard, ['detector']);
     });
   });
 

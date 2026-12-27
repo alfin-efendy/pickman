@@ -2,6 +2,7 @@
 library;
 
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -81,6 +82,10 @@ class PressReach extends SingleChildRenderObjectWidget {
         for (final widget in <RenderObjectWidget>[
           const ColoredBox(color: Color(0x00000000)),
           LayoutBuilder(builder: (_, _) => const SizedBox.shrink()),
+          const ColorFiltered(
+            colorFilter: ColorFilter.mode(Color(0x00000000), BlendMode.dst),
+          ),
+          ImageFiltered(imageFilter: ImageFilter.blur()),
         ])
           (widget.createRenderObject(context)..dispose()).runtimeType,
       });
@@ -136,6 +141,25 @@ const _silent = {
   RenderTable,
   RenderCustomSingleChildLayoutBox,
   RenderCustomMultiChildLayoutBox,
+  // The same in a page of slivers. A header that stays in its place is none of them: it covers what
+  // scrolls below it.
+  RenderSliverToBoxAdapter,
+  RenderSliverPadding,
+  RenderSliverList,
+  RenderSliverFixedExtentList,
+  RenderSliverVariedExtentList,
+  RenderSliverGrid,
+  RenderSliverFillRemaining,
+  RenderSliverFillRemainingAndOverscroll,
+  RenderSliverFillRemainingWithScrollable,
+  RenderSliverMainAxisGroup,
+  RenderSliverCrossAxisGroup,
+  RenderSliverConstrainedCrossAxis,
+  RenderDecoratedSliver,
+  RenderSliverOpacity,
+  RenderSliverAnimatedOpacity,
+  RenderSliverOffstage,
+  RenderSliverIgnorePointer,
   // Two that keep a press from what stands in them, and hear none themselves.
   RenderIgnorePointer,
   RenderAbsorbPointer,
