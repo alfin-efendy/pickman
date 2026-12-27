@@ -48,10 +48,20 @@ GalleryPage componentPage(
               ),
       ),
       moves: example['moves'] as bool? ?? false,
+      window: switch (example['window']) {
+        {'width': final num width, 'height': final num height} => Size(
+          width.toDouble(),
+          height.toDouble(),
+        ),
+        _ => null,
+      },
+      steps: (example['do'] as List<Object?>? ?? const []).cast(),
     ),
 ]);
 
-Widget _scaled(BuildContext context, num? scale, Widget child) => scale == null
+/// An example with a text size of its own. The user may have set a larger one, which stays.
+Widget _scaled(BuildContext context, num? scale, Widget child) =>
+    scale == null || MediaQuery.textScalerOf(context).scale(1) >= scale
     ? child
     : MediaQuery(
         data: MediaQuery.of(context)

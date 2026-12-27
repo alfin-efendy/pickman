@@ -8,7 +8,7 @@ import 'pages.dart';
 
 /// The gallery, opened at a page by its name or at the list of all pages, with its three switches set
 /// by the names of the command line. An empty name is none.
-class PmGallery extends StatefulWidget {
+class PmGallery extends StatelessWidget {
   const PmGallery({
     super.key,
     this.page = '',
@@ -22,20 +22,7 @@ class PmGallery extends StatefulWidget {
   final String accent;
   final String motion;
 
-  @override
-  State<PmGallery> createState() => _PmGalleryState();
-}
-
-class _PmGalleryState extends State<PmGallery> {
-  late Choices _choices = Choices.named(
-    mode: widget.mode,
-    accent: widget.accent,
-    motion: widget.motion,
-  );
-
-  late final bool _isPage = galleryPages.any(
-    (page) => page.name == widget.page,
-  );
+  bool get _isPage => galleryPages.any((one) => one.name == page);
 
   Route<void> _route(RouteSettings settings) => PageRouteBuilder<void>(
     settings: settings,
@@ -46,9 +33,41 @@ class _PmGalleryState extends State<PmGallery> {
       for (final page in galleryPages) {
         if (settings.name == '/${page.name}') return PageFrame(page);
       }
-      return PageList(missing: _isPage ? '' : widget.page);
+      return PageList(missing: _isPage ? '' : page);
     },
   );
+
+  @override
+  Widget build(BuildContext context) => GalleryApp(
+    choices: Choices.named(mode: mode, accent: accent, motion: motion),
+    // Behind a page that is opened by name stands the list, so that "back" leads there.
+    initialRoute: _isPage ? '/$page' : '/',
+    onGenerateRoute: _route,
+  );
+}
+
+/// The application around whatever is shown of the gallery. It keeps what the switches say and gives
+/// it to the theme.
+class GalleryApp extends StatefulWidget {
+  const GalleryApp({
+    super.key,
+    required this.choices,
+    this.initialRoute = '/',
+    required this.onGenerateRoute,
+  });
+
+  /// What the switches say at the start.
+  final Choices choices;
+
+  final String initialRoute;
+  final RouteFactory onGenerateRoute;
+
+  @override
+  State<GalleryApp> createState() => _GalleryAppState();
+}
+
+class _GalleryAppState extends State<GalleryApp> {
+  late Choices _choices = widget.choices;
 
   @override
   Widget build(BuildContext context) => GalleryChoices(
@@ -66,9 +85,8 @@ class _PmGalleryState extends State<PmGallery> {
             color: theme.colors.background,
             textStyle: theme.text.body.copyWith(color: theme.colors.foreground),
             debugShowCheckedModeBanner: false,
-            // Behind a page that is opened by name stands the list, so that "back" leads there.
-            initialRoute: _isPage ? '/${widget.page}' : '/',
-            onGenerateRoute: _route,
+            initialRoute: widget.initialRoute,
+            onGenerateRoute: widget.onGenerateRoute,
             builder: (context, child) => AnnotatedRegion(
               value: _systemBars(theme),
               child: ColoredBox(color: theme.colors.background, child: child),

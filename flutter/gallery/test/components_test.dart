@@ -24,13 +24,17 @@ Widget says(Map<String, Object?> options, Emit emit) => GestureDetector(
   ),
 );
 
-/// A page of a trial component, in the frame of the gallery.
-Future<void> open(WidgetTester tester, GalleryPage page) => tester.pumpWidget(
+/// A page of a trial component, with nothing of the gallery around it.
+Future<void> open(
+  WidgetTester tester,
+  GalleryPage page, {
+  double textScale = 1,
+}) => tester.pumpWidget(
   PmTheme(
     child: Directionality(
       textDirection: TextDirection.ltr,
       child: MediaQuery(
-        data: const MediaQueryData(),
+        data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
         child: Column(
           children: [
             for (final example in page.examples)
@@ -125,6 +129,22 @@ void main() {
           reason: name,
         );
       }
+    });
+
+    testWidgets('does not make a text smaller than the user has set it', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        componentPage('trial', component, const [
+          {'name': 'first'},
+          {'name': 'smaller', 'textScale': 1.5},
+          {'name': 'larger', 'textScale': 3},
+        ]),
+        textScale: 2,
+      );
+      expect(find.text('{} at 20'), findsOneWidget);
+      expect(find.text('{} at 30'), findsOneWidget);
     });
 
     testWidgets('gives a value that the component changes back to it', (

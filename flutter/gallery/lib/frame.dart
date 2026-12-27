@@ -88,6 +88,42 @@ class _Frame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final PmThemeData(:space, :text) = PmTheme.of(context);
+    return PageColumn([
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: space.s16,
+        children: [
+          if (back)
+            Press(
+              onPress: () => Navigator.of(context).maybePop(),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: space.s8,
+                children: const [
+                  // The chevron of the kit points down.
+                  RotatedBox(quarterTurns: 1, child: PmIcon(PmIcons.chevron)),
+                  Flexible(child: Text('All pages')),
+                ],
+              ),
+            ),
+          Semantics(headingLevel: 1, child: Text(title, style: text.title)),
+          const _Switches(),
+        ],
+      ),
+      ...children,
+    ]);
+  }
+}
+
+/// The column that a page stands in. It scrolls, and keeps clear of the edges of the window.
+class PageColumn extends StatelessWidget {
+  const PageColumn(this.children, {super.key});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final space = PmTheme.of(context).space;
     final wide = MediaQuery.sizeOf(context).width >= PmBreakpoint.base.compact;
     return SingleChildScrollView(
       primary: true,
@@ -101,36 +137,7 @@ class _Frame extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: space.s32,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: space.s16,
-                    children: [
-                      if (back)
-                        Press(
-                          onPress: () => Navigator.of(context).maybePop(),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: space.s8,
-                            children: const [
-                              // The chevron of the kit points down.
-                              RotatedBox(
-                                quarterTurns: 1,
-                                child: PmIcon(PmIcons.chevron),
-                              ),
-                              Flexible(child: Text('All pages')),
-                            ],
-                          ),
-                        ),
-                      Semantics(
-                        headingLevel: 1,
-                        child: Text(title, style: text.title),
-                      ),
-                      const _Switches(),
-                    ],
-                  ),
-                  ...children,
-                ],
+                children: children,
               ),
             ),
           ),
