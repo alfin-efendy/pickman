@@ -10,7 +10,7 @@ import { faultsOf, type Exhibit } from "./alone"
 declare const stage: Stage
 
 /** A movement inside an SVG that has no end. The browser lists it nowhere. */
-const ENDLESS =
+export const ENDLESS =
   ':is(animate, animateMotion, animateTransform):is([repeatCount="indefinite"], [repeatDur="indefinite"])'
 
 /**

@@ -115,6 +115,20 @@ test.describe("the picture of an example", () => {
         expect((await look(browser, trial({ html, moves: true, do: steps }))).red, html).toBe(1200 * 800)
   })
 
+  test("shows the end of a movement inside an SVG that has one", async ({ browser, trial }) => {
+    const mark = (end: string) =>
+      `<svg data-part="control" width="1200" height="800" style="position: fixed; inset: 0" fill="silver"><rect width="1200" height="800"><animate attributeName="fill" values="rgb(${GREEN}); rgb(${RED})" keyTimes="0; 0.9" calcMode="discrete" ${end} fill="freeze" /></rect></svg>`
+    for (const end of ['dur="60s"', 'dur="20s" repeatCount="3"'])
+      expect((await look(browser, trial({ html: mark(end) }))).red, end).toBe(1200 * 800)
+  })
+
+  test("is made of what moves for ever where nobody sees it", async ({ browser, trial }) => {
+    const start = (root: HTMLElement) =>
+      void root.querySelector("i")!.animate({ opacity: [0, 1] }, { duration: 1000, iterations: Infinity })
+    const html = `${sheet()}<i style="display: none">Loading</i>`
+    expect((await look(browser, trial({ html, start, moves: true }))).red).toBe(1200 * 800)
+  })
+
   test("is not made of what moves for ever and does not say so", async ({ browser, trial }) => {
     const exhibit = trial({ html: sheet(), start: leaves })
     await expect(pictureOf(browser, exhibit, { mode: "light" })).rejects.toThrow("something still moves")
