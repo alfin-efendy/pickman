@@ -1,6 +1,9 @@
 @layer pickman {
   [data-pressable] {
     position: relative;
+    /* A control says both itself, and takes neither from another one around it. */
+    --pm-press-area: 0px;
+    --pm-press-scale: 1;
     /* Two quick presses are two presses, and never a zoom. */
     touch-action: manipulation;
     /* The control has a pressed look of its own. */
@@ -12,9 +15,9 @@
   [data-pressable]::after {
     content: "";
     position: absolute;
-    inset: min(0px, (100% - var(--pm-press-area, 0px)) / 2);
+    inset: min(0px, (100% - var(--pm-press-area)) / 2);
     border-radius: inherit;
-    scale: calc(1 / var(--pm-press-scale, 1));
+    scale: calc(1 / var(--pm-press-scale));
   }
 
   /* Something beside the control lies under the pointer, and gets the press. */

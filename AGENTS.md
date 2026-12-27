@@ -608,6 +608,7 @@ the component starts.
 - `test` from `web/gallery/tests/controls/controls.ts` opens a component, or a composition of that folder such as
   a form, also for a user with a touch screen. What every control owes is tried in `controls.spec.ts`, in three
   browsers.
+
 ## The shared parts of a control in Flutter
 
 They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they go together.
