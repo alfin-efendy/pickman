@@ -87,6 +87,14 @@ describe("the page of a component to come", () => {
     expect(denied("select")).toBeUndefined()
   })
 
+  test("speaks of one state as one", () => {
+    expect(statesOf("badge")).toContain("- A screen reader announces the state busy.\n")
+    expect(statesOf("tabs")).toContain("- Its look changes in the state hover.\n")
+    expect(statesOf("select")).toContain(
+      "- A screen reader announces the states expanded, disabled, busy and invalid.\n",
+    )
+  })
+
   test("gives each value of a movement its unit, and the share of the time behind it", () => {
     const values = (what: string) => rowOf(below(pageOf("select"), 2, "Motion"), `\`${what}\``)?.[2]
     expect(values("list.y")).toBe("0 px at 0%, 0 px at 40%, 8 px at 100%")

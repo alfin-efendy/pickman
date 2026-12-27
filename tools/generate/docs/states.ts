@@ -43,6 +43,8 @@ function statesInLook({ parts }: Contract): string[] {
   return [...AXES.choice, ...AXES.state].filter((state) => state !== "rest" && found.has(state))
 }
 
+const named = (states: string[]) => `the state${states.length === 1 ? "" : "s"} ${and(states)}`
+
 function facts(contract: Contract): string {
   const { states = [], press, parts = {} } = contract.access
   const inLook = statesInLook(contract)
@@ -52,8 +54,8 @@ function facts(contract: Contract): string {
   return bullets(
     [
       announced(contract),
-      states.length > 0 ? `A screen reader announces the states ${and(states)}.` : "",
-      inLook.length > 0 ? `Its look changes in the states ${and(inLook)}.` : "",
+      states.length > 0 ? `A screen reader announces ${named(states)}.` : "",
+      inLook.length > 0 ? `Its look changes in ${named(inLook)}.` : "",
       states.length + inLook.length > 0
         ? ""
         : Object.values(parts).some((part) => part.states?.length)
