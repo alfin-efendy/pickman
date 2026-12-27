@@ -4,6 +4,7 @@ import { componentNamed } from "../../contracts/names"
 import { fieldsOf } from "../../contracts/options"
 import { platformsOf, type Contract, type Option, type Options } from "../../contracts/types"
 import { modelOf, onEgui, pascal, snake } from "../look/egui/model"
+import { hasTwoForms } from "../look/flutter/types"
 import { contentsOf, notesOnContents } from "./contents"
 import { and, blocks, bullets, code, or, platformsIn, prose, table } from "./text"
 
@@ -93,6 +94,20 @@ function eventsInRust(contract: Contract): string[] {
   return [`${said} It is no field of ${or(carriers)} there${which}.`]
 }
 
+/** The languages in which `multiple` is no option but another way to make the component. */
+function severalIn(contract: Contract): string[] {
+  const { name } = contract
+  const platforms = platformsOf(contract)
+  const forms = [
+    ...(platforms.includes("flutter") && hasTwoForms(contract) ? [["Dart", `Pm${name}.multiple(…)`]] : []),
+    ...(platforms.includes("egui") && modelOf(contract).twoForms ? [["Rust", `${name}::multiple(…)`]] : []),
+  ]
+  if (forms.length === 0) return []
+  const languages = and(forms.map(([language]) => language!))
+  const ways = and(forms.map(([, way]) => code(way!)))
+  return [`In ${languages}, ${code("multiple")} is no option but a form of its own: ${ways}.`]
+}
+
 /** What the reader cannot take from the tables: the same name in three languages, and some types. */
 function notesOf(contract: Contract): string {
   const { name: component, options } = contract
@@ -128,7 +143,7 @@ function notesOf(contract: Contract): string {
         "An icon of the application is a snippet, a widget or a closure that draws.",
     )
   if (has("content")) notes.push("Content is what the application draws.")
-  notes.push(...notesOnContents(contract))
+  notes.push(...notesOnContents(contract), ...severalIn(contract))
   if (has("entry"))
     notes.push(
       `An option of the type entry holds the ${code("value")} of the chosen entry, or null when nothing is chosen.` +

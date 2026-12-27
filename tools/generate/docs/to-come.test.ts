@@ -55,7 +55,7 @@ const contentsOf = (file: string) => below(optionsOf(file), 3, "Contents")
 
 describe("the page of a component to come", () => {
   test("has every section and sound tables", () => {
-    expect(contracts).toHaveLength(12)
+    expect(contracts).toHaveLength(13)
     for (const file of Object.keys(TO_COME)) {
       const text = pageOf(file)
       expect({ file, sections: headings(text, 2) }).toEqual({ file, sections: SECTIONS })
@@ -230,6 +230,30 @@ describe("the page of a component to come", () => {
         "It is no field of `action` there.",
     )
     expect(events("card")).toBeUndefined()
+  })
+
+  test("says that several choices are a form of their own in Dart and Rust, and no option there", () => {
+    const said = (languages: string, forms: string) =>
+      `- In ${languages}, \`multiple\` is no option but a form of its own: ${forms}.\n`
+    expect(optionsOf("toggle-group")).toContain(
+      said("Dart and Rust", "`PmToggleGroup.multiple(…)` and `ToggleGroup::multiple(…)`"),
+    )
+    // The generator writes these two forms, and hands `multiple` to neither.
+    const group = contracts.find(({ name }) => name === "ToggleGroup")!
+    const dart = mountOf(dartTypes(group))
+    expect(dart).toContain("return PmToggleGroup.multiple(")
+    expect(dart).not.toContain("multiple: ")
+    const rust = mountsOf(modelOf(group))
+    expect(rust).toContain(" ToggleGroup::multiple(")
+    expect(rust).not.toContain("component.multiple(")
+
+    const platforms = { web: "Not built yet.", flutter: "Not built yet.", egui: "A desktop has menus." }
+    const withoutRust = written({ "toggle-group": { ...TO_COME["toggle-group"], platforms } })
+    expect(below(withoutRust.pageOf("toggle-group"), 2, "Options")).toContain(
+      said("Dart", "`PmToggleGroup.multiple(…)`"),
+    )
+    const others = Object.keys(TO_COME).filter((file) => file !== "toggle-group")
+    expect(others.filter((file) => optionsOf(file).includes("a form of its own"))).toEqual([])
   })
 
   // What the generator writes for the platforms from the same contracts, held against their pages.

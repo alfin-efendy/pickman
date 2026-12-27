@@ -1,4 +1,4 @@
-// Twelve contracts of components to come, for the tests of the documentation pages. Each is made from the
+// Thirteen contracts of components to come, for the tests of the documentation pages. Each is made from the
 // tables of its section in docs/specs/2026-12-26-ui-kit-foundation/contracts/components.md, with its
 // options, roles, states and events whole and with only a few of its parts and movements. They never
 // stand for the real contract: that one is written with the component and may say more.
@@ -285,6 +285,38 @@ export const TO_COME: Record<string, Loose> = {
         },
       },
       name: "title",
+    },
+  }),
+
+  "toggle-group": contract({
+    name: "ToggleGroup",
+    use: "A row of options that share one pill.",
+    options: {
+      label: { ...text, required: "outsideField", about: "The name of the group, announced only." },
+      items: {
+        type: "list",
+        required: true,
+        entries: {
+          item: { value: needed, label: needed, icon: { type: "icon" }, labelHidden: no, disabled: no },
+        },
+      },
+      multiple: no,
+      value: { type: "entry", default: null, event: "onValueChange" },
+      stretch: { ...no, about: "Takes the whole width, all items equally wide." },
+      disabled: no,
+    },
+    parts: { list: { fill: "{color.card}", radius: "{radius.full}" }, item: { paddingX: 14 } },
+    keys: [{ key: "ArrowLeft, ArrowRight", does: "Moves, with loop. With one choice it also chooses." }],
+    access: {
+      role: { multiple: { true: "group", false: "radiogroup" } },
+      name: "label",
+      parts: {
+        item: {
+          role: { multiple: { true: "button", false: "radio" } },
+          name: "label",
+          states: ["pressed", "checked", "disabled"],
+        },
+      },
     },
   }),
 
