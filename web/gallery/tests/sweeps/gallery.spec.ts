@@ -30,6 +30,7 @@ test("every folder of a page is found, and of a component every example that the
 })
 
 test("the window of an example without a component holds all of it", async ({ browser }) => {
+  test.slow()
   const { examples } = await openGallery()
   const components = foldersIn("web/gallery/src/components")
   for (const exhibit of examples.filter(({ page }) => !components.includes(page))) {

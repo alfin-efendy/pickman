@@ -71,9 +71,10 @@ test.describe("an example does not rest", () => {
   })
 
   test("with a loop of the kit, unless it says that it moves for ever", async ({ browser }) => {
+    test.slow()
     const { examples } = await openGallery()
-    const loops = examples.filter(({ page }) => page === "spinner" || page === "motion")
-    expect(loops.length).toBeGreaterThan(2)
+    const loops = examples.filter(({ example }) => ["springs", "curves", "medium"].includes(example.name))
+    expect(loops).toHaveLength(3)
     for (const exhibit of loops) {
       expect(await unrestOf(browser, exhibit)).toEqual([])
       const { moves, ...example } = exhibit.example

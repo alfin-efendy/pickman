@@ -479,6 +479,7 @@ list to change.
 - Without JavaScript an example has to show the same texts, names and colours as with it, before its
   steps. So a server renders what is open at the start, and no text waits for a script to fade in.
 - A trial page that breaks one rule stands beside each sweep, in `rest.spec.ts` and the others.
+
 ## The pictures and the sweeps of Flutter
 
 `flutter/gallery/test/sweeps_test.dart` takes every example of every page and finds one that does not
