@@ -243,6 +243,35 @@ void main() {
     },
   );
 
+  testWidgets('a detector keeps its press from a theme of its own beside it', (
+    tester,
+  ) async {
+    // The theme is as low as its Switch, so what stands beside both is none of its children.
+    await tester.pumpWidget(
+      app(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GestureDetector(
+              onTap: () => heard.add('detector'),
+              child: SizedBox(
+                width: 100,
+                height: 40,
+                child: ColoredBox(color: PmColors.light.card),
+              ),
+            ),
+            PmTheme(mode: PmMode.dark, child: toggle('motion')),
+          ],
+        ),
+      ),
+    );
+    final box = tester.getRect(called('motion'));
+    await tester.tapAt(box.topCenter - const Offset(0, 5));
+    expect(heard, ['detector']);
+    await tester.tapAt(box.bottomCenter + const Offset(0, 5));
+    expect(heard, ['detector', 'motion']);
+  });
+
   group('what stands above it', () {
     Widget under(Widget above) => app(
       SizedBox(

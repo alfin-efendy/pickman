@@ -30,8 +30,9 @@ class RenderPressArea extends RenderProxyBox {
 
   double least;
 
-  /// Every [PressReach] around it.
-  final _reaches = <RenderPressReach>[];
+  /// The outermost [PressReach] around it. A theme within the theme has one of its own, which does not
+  /// see what stands beside that theme, so it leaves the press to this one.
+  RenderPressReach? _reach;
 
   /// Where a press counts, in its own coordinates.
   Rect get area => Rect.fromCenter(
@@ -44,16 +45,15 @@ class RenderPressArea extends RenderProxyBox {
   void attach(PipelineOwner owner) {
     super.attach(owner);
     for (var at = parent; at != null; at = at.parent) {
-      if (at is RenderPressReach) _reaches.add(at.._areas.add(this));
+      if (at is RenderPressReach) _reach = at;
     }
+    _reach?._areas.add(this);
   }
 
   @override
   void detach() {
-    for (final reach in _reaches) {
-      reach._areas.remove(this);
-    }
-    _reaches.clear();
+    _reach?._areas.remove(this);
+    _reach = null;
     super.detach();
   }
 }
