@@ -170,6 +170,37 @@ for (const { name, part, options, pressed, radius } of CONTROLS) {
       })
     })
 
+    test("does not look pressed any more when something else takes the pointer over", async ({ open }) => {
+      await open(name, { with: options }, async (page) => {
+        await mouseTo(page, await middleOf(page, part))
+        await page.mouse.down()
+        await draw(page)
+        expect(await statesOf(page, part)).toEqual(["hover", "pressed"])
+        // As when the browser begins to drag a link.
+        await page.evaluate((part) => {
+          const taken = new PointerEvent("pointercancel", { pointerId: 1, bubbles: true })
+          document.querySelector(`[data-part=${part}]`)!.dispatchEvent(taken)
+        }, part)
+        await draw(page)
+        expect(await statesOf(page, part)).toEqual(["hover"])
+        await page.mouse.up()
+      })
+    })
+
+    test("does not look pressed when it is back after it was disabled while one held it", async ({
+      open,
+    }) => {
+      await open(name, { with: options }, async (page) => {
+        await mouseTo(page, await middleOf(page, part))
+        await page.mouse.down()
+        await set(page, { disabled: true })
+        await page.mouse.up()
+        await set(page, { disabled: false })
+        expect(await statesOf(page, part)).toEqual(["hover"])
+        expect(await events(page)).toEqual([])
+      })
+    })
+
     test("is pressed at its very edge, although it shrinks", async ({ open }) => {
       await open(name, { with: options }, async (page) => {
         const { left, top, height } = await boxOf(page, part)

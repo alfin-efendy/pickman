@@ -169,20 +169,6 @@ test.describe("the look of a Button", () => {
     })
   })
 
-  test("a Button that is disabled while it is held does not look pressed when it is back", async ({
-    open,
-  }) => {
-    await open("Button", { with: save }, async (page) => {
-      await mouseTo(page, await middleOf(page, "control"))
-      await page.mouse.down()
-      await set(page, { disabled: true })
-      await page.mouse.up()
-      await set(page, { disabled: false })
-      expect(await statesOf(page)).toEqual(["hover"])
-      expect(await events(page)).toEqual([])
-    })
-  })
-
   test("the icon sizes are as wide as they are high, and 16 of it is the icon", async ({ open }) => {
     for (const [size, height] of [
       ["iconSm", 32],
@@ -228,6 +214,24 @@ test.describe("a finger on a Button", () => {
       expect(await statesOf(page)).toEqual([])
       await touch.up()
       await settle(page)
+      expect(await events(page)).toEqual([])
+    })
+  })
+
+  test("that leaves it has let it go for good, also where the page does not scroll", async ({ open }) => {
+    await open("Button", { with: save, user: FINGER }, async (page) => {
+      await page.addStyleTag({ content: "html, body { touch-action: none }" })
+      const touch = await finger(page)
+      const { x, y } = await middleOf(page, "control")
+      await touch.down({ x, y })
+      await touch.move({ x, y: y + 10 })
+      expect(await statesOf(page)).toEqual(["pressed"])
+      await touch.move({ x, y: y + 60 })
+      expect(await statesOf(page)).toEqual([])
+      // The browser has long taken it for no tap, so nothing says that it would press.
+      await touch.move({ x, y })
+      expect(await statesOf(page)).toEqual([])
+      await touch.up()
       expect(await events(page)).toEqual([])
     })
   })

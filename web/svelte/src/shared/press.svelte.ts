@@ -57,8 +57,7 @@ export function pressable(options: PressOptions): Pressable {
   const scale = moving(1, "place")
 
   $effect(() => {
-    // Nothing tells a control that is disabled that a pointer has let go, or that the focus has left.
-    if (!takesPress) pointer = undefined
+    // Nothing tells a control that the focus has left it because it is disabled.
     if (options.disabled) isLined = isAway = false
   })
 
@@ -102,7 +101,9 @@ export function pressable(options: PressOptions): Pressable {
     }
 
     function leave(event: PointerEvent) {
-      if (event.pointerType !== "touch") isHovered = false
+      // A finger that has gone so far is no tap for the browser any more, also when it comes back.
+      if (event.pointerType === "touch") return letGo(event)
+      isHovered = false
       if (event.pointerId === pointer) isInside = false
     }
 
