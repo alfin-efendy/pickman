@@ -210,6 +210,16 @@ void main() {
       'a text that nobody sees',
       (_, _) => const Opacity(opacity: 0, child: _line),
     ),
+    _trial(
+      'the content of something that is folded up',
+      (_, _) => const ClipRect(
+        child: Align(
+          alignment: Alignment.topLeft,
+          heightFactor: 0,
+          child: Text(_words),
+        ),
+      ),
+    ),
   ]) {
     testWidgets('leaves $name alone', (tester) async {
       expect(

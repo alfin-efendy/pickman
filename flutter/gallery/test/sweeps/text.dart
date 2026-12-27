@@ -66,7 +66,7 @@ List<String> _cutTexts(Element root, CaseContract? contract) {
           _cutOf(text, mayEnd: _isOneLine(element, contract)),
         ),
         final RenderEditable field => (
-          field.text!.toPlainText(),
+          field.text?.toPlainText() ?? '',
           field.size.height < field.preferredLineHeight - _least
               ? 'its field is lower than its line'
               : _cutAround(field, Offset.zero & field.size),
@@ -135,8 +135,11 @@ String? _cutAround(RenderBox text, Rect piece) {
       rect = _scrolledTo(box, rect);
     }
     final clip = parent.describeApproximatePaintClip(child);
-    if (clip != null && !_holds(clip, rect))
+    // Folded up on purpose, as the content of something that is closed.
+    if (clip != null && clip.isEmpty) return null;
+    if (clip != null && !_holds(clip, rect)) {
       return 'something around it is too small';
+    }
     child = parent;
   }
   return null;
