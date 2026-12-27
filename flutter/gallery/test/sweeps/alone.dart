@@ -1,0 +1,112 @@
+// One example of the gallery alone in its window, with the steps that lead to its picture. The
+// pictures and the three sweeps all look at an example this way.
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman/pickman.dart';
+import 'package:pickman_gallery/choices.dart';
+import 'package:pickman_gallery/frame.dart';
+import 'package:pickman_gallery/gallery.dart';
+import 'package:pickman_gallery/mounted.dart';
+import 'package:pickman_gallery/pages.dart';
+
+import '../cases/contract.dart';
+import '../cases/stage.dart';
+import '../cases/steps.dart';
+
+/// The window of an example that names none.
+const phone = Size(390, 812);
+
+/// The contract of a page that shows no component, such as `tokens`.
+final noContract = CaseContract(const {
+  'name': '',
+  'options': <String, Object?>{},
+  'parts': <String, Object?>{},
+  'access': <String, Object?>{},
+});
+
+class Alone {
+  Alone._(this.tester, this.example, CaseContract contract)
+    : stage = Stage(tester) {
+    _steps = Steps(stage, contract: contract, set: _set);
+  }
+
+  final WidgetTester tester;
+  final GalleryExample example;
+  final Stage stage;
+  late final Steps _steps;
+
+  /// Shows [example] in its window, before its steps. [height] stands in for the height of the window.
+  /// All motion has ended, unless the example moves for ever.
+  static Future<Alone> show(
+    WidgetTester tester,
+    GalleryExample example, {
+    CaseContract? contract,
+    PmMode mode = PmMode.light,
+    double textScale = 1,
+    double scale = 1,
+    double? height,
+  }) async {
+    final window = example.window ?? phone;
+    tester.view
+      ..devicePixelRatio = scale
+      ..physicalSize = Size(window.width, height ?? window.height) * scale;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    // The caret of a text field would blink for ever.
+    EditableText.debugDeterministicCursor = true;
+    addTearDown(() => EditableText.debugDeterministicCursor = false);
+
+    final alone = Alone._(tester, example, contract ?? noContract);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        // Nothing of the example before stays.
+        key: UniqueKey(),
+        child: GalleryApp(
+          choices: Choices(mode: mode),
+          onGenerateRoute: (settings) => PageRouteBuilder<void>(
+            settings: settings,
+            transitionDuration: Duration.zero,
+            pageBuilder: (_, _, _) =>
+                PageColumn([Builder(builder: example.build)]),
+          ),
+        ),
+      ),
+    );
+    await alone.stage.draw();
+    await alone._settle();
+    return alone;
+  }
+
+  /// Takes the steps of the example and lets its motion end. A part that the last step holds down
+  /// stays down, unless it is to [letGo].
+  Future<void> takeSteps({bool letGo = false}) async {
+    for (final (index, step) in example.steps.indexed) {
+      final isLast = index == example.steps.length - 1;
+      await _steps.take(step, keep: isLast && !letGo);
+    }
+    await _settle();
+  }
+
+  /// Lets go of what the steps hold and takes the example away.
+  Future<void> end() async {
+    await _steps.end();
+    await tester.pumpWidget(const SizedBox.shrink());
+  }
+
+  /// One that moves for ever is looked at where its movement starts.
+  Future<void> _settle() async {
+    if (!example.moves) await stage.settle();
+  }
+
+  void _set(Json options) {
+    final mounted = find.byType(Mounted, skipOffstage: false);
+    if (mounted.evaluate().isEmpty) {
+      throw const StepFault(
+        'the first example of a page is written by hand, so no step sets its options',
+      );
+    }
+    tester.state<MountedState>(mounted.first).set(options);
+  }
+}
