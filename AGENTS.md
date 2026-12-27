@@ -377,3 +377,29 @@ and `build/cases/web/<component>.json` holds what became of it.
   one's own, and `open` gives the page, in which `stage.wait(350)` lets time go on.
 - Without a colour for its line, a part is a drawing. Its `lineWidth` is also a variable, such as
   `--pm-spinner-track-line-width`.
+## The cases in Flutter
+
+`flutter/gallery/test/cases_test.dart` runs every case of every contract with `"flutter": true`, from
+the copies of the contracts that `tools/generate/writers/cases-flutter.ts` puts into the assets of the
+gallery. In `flutter/gallery`, `flutter test test/cases_test.dart --name Button` runs one component, and
+`flutter test integration_test -d windows` runs them all in real time. `bun run check flutter` names
+each case, and `build/cases/flutter/<component>.json` holds what became of it.
+
+- `Part('control', child: …)` from `shared/part.dart` stands around all that a part is: its
+  `Semantics`, its focus and what is drawn. Where a component brings another one of the kit along, a
+  name counts for the outermost part that has it. The focus of a part inside it that the contract names,
+  or of another component in a `Use`, is not the focus of the part. A `Focus` around some of the parts in
+  there, and not around all, counts as theirs.
+- A fixture puts each other component into `Use('field', child: …)` from `flutter/gallery/lib/use.dart`.
+  Whatever stands in a `Use` is left out when a case asks for the component itself, and so is a part that
+  has a role of its own under `access.parts` in the contract.
+- No time passes between two steps. A step waits only while something moves, until its part can be
+  seen, and after the last step all motion ends. A movement that never ends has to be a `LoopingValue`.
+- Hover comes from a `MouseRegion`. The hover of `FocusableActionDetector` stays off after a touch.
+- `SemanticsRole.status` and `alert` are announced by themselves, and Flutter refuses `liveRegion`
+  beside them. `SemanticsRole.comboBox` and `tooltip` throw in debug builds.
+- `spinnerRing(theme, size)` from `spinner/spinner.dart` gives a component that is busy the ring of
+  Spinner, which is not announced.
+- A page of the gallery is made of the examples in `design/gallery/`. The first comes from
+  `example.dart`, where the documentation takes what stands between `// example` and
+  `// end of example`. An example with steps shows its start there; its picture shows the steps.

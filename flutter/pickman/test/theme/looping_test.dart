@@ -77,4 +77,22 @@ void main() {
     value.reduced = false;
     expect(await round(tester, value), wholeRound);
   });
+
+  testWidgets('says how many loops move now', (tester) async {
+    expect(LoopingValue.moving, 0);
+    final value = pulse();
+    final other = LoopingValue(
+      const TestVSync(),
+      const [0, 1],
+      const Duration(seconds: 1),
+      inOut,
+    );
+    expect(LoopingValue.moving, 2);
+    value.reduced = true;
+    expect(LoopingValue.moving, 1);
+    value.reduced = false;
+    expect(LoopingValue.moving, 2);
+    other.dispose();
+    expect(LoopingValue.moving, 1);
+  });
 }
