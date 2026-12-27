@@ -242,6 +242,7 @@ Its helpers, and what its tests share, stand in `tools/generate/look/svelte/`.
   component of its own there, such as `<CardFooter>`, and stands in `CardOptions` as `footer?: never`.
   The main content stands between the tags, beside a trigger as `<DialogContent>`. `wayOf` in
   `types.ts` settles which is which.
+
 ## The theme and the gallery of Flutter
 
 - A widget reads `PmTheme.of(context)` in its `build`, never earlier: there it gets the text scale
