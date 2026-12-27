@@ -242,6 +242,19 @@ Its helpers, and what its tests share, stand in `tools/generate/look/egui/`.
 - For Toast the mount gives the `ToastHandle` of `Toaster::toast(ctx, …)`. It is called once, not in
   every frame, and `emit_toast` tells its events.
 - The tests of the writer build what it writes in small workspaces below `rust/target/look-egui/`.
+## The theme and the gallery of Flutter
+
+- A widget reads `PmTheme.of(context)` in its `build`, never earlier: there it gets the text scale
+  and the two settings for reduced motion that are in force where it draws.
+- What moves stands in `flutter/pickman/lib/src/theme/`: `MovingValue` and `LoopingValue` for
+  numbers, and `MovingColor` for a colour that fades. `MovingColor` takes the `colors` of the theme
+  with each target and jumps when they are others, so that a change of `mode` or `primary` never
+  fades. `boxShadow()` turns a shadow of the tokens into one that Flutter draws alike.
+- A page of the gallery is one `GalleryPage` in the list of `flutter/gallery/lib/pages.dart`. An
+  example that moves for ever says so with `moves: true`.
+- `flutter/gallery/test/flutter_test_config.dart` loads the fonts of the kit for every test there.
+  The tests in `flutter/pickman` run without them and draw letters as boxes.
+
 ## The theme and the gallery of egui
 
 - A component of `pickman-egui` reads everything from `Theme::of(ctx)`: `colors`, `space`, `radius`,
