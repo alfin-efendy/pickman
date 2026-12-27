@@ -4,7 +4,7 @@ import type { Browser } from "@playwright/test"
 
 import { decode } from "../../../../tools/pictures/png"
 import type { Exhibit } from "./alone"
-import { pictureOf, type Mode } from "./picture"
+import { leftOutOf, pictureOf, type Mode } from "./picture"
 import { expect, test } from "./trial/trial"
 
 const RED = "255, 0, 0"
@@ -138,6 +138,34 @@ test.describe("the picture of an example", () => {
     const own = (width: number) => look(browser, trial({ html, window: { width, height: 300 } }))
     expect(await own(639)).toMatchObject({ size: [639, 300], middle: GREEN })
     expect(await own(640)).toMatchObject({ size: [640, 300], middle: RED })
+  })
+
+  test("is not made of what is larger than its window, also when only a step makes it so", async ({
+    browser,
+    trial,
+  }) => {
+    const window = { width: 400, height: 300 }
+    const box = (style: string) => `<div style="width: 100px; height: 100px; ${style}"></div>`
+    const start = (root: HTMLElement) => {
+      const [button, box] = root.children as unknown as HTMLElement[]
+      button!.onclick = () => (box!.style.height = "340px")
+    }
+    const opens = {
+      html: `<button data-part="control" style="display: block; height: 20px"></button>${box("")}`,
+      start,
+    }
+    for (const [exhibit, fault] of [
+      [trial({ html: box("height: 301px"), window }), "it is 1 px higher than its window"],
+      [trial({ html: box("width: 500px"), window }), "it is 116 px wider than its window"],
+      [trial({ ...opens, window, do: [{ press: "control" }] }), "it is 60 px higher than its window"],
+    ] as const) {
+      expect(await leftOutOf(browser, exhibit)).toEqual([fault])
+      await expect(pictureOf(browser, exhibit, { mode: "light" })).rejects.toThrow(fault)
+    }
+    for (const exhibit of [trial({ html: box("height: 300px"), window }), trial({ ...opens, window })]) {
+      expect(await leftOutOf(browser, exhibit)).toEqual([])
+      expect(await look(browser, exhibit)).toMatchObject({ size: [400, 300] })
+    }
   })
 
   test("has as many pixels as were asked for", async ({ browser, trial }) => {

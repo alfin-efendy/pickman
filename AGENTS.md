@@ -456,15 +456,15 @@ each case, and `build/cases/flutter/<component>.json` holds what became of it.
 ## The pictures and the sweeps of the web
 
 `web/gallery/tests/sweeps.spec.ts` takes every example of every page and finds one that does not rest,
-that has no room for text at 200%, or that cannot be read without JavaScript. In `web/gallery`,
-`bun run playwright test sweeps.spec --grep "spinner,"` runs one page and says why.
-`tools/pictures/web.ts` pictures them all, in Chromium. A new page is found by both, and neither has a
-list to change.
+that has no room for text at 200%, that cannot be read without JavaScript, or that its window does not
+hold. In `web/gallery`, `bun run playwright test sweeps.spec --grep "spinner,"` runs one page and says
+why. `tools/pictures/web.ts` pictures them all, in Chromium. A new page is found by both, and neither has
+a list to change.
 
 - Each looks at one example alone, through `openAlone` in `tests/sweeps/alone.ts`: in the page of the
   cases and on its clock, in a window of 1200 by 800 or its own, before its steps and after them. When
-  the last step is a `hold`, the mouse stays down. An example that is longer than its window needs a
-  longer one, or its picture shows only the top.
+  the last step is a `hold`, the mouse stays down. An example that is larger than its window after its
+  steps gets no picture and is named, until its `window` is large enough.
 - An example with `moves` is pictured before any time has passed. When something has to enter first, such
   as a toast that is loading, a step `wait` lets it. A step `set` does not reach the first example of a
   page, because that is written by hand.

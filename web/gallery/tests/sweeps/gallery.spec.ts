@@ -29,18 +29,6 @@ test("every folder of a page is found, and of a component every example that the
   }
 })
 
-test("the window of an example without a component holds all of it", async ({ browser }) => {
-  test.slow()
-  const { examples } = await openGallery()
-  const components = foldersIn("web/gallery/src/components")
-  for (const exhibit of examples.filter(({ page }) => !components.includes(page))) {
-    const hidden = await openAlone(browser, exhibit, {}, (page) =>
-      page.evaluate(() => document.documentElement.scrollHeight - innerHeight),
-    )
-    expect.soft(hidden, `what the picture of ${exhibit.page}, ${exhibit.example.name} leaves out`).toBe(0)
-  }
-})
-
 test("a component gets what its page gives it, in the browser and on a server", async ({
   browser,
   trial,

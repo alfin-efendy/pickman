@@ -1,5 +1,5 @@
-// Three rules that every example of every page keeps: it rests, it grows with the text, and it can be
-// read without JavaScript. A new page is found by itself, and so is a new example.
+// What every example of every page keeps to: it rests, it grows with the text, it can be read without
+// JavaScript, and its window holds all of it. A new page is found by itself, and so is a new example.
 //
 //     bun run playwright test sweeps.spec --grep "spinner,"      the examples of one page
 //
@@ -8,6 +8,7 @@
 import { expect, test } from "@playwright/test"
 
 import { openGallery } from "./sweeps/gallery"
+import { leftOutOf } from "./sweeps/picture"
 import { missingWithoutScripts } from "./sweeps/plain"
 import { unrestOf } from "./sweeps/rest"
 import { cutsOf } from "./sweeps/text"
@@ -31,4 +32,10 @@ for (const exhibit of [...around, ...examples]) {
   test(`${name}: can be read without JavaScript`, async ({ browser }) => {
     expect(await missingWithoutScripts(browser, exhibit, render)).toEqual([])
   })
+
+  // No picture is made of what stands around the pages.
+  if (!around.includes(exhibit))
+    test(`${name}: fits into its window`, async ({ browser }) => {
+      expect(await leftOutOf(browser, exhibit)).toEqual([])
+    })
 }
