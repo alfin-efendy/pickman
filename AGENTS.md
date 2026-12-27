@@ -223,3 +223,16 @@ themselves use.
   example that moves for ever says so with `moves: true`.
 - `flutter/gallery/test/flutter_test_config.dart` loads the fonts of the kit for every test there.
   The tests in `flutter/pickman` run without them and draw letters as boxes.
+## The theme and the gallery of egui
+
+- A component of `pickman-egui` reads everything from `Theme::of(ctx)`: `colors`, `space`, `radius`,
+  `text`, `shadow`, `motion`, `mode`, `reduced` and `words`. `format(style, color)` gives a text its
+  font, its weight, its line and its tracking. It never writes to the style or the fonts of egui,
+  because these belong to the application.
+- What moves goes through `moving` or `looping` of the module `theme`, never through an animation of
+  egui, and gives them an `Id` that stays the same from frame to frame. `Kind::Place` jumps under
+  reduced motion, and `Kind::Look` does not.
+- `rust/gallery` is a library with a small program. A page is one file in `rust/gallery/src/pages/`
+  and one entry of `PAGES`; an example that never rests has `moves: true`.
+- The tests of a page stand in `rust/gallery/tests/it/`. `open("tokens --mode dark")` in `window.rs`
+  opens the gallery as the command line does, without a screen.
