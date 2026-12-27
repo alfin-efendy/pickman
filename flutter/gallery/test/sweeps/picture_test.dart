@@ -12,11 +12,11 @@ import 'package:pickman/src/theme/moving.dart';
 import 'package:pickman/src/theme/shadow.dart';
 import 'package:pickman_gallery/mounts.g.dart';
 import 'package:pickman_gallery/pages.dart';
-import 'package:pickman_gallery/pages/components.dart';
 
 import '../cases/contract.dart';
 import '../cases/trial.dart';
 import 'picture.dart';
+import 'trial_page.dart';
 
 const _red = Color(0xFFFF0000);
 const _green = Color(0xFF00FF00);
@@ -45,18 +45,6 @@ class Seen {
       for (var x = piece.left; x < piece.right; x++) at(x, y),
   };
 }
-
-/// A trial component on a page made from JSON, as the page of every component is.
-GalleryExample exampleOf(Mount mount, [Json example = const {}]) =>
-    componentPage(
-      'trial',
-      MountedComponent(mount: mount, example: (_) => const SizedBox.shrink()),
-      [
-        {'name': 'by-hand'},
-        {'name': 'trial', ...example},
-      ],
-      changes: trial.changes,
-    ).examples.last;
 
 Future<Seen> see(
   WidgetTester tester,
