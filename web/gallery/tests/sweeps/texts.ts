@@ -1,5 +1,5 @@
-// Runs in a page whose text is larger than usual, and finds what has no room there: texts that are cut,
-// and whatever is wider than the window.
+// Runs in a page and reads the texts that somebody sees there: which of them are cut or have no room, as
+// they may be when the user wants a larger text, and in which colours they stand.
 
 import { COMPONENTS } from "../../../../tools/contracts/names"
 import { boxOf, hasArea, isClear, isClippedAway, isDrawn, isShown, meet, type Box } from "../runner/parts"
@@ -308,4 +308,41 @@ export function faultsOfTexts(scale: number): string[] {
     return fault === undefined ? [] : [`the text "${text.words}" ${fault}`]
   })
   return [...new Set([...faults, ...widerThanWindow()])]
+}
+
+/** A text that somebody sees, or a name that a screen reader says instead of what is drawn. */
+export type Shown = {
+  kind: "text" | "name"
+  words: string
+  /** The colour of a text, and of the nearest fill behind it. */
+  color: string
+  on: string
+  /** Why it is not there as a whole. */
+  cut?: string
+}
+
+/** The nearest fill that an element stands on. */
+function fillBehind(element: Element): string {
+  for (let at: Element | null = element; at; at = at.parentElement) {
+    const { backgroundColor } = getComputedStyle(at)
+    if (!isClear(backgroundColor)) return backgroundColor
+  }
+  return "nothing"
+}
+
+/** Every text of the page and every name. */
+export function textsShown(): Shown[] {
+  const texts = textsOnPage().flatMap((text): Shown[] => {
+    const cut = cutOf(text)
+    const { words, element } = text
+    const colors = { color: getComputedStyle(element).color, on: fillBehind(element) }
+    return cut === null ? [] : [{ kind: "text", words, ...colors, ...(cut !== undefined && { cut }) }]
+  })
+  const names = [...document.querySelectorAll("[aria-label], img[alt]")]
+    .filter((element) => isDrawn(element) && isShown(element))
+    .map((element): Shown => {
+      const words = tidy(element.getAttribute("aria-label") ?? element.getAttribute("alt") ?? "")
+      return { kind: "name", words, color: "", on: "" }
+    })
+  return [...texts, ...names.filter(({ words }) => words !== "")]
 }

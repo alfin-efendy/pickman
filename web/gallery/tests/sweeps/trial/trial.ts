@@ -6,6 +6,8 @@ import { test as base } from "@playwright/test"
 import type { Contract, Example } from "../../../../../tools/contracts/types"
 import { bundle } from "../../runner/bundle"
 import type { Exhibit } from "../alone"
+import { onServer } from "../on-server"
+import type { Render } from "../render"
 
 const contract: Contract = {
   name: "Trial",
@@ -30,7 +32,12 @@ type Trial = Omit<Example, "name" | "with" | "only"> & {
 
 export type TrialPage = (trial: Trial) => Exhibit
 
-export const test = base.extend<object, { trial: TrialPage }>({
+export const test = base.extend<object, { trial: TrialPage; render: Render }>({
+  render: [
+    async ({ playwright: _ }, use) =>
+      await use((await onServer<typeof import("./server")>("tests/sweeps/trial/server.ts")).render),
+    { scope: "worker" },
+  ],
   trial: [
     async ({ playwright: _ }, use) => {
       const asked = { bundle: await bundle("tests/sweeps/trial/page.ts"), contract, component: "trial" }

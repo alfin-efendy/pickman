@@ -69,7 +69,7 @@ export async function openBundle(
   { head, body }: Rendered = { head: "", body: "" },
 ): Promise<Page> {
   const links = styles.map((name) => `<link rel="stylesheet" href="${name}" />`).join("")
-  const html = `<!doctype html><html lang="en"><head><title>case</title>${links}${head}</head><body>${body}<script type="module" src="${script}"></script></body></html>`
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>case</title>${links}${head}</head><body>${body}<script type="module" src="${script}"></script></body></html>`
   await context.route(`${ORIGIN}**`, (route) => {
     const name = new URL(route.request().url()).pathname.slice(1)
     const file = name === "" ? html : files.get(name)
