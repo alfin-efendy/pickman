@@ -591,6 +591,8 @@ the component starts.
   is a `<button>` or a link. `keys: ["Space"]` is for what is not pressed with Enter.
 - The focus line shows only when a key brought the focus. A press or a script that moves the focus does
   nothing for it. A `tabindex` stands on every control, because Safari then gives it the focus on a click.
+  Before its scripts run, a control has the line from `:focus-visible` of the browser, in `press.css`. Where the
+  line stands on a part inside the control, that rule has to go to the part too.
 - `shrink` names the variable of `look.css` with the scale. `{@attach press.shrinks}` goes to what shrinks: all of
   a Button, only the thumb of a Switch. `press.scale` is its scale now. Where the control itself shrinks, write it
   into `--pm-press-scale`, which keeps the press area as it is.

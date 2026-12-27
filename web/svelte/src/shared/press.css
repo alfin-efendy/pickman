@@ -10,6 +10,13 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* The focus line until the control listens, on a page whose scripts come late or never. From then on
+     data-state-focus alone says when it shows. */
+  [data-pressable]:not([data-listens]):focus-visible {
+    outline-style: solid;
+    outline-color: var(--pm-color-ring);
+  }
+
   /* The press area. It is as large as the control, and reaches out where that is smaller than
      --pm-press-area. It keeps its size while the control shrinks, so that a press at the edge counts. */
   [data-pressable]::after {

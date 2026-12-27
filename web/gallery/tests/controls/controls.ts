@@ -4,10 +4,12 @@
 import { test as base, type BrowserContextOptions, type Page } from "@playwright/test"
 
 import type { Case, Contract } from "../../../../tools/contracts/types"
-import { bundle, type Bundle } from "../runner/bundle"
+import { bundle, openBundle, type Bundle, type Rendered } from "../runner/bundle"
 import { contracts, fileOf } from "../runner/kit-test"
 import type { Scene, Stage } from "../runner/page"
-import { withStage } from "../runner/runner"
+import { userOf, withStage } from "../runner/runner"
+import { onServer } from "../sweeps/on-server"
+import type { Waking } from "./wake"
 
 declare const stage: Stage
 
@@ -35,7 +37,12 @@ type Around = Partial<Omit<Case, "it" | "do" | "expect">> &
 
 type Open = <Result>(name: string, around: Around, use: (page: Page) => Promise<Result>) => Promise<Result>
 
-export const test = base.extend<{ open: Open }, { controls: Bundle }>({
+/** A page from a server, and what lets its scripts take it over. Its time is that of the browser. */
+type Sleeping = { page: Page; wake: () => Promise<void> }
+
+type OnServer = { bundle: Bundle; rendered: Rendered }
+
+export const test = base.extend<{ open: Open; asleep: Sleeping }, { controls: Bundle; served: OnServer }>({
   controls: [
     async ({ playwright: _ }, use) => await use(await bundle("tests/controls/page.ts")),
     { scope: "worker" },
@@ -55,6 +62,22 @@ export const test = base.extend<{ open: Open }, { controls: Bundle }>({
       }
       return withStage(browser, asked, around, use, user)
     }),
+  served: [
+    async ({ playwright: _ }, use) => {
+      const [scripts, { renderControls }] = await Promise.all([
+        bundle("tests/controls/wake.ts"),
+        onServer<typeof import("./server")>("tests/controls/server.ts"),
+      ])
+      await use({ bundle: scripts, rendered: await renderControls() })
+    },
+    { scope: "worker" },
+  ],
+  asleep: async ({ browser, served }, use) => {
+    const context = await browser.newContext(userOf({}))
+    const page = await openBundle(context, served.bundle, served.rendered)
+    await use({ page, wake: () => page.evaluate(() => (window as never as Waking).wake()) })
+    await context.close()
+  },
 })
 
 /** A user whose screen takes a finger. */

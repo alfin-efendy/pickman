@@ -4,6 +4,7 @@
 import type { Page } from "@playwright/test"
 
 import { decode } from "../../../tools/pictures/png"
+import { openBundle } from "./runner/bundle"
 import { errorsOf } from "./runner/runner"
 import {
   boxOf,
@@ -21,6 +22,7 @@ import {
   test,
   type Box,
 } from "./controls/controls"
+import type { Waking } from "./controls/wake"
 
 const CONTROLS = [
   { name: "Button", part: "control", options: { label: "Save changes" }, pressed: ["onPress"], radius: 20 },
@@ -499,6 +501,71 @@ test.describe("a control that is moved in the page", () => {
       })
     })
   }
+})
+
+test.describe("a page from a server whose scripts come late", () => {
+  /** The states that a control shows, and whether it has the focus line. */
+  const lookOf = (page: Page, id: string) =>
+    page.locator(`#${id}`).evaluate((control) => ({
+      states: control.getAttributeNames().filter((name) => name.startsWith("data-state-")),
+      line: getComputedStyle(control).outlineStyle,
+    }))
+
+  const IDS = ["button", "link", "switch"]
+
+  test("shows the focus line of a control before them and after them", async ({ asleep: { page, wake } }) => {
+    for (const id of IDS) {
+      await page.keyboard.press("Tab")
+      await expect(page.locator(`#${id}`)).toBeFocused()
+      expect(await lookOf(page, id), id).toEqual({ states: [], line: "solid" })
+      const line = ["outline-width", "outline-offset", "outline-color"]
+      const seen = await page.locator(`#${id}`).evaluate((control, line) => {
+        const style = getComputedStyle(control)
+        return line.map((name) => style.getPropertyValue(name))
+      }, line)
+      expect(seen, id).toEqual(["2px", "2px", await colorOf(page, "ring")])
+    }
+    await wake()
+    expect(await lookOf(page, "switch")).toEqual({ states: ["data-state-focus"], line: "solid" })
+    // From here on the control says when the line shows, and the browser no more: this press ends it.
+    await page.locator("#switch").click()
+    await expect(page.locator("#switch")).toBeFocused()
+    expect((await lookOf(page, "switch")).line).toBe("none")
+    await page.keyboard.press("Shift+Tab")
+    expect(await lookOf(page, "link")).toEqual({ states: ["data-state-focus"], line: "solid" })
+  })
+
+  test("shows none for a click, neither before them nor after them", async ({ asleep: { page, wake } }) => {
+    await page.locator("#button").click()
+    await page.mouse.move(5, 5)
+    await expect(page.locator("#button")).toBeFocused()
+    expect(await lookOf(page, "button")).toEqual({ states: [], line: "none" })
+    await wake()
+    await expect(page.locator("#button")).toBeFocused()
+    expect(await lookOf(page, "button")).toEqual({ states: [], line: "none" })
+  })
+
+  test("shows the hover of a mouse that was there before them", async ({ asleep: { page, wake } }) => {
+    for (const id of IDS) await page.locator(`#${id}`).hover()
+    const { x, y } = (await page.locator("#switch").boundingBox())!
+    await wake()
+    // Where there is a touch screen too, a finger may have been there, so only a move tells.
+    const isMouse = await page.evaluate(() => !matchMedia("(any-pointer: coarse)").matches)
+    expect((await lookOf(page, "switch")).states).toEqual(isMouse ? ["data-state-hover"] : [])
+    await page.mouse.move(x + 6, y + 6)
+    expect((await lookOf(page, "switch")).states).toEqual(["data-state-hover"])
+    await page.mouse.move(5, 5)
+    expect((await lookOf(page, "switch")).states).toEqual([])
+  })
+
+  test("shows no hover for a finger that was there before them", async ({ browser, served }) => {
+    const context = await browser.newContext({ ...FINGER })
+    const page = await openBundle(context, served.bundle, served.rendered)
+    await page.locator("#button").tap()
+    await page.evaluate(() => (window as never as Waking).wake())
+    expect((await lookOf(page, "button")).states).toEqual([])
+    await context.close()
+  })
 })
 
 test("a control that is disabled loses the focus and its line, and has neither when it is back", async ({

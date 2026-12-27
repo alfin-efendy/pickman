@@ -84,17 +84,14 @@ export function pressable(options: PressOptions): Pressable {
       forgetPointer = () => ends.forEach((end) => end())
     }
 
+    /** The pointer is on the control. It may have been there before the control listened. */
     function enter(event: PointerEvent) {
-      if (givesWay(element, event)) return
+      if (givesWay(element, event)) return leave(event)
       if (event.pointerType !== "touch") isHovered = true
       if (event.pointerId !== pointer) return
       isInside = true
       // It has let go where no page hears it, such as in a menu of the system.
       if (event.buttons === 0) letGo(event)
-    }
-
-    function move(event: PointerEvent) {
-      if (givesWay(element, event)) leave(event)
     }
 
     function leave(event: PointerEvent) {
@@ -148,10 +145,16 @@ export function pressable(options: PressOptions): Pressable {
       event.stopImmediatePropagation()
     }
 
+    // On a page from a server, the user may have come before the scripts. A finger leaves a hover behind
+    // that is none, so where there may be one, the mouse has to move first.
+    element.dataset["listens"] = ""
+    isLined = hasFocus() && element.matches(":focus-visible")
+    isHovered = element.matches(":hover") && !matchMedia("(hover: none), (any-pointer: coarse)").matches
+
     const ends = [
       on(element, "pointerenter", enter),
       on(element, "pointerleave", leave),
-      on(element, "pointermove", move),
+      on(element, "pointermove", enter),
       on(element, "pointerdown", goDown),
       on(element, "focus", focus),
       on(element, "blur", blur),
