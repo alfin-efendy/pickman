@@ -12,13 +12,17 @@ export const row = (...chosen: string[]) => {
   return `<div style="position: relative; display: flex; gap: 8px; width: max-content; background: rgb(245, 245, 245)">${entries.join("")}</div>`
 }
 
-/** The pill of ticket 38: every label a second time in its colours, clipped to the place of "Light". */
+/**
+ * The pill of ticket 38: every label a second time in its colours, clipped to the place of "Light". That is
+ * a little off, as it is when a script reads it in whole px.
+ */
 export const clips = (root: HTMLElement) => {
   const row = root.querySelector("div")!
   const upper = row.cloneNode(true) as HTMLElement
-  const { offsetLeft: left, offsetWidth: width } = row.children[1] as HTMLElement
+  const around = row.getBoundingClientRect()
+  const { left, right } = row.children[1]!.getBoundingClientRect()
   upper.ariaHidden = "true"
-  upper.style.cssText += `position: absolute; inset: 0; background: rgb(23, 23, 23); clip-path: inset(0 calc(100% - ${left + width}px) 0 ${left}px round 9px)`
+  upper.style.cssText += `position: absolute; inset: 0; background: rgb(23, 23, 23); clip-path: inset(0 calc(100% - ${right - around.left}px) 0 ${left - around.left + 0.8}px round 9px)`
   for (const label of row.children)
     (label as HTMLElement).style.cssText = "flex: none; color: rgb(98, 98, 98)"
   for (const label of upper.children) (label as HTMLElement).style.color = "rgb(255, 255, 255)"
@@ -35,7 +39,7 @@ export const holds = (root: HTMLElement) => {
     (label as HTMLElement).style.cssText = "flex: none; color: rgb(98, 98, 98)"
   for (const label of upper.children)
     (label as HTMLElement).style.cssText = "flex: none; color: rgb(255, 255, 255)"
-  const pill = document.createElement("i")
+  const pill = document.createElement("span")
   pill.ariaHidden = "true"
   pill.style.cssText = `position: absolute; left: ${left}px; width: ${width}px; height: ${height}px; overflow: hidden; background: rgb(23, 23, 23)`
   pill.append(upper)

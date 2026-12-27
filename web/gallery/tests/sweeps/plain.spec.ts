@@ -93,6 +93,10 @@ test.describe("without JavaScript the sweep misses", () => {
     expect(await missingWithoutScripts(browser, misplaced, render)).toEqual(
       inBoth(`the text "Dark" is ${chosen} without JavaScript, and ${other} with it`),
     )
+    const halfway = String(clips).replace("0.8", "12") as never
+    expect(
+      await missingWithoutScripts(browser, trial({ html: row("Light"), start: halfway }), render),
+    ).toEqual(inBoth(`the text "Light" is ${chosen} without JavaScript, and ${other} with it`))
   })
 
   // Neither is the second copy of a label, as in a pill.
@@ -164,7 +168,8 @@ test.describe("without JavaScript the sweep misses nothing", () => {
     ["@starting-style", "p { transition: opacity 5s step-end } @starting-style { p { opacity: 0 } }"],
     [
       "a colour that a text takes from what is around it",
-      "div, p { transition: color 5s } @starting-style { div { color: rgb(9, 9, 9) } }",
+      // The text itself begins to move only when what is around it has come to its end.
+      "div { transition: color 5s step-end } p { transition: color 5s } @starting-style { div { color: rgb(9, 9, 9) } }",
     ],
   ] as const)
     test(`of a text that the stylesheet itself fades in: ${how}`, async ({ browser, trial, render }) => {

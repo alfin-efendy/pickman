@@ -444,10 +444,21 @@ function outOfWindow(): string[] {
 /** Whether no screen reader hears a text, such as the second copy of a label. */
 const isHidden = ({ element }: Text) => element.closest("[aria-hidden=true]") !== null
 
-/** Whether one of them lies over the other one and says the same. */
-const isOver = (one: Look, other: Look) =>
-  one.text.words === other.text.words &&
-  one.seen.some((line) => other.seen.some((under) => meets(line, under)))
+/** A script reads places in whole px, so what it puts over a text may miss an edge of it by as much. */
+const WHOLE = 1
+
+/** Whether a copy says the same as a label and lies over all of it. */
+const covers = (copy: Look, label: Look) =>
+  copy.text.words === label.text.words &&
+  label.seen.every((line) =>
+    copy.seen.some(
+      ({ left, top, right, bottom }) =>
+        left - line.left <= WHOLE &&
+        top - line.top <= WHOLE &&
+        line.right - right <= WHOLE &&
+        line.bottom - bottom <= WHOLE,
+    ),
+  )
 
 /** Whether something filled lies behind one of them and not behind the other, as an open panel does. */
 function isBehind(one: Element, other: Element): boolean {
@@ -531,13 +542,13 @@ export function textsShown(): Shown[] {
   const isCopy = (look: Look) =>
     isHidden(look.text) &&
     labels.some((label) =>
-      look.cut === undefined ? isOver(look, label) : look.text.words === label.text.words,
+      look.cut === undefined ? covers(look, label) : look.text.words === label.text.words,
     )
   const copies = all.filter(isCopy)
   const texts = all
     .filter((look) => !copies.includes(look))
     .map((look): Shown => {
-      const top = copies.find((copy) => copy.cut === undefined && isOver(copy, look)) ?? look
+      const top = copies.find((copy) => covers(copy, look)) ?? look
       const { element } = top.text
       const colors = { color: getComputedStyle(element).color, on: fillBehind(element) }
       const { cut } = look
@@ -552,13 +563,20 @@ export function textsShown(): Shown[] {
   return [...texts, ...names.filter(({ words }) => words !== "")]
 }
 
+/** How often one movement may lead to the next one. */
+const ROUNDS = 100
+
 /**
  * Brings whatever the stylesheet moves to its end, on a page whose clock is the one of the browser. A
- * movement without an end goes on, and one that is paused waits for a script.
+ * colour that a text takes from what is around it may begin to move when that has ended. A movement
+ * without an end goes on, and one that is paused waits for a script.
  */
 export function endMotion(): void {
-  for (const animation of document.getAnimations()) {
-    const { endTime } = animation.effect?.getComputedTiming() ?? {}
-    if (animation.playState === "running" && Number.isFinite(endTime)) animation.finish()
+  const isMoving = ({ playState, effect }: Animation) =>
+    playState === "running" && Number.isFinite(effect?.getComputedTiming().endTime)
+  for (let round = 0; round < ROUNDS; round++) {
+    const moving = document.getAnimations().filter(isMoving)
+    if (moving.length === 0) return
+    for (const animation of moving) animation.finish()
   }
 }
