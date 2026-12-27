@@ -195,6 +195,19 @@ fn what_moves_beside_a_timer_moves_until_the_timer_ends() {
 }
 
 #[test]
+fn what_asks_for_a_frame_within_100_ms_moves_beside_a_later_request_too() {
+    // A frame later, 16 ms on, the short request is due when the long one of this frame was.
+    let mount: Mount = |ui, options, _| {
+        control(ui, options);
+        for ms in [100, 116] {
+            ui.ctx().request_repaint_after(Duration::from_millis(ms));
+        }
+    };
+    let faults = run(mount, &case(&json!([]), &json!({ "moving": false })));
+    assert_eq!(faults, [WITHOUT_AN_END]);
+}
+
+#[test]
 fn under_reduced_motion_the_theme_is_reduced() {
     let mount: Mount = |ui, options, _| {
         options.set("reduced", Theme::of(ui.ctx()).reduced);

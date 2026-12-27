@@ -96,6 +96,8 @@ pub struct Stage {
     requests: Receiver<Duration>,
     /// When the timers of the last frame end, in milliseconds.
     timers: Vec<f64>,
+    /// The delays of what moved in the last frame.
+    moved: Vec<Duration>,
     /// Whether anything moved in the last frame.
     pub asks: bool,
     /// The same without the loops.
@@ -137,6 +139,7 @@ impl Stage {
             text_scale,
             requests,
             timers: Vec::new(),
+            moved: Vec::new(),
             asks: false,
             moves: false,
             live: BTreeMap::new(),
@@ -173,22 +176,25 @@ impl Stage {
     }
 
     /// How many requests of the last frame are movement. A timer is known by its end, so it stays one
-    /// also when less than `SOON` is left of it.
+    /// also when less than `SOON` is left of it. What moved and asks for the same delay again still
+    /// moves, whatever ends then: a timer has less left with every frame.
     fn movements(&mut self) -> u64 {
         let mut known = mem::take(&mut self.timers);
-        let mut movements = 0;
+        let moved = mem::take(&mut self.moved);
         for delay in self.requests.try_iter() {
             let end = self.now + delay.as_secs_f64() * 1000.0;
             let is_it = |timer: &f64| !delay.is_zero() && (timer - end).abs() < 1.0;
             if delay.as_millis() > SOON {
                 self.timers.push(end);
-            } else if let Some(at) = known.iter().position(is_it) {
-                self.timers.push(known.swap_remove(at));
-            } else {
-                movements += 1;
+                continue;
+            }
+            let timer = known.iter().position(is_it);
+            self.timers.extend(timer.map(|at| known.swap_remove(at)));
+            if timer.is_none() || moved.contains(&delay) {
+                self.moved.push(delay);
             }
         }
-        movements
+        self.moved.len() as u64
     }
 
     /// Draws what has changed, without any time. A panel is there only after the frame that asked for
