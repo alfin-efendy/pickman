@@ -120,13 +120,14 @@ export function clone(): string {
 
 /**
  * The clone that tests share, as its origin has it. One for each of them would take minutes. A test
- * leaves files that git does not know only below `web/`.
+ * leaves files that git does not know only below `web/` and `build/`.
  */
 export function cleanClone(): string {
   shared ??= clone()
   git(shared, "switch", "--quiet", "--force", "main")
   git(shared, "reset", "--quiet", "--hard", "origin/main")
   git(shared, "clean", "--quiet", "--force", "-d", "--", "web")
+  rmSync(join(shared, "build"), { recursive: true, force: true })
   const tags = git(shared, "tag").split("\n").filter(Boolean)
   if (tags.length > 0) git(shared, "tag", "--delete", ...tags)
   return shared

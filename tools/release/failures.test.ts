@@ -194,6 +194,21 @@ describe("bun run release takes everything back when a step fails", () => {
   )
 })
 
+test(
+  "bun run release removes what a release that was stopped left in build/, and nothing else there",
+  () => {
+    const place = cleanClone()
+    for (const folder of ["release-9aZnfC", "release-qDrkpf", "release-notes", "pictures"]) {
+      write(place, `build/${folder}/svelte/package.json`, "{}")
+    }
+    write(place, "build/release-letter", "")
+    const { code, err } = release(place, [VERSION])
+    expect({ code, err }).toMatchObject({ code: 0 })
+    expect(builtIn(place).sort()).toEqual(["pictures", "release-letter", "release-notes"])
+  },
+  SLOW,
+)
+
 describe("bun run release, when another program is in the folder that it built in,", () => {
   const onWindows = test.skipIf(process.platform !== "win32")
 

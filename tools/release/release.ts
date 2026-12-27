@@ -2,7 +2,7 @@
 // versions, the built Svelte package and its commit. Only the last step changes something that stands,
 // and it takes back what it did when it fails. Nothing here pushes.
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
 
 import { BUN, brokeDownReason, start } from "../check/tool"
@@ -71,11 +71,21 @@ function tidyUp(folder: string, say: (line: string) => void): void {
     } catch (error) {
       // Windows removes no folder that another program is in, and a scanner is gone in a moment. Bun
       // takes the option maxRetries and does nothing with it.
-      if (tries < 20) Bun.sleepSync(100)
-      else return say(`build/${basename(folder)} stays, because it cannot be removed now: ${reasonOf(error)}`)
+      if (tries < 20) {
+        Bun.sleepSync(100)
+        continue
+      }
+      const stays = `build/${basename(folder)} stays, because it cannot be removed now`
+      return say(`${stays}: ${reasonOf(error)}. The next release tries again.`)
     }
   }
 }
+
+/** The folders that a release left in `build`, because it was stopped or could not remove its own. */
+const leftIn = (build: string): string[] =>
+  readdirSync(build, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && /^release-[0-9A-Za-z]{6}$/.test(entry.name))
+    .map((entry) => join(build, entry.name))
 
 /** Makes the release, or throws the reason and leaves everything as it was. */
 export function release(root: string, version: string, say: (line: string) => void): void {
@@ -93,8 +103,10 @@ export function release(root: string, version: string, say: (line: string) => vo
   if (check.exitCode !== 0) throw new Error("the check is red")
 
   // Below build/, which git leaves out, and inside the checkout, where the packager finds Svelte.
-  mkdirSync(join(root, "build"), { recursive: true })
-  const beside = mkdtempSync(join(root, "build", "release-"))
+  const build = join(root, "build")
+  mkdirSync(build, { recursive: true })
+  for (const older of leftIn(build)) tidyUp(older, say)
+  const beside = mkdtempSync(join(build, "release-"))
   try {
     const versions = join(beside, "versions")
     for (const [path, text] of files) {
