@@ -417,9 +417,11 @@ is found by both, and neither has a list to change.
   of a page, because that is written by hand.
 - To rest is to ask for no frame for 5 seconds. What comes once, such as a toast that goes, may come
   before.
+- A text has to grow with the text size: `RichText` does so only when it is given the `textScaler`.
 - A text ends with an ellipsis only where section 1 of `components.md` lets it. The list stands in
   `test/sweeps/text.dart`, by the names of the components and, where only one part is meant, of that
-  part: a text in the open list of a Select has to wrap.
+  part: a text in the open list of a Select has to wrap. A Typography with `maxLines` may end with one
+  on its last line.
 - A press area is where a press arrives, not what is drawn: a parent that is too small cuts it off. A
   control is what a screen reader can press, or what has a role that is pressed. What only leads to a
   control, such as a Label or a scrim, sets `excludeFromSemantics` and then counts as none.

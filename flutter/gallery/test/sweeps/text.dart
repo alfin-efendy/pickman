@@ -25,6 +25,12 @@ const _oneLine = {
   'Combobox': 'trigger',
 };
 
+/// The component whose option `maxLines` lets a text of several lines end with an ellipsis.
+const _severalLines = 'Typography';
+
+/// Where a text may end early, with an ellipsis: nowhere, on its only line or on the last of several.
+enum _End { nowhere, onOneLine, onLastLine }
+
 /// Less than this is rounding, and nobody sees it.
 const _least = 0.5;
 
@@ -74,7 +80,7 @@ List<String> _faultsOfTexts(
         final RenderParagraph text => (
           text.text.toPlainText(),
           text.textScaler,
-          _cutOf(text, mayEnd: _isOneLine(element, contract)),
+          _cutOf(text, end: _endOf(element, contract)),
         ),
         final RenderEditable field => (
           field.text?.toPlainText() ?? '',
@@ -108,16 +114,18 @@ bool _grows(RenderObject text, TextScaler scaler, double textScale) {
   return scaler.scale(1) * around > textScale - 0.01;
 }
 
-/// Why a text is not there as a whole, or null when it is. One that [mayEnd] early does so with an
-/// ellipsis, on one line.
-String? _cutOf(RenderParagraph text, {required bool mayEnd}) {
+/// Why a text is not there as a whole, or null when it is.
+String? _cutOf(RenderParagraph text, {required _End end}) {
   final needs = text.textSize;
   final room = text.size;
-  final endsEarly = text.didExceedMaxLines;
-  final hasEllipsis =
+  final endsWell =
       text.overflow == TextOverflow.ellipsis &&
-      (text.maxLines == 1 || !text.softWrap);
-  if (endsEarly && !(mayEnd && hasEllipsis)) return 'it ends early';
+      switch (end) {
+        _End.nowhere => false,
+        _End.onOneLine => text.maxLines == 1 || !text.softWrap,
+        _End.onLastLine => text.maxLines != null,
+      };
+  if (text.didExceedMaxLines && !endsWell) return 'it ends early';
   if (needs.width > room.width + _least ||
       needs.height > room.height + _least) {
     return 'it needs ${_size(needs)} and has ${_size(room)}';
@@ -198,22 +206,24 @@ bool _holds(Rect outer, Rect inner) =>
 String _size(Size size) =>
     '${size.width.toStringAsFixed(1)} by ${size.height.toStringAsFixed(1)}';
 
-/// Whether a text is one of the one-line texts. What stands above the page, such as the panel of a
-/// menu, may be no child of its component, and then belongs to the component of the page.
-bool _isOneLine(Element text, CaseContract? contract) {
+/// Where a text may end early. What stands above the page, such as the panel of a menu, may be no
+/// child of its component, and then belongs to the component of the page.
+_End _endOf(Element text, CaseContract? contract) {
   final parts = <String>{};
-  bool? found;
+  _End oneLineIf(bool isOne) => isOne ? _End.onOneLine : _End.nowhere;
+  _End? found;
   text.visitAncestorElements((element) {
     if (element.widget case Part(:final name)) {
       parts.add(name.split('/').first);
     }
     final type = '${element.widget.runtimeType}';
+    if (type == 'Pm$_severalLines') found = _End.onLastLine;
     for (final MapEntry(key: name, value: part) in _oneLine.entries) {
       if (type == 'Pm${name.replaceAll(' ', '')}') {
-        found = part == null || parts.contains(part);
+        found = oneLineIf(part == null || parts.contains(part));
       }
     }
     return found == null;
   });
-  return found ?? parts.contains(_oneLine[contract?.name]);
+  return found ?? oneLineIf(parts.contains(_oneLine[contract?.name]));
 }

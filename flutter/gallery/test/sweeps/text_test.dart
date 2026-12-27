@@ -25,8 +25,16 @@ class PmSelect extends PmBadge {
   const PmSelect(super.child, {super.key});
 }
 
+class PmTypography extends PmBadge {
+  const PmTypography(super.child, {super.key});
+}
+
 /// About 95 wide and 20 high, and twice of both at 200%.
 const _words = 'Reduce motion';
+
+/// More than two lines at 200%, and fewer at the usual size.
+const _sentence =
+    'Every edit can be undone from the session, also in a moved file.';
 
 Widget room({double? width, double? height, required Widget child}) => Align(
   alignment: Alignment.topLeft,
@@ -39,6 +47,9 @@ const _line = SizedBox(
   width: 120,
   child: Text(_words, maxLines: 1, overflow: TextOverflow.ellipsis),
 );
+
+/// At most two lines, with an ellipsis at the end of the last one.
+const _twoLines = Text(_sentence, maxLines: 2, overflow: TextOverflow.ellipsis);
 
 /// A contract by its name alone.
 CaseContract called(String name) => CaseContract({...trial.json, 'name': name});
@@ -141,6 +152,16 @@ void main() {
       fault: '"$_words" is cut',
     ),
     _trial(
+      'two lines with an ellipsis, in a component that has one',
+      (_, _) => const PmBadge(_twoLines),
+      fault: '"$_sentence" is cut',
+    ),
+    _trial(
+      'a Typography that ends without an ellipsis',
+      (_, _) => const PmTypography(Text(_sentence, maxLines: 2)),
+      fault: '"$_sentence" is cut',
+    ),
+    _trial(
       'a row of a list that should wrap',
       (_, _) => PmSelect(room(child: const Part('row/on', child: _line))),
       fault: '"$_words" is cut',
@@ -199,6 +220,10 @@ void main() {
     _trial(
       'the one line of a closed Select',
       (_, _) => PmSelect(room(child: const Part('trigger', child: _line))),
+    ),
+    _trial(
+      'a Typography that has an ellipsis on its last line',
+      (_, _) => const PmTypography(_twoLines),
     ),
     _trial(
       'the row of a menu, which stands above the page and outside its component',
