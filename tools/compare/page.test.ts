@@ -148,9 +148,11 @@ describe("the page of the three platforms", () => {
       }
 
       const { html, pages, faults } = comparePage({ folder, design: readDesign(), failures: {} })
-      const { rows } = read(html)
-      expect(pages).toEqual(["tokens", "motion", "spinner"])
-      expect(faults).toEqual([])
+      // Every other component that is built has its rows too, and here no pictures.
+      const isMeant = (page: string) => Object.hasOwn(examples, page)
+      const rows = read(html).rows.filter(({ page }) => isMeant(page))
+      expect(pages.filter(isMeant)).toEqual(["tokens", "motion", "spinner"])
+      expect(faults.filter((fault) => /tokens|motion|spinner/.test(fault))).toEqual([])
       expect(rows).toEqual(
         Object.entries(examples).flatMap(([page, names]) =>
           names.flatMap((example) =>
