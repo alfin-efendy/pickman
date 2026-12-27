@@ -1,4 +1,5 @@
-// Text follows the size that the user has set (R12): at 200% nothing overflows and no text is cut.
+// Text follows the size that the user has set (R12): at 200% every text is twice as large, nothing
+// overflows and no text is cut.
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -27,8 +28,8 @@ const _oneLine = {
 /// Less than this is rounding, and nobody sees it.
 const _least = 0.5;
 
-/// What of [example] does not find room at [textScale], before its steps and after them. An empty list
-/// says that all of it does.
+/// What of [example] does not grow to [textScale] or does not find room there, before its steps and
+/// after them. An empty list says that all of it does.
 Future<List<String>> cutsOf(
   WidgetTester tester,
   GalleryExample example, {
@@ -46,7 +47,11 @@ Future<List<String>> cutsOf(
       example,
       (alone) async => [
         ...overflows,
-        ..._cutTexts(WidgetsBinding.instance.rootElement!, contract),
+        ..._faultsOfTexts(
+          WidgetsBinding.instance.rootElement!,
+          contract,
+          textScale,
+        ),
       ],
       contract: contract,
       textScale: textScale,
@@ -56,25 +61,36 @@ Future<List<String>> cutsOf(
   }
 }
 
-List<String> _cutTexts(Element root, CaseContract? contract) {
+List<String> _faultsOfTexts(
+  Element root,
+  CaseContract? contract,
+  double textScale,
+) {
   final faults = <String>[];
   void visit(Element element) {
     if (element is RenderObjectElement) {
-      final (text, why) = switch (element.renderObject) {
+      final object = element.renderObject;
+      final (text, scaler, cut) = switch (object) {
         final RenderParagraph text => (
           text.text.toPlainText(),
+          text.textScaler,
           _cutOf(text, mayEnd: _isOneLine(element, contract)),
         ),
         final RenderEditable field => (
           field.text?.toPlainText() ?? '',
+          field.textScaler,
           field.size.height < field.preferredLineHeight - _least
               ? 'its field is lower than its line'
               : _cutAround(field, Offset.zero & field.size),
         ),
-        _ => ('', null),
+        _ => ('', TextScaler.noScaling, null),
       };
-      if (why != null && text.trim() != '') {
-        faults.add('the text "$text" is cut: $why');
+      if (text.trim() != '' && !_isHidden(object)) {
+        if (!_grows(object, scaler, textScale)) {
+          faults.add('the text "$text" does not grow with the text size');
+        } else if (cut != null) {
+          faults.add('the text "$text" is cut: $cut');
+        }
       }
     }
     element.debugVisitOnstageChildren(visit);
@@ -82,6 +98,14 @@ List<String> _cutTexts(Element root, CaseContract? contract) {
 
   visit(root);
   return faults;
+}
+
+/// Whether a text is as large as the user asks for, by itself or with the line that it stands in.
+bool _grows(RenderObject text, TextScaler scaler, double textScale) {
+  // At least 1, because the depth counts too: a button that shrinks a little under the finger is no
+  // fault.
+  final around = text.getTransformTo(null).getMaxScaleOnAxis();
+  return scaler.scale(1) * around > textScale - 0.01;
 }
 
 /// Why a text is not there as a whole, or null when it is. One that [mayEnd] early does so with an
@@ -93,11 +117,10 @@ String? _cutOf(RenderParagraph text, {required bool mayEnd}) {
   final hasEllipsis =
       text.overflow == TextOverflow.ellipsis &&
       (text.maxLines == 1 || !text.softWrap);
-  if (endsEarly && !(mayEnd && hasEllipsis))
-    return _seen(text, 'it ends early');
+  if (endsEarly && !(mayEnd && hasEllipsis)) return 'it ends early';
   if (needs.width > room.width + _least ||
       needs.height > room.height + _least) {
-    return _seen(text, 'it needs ${_size(needs)} and has ${_size(room)}');
+    return 'it needs ${_size(needs)} and has ${_size(room)}';
   }
   // From the first letter to the last, and not as wide as the box, which may be much wider.
   final letters = text.getBoxesForSelection(
@@ -113,13 +136,9 @@ String? _cutOf(RenderParagraph text, {required bool mayEnd}) {
   return _cutAround(text, Rect.fromLTRB(all.left, 0, all.right, needs.height));
 }
 
-/// [why], unless nobody sees the text anyway.
-String? _seen(RenderBox text, String why) => _isHidden(text) ? null : why;
-
 /// What around a text cuts a piece of it off, or null when nothing does. Where something scrolls, a
 /// text may lie outside: the user reaches it.
 String? _cutAround(RenderBox text, Rect piece) {
-  if (_isHidden(text)) return null;
   var rect = piece;
   RenderObject child = text;
   for (var parent = text.parent; parent != null; parent = parent.parent) {

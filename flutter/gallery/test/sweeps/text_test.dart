@@ -146,6 +146,22 @@ void main() {
       fault: '"$_words" is cut',
     ),
     _trial(
+      'a text that keeps its size',
+      // RichText follows the size of the user only when it is told to.
+      (_, _) => RichText(
+        text: const TextSpan(text: _words, style: TextStyle(fontSize: 14)),
+      ),
+      fault: '"$_words" does not grow',
+    ),
+    _trial(
+      'a text field that grows less than the user asks for',
+      (_, emit) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.9,
+        child: Writing(emit: emit, start: _words),
+      ),
+      fault: '"$_words" does not grow',
+    ),
+    _trial(
       'what a step has opened',
       (options, emit) => stack([
         Control(onPress: () => emit('onCheckedChange', true)),
@@ -209,6 +225,23 @@ void main() {
     _trial(
       'a text that nobody sees',
       (_, _) => const Opacity(opacity: 0, child: _line),
+    ),
+    _trial(
+      'a text within the line of another one, which grows with that line',
+      (_, _) => Text.rich(
+        TextSpan(
+          text: 'Press ',
+          children: [
+            WidgetSpan(
+              child: MediaQuery.withNoTextScaling(child: const Text(_words)),
+            ),
+          ],
+        ),
+      ),
+    ),
+    _trial(
+      'a text that shrinks a little with its button',
+      (_, _) => Transform.scale(scale: 0.97, child: const Text(_words)),
     ),
     _trial(
       'the content of something that is folded up',
