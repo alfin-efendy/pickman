@@ -170,7 +170,7 @@ fn role_separator() {
 fn role_heading_with_its_level() {
     assert_role("heading");
     let mount: Mount = |ui, _, _| {
-        element(ui, "title", |node| {
+        element(ui, "control", |node| {
             node.set_role(Role::Heading);
             node.set_level(2);
         });
@@ -180,6 +180,45 @@ fn role_heading_with_its_level() {
         &json!({ "role": "heading", "level": 2 }),
         &json!({ "level": 3 }),
     );
+}
+
+#[test]
+fn a_part_with_a_role_of_its_own_does_not_stand_for_the_component() {
+    // The contract gives the part `title` a role, and here it is a button that comes first.
+    let faults = |mount: Mount| {
+        let expect = json!({ "access": { "role": "button", "name": "Save" } });
+        run(mount, &case(&json!([]), &expect))
+    };
+    let link: Mount = |ui, _, _| {
+        for (name, role) in [("title", Role::Button), ("control", Role::Link)] {
+            element(ui, name, |node| {
+                node.set_role(role);
+                node.set_label("Save");
+            });
+        }
+    };
+    assert_eq!(faults(link), [r#"access: role: expected "button", found "link""#]);
+    let right: Mount = |ui, _, _| {
+        for (name, label) in [("title", "Close"), ("control", "Save")] {
+            element(ui, name, |node| {
+                node.set_role(Role::Button);
+                node.set_label(label);
+            });
+        }
+    };
+    assert_eq!(faults(right), Vec::<String>::new());
+}
+
+#[test]
+fn the_text_of_a_part_with_a_role_of_its_own_does_not_name_the_component() {
+    let mount: Mount = |ui, _, _| {
+        element(ui, "title", |node| {
+            node.set_role(Role::Label);
+            node.set_value("Save");
+        });
+    };
+    let faults = run(mount, &case(&json!([]), &json!({ "access": { "name": "Save" } })));
+    assert_eq!(faults, [r#"access: name: expected "Save", found nothing"#]);
 }
 
 /// The component is told so to a screen reader, and not as `wrong` says.

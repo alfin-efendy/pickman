@@ -135,18 +135,18 @@ fn kind(part: &Part) -> &str {
 }
 
 /// The node that stands for the component: the first with the role that the case expects, or without
-/// one the first with a role of the contract, else the first with any role, else the first text.
+/// one the first with a role of the contract, else the first with any role, else the first text. It is
+/// never a part that has a role of its own in the contract, such as the title of a Card.
 pub fn of_component<'a>(window: &'a Window, contract: &Contract, role: Option<&str>) -> Option<Access<'a>> {
-    let nodes = nodes_of_component(window);
+    let own = contract.parts_with_a_role();
+    let parts = drawn(&window.ctx).parts.into_iter();
+    let parts = parts.filter(|part| own.contains(&kind(part)));
+    let of_parts: BTreeSet<_> = parts.map(|part| part.id.accesskit_id()).collect();
+    let mut nodes = nodes_of_component(window);
+    nodes.retain(|node| !of_parts.contains(&node.id()));
     let speaks = |node: &&Access| node.role() != "none" || node.name().is_some();
     let find = |is_wanted: &dyn Fn(&&Access) -> bool| nodes.iter().filter(speaks).find(is_wanted);
-    let with_a_role = || {
-        let own = contract.parts_with_a_role();
-        let parts = drawn(&window.ctx).parts.into_iter();
-        let parts = parts.filter(|part| own.contains(&kind(part)));
-        let of_parts: BTreeSet<_> = parts.map(|part| part.id.accesskit_id()).collect();
-        find(&|node| node.role() != "none" && !of_parts.contains(&node.id()))
-    };
+    let with_a_role = || find(&|node| node.role() != "none");
     let wanted = role.map_or_else(|| contract.roles(), |role| vec![role]);
     // A text inside does not make a component one without a role.
     let found = if wanted == ["none"] {
