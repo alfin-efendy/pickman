@@ -1,6 +1,6 @@
 // The Svelte package as an application gets it by its tag. Bun takes a package only from the root of a
 // repository, so the tag holds this folder alone: `dist/` with scripts, components, stylesheets and
-// types, the manifest that points at them, and the licences.
+// types, `docs/` with the page of each component, the manifest that points at them, and the licences.
 
 import {
   copyFileSync,
@@ -46,7 +46,7 @@ function builtManifest(source: string, version: string): string {
   const built = {
     ...manifest,
     version,
-    files: ["dist", "THIRD_PARTY_NOTICES.md"],
+    files: ["dist", "docs", "THIRD_PARTY_NOTICES.md"],
     exports: builtExports(manifest["exports"] as Exports),
   }
   return `${JSON.stringify(built, null, 2)}\n`

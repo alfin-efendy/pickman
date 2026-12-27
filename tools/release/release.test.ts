@@ -137,10 +137,21 @@ describe("bun run release on a clean main with a green check", () => {
       "LICENSE",
       "THIRD_PARTY_NOTICES.md",
       "dist",
+      "docs",
       "package.json",
     ])
     // No history behind it: an application that takes the tag gets nothing of the repository.
     expect(git(place, "rev-list", `svelte-v${VERSION}`)).toBe(git(place, "rev-parse", `svelte-v${VERSION}`))
+  })
+
+  test("packs the documentation pages of the kit with the built Svelte package", () => {
+    const pages = git(place, "ls-tree", "-r", "--name-only", `svelte-v${VERSION}`, "docs/").split("\n")
+    expect(pages).toContain("docs/spinner.md")
+    expect(git(place, "show", `svelte-v${VERSION}:docs/spinner.md`)).toBe(
+      git(place, "show", "main:docs/components/spinner.md"),
+    )
+    const { files } = JSON.parse(git(place, "show", `svelte-v${VERSION}:package.json`)) as { files: string[] }
+    expect(files).toContain("docs")
   })
 
   test("leaves the tests out of the built Svelte package", () => {

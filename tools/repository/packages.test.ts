@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+
+import { testNeeding } from "../check/needs"
 
 const ROOT = join(import.meta.dir, "..", "..")
 const read = (path: string) => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "")
@@ -130,6 +132,42 @@ describe("pickman, the Flutter package", () => {
     // guard the criterion needs: take the field away, or indent it under another key, and it bites.
     const lines = read("flutter/pickman/pubspec.yaml").split("\n")
     expect(lines.filter((line) => line.trimEnd() === "publish_to: none")).toEqual(["publish_to: none"])
+  })
+})
+
+describe("the documentation pages", () => {
+  const pages = () => readdirSync(join(ROOT, "docs", "components"))
+  const ran = (command: string[], cwd: string) => {
+    const { exitCode, stdout, stderr } = Bun.spawnSync(command, { cwd: join(ROOT, cwd) })
+    return { code: exitCode, out: stdout.toString(), err: stderr.toString() }
+  }
+
+  test("are in the packed Svelte package", () => {
+    const { code, out, err } = ran([process.execPath, "pm", "pack", "--dry-run"], "web/svelte")
+    expect({ code, err }).toMatchObject({ code: 0 })
+    expect(pages()).toContain("spinner.md")
+    expect(pages().filter((page) => !out.includes(` docs/${page}`))).toEqual([])
+  })
+
+  testNeeding("cargo")("are in the packed egui package", () => {
+    const list = ["cargo", "package", "--list", "--allow-dirty", "--package", "pickman-egui"]
+    const { code, out, err } = ran(list, "rust")
+    expect({ code, err }).toMatchObject({ code: 0 })
+    const files = out.split(/\r?\n/).map((path) => path.replaceAll("\\", "/"))
+    expect(pages().filter((page) => !files.includes(`docs/${page}`))).toEqual([])
+  })
+
+  test("are in the folder of the Flutter package, which holds all that git does not ignore", () => {
+    for (const page of pages()) {
+      const path = `flutter/pickman/docs/${page}`
+      expect({ path, same: read(path) === read(`docs/components/${page}`) }).toEqual({ path, same: true })
+      // It ends with 1 for a path that no rule ignores.
+      expect({ path, ignored: ran(["git", "check-ignore", "--no-index", path], ".").code }).toEqual({
+        path,
+        ignored: 1,
+      })
+    }
+    expect(existsSync(join(ROOT, "flutter", "pickman", ".pubignore"))).toBe(false)
   })
 })
 

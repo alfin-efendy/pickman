@@ -9,7 +9,8 @@
     "**/*.css"
   ],
   "files": [
-    "src"
+    "src",
+    "docs"
   ],
   "exports": {
     "./package.json": "./package.json",
