@@ -594,6 +594,7 @@ still writes the page with all the others.
 - The pictures of an example always have one scale, whatever is chosen on the page. Each is cut to what differs
   from the colour of its corner, and the numbers beside its name are the size of that, in px of the window.
   They hold shadows and soft edges too, so half a px more may be a place between two pixels and no other size.
+
 ## The shared parts of a control in Flutter
 
 They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they go together.
