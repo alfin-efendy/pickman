@@ -11,7 +11,10 @@ import 'package:pickman/pickman.dart';
 import 'package:pickman_gallery/gallery.dart';
 import 'package:pickman_gallery/mounts.g.dart';
 import 'package:pickman_gallery/pages.dart';
+import 'package:pickman_gallery/pages/motion.dart';
 import 'package:pickman_gallery/pages/tokens.dart';
+
+import 'sweeps/alone.dart';
 
 const violet = Color(0xFF7C4DFF);
 
@@ -533,5 +536,20 @@ void main() {
         }
       },
     );
+  }
+
+  for (final page in [tokensPage, motionPage]) {
+    for (final example in page.examples) {
+      testWidgets(
+        'the picture of ${page.name}, ${example.name} shows all of it',
+        (tester) async {
+          await Alone.show(tester, example);
+          final page = tester.state<ScrollableState>(
+            find.byType(Scrollable).first,
+          );
+          expect(page.position.maxScrollExtent, 0);
+        },
+      );
+    }
   }
 }
