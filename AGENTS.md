@@ -387,6 +387,44 @@ the last line of its output does, and the user runs that line.
   of the built package, whose scripts stand in `dist/src/` and whose types in `dist/types/`. A file
   called `*.test.ts` or `*-of-a-test.ts` stays out of it.
 - A new file that carries the version of the kit gets a line in `PLACES` of `tools/release/version.ts`.
+## The cases on the web
+
+`web/gallery/tests/cases.spec.ts` runs every case of every contract with `"web": true`, straight from
+`design/components/`, in Chromium and with both Sveltes of `versions.json`. In `web/gallery`,
+`bun run playwright test cases --grep Button` runs one component. `bun run check web` names each case,
+and `build/cases/web/<component>.json` holds what became of it.
+
+- A component gives each part `data-part="control"` or `data-part="row/large"`, on the element that is
+  drawn, takes the focus and is announced. `data-part` stands before `{...rest}`, so that a component
+  that brings another one of the kit along can call it by a part of its own:
+  `<Button data-part="close" />`. A name counts for the first element that has it.
+- The nearest part around the focus has it, but not for an element that stands around only some of the
+  parts in there: that one belongs to none. What stands in a part that the contract names, or in another
+  component of a fixture, never counts for the part or the component around it.
+- In a contract, a case names the part that takes the focus: a part of its own around the ring and the
+  label of a radio, or the ring where that is the control itself. The focus on a button around both is not
+  that of the ring here, as it is in Flutter.
+- `web/gallery/src/components/<component>/` makes a component a page of the gallery. `example.svelte`
+  holds the first example between `<!-- example -->` and `<!-- end of example -->`. The others are
+  mounted from `design/gallery/`, before their steps and in the text size of the page.
+- `<fixture>.svelte` beside it is a fixture. It takes the options and the events of the component as its
+  properties and hands them on. It writes `bind:checked` for each value that changes, because the runner
+  reads an option only from its binding and an event only from its function. Every other component stands
+  in an element with `data-use="field"`.
+- An application calls a Toast and does not place it. So `components/toast/toast.svelte` stands in for the
+  component: it takes the same properties and calls `toast(…)` with them.
+- The page of a case has a clock of its own, which stands still between the steps. It drives timers,
+  frames and CSS transitions. After the last step it goes on only while something moves. A movement
+  that never ends has to be one of `looping()`, whose running loops do not count.
+- `press`, `hold` and `hover` strike a point of the part itself, the middle first: a scrim beside its
+  card. A part that is full of what stands inside it, or that takes no pointer, is struck in its middle.
+  One that lies wholly under another part is a fault that names that part.
+- A component that is gone leaves no timer and no frame behind, or the case fails.
+- A live region has to stand on the page before its text comes; only an alert is heard at once.
+- `test` from `web/gallery/tests/runner/kit-test.ts` is for what a case cannot say: `run` takes a case of
+  one's own, and `open` gives the page, in which `stage.wait(350)` lets time go on.
+- Without a colour for its line, a part is a drawing. Its `lineWidth` is also a variable, such as
+  `--pm-spinner-track-line-width`.
 
 ## The cases in Flutter
 

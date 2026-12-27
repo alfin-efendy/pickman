@@ -9,14 +9,20 @@ import { SLOW } from "../check/slow"
 afterEach(removeSandboxes)
 
 const place = (modules = true) =>
-  sandbox({ write: { "web/gallery/src/pages/tokens/index.ts": "export default []" }, modules })
+  sandbox({
+    write: {
+      "web/gallery/src/pages/tokens/index.ts": "export default []",
+      "web/gallery/src/components/spinner/example.svelte": "",
+    },
+    modules,
+  })
 
 const gallery = (where: string, ...words: string[]) =>
   runIn(where, ["bun", "run", "gallery", "web", ...words])
 
 describe("bun run gallery web", () => {
   for (const [words, named] of [
-    [["tokn"], ["tokn", "tokens"]],
+    [["tokn"], ["tokn", "tokens, spinner"]],
     [
       ["tokens", "--mode", "dim"],
       ["dim", "system, light, dark"],

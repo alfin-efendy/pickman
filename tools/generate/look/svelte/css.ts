@@ -69,10 +69,10 @@ function declare(
     case "line":
       return [`${own("line")}: ${nothing ? "transparent" : reference(end)}`]
     case "lineWidth":
-      // Without a line of the box it is that of a drawing, in the colour of the text.
-      return hasLine
-        ? [`${own("lineWidth")}: ${nothing ? "1px" : size(end)}`]
-        : [`stroke-width: ${size(end)}`]
+      if (hasLine) return [`${own("lineWidth")}: ${nothing ? "1px" : size(end)}`]
+      // Without a line of the box it is that of a drawing, in the colour of the text. The path of a
+      // drawing stands half of it inside the edge, so it reads the variable.
+      return [`${own("lineWidth")}: ${size(end)}`, `stroke-width: var(${own("lineWidth")})`]
     case "shadow":
       return [`${own("shadow")}: ${nothing ? "0 0 transparent" : reference(end)}`]
     case "ring":

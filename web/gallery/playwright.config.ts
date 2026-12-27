@@ -3,6 +3,9 @@
 
 import { defineConfig } from "@playwright/test"
 
+/** The tests that run in the three browsers. */
+const IN_EACH = ["theme.spec.ts", "runner/steps.spec.ts"]
+
 export default defineConfig({
   // This folder is Playwright's alone: bunfig.toml keeps Bun's own runner out of it. A browser test
   // is called *.spec.ts; the other names that Bun takes for a test count here too, so that no test
@@ -18,10 +21,12 @@ export default defineConfig({
     viewport: { width: 1280, height: 800 },
     trace: "off",
   },
-  // The theme leans on what each engine says about its transitions, so it is tried in all three.
+  // The theme leans on what each engine says about its transitions, so it is tried in all three, and
+  // so are the steps of a case. The cases themselves run in Chromium, the only one that hands out its
+  // tree for screen readers.
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },
-    { name: "firefox", use: { browserName: "firefox" }, testMatch: "theme.spec.ts" },
-    { name: "webkit", use: { browserName: "webkit" }, testMatch: "theme.spec.ts" },
+    { name: "firefox", use: { browserName: "firefox" }, testMatch: IN_EACH },
+    { name: "webkit", use: { browserName: "webkit" }, testMatch: IN_EACH },
   ],
 })

@@ -7,6 +7,9 @@ import { browserClock, type Clock } from "./clock"
 import { getTheme } from "./get-theme"
 
 export class Looping {
+  /** How many loops run now. A test that waits for the end of all motion leaves them out. */
+  static running = 0
+
   readonly #values: readonly number[]
   readonly #duration: number
   readonly #curve: Cubic
@@ -38,7 +41,9 @@ export class Looping {
         changed()
       }
       let asked = clock.ask(frame)
+      Looping.running++
       return () => {
+        Looping.running--
         clock.cancel(asked)
         this.#value = this.#values[0] as number
       }
