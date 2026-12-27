@@ -169,6 +169,9 @@ test.describe("the sweep of text at 200% finds", () => {
     const below = `<div style="height: 80px; overflow-y: auto"><p style="height: 5rem"></p>${command(placed)}</div>`
     expect(await atTwice(browser, trial({ html: below }))).toEqual(over)
     expect(await atTwice(browser, trial({ html: command("flex: none", "display: flex") }))).toEqual([])
+    // Hidden from screen readers it is no copy of anything.
+    const hidden = command(placed).replace("<i", '<i aria-hidden="true"')
+    expect(await atTwice(browser, trial({ html: hidden }))).toEqual(over)
   })
 
   const CLAMP =
@@ -414,6 +417,18 @@ test.describe("the sweep of text at 200% leaves alone", () => {
     const html = `<div style="position: relative">${"<p>Always light</p>".repeat(5)}${panel("", "inset: 0 auto auto 0")}${panel("popover", "")}</div>`
     const start = (root: HTMLElement) => root.querySelector<HTMLElement>("[popover]")!.showPopover()
     expect(await atTwice(browser, trial({ html, start }))).toEqual([])
+  })
+
+  test("an open panel whose fill is an element of its own", async ({ browser, trial }) => {
+    const panel = (fill: string) =>
+      `<div style="position: absolute; top: 0; left: 0"><i style="position: absolute; inset: 0; ${fill}; pointer-events: none"></i><b style="position: relative">${LONG}</b></div>`
+    const page = (fill: string) =>
+      `<div style="position: relative; width: 600px"><p>Always light</p>${panel(fill)}</div>`
+    expect(await atTwice(browser, trial({ html: page("background: silver") }))).toEqual([])
+    // Without the fill both can be seen.
+    expect(await cutsOf(browser, trial({ html: page("") }))).toEqual([
+      `the texts "Always light" and "${LONG}" lie over each other`,
+    ])
   })
 
   test("a small label over the corner of what it belongs to", async ({ browser, trial }) => {

@@ -449,9 +449,6 @@ function outOfWindow(): string[] {
   return faults
 }
 
-/** Whether no screen reader hears a text, such as the second copy of a label. */
-const isHidden = ({ element }: Text) => element.closest("[aria-hidden=true]") !== null
-
 /** A script reads places in whole px, so what it puts over a text may miss an edge of it by as much. */
 const WHOLE = 1
 
@@ -471,13 +468,42 @@ const covers = (copy: Look, label: Look) =>
     ),
   )
 
-/** Whether something filled lies behind one of them and not behind the other, as an open panel does. */
+/** What `ask` finds while `thereIn` sees all that is drawn. It would leave out what takes no pointer. */
+const withAllThere = <Result>(ask: () => Result): Result =>
+  underRule("* { pointer-events: auto !important }", ask)
+
+/** What lies in the middle of a box, from the top down. */
+const thereIn = ({ left, top, right, bottom }: Box) =>
+  document.elementsFromPoint((left + right) / 2, (top + bottom) / 2).filter(isShown)
+
+function isFilled(element: Element): boolean {
+  const { backgroundColor, backgroundImage } = getComputedStyle(element)
+  return !isClear(backgroundColor) || backgroundImage !== "none"
+}
+
+/** Whether something filled stands around one of them and not around the other, as an open panel does. */
 function isBehind(one: Element, other: Element): boolean {
-  for (let at: Element | null = one; at && !at.contains(other); at = at.parentElement) {
-    const { backgroundColor, backgroundImage } = getComputedStyle(at)
-    if (!isClear(backgroundColor) || backgroundImage !== "none") return true
-  }
+  for (let at: Element | null = one; at && !at.contains(other); at = at.parentElement)
+    if (isFilled(at)) return true
   return false
+}
+
+/** Whether something filled lies between them where they meet, such as the fill of a panel beside its texts. */
+function isBetween(one: Element, other: Element, where: Box): boolean {
+  const there = thereIn(where)
+  const [top, bottom] = [there.indexOf(boxed(one)), there.indexOf(boxed(other))].sort((a, b) => a - b)
+  return top! >= 0 && there.slice(top, bottom).some(isFilled)
+}
+
+/** Whether one text lies on the other, so that both are seen in the same place. */
+function lieOverEachOther(one: Look, other: Look): boolean {
+  if (one.area !== other.area || isCopyOf(one.text, other.text) || isCopyOf(other.text, one.text))
+    return false
+  const [here, there] = [one.text.element, other.text.element]
+  if (isBehind(here, there) || isBehind(there, here)) return false
+  return one.inArea.some((line) =>
+    other.inArea.some((under) => meets(line, under) && !isBetween(here, there, meet(line, under))),
+  )
 }
 
 /** Every two texts of which one lies on the other. A field shows its text somewhere in its box. */
@@ -486,13 +512,7 @@ function piles(looks: Look[]): string[] {
   return all.flatMap((one, index) =>
     all
       .slice(index + 1)
-      .filter(
-        (other) =>
-          one.area === other.area &&
-          one.inArea.some((line) => other.inArea.some((under) => meets(line, under))) &&
-          !isBehind(one.text.element, other.text.element) &&
-          !isBehind(other.text.element, one.text.element),
-      )
+      .filter((other) => lieOverEachOther(one, other))
       .map((other) => `the texts "${one.text.words}" and "${other.text.words}" lie over each other`),
   )
 }
@@ -506,10 +526,10 @@ export function faultsOfTexts(scale: number): string[] {
   }))
   const nodes = new Set(seen.map(({ text }) => text.node))
   const gone = usual.seen.filter(({ text }) => !nodes.has(text.node))
-  const whole = new Set(seen.filter(({ cut }) => cut === undefined).map(({ text }) => text.words))
+  const whole = seen.filter(({ cut }) => cut === undefined)
   // The pill of Tabs and of a Toggle Group is a window onto the labels in a second colour. No screen
   // reader hears these, and each label stands below them as a whole.
-  const isCopy = (text: Text) => isHidden(text) && whole.has(text.words)
+  const isCopy = (text: Text) => whole.some((label) => isCopyOf(text, label.text))
   const faults = [
     ...seen.map(({ text, cut }, index) => ({
       text,
@@ -518,8 +538,7 @@ export function faultsOfTexts(scale: number): string[] {
     ...gone.map(({ text }) => ({ text, fault: isCopy(text) ? undefined : "is gone" })),
   ].flatMap(({ text, fault }) => (fault === undefined ? [] : [`the text "${text.words}" ${fault}`]))
   // A text that has left its place is named already.
-  const inPlace = seen.filter(({ text, cut }) => cut === undefined && !isCopy(text))
-  return [...new Set([...faults, ...piles(inPlace), ...outOfWindow()])]
+  return [...new Set([...faults, ...withAllThere(() => piles(whole)), ...outOfWindow()])]
 }
 
 /** A text that somebody sees, or a name that a screen reader says instead of what is drawn. */
@@ -547,14 +566,6 @@ function fillAround(element: Element): string {
   for (let at: Element | null = element; at; at = at.parentElement) all.push(at)
   return fillOf(all)
 }
-
-/** What `ask` finds while `thereIn` sees all that is drawn. It would leave out what takes no pointer. */
-const withAllThere = <Result>(ask: () => Result): Result =>
-  underRule("* { pointer-events: auto !important }", ask)
-
-/** What lies in the middle of a box, from the top down. */
-const thereIn = ({ left, top, right, bottom }: Box) =>
-  document.elementsFromPoint((left + right) / 2, (top + bottom) / 2).filter(isShown)
 
 /** The fill that one sees behind a text, or nothing when it is not in sight. */
 function fillSeen({ text: { element }, seen: [line] }: Look): string | undefined {
