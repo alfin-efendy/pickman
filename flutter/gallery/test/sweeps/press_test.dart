@@ -3,7 +3,11 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman_gallery/choices.dart';
+import 'package:pickman_gallery/frame.dart';
+import 'package:pickman_gallery/gallery.dart';
 import 'package:pickman_gallery/mounts.g.dart';
+import 'package:pickman_gallery/pages.dart';
 
 import '../cases/contract.dart';
 import '../cases/trial.dart';
@@ -107,6 +111,12 @@ void main() {
       'a small area that no role is given',
       '"Save" is ',
       (_, _) => GestureDetector(onTap: () {}, child: text('Save')),
+      const {},
+    ),
+    (
+      'a small button whose area does not reach out far enough',
+      '"Save" is 46 by 46',
+      (_, _) => Reaching(3, child: button('Save', width: 40, height: 40)),
       const {},
     ),
     (
@@ -250,12 +260,21 @@ void main() {
 
   for (final (name, _, mount, example) in <_Trial>[
     ('a button of 48 by 48', '', (_, _) => button('Save'), const {}),
-    (
-      'a small button with a larger area',
-      '',
-      (_, _) => row(0, [small('Save')]),
-      const {},
-    ),
+    // Alone, without room of its own around it. The last one is as low as the action of a Toast.
+    for (final (name, width, height, more) in const [
+      ('a button of 40', 90.0, 40.0, 4.0),
+      ('a switch of 28', 48.0, 28.0, 10.0),
+      ('an action of 24', 60.0, 24.0, 12.0),
+    ])
+      (
+        '$name whose area reaches out',
+        '',
+        (_, _) => Reaching(
+          more,
+          child: button(name, width: width, height: height),
+        ),
+        const {},
+      ),
     (
       'a button that hears the finger without any gesture',
       '',
@@ -458,4 +477,50 @@ void main() {
       expect(await sweep(tester, mount, example), isEmpty);
     });
   }
+
+  testWidgets('a press reaches the area around an example on its page too', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(390, 2000);
+    addTearDown(tester.view.reset);
+    final pressed = <String>[];
+    GalleryExample low(String name) => GalleryExample(
+      name,
+      (_) => Reaching(
+        12,
+        child: button(
+          name,
+          width: 60,
+          height: 24,
+          onPress: () => pressed.add(name),
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      GalleryApp(
+        choices: const Choices(),
+        onGenerateRoute: (settings) => PageRouteBuilder<void>(
+          settings: settings,
+          pageBuilder: (_, _, _) =>
+              PageFrame(GalleryPage('trial', [low('first'), low('last')])),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final name in ['first', 'last']) {
+      final area = tester.getRect(find.bySemanticsLabel(name).last).inflate(11);
+      for (final point in [
+        area.centerLeft,
+        area.topCenter,
+        area.centerRight,
+        area.bottomCenter,
+      ]) {
+        await tester.tapAt(point);
+        expect(pressed, [name], reason: '$name at $point');
+        pressed.clear();
+      }
+    }
+  });
 }

@@ -18,22 +18,26 @@ class PageList extends StatelessWidget {
     return _Frame(
       title: 'pickman',
       children: [
-        if (missing != '') Text('There is no page called $missing.'),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: theme.space.s8,
-          children: [
-            for (final page in galleryPages)
-              Press(
-                wide: true,
-                onPress: () => Navigator.of(context).pushNamed('/${page.name}'),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  heightFactor: 1,
-                  child: Text(page.title),
+        if (missing != '')
+          Room(child: Text('There is no page called $missing.')),
+        Room(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: theme.space.s8,
+            children: [
+              for (final page in galleryPages)
+                Press(
+                  wide: true,
+                  onPress: () =>
+                      Navigator.of(context).pushNamed('/${page.name}'),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    heightFactor: 1,
+                    child: Text(page.title),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -48,7 +52,8 @@ class PageFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = PmTheme.of(context);
+    final PmThemeData(:space, :text) = PmTheme.of(context);
+    final room = Room.of(context);
     return _Frame(
       title: page.title,
       back: true,
@@ -57,18 +62,55 @@ class PageFrame extends StatelessWidget {
           Column(
             key: ValueKey('example-${example.name}'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: theme.space.s16,
             children: [
-              Semantics(
-                headingLevel: 2,
-                child: Text(example.name, style: theme.text.heading),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  room,
+                  room,
+                  room,
+                  space.s16 - room,
+                ),
+                child: Semantics(
+                  headingLevel: 2,
+                  child: Text(example.name, style: text.heading),
+                ),
               ),
-              Builder(builder: example.build),
+              ExampleInRoom(example),
             ],
           ),
       ],
     );
   }
+}
+
+/// One example as wide as its content, as in an application, with the room around it.
+class ExampleInRoom extends StatelessWidget {
+  const ExampleInRoom(this.example, {super.key});
+
+  final GalleryExample example;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    heightFactor: 1,
+    child: Room(child: Builder(builder: example.build)),
+  );
+}
+
+/// [child] with room on each side in which a press still reaches it: the press area of a small
+/// control may reach out of what is drawn. The gaps of a [PageColumn] are smaller by as much, so
+/// nothing of the page stands elsewhere because of it.
+class Room extends StatelessWidget {
+  const Room({super.key, required this.child});
+
+  final Widget child;
+
+  /// Enough for the lowest control of the kit, which is 24 high.
+  static double of(BuildContext context) => PmTheme.of(context).space.s12;
+
+  @override
+  Widget build(BuildContext context) =>
+      Padding(padding: EdgeInsets.all(of(context)), child: child);
 }
 
 /// A column that scrolls, with the title and the three switches above what it holds.
@@ -89,33 +131,36 @@ class _Frame extends StatelessWidget {
   Widget build(BuildContext context) {
     final PmThemeData(:space, :text) = PmTheme.of(context);
     return PageColumn([
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: space.s16,
-        children: [
-          if (back)
-            Press(
-              onPress: () => Navigator.of(context).maybePop(),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: space.s8,
-                children: const [
-                  // The chevron of the kit points down.
-                  RotatedBox(quarterTurns: 1, child: PmIcon(PmIcons.chevron)),
-                  Flexible(child: Text('All pages')),
-                ],
+      Room(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: space.s16,
+          children: [
+            if (back)
+              Press(
+                onPress: () => Navigator.of(context).maybePop(),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: space.s8,
+                  children: const [
+                    // The chevron of the kit points down.
+                    RotatedBox(quarterTurns: 1, child: PmIcon(PmIcons.chevron)),
+                    Flexible(child: Text('All pages')),
+                  ],
+                ),
               ),
-            ),
-          Semantics(headingLevel: 1, child: Text(title, style: text.title)),
-          const _Switches(),
-        ],
+            Semantics(headingLevel: 1, child: Text(title, style: text.title)),
+            const _Switches(),
+          ],
+        ),
       ),
       ...children,
     ]);
   }
 }
 
-/// The column that a page stands in. It scrolls, and keeps clear of the edges of the window.
+/// The column that a page stands in. It scrolls, and keeps clear of the edges of the window. Each of
+/// its children has [Room] around it.
 class PageColumn extends StatelessWidget {
   const PageColumn(this.children, {super.key});
 
@@ -124,6 +169,7 @@ class PageColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final space = PmTheme.of(context).space;
+    final room = Room.of(context);
     final wide = MediaQuery.sizeOf(context).width >= PmBreakpoint.base.compact;
     return SingleChildScrollView(
       primary: true,
@@ -133,10 +179,10 @@ class PageColumn extends StatelessWidget {
             // One column of 720, as DESIGN.md has it for a page of settings.
             constraints: BoxConstraints(maxWidth: 720 + 2 * space.s32),
             child: Padding(
-              padding: EdgeInsets.all(wide ? space.s32 : space.s16),
+              padding: EdgeInsets.all((wide ? space.s32 : space.s16) - room),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: space.s32,
+                spacing: space.s32 - 2 * room,
                 children: children,
               ),
             ),

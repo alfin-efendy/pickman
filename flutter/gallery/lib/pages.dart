@@ -5,7 +5,7 @@ import 'pages/motion.dart';
 import 'pages/tokens.dart';
 
 /// One example of a page. [build] draws it alone, without the frame of the gallery, as wide as its
-/// parent allows.
+/// content and at most as wide as its parent.
 class GalleryExample {
   const GalleryExample(
     this.name,

@@ -100,8 +100,7 @@ class Alone {
           onGenerateRoute: (settings) => PageRouteBuilder<void>(
             settings: settings,
             transitionDuration: Duration.zero,
-            pageBuilder: (_, _, _) =>
-                PageColumn([Builder(builder: example.build)]),
+            pageBuilder: (_, _, _) => PageColumn([ExampleInRoom(example)]),
           ),
         ),
       ),

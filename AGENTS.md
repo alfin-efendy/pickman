@@ -426,4 +426,10 @@ is found by both, and neither has a list to change.
 - A press area is where a press arrives, not what is drawn: a parent that is too small cuts it off. A
   control is what a screen reader can press, or what has a role that is pressed. What only leads to a
   control, such as a Label or a scrim, sets `excludeFromSemantics` and then counts as none.
+- The press area of a small control reaches out of its edges and takes no room in the layout. Every
+  example has room of 12 on each side in which such a press arrives, on its page and alone. Whoever
+  holds children, such as a Card, a group or a fixture, owes that a press within their reach arrives at
+  them: a `Row` that is as low as its Buttons cuts off what reaches out of them.
+- In an Input Group, the Input and each text or icon hear their own press. One detector around the whole
+  frame is reported as overlapping with the Buttons in it.
 - A trial page that breaks one rule stands beside each sweep, in `text_test.dart` and the others.

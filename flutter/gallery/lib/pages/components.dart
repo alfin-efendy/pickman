@@ -28,25 +28,20 @@ GalleryPage componentPage(
   for (final (index, example) in examples.indexed)
     GalleryExample(
       example['name']! as String,
-      // As wide as its content, as in an application.
-      (context) => Align(
-        alignment: AlignmentDirectional.centerStart,
-        heightFactor: 1,
-        child: index == 0
-            ? component.example(context)
-            : _scaled(
-                context,
-                example['textScale'] as num?,
-                Mounted(
-                  mount: switch (example['fixture']) {
-                    final String fixture => component.fixtures[fixture]!,
-                    _ => component.mount!,
-                  },
-                  options: example['with'] as Map<String, Object?>? ?? const {},
-                  changes: changes,
-                ),
+      (context) => index == 0
+          ? component.example(context)
+          : _scaled(
+              context,
+              example['textScale'] as num?,
+              Mounted(
+                mount: switch (example['fixture']) {
+                  final String fixture => component.fixtures[fixture]!,
+                  _ => component.mount!,
+                },
+                options: example['with'] as Map<String, Object?>? ?? const {},
+                changes: changes,
               ),
-      ),
+            ),
       moves: example['moves'] as bool? ?? false,
       window: switch (example['window']) {
         {'width': final num width, 'height': final num height} => Size(
