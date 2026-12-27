@@ -409,6 +409,7 @@ describe("the options of a page", () => {
     ])
     expect(rowOf(text, "`undo`")?.[1]).toBe("group of fields")
     expect(headings(text, 3)).toEqual([
+      "Contents",
       "Entries of `items`",
       "Entries of `options` in `radio`",
       "Fields of `undo`",
@@ -468,7 +469,14 @@ describe("the options of a page", () => {
 
     const every = optionsOf(everyForm())
     expect(every).toContain(
-      "- Content is what the application draws: a snippet in Svelte, a widget in Dart and a closure in Rust.",
+      "- In Svelte, `trigger` is no property. The table below Contents says how each language takes it.",
+    )
+    expect(every).toContain(
+      "- In Rust, an event is a method of the answer that `show` gives: `changed()` for `onValueChange`, " +
+        "`pressed_changed()` for `onPressedChange`, `submitted()` for `onSubmit`, " +
+        "`entry_pressed()` for `onPress` of an entry, `entry_value_changed()` for `onValueChange` of an entry " +
+        "and `undo_pressed()` for `onPress` of `undo`. " +
+        "It is no field of an entry or `undo` there, and the method of an entry says which one it was.",
     )
     expect(every).toContain(
       "- An option of the type entry holds the `value` of the chosen entry, or null when nothing is chosen. While `multiple` is on, it holds a list of them.",

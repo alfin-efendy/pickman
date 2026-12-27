@@ -4,7 +4,8 @@ import { componentNamed } from "../../contracts/names"
 import { fieldsOf } from "../../contracts/options"
 import { platformsOf, type Contract, type Option, type Options } from "../../contracts/types"
 import { modelOf, onEgui, pascal, snake } from "../look/egui/model"
-import { blocks, bullets, code, or, platformsIn, prose, table } from "./text"
+import { contentsOf, notesOnContents } from "./contents"
+import { and, blocks, bullets, code, or, platformsIn, prose, table } from "./text"
 
 /** The kinds of entries that a list writes out itself. */
 const kindsOf = ({ entries }: Option): [string, Options][] =>
@@ -69,11 +70,28 @@ function within(options: Options, around?: string): string[] {
   })
 }
 
-/** An event of the component itself, as Rust has it. One that is called and not shown has no answer. */
-const eventInRust = (contract: Contract) =>
-  platformsOf(contract).includes("egui") && !componentNamed(contract.name)?.called
-    ? modelOf(contract).events.find(({ ofEntry, group }) => !ofEntry && !group)
-    : undefined
+/** The events as Rust has them: in the answer, also those that an entry or a group carries elsewhere. */
+function eventsInRust(contract: Contract): string[] {
+  const events = platformsOf(contract).includes("egui") ? modelOf(contract).events : []
+  if (events.length === 0) return []
+  const methods = events.map(
+    ({ method, name, ofEntry, group }) =>
+      `${code(`${method}()`)} for ${code(name)}` +
+      (ofEntry ? " of an entry" : group ? ` of ${code(group)}` : ""),
+  )
+  // Nobody shows a component that is called.
+  const answer = componentNamed(contract.name)?.called
+    ? `a ${code(`${contract.name}Answer`)}`
+    : `the answer that ${code("show")} gives`
+  const said = `In Rust, an event is a method of ${answer}: ${and(methods)}.`
+
+  const ofEntry = events.some((event) => event.ofEntry)
+  const groups = new Set(events.flatMap(({ group }) => (group ? [code(group)] : [])))
+  const carriers = [...(ofEntry ? ["an entry"] : []), ...groups]
+  if (carriers.length === 0) return [said]
+  const which = ofEntry ? ", and the method of an entry says which one it was" : ""
+  return [`${said} It is no field of ${or(carriers)} there${which}.`]
+}
 
 /** What the reader cannot take from the tables: the same name in three languages, and some types. */
 function notesOf(contract: Contract): string {
@@ -86,7 +104,6 @@ function notesOf(contract: Contract): string {
   const long = every.find(
     ([name, option]) => onEgui(option) && option.type !== "event" && snake(name) !== name,
   )?.[0]
-  const event = eventInRust(contract)
   const notes: string[] = []
 
   if (long) notes.push(`Rust writes the names in snake case, such as ${code(snake(long))}.`)
@@ -99,11 +116,7 @@ function notesOf(contract: Contract): string {
         `${code(`Pm${type}.${value}`)} in Dart and ${code(`${type}::${pascal(value)}`)} in Rust.`,
     )
   }
-  if (event)
-    notes.push(
-      `In Rust, an event is a method of the answer that ${code("show")} gives: ` +
-        `${code(`${event.method}()`)} for ${code(event.name)}.`,
-    )
+  notes.push(...eventsInRust(contract))
   if (every.some(([, option]) => option.event))
     notes.push(
       "The event of an option carries its new value. It fires when the component changes the option, " +
@@ -114,10 +127,8 @@ function notesOf(contract: Contract): string {
       'An icon of the kit is `"eye"` in Svelte, `PmIcon(PmIcons.eye)` in Dart and `Icon::Eye` in Rust. ' +
         "An icon of the application is a snippet, a widget or a closure that draws.",
     )
-  if (has("content"))
-    notes.push(
-      "Content is what the application draws: a snippet in Svelte, a widget in Dart and a closure in Rust.",
-    )
+  if (has("content")) notes.push("Content is what the application draws.")
+  notes.push(...notesOnContents(contract))
   if (has("entry"))
     notes.push(
       `An option of the type entry holds the ${code("value")} of the chosen entry, or null when nothing is chosen.` +
@@ -139,6 +150,7 @@ export function optionsOf(contract: Contract): string {
   return blocks(
     none ? "It has no options." : table(["Option", ...COLUMNS], rowsOf(options)),
     notesOf(contract),
+    contentsOf(contract),
     ...within(options),
     listed.length > 0 && "### Events",
     listed.length > 0 &&
