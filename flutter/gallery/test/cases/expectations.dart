@@ -155,7 +155,7 @@ List<String> _access(Json expected, Access? access, {required bool isSilent}) {
 bool _hasRole(String role, Access? access, {required bool isSilent}) =>
     switch (role) {
       'separator' => isSilent,
-      'none' => isSilent || (access?.roles.isEmpty ?? true),
+      'none' => isSilent || !(access?.hasRole ?? false),
       _ => false,
     };
 

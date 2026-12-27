@@ -60,9 +60,23 @@ class Access {
     ];
   }();
 
+  /// What Flutter calls it where the table has no word for it, such as `progressBar`.
+  late final String? otherRole = switch (_data.role) {
+    _ when roles.isNotEmpty => null,
+    SemanticsRole.none when _flags.isImage => 'image',
+    SemanticsRole.none when _flags.isSlider => 'slider',
+    SemanticsRole.none when _flags.isKeyboardKey => 'keyboardKey',
+    SemanticsRole.none when _flags.isHeader => 'header',
+    SemanticsRole.none => null,
+    final role => role.name,
+  };
+
+  /// Whether it is announced with a role, one of the table or another.
+  bool get hasRole => roles.isNotEmpty || otherRole != null;
+
   /// Whether it says anything at all.
   bool get speaks =>
-      roles.isNotEmpty || _data.label.isNotEmpty || _data.value.isNotEmpty;
+      hasRole || _data.label.isNotEmpty || _data.value.isNotEmpty;
 
   /// Whether it is announced when it changes: a live region, or a role that is one by itself.
   bool get isLive =>
@@ -79,7 +93,7 @@ class Access {
   /// A key of `access` in a case, or null when a screen reader gets nothing of it. [role] is the one
   /// that the case expects.
   Object? read(String key, {String? role}) => switch (key) {
-    'role' => roles.contains(role) ? role : roles.firstOrNull,
+    'role' => roles.contains(role) ? role : roles.firstOrNull ?? otherRole,
     'name' => _text(role == 'tooltip' ? _data.tooltip : _data.label),
     // The text of a Tooltip is the last part of a description, and stands in a property of its own.
     'description' => _text(
@@ -152,7 +166,7 @@ SemanticsNode? _nodeOf(RenderObject object) => switch (object.debugSemantics) {
 Access? accessOfComponent(Set<String> roles) {
   final nodes = nodesOfComponent();
   return nodes.where((node) => node.roles.any(roles.contains)).firstOrNull ??
-      nodes.where((node) => node.roles.isNotEmpty).firstOrNull ??
+      nodes.where((node) => node.hasRole).firstOrNull ??
       nodes.where((node) => node.speaks).firstOrNull;
 }
 

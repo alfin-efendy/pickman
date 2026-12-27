@@ -346,6 +346,32 @@ void main() {
         ],
       ),
     ]);
+    // Flutter has more roles than the table. What is announced as one of them has a role.
+    row('none, of nothing that Flutter gives a role', [
+      (
+        _node(const SemanticsProperties(label: 'It')),
+        {'role': 'none', 'name': 'It'},
+        [isButton],
+      ),
+      for (final element in [
+        _role(SemanticsRole.main),
+        _role(SemanticsRole.form),
+        _role(SemanticsRole.loadingSpinner),
+        // One that says nothing else is announced, too.
+        _node(const SemanticsProperties(role: SemanticsRole.main)),
+        _node(const SemanticsProperties(image: true, label: 'It')),
+        _node(const SemanticsProperties(header: true, label: 'It')),
+        _node(const SemanticsProperties(slider: true, label: 'It')),
+        _node(const SemanticsProperties(keyboardKey: true, label: 'It')),
+      ])
+        (
+          element,
+          {'disabled': false},
+          [
+            {'role': 'none'},
+          ],
+        ),
+    ]);
   });
 
   group('the runner reads', () {

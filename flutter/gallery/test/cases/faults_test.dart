@@ -312,6 +312,22 @@ void main() {
     );
 
     fault(
+      'a role that no contract has a word for, where none is expected',
+      expected: {
+        'access': {'role': 'none'},
+      },
+      right: (options, emit) =>
+          Semantics(container: true, label: 'Rows', child: box('control')),
+      wrong: (options, emit) => Semantics(
+        container: true,
+        role: SemanticsRole.main,
+        label: 'Rows',
+        child: box('control'),
+      ),
+      said: 'access: role: expected "none", found "main"',
+    );
+
+    fault(
       'the name',
       expected: {
         'access': {'role': 'button', 'name': 'Copy path'},
