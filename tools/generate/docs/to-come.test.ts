@@ -55,7 +55,7 @@ const contentsOf = (file: string) => below(optionsOf(file), 3, "Contents")
 
 describe("the page of a component to come", () => {
   test("has every section and sound tables", () => {
-    expect(contracts).toHaveLength(10)
+    expect(contracts).toHaveLength(12)
     for (const file of Object.keys(TO_COME)) {
       const text = pageOf(file)
       expect({ file, sections: headings(text, 2) }).toEqual({ file, sections: SECTIONS })
@@ -184,6 +184,18 @@ describe("the page of a component to come", () => {
         "the method `trigger`, with a closure",
       ],
     ])
+    // The control of a Field and the input of an Input Group are what these two are about.
+    expect(rows(contentsOf("field"))).toEqual([
+      ["`control`", "between the tags of `<Field>`", "`control`, a `Widget`", "the closure given to `show`"],
+    ])
+    expect(rows(contentsOf("input-group")).map(([option, svelte, dart]) => [option, svelte, dart])).toEqual([
+      ["`input`", "between the tags of `<InputGroup>`", "`input`, a `Widget`"],
+      ["`startButtons`", "inside `<InputGroupStartButtons>`", "`startButtons`, a `List<Widget>`"],
+      ["`endButtons`", "inside `<InputGroupEndButtons>`", "`endButtons`, a `List<Widget>`"],
+    ])
+    expect(rowOf(contentsOf("input-group"), "`endButtons`")?.[3]).toBe(
+      "the method `end_buttons`, with a closure",
+    )
     // A title is a property wherever Svelte does not take it apart.
     expect(optionsOf("toast")).not.toContain("no propert")
     for (const file of ["badge", "separator", "typography", "toast", "tabs", "select"])
@@ -220,7 +232,7 @@ describe("the page of a component to come", () => {
     expect(events("card")).toBeUndefined()
   })
 
-  // What the generator writes for the platforms from the same ten contracts, held against their pages.
+  // What the generator writes for the platforms from the same contracts, held against their pages.
   describe("agrees with what the generator writes", () => {
     /** For each contract, the name and the cell of one language in each row of its contents. */
     const said = (language: 1 | 2 | 3) =>

@@ -1,4 +1,4 @@
-// Ten contracts of components to come, for the tests of the documentation pages. Each is made from the
+// Twelve contracts of components to come, for the tests of the documentation pages. Each is made from the
 // tables of its section in docs/specs/2026-12-26-ui-kit-foundation/contracts/components.md, with its
 // options, roles, states and events whole and with only a few of its parts and movements. They never
 // stand for the real contract: that one is written with the component and may say more.
@@ -101,6 +101,37 @@ export const TO_COME: Record<string, Loose> = {
       title: { text: "{text.subheading}", color: "{color.foreground}" },
     },
     access: { role: "none", parts: { title: { role: "heading", name: "title" } } },
+  }),
+
+  "input-group": contract({
+    name: "InputGroup",
+    use: "An Input with something in front of or behind the text, in one frame.",
+    options: {
+      input: { ...neededContent, about: "An Input. It is drawn without its own frame." },
+      start: text,
+      end: text,
+      startIcon: { type: "icon" },
+      endIcon: { type: "icon" },
+      startButtons: content,
+      endButtons: { ...content, about: "Buttons of the size `sm` or `iconSm`, also inside a Tooltip." },
+    },
+    parts: { frame: { gap: "{space.s8}", radius: "{radius.full}" } },
+    access: { role: "none" },
+  }),
+
+  field: contract({
+    name: "Field",
+    use: "Ties a label, a control, a help text and an error together.",
+    options: {
+      label: { ...needed, about: "Becomes the name of the control." },
+      control: { ...neededContent, about: "Any control of the kit." },
+      description: text,
+      error: { ...text, about: "Takes the place of the description and makes the control invalid." },
+      required: { ...no, about: "Announced only." },
+      disabled: no,
+    },
+    parts: { error: { text: "{text.caption}", color: "{color.destructive.text}" } },
+    access: { role: "none", parts: { error: { role: "status", name: "error" } } },
   }),
 
   dialog: contract({
