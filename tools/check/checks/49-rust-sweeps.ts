@@ -12,7 +12,12 @@ export const part = "rust"
 /** The sweeps by the names of their files, and what an example does when it is right. */
 const SWEEPS = { rest: "come to rest", size: "hold at a zoom factor of 2" }
 
-type Swept = { examples: number; failures: { page: string; example: string; fault: string }[] }
+type Swept = {
+  /** How many were looked at. */
+  examples: number
+  leftOut: number
+  failures: { page: string; example: string; fault: string }[]
+}
 
 export function run({ root }: CheckInput): CheckResult {
   const failures: Failure[] = []
@@ -31,7 +36,9 @@ export function run({ root }: CheckInput): CheckResult {
       const place = existsSync(join(root, written)) ? written : `rust/gallery/src/pages/${page}.rs`
       failures.push({ place, reason: `in egui, the example ${example} does not ${right}: ${fault}` })
     }
-    if (swept.failures.length === 0) notes.push(`${swept.examples} examples of the egui gallery ${right}`)
+    if (swept.failures.length > 0) continue
+    const left = swept.leftOut > 0 ? `, and ${swept.leftOut} are left out because they move for ever` : ""
+    notes.push(`${swept.examples} examples of the egui gallery ${right}${left}`)
   }
   return { failures, notes }
 }

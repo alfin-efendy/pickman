@@ -6,9 +6,13 @@ import { run } from "./49-rust-sweeps"
 
 afterEach(removeSandboxes)
 
-type Swept = { examples: number; failures: { page: string; example: string; fault: string }[] }
+type Swept = {
+  examples: number
+  leftOut: number
+  failures: { page: string; example: string; fault: string }[]
+}
 
-const FINE: Swept = { examples: 11, failures: [] }
+const FINE: Swept = { examples: 11, leftOut: 0, failures: [] }
 
 /** What the check says of what the sweeps wrote, in a copy with or without the gallery of egui. */
 const check = (swept: { rest?: Swept; size?: Swept }, gallery = true) =>
@@ -27,10 +31,10 @@ const check = (swept: { rest?: Swept; size?: Swept }, gallery = true) =>
 
 describe("the check for the sweeps of egui", () => {
   test("says how many examples come to rest and hold at twice the size", () => {
-    expect(check({ rest: FINE, size: FINE })).toEqual({
+    expect(check({ rest: { ...FINE, examples: 5, leftOut: 6 }, size: FINE })).toEqual({
       failures: [],
       notes: [
-        "11 examples of the egui gallery come to rest",
+        "5 examples of the egui gallery come to rest, and 6 are left out because they move for ever",
         "11 examples of the egui gallery hold at a zoom factor of 2",
       ],
     })
@@ -40,8 +44,8 @@ describe("the check for the sweeps of egui", () => {
     const rest = { page: "button", example: "primary", fault: "something still moves after 10 s" }
     const size = { page: "tokens", example: "colors", fault: 'the text "card" is cut' }
     const { failures } = check({
-      rest: { examples: 11, failures: [rest] },
-      size: { examples: 11, failures: [size] },
+      rest: { ...FINE, failures: [rest] },
+      size: { ...FINE, failures: [size] },
     })
     expect(failures).toEqual([
       {
@@ -61,7 +65,7 @@ describe("the check for the sweeps of egui", () => {
       reason: "the sweep of egui did not run over any example",
     })
     expect(check({}).failures).toEqual([failure("rest"), failure("size")])
-    expect(check({ rest: FINE, size: { examples: 0, failures: [] } }).failures).toEqual([failure("size")])
+    expect(check({ rest: FINE, size: { ...FINE, examples: 0 } }).failures).toEqual([failure("size")])
   })
 
   test("says nothing where there is no gallery of egui", () => {
