@@ -189,6 +189,14 @@ void main() {
       said: 'focus: expected nothing, found control',
     );
 
+    fault(
+      'the focus where nothing may have it, in the overlay and in no part',
+      expected: {'focus': null},
+      right: (options, emit) => const Above(SizedBox(width: 40, height: 40)),
+      wrong: (options, emit) => const Above(Taking()),
+      said: 'focus: expected nothing, found something that is no part',
+    );
+
     // As a card that the keyboard of a phone would cover if its field had the focus.
     for (final (what, field, name) in const [
       ('another component', Use('field', child: Control()), 'field.control'),

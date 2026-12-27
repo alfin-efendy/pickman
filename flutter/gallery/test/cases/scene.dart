@@ -191,10 +191,9 @@ String? focusedPart(CaseContract contract) {
   final around = parts
       .where((placed) => _isIn(placed.element, _at(node)))
       .lastOrNull;
-  if (around != null) return 'something inside ${nameOf(around)}';
-  return _at(node).findAncestorWidgetOfExactType<Mounted>() == null
-      ? null
-      : 'something that is no part';
+  return around == null
+      ? 'something that is no part'
+      : 'something inside ${nameOf(around)}';
 }
 
 Element _at(FocusNode node) => node.context! as Element;

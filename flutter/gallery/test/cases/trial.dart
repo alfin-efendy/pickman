@@ -222,6 +222,67 @@ class _LivingState extends State<Living> with TickerProviderStateMixin {
   Widget build(BuildContext context) => widget.child;
 }
 
+/// Shows [child] in the overlay of the page, as a route or a toaster does. Nothing of it stands in the
+/// component then.
+class Above extends StatefulWidget {
+  const Above(this.child, {super.key});
+
+  final Widget child;
+
+  @override
+  State<Above> createState() => _AboveState();
+}
+
+class _AboveState extends State<Above> {
+  late final _entry = OverlayEntry(builder: (_) => Center(child: widget.child));
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => Overlay.of(context).insert(_entry),
+    );
+  }
+
+  @override
+  void dispose() {
+    _entry.remove();
+    _entry.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// Takes the focus as soon as it is there, and is no part.
+class Taking extends StatefulWidget {
+  const Taking({super.key});
+
+  @override
+  State<Taking> createState() => _TakingState();
+}
+
+class _TakingState extends State<Taking> {
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Focus(focusNode: _focus, child: const SizedBox(width: 40, height: 40));
+}
+
 /// A loop of the kit.
 Widget looping({Widget child = const SizedBox.shrink()}) => Living((vsync) {
   final loop = LoopingValue(
