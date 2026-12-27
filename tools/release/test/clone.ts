@@ -16,6 +16,7 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
+import { pathToFileURL } from "node:url"
 
 import { ROOT, runIn } from "../../check/sandbox"
 import type { Ran } from "../../check/sandbox"
@@ -45,6 +46,21 @@ export function temporary(name: string): string {
 export function removeClones(): void {
   origin = shared = undefined
   for (const place of places.splice(0)) rmSync(place, { recursive: true, force: true })
+}
+
+/**
+ * Bun keeps a copy of each repository that it took a package from, and of the package. Nobody asks for
+ * those of a clone again, and without this every run would leave 4 MB in the cache of the user.
+ */
+export function forgetInBun(place: string, tag: string): void {
+  const cache = runIn(place, ["bun", "pm", "cache"]).out.trim()
+  rmSync(join(cache, `@G@${git(place, "rev-parse", tag)}`), { recursive: true, force: true })
+  for (const name of readdirSync(cache).filter((name) => name.endsWith(".git"))) {
+    const config = join(cache, name, "config")
+    if (existsSync(config) && readFileSync(config, "utf8").includes(pathToFileURL(place).href)) {
+      rmSync(join(cache, name), { recursive: true, force: true })
+    }
+  }
 }
 
 /** git in a folder, which has to end with 0. */

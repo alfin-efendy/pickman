@@ -7,7 +7,17 @@ import { testNeeding } from "../check/needs"
 import { ROOT, runIn } from "../check/sandbox"
 import type { Ran } from "../check/sandbox"
 import { SLOW } from "../check/slow"
-import { clone, git, gitThatRefuses, pushed, release, removeClones, temporary, write } from "./test/clone"
+import {
+  clone,
+  forgetInBun,
+  git,
+  gitThatRefuses,
+  pushed,
+  release,
+  removeClones,
+  temporary,
+  write,
+} from "./test/clone"
 
 afterAll(removeClones, SLOW)
 
@@ -237,6 +247,8 @@ console.log(JSON.stringify({ body: page.body, head: page.head, exported }))
       const installed = runIn(application, ["bun", "install"])
       if (installed.code !== 0) throw new Error(`bun install ended with ${installed.code}: ${installed.text}`)
     }, SLOW)
+
+    afterAll(() => forgetInBun(place, `svelte-v${VERSION}`), SLOW)
 
     test(
       "import { Theme } from '@pickman/svelte/theme' works, on a server and in the bundle of a browser",
