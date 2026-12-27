@@ -37,11 +37,13 @@ _keys = {
   'focus': (expected, outcome) {
     if (expected is String) {
       final placed = partCalled(expected);
-      if (placed != null && focused != null && focusOf(placed) == focused) {
+      if (placed != null &&
+          focused != null &&
+          focusOf(placed, outcome.contract) == focused) {
         return const [];
       }
     }
-    final found = focusedPart();
+    final found = focusedPart(outcome.contract);
     return expected == found
         ? const []
         : ['expected ${expected ?? 'nothing'}, found ${found ?? 'nothing'}'];

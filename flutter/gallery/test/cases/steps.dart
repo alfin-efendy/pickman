@@ -11,9 +11,10 @@ import 'scene.dart';
 import 'stage.dart';
 
 class Steps {
-  Steps(this.stage, {required this.set});
+  Steps(this.stage, {required this.contract, required this.set});
 
   final Stage stage;
+  final CaseContract contract;
 
   /// Changes options of the component, as the application does.
   final void Function(Json options) set;
@@ -61,7 +62,7 @@ class Steps {
   Future<void> end() async => await _mouse?.removePointer();
 
   Future<void> _focus(String part) async {
-    final node = focusOf(await stage.reach(part));
+    final node = focusOf(await stage.reach(part), contract);
     if (node == null) throw StepFault('$part cannot take the focus');
     // A key that does nothing, because the focus line shows only after one.
     await _tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);

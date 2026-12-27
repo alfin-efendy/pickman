@@ -6,6 +6,8 @@ import 'package:pickman/src/shared/part.dart';
 import 'package:pickman_gallery/mounted.dart';
 import 'package:pickman_gallery/use.dart';
 
+import 'contract.dart';
+
 /// A part on the screen, with the name of the component in the fixture that it belongs to.
 typedef Placed = ({String? use, String part, Element element});
 
@@ -117,52 +119,87 @@ bool _isOurs(FocusNode node) {
 
 /// The node that has the focus when this part has it: the outermost one inside the part, or the one
 /// that stands around the part and around no other of its kind.
-FocusNode? focusOf(Placed placed) {
+///
+/// What else stands in the part has a focus of its own: another component of the fixture, and a part
+/// that the contract names. A component that the part brought along is not named there, so its focus
+/// is the one of the part.
+FocusNode? focusOf(Placed placed, CaseContract contract) {
   final all = [
     for (final node in FocusManager.instance.rootScope.descendants)
       if (node.canRequestFocus && _isOurs(node)) node,
   ]..sort((one, other) => _depth(one).compareTo(_depth(other)));
-  final inside = all.where(
-    (node) => _isIn(placed.element, node.context! as Element),
+  final parts = partsOnScreen();
+  final named = _namedIn(contract, parts);
+  final use = _useAround(placed.element);
+  final inside = all.where((node) => _isIn(placed.element, _at(node)));
+  final own = inside.where(
+    (node) =>
+        _useAround(_at(node)) == use &&
+        !named.any(
+          (other) =>
+              other != placed.element &&
+              _isIn(placed.element, other) &&
+              _isIn(other, _at(node)),
+        ),
   );
   // One that Tab leaves out, such as a radio that is not chosen, can still have the focus.
-  final own =
-      inside.where((node) => !node.skipTraversal).firstOrNull ??
-      inside.firstOrNull;
-  if (own != null) return own;
+  final first =
+      own.where((node) => !node.skipTraversal).firstOrNull ?? own.firstOrNull;
+  if (first != null) return first;
   final around = all
-      .where((node) => _isIn(node.context! as Element, placed.element))
+      .where((node) => _isIn(_at(node), placed.element))
       .lastOrNull;
-  if (around == null) return null;
+  if (around == null || _useAround(_at(around)) != use) return null;
+  // A part with others in it that take the focus may stand in one that takes it, too.
+  if (inside.isNotEmpty && named.any((outer) => _isIn(outer, _at(around)))) {
+    return null;
+  }
   final kind = placed.part.split('/').first;
-  final others = partsOnScreen().where(
+  final others = parts.where(
     (other) =>
         other.use == placed.use &&
         other.part != placed.part &&
         other.part.split('/').first == kind &&
-        _isIn(around.context! as Element, other.element),
+        _isIn(_at(around), other.element),
   );
   return others.isEmpty ? around : null;
 }
 
+/// Those of the parts that are the ones that the contract names. A component that was brought along
+/// may use the same names, further in.
+List<Element> _namedIn(CaseContract contract, List<Placed> parts) {
+  final names = <String>{};
+  return [
+    for (final (:use, :part, :element) in parts)
+      if (use == null && contract.hasPart(part) && names.add(part)) element,
+  ];
+}
+
+/// The component of the fixture that something belongs to, or null for the one under test.
+Element? _useAround(Element element) =>
+    element.getElementForInheritedWidgetOfExactType<Use>();
+
 /// What has the focus, by the name of its part, or null when nothing in the component or its fixture
 /// has it.
-String? focusedPart() {
+String? focusedPart(CaseContract contract) {
   final node = focused;
   if (node == null) return null;
   final parts = partsOnScreen();
   for (final placed in parts) {
-    if (focusOf(placed) == node) return nameOf(placed);
+    if (focusOf(placed, contract) == node) return nameOf(placed);
   }
-  final at = node.context! as Element;
-  final around = parts.where((placed) => _isIn(placed.element, at)).lastOrNull;
+  final around = parts
+      .where((placed) => _isIn(placed.element, _at(node)))
+      .lastOrNull;
   if (around != null) return 'something inside ${nameOf(around)}';
-  return at.findAncestorWidgetOfExactType<Mounted>() == null
+  return _at(node).findAncestorWidgetOfExactType<Mounted>() == null
       ? null
       : 'something that is no part';
 }
 
-int _depth(FocusNode node) => (node.context! as Element).depth;
+Element _at(FocusNode node) => node.context! as Element;
+
+int _depth(FocusNode node) => _at(node).depth;
 
 bool _isIn(Element outer, Element inner) {
   if (outer == inner) return true;

@@ -4,7 +4,9 @@
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman/src/shared/part.dart';
 import 'package:pickman_gallery/mounts.g.dart';
+import 'package:pickman_gallery/use.dart';
 
 import 'contract.dart';
 import 'trial.dart';
@@ -185,6 +187,80 @@ void main() {
       right: (options, emit) => const Control(focusable: false),
       wrong: (options, emit) => const Control(),
       said: 'focus: expected nothing, found control',
+    );
+
+    // As a card that the keyboard of a phone would cover if its field had the focus.
+    for (final (what, field, name) in const [
+      ('another component', Use('field', child: Control()), 'field.control'),
+      ('another part of the contract', Control(), 'control'),
+    ]) {
+      fault(
+        'the focus on $what inside the part that should have it',
+        steps: [
+          {'key': 'Tab'},
+        ],
+        expected: {'focus': 'panel'},
+        right: (options, emit) => Part('panel', child: Focus(child: field)),
+        wrong: (options, emit) => Part('panel', child: field),
+        said: 'focus: expected panel, found $name',
+      );
+    }
+
+    fault(
+      'the focus on a part around the one that should have it',
+      steps: [
+        {'key': 'Tab'},
+      ],
+      expected: {'focus': 'panel'},
+      right: (options, emit) => const Focus(
+        child: Part('panel', child: Use('field', child: Control())),
+      ),
+      wrong: (options, emit) => const Part(
+        'control',
+        child: Focus(
+          child: Part('panel', child: Use('field', child: Control())),
+        ),
+      ),
+      said: 'focus: expected panel, found control',
+    );
+
+    fault(
+      'the focus around the component that should have it',
+      steps: [
+        {'key': 'Tab'},
+      ],
+      expected: {'focus': 'field.control'},
+      right: (options, emit) => const Use('field', child: Control()),
+      wrong: (options, emit) => Part(
+        'control',
+        child: Focus(child: Use('field', child: box('control'))),
+      ),
+      said: 'focus: expected field.control, found control',
+    );
+
+    testWidgets(
+      'no fault where a part has the focus of what it brought along',
+      (tester) async {
+        // A button of the kit may call its part as the contract calls another one.
+        for (final part in ['control', 'button']) {
+          expect(
+            await run(
+              tester,
+              (options, emit) => stack([
+                const Control(),
+                Part('panel', child: Control(part: part)),
+              ]),
+              steps: [
+                {'key': 'Tab'},
+                {'key': 'Tab'},
+              ],
+              expect: {'focus': 'panel'},
+            ),
+            isEmpty,
+            reason: part,
+          );
+        }
+      },
     );
 
     for (final (how, hidden) in [

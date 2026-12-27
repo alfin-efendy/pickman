@@ -35,6 +35,10 @@ class CaseContract {
   /// The value of an option that nobody sets.
   Object? defaultOf(String option) => (_options[option] as Json?)?['default'];
 
+  /// Whether it names this part, such as `card`, or `row` for `row/large`.
+  bool hasPart(String part) =>
+      (json['parts']! as Json).containsKey(part.split('/').first);
+
   /// The option that each event changes.
   late final Map<String, String> changes = {
     for (final MapEntry(key: name, :value) in _options.entries)

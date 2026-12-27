@@ -61,6 +61,7 @@ Future<List<String>> runCase(
   final mounted = GlobalKey<MountedState>();
   final steps = Steps(
     stage,
+    contract: contract,
     set: (options) => mounted.currentState!.set(options),
   );
   final faults = <String>[];

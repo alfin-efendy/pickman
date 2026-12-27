@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
 import 'package:pickman/src/behavior/spring.dart';
+import 'package:pickman/src/shared/part.dart';
 import 'package:pickman/src/theme/moving.dart';
 import 'package:pickman_gallery/mounts.g.dart';
 import 'package:pickman_gallery/use.dart';
@@ -384,6 +385,23 @@ void main() {
         );
       });
     }
+
+    testWidgets('focus is a fault where only something in the part takes it', (
+      tester,
+    ) async {
+      for (final field in const [Use('field', child: Control()), Control()]) {
+        expect(
+          await run(
+            tester,
+            (options, emit) => Part('panel', child: field),
+            steps: [
+              {'focus': 'panel'},
+            ],
+          ),
+          ['step {focus: panel}: panel cannot take the focus'],
+        );
+      }
+    });
   });
 
   group('time', () {
