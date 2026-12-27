@@ -411,14 +411,25 @@ describe("the page of the three platforms", () => {
     expect(meant).toContain(
       "Most windows are 200 × 100 for the web, 80 × 160 for Flutter, 200 × 100 for egui, so whatever fills the width differs.",
     )
-    expect(meant).toContain("its height for touch in Flutter and for a pointer on the web and in egui")
     expect(meant).toContain("A size with a half px holds a soft edge")
+  })
+
+  test("excuses another height only for a control with one for touch, not for a Switch", () => {
+    const { meant } = read(comparePage(made([])).html)
+    expect(meant).toContain(
+      "A control with a height of its own for touch, such as Button, is higher in Flutter than on the web and in egui. Switch has one height on all three.",
+    )
+    // What it says of these two is so in their contracts.
+    const { contracts } = readDesign()
+    const partsOf = (name: string) => contracts.find((one) => one.name === name)?.parts
+    expect(JSON.stringify(partsOf("Button")?.control?.height)).toContain('"touch":"{control.touch.md}"')
+    expect(partsOf("Switch")?.track?.height).toBe(28)
   })
 
   test("says nothing of the windows when all of them are alike or none is there", () => {
     for (const pictures of [both("trial/box", "web", "flutter", "egui"), []]) {
       const { meant } = read(comparePage(made(pictures)).html)
-      expect(meant).toContain("for touch in Flutter")
+      expect(meant).toContain("higher in Flutter")
       expect(meant).not.toContain("window")
     }
   })

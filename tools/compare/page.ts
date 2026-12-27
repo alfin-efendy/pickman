@@ -105,7 +105,8 @@ function madeWhen(): string {
 
 /**
  * What differs on purpose, so that nobody takes it for a fault. The windows are measured, not written down
- * again. The heights are `control.touch` and `control.pointer`, which the contracts give as a pair.
+ * again. The heights are `control.touch` and `control.pointer`, where a contract gives them as a pair. A
+ * part with one height, such as the track of Switch, has it on each platform, so it is not excused here.
  */
 function meant(windows: Learned["windows"]): string {
   const most = (Object.keys(PLATFORMS) as Platform[]).flatMap((platform) => {
@@ -121,7 +122,7 @@ function meant(windows: Learned["windows"]): string {
   return [
     "Some differences are on purpose and no faults.",
     ...(areAlike ? [] : [`Most windows are ${list}, so whatever fills the width differs.`]),
-    "A control has its height for touch in Flutter and for a pointer on the web and in egui, so every control with a height differs.",
+    "A control with a height of its own for touch, such as Button, is higher in Flutter than on the web and in egui. Switch has one height on all three.",
     "A size with a half px holds a soft edge.",
   ].join(" ")
 }
