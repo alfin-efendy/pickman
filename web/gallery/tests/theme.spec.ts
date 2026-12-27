@@ -113,6 +113,21 @@ test("a change of mode or accent is there one frame later, and no colour fades",
   })
 })
 
+test("an accent that is none leaves the last valid one on the page, and is reported once", async ({
+  page,
+  gallery,
+}) => {
+  const told: string[] = []
+  page.on("console", (line) => line.type() === "warning" && told.push(line.text()))
+  const { set } = await openTrial(page, gallery)
+  await set({ primary: "#0285f7" })
+  await set({ primary: "#0285f780" })
+  await set({ primary: "blueish" })
+  expect(await styleOf(page, "#fading", "background-color")).toBe("rgb(2, 133, 247)")
+  expect(told).toHaveLength(1)
+  expect(told[0]).toMatch(/^pickman: /)
+})
+
 test("a change of mode leaves alone what is on its way", async ({ page, gallery }) => {
   const { trial } = await openTrial(page, gallery)
   const left = await trial.evaluate(async (trial) => {

@@ -194,10 +194,11 @@ for (const path of ["/", "/tokens", "/motion"]) {
     const tooWide = () =>
       page.evaluate(async () => {
         const found = new Set<string>()
-        for (const end = performance.now() + 1300; performance.now() < end; ) {
+        for (const end = performance.now() + 1300; performance.now() < end;) {
           await new Promise((resolve) => requestAnimationFrame(resolve))
           for (const element of document.querySelectorAll("body *"))
-            if (element.getBoundingClientRect().right > innerWidth + 0.5) found.add(element.className.toString())
+            if (element.getBoundingClientRect().right > innerWidth + 0.5)
+              found.add(element.className.toString())
         }
         return [...found]
       })
