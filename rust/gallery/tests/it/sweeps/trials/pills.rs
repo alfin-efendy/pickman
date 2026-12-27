@@ -4,7 +4,8 @@
 
 use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{
-    Color32, CornerRadius, FontId, Painter, Rect, Role, ScrollArea, Sense, Ui, UiBuilder, WidgetInfo, vec2,
+    Color32, CornerRadius, FontId, Id, Painter, Rect, Role, ScrollArea, Sense, Ui, UiBuilder, WidgetInfo,
+    vec2,
 };
 use pickman_gallery::mounts::Mount;
 use pickman_gallery::options::{Emit, Options};
@@ -14,16 +15,22 @@ use super::on_the_page;
 use super::size::{assert_holds, says};
 use crate::trials::piece;
 
-/// A name in the middle of its item. It ends with an ellipsis when it is wider than `room`.
-pub fn label(painter: &Painter, name: &str, item: Rect, room: f32, color: Color32) {
+/// A name that ends with an ellipsis when it is wider than `room`.
+fn on_one_line(name: &str, room: f32, color: Color32) -> LayoutJob {
     let mut job = LayoutJob::simple_singleline(name.to_owned(), FontId::proportional(14.0), color);
     job.wrap = TextWrapping::truncate_at_width(room);
-    let galley = painter.layout_job(job);
+    job
+}
+
+/// The same in the middle of its item.
+pub fn label(painter: &Painter, name: &str, item: Rect, room: f32, color: Color32) {
+    let galley = painter.layout_job(on_one_line(name, room, color));
     painter.galley(item.center() - galley.size() / 2.0, galley, color);
 }
 
 /// Three items with `stretch` in a window that is too narrow for their names, and a pill on its way from
-/// the first to the second. With `whole`, the names in the pill have no ellipsis and end at its edge.
+/// the first to the second. With `whole`, the names in the pill have no ellipsis and end at its edge. All
+/// begin at the left, so that the letters of both lie upon each other.
 fn stretched(ui: &mut Ui, options: &Options, role: Role) {
     let whole = options.flag("whole") == Some(true);
     let names = ["Follow the system", "Always light", "Always dark"];
@@ -39,11 +46,19 @@ fn stretched(ui: &mut Ui, options: &Options, role: Role) {
     let places = places.inner;
     let half = vec2(wide / 2.0, 0.0);
     let in_the_pill = ui.painter().with_clip_rect(places[0].translate(half));
+    let write = |painter: &Painter, name: &str, item: Rect, room: f32| {
+        let galley = painter.layout_job(on_one_line(name, room, Color32::BLACK));
+        painter.galley(item.min + vec2(14.0, 8.0), galley, Color32::BLACK);
+    };
     for (name, place) in names.into_iter().zip(places) {
         let room = place.width() - 28.0;
-        label(ui.painter(), name, place, room, Color32::BLACK);
-        let room = if whole { f32::INFINITY } else { room };
-        label(&in_the_pill, name, place, room, Color32::WHITE);
+        write(ui.painter(), name, place, room);
+        write(
+            &in_the_pill,
+            name,
+            place,
+            if whole { f32::INFINITY } else { room },
+        );
     }
 }
 
@@ -130,10 +145,18 @@ fn a_list_with_a_pill_may_scroll() {
     }
 }
 
-/// Twelve items that each cut their own label at their edge.
+/// Twelve items that each cut their own label at their edge. The list begins with the item `first`.
 fn cutting(ui: &mut Ui, options: &mut Options, _: &mut Emit<'_>) {
     let wide = options.number("wide").unwrap_or_default();
-    ScrollArea::horizontal().show(ui, |ui| {
+    let first = options.number("first").unwrap_or_default();
+    let shown = Id::unique("shown");
+    let is_new = !ui.data(|data| data.get_temp::<bool>(shown).unwrap_or_default());
+    ui.data_mut(|data| data.insert_temp(shown, true));
+    let mut list = ScrollArea::horizontal();
+    if is_new {
+        list = list.horizontal_scroll_offset(first * wide);
+    }
+    list.show(ui, |ui| {
         ui.horizontal(|ui| {
             for index in 0..12 {
                 let name = format!("Settings {index}");
@@ -148,13 +171,16 @@ fn cutting(ui: &mut Ui, options: &mut Options, _: &mut Emit<'_>) {
 
 #[test]
 fn an_item_out_of_sight_is_judged_where_the_wheel_brings_it() {
-    let of = |wide: f32| {
-        let example = json!({ "name": "many", "with": { "wide": wide } });
-        on_the_page("tabs", cutting, &example)
-    };
-    assert_holds(&of(110.0));
-    let said = says(&of(60.0));
-    assert!(said.contains("\"Settings 11\" is cut"), "{said}");
+    // The others stand on the right at first, or on the left.
+    for (first, other) in [(0, 11), (11, 0)] {
+        let of = |wide: f32| {
+            let example = json!({ "name": "many", "with": { "wide": wide, "first": first } });
+            on_the_page("tabs", cutting, &example)
+        };
+        assert_holds(&of(110.0));
+        let said = says(&of(60.0));
+        assert!(said.contains(&format!("\"Settings {other}\" is cut")), "{said}");
+    }
 }
 
 /// What a chosen item shows when its label is a text of egui, which has a node of its own inside the one of

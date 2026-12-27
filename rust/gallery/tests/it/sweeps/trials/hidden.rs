@@ -8,7 +8,7 @@ use eframe::egui::{
 use pickman_gallery::options::{Emit, Options};
 use serde_json::json;
 
-use super::size::{assert_holds, says};
+use super::size::{LONG, assert_holds, says};
 use super::{on_the_page, plain, trial};
 use crate::trials::{SIZE, piece, piece_at};
 
@@ -175,17 +175,18 @@ fn a_button_that_is_out_of_sight_is_named_too() {
 }
 
 /// Rows that take a press beyond their edges, as section 1 lets them, and that are painted only when they
-/// can be seen. With `short`, the list ends before the text of its last row does.
+/// can be seen. The list cuts what lies beyond its own edges. With `short`, it ends before the text of its
+/// last row does.
 fn pressed_beyond(ui: &mut Ui, options: &mut Options, _: &mut Emit<'_>) {
     let is_short = options.flag("short") == Some(true);
-    ScrollArea::vertical().max_height(100.0).show(ui, |ui| {
+    ScrollArea::both().max_height(100.0).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let height = if is_short { 236.0 } else { 240.0 };
         let (_, place) = ui.allocate_space(vec2(208.0, height));
         for row in 0..10 {
             let start = place.min + vec2(0.0, 24.0 * row as f32);
             let drawn = Rect::from_min_size(start, vec2(208.0, 24.0));
-            let response = piece_at(ui, &format!("row/{row}"), drawn.expand(4.0), Sense::click());
+            let response = piece_at(ui, &format!("row/{row}"), drawn.expand(8.0), Sense::click());
             let name = format!("Row {row}");
             response.widget_info(|| WidgetInfo::labeled(Role::ListBoxOption, true, &name));
             if ui.is_rect_visible(drawn) {
@@ -210,6 +211,33 @@ fn the_last_row_counts_by_its_text_and_not_by_its_press_area() {
     };
     assert_eq!(of(false), "");
     assert_eq!(of(true), "select, rows: the text \"Row 9\" is cut");
+}
+
+/// Forty rows, of which one that is out of sight is too long for the list, and wraps or not.
+#[test]
+fn a_row_out_of_sight_that_its_list_cuts_at_the_side_is_named() {
+    fn list(ui: &mut Ui, options: &mut Options, _: &mut Emit<'_>) {
+        let wraps = options.flag("wraps") == Some(true);
+        boxed(ui, 100.0, |ui| {
+            ScrollArea::vertical().show(ui, |ui| {
+                for row in 0..40 {
+                    let text = if row == 30 {
+                        LONG.to_owned()
+                    } else {
+                        format!("Region {row}")
+                    };
+                    let text = Label::new(text);
+                    ui.add(if wraps { text.wrap() } else { text.extend() });
+                }
+            });
+        });
+    }
+    let of = |wraps: bool| {
+        let example = json!({ "name": "long", "with": { "wraps": wraps } });
+        says(&on_the_page("select", list, &example))
+    };
+    assert_eq!(of(true), "");
+    assert_eq!(of(false), format!("select, long: the text \"{LONG}\" is cut"));
 }
 
 /// Names that nobody has to see: that of a control which shows only an icon, that of a list, and what is

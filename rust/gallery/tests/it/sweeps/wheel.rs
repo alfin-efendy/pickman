@@ -4,15 +4,12 @@ use eframe::egui::accesskit::NodeId;
 use eframe::egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, Rect, TouchPhase, Vec2, pos2};
 
 use super::size::{NEAR, Open};
-use super::view::{View, widgets};
+use super::view::View;
 use crate::runner::Fault;
 use crate::runner::stage::{FRAME, Stage};
 
 /// How far the wheel is turned, in points: to the end of every list.
 const FAR: f32 = 100_000.0;
-
-/// How often it is turned at most. A list in another one takes the first turns for itself.
-const MOST_TURNS: usize = 5;
 
 /// Something to read that is hidden, as a whole or on some sides.
 #[derive(Clone, Debug)]
@@ -96,25 +93,20 @@ pub fn out_of_reach(mut hidden: Vec<Hidden>, open: Open<'_>) -> Result<Vec<Hidde
     Ok(lost)
 }
 
-/// Turns the wheel over a place until nothing moves any more.
+/// Turns the wheel over a place, farther than anything goes. A list in another one takes the turn for itself
+/// until it has come to its end, and then the other one goes on.
 fn turn(stage: &mut Stage, over: Pos2, way: Vec2) {
+    let wheel = Event::MouseWheel {
+        unit: MouseWheelUnit::Point,
+        delta: way * FAR,
+        phase: TouchPhase::Move,
+        source: MouseWheelSource::Unknown,
+        modifiers: Modifiers::NONE,
+    };
     stage.frame(0.0, vec![Event::PointerMoved(over)]);
-    for _ in 0..MOST_TURNS {
-        let before = widgets(stage);
-        let wheel = Event::MouseWheel {
-            unit: MouseWheelUnit::Point,
-            delta: way * FAR,
-            phase: TouchPhase::Move,
-            source: MouseWheelSource::Unknown,
-            modifiers: Modifiers::NONE,
-        };
-        stage.frame(FRAME, vec![wheel]);
-        // egui spreads a turn over several frames.
-        for _ in 0..30 {
-            stage.frame(FRAME, Vec::new());
-        }
-        if widgets(stage) == before {
-            return;
-        }
+    stage.frame(FRAME, vec![wheel]);
+    // egui spreads a turn over several frames.
+    for _ in 0..30 {
+        stage.frame(FRAME, Vec::new());
     }
 }

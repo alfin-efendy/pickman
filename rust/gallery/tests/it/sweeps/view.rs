@@ -69,7 +69,7 @@ pub fn note_layers(ctx: &Context) {
 }
 
 /// Whatever has a place in egui, by its node.
-pub fn widgets(stage: &Stage) -> BTreeMap<NodeId, WidgetRect> {
+fn widgets(stage: &Stage) -> BTreeMap<NodeId, WidgetRect> {
     stage.window.ctx.viewport(|viewport| {
         let layers = viewport.prev_pass.widgets.layers();
         let widgets = layers.flat_map(|(_, widgets)| widgets);
