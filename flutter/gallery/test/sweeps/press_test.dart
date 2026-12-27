@@ -155,6 +155,27 @@ void main() {
       ),
       const {},
     ),
+    for (final (name, behavior) in const [
+      ('something that takes all its presses', HitTestBehavior.opaque),
+      (
+        // It lets a press through, and Flutter gives the tap to the first that hears it.
+        'something that hears each press before it does',
+        HitTestBehavior.translucent,
+      ),
+    ])
+      (
+        'a button under $name',
+        '"Save" and something without a name overlap',
+        (_, _) => Stack(
+          children: [
+            button('Save', width: 100),
+            Positioned.fill(
+              child: GestureDetector(behavior: behavior, onTap: () {}),
+            ),
+          ],
+        ),
+        const {},
+      ),
     (
       'a button in another one',
       '"Row" and "Delete" overlap',
@@ -252,6 +273,37 @@ void main() {
             ),
           ),
           Padding(padding: const EdgeInsets.all(48), child: button('Save')),
+        ],
+      ),
+      const {},
+    ),
+    (
+      'a button on a scrim, to which one has to scroll',
+      '',
+      (_, _) => Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {},
+            ),
+          ),
+          Padding(
+            // What is out of view stands before the scrim too.
+            padding: const EdgeInsets.fromLTRB(48, 48, 210, 48),
+            child: SizedBox(
+              width: 100,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final name in ['Cut', 'Copy', 'Paste'])
+                      button(name, width: 100),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
       const {},

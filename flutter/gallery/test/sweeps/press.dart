@@ -261,12 +261,16 @@ class _Control {
   }
 
   /// Whether one press can mean both. A panel lies above the page and hides what stands there. What
-  /// has no role and holds the whole other one is the ground that this stands on, such as a scrim.
+  /// has no role and holds the whole other one is the ground that this stands on, such as a scrim,
+  /// unless it takes the presses of the other one.
   bool overlaps(_Control other) {
     if (_middle == null || other._middle == null) return false;
     if (_layer != other._layer) return false;
-    if (!hasRole && _holds(_wanted, other._wanted)) return false;
-    if (!other.hasRole && _holds(other._wanted, _wanted)) return false;
+    final isUnder = !hasRole && _holds(_wanted, other._wanted);
+    final isOn = !other.hasRole && _holds(other._wanted, _wanted);
+    if (isUnder || isOn) {
+      return isUnder && _covers(other) || isOn && other._covers(this);
+    }
     final both = [
       _shown,
       other._shown,
@@ -276,6 +280,19 @@ class _Control {
         both.height > _rounding &&
         _wants(both.center) &&
         other._wants(both.center);
+  }
+
+  /// Whether it takes a press on the middle of [other]: Flutter gives a tap to the first that hears it.
+  bool _covers(_Control other) {
+    final middle = other._middle!;
+    if (!other._shown.contains(middle)) return false;
+    final result = HitTestResult();
+    view.hitTest(result, position: middle);
+    for (final HitTestEntry(:target) in result.path) {
+      if (other.listeners.contains(target)) return false;
+      if (listeners.contains(target)) return true;
+    }
+    return false;
   }
 
   /// Finds out what around it is its own, once every control has its listeners.
