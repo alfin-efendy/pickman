@@ -4,15 +4,14 @@
 use core::ptr;
 use std::collections::{BTreeMap, BTreeSet};
 
-use eframe::egui::{
-    Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, Rect, Shape, TouchPhase, Vec2, pos2, vec2,
-};
+use eframe::egui::{Pos2, Rect, Shape, vec2};
 use pickman_egui::shared::drawn;
 
 use super::view::{View, note_layers};
+use super::wheel::{hidden, nodes_out_of_reach, out_of_reach};
 use crate::runner::Fault;
 use crate::runner::access;
-use crate::runner::stage::{FRAME, Setting, Stage};
+use crate::runner::stage::{Setting, Stage};
 use crate::shown::Shown;
 use crate::window::{Text, texts, walk};
 
@@ -28,10 +27,10 @@ const ONE_LINE_ROLES: [&str; 5] = ["tab", "menuitem", "menuitemcheckbox", "menui
 const HIGH: f32 = 16_000.0;
 
 /// How far two places may lie apart and count as the same, in points: letters stand on whole pixels.
-const NEAR: f32 = 0.5;
+pub const NEAR: f32 = 0.5;
 
 /// Opens an example at a zoom factor, always in the same state.
-type Open<'a> = &'a dyn Fn(f32) -> Result<Stage, Fault>;
+pub type Open<'a> = &'a dyn Fn(f32) -> Result<Stage, Fault>;
 
 /// An example at twice the size, in its own window, before its steps and after them.
 pub fn holds_at_twice_the_size(shown: &Shown) -> Result<(), Fault> {
@@ -150,7 +149,7 @@ fn cut(shown: &Shown, view: &View<'_>, open: Open<'_>) -> Result<BTreeSet<Fault>
     let mut unread = Vec::new();
     let mut clipped = Vec::new();
     for text in &view.texts {
-        let mut hidden = hidden(text);
+        let mut hidden = hidden(text.letters, text.clip);
         if hidden.is_empty() && !text.is_elided {
             continue;
         }
@@ -171,10 +170,10 @@ fn cut(shown: &Shown, view: &View<'_>, open: Open<'_>) -> Result<BTreeSet<Fault>
     }
     // What scrolls is not cut.
     unread.extend(out_of_reach(clipped, open)?);
+    let mut unread: Vec<_> = unread.into_iter().map(|text| text.text.clone()).collect();
+    unread.extend(nodes_out_of_reach(view.unpainted(), open)?);
     let faults = unread.into_iter();
-    Ok(faults
-        .map(|text| format!("the text \"{}\" is cut", text.text))
-        .collect())
+    Ok(faults.map(|text| format!("the text \"{text}\" is cut")).collect())
 }
 
 /// Whether the same text with the same end stands in the same place and shows at least as much of itself,
@@ -264,121 +263,4 @@ fn component_of(shown: &Shown, view: &View<'_>, text: &Text) -> Option<(String, 
     };
     let component = shown.uses.get(name)?.to_lowercase().replace(' ', "-");
     Some((component, Some(name.to_owned())))
-}
-
-/// The texts that something cuts on one side.
-struct Side<'a> {
-    clip: Rect,
-    /// Where the content has to go, so that more of them comes into view.
-    way: Vec2,
-    /// Each with how far it has to go, in points.
-    texts: Vec<(&'a Text, f32)>,
-}
-
-/// The texts of which the wheel does not bring the hidden end into view. Each comes with the sides on which
-/// it is hidden.
-fn out_of_reach<'a>(
-    clipped: Vec<(&'a Text, Vec<(Vec2, f32)>)>,
-    open: Open<'_>,
-) -> Result<Vec<&'a Text>, Fault> {
-    let mut sides: Vec<Side<'a>> = Vec::new();
-    for (text, hidden) in clipped {
-        for (way, far) in hidden {
-            match sides
-                .iter_mut()
-                .find(|side| side.clip == text.clip && side.way == way)
-            {
-                Some(side) => side.texts.push((text, far)),
-                None => sides.push(Side {
-                    clip: text.clip,
-                    way,
-                    texts: vec![(text, far)],
-                }),
-            }
-        }
-    }
-    let mut lost = Vec::new();
-    for side in sides {
-        // A window of its own for each, because nothing scrolls back by itself.
-        let reach = reach(&mut open(2.0)?, &side);
-        let texts = side.texts.into_iter();
-        lost.extend(texts.filter(|(_, far)| *far > reach + NEAR).map(|(text, _)| text));
-    }
-    Ok(lost)
-}
-
-/// The sides on which a text is hidden: where it has to go, and how far.
-fn hidden(text: &Text) -> Vec<(Vec2, f32)> {
-    let (letters, clip) = (text.letters, text.clip);
-    let along = |low: f32, high: f32, axis: Vec2| {
-        if high > NEAR {
-            Some((-axis, high))
-        } else {
-            (low > NEAR).then_some((axis, low))
-        }
-    };
-    let x = along(
-        clip.left() - letters.left(),
-        letters.right() - clip.right(),
-        Vec2::X,
-    );
-    let y = along(
-        clip.top() - letters.top(),
-        letters.bottom() - clip.bottom(),
-        Vec2::Y,
-    );
-    x.into_iter().chain(y).collect()
-}
-
-/// The place in a clip that is nearest to a point. A clip without a size lies between the edge of an item
-/// that is out of sight and the edge of its list, and then it is the one of the list.
-fn nearest(clip: Rect, to: Pos2) -> Pos2 {
-    let near = |low: f32, high: f32, to: f32| if to > high { high } else { to.max(low) };
-    pos2(
-        near(clip.left(), clip.right(), to.x),
-        near(clip.top(), clip.bottom(), to.y),
-    )
-}
-
-/// How far the wheel moves the texts of a side, at most as far as the farthest has to go.
-fn reach(stage: &mut Stage, side: &Side<'_>) -> f32 {
-    let farthest = side.texts.iter().max_by(|one, other| one.1.total_cmp(&other.1));
-    let Some((text, far)) = farthest else { return 0.0 };
-    // Level with the text: across its way, a list that scrolls cuts nothing, and its clip goes on.
-    let clip = side.clip.intersect(stage.window.ctx.content_rect());
-    let level = nearest(clip, text.letters.center());
-    // The clip of an item that is out of sight has no size, and only the edge of its list is known.
-    let middle = if clip.is_positive() { clip.center() } else { level };
-    let over = if side.way.x == 0.0 {
-        pos2(level.x, middle.y)
-    } else {
-        pos2(middle.x, level.y)
-    };
-    let turn = Event::MouseWheel {
-        unit: MouseWheelUnit::Point,
-        delta: side.way * *far,
-        phase: TouchPhase::Move,
-        source: MouseWheelSource::Unknown,
-        modifiers: Modifiers::NONE,
-    };
-    stage.frame(0.0, vec![Event::PointerMoved(over)]);
-    stage.frame(FRAME, vec![turn]);
-    // egui spreads a turn over several frames.
-    for _ in 0..30 {
-        stage.frame(FRAME, Vec::new());
-    }
-    let now = texts(&stage.window);
-    let is_at = |text: &Text, gone: Vec2| {
-        let same = now.iter().filter(|now| now.text == text.text);
-        same.into_iter()
-            .any(|now| now.place.min.distance(text.place.min + gone) <= NEAR)
-    };
-    // Another text may say the same, so the way counts that most of them have gone.
-    let ways = now.iter().filter(|now| now.text == text.text);
-    let ways = ways.map(|now| (now.place.min - text.place.min).dot(side.way));
-    let most = ways.max_by_key(|way| {
-        let gone = side.way * *way;
-        side.texts.iter().filter(|(text, _)| is_at(text, gone)).count()
-    });
-    most.unwrap_or_default()
 }

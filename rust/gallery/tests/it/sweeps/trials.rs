@@ -1,6 +1,7 @@
 //! The tests of the sweeps, with trial examples that each break one rule, or look as if they did.
 
 mod fields;
+mod hidden;
 mod panels;
 mod pills;
 mod rest;

@@ -5,10 +5,12 @@ use core::iter;
 use std::collections::BTreeMap;
 
 use eframe::egui::accesskit::NodeId;
-use eframe::egui::{Context, LayerId, Plugin, Ui, WidgetRect};
+use eframe::egui::{Context, LayerId, Plugin, Rect, Ui, Vec2, WidgetRect};
 use pickman_egui::shared::Part;
 
-use crate::runner::access::Access;
+use super::size::NEAR;
+use super::wheel::hidden;
+use crate::runner::access::{self, Access};
 use crate::runner::stage::{Stage, Window};
 use crate::window::{Text, texts, texts_in};
 
@@ -64,6 +66,17 @@ impl Plugin for Layers {
 /// From now on, the layers of the texts are noted.
 pub fn note_layers(ctx: &Context) {
     ctx.add_plugin(Layers::default());
+}
+
+/// A node that its clip hides as a whole, and a name that nothing has painted there.
+#[derive(Clone, Debug)]
+pub struct Unpainted {
+    pub id: NodeId,
+    pub name: String,
+    pub place: Rect,
+    pub clip: Rect,
+    /// The sides on which it is hidden: where it has to go, and how far.
+    pub hidden: Vec<(Vec2, f32)>,
 }
 
 /// The last frame of a stage whose layers are noted.
@@ -127,5 +140,65 @@ impl<'a> View<'a> {
             known.text == text.text && known.place == text.place && known.clip == text.clip
         });
         found.map(|(layer, _)| *layer)
+    }
+    /// The nodes that are hidden as a whole. egui paints no Label there, so no text of theirs is found.
+    pub fn unpainted(&self) -> Vec<Unpainted> {
+        let nodes = access::all(self.window).into_iter();
+        let hidden = nodes.filter_map(|node| {
+            let name = node.name().filter(|name| !name.trim().is_empty())?;
+            let (place, clip) = self.place_of(node.id())?;
+            // What has no size is only announced.
+            if !place.is_finite() || !place.is_positive() || clip.is_positive() {
+                return None;
+            }
+            if self.texts_of(&name, place).next().is_some() {
+                return None;
+            }
+            let mut hidden = hidden(place, clip);
+            if node.role() != "none" {
+                // A control may be larger than what is drawn of it, so only the way to it counts.
+                let is_out = |way: &Vec2| if way.x == 0.0 { clip.height() } else { clip.width() } <= 0.0;
+                hidden.retain(|(way, _)| is_out(way));
+            }
+            Some(Unpainted {
+                id: node.id(),
+                name,
+                place,
+                clip,
+                hidden,
+            })
+        });
+        hidden.collect()
+    }
+
+    /// Whether the wheel has brought a node into view since then, or past it.
+    pub fn has_brought(&self, node: &Unpainted) -> bool {
+        let Some((place, clip)) = self.place_of(node.id) else {
+            return false;
+        };
+        let gone = place.min - node.place.min;
+        if node.hidden.iter().all(|(way, far)| gone.dot(*way) >= far - NEAR) {
+            return true;
+        }
+        // The last one of a list cannot always go so far, when it is larger than what is drawn of it.
+        let mut texts = self.texts_of(&node.name, place).peekable();
+        if texts.peek().is_none() {
+            return clip.is_positive() && clip.contains(place.center());
+        }
+        texts.any(|text| hidden(text.letters, text.clip).is_empty())
+    }
+
+    /// Where a node stands, and the piece of it that can be seen, without a size when nothing can.
+    fn place_of(&self, node: NodeId) -> Option<(Rect, Rect)> {
+        let widget = self.widgets.get(&node)?;
+        let to_window = self.window.ctx.layer_transform_to_global(widget.layer_id);
+        let to_window = to_window.unwrap_or_default();
+        Some((to_window * widget.rect, to_window * widget.interact_rect))
+    }
+
+    fn texts_of(&self, name: &str, place: Rect) -> impl Iterator<Item = &Text> {
+        let place = place.expand(NEAR);
+        let texts = self.texts.iter();
+        texts.filter(move |text| text.text == name && place.contains(text.place.center()))
     }
 }
