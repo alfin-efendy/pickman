@@ -558,7 +558,9 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
   Everything behind `pressable` is drawn in one.
 - What stands on a `Surface` with an opacity takes its colour from `surface.over(ui, color)`. egui dims each
   shape alone, so the fill of a disabled Button would else shine through its label. An application's own
-  icon is dimmed by egui, because nobody knows its colours.
+  icon is dimmed by egui, because nobody knows its colours. `over` takes the page to be `background`: on a
+  ground far from it, such as a dark panel in light mode, the label of a disabled Button cannot be read.
+  Before a component brings such a ground, `over` has to know its colour.
 - `cut_text(ui, text, style, width)` is a text of one line. `paint` takes the response of the control.
 - `FieldScope::of(ui)` is what a Field around the control says, and is empty without one. `announce` gives
   its texts and states to a screen reader. A component that dims itself leaves that out while the Field

@@ -85,6 +85,11 @@ impl Surface {
     /// With an opacity, the part and all that stands on it are to be seen through as one piece. egui knows an
     /// opacity only for each shape alone, and there the fill would shine through the text. So a text on a
     /// fill gets the colour that it has when half of the page shines through it, and is opaque itself.
+    ///
+    /// The page is taken to have the colour `background`. A Card is close enough to it. On a ground that is far
+    /// from it, the text is wrong: in light mode, on a dark panel of an application, that of a disabled
+    /// secondary Button is as grey as its fill and cannot be read. A component that brings such a ground has to
+    /// give its colour to `over` first.
     #[must_use]
     pub fn over(&self, ui: &Ui, color: Color) -> Color {
         if self.opacity >= 1.0 {
