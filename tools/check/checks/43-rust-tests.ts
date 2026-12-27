@@ -120,9 +120,11 @@ function cratesOf(root: string): Record<string, string> {
 export function run(input: CheckInput): CheckResult {
   const failures: Failure[] = []
   const unbuilt = new Set<string>()
-  // The tests of the gallery write down what became of each case. What an earlier run wrote must not
-  // stand for one that did not run now.
-  rmSync(join(input.root, "build", "cases", "egui"), { recursive: true, force: true })
+  // The tests of the gallery write down what became of each case and of each sweep. What an earlier run
+  // wrote must not stand for one that did not run now.
+  for (const written of ["cases", "sweeps"]) {
+    rmSync(join(input.root, "build", written, "egui"), { recursive: true, force: true })
+  }
   // --all-targets leaves the documentation out, so its tests are a run of their own. Cargo stops at
   // the first binary with a failing test, unless it is told not to.
   for (const targets of ["--all-targets", "--doc"]) {

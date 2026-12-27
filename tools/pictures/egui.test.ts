@@ -28,7 +28,10 @@ process.exit(${code})
 `
   writeFileSync(join(tools, "cargo.ts"), cargo)
   writeFileSync(join(tools, "cargo.bat"), `@"${process.execPath}" "%~dp0cargo.ts" %*\r\n`)
-  writeFileSync(join(tools, "cargo"), `#!/bin/sh\nexec "${process.execPath}" "$(dirname "$0")/cargo.ts" "$@"\n`)
+  writeFileSync(
+    join(tools, "cargo"),
+    `#!/bin/sh\nexec "${process.execPath}" "$(dirname "$0")/cargo.ts" "$@"\n`,
+  )
   chmodSync(join(tools, "cargo"), 0o755)
 
   const env = pathWithout("cargo")

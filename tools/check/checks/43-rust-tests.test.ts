@@ -153,11 +153,11 @@ describe("the check for the tests of Rust", () => {
     300_000,
   )
 
-  test("what an earlier run wrote of the cases is gone, also when no test can run", () => {
-    const old = "build/cases/egui/spinner.json"
-    const where = place({ ...trialRust(source), [old]: "{}" })
+  test("what an earlier run wrote of the cases and the sweeps is gone, also when no test can run", () => {
+    const old = ["build/cases/egui/spinner.json", "build/sweeps/egui/rest.json"]
+    const where = place({ ...trialRust(source), ...Object.fromEntries(old.map((file) => [file, "{}"])) })
     runCheckWith(where, pathWithout("cargo"), "rust")
-    expect(existsSync(join(where, old))).toBe(false)
+    expect(old.filter((file) => existsSync(join(where, file)))).toEqual([])
   }, 300_000)
 
   test("a PATH without cargo fails the check and names it", () => {
