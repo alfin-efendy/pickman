@@ -223,6 +223,7 @@ themselves use.
   example that moves for ever says so with `moves: true`.
 - `flutter/gallery/test/flutter_test_config.dart` loads the fonts of the kit for every test there.
   The tests in `flutter/pickman` run without them and draw letters as boxes.
+
 ## The theme and the gallery of egui
 
 - A component of `pickman-egui` reads everything from `Theme::of(ctx)`: `colors`, `space`, `radius`,
