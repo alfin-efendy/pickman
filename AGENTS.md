@@ -470,6 +470,7 @@ page by hand: change the contract or the example, and run `bun run generate`.
   branches that build the platforms of one component side by side merge without a conflict. Keep it that way.
 - A text of a contract is plain text with code between backticks. The writer escapes what Markdown would take
   for a tag, for emphasis or for the end of a cell.
+
 ## The pictures and the sweeps of Flutter
 
 `flutter/gallery/test/sweeps_test.dart` takes every example of every page and finds one that does not
