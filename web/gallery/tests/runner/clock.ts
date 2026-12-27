@@ -184,6 +184,38 @@ export async function wait(ms: number): Promise<void> {
   await draw()
 }
 
+/** What still asks for time: a timer, a frame, or a movement of the stylesheet, with or without an end. */
+function busy(): string | undefined {
+  if (timers.size > 0) return "a timer"
+  if (frames.size > 0) return "a frame callback"
+  const runs = document.getAnimations().some(({ playState }) => playState === "running")
+  return runs || finite().length > 0 ? "an animation" : undefined
+}
+
+/** How long that may take which comes once, such as three toasts that go one after another. */
+const ONCE = 30_000
+
+/**
+ * Lets time go on until nothing asks for it any more. From then on the page has to rest for a second.
+ * Gives what does not let it, or nothing.
+ */
+export async function unrest(): Promise<string | undefined> {
+  for (const end = time + ONCE; time < end;) {
+    if (busy() !== undefined) {
+      await pass(FRAME)
+      continue
+    }
+    const before = next
+    for (const second = time + 1000; time < second && next === before && busy() === undefined;) {
+      await pass(100)
+      // What the browser tells of by itself comes in its own time, and may begin something.
+      await drawn()
+    }
+    if (next === before && busy() === undefined) return undefined
+  }
+  return busy() ?? "something that begins again and again"
+}
+
 /** How long something may move before it counts as a loop that does not say so. */
 const LONGEST = 10_000
 

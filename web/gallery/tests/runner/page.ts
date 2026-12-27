@@ -95,6 +95,9 @@ export function openStage(find: Find) {
     /** Lets all motion end, loops aside. False: something moves for ever. */
     settle: () => clock.whileMoving(() => false),
 
+    /** Lets everything run out that comes once. Gives what runs after that, or nothing. */
+    unrest: clock.unrest,
+
     /** Waits while something moves, until the part can be seen. Gives where a step strikes it then. */
     async reach(name: string): Promise<parts.Strike | undefined> {
       await clock.whileMoving(() => isSeen(name))
