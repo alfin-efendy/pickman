@@ -32,7 +32,10 @@ final Map<String, List<String> Function(Object? expected, Outcome outcome)>
 _keys = {
   'options': (expected, outcome) => _each(
     expected,
-    (name) => outcome.options[name] ?? outcome.contract.defaultOf(name),
+    // Null is what the component or the case has set, and not the default.
+    (name) => outcome.options.containsKey(name)
+        ? outcome.options[name]
+        : outcome.contract.defaultOf(name),
   ),
   'events': (expected, outcome) =>
       _events((expected! as List<Object?>).cast(), outcome.events),

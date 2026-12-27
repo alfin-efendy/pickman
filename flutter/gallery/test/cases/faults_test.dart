@@ -167,6 +167,18 @@ void main() {
     );
 
     fault(
+      'an option that the component has set to nothing',
+      steps: [press],
+      expected: {
+        'options': {'checked': false},
+      },
+      right: (options, emit) => const Control(),
+      wrong: (options, emit) =>
+          Control(onPress: () => emit('onCheckedChange', null)),
+      said: 'options: checked: expected false, found nothing',
+    );
+
+    fault(
       'the focus',
       steps: [
         {'key': 'Tab'},
