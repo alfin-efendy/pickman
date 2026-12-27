@@ -294,23 +294,14 @@ const ELSEWHERE: [from: string, names: string[]][] = [
     "pickman_tokens",
     [
       ...["BoxShadow", "Breakpoint", "Color", "Colors", "Control", "Cubic"],
-      ...["Motion", "Opacity", "Radius", "Shadow", "Space", "Text"],
+      ...["Motion", "Opacity", "Radius", "Shadow", "Space"],
     ],
   ],
   [
     "crate::shared::look",
-    [
-      "Choices",
-      "Content",
-      "IconOption",
-      "Movement",
-      "MovementUnit",
-      "Reduced",
-      "States",
-      "TextLook",
-      "Timing",
-    ],
+    ["Choices", "Content", "IconOption", "Movement", "MovementUnit", "Reduced", "States", "Timing"],
   ],
+  ["crate::theme", ["TextStyle"]],
 ]
 
 /** Lints that a person would mind. Here each repeats what the contract says. */

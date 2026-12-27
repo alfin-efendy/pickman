@@ -49,11 +49,13 @@ export const EXAMPLE = "pub fn example(_: &mut eframe::egui::Ui) {}\n"
  * the workspace they stand in, and would take one trial, or this checkout, for the other.
  */
 export function workspace(name: string): Record<string, string> {
-  const manifest = source("rust/Cargo.toml")
+  const real = source("rust/Cargo.toml")
+  const version = /^version = "(.+)"$/m.exec(real)![1]!
+  const manifest = real
     .replace(/^eframe = .*$/m, 'eframe = { path = "eframe" }')
     // Cargo minds a dependency that no crate of the trial names.
     .replace(/^(egui_kittest|serde_json) = .*$/gm, "")
-    .replaceAll('"0.0.0"', `"0.0.0-${name}"`)
+    .replaceAll(`"${version}"`, `"${version}-${name}"`)
   const gallery = source("rust/gallery/Cargo.toml").replace(/\n\[dev-dependencies\][\s\S]*$/, "\n")
   return {
     "rust/Cargo.toml": manifest,
@@ -75,6 +77,16 @@ export function workspace(name: string): Record<string, string> {
       "",
     ].join("\n"),
     "rust/eframe/src/lib.rs": "pub use egui;\n",
+    // Of what components share, a look needs one module. The others may use components that no trial has.
+    "rust/crates/egui/src/lib.rs": [
+      "pub mod components;",
+      "pub mod shared;",
+      "pub mod theme;",
+      "#[allow(unused_imports)]",
+      "pub use components::*;",
+      "",
+    ].join("\n"),
+    "rust/crates/egui/src/shared.rs": "pub mod look;\n",
     "rust/gallery/Cargo.toml": gallery,
     "rust/gallery/src/lib.rs": "pub mod components;\npub mod mounts;\npub mod options;\n",
     "rust/gallery/src/options.rs": source("rust/gallery/src/options.rs"),

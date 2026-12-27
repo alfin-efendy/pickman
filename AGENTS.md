@@ -220,9 +220,9 @@ Its helpers, and what its tests share, stand in `tools/generate/look/egui/`.
   `TabsItem`, the events and the answer such as `ButtonEvent` and `ButtonAnswer`, the numbers, the
   movements such as `CONTROL_SCALE_MOTION`, and one function for each property of a part, such as
   `control_fill(colors, variant, state)`. A function asks only for what its value depends on and gives
-  `Option` where a value can be `none`. The component names it with
-  `#[rustfmt::skip] pub(crate) mod look;`.
-- `States`, `Choices`, `TextLook`, `Movement`, `Content` and `IconOption` stand in `shared/look.rs`.
+  `Option` where a value can be `none`. A text is a `TextStyle`, which the theme lays out. The component
+  names the file with `#[rustfmt::skip] pub(crate) mod look;`.
+- `States`, `Choices`, `Movement`, `Content` and `IconOption` stand in `shared/look.rs`.
   Hand a function every state that holds: it takes the last one that the value names.
 - `rust/crates/egui/src/components.rs` is the list that `pickman_egui` exports.
 - A component has `new(…)` with the required options in the order of the contract and then the value
@@ -242,3 +242,16 @@ Its helpers, and what its tests share, stand in `tools/generate/look/egui/`.
 - For Toast the mount gives the `ToastHandle` of `Toaster::toast(ctx, …)`. It is called once, not in
   every frame, and `emit_toast` tells its events.
 - The tests of the writer build what it writes in small workspaces below `rust/target/look-egui/`.
+## The theme and the gallery of egui
+
+- A component of `pickman-egui` reads everything from `Theme::of(ctx)`: `colors`, `space`, `radius`,
+  `text`, `shadow`, `motion`, `mode`, `reduced` and `words`. `format(style, color)` gives a text its
+  font, its weight, its line and its tracking. It never writes to the style or the fonts of egui,
+  because these belong to the application.
+- What moves goes through `moving` or `looping` of the module `theme`, never through an animation of
+  egui, and gives them an `Id` that stays the same from frame to frame. `Kind::Place` jumps under
+  reduced motion, and `Kind::Look` does not.
+- `rust/gallery` is a library with a small program. A page is one file in `rust/gallery/src/pages/`
+  and one entry of `PAGES`; an example that never rests has `moves: true`.
+- The tests of a page stand in `rust/gallery/tests/it/`. `open("tokens --mode dark")` in `window.rs`
+  opens the gallery as the command line does, without a screen.

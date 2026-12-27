@@ -64,16 +64,6 @@ pub struct Choices {
     pub open: bool,
 }
 
-/// A text style of the tokens, with the numbers as the tokens write them.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct TextLook {
-    pub family: &'static [&'static str],
-    pub size: f32,
-    pub line: f32,
-    pub weight: u16,
-    pub tracking: f32,
-}
-
 /// What the numbers of a movement mean. A scale, an opacity and a turn have no unit.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MovementUnit {

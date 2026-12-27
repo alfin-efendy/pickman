@@ -1,7 +1,11 @@
-//! The gallery of egui as a library, so that its tests and the runner of the cases reach what the
-//! program shows.
+//! The gallery of egui: every page of the kit, with switches for mode, accent and reduced motion.
+//! It is a library so that its tests reach the pages; the program in `main.rs` opens the window.
 
+pub mod choices;
 pub mod components;
+pub mod frame;
 #[rustfmt::skip]
 pub mod mounts;
 pub mod options;
+pub mod pages;
+pub mod parts;

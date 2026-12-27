@@ -192,8 +192,6 @@ function parametersOf(model: Model, axes: Map<string, Axis>): string[] {
 const pathOf = (token: End): string[] | undefined =>
   typeof token === "string" ? /^\{(.+)\}$/.exec(token)?.[1]?.split(".") : undefined
 
-const TEXT_FIELDS = ["family", "size", "line", "weight", "tracking"]
-
 /** What stands at an end, by the kind of the property. */
 function leafOf(property: "color" | "text" | "shadow" | "number"): (end: End) => string[] {
   return (end) => {
@@ -202,13 +200,12 @@ function leafOf(property: "color" | "text" | "shadow" | "number"): (end: End) =>
     if (!path) throw new Error(`${String(end)} is no value`)
     const field = rustField(path)
     if (property === "color") return [`colors.${field}`]
-    if (property === "text")
-      return ["TextLook {", ...TEXT_FIELDS.map((one) => `    ${one}: texts.${field}_${one},`), "}"]
+    if (property === "text") return [`TextStyle::${pascal(path[1]!)}`]
     return [`${groupType(path[0]!)}::BASE.${field}`]
   }
 }
 
-const RETURNS = { color: "Color", text: "TextLook", shadow: "BoxShadow", number: "f32" }
+const RETURNS = { color: "Color", text: "TextStyle", shadow: "BoxShadow", number: "f32" }
 
 /** One function for one property. `kind` says what it gives. */
 export function functionFor(
@@ -221,12 +218,9 @@ export function functionFor(
   const plain = leafOf(kind)
   const leaf: Leaf = total ? plain : (end) => behind("Some(", plain(end), ")")
   const body = expression(model, value, { without: "None", leaf })
-  const given = [kind === "color" && "colors: &Colors", kind === "text" && "texts: &Text"].filter(
-    (one) => typeof one === "string",
-  )
-  // A value that is nothing on every way reads no colour and no text style.
-  const used = given.filter((one) => body.some((line) => line.includes(`${one.split(":")[0]}.`)))
-  const parameters = [...used, ...parametersOf(model, axesIn(model, value, new Map()))]
+  // A value that is nothing on every way reads no colour.
+  const colors = body.some((line) => line.includes("colors.")) ? ["colors: &Colors"] : []
+  const parameters = [...colors, ...parametersOf(model, axesIn(model, value, new Map()))]
   const gives = total ? RETURNS[kind] : `Option<${RETURNS[kind]}>`
   return [`pub fn ${name}(${parameters.join(", ")}) -> ${gives} {`, ...indent(body), "}"]
 }

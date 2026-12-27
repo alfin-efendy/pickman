@@ -5,13 +5,13 @@ use core::time::Duration;
 
 use pickman_behavior::spring::{Spring, Transition};
 use pickman_tokens::icons::Icon;
-use pickman_tokens::{Colors, Control, Cubic, Motion, Opacity, Radius, Shadow, Space, Text};
+use pickman_tokens::{Colors, Control, Cubic, Motion, Opacity, Radius, Shadow, Space};
 
 use super::look::*;
 use crate::shared::look::{Choices, IconOption, MovementUnit, Reduced, States, Timing};
+use crate::theme::TextStyle;
 
 const LIGHT: &Colors = &Colors::LIGHT;
-const TEXTS: &Text = &Text::BASE;
 
 const REST: States = States {
     hover: false,
@@ -73,17 +73,9 @@ fn a_value_runs_along_an_option() {
 }
 
 #[test]
-fn a_text_style_comes_from_the_texts_that_are_given() {
-    let label = label_text(TEXTS, ToggleGroupVariant::Primary);
-    assert_eq!(label.map(|text| (text.size, text.line)), Some((14.0, 20.0)));
-    assert_eq!(label.map(|text| (text.weight, text.tracking)), Some((500, 0.0)));
-    let own = Text {
-        label_family: &["Mine"],
-        ..Text::BASE
-    };
-    let mine = label_text(&own, ToggleGroupVariant::Primary);
-    assert_eq!(mine.map(|text| text.family), Some(["Mine"].as_slice()));
-    assert_eq!(label_text(TEXTS, ToggleGroupVariant::Ghost), None);
+fn a_text_style_is_named_so_that_the_theme_lays_it_out() {
+    assert_eq!(label_text(ToggleGroupVariant::Primary), Some(TextStyle::Label));
+    assert_eq!(label_text(ToggleGroupVariant::Ghost), None);
 }
 
 #[test]
@@ -106,11 +98,10 @@ fn what_a_flag_does_not_name_is_no() {
 fn a_value_runs_along_the_kinds_of_entries_and_their_fields() {
     use ToggleGroupEntryKind::{Action, Radio, Separator, Submenu};
 
-    let style = |kind| row_text(TEXTS, kind).map(|text| (text.size, text.weight));
-    assert_eq!(style(Action), Some((14.0, 400)));
-    assert_eq!(style(Radio), Some((14.0, 400)));
-    assert_eq!(style(Submenu), Some((14.0, 500)));
-    assert_eq!(style(Separator), None);
+    assert_eq!(row_text(Action), Some(TextStyle::Body));
+    assert_eq!(row_text(Radio), Some(TextStyle::Body));
+    assert_eq!(row_text(Submenu), Some(TextStyle::Label));
+    assert_eq!(row_text(Separator), None);
 
     let color = |kind, destructive| row_color(LIGHT, kind, destructive);
     assert_eq!(color(Action, true), Some(LIGHT.destructive_text));
