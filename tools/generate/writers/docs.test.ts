@@ -6,20 +6,10 @@ import { dirname, join } from "node:path"
 import { ROOT } from "../../check/sandbox"
 import { SLOW } from "../../check/slow"
 import type { Loose } from "../../contracts/test/trial"
+import { below, heads, headings, rowOf, rows, SECTIONS, widths } from "../docs/test/read-page"
 import { readTokens } from "../tokens"
 import { GENERATED_BY } from "../types"
 import { write } from "./docs"
-
-const SECTIONS = [
-  "Use and alternatives",
-  "Example",
-  "Parts",
-  "Options",
-  "States and keys",
-  "Motion",
-  "Differences between platforms",
-  "Wording",
-]
 
 /** Where a person writes the first example of a component, for each platform. */
 const EXAMPLES = {
@@ -66,25 +56,6 @@ function edit(root: string, component: string, change: (contract: Loose) => void
   const contract = JSON.parse(readFileSync(join(root, path), "utf8"))
   change(contract)
   save(root, path, JSON.stringify(contract))
-}
-
-/** The headings of one level, in their order. */
-const headings = (text: string, level: number) =>
-  text
-    .split("\n")
-    .flatMap((line) => (line.startsWith(`${"#".repeat(level)} `) ? [line.slice(level + 1)] : []))
-
-/** What stands below a heading, up to the next one of its level or above. */
-function below(text: string, level: number, heading: string): string {
-  const lines = text.split("\n")
-  const start = lines.indexOf(`${"#".repeat(level)} ${heading}`)
-  if (start < 0) return `there is no heading "${heading}"`
-  const rest = lines.slice(start + 1)
-  const end = rest.findIndex((line) => new RegExp(`^#{1,${level}} `).test(line))
-  return rest
-    .slice(0, end < 0 ? undefined : end)
-    .join("\n")
-    .trim()
 }
 
 describe("the documentation pages", () => {
@@ -211,24 +182,6 @@ describe("the example of a page", () => {
     expect(without("// end of example")).toThrow(`${place} has no line "// end of example"`)
   })
 })
-
-/** The rows of every table in a text, below their heads, as cells. A `\|` is a `|` inside a cell. */
-const rows = (text: string): string[][] =>
-  text
-    .split("\n")
-    .filter((line) => line.startsWith("|"))
-    .filter(
-      (_line, index, lines) => !/^\|(-+\|)+$/.test(lines[index]!) && !/^\|-/.test(lines[index + 1] ?? ""),
-    )
-    .map((line) =>
-      line
-        .slice(1, -1)
-        .split(/(?<!\\)\|/)
-        .map((cell) => cell.trim().replaceAll("\\|", "|")),
-    )
-const rowOf = (text: string, first: string) => rows(text).find((cells) => cells[0] === first)
-const heads = (text: string): string[] =>
-  text.split("\n").filter((_line, index, lines) => /^\|-/.test(lines[index + 1] ?? ""))
 
 /** Every token that a value of a contract names, without its braces. */
 const tokensIn = (value: unknown): string[] =>
@@ -648,10 +601,7 @@ describe("a text of a contract", () => {
     expect(rowOf(text, "`onPress`")?.[1]).toBe("A click | a tap.")
     expect(rowOf(text, "`control.scale`")?.[1]).toBe("pressed | released")
     // Every row of every table has as many cells as its head.
-    for (const table of text.split("\n\n").filter((block) => block.startsWith("|"))) {
-      const widths = table.split("\n").map((line) => line.split(/(?<!\\)\|/).length)
-      expect(new Set(widths).size).toBe(1)
-    }
+    expect(widths(text).filter((each) => each.length !== 1)).toEqual([])
   })
 
   test("is shown as it stands: Markdown takes nothing of it for its own", () => {
