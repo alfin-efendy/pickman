@@ -87,6 +87,8 @@
       display: inline-flex;
       flex: none;
       align-items: center;
+      /* A parent does not stretch it. */
+      height: fit-content;
       margin: 0;
       padding-block: 0;
       border: 0;

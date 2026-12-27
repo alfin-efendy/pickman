@@ -91,6 +91,17 @@ test.describe("the look of a Button", () => {
     })
   })
 
+  test("has the colours of another mode at once", async ({ open }) => {
+    await open("Button", { with: { ...save, variant: "secondary" } }, async (page) => {
+      await page.emulateMedia({ colorScheme: "dark" })
+      await draw(page)
+      expect(await styleOf(page, "control", "background-color")).toEqual([await colorOf(page, "card")])
+      expect(await styleOf(page, "label", "color")).toEqual([await colorOf(page, "foreground")])
+      expect((await styleOf(page, "control", "box-shadow"))[0]).toContain(await colorOf(page, "border"))
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
+    })
+  })
+
   test("a press shrinks it to 0.97 on the spring press, and it keeps its room", async ({ open }) => {
     await open("Button", { with: save }, async (page) => {
       const scale = async () => Number((await styleOf(page, "control", "scale"))[0])

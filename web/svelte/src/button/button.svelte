@@ -128,14 +128,18 @@
   {@attach press.shrinks}
 >
   {#if isIcon}
-    <span class="pm-button-icon place">
-      {@render spinner()}
-      {#if icon !== undefined && share < 1}{@render drawn(icon)}{/if}
+    <span class="square">
+      <span class="pm-button-icon place">
+        {@render spinner()}
+        {#if icon !== undefined && share < 1}{@render drawn(icon)}{/if}
+      </span>
     </span>
   {:else}
     {@render spinner()}
     {#if icon !== undefined}{@render drawn(icon)}{/if}
-    <span data-part="label" class="pm-button-label" {...cut.attributes}>{cut.text}</span>
+    <span class="line">
+      <span data-part="label" class="pm-button-label" {...cut.attributes}>{cut.text}</span>
+    </span>
     {#if iconEnd !== undefined}{@render drawn(iconEnd)}{/if}
   {/if}
 </svelte:element>
@@ -144,9 +148,14 @@
   @layer pickman {
     .pm-button {
       display: inline-flex;
+      flex: none;
       align-items: center;
       justify-content: center;
+      /* As large as its content, also where a parent stretches what stands in it, and never wider than
+         that parent. */
+      width: fit-content;
       max-width: 100%;
+      height: fit-content;
       margin: 0;
       padding-block: 0;
       border: 0;
@@ -159,9 +168,20 @@
       --pm-press-area: var(--pm-button-press-area);
     }
 
-    /* As wide as it is high. */
-    .pm-button[data-size^="icon"] {
+    /* As wide as the Button is high. */
+    .square {
+      display: grid;
+      flex: none;
+      place-items: center;
+      min-height: inherit;
       aspect-ratio: 1;
+    }
+
+    /* The label asks for its whole width, and is content with less. */
+    .line {
+      display: grid;
+      grid-template-columns: minmax(0, max-content);
+      min-width: 0;
     }
 
     .pm-button-label {

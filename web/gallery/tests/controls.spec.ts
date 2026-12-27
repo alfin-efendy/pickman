@@ -338,6 +338,64 @@ test.describe("the press area of a control", () => {
   })
 })
 
+test.describe("the room that a parent gives a control", () => {
+  /** What an application puts around it. Most of them stretch what stands in them. */
+  const PARENTS = [
+    "width: 200px",
+    "width: 200px; height: 120px; display: flex",
+    "width: 200px; display: flex; flex-direction: column",
+    "width: 200px; height: 120px; display: grid",
+    "width: 400px; height: 120px; display: grid; grid-template-columns: 1fr 1fr",
+    "display: inline-block; max-width: 200px",
+  ]
+
+  async function sizesIn(page: Page, part: string) {
+    const sizes: { width: number; height: number }[] = []
+    for (const parent of PARENTS) {
+      await page.evaluate(
+        ([parent, part]) => {
+          const control = document.querySelector(`[data-part=${part}]`)!
+          const around = document.createElement("div")
+          around.style.cssText = parent
+          control.before(around)
+          around.append(control)
+        },
+        [parent, part] as const,
+      )
+      const { width, height } = await boxOf(page, part)
+      sizes.push({ width, height })
+      await page.evaluate((part) => {
+        const around = document.querySelector(`[data-part=${part}]`)!.parentElement!
+        around.replaceWith(...around.children)
+      }, part)
+    }
+    return sizes
+  }
+
+  const all = (size: { width: number; height: number }) => PARENTS.map(() => size)
+
+  test("does not stretch it, and a Button is as wide as its content", async ({ open }) => {
+    await open("Button", { with: { label: "Go" } }, async (page) => {
+      const { width } = await boxOf(page, "control")
+      expect(width).toBeLessThan(70)
+      expect(await sizesIn(page, "control")).toEqual(all({ width, height: 40 }))
+    })
+    await open("Button", { with: { label: "Add", icon: "plus", size: "icon" } }, async (page) => {
+      expect(await sizesIn(page, "control")).toEqual(all({ width: 40, height: 40 }))
+    })
+    await open("Switch", { with: { label: "Reduce motion" } }, async (page) => {
+      expect(await sizesIn(page, "track")).toEqual(all({ width: 48, height: 28 }))
+    })
+  })
+
+  test("is all that a Button takes when its label is longer", async ({ open }) => {
+    const label = "Save changes and run the tests of every project on this device"
+    await open("Button", { with: { label, icon: "plus" } }, async (page) => {
+      expect(await sizesIn(page, "control")).toEqual(all({ width: 200, height: 40 }))
+    })
+  })
+})
+
 test("Tab skips a control that is disabled, and one that is disabled loses the line", async ({ open }) => {
   await open("Button", { with: { label: "Save changes" } }, async (page) => {
     await page.keyboard.press("Tab")
