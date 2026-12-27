@@ -17,7 +17,7 @@
   <div style={textStyle("label")}>{shortName(token)}</div>
   <div class="numbers" style={textStyle("caption")}>{numbers}</div>
   <div class="line">
-    <div class="way" style:transform="translateX({place * 100}%)"><div class="dot"></div></div>
+    <div class="room"><div class="dot" style:--place={place}></div></div>
   </div>
 </div>
 
@@ -40,15 +40,15 @@
     background: var(--pm-color-card);
   }
 
-  /* As wide as the way of the dot, so that the whole of it brings the dot to the other end. */
-  .way {
-    width: calc(100% - var(--dot));
+  .room {
+    container-type: inline-size;
   }
 
   .dot {
     box-sizing: border-box;
     width: var(--dot);
     height: var(--dot);
+    transform: translateX(calc(var(--place) * (100cqw - var(--dot))));
     border: 1px solid var(--pm-color-primary-outline);
     border-radius: var(--pm-radius-full);
     background: var(--pm-color-primary-fill);

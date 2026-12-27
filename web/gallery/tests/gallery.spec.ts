@@ -188,13 +188,19 @@ for (const path of ["/", "/tokens", "/motion"]) {
     gallery,
   }) => {
     await page.setViewportSize({ width: 320, height: 800 })
+    await page.emulateMedia({ reducedMotion: "no-preference" })
     await page.goto(gallery + path)
+    /** What reaches out of the window, in a time in which the springs go from one end to the other. */
     const tooWide = () =>
-      page.evaluate(() =>
-        [...document.querySelectorAll("body *")]
-          .filter((element) => element.getBoundingClientRect().right > innerWidth + 0.5)
-          .map((element) => element.outerHTML.slice(0, 120)),
-      )
+      page.evaluate(async () => {
+        const found = new Set<string>()
+        for (const end = performance.now() + 1300; performance.now() < end; ) {
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+          for (const element of document.querySelectorAll("body *"))
+            if (element.getBoundingClientRect().right > innerWidth + 0.5) found.add(element.className.toString())
+        }
+        return [...found]
+      })
     expect(await tooWide()).toEqual([])
     await page.addStyleTag({ content: ":root { font-size: 200% }" })
     expect(await tooWide()).toEqual([])
