@@ -189,6 +189,19 @@ void main() {
     });
   }
 
+  testWidgets('finds areas that the row around both cuts off', (tester) async {
+    final faults = await sweep(
+      tester,
+      (_, _) =>
+          SizedBox(height: 40, child: row(8, [small('Cut'), small('Copy')])),
+      const {},
+    );
+    expect(faults, [
+      contains('"Cut" is 48 by 40'),
+      contains('"Copy" is 48 by 40'),
+    ]);
+  });
+
   for (final (name, _, mount, example) in <_Trial>[
     ('a button of 48 by 48', '', (_, _) => button('Save'), const {}),
     (
@@ -249,8 +262,19 @@ void main() {
       (_, _) => Stack(
         children: [
           button('Below', width: 358, height: 780),
+          // It leaves only an edge of what is below.
           Above(
-            ColoredBox(color: const Color(0xFF000000), child: button('Save')),
+            ColoredBox(
+              color: const Color(0xFF000000),
+              child: SizedBox(
+                width: 330,
+                height: 760,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: button('Save'),
+                ),
+              ),
+            ),
           ),
         ],
       ),
