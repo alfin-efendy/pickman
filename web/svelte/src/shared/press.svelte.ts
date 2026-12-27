@@ -56,11 +56,6 @@ export function pressable(options: PressOptions): Pressable {
   const isPressed = $derived(takesPress && pointer !== undefined && isInside)
   const scale = moving(1, "place")
 
-  $effect(() => {
-    // Nothing tells a control that the focus has left it because it is disabled.
-    if (options.disabled) isLined = isAway = false
-  })
-
   const listens: Attachment<HTMLElement> = (element) => {
     let forgetPointer = () => {}
 

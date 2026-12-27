@@ -436,13 +436,18 @@ test.describe("the room that a parent gives a control", () => {
   })
 })
 
-test("Tab skips a control that is disabled, and one that is disabled loses the line", async ({ open }) => {
+test("a control that is disabled loses the focus and its line, and has neither when it is back", async ({
+  open,
+}) => {
   await open("Button", { with: { label: "Save changes" } }, async (page) => {
     await page.keyboard.press("Tab")
+    await draw(page)
+    expect(await statesOf(page)).toEqual(["focus"])
     await set(page, { disabled: true })
     expect(await statesOf(page)).toEqual(["disabled"])
     await set(page, { disabled: false })
     await settle(page)
-    if ((await focusedPart(page)) === null) expect(await statesOf(page)).toEqual([])
+    expect(await focusedPart(page)).toBe(null)
+    expect(await statesOf(page)).toEqual([])
   })
 })
