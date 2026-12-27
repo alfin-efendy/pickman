@@ -126,6 +126,17 @@ const placesOf = (html: string, page: string, example: string) =>
     .rows.filter((row) => row.page === page && row.example === example)
     .map(({ places }) => places)
 
+/** The numbers that page.css reads from the style of each of these elements, from top to bottom. */
+function numbersOf(html: string, elements: string): Record<string, number>[] {
+  const all: Record<string, number>[] = []
+  const element = (one: HTMLRewriterTypes.Element) => {
+    const numbers = (one.getAttribute("style") ?? "").split(";").map((part) => part.split(":"))
+    all.push(Object.fromEntries(numbers.map(([name = "", value]) => [name.trim(), Number(value)])))
+  }
+  new HTMLRewriter().on(elements, { element }).transform(html)
+  return all
+}
+
 /** The three pictures of an example in one mode, as a row shows them. */
 const threeOf = (example: string, mode: string) => [
   `Web: web/${example}.${mode}.png`,
@@ -352,6 +363,37 @@ describe("the page of the three platforms", () => {
     const { html } = comparePage(made(both("trial/box", "web")))
     expect(html).toContain("12 × 6")
     expect(html).toContain("200 × 100")
+  })
+
+  test("cuts each picture to what stands in it with 16 px around that, as far as its window goes", () => {
+    const { folder, ...rest } = made(["web/trial/box.light.png", "egui/trial/box.light.png"])
+    // It stands 50 from the left and 80 from the top, and reaches to the right and the lower edge.
+    const wide = encode(trialPicture({ x: 100, y: 160, width: 300, height: 40 }))
+    writeFileSync(join(folder, "egui/trial/box.light.png"), wide)
+    const window = { "--window-width": 200, "--window-height": 100 }
+    expect(numbersOf(comparePage({ folder, ...rest }).html, ".picture")).toEqual([
+      // The box of 12 by 6 stands 30 from the left and 20 from the top.
+      { "--cut-x": 14, "--cut-y": 4, "--cut-width": 44, "--cut-height": 38, ...window },
+      { "--cut-x": 34, "--cut-y": 64, "--cut-width": 166, "--cut-height": 36, ...window },
+    ])
+  })
+
+  test("gives all pictures of an example one scale, by the widest cut and the widest window among them", () => {
+    const names = ["web", "flutter", "egui"]
+    const { folder, ...rest } = made([...both("trial/box", ...names), ...both("trial/other", ...names)])
+    const small = { x: 60, y: 40, width: 24, height: 12 }
+    const others = {
+      "flutter/trial/box.dark.png": trialPicture({ x: 100, y: 160, width: 300, height: 40 }),
+      "egui/trial/box.light.png": trialPicture(small, [480, 200]),
+    }
+    for (const [path, picture] of Object.entries(others)) writeFileSync(join(folder, path), encode(picture))
+    const { html } = comparePage({ folder, ...rest })
+    expect(numbersOf(html, "article > .rows")).toEqual([
+      { "--widest-cut": 166, "--widest-window": 240 },
+      { "--widest-cut": 44, "--widest-window": 200 },
+    ])
+    // Both rows of an example stand in that one element, and so all its pictures do.
+    expect(numbersOf(html, "article > .rows > .row .picture")).toHaveLength(12)
   })
 
   test("says at the top what differs on purpose, with the windows in which most examples are drawn", () => {
