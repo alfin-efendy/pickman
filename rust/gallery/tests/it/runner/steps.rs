@@ -50,7 +50,11 @@ impl Stage {
     /// as a radio that is not chosen, is given the focus behind a key, without a pointer.
     fn focus(&mut self, name: &str) -> Result<(), Fault> {
         self.reach(name)?;
-        let is_there = |stage: &Self| stage.part(name).map(|part| part.id) == stage.focused();
+        // Tab itself may take the part away. Then nothing has the focus, and that is not there either.
+        let is_there = |stage: &Self| {
+            let part = stage.part(name);
+            part.is_some_and(|part| stage.focused() == Some(part.id))
+        };
         let mut stops = Vec::new();
         loop {
             self.stroke(Key::Tab, Modifiers::NONE, None);

@@ -85,6 +85,25 @@ fn what_cannot_take_the_focus_is_a_fault() {
 }
 
 #[test]
+fn a_part_that_goes_away_when_tab_comes_does_not_take_the_focus() {
+    // A menu that Tab closes, and the step strikes Tab. Then there is no row, and nothing has the focus.
+    let mount: Mount = |ui, options, emit| {
+        if ui.input(|input| input.key_pressed(Key::Tab)) {
+            options.set("closed", true);
+        }
+        if options.flag("closed") != Some(true) {
+            rows(ui, &["row/a"], emit);
+        }
+    };
+    let steps = json!([{ "focus": "row/a" }]);
+    let expect = json!({ "focus": null, "visible": { "row/a": false }, "events": [] });
+    assert_eq!(
+        run(mount, &case(&steps, &expect)),
+        [r#"step {"focus":"row/a"}: row/a does not take the focus"#]
+    );
+}
+
+#[test]
 fn press_lets_go_on_the_part() {
     let expect = json!({ "events": [["onPress"]] });
     assert_leads_to(button, &json!([{ "press": "control" }]), &expect);
