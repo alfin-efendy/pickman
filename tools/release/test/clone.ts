@@ -143,23 +143,71 @@ const refsOf = (place: string) => git(place, "for-each-ref", "--format=%(refname
 /** What the origin of a clone holds. */
 export const pushed = (place: string) => refsOf(git(place, "remote", "get-url", "origin"))
 
+/** What `build/` holds. */
+export const builtIn = (place: string): string[] =>
+  existsSync(join(place, "build")) ? readdirSync(join(place, "build")) : []
+
 /** Everything that a release may change: the branch, the refs, the index, every file and `build/`. */
 export const stateOf = (place: string) => ({
   head: readFileSync(join(place, ".git", "HEAD"), "utf8"),
   refs: refsOf(place),
   status: git(place, "status", "--porcelain"),
-  build: existsSync(join(place, "build")) ? readdirSync(join(place, "build")) : [],
+  build: builtIn(place),
   files: filesOf(place).map((path) => `${path} ${Bun.hash(readFileSync(join(place, path)))}`),
 })
 
 export const release = (place: string, args: string[], env: Record<string, string> = {}): Ran =>
   runIn(place, ["bun", "run", "release", ...args], { ...(process.env as Record<string, string>), ...env })
 
+type Refusal = [word: string, time?: number]
+
 /**
  * An environment with a git of its own in front. It writes down what it is asked for, and refuses each
  * of these words, every time or only the time with that number, counted from 1.
  */
-export function gitThatRefuses(...refusals: [word: string, time?: number][]) {
+export const gitThatRefuses = (...refusals: Refusal[]) => gitInFront("", refusals)
+
+/**
+ * The same, and when it is asked to set the refs, another program goes into the folder of the clone in
+ * which the package was built, as a scanner or a terminal may. Windows removes no folder that a program
+ * is in. It stays for that many milliseconds, or until `leave` is called, which removes the folder.
+ */
+export function gitBesideAProgram(place: string, stays: number, ...refusals: Refusal[]) {
+  const asked = join(temporary("release-program"), "leave.txt")
+  const program = `const { existsSync } = require("node:fs")
+console.log("here")
+const until = Date.now() + ${stays}
+while (Date.now() < until && !existsSync(${JSON.stringify(asked)})) Bun.sleepSync(20)`
+  const git = gitInFront(
+    `if (args.includes("update-ref")) {
+  const { readdirSync } = await import("node:fs")
+  const release = readdirSync("build").find((name) => name.startsWith("release-"))
+  const program = Bun.spawn([process.execPath, "-e", ${JSON.stringify(program)}], {
+    cwd: "build/" + release + "/svelte",
+    stdio: ["ignore", "pipe", "ignore"],
+    detached: true,
+  })
+  await program.stdout.getReader().read()
+  program.unref()
+}
+`,
+    refusals,
+  )
+  const leave = () => {
+    writeFileSync(asked, "")
+    for (let tries = 1; ; tries += 1) {
+      try {
+        return rmSync(join(place, "build"), { recursive: true, force: true })
+      } catch (error) {
+        if (tries === 500) throw error
+        Bun.sleepSync(20)
+      }
+    }
+  }
+  return { ...git, leave }
+}
+
+function gitInFront(first: string, refusals: Refusal[]) {
   const folder = temporary("release-git")
   const log = join(folder, "log.json")
   const real = Bun.which("git")
@@ -172,7 +220,7 @@ export function gitThatRefuses(...refusals: [word: string, time?: number][]) {
 const log = Bun.file(${JSON.stringify(log)})
 const asked = [...(await log.json()), args]
 await Bun.write(log, JSON.stringify(asked))
-for (const [word, time] of ${JSON.stringify(refusals)}) {
+${first}for (const [word, time] of ${JSON.stringify(refusals)}) {
   const times = asked.filter((call) => call.includes(word)).length
   if (args.includes(word) && times === (time ?? times)) {
     console.error("this git refuses " + word)

@@ -1,4 +1,5 @@
 // What `bun run release` does when it may not start, and when a step of it fails: nothing that stays.
+// And what it does when it cannot tidy up after itself: say so, and nothing else.
 
 import { afterAll, describe, expect, test } from "bun:test"
 import { join } from "node:path"
@@ -7,9 +8,11 @@ import { SLOW } from "../check/slow"
 import {
   NEXT as VERSION,
   PRESENT,
+  builtIn,
   change,
   cleanClone,
   git,
+  gitBesideAProgram,
   gitThatRefuses,
   release,
   removeClones,
@@ -186,6 +189,70 @@ describe("bun run release takes everything back when a step fails", () => {
       expect(ran.err).toContain("git update-ref ended with 1: this git refuses update-ref")
       expect(ran.err).toContain("these files are not as before: bun.lock, flutter/gallery/pubspec.lock, ")
       expect(stateOf(place).refs).toEqual(refs)
+    },
+    SLOW,
+  )
+})
+
+describe("bun run release, when another program is in the folder that it built in,", () => {
+  const onWindows = test.skipIf(process.platform !== "win32")
+
+  onWindows(
+    "names the folder that stays, and still ends with 0 and the line that pushes",
+    () => {
+      const place = cleanClone()
+      const { env, leave } = gitBesideAProgram(place, 60_000)
+      try {
+        const ran = release(place, [VERSION], env)
+        expect({ code: ran.code, err: ran.err }).toMatchObject({ code: 0 })
+        const [folder] = builtIn(place)
+        const lines = ran.out.trimEnd().split("\n")
+        expect(lines.at(-1)).toStartWith("git push ")
+        expect(lines.findIndex((line) => line.includes(`build/${folder} stays`))).toBeWithin(
+          0,
+          lines.length - 2,
+        )
+        expect(git(place, "tag").split("\n")).toEqual([`svelte-v${VERSION}`, `v${VERSION}`])
+        expect(git(place, "rev-list", "--count", "origin/main..main")).toBe("1")
+      } finally {
+        leave()
+      }
+    },
+    SLOW,
+  )
+
+  onWindows(
+    "names the folder that stays, and as the reason still the step that failed",
+    () => {
+      const place = cleanClone()
+      const { build: _, ...before } = stateOf(place)
+      const { env, leave } = gitBesideAProgram(place, 60_000, ["update-ref", 1])
+      try {
+        const ran = release(place, [VERSION], env)
+        expect(ran.code).toBe(1)
+        expect(ran.err).toContain(`bun run release ${VERSION}: git update-ref ended with 1: this git refuses`)
+        expect(ran.out).toContain(`build/${builtIn(place)[0]} stays`)
+        expect(stateOf(place)).toMatchObject(before)
+      } finally {
+        leave()
+      }
+    },
+    SLOW,
+  )
+
+  onWindows(
+    "waits a moment for it to leave",
+    () => {
+      const place = cleanClone()
+      const { env, leave } = gitBesideAProgram(place, 700)
+      try {
+        const ran = release(place, [VERSION], env)
+        expect({ code: ran.code, err: ran.err }).toMatchObject({ code: 0 })
+        expect(ran.out).not.toContain(" stays")
+        expect(builtIn(place)).toEqual([])
+      } finally {
+        leave()
+      }
     },
     SLOW,
   )

@@ -3,7 +3,7 @@
 // and it takes back what it did when it fails. Nothing here pushes.
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 
 import { BUN, brokeDownReason, start } from "../check/tool"
 import type { StartOptions } from "../check/tool"
@@ -16,6 +16,8 @@ function git(args: string[], options: StartOptions): string {
   if (ran.code !== 0) throw new Error(brokeDownReason(`git ${args[0]}`, ran))
   return ran.out.trim()
 }
+
+const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 /** The files that are not as the last commit has them. */
 const changes = (root: string): string[] =>
@@ -56,6 +58,23 @@ function commit(root: string, folder: string, message: string, onto?: string): s
   git(["add", "--force", "--ignore-removal", "."], beside)
   const tree = git(["write-tree"], beside)
   return git(["commit-tree", ...(onto === undefined ? [] : ["-p", onto]), "-m", message, tree], beside)
+}
+
+/**
+ * Removes a folder in which a release was built. One that cannot be removed is named and stays, because
+ * it says nothing about whether the release stands.
+ */
+function tidyUp(folder: string, say: (line: string) => void): void {
+  for (let tries = 1; ; tries += 1) {
+    try {
+      return rmSync(folder, { recursive: true, force: true })
+    } catch (error) {
+      // Windows removes no folder that another program is in, and a scanner is gone in a moment. Bun
+      // takes the option maxRetries and does nothing with it.
+      if (tries < 20) Bun.sleepSync(100)
+      else return say(`build/${basename(folder)} stays, because it cannot be removed now: ${reasonOf(error)}`)
+    }
+  }
 }
 
 /** Makes the release, or throws the reason and leaves everything as it was. */
@@ -106,11 +125,10 @@ export function release(root: string, version: string, say: (line: string) => vo
       start(["git", ...versionsOf(before)], { cwd: root })
       const left = changes(root)
       if (left.length === 0) throw error
-      const reason = error instanceof Error ? error.message : String(error)
-      throw new Error(`${reason}, and these files are not as before: ${left.join(", ")}`)
+      throw new Error(`${reasonOf(error)}, and these files are not as before: ${left.join(", ")}`)
     }
   } finally {
-    rmSync(beside, { recursive: true, force: true })
+    tidyUp(beside, say)
   }
 
   say("")
