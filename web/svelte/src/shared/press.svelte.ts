@@ -1,0 +1,214 @@
+// What every control does with a finger, a mouse and a keyboard, as section 1 of the components says.
+//
+//   const press = pressable({ get disabled() { return disabled }, onPress: () => onPress?.() })
+//   <button data-part="control" {...press.control} {...rest}>
+//
+// The press itself is the `click` of the browser. It comes from a mouse, a finger, a pen, a key, a label
+// and a screen reader alike, and from a pointer only when that lets go inside.
+
+import "./press.css"
+
+import { createAttachmentKey, type Attachment } from "svelte/attachments"
+import type { HTMLAttributes } from "svelte/elements"
+import { on } from "svelte/events"
+
+import type { Transition } from "../behavior/spring"
+import { moving } from "../theme/moving"
+
+export type PressOptions = {
+  /** It reacts to nothing, and Tab skips it. That it is announced so and dimmed is up to the component. */
+  readonly disabled?: boolean | undefined
+  /** It takes no press and keeps the focus, as while it loads. */
+  readonly busy?: boolean | undefined
+  readonly onPress?: (() => void) | undefined
+  /** The keys that press it, if not both. Another one of the two then does nothing. */
+  readonly keys?: readonly ("Enter" | "Space")[] | undefined
+  /** How it shrinks while it is pressed: the variable of `look.css` with its scale, and the movement. */
+  readonly shrink?: { readonly variable: `--pm-${string}-scale`; readonly transition: Transition } | undefined
+}
+
+export type Pressable = {
+  /**
+   * For the element that takes the focus, before `{...rest}`. It writes the states that hold, such as
+   * `data-state-pressed`, and listens. A part smaller than `--pm-press-area` can be pressed beside it too.
+   */
+  readonly control: HTMLAttributes<HTMLElement>
+  /** For the element that shrinks, which may be another one: `{@attach press.shrinks}`. */
+  readonly shrinks: Attachment<HTMLElement>
+  /** Its scale now, for `style:--pm-press-scale={press.scale}` on that element. */
+  readonly scale: number
+}
+
+/** The states and the press of a control. Call it while the component starts. */
+export function pressable(options: PressOptions): Pressable {
+  const { keys = ["Enter", "Space"], shrink } = options
+  const takesPress = $derived(!options.disabled && !options.busy)
+
+  let isHovered = $state(false)
+  /** The pointer that went down on the control, until it lets go. */
+  let pointer = $state<number>()
+  let isInside = $state(false)
+  /** Whether the keyboard brought the focus. */
+  let isLined = $state(false)
+  /** Whether the user is in another window. The control is still the active one here then. */
+  let isAway = false
+
+  const isPressed = $derived(takesPress && pointer !== undefined && isInside)
+  const scale = moving(1, "place")
+
+  $effect(() => {
+    // Nothing tells a control that is disabled that a pointer has let go, or that the focus has left.
+    if (!takesPress) pointer = undefined
+    if (options.disabled) isLined = isAway = false
+  })
+
+  const listens: Attachment<HTMLElement> = (element) => {
+    let forgetPointer = () => {}
+
+    function letGo(event: PointerEvent) {
+      if (event.pointerId === pointer) pointer = undefined
+      if (pointer === undefined) forgetPointer()
+    }
+
+    function goDown(event: PointerEvent) {
+      if (givesWay(element, event)) return
+      isLined = false
+      if (event.button !== 0 || !event.isPrimary || !takesPress) return
+      // A finger holds on to what it went down on, and the browser would not tell when it leaves that.
+      const target = event.target as Element
+      if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId)
+      pointer = event.pointerId
+      isInside = true
+      forgetPointer()
+      const ends = [
+        on(window, "pointerup", letGo, { capture: true }),
+        // Something else has taken it over: the page scrolls, or a link is dragged.
+        on(window, "pointercancel", letGo, { capture: true }),
+      ]
+      forgetPointer = () => ends.forEach((end) => end())
+    }
+
+    function enter(event: PointerEvent) {
+      if (givesWay(element, event)) return
+      if (event.pointerType !== "touch") isHovered = true
+      if (event.pointerId !== pointer) return
+      isInside = true
+      // It has let go where no page hears it, such as in a menu of the system.
+      if (event.buttons === 0) letGo(event)
+    }
+
+    function move(event: PointerEvent) {
+      if (givesWay(element, event)) leave(event)
+    }
+
+    function leave(event: PointerEvent) {
+      if (event.pointerType !== "touch") isHovered = false
+      if (event.pointerId === pointer) isInside = false
+    }
+
+    function focus() {
+      // A browser knows best whether a key brought the focus, but not that the user only comes back.
+      if (!isAway) isLined = element.matches(":focus-visible")
+      isAway = false
+    }
+
+    function blur() {
+      isAway = (element.getRootNode() as Document | ShadowRoot).activeElement === element
+      if (!isAway) isLined = false
+    }
+
+    function key(event: KeyboardEvent) {
+      const name = event.key === " " ? "Space" : event.key
+      if (event.target !== element || (name !== "Space" && name !== "Enter")) return
+      // A link keeps the ways of its browser: Ctrl and Enter open it in a new tab.
+      if (element.matches("a[href]")) return
+      if (!keys.includes(name) || event.ctrlKey || event.altKey || event.metaKey) event.preventDefault()
+    }
+
+    function click(event: MouseEvent) {
+      if (takesPress) return options.onPress?.()
+      // Nobody hears of it, as with a button that HTML itself disables.
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+
+    const ends = [
+      on(element, "pointerenter", enter),
+      on(element, "pointerleave", leave),
+      on(element, "pointermove", move),
+      on(element, "pointerdown", goDown),
+      on(element, "focus", focus),
+      on(element, "blur", blur),
+      on(element, "keydown", key),
+      on(element, "keyup", key),
+      on(element, "click", click),
+    ]
+    return () => {
+      forgetPointer()
+      ends.forEach((end) => end())
+    }
+  }
+
+  const listening = createAttachmentKey()
+
+  return {
+    get control() {
+      return {
+        "data-pressable": "",
+        "data-state-hover": (isHovered && !options.disabled) || undefined,
+        "data-state-pressed": isPressed || undefined,
+        "data-state-focus": (isLined && !options.disabled) || undefined,
+        // The place in the order of Tab that it has anyway. Written down, Safari gives it the focus on a
+        // click too, as every other browser does.
+        tabindex: options.disabled ? undefined : 0,
+        [listening]: listens,
+      }
+    },
+
+    shrinks(element) {
+      if (!shrink) return
+      $effect(() => {
+        void isPressed
+        // The attribute is written by now, so the stylesheet says how large the part has to be.
+        const target = getComputedStyle(element).getPropertyValue(shrink.variable)
+        scale.to(Number(target), shrink.transition)
+      })
+    },
+
+    get scale() {
+      return scale.value
+    },
+  }
+}
+
+const isIn = ({ left, top, right, bottom }: DOMRect, { clientX: x, clientY: y }: PointerEvent) =>
+  x >= left && x < right && y >= top && y < bottom
+
+/**
+ * A press area that reaches out of its control may lie over something beside it, which keeps its own
+ * presses. Only the ground on which the control stands gives them away. Gives whether the control has
+ * stepped back, which it does until the pointer is elsewhere.
+ */
+function givesWay(element: HTMLElement, event: PointerEvent): boolean {
+  if (isIn(element.getBoundingClientRect(), event)) return false
+  const there = (element.getRootNode() as Document | ShadowRoot).elementsFromPoint(
+    event.clientX,
+    event.clientY,
+  )
+  if (!element.contains(there[0] ?? null)) return false
+  const below = there.find((one) => !element.contains(one))
+  if (!below || below.contains(element)) return false
+  element.dataset["givesWay"] = ""
+  const comeBack = (event: PointerEvent) => {
+    if (below.contains(event.target as Node)) return
+    delete element.dataset["givesWay"]
+    ends.forEach((end) => end())
+    // It may be over something else now.
+    givesWay(element, event)
+  }
+  const ends = [
+    on(window, "pointermove", comeBack, { capture: true }),
+    on(window, "pointerdown", comeBack, { capture: true }),
+  ]
+  return true
+}

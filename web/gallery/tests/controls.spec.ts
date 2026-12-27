@@ -1,0 +1,350 @@
+// What Button and Switch share with every control to come: the press, the focus line and the press area.
+// It runs in three browsers, because each has its own way with the focus and with a press.
+
+import type { Page } from "@playwright/test"
+
+import { decode } from "../../../tools/pictures/png"
+import {
+  boxOf,
+  colorOf,
+  draw,
+  events,
+  expect,
+  FINGER,
+  middleOf,
+  mouseTo,
+  set,
+  settle,
+  statesOf,
+  styleOf,
+  test,
+  type Box,
+} from "./controls/controls"
+
+const CONTROLS = [
+  { name: "Button", part: "control", options: { label: "Save changes" }, pressed: ["onPress"], radius: 20 },
+  {
+    name: "Switch",
+    part: "track",
+    options: { label: "Reduce motion" },
+    pressed: ["onCheckedChange", true],
+    radius: 14,
+  },
+] as const
+
+const focusedPart = (page: Page) =>
+  page.evaluate(() => document.activeElement?.getAttribute("data-part") ?? null)
+
+for (const { name, part, options, pressed, radius } of CONTROLS) {
+  test.describe(`a ${name}`, () => {
+    test("is reached with Tab, and shows a focus line 2 wide and 2 outside its edge", async ({ open }) => {
+      await open(name, { with: options }, async (page) => {
+        await page.keyboard.press("Tab")
+        await settle(page)
+        expect(await focusedPart(page)).toBe(part)
+        expect(await statesOf(page, part)).toEqual(["focus"])
+        const line = ["outline-style", "outline-width", "outline-offset", "outline-color"]
+        expect(await styleOf(page, part, ...line)).toEqual([
+          "solid",
+          "2px",
+          "2px",
+          await colorOf(page, "ring"),
+        ])
+        // The line has the radius of the part and 4 more: on the pill of a control, it is a pill too.
+        const seen = await lineAround(page, await boxOf(page, part))
+        expect(seen.middle).toBeCloseTo(1, 1)
+        expect(seen.corner(radius + 4)).toBeGreaterThan(0.7)
+        expect(seen.corner(radius)).toBeLessThan(0.5)
+      })
+    })
+
+    test("gets the focus from a click, without the line", async ({ open }) => {
+      await open(name, { with: options }, async (page) => {
+        const { x, y } = await middleOf(page, part)
+        await page.mouse.click(x, y)
+        await draw(page)
+        // Safari alone gives a button no focus for a click, so the kit asks for it.
+        expect(await focusedPart(page)).toBe(part)
+        expect(await statesOf(page, part)).not.toContain("focus")
+        expect(await styleOf(page, part, "outline-style")).toEqual(["none"])
+        expect(await events(page)).toEqual([pressed])
+      })
+    })
+
+    test("loses the line with a click, and has none when the user comes back to the window", async ({
+      open,
+    }) => {
+      await open(name, { with: options }, async (page) => {
+        /** The user goes to another window and comes back: the element stays the active one. */
+        const leaveAndReturn = async () => {
+          await page.evaluate(() => {
+            const element = document.activeElement!
+            element.dispatchEvent(new FocusEvent("blur"))
+            element.dispatchEvent(new FocusEvent("focus"))
+          })
+          await draw(page)
+        }
+        await page.keyboard.press("Tab")
+        await leaveAndReturn()
+        expect(await statesOf(page, part)).toEqual(["focus"])
+        const { x, y } = await middleOf(page, part)
+        await page.mouse.click(x, y)
+        await draw(page)
+        expect(await statesOf(page, part)).not.toContain("focus")
+        await page.keyboard.press("Alt")
+        await leaveAndReturn()
+        expect(await statesOf(page, part)).not.toContain("focus")
+        expect(await focusedPart(page)).toBe(part)
+      })
+    })
+
+    test("shows the line where a script puts the focus after a key, and none after a click", async ({
+      open,
+    }) => {
+      await open(name, { with: { ...options, id: "it" } }, async (page) => {
+        await page.evaluate(() => {
+          const other = document.createElement("button")
+          other.textContent = "Close"
+          other.id = "other"
+          other.tabIndex = 0
+          other.onclick = () => document.getElementById("it")!.focus()
+          document.body.append(other)
+        })
+        await page.locator("#other").click()
+        await draw(page)
+        expect(await focusedPart(page)).toBe(part)
+        expect(await statesOf(page, part)).toEqual([])
+        await page.keyboard.press("Tab")
+        await page.keyboard.press("Enter")
+        await draw(page)
+        expect(await focusedPart(page)).toBe(part)
+        expect(await statesOf(page, part)).toEqual(["focus"])
+      })
+    })
+
+    test("is not pressed by a mouse that leaves before it lets go, and is by one that comes back", async ({
+      open,
+    }) => {
+      await open(name, { with: options }, async (page) => {
+        const middle = await middleOf(page, part)
+        const outside = { x: middle.x, y: middle.y + 60 }
+        await mouseTo(page, middle)
+        await page.mouse.down()
+        await draw(page)
+        expect(await statesOf(page, part)).toEqual(["hover", "pressed"])
+        await mouseTo(page, outside)
+        expect(await statesOf(page, part)).toEqual([])
+        await page.mouse.up()
+        await mouseTo(page, middle)
+        expect(await statesOf(page, part)).toEqual(["hover"])
+        expect(await events(page)).toEqual([])
+
+        await page.mouse.down()
+        await mouseTo(page, outside)
+        await mouseTo(page, middle)
+        expect(await statesOf(page, part)).toEqual(["hover", "pressed"])
+        await page.mouse.up()
+        await draw(page)
+        expect(await events(page)).toEqual([pressed])
+        expect(await statesOf(page, part)).toEqual(["hover"])
+      })
+    })
+
+    test("does not look pressed when a mouse comes back that has let go where no page saw it", async ({
+      open,
+    }) => {
+      await open(name, { with: options }, async (page) => {
+        const middle = await middleOf(page, part)
+        await mouseTo(page, middle)
+        await page.mouse.down()
+        await mouseTo(page, { x: middle.x, y: middle.y + 60 })
+        // The menu of the system, or another window, has heard that it let go.
+        await page.evaluate((part) => {
+          const back = new PointerEvent("pointerenter", { pointerId: 1, pointerType: "mouse", buttons: 0 })
+          document.querySelector(`[data-part=${part}]`)!.dispatchEvent(back)
+        }, part)
+        await draw(page)
+        expect(await statesOf(page, part)).toEqual(["hover"])
+        await page.mouse.up()
+      })
+    })
+
+    test("is pressed at its very edge, although it shrinks", async ({ open }) => {
+      await open(name, { with: options }, async (page) => {
+        const { left, top, height } = await boxOf(page, part)
+        await mouseTo(page, { x: left + 1, y: top + height / 2 })
+        await page.mouse.down()
+        await settle(page)
+        await page.mouse.move(left + 0.5, top + height / 2)
+        await draw(page)
+        expect(await statesOf(page, part)).toEqual(["hover", "pressed"])
+        await page.mouse.up()
+        expect(await events(page)).toEqual([pressed])
+      })
+    })
+
+    test("is pressed by no key with Ctrl, Alt or Meta, and keeps the focus on Escape", async ({ open }) => {
+      await open(name, { with: options }, async (page) => {
+        await page.keyboard.press("Tab")
+        const heard: string[] = []
+        type Hear = { hear: (key: string) => void }
+        await page.exposeFunction("hear", (key: string) => void heard.push(key))
+        await page.evaluate(() =>
+          addEventListener("keydown", ({ key }) => (window as never as Hear).hear(key)),
+        )
+        for (const modifier of ["Control", "Alt", "Meta"])
+          for (const key of ["Space", "Enter"]) {
+            await page.keyboard.down(modifier)
+            await page.keyboard.press(key)
+            await page.keyboard.up(modifier)
+          }
+        await page.keyboard.press("Escape")
+        expect(await events(page)).toEqual([])
+        expect(await focusedPart(page)).toBe(part)
+        // An application may have a use for these keys.
+        expect(heard.filter((key) => key === " " || key === "Enter")).toHaveLength(6)
+        await page.keyboard.press("Space")
+        expect(await events(page)).toEqual([pressed])
+      })
+    })
+
+    test("keeps its press when the application listens to the same events", async ({ open }) => {
+      await open(name, { with: options }, async (page) => {
+        // What an application writes as an attribute goes to the same element.
+        const { x, y } = await middleOf(page, part)
+        await page.evaluate((part) => {
+          const element = document.querySelector<HTMLElement>(`[data-part=${part}]`)!
+          element.onclick = () => element.setAttribute("title", "clicked")
+        }, part)
+        await page.mouse.click(x, y)
+        expect(await events(page)).toEqual([pressed])
+        expect(await page.locator(`[data-part=${part}]`).getAttribute("title")).toBe("clicked")
+      })
+    })
+
+    test("is gone in the middle of a press without a fault", async ({ open }) => {
+      await open(name, { with: options }, async (page) => {
+        await mouseTo(page, await middleOf(page, part))
+        await page.mouse.down()
+        await draw(page)
+        const left = await page.evaluate(() => (window as never as { stage: Closing }).stage.close())
+        await page.mouse.up()
+        expect(left).toEqual({ timers: false, frames: false })
+        expect(
+          await page.evaluate(() => (window as never as { stage: Closing }).stage.outcome().errors),
+        ).toEqual([])
+      })
+    })
+  })
+}
+
+type Closing = { close: () => Promise<unknown>; outcome: () => { errors: string[] } }
+
+/** How much of the focus line one sees: 1 where it lies, 0 where the page is, and less at its edges. */
+async function lineAround(page: Page, box: Box) {
+  const clip = { x: box.left - 8, y: box.top - 8, width: box.width + 16, height: box.height + 16 }
+  const { width, data } = decode(await page.screenshot({ clip }))
+  const red = async (token: string) => Number(/[0-9]+/.exec(await colorOf(page, token))![0])
+  const [line, ground] = [await red("ring"), await red("background")]
+  const at = (x: number, y: number) =>
+    (ground - data[(Math.floor(y) * width + Math.floor(x)) * 4]!) / (ground - line)
+  return {
+    /** Above the middle of the part, in the middle of the line. */
+    middle: at(8 + box.width / 2, 8 - 3),
+    /** On the diagonal of a corner with this radius outside, in the middle of the line. */
+    corner: (radius: number) => {
+      const center = 8 - 4 + radius
+      const way = (radius - 1) / Math.SQRT2
+      return at(center - way, center - way)
+    },
+  }
+}
+
+test.describe("the press area of a control", () => {
+  /** Points around the control, `out` px outside its edge. */
+  const around = ({ left, top, right, bottom }: Box, out: number) => {
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2]
+    return {
+      above: { x, y: top - out },
+      before: { x: left - out, y },
+      behind: { x: right + out, y },
+      below: { x, y: bottom + out },
+    }
+  }
+
+  test("reaches 6 out of a control of 12 on every side, and no further", async ({ open }) => {
+    await open("beside", { with: { beside: "nothing" } }, async (page) => {
+      const box = await boxOf(page, "control")
+      expect(box).toMatchObject({ width: 12, height: 12 })
+      for (const at of Object.values(around(box, 5))) {
+        await mouseTo(page, at)
+        expect(await statesOf(page)).toEqual(["hover"])
+        await page.mouse.down()
+        await page.mouse.up()
+      }
+      expect(await events(page)).toHaveLength(4)
+      for (const at of Object.values(around(box, 7))) await page.mouse.click(at.x, at.y)
+      expect(await events(page)).toHaveLength(4)
+    })
+  })
+
+  for (const beside of ["button", "link", "checkbox", "text"] as const)
+    test(`takes no press from a ${beside} beside it`, async ({ open }) => {
+      for (const kind of ["small", "button", "switch"] as const)
+        await open("beside", { with: { kind, beside } }, async (page) => {
+          const box = await boxOf(page, kind === "switch" ? "track" : "control")
+          const expected: unknown[][] = []
+          for (const [side, at] of Object.entries(around(box, 2))) {
+            // From the control itself, as a mouse comes there.
+            await mouseTo(page, { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 })
+            await mouseTo(page, at)
+            expect(await statesOf(page, kind === "switch" ? "track" : "control"), `${kind}, ${side}`).toEqual(
+              [],
+            )
+            await page.mouse.down()
+            await page.mouse.up()
+            expected.push(["onOther", side])
+          }
+          expect(await events(page), kind).toEqual(expected)
+          // It still answers itself.
+          await page.mouse.click((box.left + box.right) / 2, (box.top + box.bottom) / 2)
+          expect(await events(page), kind).toHaveLength(5)
+        })
+    })
+
+  test("takes no tap of a finger from what stands beside it", async ({ open }) => {
+    for (const beside of ["button", "link", "checkbox"])
+      await open("beside", { with: { beside }, user: FINGER }, async (page) => {
+        const box = await boxOf(page, "control")
+        // Nearer to the control, Chromium itself takes the finger for one on the control.
+        for (const at of Object.values(around(box, 5))) {
+          await page.touchscreen.tap(at.x, at.y)
+          await draw(page)
+          expect(await statesOf(page), beside).toEqual([])
+        }
+        const sides = ["above", "before", "behind", "below"]
+        expect(await events(page), beside).toEqual(sides.map((side) => ["onOther", side]))
+        await page.touchscreen.tap((box.left + box.right) / 2, (box.top + box.bottom) / 2)
+        expect((await events(page)).at(-1), beside).toEqual(["onPress"])
+      })
+  })
+
+  test("reaches out for a finger too", async ({ open }) => {
+    await open("beside", { with: { beside: "nothing" }, user: FINGER }, async (page) => {
+      for (const at of Object.values(around(await boxOf(page, "control"), 5)))
+        await page.touchscreen.tap(at.x, at.y)
+      expect(await events(page)).toHaveLength(4)
+    })
+  })
+})
+
+test("Tab skips a control that is disabled, and one that is disabled loses the line", async ({ open }) => {
+  await open("Button", { with: { label: "Save changes" } }, async (page) => {
+    await page.keyboard.press("Tab")
+    await set(page, { disabled: true })
+    expect(await statesOf(page)).toEqual(["disabled"])
+    await set(page, { disabled: false })
+    await settle(page)
+    if ((await focusedPart(page)) === null) expect(await statesOf(page)).toEqual([])
+  })
+})

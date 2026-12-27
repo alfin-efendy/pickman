@@ -5,7 +5,7 @@
   "insteadOf": { "Toggle": "the button stays on or off", "Switch": "it turns a setting on or off" },
   "wording": ["Name the action with a verb: \"Add command\".", "End with an ellipsis when a dialog asks before anything happens: \"Delete all…\"."],
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": "Not built yet.",
 

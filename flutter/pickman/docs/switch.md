@@ -13,7 +13,11 @@ Turns one setting on or off at once.
 
 ### Svelte
 
-Not built yet.
+Write `import { Switch } from "@pickman/svelte/switch"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Switch label="Reduce motion" bind:checked={reduce} />
+```
 
 ### Dart
 

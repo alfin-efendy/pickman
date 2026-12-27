@@ -13,7 +13,11 @@ Starts an action.
 
 ### Svelte
 
-Not built yet.
+Write `import { Button } from "@pickman/svelte/button"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Button label="Save changes" onPress={save} />
+```
 
 ### Dart
 
