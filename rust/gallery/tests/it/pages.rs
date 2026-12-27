@@ -7,7 +7,7 @@ use std::sync::Arc;
 use eframe::egui::{self, Context, FontData, FontFamily, Key, Shape, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
-use pickman_egui::theme::{TextStyle, color32};
+use pickman_egui::theme::{TextStyle, color32, rest_loops};
 use pickman_egui::{Color, Fonts, ModeInForce, Theme};
 use pickman_gallery::choices::{ACCENTS, MODES, MOTIONS};
 use pickman_gallery::pages::PAGES;
@@ -15,7 +15,7 @@ use pickman_tokens::Colors;
 use pickman_tokens::fonts::JETBRAINS_MONO;
 use serde_json::Value;
 
-use crate::window::{Window, asks, choose, is_chosen, open, open_in, texts};
+use crate::window::{WHOLE, Window, asks, choose, is_chosen, open, open_in, texts};
 
 const VIOLET: Color = Color::new(0x7c, 0x4d, 0xff, 0xff);
 
@@ -154,6 +154,35 @@ fn dots(window: &Window) -> Vec<f32> {
     let mut dots: Vec<_> = dots.collect();
     dots.sort_by(|a, b| a.y.total_cmp(&b.y));
     dots.into_iter().map(|center| center.x).collect()
+}
+
+#[test]
+fn every_dot_of_the_page_motion_starts_at_the_left() {
+    let mut window = open_in("motion", WHOLE, rest_loops);
+    window.run();
+    let dots = dots(&window);
+    assert_eq!(dots.len(), 10);
+    assert!(dots[0] < WHOLE.x / 2.0, "{dots:?}");
+    assert!(dots.iter().all(|dot| *dot == dots[0]), "{dots:?}");
+}
+
+#[test]
+fn the_dots_of_the_curves_wait_at_each_end() {
+    let mut window = open("motion");
+    let places: Vec<_> = (0..24)
+        .map(|_| {
+            window.step();
+            dots(&window).split_off(7)
+        })
+        .collect();
+    for curve in 0..3 {
+        let places: Vec<_> = places.iter().map(|dots| dots[curve]).collect();
+        let ends = [f32::min, f32::max].map(|further| places.iter().copied().reduce(further));
+        for end in ends {
+            let waits = places.windows(2).any(|two| two.iter().all(|at| Some(*at) == end));
+            assert!(waits, "the curve {curve} at {end:?}: {places:?}");
+        }
+    }
 }
 
 #[test]

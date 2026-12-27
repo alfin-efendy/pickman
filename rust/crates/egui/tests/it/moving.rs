@@ -3,7 +3,7 @@
 use core::time::Duration;
 
 use egui::{Context, Id};
-use pickman_egui::theme::{Kind, Loop, Spring, Transition, looping, moving, requests_of_loops};
+use pickman_egui::theme::{Kind, Loop, Spring, Transition, looping, moving, requests_of_loops, rest_loops};
 use pickman_egui::{Color, MotionPreference, Theme};
 use pickman_tokens::Motion;
 
@@ -295,4 +295,38 @@ fn a_test_can_tell_the_requests_of_loops_from_the_others() {
     apply(&ctx, MotionPreference::Reduced);
     let rests = || assert_eq!(pulse(&ctx, 48.0, false).value, 1.0);
     assert_eq!(requests(&rests), 0);
+}
+
+#[test]
+fn loops_that_a_picture_rests_stand_at_their_start_and_ask_for_nothing() {
+    let ctx = rested();
+    rest_loops(&ctx);
+    // From 1 to 0.4 and back: this one would be at 0.4 after 700 ms.
+    for ms in [250.0, 950.0, 1650.0] {
+        let now = pulse(&ctx, ms, false);
+        assert_eq!((now.value, now.asks), (1.0, false), "{ms}");
+    }
+    // What comes to an end still moves.
+    number(&ctx, 1666.0, 0.0, LONG, Kind::Look);
+    assert!(number(&ctx, 1682.0, 1.0, LONG, Kind::Look).asks);
+}
+
+#[test]
+fn a_loop_at_rest_shows_its_first_value_and_under_reduced_motion_its_last() {
+    let ctx = rested();
+    rest_loops(&ctx);
+    let turn = |ms| {
+        let shown = frame(&ctx, ms, |ui| {
+            let (id, second) = (Id::unique("turn"), Duration::from_secs(1));
+            looping(ui.ctx(), id, &[0.0, 360.0], second, Motion::BASE.curve_out)
+        });
+        (shown.value, shown.asks)
+    };
+    assert_eq!(turn(250.0), (0.0, false));
+    assert_eq!(turn(600.0), (0.0, false));
+    // A theme that is applied asks for a frame itself.
+    apply(&ctx, MotionPreference::Reduced);
+    turn(616.0);
+    turn(632.0);
+    assert_eq!(turn(648.0), (360.0, false));
 }

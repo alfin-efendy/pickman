@@ -1,5 +1,6 @@
 //! What the runner needs of a contract. `bun run check design` has found the file sound.
 
+use std::collections::BTreeMap;
 use std::fs;
 
 use pickman_gallery::options::{Options, Value};
@@ -44,6 +45,18 @@ impl Contract {
             }
         }
         defaults
+    }
+
+    /// The other components of a fixture, each by the name that the fixture gives it.
+    pub fn uses(&self, fixture: &str) -> BTreeMap<String, String> {
+        let uses = entries(&self.0["fixtures"][fixture]["uses"]);
+        uses.map(|(name, component)| (name.clone(), component.as_str().unwrap_or_default().to_owned()))
+            .collect()
+    }
+
+    /// What a fixture is, in words.
+    pub fn about(&self, fixture: &str) -> &str {
+        self.0["fixtures"][fixture]["about"].as_str().unwrap_or_default()
     }
 
     /// The parts with a role of their own, such as the title of a Card.
