@@ -3,8 +3,8 @@
 
 use eframe::egui::text::LayoutJob;
 use eframe::egui::{
-    Align2, Area, Color32, CornerRadius, FontId, Id, Label, Rect, Role, ScrollArea, Sense, TextEdit, Ui, Vec2,
-    WidgetInfo, pos2, vec2,
+    Align2, Area, Color32, CornerRadius, FontId, Id, Label, Rect, Role, ScrollArea, Sense, TextEdit, Ui,
+    Vec2, WidgetInfo, pos2, vec2,
 };
 use pickman_egui::shared::{part, use_as};
 use pickman_gallery::mounts::Mount;
@@ -78,7 +78,10 @@ fn a_text_that_its_box_cuts_is_named() {
             &example,
         );
         let said = says(&cut);
-        assert!(said.contains("\"Delete every session\" is cut"), "{width}: {said}");
+        assert!(
+            said.contains("\"Delete every session\" is cut"),
+            "{width}: {said}"
+        );
     }
 }
 
@@ -325,8 +328,7 @@ fn what_is_wider_than_the_window_is_named() {
         ("is only painted", |ui, _, _| {
             let place = piece(ui, "control", SIZE, Sense::click()).rect;
             let wide = Rect::from_center_size(place.center(), vec2(700.0, 32.0));
-            ui.painter()
-                .rect_filled(wide, CornerRadius::ZERO, Color32::BLACK);
+            ui.painter().rect_filled(wide, CornerRadius::ZERO, Color32::BLACK);
         }),
         ("reaches out at one side", |ui, _, _| {
             let place = piece(ui, "control", SIZE, Sense::click()).rect;

@@ -160,7 +160,13 @@ fn several_toasts_that_go_one_after_the_other_rest_at_the_end() {
 
 fn turning(ui: &mut Ui, _: &mut Options, _: &mut Emit<'_>) {
     let curve = Motion::BASE.curve_in_out;
-    let at = looping(ui.ctx(), ui.unique_id(), &[0.0, 1.0], Duration::from_secs(1), curve);
+    let at = looping(
+        ui.ctx(),
+        ui.unique_id(),
+        &[0.0, 1.0],
+        Duration::from_secs(1),
+        curve,
+    );
     ui.set_opacity(at);
     piece(ui, "control", SIZE, Sense::hover());
 }

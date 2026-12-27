@@ -23,13 +23,13 @@ const MODES: [(&str, Mode); 2] = [("light", Mode::Light), ("dark", Mode::Dark)];
 
 /// An example as its picture shows it: after its steps, with all motion at its end and every loop at
 /// its start. `scale` is how many pixels of the picture are one pixel of the window.
-fn picture(painter: &Painter, shown: &Shown, mode: Mode, scale: f32) -> Result<Picture, Fault> {
+fn picture(shown: &Shown, mode: Mode, scale: f32) -> Result<Picture, Fault> {
     let setting = Setting {
         mode,
         loops_rest: true,
         ..shown.setting()?
     };
-    let canvas = painter.canvas();
+    let canvas = Painter::get()?.canvas();
     let renderer = canvas.clone();
     let mut stage = shown.start(&setting, |harness| {
         harness.with_pixels_per_point(scale).renderer(renderer)
@@ -61,10 +61,10 @@ impl Wish {
 }
 
 /// Paints an example in both modes, each into a file.
-fn write(painter: &Painter, shown: &Shown, folder: &Path, scale: f32) -> Result<(), Fault> {
+fn write(shown: &Shown, folder: &Path, scale: f32) -> Result<(), Fault> {
     fs::create_dir_all(folder).map_err(|error| format!("{}: {error}", folder.display()))?;
     for (name, mode) in MODES {
-        let picture = picture(painter, shown, mode, scale)?;
+        let picture = picture(shown, mode, scale)?;
         let file = folder.join(format!("{}.{name}.png", shown.name));
         fs::write(&file, picture.png()?).map_err(|error| format!("{}: {error}", file.display()))?;
     }
@@ -82,9 +82,6 @@ fn make() {
     let is_wanted = |name: &str| pages.is_empty() || pages.iter().any(|page| page == name);
     let wanted = PAGES.iter().filter(|page| is_wanted(page.name));
     let examples: Vec<_> = wanted.flat_map(Shown::of_page).collect();
-    let failures = shown::each(&examples, Painter::new, |painter, shown| {
-        let painter = painter.as_ref().map_err(Clone::clone)?;
-        write(painter, shown, &folder.join(&shown.page), scale)
-    });
+    let failures = shown::each(&examples, |shown| write(shown, &folder.join(&shown.page), scale));
     shown::assert_none(&failures);
 }

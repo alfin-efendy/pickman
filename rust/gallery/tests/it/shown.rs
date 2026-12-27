@@ -188,12 +188,8 @@ pub fn assert_none(failures: &[Failure]) {
 }
 
 /// Does something with every example, several at a time, and gives back what went wrong, in the order of
-/// the examples. Each thread works with a tool of its own.
-pub fn each<T>(
-    examples: &[Shown],
-    tool: impl Fn() -> T + Sync,
-    work: impl Fn(&T, &Shown) -> Result<(), Fault> + Sync,
-) -> Vec<Failure> {
+/// the examples.
+pub fn each(examples: &[Shown], work: impl Fn(&Shown) -> Result<(), Fault> + Sync) -> Vec<Failure> {
     let (next, failures) = (AtomicUsize::new(0), Mutex::new(BTreeMap::new()));
     let threads = thread::available_parallelism()
         .map_or(1, NonZero::get)
@@ -201,11 +197,10 @@ pub fn each<T>(
     thread::scope(|scope| {
         for _ in 0..threads.min(examples.len()) {
             scope.spawn(|| {
-                let tool = tool();
                 loop {
                     let index = next.fetch_add(1, Ordering::Relaxed);
                     let Some(shown) = examples.get(index) else { break };
-                    if let Err(failure) = shown.attempt(|| work(&tool, shown)) {
+                    if let Err(failure) = shown.attempt(|| work(shown)) {
                         failures.lock().unwrap().insert(index, failure);
                     }
                 }

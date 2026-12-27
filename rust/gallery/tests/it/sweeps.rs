@@ -19,7 +19,7 @@ use crate::shown::{self, Shown};
 #[track_caller]
 fn sweep(name: &str, look: impl Fn(&Shown) -> Result<(), Fault> + Sync) {
     let examples: Vec<_> = PAGES.iter().flat_map(Shown::of_page).collect();
-    let failures = shown::each(&examples, || (), |(), shown| look(shown));
+    let failures = shown::each(&examples, look);
     let written: Vec<_> = failures
         .iter()
         .map(|one| json!({ "page": one.page, "example": one.example, "fault": one.fault }))

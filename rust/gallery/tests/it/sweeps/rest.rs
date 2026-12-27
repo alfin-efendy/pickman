@@ -35,7 +35,10 @@ fn rests(stage: &mut Stage) -> Result<(), Fault> {
         };
         stage.frame(ms, Vec::new());
     }
-    Err(format!("it asks for a later frame again and again{}", by_whom(stage)))
+    Err(format!(
+        "it asks for a later frame again and again{}",
+        by_whom(stage)
+    ))
 }
 
 /// Draws frames that nobody has asked for, until the next one is due that somebody has.
@@ -58,7 +61,9 @@ fn watch(stage: &mut Stage) -> Result<(), Fault> {
 /// The places in the code that have asked for the last frame.
 fn by_whom(stage: &Stage) -> String {
     let causes = stage.window.ctx.repaint_causes().into_iter();
-    let mut places: Vec<_> = causes.map(|cause| format!(", in {}:{}", cause.file, cause.line)).collect();
+    let mut places: Vec<_> = causes
+        .map(|cause| format!(", in {}:{}", cause.file, cause.line))
+        .collect();
     places.sort();
     places.dedup();
     places.concat()

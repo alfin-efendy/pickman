@@ -4,8 +4,8 @@
 use core::iter;
 use std::collections::BTreeSet;
 
-use eframe::egui::{Id, Rect, pos2};
 use eframe::egui::accesskit::{Live, NodeId, Role, Toggled};
+use eframe::egui::{Id, Rect, pos2};
 use egui_kittest::kittest::{AccessKitNode, NodeT as _};
 use pickman_egui::shared::{Part, drawn};
 use serde_json::{Value as Json, json};
@@ -182,7 +182,9 @@ pub fn of_part<'a>(window: &'a Window, part: &Part) -> Option<Access<'a>> {
 }
 
 fn with_id(window: &Window, id: Id) -> Option<Access<'_>> {
-    all(window).into_iter().find(|node| node.id() == id.accesskit_id())
+    all(window)
+        .into_iter()
+        .find(|node| node.id() == id.accesskit_id())
 }
 
 /// The text that is selected in a control.

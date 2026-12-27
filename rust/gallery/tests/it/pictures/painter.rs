@@ -9,6 +9,7 @@ use core::task::{Context, Poll, Waker};
 use core::time::Duration;
 use std::collections::HashSet;
 use std::rc::Rc;
+use std::sync::OnceLock;
 use std::sync::mpsc::channel;
 
 use eframe::egui::{Color32, IconData, TextureId, TexturesDelta};
@@ -46,7 +47,14 @@ pub struct Painter {
 }
 
 impl Painter {
-    pub fn new() -> Result<Self, String> {
+    /// The one of this process. The driver breaks down when two threads look for a renderer at the same
+    /// moment, and one is enough for all of them.
+    pub fn get() -> Result<&'static Self, String> {
+        static PAINTER: OnceLock<Result<Painter, String>> = OnceLock::new();
+        PAINTER.get_or_init(Self::open).as_ref().map_err(Clone::clone)
+    }
+
+    fn open() -> Result<Self, String> {
         let backends = if cfg!(windows) {
             wgpu::Backends::DX12
         } else {

@@ -3,7 +3,9 @@
 
 use std::collections::BTreeSet;
 
-use eframe::egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, Rect, Shape, TouchPhase, Vec2, vec2};
+use eframe::egui::{
+    Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, Rect, Shape, TouchPhase, Vec2, vec2,
+};
 use pickman_egui::shared::drawn;
 
 use crate::runner::Fault;
@@ -18,13 +20,7 @@ const ONE_LINE: [&str; 4] = ["button", "toggle", "toggle-group", "badge"];
 
 /// The other texts on one line in the same place, by their roles: a tab, a row of a menu and the closed
 /// Select. What stands in the panel of a tab or in an open list wraps.
-const ONE_LINE_ROLES: [&str; 5] = [
-    "tab",
-    "menuitem",
-    "menuitemcheckbox",
-    "menuitemradio",
-    "combobox",
-];
+const ONE_LINE_ROLES: [&str; 5] = ["tab", "menuitem", "menuitemcheckbox", "menuitemradio", "combobox"];
 
 /// High enough for every example, in pixels: a page that is higher than its window scrolls.
 const HIGH: f32 = 16_000.0;
@@ -99,7 +95,8 @@ fn too_wide(stage: &Stage) -> Vec<Fault> {
     }
     let areas = ctx.memory(|memory| {
         let ids = memory.areas().visible_layer_ids().into_iter();
-        ids.filter_map(|layer| memory.area_rect(layer.id)).collect::<Vec<_>>()
+        ids.filter_map(|layer| memory.area_rect(layer.id))
+            .collect::<Vec<_>>()
     });
     for area in areas.iter().filter(|area| reaches_out(area)) {
         found("a layer", area.union(window).width());
@@ -168,9 +165,7 @@ fn cut(shown: &Shown, stage: &mut Stage, seen: &[Text]) -> BTreeSet<Fault> {
 /// Whether the same text stands whole in the same place, and screen readers do not get this one. So a
 /// text changes its colour at the edge of the pill that glides below it.
 fn is_second_copy(window: &Window, seen: &[Text], text: &Text) -> bool {
-    let is_here = |other: &&Text| {
-        other.text == text.text && other.place.min.distance(text.place.min) <= NEAR
-    };
+    let is_here = |other: &&Text| other.text == text.text && other.place.min.distance(text.place.min) <= NEAR;
     let copies: Vec<_> = seen.iter().filter(is_here).collect();
     let is_whole = |other: &Text| !other.is_elided && other.clip.expand(NEAR).contains_rect(other.letters);
     let announced = access::all(window).into_iter().filter(|node| {
@@ -203,7 +198,10 @@ fn visible(text: &Text) -> Rect {
     if seen.is_positive() {
         return seen;
     }
-    Rect::from_min_max(text.clip.clamp(text.letters.min), text.clip.clamp(text.letters.max))
+    Rect::from_min_max(
+        text.clip.clamp(text.letters.min),
+        text.clip.clamp(text.letters.max),
+    )
 }
 
 /// Whether a text is one of those that end with an ellipsis when their room is too small.

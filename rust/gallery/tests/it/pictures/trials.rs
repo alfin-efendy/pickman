@@ -2,6 +2,7 @@
 //! software renderer is always there.
 
 use core::time::Duration;
+use std::thread;
 
 use eframe::egui::{Color32, CornerRadius, Sense, Ui, vec2};
 use eframe::wgpu::DeviceType;
@@ -22,13 +23,9 @@ const AT_REST: Color32 = Color32::from_rgb(200, 0, 0);
 const UNDER_THE_POINTER: Color32 = Color32::from_rgb(0, 200, 0);
 const HELD_DOWN: Color32 = Color32::from_rgb(0, 0, 200);
 
-fn painter() -> Painter {
-    Painter::new().unwrap_or_else(|fault| panic!("{fault}"))
-}
-
 fn try_in(mode: Mode, scale: f32, mount: Mount, example: &Json) -> Result<Picture, Fault> {
     let shown = Shown::new("trial", Draw::Mounted(mount), example)?;
-    let picture = shown.attempt(|| picture(&painter(), &shown, mode, scale));
+    let picture = shown.attempt(|| picture(&shown, mode, scale));
     picture.map_err(|failure| failure.to_string())
 }
 
@@ -217,7 +214,7 @@ fn a_step_that_cannot_be_taken_is_named_with_the_page_and_the_example() {
 
 #[test]
 fn a_picture_comes_from_the_software_renderer_also_beside_a_graphics_card() {
-    let adapter = painter().adapter;
+    let adapter = &Painter::get().unwrap_or_else(|fault| panic!("{fault}")).adapter;
     assert_eq!(adapter.device_type, DeviceType::Cpu, "{adapter:?}");
 }
 
@@ -241,4 +238,18 @@ fn a_file_holds_the_picture() {
     };
     assert_eq!((read.width, read.height), (1200, 800));
     assert_eq!(middle(&read), AT_REST);
+}
+
+#[test]
+fn pictures_can_be_made_side_by_side() {
+    // Windows breaks down when two threads open the software renderer at the same moment.
+    let one = |_| {
+        thread::spawn(|| {
+            let hover = json!([{ "hover": "control" }]);
+            light(a_box, &json!({ "name": "hover", "do": hover })).rgba
+        })
+    };
+    let made: Vec<_> = (0..8).map(one).collect();
+    let made: Vec<_> = made.into_iter().map(|one| one.join().unwrap()).collect();
+    assert!(made.iter().all(|one| *one == made[0]));
 }

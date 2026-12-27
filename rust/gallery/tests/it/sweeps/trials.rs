@@ -25,5 +25,7 @@ fn plain() -> Json {
 /// What a sweep says of an example, and nothing when it finds nothing.
 fn said(shown: &Shown, look: fn(&Shown) -> Result<(), Fault>) -> String {
     let outcome = shown.attempt(|| look(shown));
-    outcome.err().map_or_else(String::new, |failure| failure.to_string())
+    outcome
+        .err()
+        .map_or_else(String::new, |failure| failure.to_string())
 }
