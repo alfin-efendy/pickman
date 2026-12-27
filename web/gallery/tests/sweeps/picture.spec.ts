@@ -3,7 +3,7 @@
 import type { Browser } from "@playwright/test"
 
 import { decode } from "../../../../tools/pictures/png"
-import type { Shown } from "./alone"
+import type { Exhibit } from "./alone"
 import { pictureOf, type Mode } from "./picture"
 import { expect, test } from "./trial/trial"
 
@@ -19,8 +19,8 @@ const greenWhere = (selector: string) =>
   `<style>${selector} { background: rgb(${GREEN}) !important }</style>${sheet()}`
 
 /** What the picture shows: its size, the colour of two pixels, and how many are red. */
-async function look(browser: Browser, shown: Shown, mode: Mode = "light", scale?: number) {
-  const picture = await pictureOf(browser, shown, { mode, ...(scale !== undefined && { scale }) })
+async function look(browser: Browser, exhibit: Exhibit, mode: Mode = "light", scale?: number) {
+  const picture = await pictureOf(browser, exhibit, { mode, ...(scale !== undefined && { scale }) })
   const { width, height, data } = decode(picture)
   const at = (x: number, y: number) => {
     const first = (y * width + x) * 4
@@ -47,8 +47,8 @@ test.describe("the picture of an example", () => {
 
   test("shows a part held down when the last step holds it", async ({ browser, trial }) => {
     const html = greenWhere("[data-part=control]:active")
-    const shown = trial({ html, do: [{ hold: { part: "control", ms: 500 } }] })
-    expect((await look(browser, shown)).middle).toBe(GREEN)
+    const exhibit = trial({ html, do: [{ hold: { part: "control", ms: 500 } }] })
+    expect((await look(browser, exhibit)).middle).toBe(GREEN)
   })
 
   test("shows a part that was let go when another step follows", async ({ browser, trial }) => {
@@ -88,8 +88,8 @@ test.describe("the picture of an example", () => {
   })
 
   test("is not made of what moves for ever and does not say so", async ({ browser, trial }) => {
-    const shown = trial({ html: sheet(), start: leaves })
-    await expect(pictureOf(browser, shown, { mode: "light" })).rejects.toThrow("something still moves")
+    const exhibit = trial({ html: sheet(), start: leaves })
+    await expect(pictureOf(browser, exhibit, { mode: "light" })).rejects.toThrow("something still moves")
   })
 
   test("is not made of what breaks down", async ({ browser, trial }) => {
@@ -100,8 +100,8 @@ test.describe("the picture of an example", () => {
   })
 
   test("is not made when a step sets an option of what is written by hand", async ({ browser, trial }) => {
-    const shown = trial({ html: sheet(), do: [{ set: { checked: true } }], isByHand: true })
-    await expect(pictureOf(browser, shown, { mode: "light" })).rejects.toThrow("written by hand")
+    const exhibit = trial({ html: sheet(), do: [{ set: { checked: true } }], isByHand: true })
+    await expect(pictureOf(browser, exhibit, { mode: "light" })).rejects.toThrow("written by hand")
   })
 
   test("is as large as the window: 1200 by 800, or its own", async ({ browser, trial }) => {
@@ -113,8 +113,8 @@ test.describe("the picture of an example", () => {
   })
 
   test("has as many pixels as were asked for", async ({ browser, trial }) => {
-    const shown = trial({ html: sheet("right: 50%"), window: { width: 40, height: 20 } })
-    expect(await look(browser, shown, "light", 2)).toMatchObject({ size: [80, 40], red: 40 * 40 })
+    const exhibit = trial({ html: sheet("right: 50%"), window: { width: 40, height: 20 } })
+    expect(await look(browser, exhibit, "light", 2)).toMatchObject({ size: [80, 40], red: 40 * 40 })
   })
 
   test("has the text size of the example", async ({ browser, trial }) => {
@@ -124,12 +124,12 @@ test.describe("the picture of an example", () => {
   })
 
   test("shows the example and nothing else on the page of the theme", async ({ browser, trial }) => {
-    const shown = trial({ html: sheet("position: static; width: 10px; height: 10px") })
+    const exhibit = trial({ html: sheet("position: static; width: 10px; height: 10px") })
     for (const [mode, page] of [
       ["light", "252, 252, 252"],
       ["dark", "21, 21, 21"],
     ] as const) {
-      const { data } = decode(await pictureOf(browser, shown, { mode }))
+      const { data } = decode(await pictureOf(browser, exhibit, { mode }))
       const colors = new Map<string, number>()
       for (let i = 0; i < data.length; i += 4) {
         const color = data.slice(i, i + 3).join(", ")

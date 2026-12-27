@@ -7,7 +7,8 @@ import Text from "./text.svelte"
 
 // Every token but the springs and the curves, which move on a page of their own, and every icon.
 export default [
-  { name: "colors", component: Colors },
+  // Longer than the window of other examples, and its picture shows all of it.
+  { name: "colors", component: Colors, window: { width: 1200, height: 970 } },
   { name: "text", component: Text },
   { name: "sizes", component: Sizes },
   { name: "shadows", component: Shadows },

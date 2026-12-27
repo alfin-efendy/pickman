@@ -2,12 +2,12 @@
   // One example of a component, mounted from its file in design/gallery/, alone or in its fixture. The
   // page shows it before its steps and in the text size of the page: a picture shows the rest.
   import type { Example } from "../../../tools/contracts/types"
-  import type { KitComponent } from "./components"
+  import { mountedBy, type KitComponent } from "./components"
   import Mounted from "./mounted.svelte"
 
   let { of, example }: { of: KitComponent; example: Example } = $props()
 
-  const component = $derived(example.fixture === undefined ? of.component : of.fixtures.get(example.fixture))
+  const component = $derived(mountedBy(example, of))
 </script>
 
 <!-- One that has a window of its own is no wider here, so that a long text is cut as it is there. -->

@@ -5,7 +5,7 @@
 import type { Component } from "svelte"
 
 import { componentNamed } from "../../../tools/contracts/names"
-import type { Contract, Gallery } from "../../../tools/contracts/types"
+import type { Contract, Example, Gallery } from "../../../tools/contracts/types"
 import type { Values } from "./options"
 
 export type KitComponent = {
@@ -18,6 +18,10 @@ export type KitComponent = {
   fixtures: ReadonlyMap<string, Component<Values>>
   gallery: Gallery
 }
+
+/** What an example mounts: the component alone, or a fixture around it. Nothing when nobody wrote that one. */
+export const mountedBy = ({ fixture }: Example, of: KitComponent): Component<Values> | undefined =>
+  fixture === undefined ? of.component : of.fixtures.get(fixture)
 
 type Module = { [name: string]: unknown }
 

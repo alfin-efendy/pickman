@@ -12,7 +12,7 @@ import { StepFault, take } from "../runner/steps"
 declare const stage: Stage
 
 /** An example with all that it takes to open it. */
-export type Shown = {
+export type Exhibit = {
   /** The name of its page. */
   page: string
   example: Omit<Example, "only">
@@ -32,15 +32,15 @@ export type Look = (page: Page) => Promise<string[]>
  */
 export async function openAlone<Result>(
   browser: Browser,
-  shown: Shown,
+  exhibit: Exhibit,
   { theme, textScale, user }: Around,
   use: (page: Page) => Promise<Result>,
 ): Promise<Result> {
-  const { with: given, fixture, window } = shown.example
-  const scale = textScale ?? shown.example.textScale
+  const { with: given, fixture, window } = exhibit.example
+  const scale = textScale ?? exhibit.example.textScale
   return await withStage(
     browser,
-    { ...shown.asked, ...(theme && { theme }) },
+    { ...exhibit.asked, ...(theme && { theme }) },
     {
       ...(given && { with: given }),
       ...(fixture !== undefined && { fixture }),
@@ -49,27 +49,27 @@ export async function openAlone<Result>(
     },
     async (page, wrong) => {
       if (wrong !== undefined) throw new StepFault(wrong)
-      await settle(shown, page)
+      await settle(exhibit, page)
       return await use(page)
     },
     user,
   )
 }
 
-async function settle({ example }: Shown, page: Page): Promise<void> {
+async function settle({ example }: Exhibit, page: Page): Promise<void> {
   if (example.moves || (await page.evaluate(() => stage.settle()))) return
   throw new StepFault("something still moves after 10 s. An example that moves for ever has `moves`")
 }
 
 /** Takes the steps of an example and lets its motion end. What the last step holds down stays down. */
-export async function takeSteps(shown: Shown, page: Page): Promise<void> {
-  const steps = shown.example.do ?? []
+export async function takeSteps(exhibit: Exhibit, page: Page): Promise<void> {
+  const steps = exhibit.example.do ?? []
   for (const [index, step] of steps.entries()) {
-    if (step.set && shown.isByHand)
+    if (step.set && exhibit.isByHand)
       throw new StepFault("the first example of a page is written by hand, so no step sets its options")
     await take(step, page, index === steps.length - 1)
   }
-  if (steps.length > 0) await settle(shown, page)
+  if (steps.length > 0) await settle(exhibit, page)
 }
 
 /** Whatever broke in the page since it was opened. */
@@ -82,15 +82,15 @@ export const breaksIn = async (page: Page): Promise<string[]> =>
  */
 export async function faultsOf(
   browser: Browser,
-  shown: Shown,
+  exhibit: Exhibit,
   around: Around,
   look: Look,
 ): Promise<string[]> {
   const faults: string[] = []
-  for (const isAfter of shown.example.do?.length ? [false, true] : [false]) {
+  for (const isAfter of exhibit.example.do?.length ? [false, true] : [false]) {
     try {
-      const found = await openAlone(browser, shown, around, async (page) => {
-        if (isAfter) await takeSteps(shown, page)
+      const found = await openAlone(browser, exhibit, around, async (page) => {
+        if (isAfter) await takeSteps(exhibit, page)
         return [...(await look(page)), ...(await breaksIn(page))]
       })
       faults.push(

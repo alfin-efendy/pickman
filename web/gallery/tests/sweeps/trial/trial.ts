@@ -5,7 +5,7 @@ import { test as base } from "@playwright/test"
 
 import type { Contract, Example } from "../../../../../tools/contracts/types"
 import { bundle } from "../../runner/bundle"
-import type { Shown } from "../alone"
+import type { Exhibit } from "../alone"
 
 const contract: Contract = {
   name: "Trial",
@@ -28,7 +28,7 @@ type Trial = Omit<Example, "name" | "with" | "only"> & {
   isByHand?: boolean
 }
 
-export type TrialPage = (trial: Trial) => Shown
+export type TrialPage = (trial: Trial) => Exhibit
 
 export const test = base.extend<object, { trial: TrialPage }>({
   trial: [
