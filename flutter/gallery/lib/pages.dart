@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'pages/components.dart';
 import 'pages/motion.dart';
 import 'pages/tokens.dart';
 
@@ -28,4 +29,9 @@ class GalleryPage {
 }
 
 /// Every page of the gallery, in the order of its list.
-final List<GalleryPage> galleryPages = [tokensPage, motionPage];
+/// The page of a component is found by its contract.
+final List<GalleryPage> galleryPages = [
+  tokensPage,
+  motionPage,
+  ...componentPages,
+];

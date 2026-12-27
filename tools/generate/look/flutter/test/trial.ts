@@ -109,18 +109,20 @@ function icon(): Record<string, string> {
  */
 export function flutterCopy(files: Record<string, string>): string {
   const manifest = "flutter/pickman/pubspec.yaml"
+  const gallery = "flutter/gallery/pubspec.yaml"
   return sandbox({
     checks: ["32-flutter-analyze.ts", "33-flutter-tests.ts"],
     folders: ["tokens", "behavior", "theme"].map((folder) => `${LIBRARY}/${folder}`),
     files: [
       `${LIBRARY}/shared/look.dart`,
       "flutter/pickman/lib/pickman.dart",
-      "flutter/gallery/pubspec.yaml",
       "flutter/gallery/pubspec.lock",
     ],
     write: {
       // Without the fonts, which no test here draws.
       [manifest]: readFileSync(join(ROOT, manifest), "utf8").split("\n# Cut by")[0]!,
+      // Without the contracts, which only the cases read.
+      [gallery]: readFileSync(join(ROOT, gallery), "utf8").split("\n# The contracts")[0]!,
       ...icon(),
       ...files,
     },

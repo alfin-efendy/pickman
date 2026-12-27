@@ -1,7 +1,7 @@
 // Every test of every package below flutter/. A package without a test folder is a note: the
 // ticket that writes its tests is still to come.
 
-import { existsSync } from "node:fs"
+import { existsSync, rmSync } from "node:fs"
 import { join } from "node:path"
 
 import { flutterPackages } from "../packages"
@@ -73,6 +73,9 @@ export function fromFlutterTest(ran: Ran, root: string, unit: string): Failure[]
 export function run(input: CheckInput): CheckResult {
   const failures: Failure[] = []
   const notes: string[] = []
+  // The tests of the gallery write down what became of each case. What an earlier run wrote must not
+  // stand for one that did not run now.
+  rmSync(join(input.root, "build", "cases", "flutter"), { recursive: true, force: true })
   for (const unit of flutterPackages(input.root)) {
     const where = join(input.root, ...unit.split("/"))
     if (!existsSync(join(where, "test"))) {
