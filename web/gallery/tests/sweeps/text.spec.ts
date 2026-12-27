@@ -112,7 +112,9 @@ test.describe("the sweep of text at 200% finds", () => {
     // Its width would only move back to the usual one, and take its time.
     const slow = `<div>${title("display: block; width: calc(420px - 14rem); transition: width 1s")}</div>`
     const inNarrow = `<style>@container (width < 20rem) { b { display: none } }</style><div style="container-type: inline-size; width: 420px">${title("")}</div>`
-    for (const html of [beside, slow, inNarrow])
+    // Nobody can scroll in an area without any height.
+    const squeezed = `<div style="display: flex; flex-direction: column; height: 6rem"><p style="flex: none; margin: 0; height: calc(12rem - 120px)"></p><div style="flex: 1 1 0; min-height: 0; overflow-y: auto">${LONG}</div></div>`
+    for (const html of [beside, slow, inNarrow, squeezed])
       expect(await cutsOf(browser, trial({ html })), html).toEqual(gone)
     // At the usual size it is there, and has room.
     expect(await atTwice(browser, trial({ html: inNarrow }))).toEqual(gone)

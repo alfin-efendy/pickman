@@ -275,9 +275,10 @@ function lookAt(text: Text): Look | null {
     if (!isInline(style)) {
       const inner = innerOf(at, style)
       const isCutting = cuts(style.overflowX) || cuts(style.overflowY)
-      // Folded up on purpose, as the content of something that is closed.
-      if (isCutting && !hasArea(inner)) return null
-      if (!area && (scrolls(style.overflowX) || scrolls(style.overflowY))) [area, inArea] = [at, seen]
+      const isScrolling = scrolls(style.overflowX) || scrolls(style.overflowY)
+      // Folded up on purpose, as the content of something that is closed, or squeezed to nothing.
+      if ((isCutting || isScrolling) && !hasArea(inner)) return null
+      if (!area && isScrolling) [area, inArea] = [at, seen]
       if (seen.some((line) => isOutOfReach(line, at, inner, style)))
         fault ??= "begins where nobody can scroll to"
       seen = seen.map((line) => scrolledTo(line, placeOf(inner, style), style))
