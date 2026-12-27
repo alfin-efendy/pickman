@@ -15,9 +15,9 @@ Future<void> main() async {
   TestWidgetsFlutterBinding.ensureInitialized();
   final contracts = await loadContracts();
   final {
-    'PICTURES_FOLDER': folder!,
-    'PICTURES_SCALE': scale!,
-    'PICTURES_PAGES': names!,
+    'PICTURES_FOLDER': String folder,
+    'PICTURES_SCALE': String scale,
+    'PICTURES_PAGES': String names,
   } = Platform.environment;
   final asked = names.split(',').where((name) => name != '').toSet();
 
