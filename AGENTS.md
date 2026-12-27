@@ -463,14 +463,20 @@ two sweeps go over every page with it, so a new page needs no line there.
   Windows, never with a graphics card. All motion has ended, and a loop of `looping` stands at its start.
 - `sweeps::every_page_comes_to_rest` leaves out what has `moves`. It lets each later frame come that was
   asked for, such as the end of a toast, and then watches for more than a second that nobody asks.
-- `sweeps::every_page_holds_at_twice_the_size` opens an example at a zoom factor of 2, 16,000 pixels high.
-  A text may end with an ellipsis in Button, Toggle, Toggle Group, Badge, a tab, a menu row and the closed
-  Select, and in a Typography whose example sets `maxLines`. It tells them by the name of the page, by `uses`
-  of the fixture and by the role, so `part` and `use_as` have to stand where the contract says. A Typography
-  in a fixture counts only when `about` of the fixture names the option behind it, before the next comma or
-  full stop: "`hint` with `maxLines` 1".
-- What the wheel brings into view is not cut, and neither is the text of a field. A second copy of a text in
-  the same place, as below the pill of Tabs, counts only when screen readers get it too.
+- `sweeps::every_page_holds_at_twice_the_size` opens an example at a zoom factor of 2, 16,000 pixels high,
+  because a page scrolls. What stands over the page does not scroll with it, so it opens the example in its
+  own height too: every panel has to stand in the window there and to scroll to what it does not show.
+- A text may end with an ellipsis in Button, Toggle, Toggle Group, Badge, a tab, a menu row and the closed
+  Select, and in a Typography whose example sets `maxLines`. The sweep tells them by the name of the page, by
+  `uses` of the fixture and by the role, so `part` and `use_as` have to stand where the contract says. A
+  Typography in a fixture counts only when `about` of the fixture names the option behind it, before the next
+  comma or full stop: "`hint` with `maxLines` 1".
+- What the wheel brings into view is not cut. A text may be longer than its text field, but not higher. A
+  second copy of a text in the same place, as in the pill of Tabs, counts only when screen readers get it too
+  or when it ends elsewhere. egui paints no Label that is out of sight: the sweep then finds its node in the
+  tree for screen readers, so a component that skips such a text itself still has to announce it.
+- A text belongs to what stands around it in the same layer. A component that draws a part in a layer of its
+  own, to scale it, ties the two with `ctx.set_sublayer`.
 - `49-rust-sweeps.ts` names the page and the example. In `rust/`, `cargo test --package pickman-gallery
   --test it sweeps::every` runs both sweeps.
 - The first example of a page is written by hand, so no step of it can be `set`.

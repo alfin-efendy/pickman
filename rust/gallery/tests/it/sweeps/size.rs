@@ -1,9 +1,10 @@
 //! At a zoom factor of 2, no text is cut except the one-line texts of the contracts, every text is twice
-//! as large, and nothing is wider than the window.
+//! as large, nothing is wider than the window, and no panel leaves it.
 
 use core::ptr;
 use std::collections::{BTreeMap, BTreeSet};
 
+use eframe::egui::epaint::ClippedShape;
 use eframe::egui::{Pos2, Rect, Shape, vec2};
 use pickman_egui::shared::drawn;
 
@@ -29,48 +30,139 @@ const HIGH: f32 = 16_000.0;
 /// How far two places may lie apart and count as the same, in points: letters stand on whole pixels.
 pub const NEAR: f32 = 0.5;
 
+/// How high a window is.
+#[derive(Clone, Copy, PartialEq)]
+enum Height {
+    /// As high as every page, which scrolls.
+    OfPage,
+    /// As high as the example asks. What stands over its page does not scroll with it.
+    OfWindow,
+}
+
 /// Opens an example at a zoom factor, always in the same state.
 pub type Open<'a> = &'a dyn Fn(f32) -> Result<Stage, Fault>;
 
 /// An example at twice the size, in its own window, before its steps and after them.
 pub fn holds_at_twice_the_size(shown: &Shown) -> Result<(), Fault> {
     let own = shown.setting()?;
-    let open = |factor: f32, takes_steps: bool| {
+    let open = |height: Height, factor: f32, takes_steps: bool| {
+        let of_page = height == Height::OfPage;
+        let high = if of_page { HIGH } else { own.size.y };
         let setting = Setting {
             // As many points as at a factor of 2, so that everything stands in the same places.
-            size: vec2(own.size.x * factor / 2.0, HIGH * factor / 2.0),
+            size: vec2(own.size.x, high) * factor / 2.0,
             text_scale: factor,
             loops_rest: true,
+            page_scrolls: !of_page,
             ..Setting::default()
         };
         let mut stage = shown.start(&setting, |harness| harness);
         note_layers(&stage.window.ctx);
         if takes_steps {
-            shown.go(&mut stage)?;
+            let taken = shown.go(&mut stage);
+            // A menu that scrolls in so low a window may hide the row that a step needs. What it looks like
+            // until then counts, and the higher window tells whether every step can be taken.
+            if of_page {
+                taken?;
+            }
         }
         stage.settle()?;
         Ok(stage)
     };
-    look(shown, &|factor| open(factor, false))?;
+    let look = |takes_steps: bool| {
+        let mut faults = look(shown, &|factor| open(Height::OfPage, factor, takes_steps))?;
+        faults.extend(look_at_panels(shown, &|factor| {
+            open(Height::OfWindow, factor, takes_steps)
+        })?);
+        if faults.is_empty() {
+            Ok(())
+        } else {
+            Err(Vec::from_iter(faults).join("; "))
+        }
+    };
+    look(false)?;
     if !shown.has_steps() {
         return Ok(());
     }
-    let after = look(shown, &|factor| open(factor, true));
-    after.map_err(|fault| format!("after its steps: {fault}"))
+    look(true).map_err(|fault| format!("after its steps: {fault}"))
 }
 
-/// Everything that is wrong at the larger size, in one line.
-fn look(shown: &Shown, open: Open<'_>) -> Result<(), Fault> {
+/// Everything that is wrong at the larger size.
+fn look(shown: &Shown, open: Open<'_>) -> Result<BTreeSet<Fault>, Fault> {
     let (one, two) = (open(1.0)?, open(2.0)?);
     let view = View::new(&two);
     let mut faults = too_wide(&two);
     faults.extend(too_small(&texts(&one.window), &view.texts, &one, &two));
     faults.extend(cut(shown, &view, open)?);
-    if faults.is_empty() {
-        Ok(())
+    Ok(faults)
+}
+
+/// What is wrong with the panels in the window as it is. The page is not looked at, because it scrolls.
+fn look_at_panels(shown: &Shown, open: Open<'_>) -> Result<BTreeSet<Fault>, Fault> {
+    let stage = open(2.0)?;
+    let view = View::of_panels(&stage);
+    let outside = outside(&stage, &view);
+    if outside.is_empty() {
+        cut(shown, &view, open)
     } else {
-        Err(Vec::from_iter(faults).join("; "))
+        // Whatever is cut there is cut because of it.
+        Ok(outside)
     }
+}
+
+/// The panels that reach out of the window on any side.
+fn outside(stage: &Stage, view: &View<'_>) -> BTreeSet<Fault> {
+    let window = stage.window.ctx.content_rect();
+    let mut places = areas(stage);
+    for clipped in view.shapes_of_panels() {
+        // What something lower than the window cuts, such as a list that scrolls, does not reach out.
+        if clipped.clip_rect.top() <= window.top() && clipped.clip_rect.bottom() >= window.bottom() {
+            outlines(clipped, &mut |place| places.push(place));
+        }
+    }
+    let outside = places.into_iter().filter(|place| {
+        // A panel that holds nothing has no size.
+        place.is_positive() && !window.expand(NEAR).contains_rect(*place)
+    });
+    outside
+        .map(|place| {
+            format!(
+                "a panel does not stand in its window of {} by {} points: it goes from {} to {} across and from {} to {} down",
+                window.width().round(),
+                window.height().round(),
+                place.left().round(),
+                place.right().round(),
+                place.top().round(),
+                place.bottom().round(),
+            )
+        })
+        .collect()
+}
+
+/// The places of all layers that were drawn, in the window.
+fn areas(stage: &Stage) -> Vec<Rect> {
+    let ctx = &stage.window.ctx;
+    let layers = ctx.memory(|memory| memory.areas().visible_layer_ids());
+    let places = layers.into_iter().filter_map(|layer| {
+        let to_window = ctx.layer_transform_to_global(layer).unwrap_or_default();
+        ctx.memory(|memory| memory.area_rect(layer.id))
+            .map(|place| to_window * place)
+    });
+    places.collect()
+}
+
+/// The places of what a shape draws, without shadows, which may end outside. A text is looked at by itself.
+fn outlines(clipped: &ClippedShape, see: &mut impl FnMut(Rect)) {
+    walk(&clipped.shape, &mut |shape| {
+        let place = match shape {
+            Shape::Text(_) | Shape::Mesh(_) | Shape::Noop => return,
+            Shape::Rect(rect) if rect.blur_width > 0.0 => return,
+            shape => shape.visual_bounding_rect(),
+        };
+        if place.is_positive() {
+            see(place);
+        }
+    });
 }
 
 /// What reaches out of the window at its sides.
@@ -92,12 +184,7 @@ fn too_wide(stage: &Stage) -> BTreeSet<Fault> {
     if scene.size.x > room + NEAR {
         found("the example", scene.size.x + 2.0 * scene.margin.x);
     }
-    let areas = ctx.memory(|memory| {
-        let ids = memory.areas().visible_layer_ids().into_iter();
-        ids.filter_map(|layer| memory.area_rect(layer.id))
-            .collect::<Vec<_>>()
-    });
-    for area in areas.iter().filter(|area| reaches_out(area)) {
+    for area in areas(stage).iter().filter(|area| reaches_out(area)) {
         found("a layer", area.union(window).width());
     }
     for clipped in &stage.window.output().shapes {
@@ -106,14 +193,8 @@ fn too_wide(stage: &Stage) -> BTreeSet<Fault> {
             // It is cut by something narrower than the window, such as a list that scrolls.
             continue;
         }
-        walk(&clipped.shape, &mut |shape| {
-            let place = match shape {
-                // A shadow may end outside, and a text is looked at by itself.
-                Shape::Text(_) | Shape::Mesh(_) | Shape::Noop => return,
-                Shape::Rect(rect) if rect.blur_width > 0.0 => return,
-                shape => shape.visual_bounding_rect(),
-            };
-            if place.is_positive() && reaches_out(&place) {
+        outlines(clipped, &mut |place| {
+            if reaches_out(&place) {
                 found("something drawn", place.union(window).width());
             }
         });

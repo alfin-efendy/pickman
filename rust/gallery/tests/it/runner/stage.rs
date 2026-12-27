@@ -39,6 +39,8 @@ pub struct Setting {
     pub mode: Mode,
     /// Whether every loop stands at its start.
     pub loops_rest: bool,
+    /// Whether the page scrolls to a part that a step needs. A case has a window that shows all of it.
+    pub page_scrolls: bool,
 }
 
 impl Default for Setting {
@@ -50,6 +52,7 @@ impl Default for Setting {
             motion: MotionPreference::System,
             mode: Mode::Light,
             loops_rest: false,
+            page_scrolls: false,
         }
     }
 }
@@ -63,6 +66,8 @@ pub struct Scene {
     pub options: Options,
     /// The room that stays free on every side of the window.
     pub margin: Vec2,
+    /// How far the page is scrolled, if it scrolls.
+    scrolled: Option<f32>,
     /// Every event since the start, as a contract writes it: the name, and the value if it has one.
     pub events: Vec<Json>,
     is_open: bool,
@@ -78,6 +83,7 @@ impl Scene {
             mount: Box::new(mount),
             options,
             margin: Vec2::ZERO,
+            scrolled: None,
             events: Vec::new(),
             is_open: false,
             around: None,
@@ -92,7 +98,8 @@ impl Scene {
         }
         // In the middle, a panel has room on every side.
         let window = ui.ctx().content_rect().shrink2(self.margin);
-        let start = (window.center() - self.size / 2.0).max(window.min);
+        let mut start = (window.center() - self.size / 2.0).max(window.min);
+        start.y -= self.scrolled.unwrap_or_default();
         let place = UiBuilder::new().max_rect(Rect::from_min_max(start, window.max));
         let mut emit = |name: &str, value: Option<_>| {
             self.events.push(match value {
@@ -145,6 +152,8 @@ impl Stage {
     ) -> Self {
         let text_scale = setting.text_scale;
         let loops_rest = setting.loops_rest;
+        let mut scene = scene;
+        scene.scrolled = setting.page_scrolls.then_some(0.0);
         let theme = Theme {
             mode: setting.mode,
             motion: setting.motion,
@@ -286,7 +295,22 @@ impl Stage {
     pub fn reach(&mut self, name: &str) -> Result<Rect, Fault> {
         let seen = |stage: &Self| stage.part(name).and_then(|part| part.seen);
         self.while_moving(|stage| seen(stage).is_some())?;
+        if seen(self).is_none() {
+            self.scroll_to(name);
+        }
         seen(self).ok_or_else(|| format!("there is no part {name} to be seen"))
+    }
+
+    /// Brings a part of a page that scrolls into the middle of the window, or as near as the page lets it.
+    fn scroll_to(&mut self, name: &str) {
+        let window = self.window.ctx.content_rect();
+        let part = self.part(name);
+        let scene = self.scene_mut();
+        if let (Some(part), Some(scrolled)) = (part, &mut scene.scrolled) {
+            let hidden = (scene.size.y - window.height()).max(0.0);
+            *scrolled = (*scrolled + part.rect.center().y - window.center().y).clamp(0.0, hidden);
+            self.draw();
+        }
     }
 
     fn while_moving(&mut self, is_enough: impl Fn(&Self) -> bool) -> Result<(), Fault> {

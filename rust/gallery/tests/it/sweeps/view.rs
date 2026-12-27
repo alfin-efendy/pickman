@@ -1,11 +1,12 @@
 //! What a frame of an example shows: its texts, and in which panel each text, node and part stands. egui
 //! hands over what it paints in one list, so a plugin notes the layers at the end of each frame.
 
-use core::iter;
+use core::{iter, mem};
 use std::collections::BTreeMap;
 
 use eframe::egui::accesskit::NodeId;
-use eframe::egui::{Context, LayerId, Plugin, Rect, Ui, Vec2, WidgetRect};
+use eframe::egui::epaint::ClippedShape;
+use eframe::egui::{Context, LayerId, Order, Plugin, Rect, Ui, Vec2, WidgetRect};
 use pickman_egui::shared::Part;
 
 use super::size::NEAR;
@@ -20,8 +21,8 @@ struct Layers {
     /// Each with the panel that it belongs to, or the page. A layer that a part is moved in has no place of
     /// its own, and belongs to the one that it was made for. None when egui does not know which.
     panels: Vec<(LayerId, Option<LayerId>)>,
-    /// Every text with its layer.
-    texts: Vec<(LayerId, Text)>,
+    /// What is painted, each with its layer.
+    shapes: Vec<(LayerId, ClippedShape)>,
 }
 
 impl Plugin for Layers {
@@ -44,7 +45,7 @@ impl Plugin for Layers {
             layers.extend(others);
             layers.into_iter().map(|layer| (layer, panel(layer))).collect()
         });
-        self.texts.clear();
+        self.shapes.clear();
         for (layer, _) in &self.panels {
             let to_window = ctx.layer_transform_to_global(*layer).unwrap_or_default();
             ctx.graphics(|graphics| {
@@ -55,8 +56,7 @@ impl Plugin for Layers {
                 for shape in shapes {
                     let mut shape = shape.clone();
                     shape.transform(to_window);
-                    let texts = texts_in([&shape]).into_iter();
-                    self.texts.extend(texts.map(|text| (*layer, text)));
+                    self.shapes.push((*layer, shape));
                 }
             });
         }
@@ -85,8 +85,11 @@ pub struct View<'a> {
     /// Every text that is not transparent, also one that something cuts.
     pub texts: Vec<Text>,
     layers: Layers,
+    /// Every text with its layer.
+    layered: Vec<(LayerId, Text)>,
     /// Whatever has a place in egui, by its node.
     widgets: BTreeMap<NodeId, WidgetRect>,
+    without_page: bool,
 }
 
 impl<'a> View<'a> {
@@ -95,6 +98,11 @@ impl<'a> View<'a> {
         let mut texts = texts(window);
         texts.retain(|text| text.opacity > 0.0 && !text.text.trim().is_empty());
         let layers = window.ctx.plugin_opt::<Layers>();
+        let layers = layers.map_or_else(Layers::default, |layers| layers.lock().clone());
+        let layered = layers.shapes.iter();
+        let layered =
+            layered.flat_map(|(layer, shape)| texts_in([shape]).into_iter().map(|text| (*layer, text)));
+        let layered = layered.collect();
         let widgets = window.ctx.viewport(|viewport| {
             let layers = viewport.prev_pass.widgets.layers();
             let widgets = layers.flat_map(|(_, widgets)| widgets);
@@ -105,9 +113,35 @@ impl<'a> View<'a> {
         Self {
             window,
             texts,
-            layers: layers.map_or_else(Layers::default, |layers| layers.lock().clone()),
+            layers,
+            layered,
             widgets,
+            without_page: false,
         }
+    }
+
+    /// The same without the page: only what stands in the panels above it.
+    pub fn of_panels(stage: &'a Stage) -> Self {
+        let mut view = Self::new(stage);
+        let texts = mem::take(&mut view.texts).into_iter();
+        view.texts = texts
+            .filter(|text| view.layer_of(text).is_some_and(|layer| view.is_above_page(layer)))
+            .collect();
+        view.without_page = true;
+        view
+    }
+
+    /// What is painted above the page.
+    pub fn shapes_of_panels(&self) -> impl Iterator<Item = &ClippedShape> {
+        let shapes = self.layers.shapes.iter();
+        shapes
+            .filter(|(layer, _)| self.is_above_page(*layer))
+            .map(|(_, shape)| shape)
+    }
+
+    /// Whether a layer stands above the page. Of one that nobody knows, its order tells.
+    fn is_above_page(&self, layer: LayerId) -> bool {
+        self.panel_of(layer).unwrap_or(layer).order != Order::Background
     }
 
     /// Whether a text and a node stand in the same panel, or both on the page.
@@ -135,7 +169,7 @@ impl<'a> View<'a> {
     }
 
     fn layer_of(&self, text: &Text) -> Option<LayerId> {
-        let mut texts = self.layers.texts.iter();
+        let mut texts = self.layered.iter();
         let found = texts.find(|(_, known)| {
             known.text == text.text && known.place == text.place && known.clip == text.clip
         });
@@ -147,6 +181,9 @@ impl<'a> View<'a> {
         let hidden = nodes.filter_map(|node| {
             let name = node.name().filter(|name| !name.trim().is_empty())?;
             let (place, clip) = self.place_of(node.id())?;
+            if self.without_page && !self.is_above_page(self.widgets[&node.id()].layer_id) {
+                return None;
+            }
             // What has no size is only announced.
             if !place.is_finite() || !place.is_positive() || clip.is_positive() {
                 return None;
