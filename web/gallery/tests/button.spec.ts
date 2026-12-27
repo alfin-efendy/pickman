@@ -494,6 +494,8 @@ test.describe("a Button on a page of HTML", () => {
       await page.keyboard.press("Tab")
       await set(page, { loading: true })
       expect(await focused(page)).toBe("control")
+      // The middle button of the mouse asks no script before it opens a link.
+      expect(await element(page)).not.toHaveProperty("href")
       await page.keyboard.press("Enter")
       const { x, y } = await middleOf(page, "control")
       await page.mouse.click(x, y)
