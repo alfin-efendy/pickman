@@ -78,6 +78,8 @@ List<_Control> _controlsOn(WidgetTester tester) {
   final listeners = <RenderPointerListener>[];
   // Those of them that belong to a detector.
   final ofDetectors = <RenderPointerListener>{};
+  // Those of a detector that takes a tap from what lies under it.
+  final tapped = <RenderPointerListener>{};
   void visit(Element element) {
     if (element is RenderObjectElement) {
       final object = element.renderObject;
@@ -94,6 +96,7 @@ List<_Control> _controlsOn(WidgetTester tester) {
         } else if (!_onlyDrags(detector)) {
           listeners.add(object);
           ofDetectors.add(object);
+          if (!_leavesTaps(detector)) tapped.add(object);
         }
       }
     }
@@ -149,7 +152,7 @@ List<_Control> _controlsOn(WidgetTester tester) {
 
   final all = controls.values.toList();
   for (final control in all) {
-    control.standAmong(all, ofDetectors);
+    control.standAmong(all, tapped);
   }
   return all;
 }
@@ -170,17 +173,33 @@ Element? _detectorOf(Element listener) {
 /// Whether a detector hears a drag and no press, or belongs to something that scrolls. The latter
 /// has a detector without any gesture as long as all of it is in view.
 bool _onlyDrags(Element detector) {
-  final gestures = (detector.widget as RawGestureDetector).gestures;
-  if (gestures.isEmpty) return _isOfScrollable(detector);
-  return gestures.values.every((factory) {
-    final recognizer = factory.constructor();
-    final drags =
-        recognizer is DragGestureRecognizer ||
-        recognizer is ScaleGestureRecognizer;
-    recognizer.dispose();
-    return drags;
-  });
+  if ((detector.widget as RawGestureDetector).gestures.isEmpty) {
+    return _isOfScrollable(detector);
+  }
+  return _hearsOnly(detector, _isDrag);
 }
+
+/// Whether a detector leaves a tap to what lies under it, because it hears none itself.
+bool _leavesTaps(Element detector) => _hearsOnly(
+  detector,
+  (gesture) =>
+      _isDrag(gesture) ||
+      gesture is LongPressGestureRecognizer ||
+      gesture is DoubleTapGestureRecognizer,
+);
+
+bool _isDrag(GestureRecognizer gesture) =>
+    gesture is DragGestureRecognizer || gesture is ScaleGestureRecognizer;
+
+bool _hearsOnly(
+  Element detector,
+  bool Function(GestureRecognizer gesture) isMeant,
+) => (detector.widget as RawGestureDetector).gestures.values.every((factory) {
+  final recognizer = factory.constructor();
+  final isOne = isMeant(recognizer);
+  recognizer.dispose();
+  return isOne;
+});
 
 Element? _parentOf(Element element) {
   Element? parent;
@@ -212,8 +231,8 @@ class _Control {
   /// Every other control of the page.
   late final List<_Control> _others;
 
-  /// Every detector of the page that hears a press, also one that belongs to no control.
-  late final Set<RenderPointerListener> _detectors;
+  /// Every detector of the page that takes a tap, also one that belongs to no control.
+  late final Set<RenderPointerListener> _tapped;
 
   /// The largest piece of the page around it that holds no other control.
   late final RenderBox _alone;
@@ -311,8 +330,8 @@ class _Control {
   }
 
   /// Finds out what around it is its own, once every control has its listeners.
-  void standAmong(List<_Control> all, Set<RenderPointerListener> detectors) {
-    _detectors = detectors;
+  void standAmong(List<_Control> all, Set<RenderPointerListener> tapped) {
+    _tapped = tapped;
     _others = [
       for (final other in all)
         if (other != this) other,
@@ -372,7 +391,7 @@ class _Control {
   bool _takes(HitTestResult result) {
     for (final HitTestEntry(:target) in result.path) {
       if (listeners.contains(target)) return true;
-      if (_detectors.contains(target)) return false;
+      if (_tapped.contains(target)) return false;
     }
     return false;
   }

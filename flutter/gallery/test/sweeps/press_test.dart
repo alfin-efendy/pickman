@@ -379,6 +379,26 @@ void main() {
       ),
       const {},
     ),
+    // Each lets the finger through and hears no tap, so the tap is the button's.
+    for (final (name, cover) in [
+      ('only a long press', GestureDetector(onLongPress: () {})),
+      (
+        'only a double tap',
+        GestureDetector(excludeFromSemantics: true, onDoubleTap: () {}),
+      ),
+      ('nothing now', GestureDetector()),
+    ])
+      (
+        'a button under something that hears $name',
+        '',
+        (_, _) => Stack(
+          children: [
+            button('Save', width: 100),
+            Positioned.fill(child: cover),
+          ],
+        ),
+        const {},
+      ),
     (
       'a page under a panel',
       '',
