@@ -260,6 +260,35 @@ test.describe("a Button that loads", () => {
     })
   })
 
+  test("draws the ring and the icon as large as their places in every size", async ({ open }) => {
+    for (const [size, width] of [
+      ["sm", 14],
+      ["md", 16],
+      ["lg", 16],
+      ["iconSm", 16],
+      ["icon", 16],
+      ["iconLg", 16],
+    ] as const) {
+      const drawn = (page: Page, part: string) =>
+        page.evaluate((part) => {
+          const place = document.querySelector(`[data-part=${part}]`)!.getBoundingClientRect()
+          const svg = document.querySelector(`[data-part=${part}] svg`)!.getBoundingClientRect()
+          return {
+            place: [place.width, place.height],
+            svg: [svg.width, svg.height],
+            off: svg.top - place.top,
+          }
+        }, part)
+      const whole = { place: [width, width], svg: [width, width], off: 0 }
+      await open("Button", { with: { ...save, size, icon: "eye" } }, async (page) => {
+        expect(await drawn(page, "icon"), size).toEqual(whole)
+      })
+      await open("Button", { with: { ...save, size, loading: true } }, async (page) => {
+        expect(await drawn(page, "spinner"), size).toEqual(whole)
+      })
+    }
+  })
+
   test("shows no part of the Spinner over the label while it grows", async ({ open }) => {
     await open("Button", { with: save }, async (page) => {
       await set(page, { loading: true })

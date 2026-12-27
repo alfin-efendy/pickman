@@ -171,6 +171,8 @@
     .pm-button-icon,
     .pm-button-spinner {
       display: grid;
+      /* So that what stands in it is as large as the contract says, and no larger. */
+      grid-template: 100% / 100%;
       flex: none;
     }
 
