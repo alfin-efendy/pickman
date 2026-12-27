@@ -10,7 +10,7 @@ const token = (name: string): Token => tokens.get(name)!
 
 const COLORS = ["fill", "line", "ring", "color"]
 
-const colour = ({ a, r, g, b }: ColorValue) => `const Color.fromARGB(${a}, ${r}, ${g}, ${b})`
+const colorOf = ({ a, r, g, b }: ColorValue) => `const Color.fromARGB(${a}, ${r}, ${g}, ${b})`
 
 /** What a method has to give for one end of a value, as a matcher of Dart. */
 function matcher(property: string, end: End): string {
@@ -24,9 +24,9 @@ function matcher(property: string, end: End): string {
   }
   if (property === "shadow") {
     const { color, offsetX, offsetY, blur, spread } = token(name).light as ShadowValue
-    return `isShadow(${colour(color)}, ${offsetX}, ${offsetY}, ${blur}, ${spread})`
+    return `isShadow(${colorOf(color)}, ${offsetX}, ${offsetY}, ${blur}, ${spread})`
   }
-  return COLORS.includes(property) ? colour(token(name).light as ColorValue) : String(token(name).light)
+  return COLORS.includes(property) ? colorOf(token(name).light as ColorValue) : String(token(name).light)
 }
 
 const capital = (name: string) => name.replace(/^./, (letter) => letter.toUpperCase())
