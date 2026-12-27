@@ -1,0 +1,109 @@
+// What `bun run release` does. Everything is made beside the checkout first: the commit with the
+// versions, the built Svelte package and its commit. Only the last step changes something that stands,
+// and it takes back what it did when it fails. Nothing here pushes.
+
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+
+import { BUN, brokeDownReason, start } from "../check/tool"
+import type { StartOptions } from "../check/tool"
+import { buildSvelte } from "./svelte"
+import { presentVersion, withVersion } from "./version"
+
+/** git, which has to end with 0, so that no step goes on after one that failed. */
+function git(args: string[], options: StartOptions): string {
+  const ran = start(["git", ...args], options)
+  if (ran.code !== 0) throw new Error(brokeDownReason(`git ${args[0]}`, ran))
+  return ran.out.trim()
+}
+
+/** The commit to start from. It throws when this checkout is not ready for these tags. */
+function ready(root: string, tags: string[]): string {
+  const branch = git(["branch", "--show-current"], { cwd: root })
+  if (branch !== "main") {
+    throw new Error(`a release starts on main, and this is ${branch === "" ? "no branch" : branch}`)
+  }
+  const changed = git(["status", "--porcelain", "--untracked-files=all"], { cwd: root })
+  if (changed !== "") {
+    const paths = changed.split("\n").map((line) => line.trim().replace(/^\S+ +/, ""))
+    throw new Error(`a release starts with everything committed, and this is not: ${paths.join(", ")}`)
+  }
+  const taken = git(["tag", "--list", ...tags], { cwd: root })
+  if (taken !== "") throw new Error(`the tag ${taken.split("\n").join(" and the tag ")} exists already`)
+  return git(["rev-parse", "HEAD"], { cwd: root })
+}
+
+/**
+ * A commit of the files in `folder`, on top of the commit `onto` or, without one, of these files
+ * alone. It has an index of its own, so nothing in the checkout notices.
+ */
+function commit(root: string, folder: string, message: string, onto?: string): string {
+  const env = {
+    ...(process.env as Record<string, string>),
+    GIT_DIR: git(["rev-parse", "--absolute-git-dir"], { cwd: root }),
+    GIT_WORK_TREE: folder,
+    GIT_INDEX_FILE: `${folder}.index`,
+  }
+  const beside = { cwd: folder, env }
+  if (onto !== undefined) git(["read-tree", onto], beside)
+  // --force, because .gitignore and the settings of a user may leave out what is built.
+  git(["add", "--force", "--ignore-removal", "."], beside)
+  const tree = git(["write-tree"], beside)
+  return git(["commit-tree", ...(onto === undefined ? [] : ["-p", onto]), "-m", message, tree], beside)
+}
+
+/** Makes the release, or throws the reason and leaves everything as it was. */
+export function release(root: string, version: string, say: (line: string) => void): void {
+  const present = presentVersion(root)
+  if (Bun.semver.order(version, present) <= 0) {
+    throw new Error(`the packages carry ${present} already, and a release only goes up`)
+  }
+  const ofAll = `v${version}`
+  const ofSvelte = `svelte-v${version}`
+  const before = ready(root, [ofAll, ofSvelte])
+  const files = withVersion(root, version)
+
+  say("The check has to be green first, which takes some minutes.")
+  const check = Bun.spawnSync([BUN, "run", "check"], { cwd: root, stdio: ["ignore", "inherit", "inherit"] })
+  if (check.exitCode !== 0) throw new Error("the check is red")
+
+  // Below build/, which git leaves out, and inside the checkout, where the packager finds Svelte.
+  mkdirSync(join(root, "build"), { recursive: true })
+  const beside = mkdtempSync(join(root, "build", "release-"))
+  try {
+    const versions = join(beside, "versions")
+    for (const [path, text] of files) {
+      mkdirSync(dirname(join(versions, path)), { recursive: true })
+      writeFileSync(join(versions, path), text)
+    }
+    const next = commit(root, versions, `chore(release): version ${version}`, before)
+
+    const svelte = join(beside, "svelte")
+    buildSvelte(root, svelte, version)
+    const built = commit(root, svelte, `chore(release): @pickman/svelte ${version}, built from ${next}`)
+
+    // The check takes its time, and somebody may have worked here meanwhile.
+    if (ready(root, [ofAll, ofSvelte]) !== before) throw new Error("main has moved since the release began")
+
+    const take = (from: string) => git(["checkout", "--quiet", from, "--", ...files.keys()], { cwd: root })
+    try {
+      take(next)
+      // All three or none of them.
+      const refs = [
+        `update refs/heads/main ${next} ${before}`,
+        `create refs/tags/${ofAll} ${next}`,
+        `create refs/tags/${ofSvelte} ${built}`,
+      ]
+      git(["update-ref", "-m", `release ${version}`, "--stdin"], { cwd: root, input: `${refs.join("\n")}\n` })
+    } catch (error) {
+      take(before)
+      throw error
+    }
+  } finally {
+    rmSync(beside, { recursive: true, force: true })
+  }
+
+  say("")
+  say(`Version ${version} stands on main, with the tags ${ofAll} and ${ofSvelte}. This pushes them:`)
+  say(`git push --atomic origin main ${ofAll} ${ofSvelte}`)
+}
