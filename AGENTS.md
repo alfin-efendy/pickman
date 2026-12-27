@@ -476,6 +476,9 @@ list to change.
   Typography with `maxLines` may end with one on its last line. A second copy of a label may be cut, as in
   the pill of Tabs, when it is `aria-hidden`.
 - An ellipsis shows only in the element whose own lines hold the text, not in a flex box around it.
+- A text stays inside whatever holds it, also where one sees no edge: a height is a `min-height`, or a
+  second line lies over what stands below. Only in an area that scrolls may a row be longer than its box.
+  No text lies on another one, unless something filled stands between them, as an open panel does.
 - What scrolls does not centre its content, or does so with `safe center`: when that is too long, nobody can
   scroll to its start.
 - Without JavaScript an example has to show the same texts, names and colours as with it, before its

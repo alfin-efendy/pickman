@@ -101,6 +101,12 @@ const reachesOutAcross = (line: Box, box: Box) =>
   line.left < box.left - LEAST || line.right > box.right + LEAST
 const reachesOutDown = (line: Box, box: Box) => line.top < box.top - LEAST || line.bottom > box.bottom + LEAST
 
+/** Whether something of one lies over the other. */
+function meets(one: Box, other: Box): boolean {
+  const { left, top, right, bottom } = meet(one, other)
+  return right - left > LEAST && bottom - top > LEAST
+}
+
 const cuts = (overflow: string) => overflow === "hidden" || overflow === "clip"
 const scrolls = (overflow: string) => overflow === "auto" || overflow === "scroll"
 
@@ -181,6 +187,32 @@ const holdsLines = ({ display }: CSSStyleDeclaration) =>
 
 const isInline = ({ display }: CSSStyleDeclaration) => display === "inline" || display === "contents"
 
+/** Whether a line lies over what stands beside an element. What is placed on its own does not stand there. */
+const isOverNeighbour = (line: Box, at: Element) =>
+  [...(at.parentElement?.children ?? [])].some(
+    (other) =>
+      other !== at &&
+      isDrawn(other) &&
+      isShown(other) &&
+      !["absolute", "fixed"].includes(getComputedStyle(other).position) &&
+      meets(line, boxOf(other)),
+  )
+
+/**
+ * Whether a line that reaches out of an element takes the place of something else. On a page something may
+ * stand there although nothing does in this example. In an area that scrolls, a row may be longer than
+ * what holds it, as long as it lies over nothing.
+ */
+function takesPlace(line: Box, at: Element, outside: Holder[]): boolean {
+  const box = boxOf(at)
+  const canScroll = (along: "overflowX" | "overflowY") => outside.some(({ style }) => scrolls(style[along]))
+  return (
+    (reachesOutAcross(line, box) && !canScroll("overflowX")) ||
+    (reachesOutDown(line, box) && !canScroll("overflowY")) ||
+    isOverNeighbour(line, at)
+  )
+}
+
 /** What the window shows of the page. To what lies below it, the user can scroll. */
 const windowOf = (isInWindow: boolean): Box => ({
   left: 0,
@@ -190,7 +222,14 @@ const windowOf = (isInWindow: boolean): Box => ({
 })
 
 /** A text that somebody sees: what of its lines is in sight, and why it is not there as a whole. */
-type Look = { text: Text; seen: Box[]; cut: string | undefined }
+type Look = {
+  text: Text
+  seen: Box[]
+  cut: string | undefined
+  /** The area around it that scrolls, and where its lines stand there, also those out of sight. */
+  area: Element | undefined
+  inArea: Box[]
+}
 
 /** How a text can be seen, or null when nobody sees it at all. */
 function lookAt(text: Text): Look | null {
@@ -203,7 +242,11 @@ function lookAt(text: Text): Look | null {
   let isOwnLine = true
   /** What was placed on its own may stand over the edge of what it belongs to. */
   let isLoose = false
-  for (const { at, style } of holders) {
+  /** Said only when nothing cuts it, which explains more. */
+  let place: string | undefined
+  let area: Element | undefined
+  let inArea: Box[] | undefined
+  for (const [index, { at, style }] of holders.entries()) {
     if (isClippedAway(style)) return null
     const clip = clipOf(at, style)
     if (clip) {
@@ -218,6 +261,7 @@ function lookAt(text: Text): Look | null {
       const isCutting = cuts(style.overflowX) || cuts(style.overflowY)
       // Folded up on purpose, as the content of something that is closed.
       if (isCutting && !hasArea(inner)) return null
+      if (!area && (scrolls(style.overflowX) || scrolls(style.overflowY))) [area, inArea] = [at, seen]
       if (seen.some((line) => isOutOfReach(line, at, inner, style)))
         fault ??= "begins where nobody can scroll to"
       seen = seen.map((line) => scrolledTo(line, inner, style))
@@ -232,12 +276,12 @@ function lookAt(text: Text): Look | null {
       }
       seen = seen.map((line) => cutTo(line, inner, style)).filter(hasArea)
       const box = boxOf(at)
-      if (
-        !isLoose &&
-        isBox(style) &&
-        seen.some((line) => reachesOutAcross(line, box) || reachesOutDown(line, box))
-      )
-        fault ??= "sticks out of what it is drawn on"
+      const out = isLoose
+        ? []
+        : seen.filter((line) => reachesOutAcross(line, box) || reachesOutDown(line, box))
+      if (out.length > 0 && isBox(style)) fault ??= "sticks out of what it is drawn on"
+      if (out.some((line) => takesPlace(line, at, holders.slice(index + 1))))
+        place ??= "reaches out of its place"
       isOwnLine = false
     }
     isLoose ||= style.position === "absolute" || style.position === "fixed"
@@ -245,7 +289,7 @@ function lookAt(text: Text): Look | null {
   const page = windowOf(isInWindow)
   if (seen.some((line) => reachesOutAcross(line, page) || reachesOutDown(line, page)))
     fault ??= "leaves the window"
-  return { text, seen, cut: fault }
+  return { text, seen, cut: fault ?? place, area, inArea: inArea ?? seen }
 }
 
 const tidy = (text: string) => text.replace(/\s+/g, " ").trim()
@@ -380,7 +424,33 @@ const isHidden = ({ element }: Text) => element.closest("[aria-hidden=true]") !=
 /** Whether one of them lies over the other one and says the same. */
 const isOver = (one: Look, other: Look) =>
   one.text.words === other.text.words &&
-  one.seen.some((line) => other.seen.some((under) => hasArea(meet(line, under))))
+  one.seen.some((line) => other.seen.some((under) => meets(line, under)))
+
+/** Whether something filled lies behind one of them and not behind the other, as an open panel does. */
+function isBehind(one: Element, other: Element): boolean {
+  for (let at: Element | null = one; at && !at.contains(other); at = at.parentElement) {
+    const { backgroundColor, backgroundImage } = getComputedStyle(at)
+    if (!isClear(backgroundColor) || backgroundImage !== "none") return true
+  }
+  return false
+}
+
+/** Every two texts of which one lies on the other. A field shows its text somewhere in its box. */
+function piles(looks: Look[]): string[] {
+  const all = looks.filter(({ text }) => text.node instanceof globalThis.Text)
+  return all.flatMap((one, index) =>
+    all
+      .slice(index + 1)
+      .filter(
+        (other) =>
+          one.area === other.area &&
+          one.inArea.some((line) => other.inArea.some((under) => meets(line, under))) &&
+          !isBehind(one.text.element, other.text.element) &&
+          !isBehind(other.text.element, one.text.element),
+      )
+      .map((other) => `the texts "${one.text.words}" and "${other.text.words}" lie over each other`),
+  )
+}
 
 /** What of the page has no room, when its text is `scale` times as large as usual. */
 export function faultsOfTexts(scale: number): string[] {
@@ -402,7 +472,9 @@ export function faultsOfTexts(scale: number): string[] {
     })),
     ...gone.map(({ text }) => ({ text, fault: isCopy(text) ? undefined : "is gone" })),
   ].flatMap(({ text, fault }) => (fault === undefined ? [] : [`the text "${text.words}" ${fault}`]))
-  return [...new Set([...faults, ...widerThanWindow()])]
+  // A text that has left its place is named already.
+  const inPlace = seen.filter(({ text, cut }) => cut === undefined && !isCopy(text))
+  return [...new Set([...faults, ...piles(inPlace), ...widerThanWindow()])]
 }
 
 /** A text that somebody sees, or a name that a screen reader says instead of what is drawn. */

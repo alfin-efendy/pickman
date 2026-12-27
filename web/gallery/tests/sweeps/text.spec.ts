@@ -21,6 +21,13 @@ const ELLIPSIS = `${ONE_LINE}; text-overflow: ellipsis`
 const tight = (style: string, attributes = "") =>
   `<div ${attributes} style="font-size: 1rem; width: 200px; ${style}">${LONG}</div>`
 
+/** Four tabs in a row that scrolls. At 200% they are wider than it. */
+const tabs = (style: string, attributes = "") => {
+  const names = ["General", "Model", "Permissions", "Commands"]
+  const all = names.map((name) => `<b style="flex: none; padding: 0 14px">${name}</b>`)
+  return `<div ${attributes} style="display: flex; width: 400px; overflow-x: auto; ${style}">${all.join("")}</div>`
+}
+
 test.describe("the sweep of text at 200% finds", () => {
   const atItsSide = `the text "${LONG}" is cut at its side`
   const inItsHeight = `the text "${LONG}" is cut above or below`
@@ -46,7 +53,8 @@ test.describe("the sweep of text at 200% finds", () => {
       expect(await atTwice(browser, clipped(sides)), sides).toEqual([
         `the text "${LONG}" is cut by a clip-path`,
       ])
-    expect(await atTwice(browser, clipped("0 -100% 0 0"))).toEqual([])
+    const wide = tight("width: 600px; clip-path: inset(0 100px 0 -1px)")
+    expect(await atTwice(browser, trial({ html: wide }))).toEqual([])
   })
 
   // The rows of an open list wrap, and so does what stands in a panel.
@@ -63,12 +71,6 @@ test.describe("the sweep of text at 200% finds", () => {
     expect(await atTwice(browser, trial({ html: low }))).toEqual([inItsHeight])
   })
 
-  /** Four tabs in a row that scrolls. At 200% they are wider than it. */
-  const tabs = (style: string, attributes = "") => {
-    const names = ["General", "Model", "Permissions", "Commands"]
-    const all = names.map((name) => `<b style="flex: none; padding: 0 14px">${name}</b>`)
-    return `<div ${attributes} style="display: flex; width: 400px; overflow-x: auto; ${style}">${all.join("")}</div>`
-  }
   /** A panel that scrolls, with more than one line in it. */
   const panel = (style: string) =>
     `<div style="display: flex; flex-direction: column; width: 600px; height: 56px; overflow-y: auto; ${style}"><b style="flex: none">${LONG}</b><b style="flex: none">Follow the system</b></div>`
@@ -105,7 +107,7 @@ test.describe("the sweep of text at 200% finds", () => {
   test("a text of which nothing is left", async ({ browser, trial }) => {
     const gone = [`the text "${LONG}" is gone`]
     const title = (style: string) => `<b style="overflow: hidden; ${style}">${LONG}</b>`
-    const beside = `<div style="display: flex; width: 300px">${title("flex: 1 1 0; min-width: 0")}<i style="flex: none">Follow the system always</i></div>`
+    const beside = `<div style="display: flex; width: 320px">${title("flex: 1 1 0; min-width: 0")}<i style="flex: none; width: 10rem">Always</i></div>`
     // Its width would only move back to the usual one, and take its time.
     const slow = `<div>${title("display: block; width: calc(420px - 14rem); transition: width 1s")}</div>`
     const inNarrow = `<style>@container (width < 20rem) { b { display: none } }</style><div style="container-type: inline-size; width: 420px">${title("")}</div>`
@@ -113,6 +115,54 @@ test.describe("the sweep of text at 200% finds", () => {
       expect(await cutsOf(browser, trial({ html })), html).toEqual(gone)
     // At the usual size it is there, and has room.
     expect(await atTwice(browser, trial({ html: inNarrow }))).toEqual(gone)
+  })
+
+  const reachesOut = [`the text "${LONG}" reaches out of its place`]
+
+  /** The rows of an open list, as high as one line of them, or as the longest one needs. */
+  const rows = (height: string, list = "") => {
+    const all = ["Light", LONG, "Dark"].map(
+      (name) => `<div style="${height}: 2rem; display: flex; align-items: center"><b>${name}</b></div>`,
+    )
+    return `<div style="width: 200px; background: silver; ${list}">${all.join("")}</div>`
+  }
+
+  test("a text that wraps over what stands above or below it", async ({ browser, trial }) => {
+    const label = tight("height: 24px; line-height: 1.5rem")
+    for (const html of [
+      rows("height"),
+      rows("height", "max-height: 180px; overflow-y: auto"),
+      `${label}<p>Shown to the agent</p>`,
+      // Whoever puts such a label on a page has something below it.
+      label,
+    ])
+      expect(await atTwice(browser, trial({ html })), html).toEqual(reachesOut)
+    for (const list of ["", "max-height: 180px; overflow-y: auto"])
+      expect(await atTwice(browser, trial({ html: rows("min-height", list) })), list).toEqual([])
+  })
+
+  test("a text that runs over what stands beside it", async ({ browser, trial }) => {
+    const title = (style: string) => `<b style="flex: 1 1 0; min-width: 0; ${style}">${LONG}</b>`
+    const item = (style: string, around = "") =>
+      `<div style="${around}"><div style="display: flex; gap: 16px; width: 360px">${title(style)}<i style="flex: none">Always</i></div></div>`
+    for (const around of ["", "overflow-x: auto", "direction: rtl"])
+      expect(await atTwice(browser, trial({ html: item("white-space: nowrap", around) })), around).toEqual(
+        expect.arrayContaining(reachesOut),
+      )
+    expect(await atTwice(browser, trial({ html: item("") }))).toEqual([])
+  })
+
+  /** A row of a menu with its shortcut at the end. */
+  const command = (shortcut: string, row = "") =>
+    `<div style="position: relative; width: 340px; ${row}">${LONG}<i style="${shortcut}">Ctrl+R</i></div>`
+
+  test("a text that lies on another one", async ({ browser, trial }) => {
+    const placed = "position: absolute; right: 0; top: 0"
+    const over = [`the texts "${LONG}" and "Ctrl+R" lie over each other`]
+    expect(await atTwice(browser, trial({ html: command(placed) }))).toEqual(over)
+    const scrolls = "height: 40px; overflow-y: auto"
+    expect(await atTwice(browser, trial({ html: command(placed, scrolls) }))).toEqual(over)
+    expect(await atTwice(browser, trial({ html: command("flex: none", "display: flex") }))).toEqual([])
   })
 
   const CLAMP =
@@ -154,7 +204,7 @@ test.describe("the sweep of text at 200% finds", () => {
   test("a text that leaves the window", async ({ browser, trial }) => {
     const window = { width: 300, height: 100 }
     const leaves = `the text "${LONG}" leaves the window`
-    const html = tight("width: 0; white-space: nowrap")
+    const html = tight("width: max-content")
     expect(await atTwice(browser, trial({ html, window }))).toContain(leaves)
     // Nobody can scroll to the lower end of what is fixed to the window.
     const panel = tight("position: fixed; left: 0; top: 60px; line-height: 2rem; width: 290px")
@@ -292,6 +342,19 @@ test.describe("the sweep of text at 200% leaves alone", () => {
         `the text "${LONG}" is cut at its side`,
       ])
     }
+  })
+
+  test("a row that is longer than what holds it, in an area that scrolls", async ({ browser, trial }) => {
+    const html = `<div style="width: 400px; overflow-x: auto">${tabs("").replace("overflow-x: auto", "")}</div><p>Theme</p>`
+    expect(await atTwice(browser, trial({ html }))).toEqual([])
+  })
+
+  test("an open panel over the texts of the page", async ({ browser, trial }) => {
+    const panel = (attributes: string, style: string) =>
+      `<div ${attributes} style="position: absolute; margin: 0; background: silver; ${style}">${LONG}</div>`
+    const html = `<div style="position: relative">${"<p>Always light</p>".repeat(5)}${panel("", "inset: 0 auto auto 0")}${panel("popover", "")}</div>`
+    const start = (root: HTMLElement) => root.querySelector<HTMLElement>("[popover]")!.showPopover()
+    expect(await atTwice(browser, trial({ html, start }))).toEqual([])
   })
 
   test("a small label over the corner of what it belongs to", async ({ browser, trial }) => {
