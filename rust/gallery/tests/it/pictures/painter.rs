@@ -41,6 +41,8 @@ impl Picture {
 
 /// The software renderer.
 pub struct Painter {
+    /// Only the trials read it, and those are built on Windows alone.
+    #[cfg(windows)]
     pub adapter: wgpu::AdapterInfo,
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -72,6 +74,7 @@ impl Painter {
         let device = at_once(adapter.request_device(&wgpu::DeviceDescriptor::default()));
         let (device, queue) = device.map_err(|error| error.to_string())?;
         Ok(Self {
+            #[cfg(windows)]
             adapter: adapter.get_info(),
             device,
             queue,
