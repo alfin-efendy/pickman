@@ -452,3 +452,21 @@ each case, and `build/cases/flutter/<component>.json` holds what became of it.
 - A page of the gallery is made of the examples in `design/gallery/`. The first comes from
   `example.dart`, where the documentation takes what stands between `// example` and
   `// end of example`. An example with steps shows its start there; its picture shows the steps.
+
+## The documentation pages
+
+`tools/generate/writers/docs.ts` writes one page for each contract, built or not, into
+`docs/components/`, and the same page into the folder `docs` of `web/svelte`, `flutter/pickman` and
+`rust/crates/egui`. Its helpers stand in `tools/generate/docs/`, one file for each section. Never change a
+page by hand: change the contract or the example, and run `bun run generate`.
+
+- The example of a language is what stands between the two marks of `example.svelte`, `example.dart` or
+  `example.rs` in the folder of the component in each gallery. The indentation that all of its lines share
+  goes away. A file without one of the marks stops the generator.
+- While a contract says `true` for a platform and that file is not there, the page says "Its example is
+  missing" and names the file. `bun run generate` goes on, because the look of a component is generated
+  before anybody can write its example.
+- Below the heading of its language is the only place where a page says whether a platform is built. So
+  branches that build the platforms of one component side by side merge without a conflict. Keep it that way.
+- A text of a contract is plain text with code between backticks. The writer escapes what Markdown would take
+  for a tag, for emphasis or for the end of a cell.
