@@ -2,6 +2,7 @@
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/src/shared/part.dart';
 import 'package:pickman_gallery/mounted.dart';
 import 'package:pickman_gallery/use.dart';
@@ -55,11 +56,7 @@ Rect rectOf(Placed placed) {
 /// is cut off, or lies outside the window.
 Rect? seenOf(Placed placed) {
   final box = placed.element.renderObject! as RenderBox;
-  // An opacity may stand inside the part, around all that it draws.
-  for (RenderObject? inside = box; inside != null;) {
-    if (_hides(inside)) return null;
-    inside = inside is RenderObjectWithChildMixin ? inside.child : null;
-  }
+  if (_isFadedOut(box)) return null;
   var rect = Offset.zero & box.size;
   RenderObject child = box;
   for (var parent = box.parent; parent != null; parent = parent.parent) {
@@ -87,6 +84,36 @@ bool _hides(RenderObject object) => switch (object) {
   RenderAnimatedOpacity(:final opacity) => opacity.value == 0,
   _ => false,
 };
+
+/// Whether opacities of 0 inside the object hide all that it draws. What draws nothing anyway, such as
+/// a mere press area, counts as seen.
+bool _isFadedOut(RenderObject object) {
+  if (!_holdsHiding(object)) return false;
+  final canvas = TestRecordingCanvas();
+  _Painting(canvas).paintChild(object, Offset.zero);
+  return !canvas.invocations.any(
+    (call) => '${call.invocation.memberName}'.startsWith('Symbol("draw'),
+  );
+}
+
+/// Paints on a canvas of its own and leaves the screen as it is. These two would keep the offset that
+/// they are painted at, and a panel that follows the first would move with it.
+class _Painting extends TestRecordingPaintingContext {
+  _Painting(super.canvas);
+
+  @override
+  void paintChild(RenderObject child, Offset offset) =>
+      child is RenderLeaderLayer || child is RenderShaderMask
+      ? child.visitChildren((inside) => paintChild(inside, offset))
+      : super.paintChild(child, offset);
+}
+
+bool _holdsHiding(RenderObject object) {
+  if (_hides(object)) return true;
+  var found = false;
+  object.visitChildren((child) => found = found || _holdsHiding(child));
+  return found;
+}
 
 /// Whether the text at a part goes from right to left.
 bool isRightToLeft(Placed placed) =>

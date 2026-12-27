@@ -276,6 +276,19 @@ void main() {
       ('is off stage', (Widget panel) => Offstage(child: panel)),
       ('has no opacity', (Widget panel) => Opacity(opacity: 0, child: panel)),
       (
+        'has only content without opacity',
+        (Widget panel) => Part(
+          'panel',
+          child: Stack(
+            children: [
+              Opacity(opacity: 0, child: panel),
+              const Opacity(opacity: 0, child: Text('Rows')),
+              const SizedBox.shrink(),
+            ],
+          ),
+        ),
+      ),
+      (
         'lies outside the window',
         (Widget panel) =>
             Transform.translate(offset: const Offset(0, 900), child: panel),
@@ -300,6 +313,76 @@ void main() {
         said: 'visible: panel: expected false, found true',
       );
     }
+
+    // A box that hides its mark while it is not checked.
+    const mark = Opacity(opacity: 0, child: Text('Mark'));
+    for (final (what, drawn) in const [
+      (
+        'a fill around it',
+        ColoredBox(
+          color: Color(0xFF000000),
+          child: Stack(children: [mark, mark]),
+        ),
+      ),
+      ('a text beside it', Stack(children: [mark, Text('Rows')])),
+    ]) {
+      testWidgets('no fault where a part hides one content but draws $what', (
+        tester,
+      ) async {
+        expect(
+          await run(
+            tester,
+            (options, emit) => box('panel', child: drawn),
+            expect: {
+              'visible': {'panel': true},
+            },
+          ),
+          isEmpty,
+        );
+      });
+    }
+
+    testWidgets('no fault in the place of what follows a part with one', (
+      tester,
+    ) async {
+      final link = LayerLink();
+      expect(
+        await run(
+          tester,
+          (options, emit) => stack([
+            Part(
+              'control',
+              child: CompositedTransformTarget(
+                link: link,
+                child: const SizedBox(
+                  width: 100,
+                  height: 48,
+                  child: Stack(children: [mark, Text('Rows')]),
+                ),
+              ),
+            ),
+            CompositedTransformFollower(
+              link: link,
+              offset: const Offset(0, 48),
+              child: box('panel'),
+            ),
+          ]),
+          steps: [
+            {'press': 'control'},
+            // Draws the next frame.
+            {
+              'set': {'checked': true},
+            },
+          ],
+          expect: {
+            'place': [
+              ['panel', 'below', 'control'],
+            ],
+          },
+        ),
+        isEmpty,
+      );
+    });
 
     fault(
       'the role',
