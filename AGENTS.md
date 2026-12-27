@@ -210,3 +210,35 @@ themselves use.
   about the design, not a value to invent.
 - Nothing is published to a registry. Every package is marked "All rights reserved" and
   publishing is switched off.
+
+## egui components and their contracts
+
+`tools/generate/writers/look-egui.ts` writes these files from the contracts that have `"egui": true`.
+Its helpers, and what its tests share, stand in `tools/generate/look/egui/`.
+
+- `rust/crates/egui/src/components/<component>/look.rs` holds the enums, the entries such as
+  `TabsItem`, the events and the answer such as `ButtonEvent` and `ButtonAnswer`, the numbers, the
+  movements such as `CONTROL_SCALE_MOTION`, and one function for each property of a part, such as
+  `control_fill(colors, variant, state)`. A function asks only for what its value depends on and gives
+  `Option` where a value can be `none`. The component names it with
+  `#[rustfmt::skip] pub(crate) mod look;`.
+- `States`, `Choices`, `TextLook`, `Movement`, `Content` and `IconOption` stand in `shared/look.rs`.
+  Hand a function every state that holds: it takes the last one that the value names.
+- `rust/crates/egui/src/components.rs` is the list that `pickman_egui` exports.
+- A component has `new(…)` with the required options in the order of the contract and then the value
+  that changes as `&mut`, a method for every other option, and `show(ui)`. The main content is the
+  closure of `show(ui, |ui| …)`; `open` and other contents are methods. A component whose value is a list
+  while `multiple` is on also has `multiple(…)` beside `new(…)`. `show` pushes each event into the
+  answer in the order in which the contract expects it; an event of an entry carries its part, such as
+  `row/copy-path`.
+- `rust/gallery/src/mounts.rs` calls each component with every option of its contract, so one that
+  forgets an option does not compile. `47-rust-options.ts` names an option that `new` does not take.
+  `COMPONENTS` lists the mount, the first example and the fixtures of each. Its `mount` is None when
+  only a fixture can show the component. A value that changes is written back into the options; `open`
+  and any further one is given to the component only when the options hold it.
+- A person writes, for each built component, `rust/crates/egui/tests/it/<component>.rs`, and in
+  `rust/gallery/src/components/<component>/` the file `example.rs` with `pub fn example(ui)` and one
+  file for each fixture with `pub fn <fixture>(ui, options, emit)`.
+- For Toast the mount gives the `ToastHandle` of `Toaster::toast(ctx, …)`. It is called once, not in
+  every frame, and `emit_toast` tells its events.
+- The tests of the writer build what it writes in small workspaces below `rust/target/look-egui/`.

@@ -23,13 +23,18 @@ mod tests {
     fn draw(options: &mut Options) -> Vec<(String, Option<Value>)> {
         let group = &COMPONENTS[0];
         assert_eq!(group.name, "toggle-group");
-        assert!(group.mount.is_none(), "its trigger is required, and only a fixture has one");
+        assert!(
+            group.mount.is_none(),
+            "its trigger is required, and only a fixture has one"
+        );
         let (name, menu) = group.fixtures[0];
         assert_eq!(name, "menu");
         let mut events = Vec::new();
         let mut drawn = egui::Context::default().run_ui(egui::RawInput::default(), |ui| {
             events.clear();
-            menu(ui, options, &mut |name, value| events.push((name.to_owned(), value)));
+            menu(ui, options, &mut |name, value| {
+                events.push((name.to_owned(), value))
+            });
         });
         // egui minds a picture that nobody paints.
         drawn.textures_delta.clear();
@@ -44,7 +49,9 @@ mod tests {
         let wide = Options::default().with("value", "wide").with("label", "Wide");
         vec![
             entry("action").with("label", "Copy path").with("icon", "copy"),
-            entry("radio").with("value", "compact").with("options", vec![wide]),
+            entry("radio")
+                .with("value", "compact")
+                .with("options", vec![wide]),
             entry("submenu")
                 .with("label", "Share")
                 .with("items", vec![entry("separator")]),

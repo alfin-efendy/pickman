@@ -325,6 +325,7 @@ const ALLOWED = [
   "clippy::needless_bool",
   "clippy::needless_lifetimes",
   "clippy::too_many_arguments",
+  "clippy::unnecessary_find_map",
 ]
 
 function importsOf(code: string): string[] {

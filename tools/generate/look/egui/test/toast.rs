@@ -30,7 +30,10 @@ pub struct ToastHandle {
 
 impl ToastHandle {
     pub fn title(&self) -> &str {
-        self.shown.action.as_ref().map_or(&self.shown.title, |action| &action.label)
+        self.shown
+            .action
+            .as_ref()
+            .map_or(&self.shown.title, |action| &action.label)
     }
 }
 
