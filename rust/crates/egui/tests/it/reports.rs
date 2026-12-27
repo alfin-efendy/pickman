@@ -63,9 +63,12 @@ fn an_accent_with_transparency_is_one_line() {
         }
     });
     let Some(lines) = lines else { return };
-    assert_eq!(lines.len(), 1, "{lines:?}");
-    assert!(lines[0].starts_with("pickman: "), "{lines:?}");
-    assert!(lines[0].contains("#0285f780"), "{lines:?}");
+    assert_eq!(
+        lines,
+        [
+            "pickman: Theme.primary: #0285f780 has transparency, so the last accent stays. An accent is opaque."
+        ]
+    );
 }
 
 #[test]

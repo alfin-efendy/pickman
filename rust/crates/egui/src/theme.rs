@@ -151,7 +151,7 @@ impl Theme {
             let given = if light.is_opaque() { dark } else { light };
             let Color { r, g, b, a } = given;
             let message = format!(
-                "#{r:02x}{g:02x}{b:02x}{a:02x} has transparency, so the last accent stays.                  An accent is opaque."
+                "#{r:02x}{g:02x}{b:02x}{a:02x} has transparency, so the last accent stays. An accent is opaque."
             );
             report(ctx, "Theme.primary", &message);
         }
