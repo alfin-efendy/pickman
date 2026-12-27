@@ -8,8 +8,8 @@ import { GENERATED_BY } from "../generate/types"
 import { start } from "./tool"
 import type { CheckResult, Failure } from "./types"
 
-/** Folders whose files the formatting checks leave alone. */
-export const LEFT_ALONE = ["design/", "docs/"]
+/** Folders whose files the formatting checks leave alone. The third holds copies of the first. */
+export const LEFT_ALONE = ["design/", "docs/", "flutter/gallery/assets/contracts/"]
 
 /** Every file git tracks, with forward slashes, relative to the root. */
 export function tracked(root: string): string[] {
