@@ -211,6 +211,28 @@ describe("what stands on some platforms only", () => {
     expect(without).not.toMatch(/OPENS_AFTER|FACE_HEIGHT_MOTION|FACE_OPACITY_MOTION/)
   })
 
+  test("an event of an entry or a group with `only` is written for egui when it is named, and else not", () => {
+    const later = (only: ("web" | "egui")[]) => {
+      const toast = small("Toast", {
+        options: {
+          title: { type: "string", required: true },
+          action: {
+            type: "group",
+            fields: {
+              label: { type: "string", required: true },
+              onPress: { type: "event" },
+              onHold: { type: "event", only },
+            },
+          },
+        },
+      })
+      return fileOf([toast], "toast/look.rs") + fileOf([toast], "gallery/src/mounts.rs")
+    }
+    expect(later(["egui"])).toContain("ActionHold,")
+    expect(later(["web"])).toContain("ActionPress,")
+    expect(later(["web"])).not.toMatch(/hold/i)
+  })
+
   test("a value along the device takes `pointer`", () => {
     const look = fileOf([everyForm()], LOOK)
     expect(look).toContain("pub fn control_height() -> f32 {\n    Control::BASE.pointer_md\n}")

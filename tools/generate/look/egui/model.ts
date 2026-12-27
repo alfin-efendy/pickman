@@ -130,7 +130,9 @@ export function modelOf(contract: Contract): Model {
   const structOf = (options: Options, type: string): Struct => {
     const made: Struct = { name: claim(type), fields: [], events: [] }
     structs.push(made)
-    made.events = Object.keys(options).filter((field) => options[field]!.type === "event")
+    made.events = Object.entries(options)
+      .filter(([, option]) => onEgui(option) && option.type === "event")
+      .map(([event]) => event)
     made.fields = fieldsOf(options, type)
     return made
   }
