@@ -210,3 +210,34 @@ themselves use.
   about the design, not a value to invent.
 - Nothing is published to a registry. Every package is marked "All rights reserved" and
   publishing is switched off.
+
+## Svelte components and their contracts
+
+`tools/generate/writers/look-svelte.ts` writes three files from the contracts that have `"web": true`.
+Its helpers, and what its tests share, stand in `tools/generate/look/svelte/`.
+
+- `web/svelte/src/<component>/look.ts` holds `ButtonOptions`, the types of the choices and of the
+  entries, such as `ButtonVariant` and `DropdownMenuAction`, and `buttonDefaults`, `buttonMotion` and
+  `buttonNumbers`. The `transition` of a movement goes to the behaviour layer as it stands. `reduced`
+  says what stays of it under reduced motion.
+- `look.css` beside it holds every value of the parts, in the cascade layer `pickman`. The component
+  imports it with `import "./look.css"` and gives a part the class `pm-button-control`. The outermost
+  element also gets the class `pm-button`; without it, the outermost part counts as that element, and
+  one component inside another of its kind takes the values of the outer one.
+- The outermost element carries the attributes: `data-variant="outline"`, `data-pressed="true"`,
+  `data-state-pressed`, `data-choice-selected`. An option that is neither a choice nor yes or no is
+  `data-icon="set"`, or has no attribute. A state counts as soon as its attribute is there, and Svelte
+  writes `data-state-pressed="false"` for `false`, so give `undefined` instead.
+- The part of an entry in a list carries `data-entry` with its kind, `item` where a list has only one
+  kind, and the attributes of its own fields, states and choices. Inside it, only these count. The
+  options of the component still come from the outermost element. No entry stands inside another one.
+- Code reads a scale and an `offset` from a variable, such as `--pm-button-control-scale`, and the
+  smallest press area from `--pm-button-press-area`. Neither the line nor the shadow of a part takes
+  room: both are its `box-shadow`. `look.css` has no transitions; the component starts them.
+- A component takes `Props<ButtonOptions>` and writes `{...rest satisfies Rest<ButtonOptions>}` on its
+  outermost element, both from `shared/rest.ts`. An option that it forgets is then an error that names
+  the option. `28-web-options.ts` fails for a component without that line.
+- `web/gallery/src/every-option.svelte` uses every option of every built component. A content is a
+  component of its own there, such as `<CardFooter>`, and stands in `CardOptions` as `footer?: never`.
+  The main content stands between the tags, beside a trigger as `<DialogContent>`. `wayOf` in
+  `types.ts` settles which is which.

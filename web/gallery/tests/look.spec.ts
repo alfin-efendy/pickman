@@ -213,7 +213,15 @@ for (const name of BROWSERS)
             .map((state) => `data-state-${state}`)
             .join(" ")}></div>`,
       )
-      const page = await open(browser, [everyForm()], body.join(""))
+      // Nor does the order count in which the contract writes them.
+      const contract = everyForm()
+      for (const property of ["fill", "ring"] as const) {
+        const { state } = contract.parts["control"]![property] as { state: Record<string, string> }
+        contract.parts["control"]![property] = {
+          state: Object.fromEntries(Object.entries(state).reverse()) as Record<string, "none">,
+        }
+      }
+      const page = await open(browser, [contract], body.join(""))
 
       const fills: Record<string, string> = {
         rest: await colorOf(page, "--pm-color-card"),

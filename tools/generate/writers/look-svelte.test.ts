@@ -132,12 +132,13 @@ describe("the look file of the contract with every form", () => {
 })
 
 describe("movements of one property", () => {
-  test("each carry when they play", async () => {
+  test("each carry when they play, and those of another platform are left out", async () => {
     const spring = "{motion.spring.panel}" as const
     const contract = small("Popover", {
       motion: [
         { what: "control.y", when: "it opens", from: 8, to: 0, spring },
         { what: "control.y", when: "it closes", to: 8, spring },
+        { what: "control.x", when: "a drag ends", to: 0, spring, only: ["flutter"] },
       ],
     })
     const motion = (await exportsOf(contract))["popoverMotion"]
