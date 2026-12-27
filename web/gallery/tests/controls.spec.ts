@@ -1,7 +1,7 @@
 // What Button and Switch share with every control to come: the press, the focus line and the press area.
 // It runs in three browsers, because each has its own way with the focus and with a press.
 
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 
 import { decode } from "../../../tools/pictures/png"
 import { openBundle } from "./runner/bundle"
@@ -565,6 +565,50 @@ test.describe("a page from a server whose scripts come late", () => {
     await page.evaluate(() => (window as never as Waking).wake())
     expect((await lookOf(page, "button")).states).toEqual([])
     await context.close()
+  })
+})
+
+test.describe("a control in the document of another window", () => {
+  /** The control in the frame, once it is drawn with its styles, and where its middle is on the page. */
+  async function controlIn(page: Page, width: string) {
+    const control = page.frameLocator("iframe").locator("[data-pressable]")
+    await expect(control).toHaveCSS("width", width)
+    const box = (await control.boundingBox())!
+    return { control, middle: { x: box.x + box.width / 2, y: box.y + box.height / 2 } }
+  }
+
+  const states = (control: Locator) =>
+    control.evaluate((it) => it.getAttributeNames().filter((name) => name.startsWith("data-state-")))
+
+  test("does not look pressed any more when the mouse has let go", async ({ open }) => {
+    await open("in-a-frame", { with: { kind: "switch", beside: "nothing" } }, async (page) => {
+      const { control, middle } = await controlIn(page, "48px")
+      await mouseTo(page, middle)
+      await page.mouse.down()
+      await draw(page)
+      expect(await states(control)).toEqual(["data-state-hover", "data-state-pressed"])
+      await page.mouse.up()
+      await draw(page)
+      expect(await states(control)).toEqual(["data-state-hover"])
+      expect(await events(page)).toEqual([["onPress"]])
+    })
+  })
+
+  test("answers beside itself again once nothing else is there", async ({ open }) => {
+    await open("in-a-frame", { with: { kind: "small", beside: "button" } }, async (page) => {
+      const { control, middle } = await controlIn(page, "12px")
+      const beside = { x: middle.x + 6 + 2, y: middle.y }
+      await mouseTo(page, middle)
+      await mouseTo(page, beside)
+      expect(await states(control)).toEqual([])
+      await page
+        .frameLocator("iframe")
+        .locator("#behind")
+        .evaluate((button) => (button.style.visibility = "hidden"))
+      await mouseTo(page, { x: beside.x + 40, y: beside.y })
+      await page.mouse.click(beside.x, beside.y)
+      expect(await events(page)).toEqual([["onPress"]])
+    })
   })
 })
 

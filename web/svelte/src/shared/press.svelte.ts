@@ -77,9 +77,9 @@ export function pressable(options: PressOptions): Pressable {
       isInside = true
       forgetPointer()
       const ends = [
-        on(window, "pointerup", letGo, { capture: true }),
+        on(windowOf(element), "pointerup", letGo, { capture: true }),
         // Something else has taken it over: the page scrolls, or a link is dragged.
-        on(window, "pointercancel", letGo, { capture: true }),
+        on(windowOf(element), "pointercancel", letGo, { capture: true }),
       ]
       forgetPointer = () => ends.forEach((end) => end())
     }
@@ -127,7 +127,7 @@ export function pressable(options: PressOptions): Pressable {
       const elsewhere = (event: PointerEvent) => {
         if (!event.composedPath().includes(element)) leave(event)
       }
-      return on(window, "pointermove", elsewhere, { capture: true })
+      return on(windowOf(element), "pointermove", elsewhere, { capture: true })
     })
 
     function key(event: KeyboardEvent) {
@@ -149,7 +149,8 @@ export function pressable(options: PressOptions): Pressable {
     // that is none, so where there may be one, the mouse has to move first.
     element.dataset["listens"] = ""
     isLined = hasFocus() && element.matches(":focus-visible")
-    isHovered = element.matches(":hover") && !matchMedia("(hover: none), (any-pointer: coarse)").matches
+    const mayBeTouch = "(hover: none), (any-pointer: coarse)"
+    isHovered = element.matches(":hover") && !windowOf(element).matchMedia(mayBeTouch).matches
 
     const ends = [
       on(element, "pointerenter", enter),
@@ -200,6 +201,9 @@ export function pressable(options: PressOptions): Pressable {
   }
 }
 
+/** The one in which the control stands. An application may draw into another one than that of its script. */
+const windowOf = (element: Element) => element.ownerDocument.defaultView!
+
 const isIn = ({ left, top, right, bottom }: DOMRect, { clientX: x, clientY: y }: PointerEvent) =>
   x >= left && x < right && y >= top && y < bottom
 
@@ -226,8 +230,8 @@ function givesWay(element: HTMLElement, event: PointerEvent): boolean {
     givesWay(element, event)
   }
   const ends = [
-    on(window, "pointermove", comeBack, { capture: true }),
-    on(window, "pointerdown", comeBack, { capture: true }),
+    on(windowOf(element), "pointermove", comeBack, { capture: true }),
+    on(windowOf(element), "pointerdown", comeBack, { capture: true }),
   ]
   return true
 }
