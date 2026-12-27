@@ -59,12 +59,13 @@ GalleryPage componentPage(
     ),
 ]);
 
-/// An example with a text size of its own. The user may have set a larger one, which stays.
-Widget _scaled(BuildContext context, num? scale, Widget child) =>
-    scale == null || MediaQuery.textScalerOf(context).scale(1) >= scale
-    ? child
-    : MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(textScaler: TextScaler.linear(scale.toDouble())),
-        child: child,
-      );
+/// An example with a text size of its own. Where the user has set one too, the larger one holds.
+Widget _scaled(BuildContext context, num? scale, Widget child) {
+  final ofUser = MediaQuery.textScalerOf(context).scale(1);
+  if (scale == null || ofUser != 1 && ofUser >= scale) return child;
+  return MediaQuery(
+    data: MediaQuery.of(context)
+        .copyWith(textScaler: TextScaler.linear(scale.toDouble())),
+    child: child,
+  );
+}

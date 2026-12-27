@@ -147,6 +147,22 @@ void main() {
       expect(find.text('{} at 30'), findsOneWidget);
     });
 
+    testWidgets('shows a text smaller where the example asks for it', (
+      tester,
+    ) async {
+      final page = componentPage('trial', component, const [
+        {'name': 'first'},
+        {'name': 'small', 'textScale': 0.8},
+      ]);
+      await open(tester, page);
+      expect(find.text('{} at 8'), findsOneWidget);
+      // A size that the user has set comes first.
+      for (final (textScale, text) in [(0.9, '{} at 9'), (2.0, '{} at 20')]) {
+        await open(tester, page, textScale: textScale);
+        expect(find.text(text), findsOneWidget);
+      }
+    });
+
     testWidgets('gives a value that the component changes back to it', (
       tester,
     ) async {
