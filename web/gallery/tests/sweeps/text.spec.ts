@@ -62,6 +62,45 @@ test.describe("the sweep of text at 200% finds", () => {
     expect(await atTwice(browser, trial({ html: low }))).toEqual([inItsHeight])
   })
 
+  /** Four tabs in a row that scrolls. At 200% they are wider than it. */
+  const tabs = (style: string, attributes = "") => {
+    const names = ["General", "Model", "Permissions", "Commands"]
+    const all = names.map((name) => `<b style="flex: none; padding: 0 14px">${name}</b>`)
+    return `<div ${attributes} style="display: flex; width: 400px; overflow-x: auto; ${style}">${all.join("")}</div>`
+  }
+  /** A panel that scrolls, with more than one line in it. */
+  const panel = (style: string) =>
+    `<div style="display: flex; flex-direction: column; width: 600px; height: 56px; overflow-y: auto; ${style}"><b style="flex: none">${LONG}</b><b style="flex: none">Follow the system</b></div>`
+
+  test("a text that begins where nobody can scroll to", async ({ browser, trial }) => {
+    const outOfReach = (name: string) => [`the text "${name}" begins where nobody can scroll to`]
+    const centred = "justify-content: center"
+    expect(await atTwice(browser, trial({ html: tabs(centred) }))).toEqual(outOfReach("General"))
+    expect(await atTwice(browser, trial({ html: tabs(centred, 'dir="rtl"') }))).toEqual(outOfReach("General"))
+    expect(await atTwice(browser, trial({ html: panel(centred) }))).toEqual(outOfReach(LONG))
+    // It stands in the window at first.
+    const start = (root: HTMLElement) => void (root.firstElementChild!.scrollLeft = 999)
+    expect(await atTwice(browser, trial({ html: tabs(centred), start }))).toEqual(outOfReach("General"))
+  })
+
+  test("nothing in the same rows when the user reaches all of them", async ({ browser, trial }) => {
+    for (const html of [
+      tabs(""),
+      tabs("", 'dir="rtl"'),
+      tabs("justify-content: safe center"),
+      tabs("flex-direction: row-reverse"),
+      tabs("flex-direction: row-reverse", 'dir="rtl"'),
+      panel(""),
+      panel("flex-direction: column-reverse"),
+    ]) {
+      expect(await atTwice(browser, trial({ html })), html).toEqual([])
+      const start = (root: HTMLElement) => {
+        for (const way of [-999, 999]) root.firstElementChild!.scrollBy(way, way)
+      }
+      expect(await atTwice(browser, trial({ html, start })), `${html}, scrolled`).toEqual([])
+    }
+  })
+
   const CLAMP =
     "width: 260px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden"
 

@@ -476,6 +476,8 @@ list to change.
   Typography with `maxLines` may end with one on its last line. A second copy of a label may be cut, as in
   the pill of Tabs, when it is `aria-hidden`.
 - An ellipsis shows only in the element whose own lines hold the text, not in a flex box around it.
+- What scrolls does not centre its content, or does so with `safe center`: when that is too long, nobody can
+  scroll to its start.
 - Without JavaScript an example has to show the same texts, names and colours as with it, before its
   steps. So a server renders what is open at the start, and no text waits for a script to fade in. A
   stylesheet may fade it in. The copy of a label in a pill, which is `aria-hidden`, may come from a script:

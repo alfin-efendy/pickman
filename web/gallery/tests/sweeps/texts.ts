@@ -104,6 +104,22 @@ const scrolls = (overflow: string) => overflow === "auto" || overflow === "scrol
 
 const within = (value: number, least: number, most: number) => Math.min(Math.max(value, least), most)
 
+/**
+ * Whether a line begins before the edge at which an element that scrolls begins. Nobody can scroll there:
+ * the start of a row that is centred and too long is lost. Such an edge lies on the right when one reads
+ * from right to left, and at the other end when the entries stand the other way round.
+ */
+function isOutOfReach(line: Box, at: Element, box: Box, style: CSSStyleDeclaration): boolean {
+  const { overflowX, overflowY, direction } = style
+  const isTurned = (way: string) => style.display.endsWith("flex") && style.flexDirection === way
+  const isFromRight = (direction === "rtl") !== isTurned("row-reverse")
+  const across = isFromRight ? line.right - (box.right - at.scrollLeft) : box.left - at.scrollLeft - line.left
+  const down = isTurned("column-reverse")
+    ? line.bottom - (box.bottom - at.scrollTop)
+    : box.top - at.scrollTop - line.top
+  return (scrolls(overflowX) && across > LEAST) || (scrolls(overflowY) && down > LEAST)
+}
+
 /** Where a line stands once the user has scrolled to it. */
 const scrolledTo = (line: Box, box: Box, style: CSSStyleDeclaration): Box => ({
   ...line,
@@ -200,6 +216,8 @@ function lookAt(text: Text): Look | null {
       const isCutting = cuts(style.overflowX) || cuts(style.overflowY)
       // Folded up on purpose, as the content of something that is closed.
       if (isCutting && !hasArea(inner)) return null
+      if (seen.some((line) => isOutOfReach(line, at, inner, style)))
+        fault ??= "begins where nobody can scroll to"
       seen = seen.map((line) => scrolledTo(line, inner, style))
       if (cuts(style.overflowX) && seen.some((line) => reachesOutAcross(line, inner))) {
         const isMarked = isOwnLine && holdsLines(style) && style.textOverflow.includes("ellipsis")
