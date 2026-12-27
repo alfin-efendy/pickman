@@ -505,6 +505,12 @@ describe("the states and the keys of a page", () => {
     expect(first({ role: "none", name: "label" })).toBe(
       "- A screen reader gets no role for it. Its name is its `label`.",
     )
+    const bySize = (sm: string, md: string, lg: string) => ({ role: { size: { sm, md, lg } }, name: "label" })
+    expect(first(bySize("none", "status", "none"))).toBe(
+      "- A screen reader announces it as `status` (`size` is `md`), by its `label`. " +
+        "It has no role while `size` is `sm` or while `size` is `lg`.",
+    )
+    expect(first(bySize("none", "none", "none"))).toBe(first({ role: "none", name: "label" }))
   })
 })
 

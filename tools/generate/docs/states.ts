@@ -1,25 +1,33 @@
 // The section on the states and the keys of a component: what a screen reader announces, which states
 // change the look, how large the press area is, what the keyboard does, and the numbers behind it.
 
-import type { Contract, ContractNumber, RoleValue } from "../../contracts/types"
+import type { Contract, ContractNumber } from "../../contracts/types"
 import { AXES, branches } from "../../contracts/value"
 import { and, blocks, bullets, code, or, platformsIn, prose, table } from "./text"
 import { endOf, propertiesOf, readings } from "./values"
 
-/** The roles, each with the words for when it holds. */
-const rolesOf = (role: RoleValue): string[] =>
-  readings<string>(role).map(({ when, end }) => (when ? `${code(end)} (${when})` : code(end)))
+/** A role, or that there is none, with the words for when that holds. */
+const roleIn = ({ when, end }: { when: string; end: string }): string =>
+  (end === "none" ? "no role" : code(end)) + (when && ` (${when})`)
 
 function announced({ access }: Contract): string {
   const names = [access.name ?? []].flat().map((name) => `its ${code(name)}`)
-  if (access.role === "none")
+  const { none: without = [], role: named = [] } = Object.groupBy(readings<string>(access.role), ({ end }) =>
+    end === "none" ? "none" : "role",
+  )
+  if (named.length === 0)
     return names.length === 0
       ? "A screen reader gets no role and no name for it."
       : `A screen reader gets no role for it. Its name is ${names.join(", or else ")}.`
-  const as = `A screen reader announces it as ${or(rolesOf(access.role))}`
-  return names.length === 0
-    ? `${as}. It has no name of its own.`
-    : `${as}, ${names.map((name) => `by ${name}`).join(", or else ")}.`
+  const as = `A screen reader announces it as ${or(named.map(roleIn))}`
+  // Some words for a case already begin with "with" or "without".
+  const cases = without.map(({ when }) => (when.startsWith("with") ? when : `while ${when}`))
+  return [
+    names.length === 0
+      ? `${as}. It has no name of its own.`
+      : `${as}, ${names.map((name) => `by ${name}`).join(", or else ")}.`,
+    ...(cases.length > 0 ? [`It has no role ${or(cases)}.`] : []),
+  ].join(" ")
 }
 
 /** The states and the choices that a value of a part names, in the order in which the later one wins. */
@@ -70,7 +78,7 @@ export function statesOf(contract: Contract): string {
         ["Part", "Role", "Name", "States"],
         parts.map(([part, { role, name, states = [] }]) => [
           code(part),
-          rolesOf(role).join("<br>"),
+          readings<string>(role).map(roleIn).join("<br>"),
           name ? code(name) : "none",
           and(states) || "none",
         ]),

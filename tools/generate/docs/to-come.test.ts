@@ -12,7 +12,7 @@ import { readContracts } from "../../contracts/read"
 import type { Contract } from "../../contracts/types"
 import { readTokens } from "../tokens"
 import { write } from "../writers/docs"
-import { headings, SECTIONS, widths } from "./test/read-page"
+import { below, headings, rowOf, SECTIONS, widths } from "./test/read-page"
 import { TO_COME } from "./test/to-come"
 
 const root = mkdtempSync(join(tmpdir(), "pickman-to-come-"))
@@ -33,6 +33,8 @@ afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 const pageOf = (file: string) => pages.get(`docs/components/${file}.md`) ?? `there is no page ${file}`
 
+const statesOf = (file: string) => below(pageOf(file), 2, "States and keys")
+
 describe("the page of a component to come", () => {
   test("has every section and sound tables", () => {
     expect(contracts.size).toBe(10)
@@ -45,5 +47,26 @@ describe("the page of a component to come", () => {
         garbled: undefined,
       })
     }
+  })
+
+  test("says where it has no role, and never takes none for the name of one", () => {
+    const role = (file: string) => statesOf(file).split("\n")[0]
+    expect(role("separator")).toBe(
+      "- A screen reader announces it as `separator` (`decorative` is `false`). It has no name of its own. " +
+        "It has no role while `decorative` is `true`.",
+    )
+    expect(role("badge")).toBe(
+      "- A screen reader announces it as `status` (`live` is `true`), by its `label`. " +
+        "It has no role while `live` is `false`.",
+    )
+    expect(role("typography")).toBe(
+      "- A screen reader announces it as `heading` (with `level`), by its `text`. It has no role without `level`.",
+    )
+    // A part of several kinds says it beside the kind.
+    expect(rowOf(statesOf("dropdown-menu"), "`row`")?.[1]).toContain(
+      "<br>no role (`groupLabel`)<br>`separator` (`separator`)",
+    )
+    for (const file of Object.keys(TO_COME))
+      expect({ file, none: statesOf(file).includes("`none`") }).toEqual({ file, none: false })
   })
 })
