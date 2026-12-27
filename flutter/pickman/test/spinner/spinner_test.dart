@@ -5,22 +5,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
 
+import '../shared/stage.dart' show german;
+
 const red = Color(0xFFEE343B);
 const ms350 = Duration(milliseconds: 350);
-
-const german = PmWords(
-  close: 'Schließen',
-  back: 'Zurück',
-  noResults: 'Keine Treffer',
-  oneResult: '1 Treffer',
-  results: '{count} Treffer',
-  loading: 'Lädt',
-  notifications: 'Mitteilungen',
-  cut: 'Ausschneiden',
-  copy: 'Kopieren',
-  paste: 'Einfügen',
-  selectAll: 'Alles auswählen',
-);
 
 Widget around(
   Widget child, {

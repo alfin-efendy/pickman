@@ -12,7 +12,8 @@ library;
 // end of Badge
 
 // Button
-// not built yet
+export 'button/button.dart' show PmButton;
+export 'button/look.g.dart' show PmButtonVariant, PmButtonSize;
 // end of Button
 
 // Card
@@ -77,7 +78,7 @@ export 'spinner/look.g.dart' show PmSpinnerSize;
 // end of Spinner
 
 // Switch
-// not built yet
+export 'switch/switch.dart' show PmSwitch;
 // end of Switch
 
 // Tabs

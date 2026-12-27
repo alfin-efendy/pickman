@@ -1,0 +1,281 @@
+/// What every control does with a finger, a mouse and a keyboard, as section 1 of the components says.
+library;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import '../theme/moving.dart';
+import '../theme/theme.dart';
+import 'look.dart';
+import 'press_reach.dart';
+
+/// A control that is pressed. [builder] draws it and is given the states that hold: hover, pressed and
+/// focus.
+///
+/// - Hover is for a mouse and a pen. A finger has none.
+/// - Pressed begins when the pointer goes down, and holds while it is down in the press area.
+/// - [onPress] comes when the pointer lets go in the press area, and at once for one of the [keys].
+/// - Focus holds while the control has the focus and the user came to it with the keyboard. A press
+///   gives the control the focus too.
+///
+/// The control is as large as what [builder] draws. Its press area is at least [least] in both
+/// directions, reaches out of the control where that is smaller, and takes no room in the layout.
+class Pressable extends StatefulWidget {
+  const Pressable({
+    super.key,
+    required this.least,
+    required this.semantics,
+    required this.builder,
+    this.onPress,
+    this.disabled = false,
+    this.focusNode,
+    this.keys = enterAndSpace,
+  });
+
+  /// The keys of a Button.
+  static const enterAndSpace = [
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.space,
+  ];
+
+  final double least;
+
+  /// The role, the name and the states of the control. A screen reader gets nothing of what [builder]
+  /// draws. That it is disabled, has the focus and can be pressed is added here.
+  final SemanticsProperties semantics;
+
+  final Widget Function(BuildContext context, Set<LookState> states) builder;
+
+  /// Null while the control is busy: it then keeps the focus and takes no press.
+  final VoidCallback? onPress;
+
+  /// It reacts to nothing, and Tab skips it. To dim it is up to [builder].
+  final bool disabled;
+
+  /// The focus of the control. Without one, it makes its own.
+  final FocusNode? focusNode;
+
+  final List<LogicalKeyboardKey> keys;
+
+  @override
+  State<Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<Pressable> {
+  FocusNode? _own;
+  FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
+
+  var _hovered = false;
+
+  /// The pointer that went down on the control, until it lets go.
+  int? _pointer;
+
+  /// Whether that pointer is in the press area.
+  var _isInside = false;
+
+  /// Whether the focus came from the keyboard.
+  var _focusedByKey = false;
+
+  bool get _takesPress => !widget.disabled && widget.onPress != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _LastInput.watch();
+  }
+
+  @override
+  void dispose() {
+    _LastInput.unwatch();
+    _own?.dispose();
+    super.dispose();
+  }
+
+  bool _isInArea(Offset position) =>
+      (context.findRenderObject()! as RenderPressArea).area.contains(position);
+
+  void _press() {
+    // First, so that a panel that opens now gives the focus back to this control.
+    _focus.requestFocus();
+    if (_focusedByKey && !_LastInput.wasKey) {
+      setState(() => _focusedByKey = false);
+    }
+    widget.onPress!();
+  }
+
+  void _goDown(PointerDownEvent event) {
+    if (_pointer != null || event.buttons != kPrimaryButton) return;
+    setState(() {
+      _pointer = event.pointer;
+      _isInside = true;
+    });
+  }
+
+  void _move(PointerMoveEvent event) {
+    if (event.pointer != _pointer) return;
+    final isInside = _isInArea(event.localPosition);
+    if (isInside != _isInside) setState(() => _isInside = isInside);
+  }
+
+  void _letGo(PointerEvent event) {
+    if (event.pointer == _pointer) _release();
+  }
+
+  void _release() {
+    if (_pointer != null) setState(() => _pointer = null);
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final isOne = widget.keys.any(
+      (key) => SingleActivator(key).accepts(event, HardwareKeyboard.instance),
+    );
+    if (!isOne) return KeyEventResult.ignored;
+    // A key that is held down presses once.
+    if (event is KeyDownEvent && _takesPress) _press();
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final states = {
+      if (_hovered && !widget.disabled) LookState.hover,
+      if (_pointer != null && _isInside && _takesPress) LookState.pressed,
+      if (_focusedByKey) LookState.focus,
+    };
+    return PressArea(
+      least: widget.least,
+      child: Semantics.fromProperties(
+        container: true,
+        properties: widget.semantics,
+        child: Semantics(
+          enabled: !widget.disabled,
+          onTap: _takesPress ? _press : null,
+          child: MouseRegion(
+            onEnter: (_) => setState(() => _hovered = true),
+            onExit: (_) => setState(() => _hovered = false),
+            // In a list that scrolls, Flutter reports a press up to 100 ms late. So the pressed look
+            // follows the pointer itself.
+            child: Listener(
+              onPointerDown: _goDown,
+              onPointerMove: _move,
+              onPointerUp: _letGo,
+              onPointerCancel: _letGo,
+              child: RawGestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                gestures: {_Tap: _tap},
+                child: Focus(
+                  focusNode: _focus,
+                  canRequestFocus: !widget.disabled,
+                  onFocusChange: (hasFocus) => setState(
+                    () => _focusedByKey = hasFocus && _LastInput.wasKey,
+                  ),
+                  onKeyEvent: _onKey,
+                  child: ExcludeSemantics(
+                    child: Builder(
+                      builder: (context) => widget.builder(context, states),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  late final _tap = GestureRecognizerFactoryWithHandlers<_Tap>(
+    _Tap.new,
+    (tap) => tap
+      ..onTapUp = (details) {
+        if (_takesPress && _isInArea(details.localPosition)) _press();
+      }
+      ..onTapCancel = _release,
+  );
+}
+
+/// A tap that may go anywhere before it lets go, because only where it lets go counts. A list that
+/// scrolls still takes it over.
+class _Tap extends TapGestureRecognizer {
+  _Tap() : super(preAcceptSlopTolerance: null, postAcceptSlopTolerance: null);
+}
+
+/// What the user touched last: the keyboard, or a finger, a mouse or a pen. The focus line shows only
+/// where the keyboard brought the focus, and Flutter does not tell a click from a key.
+abstract final class _LastInput {
+  static var _watchers = 0;
+  static var _wasKey = false;
+
+  /// Whether it was a key. Those of a keyboard on the screen do not count.
+  static bool get wasKey =>
+      _wasKey &&
+      FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+
+  /// Listens as long as there is a control.
+  static void watch() {
+    if (_watchers++ > 0) return;
+    HardwareKeyboard.instance.addHandler(_onKey);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+  }
+
+  static void unwatch() {
+    if (--_watchers > 0) return;
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+  }
+
+  static bool _onKey(KeyEvent event) {
+    _wasKey = true;
+    return false;
+  }
+
+  static void _onPointer(PointerEvent event) {
+    if (event is PointerDownEvent) _wasKey = false;
+  }
+}
+
+/// Shows [child] at [scale] and goes there on the spring of [motion], as a control does while it is
+/// pressed. The press area keeps its size.
+class PressScale extends StatefulWidget {
+  const PressScale({
+    super.key,
+    required this.scale,
+    required this.motion,
+    required this.child,
+  });
+
+  final double scale;
+  final LookMotion motion;
+  final Widget child;
+
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale>
+    with SingleTickerProviderStateMixin {
+  late final _scale = MovingValue(this, widget.scale, MovingKind.place);
+
+  @override
+  void dispose() {
+    _scale.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _scale
+      ..reduced = PmTheme.of(context).reduced
+      ..to(widget.scale, widget.motion.transition!);
+    return AnimatedBuilder(
+      animation: _scale,
+      child: widget.child,
+      builder: (context, child) =>
+          Transform.scale(scale: _scale.value, child: child),
+    );
+  }
+}

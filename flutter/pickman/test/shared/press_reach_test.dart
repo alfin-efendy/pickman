@@ -1,0 +1,328 @@
+// A press within the reach of a control arrives although what stands around the control is smaller, and
+// nowhere else. A Switch is 28 high and has a press area of 48, so it reaches 10 up and 10 down.
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman/pickman.dart';
+
+import 'stage.dart';
+
+void main() {
+  /// Who heard a press, in order.
+  late List<String> heard;
+  setUp(() => heard = []);
+
+  Widget toggle(String name) =>
+      PmSwitch(label: name, onCheckedChange: (_) => heard.add(name));
+
+  Finder called(String name) => find.byWidgetPredicate(
+    (widget) => widget is PmSwitch && widget.label == name,
+  );
+
+  /// Presses 8 above the Switch and 8 below it.
+  Future<void> pressAround(WidgetTester tester, String name) async {
+    final rect = tester.getRect(called(name));
+    await tester.tapAt(rect.topCenter - const Offset(0, 8));
+    await tester.tapAt(rect.bottomCenter + const Offset(0, 8));
+  }
+
+  testWidgets('in a Row that is as low as the Switch, beside its text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Reduce motion', style: TextStyle(fontSize: 14)),
+            toggle('motion'),
+          ],
+        ),
+      ),
+    );
+    final row = tester.getRect(find.byType(Row));
+    expect(row.height, 28);
+    await pressAround(tester, 'motion');
+    expect(heard, ['motion', 'motion']);
+
+    final rect = tester.getRect(called('motion'));
+    await tester.tapAt(rect.topCenter - const Offset(0, 11));
+    await tester.tapAt(rect.centerLeft - const Offset(1, 0));
+    expect(heard, hasLength(2));
+  });
+
+  testWidgets(
+    'a finger that comes from there shows the pressed look, a mouse hover',
+    (tester) async {
+      await tester.pumpWidget(
+        app(
+          const SizedBox(
+            height: 40,
+            child: PmButton(
+              label: 'Save',
+              size: PmButtonSize.sm,
+              variant: PmButtonVariant.secondary,
+            ),
+          ),
+        ),
+      );
+      final button = find.byType(PmButton);
+      final below = tester.getRect(button).bottomCenter + const Offset(0, 3);
+      final finger = await tester.startGesture(below);
+      await tester.pump();
+      await tester.pump(ms160);
+      expect(fillOf(button), PmColors.light.pressed);
+      await finger.up();
+      await mouseOver(tester, below);
+      await tester.pump(ms160);
+      expect(fillOf(button), PmColors.light.hover);
+    },
+  );
+
+  testWidgets('the nearer of two gets it', (tester) async {
+    // 34 from one top to the next, so 6 lie between them.
+    await tester.pumpWidget(
+      app(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [toggle('upper'), toggle('lower')],
+        ),
+      ),
+    );
+    final upper = tester.getRect(called('upper'));
+    await tester.tapAt(upper.bottomCenter + const Offset(0, 2));
+    await tester.tapAt(upper.bottomCenter + const Offset(0, 4));
+    expect(heard, ['upper', 'lower']);
+  });
+
+  testWidgets(
+    'a text beside it does not keep it, a neighbour that is pressed does',
+    (tester) async {
+      await tester.pumpWidget(
+        app(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 20, child: Text('Motion')),
+              toggle('motion'),
+              GestureDetector(
+                onTap: () => heard.add('neighbour'),
+                child: const SizedBox(
+                  height: 20,
+                  width: 48,
+                  child: Text('More'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await pressAround(tester, 'motion');
+      expect(heard, ['motion', 'neighbour']);
+    },
+  );
+
+  testWidgets('a link beside it keeps its press', (tester) async {
+    final link = TapGestureRecognizer()..onTap = () => heard.add('link');
+    addTearDown(link.dispose);
+    await tester.pumpWidget(
+      app(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text.rich(
+              TextSpan(text: 'More', recognizer: link),
+              style: const TextStyle(fontSize: 20),
+            ),
+            toggle('motion'),
+          ],
+        ),
+      ),
+    );
+    await pressAround(tester, 'motion');
+    expect(heard, ['link', 'motion']);
+  });
+
+  testWidgets(
+    'it is before what stands around it, such as a card that is pressed',
+    (tester) async {
+      await tester.pumpWidget(
+        app(
+          GestureDetector(
+            onTap: () => heard.add('card'),
+            child: Container(
+              color: PmColors.light.card,
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [toggle('motion')],
+              ),
+            ),
+          ),
+        ),
+      );
+      await pressAround(tester, 'motion');
+      expect(heard, ['motion', 'motion']);
+    },
+  );
+
+  group('what stands above it', () {
+    Widget under(Widget above) => app(
+      SizedBox(
+        width: 200,
+        height: 200,
+        child: Stack(
+          children: [
+            Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [toggle('motion')],
+              ),
+            ),
+            above,
+          ],
+        ),
+      ),
+    );
+
+    testWidgets('keeps the press, although it does nothing with it', (
+      tester,
+    ) async {
+      // From 4 below the Switch on.
+      await tester.pumpWidget(
+        under(
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 118,
+            bottom: 0,
+            child: ColoredBox(color: PmColors.light.card),
+          ),
+        ),
+      );
+      await pressAround(tester, 'motion');
+      expect(heard, ['motion']);
+    });
+
+    testWidgets('keeps it also where it covers the Switch and not the press', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        under(
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 86,
+            height: 28,
+            child: ColoredBox(color: PmColors.light.card),
+          ),
+        ),
+      );
+      await pressAround(tester, 'motion');
+      expect(heard, isEmpty);
+    });
+  });
+
+  testWidgets('a ground that is drawn below it does not keep it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        SizedBox(
+          width: 200,
+          height: 200,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  onTap: () => heard.add('ground'),
+                  child: ColoredBox(color: PmColors.light.card),
+                ),
+              ),
+              Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [toggle('motion')],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await pressAround(tester, 'motion');
+    expect(heard, ['motion', 'motion']);
+  });
+
+  testWidgets('it ends where something around it cuts it off', (tester) async {
+    await tester.pumpWidget(
+      app(
+        SizedBox(
+          height: 100,
+          child: ListView(
+            children: [
+              Row(children: [toggle('first')]),
+              const SizedBox(height: 300),
+              Row(children: [toggle('last')]),
+            ],
+          ),
+        ),
+      ),
+    );
+    // The upper half of its area lies above the list, and the lower one inside.
+    await pressAround(tester, 'first');
+    expect(heard, ['first']);
+    expect(called('last'), findsNothing);
+  });
+
+  testWidgets('nothing arrives at what is shut off, or at what is not shown', (
+    tester,
+  ) async {
+    for (final off in [
+      (Widget child) => IgnorePointer(child: child),
+      (Widget child) => AbsorbPointer(child: child),
+      (Widget child) => Opacity(opacity: 0, child: IgnorePointer(child: child)),
+    ]) {
+      await tester.pumpWidget(
+        app(
+          off(Row(mainAxisSize: MainAxisSize.min, children: [toggle('off')])),
+        ),
+      );
+      await pressAround(tester, 'off');
+      expect(heard, isEmpty);
+    }
+  });
+
+  testWidgets('a route that opens above it takes the press', (tester) async {
+    final navigator = GlobalKey<NavigatorState>();
+    PageRoute<void> page(Widget child) => PageRouteBuilder<void>(
+      opaque: false,
+      pageBuilder: (_, _, _) => child,
+      transitionDuration: Duration.zero,
+    );
+    await tester.pumpWidget(
+      PmTheme(
+        child: WidgetsApp(
+          color: PmColors.light.background,
+          navigatorKey: navigator,
+          onGenerateRoute: (_) => page(
+            Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [toggle('page')],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await pressAround(tester, 'page');
+    expect(heard, ['page', 'page']);
+    navigator.currentState!.push(page(const SizedBox.shrink()));
+    await tester.pumpAndSettle();
+    await pressAround(tester, 'page');
+    expect(heard, hasLength(2));
+  });
+}

@@ -15,7 +15,38 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Badge
 
   // Button
-  // not built yet
+  'button': [
+    {'name': 'primary', 'with': {'label': 'Save changes'}},
+    {'name': 'secondary', 'with': {'label': 'Save changes', 'variant': 'secondary'}},
+    {'name': 'outline', 'with': {'label': 'Save changes', 'variant': 'outline'}},
+    {'name': 'ghost', 'with': {'label': 'Save changes', 'variant': 'ghost'}},
+    {'name': 'destructive', 'with': {'label': 'Delete sessions', 'variant': 'destructive'}},
+    {'name': 'link', 'with': {'label': 'Show all sessions', 'variant': 'link'}},
+    {'name': 'small', 'with': {'label': 'Save changes', 'size': 'sm'}},
+    {'name': 'large', 'with': {'label': 'Save changes', 'size': 'lg'}},
+    {'name': 'icon-small', 'with': {'label': 'Show key', 'variant': 'ghost', 'size': 'iconSm', 'icon': 'eye'}},
+    {'name': 'icon-medium', 'with': {'label': 'More', 'variant': 'ghost', 'size': 'icon', 'icon': 'more'}},
+    {'name': 'icon-large', 'with': {'label': 'Close', 'variant': 'ghost', 'size': 'iconLg', 'icon': 'close'}},
+    {'name': 'with-icon', 'with': {'label': 'Add command', 'variant': 'outline', 'icon': 'plus'}},
+    {'name': 'with-icon-at-the-end', 'with': {'label': 'Black and white', 'variant': 'outline', 'size': 'sm', 'iconEnd': 'chevron'}},
+    {'name': 'primary-hover', 'with': {'label': 'Save changes'}, 'do': [{'hover': 'control'}]},
+    {'name': 'secondary-hover', 'with': {'label': 'Save changes', 'variant': 'secondary'}, 'do': [{'hover': 'control'}]},
+    {'name': 'outline-hover', 'with': {'label': 'Save changes', 'variant': 'outline'}, 'do': [{'hover': 'control'}]},
+    {'name': 'ghost-hover', 'with': {'label': 'Save changes', 'variant': 'ghost'}, 'do': [{'hover': 'control'}]},
+    {'name': 'destructive-hover', 'with': {'label': 'Delete sessions', 'variant': 'destructive'}, 'do': [{'hover': 'control'}]},
+    {'name': 'link-hover', 'with': {'label': 'Show all sessions', 'variant': 'link'}, 'do': [{'hover': 'control'}]},
+    {'name': 'primary-pressed', 'with': {'label': 'Save changes'}, 'do': [{'hold': {'part': 'control', 'ms': 500}}]},
+    {'name': 'secondary-pressed', 'with': {'label': 'Save changes', 'variant': 'secondary'}, 'do': [{'hold': {'part': 'control', 'ms': 500}}]},
+    {'name': 'outline-pressed', 'with': {'label': 'Save changes', 'variant': 'outline'}, 'do': [{'hold': {'part': 'control', 'ms': 500}}]},
+    {'name': 'ghost-pressed', 'with': {'label': 'Save changes', 'variant': 'ghost'}, 'do': [{'hold': {'part': 'control', 'ms': 500}}]},
+    {'name': 'destructive-pressed', 'with': {'label': 'Delete sessions', 'variant': 'destructive'}, 'do': [{'hold': {'part': 'control', 'ms': 500}}]},
+    {'name': 'link-pressed', 'with': {'label': 'Show all sessions', 'variant': 'link'}, 'do': [{'hold': {'part': 'control', 'ms': 500}}]},
+    {'name': 'focus', 'with': {'label': 'Save changes'}, 'do': [{'focus': 'control'}]},
+    {'name': 'disabled', 'with': {'label': 'Save changes', 'disabled': true}},
+    {'name': 'loading', 'with': {'label': 'Save changes', 'loading': true}, 'moves': true},
+    {'name': 'icon-loading', 'with': {'label': 'Show key', 'variant': 'ghost', 'size': 'iconSm', 'icon': 'eye', 'loading': true}, 'moves': true},
+    {'name': 'long-text', 'with': {'label': 'Save changes and run the tests of every project on this device'}, 'window': {'width': 320, 'height': 200}},
+  ],
   // end of Button
 
   // Card
@@ -84,7 +115,16 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Spinner
 
   // Switch
-  // not built yet
+  'switch': [
+    {'name': 'on', 'with': {'label': 'Reduce motion', 'checked': true}},
+    {'name': 'off', 'with': {'label': 'Reduce motion'}},
+    {'name': 'focus', 'with': {'label': 'Reduce motion', 'checked': true}, 'do': [{'focus': 'track'}]},
+    {'name': 'off-focus', 'with': {'label': 'Reduce motion'}, 'do': [{'focus': 'track'}]},
+    {'name': 'pressed', 'with': {'label': 'Reduce motion', 'checked': true}, 'do': [{'hold': {'part': 'track', 'ms': 500}}]},
+    {'name': 'off-pressed', 'with': {'label': 'Reduce motion'}, 'do': [{'hold': {'part': 'track', 'ms': 500}}]},
+    {'name': 'disabled', 'with': {'label': 'Reduce motion', 'checked': true, 'disabled': true}},
+    {'name': 'off-disabled', 'with': {'label': 'Reduce motion', 'disabled': true}},
+  ],
   // end of Switch
 
   // Tabs
@@ -127,7 +167,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Badge
 
   // Button
-  // not built yet
+  'button': {},
   // end of Button
 
   // Card
@@ -191,7 +231,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Spinner
 
   // Switch
-  // not built yet
+  'switch': {'onCheckedChange': 'checked'},
   // end of Switch
 
   // Tabs
