@@ -44,7 +44,7 @@ Future<Uint8List> pictureOf(
     return picture;
   } on StepFault catch (fault) {
     throw StateError(
-      'the example ${example.name} is not there: ${fault.reason}',
+      'the example ${example.name} cannot be pictured: ${fault.reason}',
     );
   } finally {
     debugDisableShadows = without;

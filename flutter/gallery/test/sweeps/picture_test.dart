@@ -257,24 +257,37 @@ void main() {
     });
   });
 
-  testWidgets('an example whose step cannot be taken makes no picture', (
-    tester,
-  ) async {
-    Object? fault;
-    try {
-      await see(
-        tester,
-        exampleOf(pressable, const {
-          'do': [
+  for (final (name, mount, steps, reason)
+      in <(String, Mount, List<Json>, String)>[
+        (
+          'whose step cannot be taken',
+          pressable,
+          const [
             {'press': 'panel'},
           ],
-        }),
+          'step {press: panel}: there is no part panel on the screen',
+        ),
+        (
+          'that moves for ever and does not say so',
+          (_, _) =>
+              Living((vsync) => (vsync.createTicker((_) {})..start()).dispose),
+          const [],
+          'something still moves after 10 s',
+        ),
+      ]) {
+    testWidgets('an example $name makes no picture', (tester) async {
+      Object? fault;
+      try {
+        await see(tester, exampleOf(mount, {'do': steps}));
+      } catch (error) {
+        fault = error;
+      }
+      expect(
+        '$fault',
+        contains('the example trial cannot be pictured: $reason'),
       );
-    } catch (error) {
-      fault = error;
-    }
-    expect('$fault', contains('there is no part panel on the screen'));
-  });
+    });
+  }
 }
 
 /// A red box that begins at the start of the page and goes 200 to the right, once or for ever.
