@@ -361,6 +361,9 @@ and `build/cases/web/<component>.json` holds what became of it.
 - The nearest part around the focus has it, but not for an element that stands around only some of the
   parts in there: that one belongs to none. What stands in a part that the contract names, or in another
   component of a fixture, never counts for the part or the component around it.
+- In a contract, a case names the part that takes the focus: a part of its own around the ring and the
+  label of a radio, or the ring where that is the control itself. The focus on a button around both is not
+  that of the ring here, as it is in Flutter.
 - `web/gallery/src/components/<component>/` makes a component a page of the gallery. `example.svelte`
   holds the first example between `<!-- example -->` and `<!-- end of example -->`. The others are
   mounted from `design/gallery/`, before their steps and in the text size of the page.
