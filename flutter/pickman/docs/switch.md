@@ -21,7 +21,11 @@ Not built yet.
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Switch;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Switch::new("Reduce motion", &mut reduce).show(ui);
+```
 
 ## Parts
 
