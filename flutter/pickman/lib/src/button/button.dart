@@ -204,7 +204,8 @@ class _PmButtonState extends State<PmButton>
   }
 }
 
-/// The room of [child] and the [gap] behind it. Of both, [share] is there, and the rest is cut off.
+/// The room of [child] and the [gap] behind it. Of each, [share] is there, and the rest of the child is
+/// cut off.
 class _Slot extends StatelessWidget {
   const _Slot({required this.share, required this.gap, required this.child});
 
@@ -213,14 +214,14 @@ class _Slot extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ClipRect(
-    clipBehavior: share < 1 ? Clip.hardEdge : Clip.none,
-    child: Align(
-      alignment: AlignmentDirectional.centerStart,
-      widthFactor: share,
-      heightFactor: 1,
-      child: Padding(
-        padding: EdgeInsetsDirectional.only(end: gap),
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsetsDirectional.only(end: gap * share),
+    child: ClipRect(
+      clipBehavior: share < 1 ? Clip.hardEdge : Clip.none,
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        widthFactor: share,
+        heightFactor: 1,
         child: child,
       ),
     ),
