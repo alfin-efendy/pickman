@@ -14,8 +14,13 @@ const GENERATED = [
   "rust/crates/tokens/src/tokens.rs",
 ]
 
-/** The generator reads the accent rule from the Svelte package. */
-const READS = ["web/svelte/src/behavior/accent.ts"]
+/** The generator reads the accent rule from the Svelte package, and the examples of the galleries. */
+const READS = [
+  "web/svelte/src/behavior/accent.ts",
+  "web/gallery/src/components",
+  "flutter/gallery/lib/components",
+  "rust/gallery/src/components",
+]
 
 /** Every file that a writer gives, so that a new writer needs no line here. */
 const WRITTEN = (await plan()).files.map((file) => file.path)

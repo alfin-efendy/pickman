@@ -1,0 +1,99 @@
+// The section on the states and the keys of a component: what a screen reader announces, which states
+// change the look, how large the press area is, what the keyboard does, and the numbers behind it.
+
+import type { Contract, ContractNumber, RoleValue } from "../../contracts/types"
+import { AXES, branches } from "../../contracts/value"
+import { and, blocks, bullets, code, or, platformsIn, prose, table } from "./text"
+import { endOf, propertiesOf, readings } from "./values"
+
+/** The roles, each with the words for when it holds. */
+const rolesOf = (role: RoleValue): string[] =>
+  readings<string>(role).map(({ when, end }) => (when ? `${code(end)} (${when})` : code(end)))
+
+function announced({ access }: Contract): string {
+  const names = [access.name ?? []].flat().map((name) => `its ${code(name)}`)
+  if (access.role === "none")
+    return names.length === 0
+      ? "A screen reader gets no role and no name for it."
+      : `A screen reader gets no role for it. Its name is ${names.join(", or else ")}.`
+  const as = `A screen reader announces it as ${or(rolesOf(access.role))}`
+  return names.length === 0
+    ? `${as}. It has no name of its own.`
+    : `${as}, ${names.map((name) => `by ${name}`).join(", or else ")}.`
+}
+
+/** The states and the choices that a value of a part names, in the order in which the later one wins. */
+function statesInLook({ parts }: Contract): string[] {
+  const found = new Set(
+    Object.values(parts)
+      .flatMap(propertiesOf)
+      .flatMap(({ value }) => branches(value))
+      .flatMap(({ axes }) => axes)
+      .filter(({ axis }) => axis === "choice" || axis === "state")
+      .map(({ entry }) => entry),
+  )
+  return [...AXES.choice, ...AXES.state].filter((state) => state !== "rest" && found.has(state))
+}
+
+function facts(contract: Contract): string {
+  const { states = [], press } = contract.access
+  const inLook = statesInLook(contract)
+  const area = (press === undefined ? [] : readings(press)).map(
+    ({ when, end }) => `${endOf(end)} by ${endOf(end)}${when && ` (${when})`}`,
+  )
+  return bullets(
+    [
+      announced(contract),
+      states.length > 0 ? `A screen reader announces the states ${and(states)}.` : "",
+      inLook.length > 0 ? `Its look changes in the states ${and(inLook)}.` : "",
+      states.length + inLook.length === 0 ? "It has no states." : "",
+      area.length > 0 ? `Its press area is at least ${and(area)}.` : "",
+    ].filter(Boolean),
+  )
+}
+
+const UNITS: Record<NonNullable<ContractNumber["unit"]>, string> = {
+  px: "px",
+  ms: "ms",
+  "px/s": "px/s",
+  share: "of the whole",
+}
+
+export function statesOf(contract: Contract): string {
+  const { access, keys = [], numbers = {} } = contract
+  const parts = Object.entries(access.parts ?? {})
+  const listed = Object.entries(numbers)
+  return blocks(
+    facts(contract),
+    parts.length > 0 &&
+      table(
+        ["Part", "Role", "Name", "States"],
+        parts.map(([part, { role, name, states = [] }]) => [
+          code(part),
+          rolesOf(role).join("<br>"),
+          name ? code(name) : "none",
+          and(states) || "none",
+        ]),
+      ),
+    keys.length === 0
+      ? "It reacts to no key."
+      : table(
+          ["Key", "What it does", "Platforms"],
+          keys.map(({ key, does, only }) => [
+            key.split(", ").map(code).join(", "),
+            prose(does),
+            platformsIn(only),
+          ]),
+        ),
+    listed.length > 0 &&
+      table(
+        ["Number", "Value", "Platforms", "What it is"],
+        listed.map(([name, { value, unit, only, about }]) => [
+          code(name),
+          unit ? `${value} ${UNITS[unit]}` : String(value),
+          platformsIn(only),
+          prose(about),
+        ]),
+      ),
+  )
+}

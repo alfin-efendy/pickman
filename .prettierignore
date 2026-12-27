@@ -10,7 +10,7 @@ build/
 # The design and the documents are read by people and by their own tools: the values of `design/`
 # are compared with the tokens, and `DESIGN.md` has the lint of @google/design.md.
 design/
-docs/
+/docs/
 *.md
 
 # Copies of design/components/, byte for byte.

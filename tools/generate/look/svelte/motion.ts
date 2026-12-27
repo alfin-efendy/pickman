@@ -7,9 +7,9 @@ import { camel, capital, doc, literal, small } from "./ts"
 import { isHere } from "./types"
 
 /** The properties that keep their motion under reduced motion, unless the contract says otherwise. */
-const LOOKS = ["fill", "line", "ring", "color", "opacity", "text", "underline", "shadow"]
+export const LOOKS = ["fill", "line", "ring", "color", "opacity", "text", "underline", "shadow"]
 /** The properties whose values have no unit. */
-const PLAIN = [...LOOKS, "scale", "turn"]
+export const PLAIN = [...LOOKS, "scale", "turn"]
 
 const property = ({ what }: Motion) => what.split(".")[1]!
 
