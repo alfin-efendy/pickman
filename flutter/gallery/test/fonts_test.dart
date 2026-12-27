@@ -1,27 +1,9 @@
 // The two fonts as an application gets them: it depends on pickman and declares nothing itself.
 
-import 'dart:convert';
-
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The families of pickman in the bundle of this application, each with its files.
-Future<Map<String, List<String>>> _families() async {
-  final manifest = jsonDecode(
-    await rootBundle.loadString('FontManifest.json'),
-  ) as List<Object?>;
-  return {
-    for (final entry in manifest.cast<Map<String, Object?>>())
-      if ((entry['family']! as String).startsWith('packages/pickman/'))
-        entry['family']! as String: [
-          for (final font
-              in (entry['fonts']! as List<Object?>)
-                  .cast<Map<String, Object?>>())
-            font['asset']! as String,
-        ],
-  };
-}
+import 'support/fonts.dart';
 
 double _width(String text, FontWeight weight, {List<FontFeature>? features}) {
   final painter = TextPainter(
@@ -47,22 +29,10 @@ const _weights = [FontWeight.w400, FontWeight.w500, FontWeight.w600];
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(() async {
-    // A test draws every letter as a box until the fonts of the bundle are loaded.
-    for (final MapEntry(key: family, value: files)
-        in (await _families()).entries) {
-      final loader = FontLoader(family);
-      for (final file in files) {
-        loader.addFont(rootBundle.load(file));
-      }
-      await loader.load();
-    }
-  });
-
   test(
     'pickman brings the families Inter and JetBrains Mono from its own files',
     () async {
-      expect(await _families(), {
+      expect(await fontFamilies(), {
         'packages/pickman/Inter': ['packages/pickman/fonts/Inter.ttf'],
         'packages/pickman/JetBrains Mono': [
           'packages/pickman/fonts/JetBrainsMono.ttf',

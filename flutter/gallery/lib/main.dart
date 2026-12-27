@@ -1,22 +1,18 @@
-// The gallery of Flutter: every page of every component, with switches for mode, accent and
-// reduced motion. Ticket 11 fills it; today it is an empty program that builds.
+// The gallery of Flutter: every page of every component, with switches for mode, accent and reduced
+// motion. `bun run gallery flutter [page]` opens it and hands on what it was asked as defines, which
+// reach a phone as well as a window.
 
 import 'package:flutter/widgets.dart';
-import 'package:pickman/pickman.dart';
+
+import 'gallery.dart';
 
 void main() {
-  runApp(const PmGallery());
-}
-
-class PmGallery extends StatelessWidget {
-  const PmGallery({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    // A field of a token group is read at run time, so the widget below is not const.
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: ColoredBox(color: PmColors.light.background),
-    );
-  }
+  runApp(
+    const PmGallery(
+      page: String.fromEnvironment('page'),
+      mode: String.fromEnvironment('mode'),
+      accent: String.fromEnvironment('accent'),
+      motion: String.fromEnvironment('motion'),
+    ),
+  );
 }

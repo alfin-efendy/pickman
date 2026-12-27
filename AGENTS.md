@@ -230,3 +230,29 @@ themselves use.
   running gallery as `gallery`. `theme.spec.ts` runs in three browsers, the others in Chromium.
 - Stack blocks with margins in the gallery, not with grids inside grids: WebKit took 17 seconds for a
   page of seven levels.
+## The theme and the gallery of Flutter
+
+- A widget reads `PmTheme.of(context)` in its `build`, never earlier: there it gets the text scale
+  and the two settings for reduced motion that are in force where it draws.
+- What moves stands in `flutter/pickman/lib/src/theme/`: `MovingValue` and `LoopingValue` for
+  numbers, and `MovingColor` for a colour that fades. `MovingColor` takes the `colors` of the theme
+  with each target and jumps when they are others, so that a change of `mode` or `primary` never
+  fades. `boxShadow()` turns a shadow of the tokens into one that Flutter draws alike.
+- A page of the gallery is one `GalleryPage` in the list of `flutter/gallery/lib/pages.dart`. An
+  example that moves for ever says so with `moves: true`.
+- `flutter/gallery/test/flutter_test_config.dart` loads the fonts of the kit for every test there.
+  The tests in `flutter/pickman` run without them and draw letters as boxes.
+
+## The theme and the gallery of egui
+
+- A component of `pickman-egui` reads everything from `Theme::of(ctx)`: `colors`, `space`, `radius`,
+  `text`, `shadow`, `motion`, `mode`, `reduced` and `words`. `format(style, color)` gives a text its
+  font, its weight, its line and its tracking. It never writes to the style or the fonts of egui,
+  because these belong to the application.
+- What moves goes through `moving` or `looping` of the module `theme`, never through an animation of
+  egui, and gives them an `Id` that stays the same from frame to frame. `Kind::Place` jumps under
+  reduced motion, and `Kind::Look` does not.
+- `rust/gallery` is a library with a small program. A page is one file in `rust/gallery/src/pages/`
+  and one entry of `PAGES`; an example that never rests has `moves: true`.
+- The tests of a page stand in `rust/gallery/tests/it/`. `open("tokens --mode dark")` in `window.rs`
+  opens the gallery as the command line does, without a screen.

@@ -1,6 +1,11 @@
 //! The integration tests of pickman-egui.
 
+mod drawing;
 mod fonts;
+mod frames;
+mod moving;
+mod reports;
+mod theme;
 
 #[test]
 fn the_crate_carries_the_values_of_the_kit() {
