@@ -7,13 +7,12 @@ use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, channel};
 
 use eframe::egui::accesskit::NodeId;
-use eframe::egui::{Event, Id, Rect, Ui, UiBuilder, Vec2};
-use egui_kittest::Harness;
+use eframe::egui::{self, Color32, Event, Id, Rect, Ui, UiBuilder, Vec2, vec2};
+use egui_kittest::{Harness, HarnessBuilder};
 use pickman_egui::shared::{Part, drawn, record_parts};
-use pickman_egui::theme::requests_of_loops;
+use pickman_egui::theme::{requests_of_loops, rest_loops};
 use pickman_egui::{Mode, MotionPreference, Theme};
-use pickman_gallery::mounts::Mount;
-use pickman_gallery::options::Options;
+use pickman_gallery::options::{Emit, Options};
 use serde_json::{Value as Json, json};
 
 use super::Fault;
@@ -30,33 +29,52 @@ const LONGEST: f64 = 10_000.0;
 /// A request for a frame after up to so many milliseconds counts as moving, a later one is a timer.
 const SOON: u128 = 100;
 
-/// How a case wants its window.
+/// How a case or an example wants its window.
 pub struct Setting {
     /// In pixels.
     pub size: Vec2,
     /// The zoom factor of egui.
     pub text_scale: f32,
     pub motion: MotionPreference,
+    pub mode: Mode,
+    /// Whether every loop stands at its start.
+    pub loops_rest: bool,
+}
+
+impl Default for Setting {
+    fn default() -> Self {
+        Self {
+            // That of a desktop.
+            size: vec2(1200.0, 800.0),
+            text_scale: 1.0,
+            motion: MotionPreference::System,
+            mode: Mode::Light,
+            loops_rest: false,
+        }
+    }
 }
 
 /// An application with nothing but the component, in the middle of its window.
 pub struct Scene {
-    mount: Mount,
+    mount: Box<dyn FnMut(&mut Ui, &mut Options, &mut Emit<'_>)>,
     pub options: Options,
+    /// The room that stays free on every side of the window.
+    pub margin: Vec2,
     /// Every event since the start, as a contract writes it: the name, and the value if it has one.
     pub events: Vec<Json>,
     is_open: bool,
     /// What stands around the component. Nothing outside it belongs to the component.
     pub around: Option<Id>,
     /// How large the component was in the last frame.
-    size: Vec2,
+    pub size: Vec2,
 }
 
 impl Scene {
-    pub fn new(mount: Mount, options: Options) -> Self {
+    pub fn new(mount: impl FnMut(&mut Ui, &mut Options, &mut Emit<'_>) + 'static, options: Options) -> Self {
         Self {
-            mount,
+            mount: Box::new(mount),
             options,
+            margin: Vec2::ZERO,
             events: Vec::new(),
             is_open: false,
             around: None,
@@ -70,7 +88,7 @@ impl Scene {
             return;
         }
         // In the middle, a panel has room on every side.
-        let window = ui.ctx().content_rect();
+        let window = ui.ctx().content_rect().shrink2(self.margin);
         let start = (window.center() - self.size / 2.0).max(window.min);
         let place = UiBuilder::new().max_rect(Rect::from_min_max(start, window.max));
         let mut emit = |name: &str, value: Option<_>| {
@@ -96,6 +114,8 @@ pub struct Stage {
     requests: Receiver<Duration>,
     /// When the timers of the last frame end, in milliseconds.
     timers: Vec<f64>,
+    /// When a frame was asked for that has not come yet. Unlike a timer, one that was asked for once stays.
+    later: Vec<f64>,
     /// The delays of what moved in the last frame.
     moved: Vec<Duration>,
     /// Whether anything moved in the last frame.
@@ -111,34 +131,55 @@ pub struct Stage {
 impl Stage {
     /// Opens a window and draws the component in it for the first time.
     pub fn open(scene: Scene, setting: &Setting) -> Self {
+        Self::open_with(scene, setting, |harness| harness)
+    }
+
+    /// The same in a harness that `prepare` has changed.
+    pub fn open_with(
+        scene: Scene,
+        setting: &Setting,
+        prepare: impl FnOnce(HarnessBuilder<Scene>) -> HarnessBuilder<Scene>,
+    ) -> Self {
         let text_scale = setting.text_scale;
+        let loops_rest = setting.loops_rest;
         let theme = Theme {
-            mode: Mode::Light,
+            mode: setting.mode,
             motion: setting.motion,
             ..Theme::default()
         };
         let (tell, requests) = channel();
         // The first frames bring the fonts. They pass before the component is there, so that its time
         // begins with the case.
-        let window = Harness::builder()
+        let harness = Harness::builder()
             .with_size(setting.size / text_scale)
+            // What the kit does not draw itself, such as a bar to scroll with, follows the mode too.
+            .with_theme(match setting.mode {
+                Mode::Dark => egui::Theme::Dark,
+                Mode::Light | Mode::System => egui::Theme::Light,
+            })
             .with_step_dt((FRAME / 1000.0) as f32)
             .with_context_setup(move |ctx| {
                 ctx.set_zoom_factor(text_scale);
                 theme.apply(ctx);
+                // The harness lays a frame of egui behind the component, which no application has there.
+                ctx.all_styles_mut(|style| style.visuals.panel_fill = Color32::TRANSPARENT);
                 record_parts(ctx);
+                if loops_rest {
+                    rest_loops(ctx);
+                }
                 ctx.set_repaint_observer(move |request| {
                     // It fails only when the stage has gone, and then nobody asks.
                     let _ = tell.send(request.delay);
                 });
-            })
-            .build_ui_state(|ui, scene: &mut Scene| scene.draw(ui), scene);
+            });
+        let window = prepare(harness).build_ui_state(|ui, scene: &mut Scene| scene.draw(ui), scene);
         let mut stage = Self {
             now: window.ctx.input(|input| input.time) * 1000.0,
             window,
             text_scale,
             requests,
             timers: Vec::new(),
+            later: Vec::new(),
             moved: Vec::new(),
             asks: false,
             moves: false,
@@ -181,11 +222,16 @@ impl Stage {
     fn movements(&mut self) -> u64 {
         let mut known = mem::take(&mut self.timers);
         let moved = mem::take(&mut self.moved);
+        let now = self.now;
+        self.later.retain(|end| *end > now);
         for delay in self.requests.try_iter() {
             let end = self.now + delay.as_secs_f64() * 1000.0;
             let is_it = |timer: &f64| !delay.is_zero() && (timer - end).abs() < 1.0;
             if delay.as_millis() > SOON {
                 self.timers.push(end);
+                if self.later.iter().all(|known| (known - end).abs() >= 1.0) {
+                    self.later.push(end);
+                }
                 continue;
             }
             let timer = known.iter().position(is_it);

@@ -6,7 +6,9 @@ mod cases;
 mod choices;
 mod components;
 mod pages;
+mod pictures;
 mod runner;
+mod shown;
 mod trials;
 mod window;
 

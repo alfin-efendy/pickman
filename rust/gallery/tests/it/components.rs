@@ -10,23 +10,8 @@ use pickman_gallery::options::Options;
 use pickman_gallery::pages::find;
 use serde_json::Value as Json;
 
+use crate::shown::examples;
 use crate::window::{asks, open, texts};
-
-/// The examples of a page that are for egui, as its file has them.
-fn examples(component: &str) -> Vec<Json> {
-    let path = format!(
-        "{}/../../design/gallery/{component}.json",
-        env!("CARGO_MANIFEST_DIR")
-    );
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path}: {error}"));
-    let file: Json = serde_json::from_str(&text).unwrap_or_else(|error| panic!("{path}: {error}"));
-    let examples = file["examples"].as_array().cloned().unwrap_or_default();
-    let is_here = |example: &Json| match example["only"].as_array() {
-        Some(only) => only.contains(&Json::from("egui")),
-        None => true,
-    };
-    examples.into_iter().filter(is_here).collect()
-}
 
 #[test]
 fn every_built_component_has_a_page_with_the_examples_of_its_file() {

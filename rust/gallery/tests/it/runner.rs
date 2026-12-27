@@ -1,11 +1,11 @@
 //! Runs the cases of a contract in egui, straight from the file: it mounts the component with the options
 //! of a case, takes the steps, lets all motion end and compares. Its own tests stand in `trials`.
 
-mod access;
+pub mod access;
 pub mod contract;
 mod expect;
 pub mod record;
-mod stage;
+pub mod stage;
 mod steps;
 
 use core::any::Any;
@@ -13,7 +13,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use eframe::egui::vec2;
 use pickman_egui::MotionPreference;
-use pickman_gallery::mounts::Mounted;
+use pickman_gallery::mounts::{Mount, Mounted};
 use serde_json::Value as Json;
 
 use contract::{Contract, entries, only_known, unknown, value_of};
@@ -48,38 +48,16 @@ fn attempt(contract: &Contract, component: &Mounted, case: &Json) -> Result<Vec<
     ];
     only_known(case, &keys)?;
     let name = contract.name();
-    let mount = match case["fixture"].as_str() {
-        Some(wanted) => {
-            let mut fixtures = component.fixtures.iter();
-            let fixture = fixtures.find(|(fixture, _)| *fixture == wanted);
-            fixture
-                .map(|(_, mount)| *mount)
-                .ok_or_else(|| format!("{name} has no fixture {wanted}"))?
-        }
-        None => component
-            .mount
-            .ok_or_else(|| format!("{name} cannot stand alone, so this case needs a fixture"))?,
-    };
+    let fixture = case["fixture"].as_str();
+    let mount = mount_of(component, fixture).ok_or_else(|| match fixture {
+        Some(wanted) => format!("{name} has no fixture {wanted}"),
+        None => format!("{name} cannot stand alone, so this case needs a fixture"),
+    })?;
     let mut options = contract.defaults();
     for (name, value) in entries(&case["with"]) {
         options.set(name, value_of(value));
     }
-    let number = |json: &Json| json.as_f64().map(|number| number as f32);
-    let window = &case["window"];
-    only_known(window, &["width", "height"])?;
-    let setting = Setting {
-        // A window without a size in its case is that of a desktop.
-        size: vec2(
-            number(&window["width"]).unwrap_or(1200.0),
-            number(&window["height"]).unwrap_or(800.0),
-        ),
-        text_scale: number(&case["textScale"]).unwrap_or(1.0),
-        motion: match &case["motion"] {
-            Json::Null => MotionPreference::System,
-            motion if motion == "reduced" => MotionPreference::Reduced,
-            other => return Err(unknown(&format!("the motion {other}"))),
-        },
-    };
+    let setting = setting_of(case)?;
     let mut stage = Stage::open(Scene::new(mount, options), &setting);
     stage.check_names()?;
     for step in case["do"].as_array().into_iter().flatten() {
@@ -96,8 +74,39 @@ fn attempt(contract: &Contract, component: &Mounted, case: &Json) -> Result<Vec<
     Ok(faults)
 }
 
+/// What draws a case or an example: the fixture that it names, or the component alone.
+pub fn mount_of(component: &Mounted, fixture: Option<&str>) -> Option<Mount> {
+    let Some(wanted) = fixture else {
+        return component.mount;
+    };
+    let mut fixtures = component.fixtures.iter();
+    let fixture = fixtures.find(|(fixture, _)| *fixture == wanted);
+    fixture.map(|(_, mount)| *mount)
+}
+
+/// How a case or an example wants its window. What it does not say is that of a desktop.
+pub fn setting_of(scene: &Json) -> Result<Setting, Fault> {
+    let number = |json: &Json| json.as_f64().map(|number| number as f32);
+    let window = &scene["window"];
+    only_known(window, &["width", "height"])?;
+    let desktop = Setting::default();
+    Ok(Setting {
+        size: vec2(
+            number(&window["width"]).unwrap_or(desktop.size.x),
+            number(&window["height"]).unwrap_or(desktop.size.y),
+        ),
+        text_scale: number(&scene["textScale"]).unwrap_or(desktop.text_scale),
+        motion: match &scene["motion"] {
+            Json::Null => desktop.motion,
+            motion if motion == "reduced" => MotionPreference::Reduced,
+            other => return Err(unknown(&format!("the motion {other}"))),
+        },
+        ..desktop
+    })
+}
+
 /// What a panic says, in one line.
-fn message(panic: &(dyn Any + Send)) -> String {
+pub fn message(panic: &(dyn Any + Send)) -> String {
     let said = panic
         .downcast_ref::<String>()
         .map(String::as_str)

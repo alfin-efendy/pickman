@@ -3,11 +3,11 @@
 
 use eframe::egui::style::ScrollAnimation;
 use eframe::egui::{
-    Align, CentralPanel, Context, Frame, Key, Role, ScrollArea, ThemePreference, Ui, Visuals, vec2,
+    Align, CentralPanel, Context, Frame, Key, Role, ScrollArea, ThemePreference, Ui, Vec2, Visuals, vec2,
 };
 use pickman_egui::theme::{TextStyle, color32};
 use pickman_egui::{Mode, Theme};
-use pickman_tokens::Breakpoint;
+use pickman_tokens::{Breakpoint, Space};
 
 use crate::choices::{ACCENTS, Choice, Choices, MODES, MOTIONS, primary};
 use crate::pages::{PAGES, Page};
@@ -51,13 +51,7 @@ impl Gallery {
                 .id_salt(self.choices.page.map(|page| page.name))
                 .auto_shrink(false)
                 .show(ui, |ui| {
-                    let is_compact = ui.available_width() < Breakpoint::BASE.compact;
-                    let side = if is_compact {
-                        theme.space.s16
-                    } else {
-                        theme.space.s32
-                    };
-                    let margin = vec2(side, theme.space.s32);
+                    let margin = margin(ui.available_width());
                     Frame::NONE
                         .inner_margin(margin)
                         .show(ui, |ui| stack(ui, theme.space.s32, |ui| self.content(ui)));
@@ -96,11 +90,10 @@ impl Gallery {
         }
         heading(ui, TextStyle::Title, 1, page.name);
         self.switches(ui);
-        let space = Theme::of(ui.ctx()).space;
-        for example in page.examples {
-            stack(ui, space.s16, |ui| {
-                heading(ui, TextStyle::Heading, 2, example.name);
-                (example.draw)(ui);
+        for one in page.examples {
+            example(ui, |ui| {
+                heading(ui, TextStyle::Heading, 2, one.name);
+                (one.draw)(ui);
             });
         }
     }
@@ -134,6 +127,19 @@ impl Gallery {
             }
         });
     }
+}
+
+/// The room beside a page and above it, in a window that is `width` wide.
+#[must_use]
+pub fn margin(width: f32) -> Vec2 {
+    let space = Space::BASE;
+    let is_compact = width < Breakpoint::BASE.compact;
+    vec2(if is_compact { space.s16 } else { space.s32 }, space.s32)
+}
+
+/// Draws an example with the gaps that it has on its page.
+pub fn example(ui: &mut Ui, draw: impl FnOnce(&mut Ui)) {
+    stack(ui, Theme::of(ui.ctx()).space.s16, draw);
 }
 
 fn names(page: &Page) -> String {
