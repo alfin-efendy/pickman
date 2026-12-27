@@ -96,11 +96,14 @@ fn a_mouse_that_was_pressed_beside_it_presses_nothing() {
     let presses = Cell::new(0);
     let mut stage = one(&presses);
     let place = stage.part("control");
-    stage.press_down(place.right_center() + vec2(60.0, 0.0));
-    stage.point(place.center());
-    stage.let_go(place.center());
-    stage.rest();
-    assert_eq!(presses.get(), 0);
+    // So close to it, egui itself would take it.
+    for beside in [60.0, 2.0] {
+        stage.press_down(place.right_center() + vec2(beside, 0.0));
+        stage.point(place.center());
+        stage.let_go(place.center());
+        stage.rest();
+        assert_eq!(presses.get(), 0, "{beside} beside it");
+    }
 }
 
 #[test]
@@ -308,7 +311,9 @@ fn the_fill_follows_the_mouse_in_160_ms() {
     let presses = Cell::new(0);
     let mut stage = one(&presses);
     let middle = stage.part("control").center();
-    assert_eq!(stage.fill().fill, color32(LIGHT.primary_fill));
+    stage.point(stage.part("control").right_center() + vec2(2.0, 0.0));
+    stage.wait(200.0);
+    assert_eq!(stage.fill().fill, color32(LIGHT.primary_fill), "just beside it");
     stage.point(middle);
     stage.wait(80.0);
     // `standard` is at 0.775561 after half of its duration, on the way from 0x17 to 0x2e.
@@ -452,6 +457,37 @@ fn a_finger_shows_pressed_and_no_hover() {
     stage.wait(200.0);
     assert_eq!(stage.fill().fill, color32(LIGHT.primary_fill));
     assert_eq!(presses.get(), 1);
+}
+
+#[test]
+fn a_button_that_loads_shows_hover_and_never_pressed() {
+    let mut stage = Stage::open(|ui| {
+        save().loading(true).show(ui);
+    });
+    let place = stage.part("control");
+    let assert_seen = |stage: &Stage<'_>, fill: Color| {
+        assert_eq!((stage.fill().rect, stage.fill().fill), (place, color32(fill)));
+    };
+    stage.press_down(place.center());
+    // Also when egui does not take it for a click any more.
+    for ms in [200.0, 2000.0] {
+        stage.wait(ms);
+        assert_seen(&stage, LIGHT.primary_hover);
+    }
+    stage.let_go(place.center());
+    stage.frame(0.0, vec![Event::PointerGone]);
+    stage.wait(200.0);
+    assert_seen(&stage, LIGHT.primary_fill);
+    let touch = Event::Touch {
+        device_id: egui::TouchDeviceId(0),
+        id: egui::TouchId(0),
+        phase: TouchPhase::Start,
+        pos: place.center(),
+        force: None,
+    };
+    stage.frame(0.0, vec![touch, button(place.center(), true)]);
+    stage.wait(200.0);
+    assert_seen(&stage, LIGHT.primary_fill);
 }
 
 #[test]

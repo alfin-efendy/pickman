@@ -86,8 +86,6 @@ fn a_finger_that_scrolls_the_page_presses_nothing() {
         pos,
         force: None,
     };
-    // The page goes with the finger, so the finger is still on the same Button when it lets go.
-    let start = stage.part("control").center() + vec2(0.0, 90.0);
     let down = |at| {
         vec![
             touch(TouchPhase::Start, at),
@@ -96,6 +94,14 @@ fn a_finger_that_scrolls_the_page_presses_nothing() {
         ]
     };
     let up = |at| vec![button(at, false), touch(TouchPhase::End, at), Event::PointerGone];
+    let first = stage.part("control");
+    let start = first.center() + vec2(0.0, 90.0);
+    // egui scrolls with a finger only when it knows that there is a touch screen.
+    let beside = start + vec2(400.0, 0.0);
+    stage.frame(16.0, down(beside));
+    stage.frame(16.0, up(beside));
+    stage.rest();
+
     stage.frame(16.0, down(start));
     let mut finger = start;
     for _ in 0..8 {
@@ -105,6 +111,10 @@ fn a_finger_that_scrolls_the_page_presses_nothing() {
             vec![touch(TouchPhase::Move, finger), Event::PointerMoved(finger)],
         );
     }
+    stage.frame(16.0, Vec::new());
+    // The page goes with the finger, which is still on the same Button when it lets go.
+    let scrolled = first.top() - stage.part("control").top();
+    assert!((scrolled - 48.0).abs() < 1.0, "{scrolled}");
     stage.frame(16.0, up(finger));
     stage.rest();
     assert_eq!(presses.get(), 0);

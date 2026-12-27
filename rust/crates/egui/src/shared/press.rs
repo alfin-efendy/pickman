@@ -92,11 +92,11 @@ pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Pres
         response.request_focus();
     }
 
-    // While it is held, egui may count it as a drag of what lies behind.
+    // A press that takes longer is none for egui any more, and then nothing is under the mouse.
     let is_hovered = response.hovered() || response.enabled() && pointer.holds;
     let has_focus = keep_focus(ctx, id);
     let states = States {
-        hover: is_hovered && pointer.is_inside && !pointer.is_finger && !pointer.is_busy,
+        hover: is_hovered && pointer.is_inside && !pointer.is_finger,
         pressed: takes_press && pointer.is_inside && pointer.holds,
         focus: has_focus && focused_by_key(ctx, id),
         ..States::default()
@@ -137,8 +137,6 @@ struct Pointer {
     is_inside: bool,
     lets_go_inside: bool,
     is_finger: bool,
-    /// It holds something else.
-    is_busy: bool,
 }
 
 impl Pointer {
@@ -200,7 +198,6 @@ impl Pointer {
             is_inside,
             lets_go_inside: lets_go_inside && (held || is_clicked),
             is_finger,
-            is_busy: is_down && !holds,
         }
     }
 }
@@ -232,20 +229,18 @@ fn goes_down(ctx: &Context, id: Id, keys: &[Key]) -> bool {
         })
 }
 
-/// Leaves only Tab to egui, which goes to the nearest control with the arrow keys and drops the focus with
-/// Escape. Says whether the control has the focus.
+/// Leaves the focus here when an arrow key or Escape is pressed. Says whether the control has the focus.
 fn keep_focus(ctx: &Context, id: Id) -> bool {
     ctx.memory_mut(|memory| {
         let has_focus = memory.has_focus(id);
         if has_focus {
+            // egui drops the focus with Escape before the next frame is drawn, unless it knows this.
             let filter = EventFilter {
-                horizontal_arrows: true,
-                vertical_arrows: true,
                 escape: true,
                 ..EventFilter::default()
             };
             memory.set_focus_lock_filter(id, filter);
-            // In the first frame with the focus, egui does not have the filter yet.
+            // At the end of the frame, it would go to the nearest control with an arrow key.
             memory.move_focus(FocusDirection::None);
         }
         has_focus
