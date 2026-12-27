@@ -34,7 +34,7 @@ const versions = (packages: Package[]) =>
 
 // One release that every test of this group looks at, made with a git that refuses to push.
 describe("bun run release 0.0.1 on a clean main with a green check", () => {
-  const strict = gitThatRefuses("push")
+  const strict = gitThatRefuses(["push"])
   let place = ""
   let before = ""
   let atOrigin: string[] = []

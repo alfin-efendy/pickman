@@ -150,10 +150,10 @@ export const release = (place: string, args: string[], env: Record<string, strin
   runIn(place, ["bun", "run", "release", ...args], { ...(process.env as Record<string, string>), ...env })
 
 /**
- * An environment with a git of its own in front. It writes down what it is asked for, and refuses a
- * word, each time or only the time with that number, counted from 1.
+ * An environment with a git of its own in front. It writes down what it is asked for, and refuses each
+ * of these words, every time or only the time with that number, counted from 1.
  */
-export function gitThatRefuses(word: string, time?: number) {
+export function gitThatRefuses(...refusals: [word: string, time?: number][]) {
   const folder = temporary("release-git")
   const log = join(folder, "log.json")
   const real = Bun.which("git")
@@ -166,11 +166,12 @@ export function gitThatRefuses(word: string, time?: number) {
 const log = Bun.file(${JSON.stringify(log)})
 const asked = [...(await log.json()), args]
 await Bun.write(log, JSON.stringify(asked))
-const word = ${JSON.stringify(word)}
-const time = asked.filter((call) => call.includes(word)).length
-if (args.includes(word) && time === ${time ?? "time"}) {
-  console.error("this git refuses " + word)
-  process.exit(1)
+for (const [word, time] of ${JSON.stringify(refusals)}) {
+  const times = asked.filter((call) => call.includes(word)).length
+  if (args.includes(word) && times === (time ?? times)) {
+    console.error("this git refuses " + word)
+    process.exit(1)
+  }
 }
 const ran = Bun.spawnSync([${JSON.stringify(real)}, ...args], { stdio: ["inherit", "inherit", "inherit"] })
 process.exit(ran.exitCode)

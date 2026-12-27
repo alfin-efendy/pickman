@@ -158,7 +158,7 @@ describe("bun run release takes everything back when a step fails", () => {
   ])(
     "%s, when git fails",
     (_, word, time) => {
-      const ran = fails(cleanClone(), [VERSION], gitThatRefuses(word, time).env)
+      const ran = fails(cleanClone(), [VERSION], gitThatRefuses([word, time]).env)
       expect(ran).toMatchObject({ code: 1, checked: true })
       expect(ran.err).toContain(`git ${word} ended with 1: this git refuses ${word}`)
     },
@@ -166,13 +166,15 @@ describe("bun run release takes everything back when a step fails", () => {
   )
 
   test(
-    "or says what it could not take back",
+    "or names the files that it could not take back",
     () => {
-      const ran = fails(cleanClone(), [VERSION], gitThatRefuses("checkout").env)
+      const place = cleanClone()
+      const { refs } = stateOf(place)
+      const ran = release(place, [VERSION], gitThatRefuses(["update-ref", 1], ["checkout", 2]).env)
       expect(ran.code).toBe(1)
-      expect(ran.err).toContain("git checkout ended with 1: this git refuses checkout")
-      expect(ran.err).toContain("may still carry 0.0.1")
-      expect(ran.err).toContain("rust/Cargo.toml")
+      expect(ran.err).toContain("git update-ref ended with 1: this git refuses update-ref")
+      expect(ran.err).toContain("these files are not as before: bun.lock, flutter/gallery/pubspec.lock, ")
+      expect(stateOf(place).refs).toEqual(refs)
     },
     SLOW,
   )

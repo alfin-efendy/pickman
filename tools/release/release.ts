@@ -17,16 +17,22 @@ function git(args: string[], options: StartOptions): string {
   return ran.out.trim()
 }
 
+/** The files that are not as the last commit has them. */
+const changes = (root: string): string[] =>
+  git(["status", "--porcelain", "--untracked-files=all"], { cwd: root })
+    .split("\n")
+    .map((line) => line.trim().replace(/^\S+ +/, ""))
+    .filter(Boolean)
+
 /** The commit to start from. It throws when this checkout is not ready for these tags. */
 function ready(root: string, tags: string[]): string {
   const branch = git(["branch", "--show-current"], { cwd: root })
   if (branch !== "main") {
     throw new Error(`a release starts on main, and this is ${branch === "" ? "no branch" : branch}`)
   }
-  const changed = git(["status", "--porcelain", "--untracked-files=all"], { cwd: root })
-  if (changed !== "") {
-    const paths = changed.split("\n").map((line) => line.trim().replace(/^\S+ +/, ""))
-    throw new Error(`a release starts with everything committed, and this is not: ${paths.join(", ")}`)
+  const changed = changes(root)
+  if (changed.length > 0) {
+    throw new Error(`a release starts with everything committed, and this is not: ${changed.join(", ")}`)
   }
   const taken = git(["tag", "--list", ...tags], { cwd: root })
   if (taken !== "") throw new Error(`the tag ${taken.split("\n").join(" and the tag ")} exists already`)
@@ -96,9 +102,12 @@ export function release(root: string, version: string, say: (line: string) => vo
       ]
       git(["update-ref", "-m", `release ${version}`, "--stdin"], { cwd: root, input: `${refs.join("\n")}\n` })
     } catch (error) {
-      if (start(["git", ...versionsOf(before)], { cwd: root }).code === 0) throw error
-      const left = `git could not take it back, so these may still carry ${version}: ${[...files.keys()].join(", ")}`
-      throw new Error(`${error instanceof Error ? error.message : String(error)}, and ${left}`)
+      // Not its exit code: git also complains of a file that it could not write in the first place.
+      start(["git", ...versionsOf(before)], { cwd: root })
+      const left = changes(root)
+      if (left.length === 0) throw error
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new Error(`${reason}, and these files are not as before: ${left.join(", ")}`)
     }
   } finally {
     rmSync(beside, { recursive: true, force: true })
