@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { existsSync } from "node:fs"
+import { join } from "node:path"
 
 import { testNeeding } from "../needs"
 import { pathWithout, removeSandboxes, runCheck, runCheckWith, said, sandbox, trialRust } from "../sandbox"
@@ -150,6 +152,13 @@ describe("the check for the tests of Rust", () => {
     },
     300_000,
   )
+
+  test("what an earlier run wrote of the cases is gone, also when no test can run", () => {
+    const old = "build/cases/egui/spinner.json"
+    const where = place({ ...trialRust(source), [old]: "{}" })
+    runCheckWith(where, pathWithout("cargo"), "rust")
+    expect(existsSync(join(where, old))).toBe(false)
+  }, 300_000)
 
   test("a PATH without cargo fails the check and names it", () => {
     const ran = runCheckWith(place(trialRust(source)), pathWithout("cargo"), "rust")
