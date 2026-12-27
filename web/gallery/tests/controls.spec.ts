@@ -36,6 +36,14 @@ const CONTROLS = [
 const focusedPart = (page: Page) =>
   page.evaluate(() => document.activeElement?.getAttribute("data-part") ?? null)
 
+type Down = { down: PointerEvent }
+
+/** Keeps the last press for the page, because each browser has a number of its own for the mouse. */
+const keepDown = (page: Page) =>
+  page.evaluate(() =>
+    window.addEventListener("pointerdown", (down) => Object.assign(window, { down }), { capture: true }),
+  )
+
 for (const { name, part, options, pressed, radius } of CONTROLS) {
   test.describe(`a ${name}`, () => {
     test("is reached with Tab, and shows a focus line 2 wide and 2 outside its edge", async ({ open }) => {
@@ -156,12 +164,14 @@ for (const { name, part, options, pressed, radius } of CONTROLS) {
     }) => {
       await open(name, { with: options }, async (page) => {
         const middle = await middleOf(page, part)
+        await keepDown(page)
         await mouseTo(page, middle)
         await page.mouse.down()
         await mouseTo(page, { x: middle.x, y: middle.y + 60 })
         // The menu of the system, or another window, has heard that it let go.
         await page.evaluate((part) => {
-          const back = new PointerEvent("pointerenter", { pointerId: 1, pointerType: "mouse", buttons: 0 })
+          const { pointerId } = (window as never as Down).down
+          const back = new PointerEvent("pointerenter", { pointerId, pointerType: "mouse", buttons: 0 })
           document.querySelector(`[data-part=${part}]`)!.dispatchEvent(back)
         }, part)
         await draw(page)
@@ -172,13 +182,15 @@ for (const { name, part, options, pressed, radius } of CONTROLS) {
 
     test("does not look pressed any more when something else takes the pointer over", async ({ open }) => {
       await open(name, { with: options }, async (page) => {
+        await keepDown(page)
         await mouseTo(page, await middleOf(page, part))
         await page.mouse.down()
         await draw(page)
         expect(await statesOf(page, part)).toEqual(["hover", "pressed"])
         // As when the browser begins to drag a link.
         await page.evaluate((part) => {
-          const taken = new PointerEvent("pointercancel", { pointerId: 1, bubbles: true })
+          const { pointerId } = (window as never as Down).down
+          const taken = new PointerEvent("pointercancel", { pointerId, bubbles: true })
           document.querySelector(`[data-part=${part}]`)!.dispatchEvent(taken)
         }, part)
         await draw(page)
@@ -222,7 +234,7 @@ for (const { name, part, options, pressed, radius } of CONTROLS) {
         type Hear = { hear: (key: string) => void }
         await page.exposeFunction("hear", (key: string) => void heard.push(key))
         await page.evaluate(() =>
-          addEventListener("keydown", ({ key }) => (window as never as Hear).hear(key)),
+          window.addEventListener("keydown", ({ key }) => (window as never as Hear).hear(key)),
         )
         for (const modifier of ["Control", "Alt", "Meta"])
           for (const key of ["Space", "Enter"]) {
@@ -449,5 +461,18 @@ test("a control that is disabled loses the focus and its line, and has neither w
     await settle(page)
     expect(await focusedPart(page)).toBe(null)
     expect(await statesOf(page)).toEqual([])
+  })
+})
+
+test("a control inside its label is pressed once, by the text and by itself", async ({ open }) => {
+  await open("with-a-label", {}, async (page) => {
+    const [text, control] = [await boxOf(page, "other"), await middleOf(page, "reset")]
+    await page.mouse.click(control.x, control.y)
+    expect(await events(page)).toEqual([["onPress", true]])
+    await page.mouse.click(text.left + 4, (text.top + text.bottom) / 2)
+    expect(await events(page)).toEqual([
+      ["onPress", true],
+      ["onPress", false],
+    ])
   })
 })
