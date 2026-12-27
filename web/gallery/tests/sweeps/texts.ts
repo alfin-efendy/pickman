@@ -27,6 +27,8 @@ const LEAST = 0.5
 
 type Text = {
   words: string
+  /** The letters themselves, or a field. */
+  node: Node
   /** What the text stands in: an element, or a field that shows it. */
   element: Element
   /** The lines that its letters stand in. Of a field, its box. */
@@ -293,40 +295,56 @@ function textsOnPage(): Text[] {
     range.selectNodeContents(node)
     const style = getComputedStyle(element)
     const lines = [...range.getClientRects()].filter(hasArea).map((line) => lineOf(line, style))
-    if (lines.length > 0) texts.push({ words, element, lines })
+    if (lines.length > 0) texts.push({ words, node, element, lines })
   }
   for (const field of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(FIELDS)) {
     const words = tidy(field.value || field.placeholder)
     if (words === "" || !isDrawn(field) || !isShown(field)) continue
     const fault = faultIn(field)
-    texts.push({ words, element: field, lines: [boxOf(field)], ...(fault !== undefined && { fault }) })
+    texts.push({
+      words,
+      node: field,
+      element: field,
+      lines: [boxOf(field)],
+      ...(fault !== undefined && { fault }),
+    })
   }
   return texts
 }
 
-/** What of each text is no `scale` times as large as it is for a user with the usual size. */
-function stillnessOf(texts: Text[], scale: number): Map<Text, string> {
-  const measure = () =>
-    texts.map(({ element }) => {
-      const { fontSize, lineHeight } = getComputedStyle(element)
-      return { size: parseFloat(fontSize), line: parseFloat(lineHeight) }
-    })
-  const now = measure()
-  // Back again before anything on the page gets its turn, so nothing of it notices.
+/** Every text that somebody sees. */
+const looks = (texts: Text[]): Look[] => texts.map(lookAt).filter((look) => look !== null)
+
+/** What `ask` finds on the page for a user with the usual text size. */
+function atUsualSize<Result>(ask: () => Result): Result {
+  // Else a size that has a transition would only begin to move there.
+  const still = new CSSStyleSheet()
+  still.replaceSync("*, ::before, ::after { transition: none !important }")
+  document.adoptedStyleSheets.push(still)
   const { style } = document.documentElement
   style.setProperty("font-size", "100%", "important")
-  const usual = measure()
+  const found = ask()
+  // Back again before anything on the page gets its turn, so nothing of it notices.
   style.removeProperty("font-size")
-  const found = new Map<Text, string>()
-  for (const [index, text] of texts.entries()) {
-    const { size, line } = now[index]!
-    const least = scale - 0.01
-    if (size < usual[index]!.size * least) found.set(text, "does not grow with the text size")
-    // A line height of `normal` is no number, and grows with the font.
-    else if (line < usual[index]!.line * least)
-      found.set(text, "has lines that do not grow with the text size")
-  }
+  document.body.getBoundingClientRect()
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== still)
   return found
+}
+
+type Heights = { size: number; line: number }
+
+const heightsOf = ({ element }: Text): Heights => {
+  const { fontSize, lineHeight } = getComputedStyle(element)
+  return { size: parseFloat(fontSize), line: parseFloat(lineHeight) }
+}
+
+/** What of a text is no `scale` times as large as it is for a user with the usual size. */
+function stillnessOf(text: Text, usual: Heights, scale: number): string | undefined {
+  const { size, line } = heightsOf(text)
+  const least = scale - 0.01
+  if (size < usual.size * least) return "does not grow with the text size"
+  // A line height of `normal` is no number, and grows with the font.
+  return line < usual.line * least ? "has lines that do not grow with the text size" : undefined
 }
 
 /** What an element is called: the name of its part, else its class or its tag. */
@@ -356,9 +374,6 @@ function widerThanWindow(): string[] {
   return faults
 }
 
-/** Every text that somebody sees. */
-const looks = (texts: Text[]): Look[] => texts.map(lookAt).filter((look) => look !== null)
-
 /** Whether no screen reader hears a text, such as the second copy of a label. */
 const isHidden = ({ element }: Text) => element.closest("[aria-hidden=true]") !== null
 
@@ -369,17 +384,24 @@ const isOver = (one: Look, other: Look) =>
 
 /** What of the page has no room, when its text is `scale` times as large as usual. */
 export function faultsOfTexts(scale: number): string[] {
-  const all = textsOnPage()
-  const still = stillnessOf(all, scale)
-  const seen = looks(all)
+  const seen = looks(textsOnPage())
+  const usual = atUsualSize(() => ({
+    heights: seen.map(({ text }) => heightsOf(text)),
+    seen: looks(textsOnPage()),
+  }))
+  const nodes = new Set(seen.map(({ text }) => text.node))
+  const gone = usual.seen.filter(({ text }) => !nodes.has(text.node))
   const whole = new Set(seen.filter(({ cut }) => cut === undefined).map(({ text }) => text.words))
   // The pill of Tabs and of a Toggle Group is a window onto the labels in a second colour. No screen
   // reader hears these, and each label stands below them as a whole.
   const isCopy = (text: Text) => isHidden(text) && whole.has(text.words)
-  const faults = seen.flatMap(({ text, cut }) => {
-    const fault = still.get(text) ?? (isCopy(text) ? undefined : cut)
-    return fault === undefined ? [] : [`the text "${text.words}" ${fault}`]
-  })
+  const faults = [
+    ...seen.map(({ text, cut }, index) => ({
+      text,
+      fault: stillnessOf(text, usual.heights[index]!, scale) ?? (isCopy(text) ? undefined : cut),
+    })),
+    ...gone.map(({ text }) => ({ text, fault: isCopy(text) ? undefined : "is gone" })),
+  ].flatMap(({ text, fault }) => (fault === undefined ? [] : [`the text "${text.words}" ${fault}`]))
   return [...new Set([...faults, ...widerThanWindow()])]
 }
 

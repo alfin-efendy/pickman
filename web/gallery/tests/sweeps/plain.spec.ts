@@ -1,51 +1,11 @@
 // Trial pages for the sweep without JavaScript: each has a text that only a script brings.
 
 import { missingWithoutScripts } from "./plain"
+import { clips, holds, row } from "./trial/pill"
 import { expect, test } from "./trial/trial"
 
 /** The same fault in both modes. */
 const inBoth = (fault: string) => [`${fault}, in light`, `${fault}, in dark`]
-
-const CHOSEN = "color: rgb(255, 255, 255); background: rgb(23, 23, 23)"
-const OTHER = "color: rgb(98, 98, 98)"
-
-/** Three entries of a row such as a Toggle Group, and the names of those that look chosen. */
-const row = (...chosen: string[]) => {
-  const entries = ["System", "Light", "Dark"].map(
-    (name) => `<b style="flex: none; ${chosen.includes(name) ? CHOSEN : OTHER}">${name}</b>`,
-  )
-  return `<div style="position: relative; display: flex; gap: 8px; width: max-content; background: rgb(245, 245, 245)">${entries.join("")}</div>`
-}
-
-/** The pill of ticket 38: every label a second time in its colours, clipped to the place of "Light". */
-const clips = (root: HTMLElement) => {
-  const row = root.querySelector("div")!
-  const upper = row.cloneNode(true) as HTMLElement
-  const { offsetLeft: left, offsetWidth: width } = row.children[1] as HTMLElement
-  upper.ariaHidden = "true"
-  upper.style.cssText += `position: absolute; inset: 0; background: rgb(23, 23, 23); clip-path: inset(0 calc(100% - ${left + width}px) 0 ${left}px round 9px)`
-  for (const label of row.children)
-    (label as HTMLElement).style.cssText = "flex: none; color: rgb(98, 98, 98)"
-  for (const label of upper.children) (label as HTMLElement).style.color = "rgb(255, 255, 255)"
-  row.append(upper)
-}
-
-/** The same with a pill that cuts off what does not stand on it. */
-const holds = (root: HTMLElement) => {
-  const row = root.querySelector("div")!
-  const upper = row.cloneNode(true) as HTMLElement
-  const { offsetLeft: left, offsetWidth: width, offsetHeight: height } = row.children[1] as HTMLElement
-  upper.style.cssText += `position: absolute; left: ${-left}px; top: 0; background: none`
-  for (const label of row.children)
-    (label as HTMLElement).style.cssText = "flex: none; color: rgb(98, 98, 98)"
-  for (const label of upper.children)
-    (label as HTMLElement).style.cssText = "flex: none; color: rgb(255, 255, 255)"
-  const pill = document.createElement("i")
-  pill.ariaHidden = "true"
-  pill.style.cssText = `position: absolute; left: ${left}px; width: ${width}px; height: ${height}px; overflow: hidden; background: rgb(23, 23, 23)`
-  pill.append(upper)
-  row.append(pill)
-}
 
 test.describe("without JavaScript the sweep misses", () => {
   test("a text that only a script writes", async ({ browser, trial, render }) => {

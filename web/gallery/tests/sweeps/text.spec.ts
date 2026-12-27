@@ -4,6 +4,7 @@ import type { Browser } from "@playwright/test"
 
 import type { Exhibit } from "./alone"
 import { cutsOf } from "./text"
+import { clips, holds, row } from "./trial/pill"
 import { expect, test } from "./trial/trial"
 
 /** What is wrong at 200%, once nothing is wrong at 100%. */
@@ -99,6 +100,19 @@ test.describe("the sweep of text at 200% finds", () => {
       }
       expect(await atTwice(browser, trial({ html, start })), `${html}, scrolled`).toEqual([])
     }
+  })
+
+  test("a text of which nothing is left", async ({ browser, trial }) => {
+    const gone = [`the text "${LONG}" is gone`]
+    const title = (style: string) => `<b style="overflow: hidden; ${style}">${LONG}</b>`
+    const beside = `<div style="display: flex; width: 300px">${title("flex: 1 1 0; min-width: 0")}<i style="flex: none">Follow the system always</i></div>`
+    // Its width would only move back to the usual one, and take its time.
+    const slow = `<div>${title("display: block; width: calc(420px - 14rem); transition: width 1s")}</div>`
+    const inNarrow = `<style>@container (width < 20rem) { b { display: none } }</style><div style="container-type: inline-size; width: 420px">${title("")}</div>`
+    for (const html of [beside, slow, inNarrow])
+      expect(await cutsOf(browser, trial({ html })), html).toEqual(gone)
+    // At the usual size it is there, and has room.
+    expect(await atTwice(browser, trial({ html: inNarrow }))).toEqual(gone)
   })
 
   const CLAMP =
@@ -243,6 +257,16 @@ test.describe("the sweep of text at 200% leaves alone", () => {
       tight(`${ONE_LINE}; position: absolute; width: 1px; height: 1px; clip-path: inset(50%)`),
     ].join("")
     expect(await atTwice(browser, trial({ html }))).toEqual([])
+  })
+
+  test("a text out of sight to which the user scrolls, or in the pill of a row", async ({
+    browser,
+    trial,
+  }) => {
+    const list = `<div style="height: 80px; overflow-y: auto">${"<p>Always light</p>".repeat(4)}<p>${LONG}</p></div>`
+    expect(await atTwice(browser, trial({ html: list }))).toEqual([])
+    for (const start of [clips, holds])
+      expect(await atTwice(browser, trial({ html: row("Light"), start }))).toEqual([])
   })
 
   test("what stands in a box that is too small for it and is not held by it", async ({ browser, trial }) => {
