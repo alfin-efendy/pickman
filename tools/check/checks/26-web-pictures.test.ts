@@ -1,6 +1,8 @@
 // The three checks of the pictures, together: what holds for one of them holds for the others.
 
 import { afterEach, describe, expect, test } from "bun:test"
+import { rmSync } from "node:fs"
+import { join } from "node:path"
 
 import { TWO, trialPlatform } from "../../pictures/trial"
 import { removeSandboxes, runCheck, runIn, sandbox } from "../sandbox"
@@ -18,8 +20,15 @@ const LINUX = [
 const WINDOWS = [{ platform: "egui", part: "rust", named: "egui", accepted: "rust/gallery/pictures" }]
 const [here, elsewhere] = process.platform === "win32" ? [WINDOWS, LINUX] : [LINUX, WINDOWS]
 
-const place = (write: Record<string, string> = {}) =>
-  sandbox({ checks: CHECKS, files: [".gitignore"], write, git: true })
+/** A copy in which only what a test writes makes pictures, and no gallery of the kit. */
+const place = (write: Record<string, string> = {}) => {
+  const where = sandbox({ checks: CHECKS, files: [".gitignore"], write, git: true })
+  for (const { platform } of [...LINUX, ...WINDOWS]) {
+    const file = `tools/pictures/${platform}.ts`
+    if (!(file in write)) rmSync(join(where, file), { force: true })
+  }
+  return where
+}
 
 const drawing = (platform: string, examples = TWO as Parameters<typeof trialPlatform>[0]) => ({
   [`tools/pictures/${platform}.ts`]: trialPlatform(examples),
