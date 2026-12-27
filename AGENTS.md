@@ -490,8 +490,10 @@ a list to change.
 - Without JavaScript an example has to show the same texts, names and colours as with it, before its
   steps. So a server renders what is open at the start, and no text waits for a script to fade in. A
   stylesheet may fade it in. The copy of a label in a pill, which is `aria-hidden`, may come from a script:
-  a label counts in the colours that one sees, so the chosen one has to look chosen from the start. Clip
-  the copy with `clip-path: inset(…)` or a box that cuts it off. The sweeps know no other shape.
+  a label counts in the colours that one sees, so the chosen one has to look chosen from the start. What
+  only a script puts behind a text, such as the highlight of a row, may be missing when the text can be
+  read without it. Clip the copy with `clip-path: inset(…)` or a box that cuts it off. The sweeps know no
+  other shape.
 - A trial page that breaks one rule stands beside each sweep, in `rest.spec.ts` and the others.
 
 ## The pictures and the sweeps of Flutter

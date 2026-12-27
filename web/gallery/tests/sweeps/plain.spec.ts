@@ -1,7 +1,7 @@
 // Trial pages for the sweep without JavaScript: each has a text that only a script brings.
 
 import { missingWithoutScripts } from "./plain"
-import { clips, holds, row } from "./trial/pill"
+import { clips, holds, lies, row, stands } from "./trial/pill"
 import { expect, test } from "./trial/trial"
 
 /** The same fault in both modes. */
@@ -99,6 +99,15 @@ test.describe("without JavaScript the sweep misses", () => {
     ).toEqual(inBoth(`the text "Light" is ${chosen} without JavaScript, and ${other} with it`))
   })
 
+  test("the pill behind a label that has the colour for it already", async ({ browser, trial, render }) => {
+    const html = row("Light").replace("; background: rgb(23, 23, 23)", "")
+    expect(await missingWithoutScripts(browser, trial({ html, start: stands }), render)).toEqual(
+      inBoth(
+        'the text "Light" is rgb(255, 255, 255) on rgb(245, 245, 245) without JavaScript, and rgb(255, 255, 255) on rgb(23, 23, 23) with it',
+      ),
+    )
+  })
+
   // Neither is the second copy of a label, as in a pill.
   for (const words of ["⌘S", "Save"])
     test(`a text of its own that no screen reader hears: ${words}`, async ({ browser, trial, render }) => {
@@ -153,8 +162,52 @@ test.describe("without JavaScript the sweep misses nothing", () => {
   })
 
   test("of a row whose pill holds the labels a second time", async ({ browser, trial, render }) => {
-    for (const start of [clips, holds])
+    for (const start of [clips, holds, lies])
       expect(await missingWithoutScripts(browser, trial({ html: row("Light"), start }), render)).toEqual([])
+  })
+
+  test("of a row in which something else is the fill behind a label", async ({ browser, trial, render }) => {
+    expect(
+      await missingWithoutScripts(browser, trial({ html: row("Light"), start: stands }), render),
+    ).toEqual([])
+    // The server has put the pill into the entry, beside its label.
+    const inside = row("Light")
+      .replace("; background: rgb(23, 23, 23)", "; position: relative")
+      .replace(
+        "Light",
+        '<i style="position: absolute; inset: 0; background: rgb(23, 23, 23)"></i><span style="position: relative">Light</span>',
+      )
+    const takes = `(root) => { root.querySelector("i").remove(); (${String(clips)})(root) }`
+    expect(
+      await missingWithoutScripts(browser, trial({ html: inside, start: takes as never }), render),
+    ).toEqual([])
+  })
+
+  test("of a highlight that a script puts behind a row", async ({ browser, trial, render }) => {
+    const html =
+      '<div style="position: relative; z-index: 0; background: rgb(252, 252, 252); color: rgb(36, 36, 36)">Rename</div>'
+    const start = (root: HTMLElement) =>
+      root.firstElementChild!.insertAdjacentHTML(
+        "beforeend",
+        '<i style="position: absolute; inset: 0; z-index: -1; background: rgb(230, 230, 230)"></i>',
+      )
+    expect(await missingWithoutScripts(browser, trial({ html, start }), render)).toEqual([])
+  })
+
+  test("of a row with a pill that goes on out of sight", async ({ browser, trial, render }) => {
+    const html = `<section style="width: 90px; overflow-x: auto">${row("Light")}</section>`
+    for (const start of [clips, holds, lies])
+      expect(await missingWithoutScripts(browser, trial({ html, start }), render)).toEqual([])
+  })
+
+  test("of such a row on a page that is hidden behind something modal", async ({
+    browser,
+    trial,
+    render,
+  }) => {
+    const html = `<main inert aria-hidden="true">${row("Light")}</main>`
+    for (const start of [clips, holds, lies])
+      expect(await missingWithoutScripts(browser, trial({ html, start }), render)).toEqual([])
   })
 
   test("of a name in a pill, which no screen reader says there", async ({ browser, trial, render }) => {

@@ -375,21 +375,28 @@ function textsOnPage(): Text[] {
 /** Every text that somebody sees. */
 const looks = (texts: Text[]): Look[] => texts.map(lookAt).filter((look) => look !== null)
 
-/** What `ask` finds on the page for a user with the usual text size. */
-function atUsualSize<Result>(ask: () => Result): Result {
-  // Else a size that has a transition would only begin to move there.
-  const still = new CSSStyleSheet()
-  still.replaceSync("*, ::before, ::after { transition: none !important }")
-  document.adoptedStyleSheets.push(still)
-  const { style } = document.documentElement
-  style.setProperty("font-size", "100%", "important")
+/** What `ask` finds while a rule of its own holds on the page. It is gone before the page gets its turn. */
+function underRule<Result>(rule: string, ask: () => Result): Result {
+  const sheet = new CSSStyleSheet()
+  sheet.replaceSync(rule)
+  document.adoptedStyleSheets.push(sheet)
   const found = ask()
-  // Back again before anything on the page gets its turn, so nothing of it notices.
-  style.removeProperty("font-size")
-  document.body.getBoundingClientRect()
-  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== still)
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((one) => one !== sheet)
   return found
 }
+
+/** What `ask` finds on the page for a user with the usual text size. */
+const atUsualSize = <Result>(ask: () => Result): Result =>
+  // Else a size that has a transition would only begin to move there.
+  underRule("*, ::before, ::after { transition: none !important }", () => {
+    const { style } = document.documentElement
+    style.setProperty("font-size", "100%", "important")
+    const found = ask()
+    // Back again before anything on the page gets its turn, so nothing of it notices.
+    style.removeProperty("font-size")
+    document.body.getBoundingClientRect()
+    return found
+  })
 
 type Heights = { size: number; line: number }
 
@@ -447,11 +454,14 @@ const isHidden = ({ element }: Text) => element.closest("[aria-hidden=true]") !=
 /** A script reads places in whole px, so what it puts over a text may miss an edge of it by as much. */
 const WHOLE = 1
 
-/** Whether a copy says the same as a label and lies over all of it. */
+/** Whether a text says the same as a label and no screen reader hears it beside that, as in a pill. */
+const isCopyOf = (copy: Text, label: Text) =>
+  copy.words === label.words && copy.element.closest("[aria-hidden=true]")?.contains(label.element) === false
+
+/** Whether a copy lies over all of a label, also where both are out of sight. */
 const covers = (copy: Look, label: Look) =>
-  copy.text.words === label.text.words &&
-  label.seen.every((line) =>
-    copy.seen.some(
+  label.inArea.every((line) =>
+    copy.inArea.some(
       ({ left, top, right, bottom }) =>
         left - line.left <= WHOLE &&
         top - line.top <= WHOLE &&
@@ -515,50 +525,76 @@ export function faultsOfTexts(scale: number): string[] {
 export type Shown = {
   kind: "text" | "name"
   words: string
-  /** The colour of a text, and of the nearest fill behind it. */
+  /** The colour of a text, and the nearest fill of what stands around it. */
   color: string
-  on: string
+  around: string
+  /**
+   * The fill that one sees behind it. It may be that of something else which lies there, such as a pill.
+   * Of a text that is out of sight, or inert behind a dialog, nobody can tell.
+   */
+  on?: string
   /** Why it is not there as a whole. */
   cut?: string
 }
 
-/** The nearest fill that an element stands on. */
-function fillBehind(element: Element): string {
-  for (let at: Element | null = element; at; at = at.parentElement) {
-    const { backgroundColor } = getComputedStyle(at)
-    if (!isClear(backgroundColor)) return backgroundColor
-  }
-  return "nothing"
+/** The first fill of these elements. */
+const fillOf = (elements: Element[]) =>
+  elements.map((one) => getComputedStyle(one).backgroundColor).find((color) => !isClear(color)) ?? "nothing"
+
+function fillAround(element: Element): string {
+  const all: Element[] = []
+  for (let at: Element | null = element; at; at = at.parentElement) all.push(at)
+  return fillOf(all)
+}
+
+/** What `ask` finds while `thereIn` sees all that is drawn. It would leave out what takes no pointer. */
+const withAllThere = <Result>(ask: () => Result): Result =>
+  underRule("* { pointer-events: auto !important }", ask)
+
+/** What lies in the middle of a box, from the top down. */
+const thereIn = ({ left, top, right, bottom }: Box) =>
+  document.elementsFromPoint((left + right) / 2, (top + bottom) / 2).filter(isShown)
+
+/** The fill that one sees behind a text, or nothing when it is not in sight. */
+function fillSeen({ text: { element }, seen: [line] }: Look): string | undefined {
+  const there = line ? thereIn(line) : []
+  const at = there.indexOf(boxed(element))
+  return at < 0 ? undefined : fillOf(there.slice(at))
 }
 
 /**
  * Every text of the page and every name. A label that stands a second time in a pill counts once, in the
  * colours of the copy when that lies over it.
  */
-export function textsShown(): Shown[] {
+export const textsShown = (): Shown[] => withAllThere(shownNow)
+
+function shownNow(): Shown[] {
   const all = looks(textsOnPage())
-  const labels = all.filter(({ text }) => !isHidden(text))
-  /** What the pill does not show of its copies is cut off. */
-  const isCopy = (look: Look) =>
-    isHidden(look.text) &&
-    labels.some((label) =>
-      look.cut === undefined ? covers(look, label) : look.text.words === label.text.words,
-    )
-  const copies = all.filter(isCopy)
+  // What a pill does not show of its copies is cut off.
+  const copies = all.filter((copy) =>
+    all.some((label) => isCopyOf(copy.text, label.text) && (copy.cut !== undefined || covers(copy, label))),
+  )
   const texts = all
     .filter((look) => !copies.includes(look))
     .map((look): Shown => {
-      const top = copies.find((copy) => covers(copy, look)) ?? look
+      const top = copies.find((copy) => isCopyOf(copy.text, look.text) && covers(copy, look)) ?? look
       const { element } = top.text
-      const colors = { color: getComputedStyle(element).color, on: fillBehind(element) }
+      const on = fillSeen(top)
       const { cut } = look
-      return { kind: "text", words: look.text.words, ...colors, ...(cut !== undefined && { cut }) }
+      return {
+        kind: "text",
+        words: look.text.words,
+        color: getComputedStyle(element).color,
+        around: fillAround(element),
+        ...(on !== undefined && { on }),
+        ...(cut !== undefined && { cut }),
+      }
     })
   const names = [...document.querySelectorAll("[aria-label], img[alt]")]
     .filter((element) => isDrawn(element) && isShown(element) && !element.closest("[aria-hidden=true]"))
     .map((element): Shown => {
       const words = tidy(element.getAttribute("aria-label") ?? element.getAttribute("alt") ?? "")
-      return { kind: "name", words, color: "", on: "" }
+      return { kind: "name", words, color: "", around: "" }
     })
   return [...texts, ...names.filter(({ words }) => words !== "")]
 }

@@ -4,7 +4,7 @@ import type { Browser } from "@playwright/test"
 
 import type { Exhibit } from "./alone"
 import { cutsOf } from "./text"
-import { clips, holds, row } from "./trial/pill"
+import { clips, holds, lies, row } from "./trial/pill"
 import { expect, test } from "./trial/trial"
 
 /** What is wrong at 200%, once nothing is wrong at 100%. */
@@ -354,7 +354,7 @@ test.describe("the sweep of text at 200% leaves alone", () => {
     // They would lie where the rows go on out of sight.
     const after = "<p>Shown to the agent</p>".repeat(5)
     expect(await atTwice(browser, trial({ html: list + after }))).toEqual([])
-    for (const start of [clips, holds])
+    for (const start of [clips, holds, lies])
       expect(await atTwice(browser, trial({ html: row("Light"), start }))).toEqual([])
   })
 

@@ -3,6 +3,7 @@
 
 import type { Browser, BrowserContextOptions, Page } from "@playwright/test"
 
+import { alphaToByte, contrast, over, type Rgb } from "../../../svelte/src/behavior/accent"
 import { openBundle, type Rendered } from "../runner/bundle"
 import { userOf } from "../runner/runner"
 import { StepFault } from "../runner/steps"
@@ -45,7 +46,31 @@ async function textsWithoutScripts(
   }
 }
 
-const colorsOf = ({ color, on }: Shown) => `${color} on ${on}`
+const colorsOf = ({ color, around, on = around }: Shown) => `${color} on ${on}`
+
+/** A colour as a page tells it. One in another form, such as `oklch(…)`, is not measured. */
+function rgbOf(color: string): Rgb | undefined {
+  const all = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(color)?.slice(1)
+  if (!all) return undefined
+  const [r, g, b] = all.map(Number) as [number, number, number]
+  return { r, g, b, a: alphaToByte(Number(all[3] ?? 1)) }
+}
+
+/** Whether a text stands out from the fill that one sees behind it, by as much as WCAG 2.2 asks. */
+function canBeRead({ color, on = "" }: Shown): boolean {
+  const [text, fill] = [rgbOf(color), rgbOf(on)]
+  return !text || !fill || fill.a < 255 || contrast(over(text, fill), fill) >= 4.5
+}
+
+/**
+ * Whether a text looks the same without JavaScript. What a script puts behind it may be missing, as the
+ * highlight of a row, but not a pill without which nobody can read it.
+ */
+function looksTheSame(usual: Shown, plain: Shown): boolean {
+  if (usual.color !== plain.color) return false
+  if (usual.on === undefined || plain.on === undefined || usual.on === plain.on) return true
+  return usual.around === plain.around && canBeRead(plain)
+}
 
 /** What of the texts with JavaScript is missing or looks different without it. */
 function differences(usual: Shown[], plain: Shown[]): string[] {
@@ -53,11 +78,11 @@ function differences(usual: Shown[], plain: Shown[]): string[] {
   return usual.flatMap((text) => {
     const what = `the ${text.kind} "${text.words}"`
     const same = left.filter(({ kind, words }) => kind === text.kind && words === text.words)
-    const found = same.find((one) => one.cut === text.cut && colorsOf(one) === colorsOf(text)) ?? same[0]
+    const found = same.find((one) => one.cut === text.cut && looksTheSame(text, one)) ?? same[0]
     if (!found) return [`${what} is not there without JavaScript`]
     left.splice(left.indexOf(found), 1)
     if (found.cut !== undefined && found.cut !== text.cut) return [`${what} ${found.cut} without JavaScript`]
-    if (colorsOf(found) === colorsOf(text)) return []
+    if (looksTheSame(text, found)) return []
     return [`${what} is ${colorsOf(found)} without JavaScript, and ${colorsOf(text)} with it`]
   })
 }
