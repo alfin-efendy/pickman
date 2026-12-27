@@ -3,11 +3,11 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { expect, test } from "@playwright/test"
-
 import type { Gallery as Written } from "../../../../tools/contracts/types"
 import { openAlone } from "./alone"
 import { openGallery } from "./gallery"
+import { missingWithoutScripts } from "./plain"
+import { expect, test } from "./trial/trial"
 
 const ROOT = join(import.meta.dirname, "..", "..", "..", "..")
 const foldersIn = (path: string) => readdirSync(join(ROOT, path)).sort()
@@ -38,4 +38,16 @@ test("the window of an example without a component holds all of it", async ({ br
     )
     expect.soft(hidden, `what the picture of ${exhibit.page}, ${exhibit.example.name} leaves out`).toBe(0)
   }
+})
+
+test("a component gets what its page gives it, in the browser and on a server", async ({
+  browser,
+  trial,
+  render,
+}) => {
+  const { asked, ...one } = trial({})
+  const given = { ...one, asked: { ...asked, component: "given" } }
+  const text = await openAlone(browser, given, {}, (page) => page.locator("body").innerText())
+  expect(text.trim()).toBe("Given by its page")
+  expect(await missingWithoutScripts(browser, given, render)).toEqual([])
 })

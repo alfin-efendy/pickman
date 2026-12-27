@@ -196,6 +196,23 @@ test.describe("the sweep of text at 200% leaves alone", () => {
     expect(await atTwice(browser, trial({ html }))).toEqual([])
   })
 
+  test("what stands in a box that is too small for it and is not held by it", async ({ browser, trial }) => {
+    const box = (inside: string) => `<div style="overflow: hidden; height: 20px; width: 20px">${inside}</div>`
+    const start = (root: HTMLElement) => root.querySelector("dialog")!.showModal()
+    const html = [
+      box(tight("position: absolute; left: 0; top: 0; width: 600px")),
+      box(tight("position: fixed; left: 0; top: 99px; width: 600px")),
+      box(`<dialog>${tight("width: 600px")}</dialog>`),
+    ].join("")
+    expect(await atTwice(browser, trial({ html, start }))).toEqual([])
+    // What is placed has to be held where its place is asked for.
+    const held = box(tight("position: absolute")).replace("overflow", "position: relative; overflow")
+    const window = { width: 900, height: 600 }
+    expect(await cutsOf(browser, trial({ html: held, window }))).toEqual([
+      `the text "${LONG}" is cut at its side`,
+    ])
+  })
+
   test("a small label over the corner of what it belongs to", async ({ browser, trial }) => {
     const label = '<b style="position: absolute; top: -8px; right: -8px">3</b>'
     const html = `<div style="position: relative; width: 40px; height: 40px; background: silver">${label}</div>`
