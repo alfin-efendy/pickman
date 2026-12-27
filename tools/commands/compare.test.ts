@@ -147,6 +147,24 @@ describe("bun run compare", () => {
   )
 
   test(
+    "names an example that a platform calls by another name in the output and on the page, and ends with 1",
+    () => {
+      const { "first-box": first, "second-box": second } = TWO
+      const where = place({ flutter: trialPlatform({ "first-box": first, "other-box": second }) })
+      const ran = compare(where, "trial")
+      expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 1 })
+      for (const fault of [
+        "Flutter made no picture of trial, second-box in light.",
+        "The web made no picture of trial, other-box in dark.",
+      ]) {
+        expect(ran.text).toContain(fault)
+        expect(pageIn(where)).toContain(fault)
+      }
+    },
+    SLOW,
+  )
+
+  test(
     "takes a gallery without any picture for one that broke down, but not when one page is asked for",
     () => {
       const where = place({ web: trialPlatform({}, { before: "return" }) })

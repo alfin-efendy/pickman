@@ -275,6 +275,52 @@ describe("the page of the three platforms", () => {
     for (const fault of faults) expect(read(html).faults).toContain(fault)
   })
 
+  test("takes an example that a platform lost or calls by another name for a fault, on a page without a contract too", () => {
+    const pictures = [
+      ...both("tokens/colors", "web", "egui"),
+      ...both("tokens/colours", "flutter"),
+      ...both("tokens/shadows", "web", "flutter"),
+    ]
+    const { html, faults } = comparePage(made(pictures))
+    const none = "No picture was made."
+    const [web, flutter, egui] = threeOf("tokens/colors", "light") as [string, string, string]
+    expect(placesOf(html, "tokens", "colors")[0]).toEqual([web, `Flutter: ${none}`, egui])
+    expect(placesOf(html, "tokens", "colours")[0]).toEqual([
+      `Web: ${none}`,
+      flutter.replace("colors", "colours"),
+      `egui: ${none}`,
+    ])
+    expect(placesOf(html, "tokens", "shadows")[1]?.[2]).toBe(`egui: ${none}`)
+    expect(faults).toEqual([
+      "Flutter made no picture of tokens, colors in light.",
+      "Flutter made no picture of tokens, colors in dark.",
+      "The web made no picture of tokens, colours in light.",
+      "egui made no picture of tokens, colours in light.",
+      "The web made no picture of tokens, colours in dark.",
+      "egui made no picture of tokens, colours in dark.",
+      "egui made no picture of tokens, shadows in light.",
+      "egui made no picture of tokens, shadows in dark.",
+    ])
+    for (const fault of faults) expect(read(html).faults).toContain(fault)
+  })
+
+  test("takes a lost example for a fault where a platform draws a component that its contract does not name yet", () => {
+    const design = buttonOn({ web: true, flutter: "Not built yet.", egui: "Not built yet." }, [
+      { name: "medium" },
+      { name: "small" },
+    ])
+    const pictures = [...both("button/medium", "web", "flutter"), ...both("button/small", "web")]
+    const { html, faults } = comparePage(made(pictures, { design }))
+    expect(placesOf(html, "button", "small")[0]?.slice(1)).toEqual([
+      "Flutter: No picture was made.",
+      "egui: Not built yet.",
+    ])
+    expect(faults).toEqual([
+      "Flutter made no picture of button, small in light.",
+      "Flutter made no picture of button, small in dark.",
+    ])
+  })
+
   test("names a component that no platform has built, and shows its examples only when it is asked for", () => {
     const nowhere = "Not built yet."
     const design = buttonOn({ web: nowhere, flutter: nowhere, egui: nowhere }, [{ name: "medium" }])

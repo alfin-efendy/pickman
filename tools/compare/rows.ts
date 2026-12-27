@@ -97,8 +97,8 @@ type About = {
 
 function placeFor(platform: Platform, mode: Mode, about: About): Place {
   const { page, example, contract, pictures } = about
-  const pictureIn = (one: Mode) => `${platform}/${page}/${example}.${one}.png`
-  if (pictures.has(pictureIn(mode))) return { picture: pictureIn(mode) }
+  const picture = `${platform}/${page}/${example}.${mode}.png`
+  if (pictures.has(picture)) return { picture }
 
   // What the design says holds whether the platform broke down or not. A component that never comes
   // has a reason of its own, which says more than the platforms of one example.
@@ -109,7 +109,10 @@ function placeFor(platform: Platform, mode: Mode, about: About): Place {
     const names = only.map((one) => GALLERIES[one].name).join(" and ")
     return { missing: `Only on ${names}.`, isFault: false }
   }
-  if (says === NOT_BUILT_YET) return { missing: says, isFault: false }
+  // One picture of a page shows that the platform has built it. An example without one is then lost, or
+  // has another name there, and is not still to come.
+  const hasPage = [...pictures].some((one) => one.startsWith(`${platform}/${page}/`))
+  if (says === NOT_BUILT_YET && !hasPage) return { missing: says, isFault: false }
 
   // The failure itself is told once, at the top of the page.
   if (about.failures[platform]) {
@@ -117,8 +120,7 @@ function placeFor(platform: Platform, mode: Mode, about: About): Place {
     return { missing: `No picture, because ${name} broke down.`, isFault: false }
   }
   // A page without a contract is written by hand on each platform, and some may not have it yet.
-  const hasNone = MODES.every((one) => !pictures.has(pictureIn(one)))
-  if (contract === undefined && hasNone) return { missing: NOT_BUILT_YET, isFault: false }
+  if (contract === undefined && !hasPage) return { missing: NOT_BUILT_YET, isFault: false }
   return { missing: "No picture was made.", isFault: true }
 }
 

@@ -588,8 +588,9 @@ still writes the page with all the others.
   Examples are paired by their names. A component gets its rows as soon as one platform has built it; until
   then the page only names it, unless it is asked for.
 - A place without a picture says why: the reason in `platforms` of the contract, or the platforms that `only`
-  names. A page without a contract, such as `tokens`, is "Not built yet." where a platform does not have it.
-  Everything else that is missing is a fault, stands at the top of the page and in the output.
+  names. A page without a contract, such as `tokens`, is "Not built yet." where a platform has no picture of
+  that page at all. Everything else that is missing is a fault, stands at the top of the page and in the
+  output: also an example that one platform has lost or calls by another name.
 - The pictures of an example always have one scale, whatever is chosen on the page. Each is cut to what differs
   from the colour of its corner, and the numbers beside its name are the size of that, in px of the window.
   They hold shadows and soft edges too, so half a px more may be a place between two pixels and no other size.
