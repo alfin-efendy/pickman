@@ -28,7 +28,7 @@ pub fn cut_text(ui: &Ui, text: &str, style: TextStyle, width: f32) -> CutText {
     let mut job = LayoutJob::single_section(one_line, format);
     let mut galley = ui.painter().layout_job(job.clone());
     if galley.size().x > width {
-        job.wrap = TextWrapping::truncate_at_width(width.max(0.0));
+        job.wrap = TextWrapping::truncate_at_width(width);
         galley = ui.painter().layout_job(job);
     }
     let is_cut = galley.elided;

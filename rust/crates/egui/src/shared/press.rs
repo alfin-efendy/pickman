@@ -94,11 +94,11 @@ pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Pres
 
     // A press that takes longer is none for egui any more, and then nothing is under the mouse.
     let is_hovered = response.hovered() || response.enabled() && pointer.holds;
-    let has_focus = keep_focus(ctx, id);
+    keep_focus(ctx, id);
     let states = States {
         hover: is_hovered && pointer.is_inside && !pointer.is_finger,
         pressed: takes_press && pointer.is_inside && pointer.holds,
-        focus: has_focus && focused_by_key(ctx, id),
+        focus: focused_by_key(ctx, id),
         ..States::default()
     };
     if states.focus && response.gained_focus() {
@@ -229,11 +229,10 @@ fn goes_down(ctx: &Context, id: Id, keys: &[Key]) -> bool {
         })
 }
 
-/// Leaves the focus here when an arrow key or Escape is pressed. Says whether the control has the focus.
-fn keep_focus(ctx: &Context, id: Id) -> bool {
+/// Leaves the focus here when an arrow key or Escape is pressed.
+fn keep_focus(ctx: &Context, id: Id) {
     ctx.memory_mut(|memory| {
-        let has_focus = memory.has_focus(id);
-        if has_focus {
+        if memory.has_focus(id) {
             // egui drops the focus with Escape before the next frame is drawn, unless it knows this.
             let filter = EventFilter {
                 escape: true,
@@ -243,8 +242,7 @@ fn keep_focus(ctx: &Context, id: Id) -> bool {
             // At the end of the frame, it would go to the nearest control with an arrow key.
             memory.move_focus(FocusDirection::None);
         }
-        has_focus
-    })
+    });
 }
 
 /// Takes room of exactly this size in the layout.

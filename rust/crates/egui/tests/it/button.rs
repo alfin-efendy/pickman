@@ -123,6 +123,24 @@ fn enter_and_space_press_on_the_way_down_and_once_while_they_are_held() {
 }
 
 #[test]
+fn a_shortcut_presses_nothing() {
+    let presses = Cell::new(0);
+    let mut stage = one(&presses);
+    stage.key(Key::Tab);
+    let modifiers = egui::Modifiers::COMMAND;
+    let shortcut = Event::Key {
+        key: Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers,
+    };
+    stage.frame(0.0, vec![Event::ModifiersChanged(modifiers), shortcut]);
+    stage.rest();
+    assert_eq!(presses.get(), 0);
+}
+
+#[test]
 fn a_key_that_brings_the_focus_does_not_press_as_well() {
     // As when Enter closes a panel, and the focus goes back to what has opened it.
     let presses = Cell::new(0);
@@ -268,23 +286,50 @@ fn a_focus_that_the_application_gives_shows_the_line_behind_a_key_and_not_behind
         }
         save().id(id).show(ui);
     });
-    stage.key(Key::Enter);
-    gives.set(true);
-    stage.rest();
-    assert!(focus_line(&stage).is_some());
-
-    stage.ctx.memory_mut(|memory| memory.surrender_focus(id));
-    stage.rest();
+    let given = |stage: &mut Stage<'_>| {
+        stage.ctx.memory_mut(|memory| memory.surrender_focus(id));
+        stage.rest();
+        gives.set(true);
+        stage.rest();
+        assert_eq!(stage.focused(), Some(id));
+        focus_line(stage).is_some()
+    };
+    // Also behind the very first thing that the user does.
     stage.click(pos2(600.0, 400.0));
-    gives.set(true);
+    assert!(!given(&mut stage));
+    stage.key(Key::Enter);
+    assert!(given(&mut stage));
+    stage.click(pos2(600.0, 400.0));
+    assert!(!given(&mut stage));
+}
+
+#[test]
+fn where_the_focus_came_from_is_forgotten_while_there_is_no_control() {
+    let id = Id::unique("save");
+    let is_there = Cell::new(true);
+    let mut stage = Stage::open(|ui| {
+        if is_there.get() {
+            save().id(id).show(ui);
+        }
+    });
+    let middle = stage.part("control").center();
+    stage.click(middle);
+    is_there.set(false);
     stage.rest();
-    assert_eq!((stage.focused(), focus_line(&stage)), (Some(id), None));
+    stage.key(Key::Enter);
+    is_there.set(true);
+    stage.ctx.memory_mut(|memory| memory.request_focus(id));
+    stage.rest();
+    assert_eq!(stage.focused(), Some(id));
+    assert!(focus_line(&stage).is_some());
 }
 
 #[test]
 fn a_page_scrolls_to_the_button_that_the_keyboard_reaches() {
     let view = Cell::new(Rect::NOTHING);
     let mut stage = Stage::open(|ui| {
+        // egui leaves the spacing of the page free beside what it scrolls to.
+        ui.spacing_mut().item_spacing.y = 0.0;
         let area = egui::ScrollArea::vertical().max_height(200.0).show(ui, |ui| {
             for _ in 0..30 {
                 save().show(ui);
@@ -618,6 +663,25 @@ fn in_an_icon_size_the_spinner_takes_the_place_of_the_icon() {
     assert_eq!(stage.part("control"), control);
     assert_same_place(stage.part("spinner"), icon);
     assert_eq!(stage.maybe("icon"), None);
+}
+
+#[test]
+fn the_spinner_stands_before_the_icon_and_nothing_stands_behind_the_icon_of_an_icon_size() {
+    let loading = Stage::open(|ui| {
+        let button = save().icon(Icon::Check).loading(true);
+        button.show(ui);
+    });
+    let [spinner, icon, label] = ["spinner", "icon", "label"].map(|name| loading.part(name));
+    assert_near(spinner.left(), loading.part("control").left() + 20.0, 0.05);
+    assert_near(icon.left(), spinner.right() + 8.0, 0.05);
+    assert_near(label.left(), icon.right() + 8.0, 0.05);
+
+    let small = Stage::open(|ui| {
+        let more = Button::new("More").size(ButtonSize::Icon).icon(Icon::More);
+        more.icon_end(Icon::Chevron).show(ui);
+    });
+    assert_eq!(small.pictures().len(), 1);
+    assert_eq!(small.part("control").size(), vec2(40.0, 40.0));
 }
 
 // What stands in it.

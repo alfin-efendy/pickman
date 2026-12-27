@@ -26,7 +26,9 @@ fn one(checked: &Cell<bool>) -> Stage<'_> {
 
 /// How far the thumb is from the start of the track.
 fn way(stage: &Stage<'_>) -> f32 {
-    stage.part("thumb").center().x - stage.part("track").left() - 14.0
+    let drawn = stage.rects().last().unwrap().rect;
+    assert_near(stage.part("thumb").center().x, drawn.center().x, 0.01);
+    drawn.center().x - stage.part("track").left() - 14.0
 }
 
 #[test]

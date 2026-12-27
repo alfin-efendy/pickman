@@ -6,7 +6,9 @@ use std::cell::Cell;
 use egui::emath::TSTransform;
 use egui::{Event, Id, Key, Rect, ScrollArea, Sense, TouchPhase, Ui, vec2};
 use pickman_egui::Button;
-use pickman_egui::shared::{PressOptions, part, pressable};
+use pickman_egui::shared::{PressOptions, Surface, part, pressable};
+use pickman_egui::theme::color32;
+use pickman_tokens::Colors;
 
 use crate::stage::{Stage, button};
 
@@ -66,6 +68,26 @@ fn a_control_takes_only_the_keys_that_it_names() {
     assert_eq!(presses.get(), 0);
     stage.key(Key::Space);
     assert_eq!(presses.get(), 1);
+}
+
+#[test]
+fn the_focus_line_has_the_radius_of_its_part_and_4_more() {
+    let place = Cell::new(Rect::NOTHING);
+    let ring = Colors::LIGHT.ring;
+    let stage = Stage::open(|ui| {
+        let (rect, response) = ui.allocate_exact_size(vec2(200.0, 100.0), Sense::empty());
+        place.set(rect);
+        let surface = Surface {
+            radius: 8.0,
+            ring: Some(ring),
+            ring_width: 2.0,
+            ring_gap: 2.0,
+            ..Surface::default()
+        };
+        surface.paint(ui, response.id, rect);
+    });
+    let line = stage.line(color32(ring)).unwrap();
+    assert_eq!((line.rect, line.radius), (place.get().expand(4.0), 12.0));
 }
 
 #[test]
