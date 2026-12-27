@@ -38,6 +38,16 @@ test.describe("the sweep of text at 200% finds", () => {
     expect(await atTwice(browser, trial({ html }))).toEqual([inItsHeight])
   })
 
+  test("a text that a clip-path cuts", async ({ browser, trial }) => {
+    const clipped = (sides: string) =>
+      trial({ html: tight(`white-space: nowrap; clip-path: inset(${sides})`) })
+    for (const sides of ["0", "-4px calc(100% - 200px) -4px 0 round 9px"])
+      expect(await atTwice(browser, clipped(sides)), sides).toEqual([
+        `the text "${LONG}" is cut by a clip-path`,
+      ])
+    expect(await atTwice(browser, clipped("0 -100% 0 0"))).toEqual([])
+  })
+
   // The rows of an open list wrap, and so does what stands in a panel.
   for (const part of ["field-description", "dialog-title", "select-row", "tabs-panel", "no-component"])
     test(`an ellipsis where a text has to wrap: ${part}`, async ({ browser, trial }) => {

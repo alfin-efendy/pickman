@@ -6,6 +6,47 @@ import { expect, test } from "./trial/trial"
 /** The same fault in both modes. */
 const inBoth = (fault: string) => [`${fault}, in light`, `${fault}, in dark`]
 
+const CHOSEN = "color: rgb(255, 255, 255); background: rgb(23, 23, 23)"
+const OTHER = "color: rgb(98, 98, 98)"
+
+/** Three entries of a row such as a Toggle Group, and the names of those that look chosen. */
+const row = (...chosen: string[]) => {
+  const entries = ["System", "Light", "Dark"].map(
+    (name) => `<b style="flex: none; ${chosen.includes(name) ? CHOSEN : OTHER}">${name}</b>`,
+  )
+  return `<div style="position: relative; display: flex; gap: 8px; width: max-content; background: rgb(245, 245, 245)">${entries.join("")}</div>`
+}
+
+/** The pill of ticket 38: every label a second time in its colours, clipped to the place of "Light". */
+const clips = (root: HTMLElement) => {
+  const row = root.querySelector("div")!
+  const upper = row.cloneNode(true) as HTMLElement
+  const { offsetLeft: left, offsetWidth: width } = row.children[1] as HTMLElement
+  upper.ariaHidden = "true"
+  upper.style.cssText += `position: absolute; inset: 0; background: rgb(23, 23, 23); clip-path: inset(0 calc(100% - ${left + width}px) 0 ${left}px round 9px)`
+  for (const label of row.children)
+    (label as HTMLElement).style.cssText = "flex: none; color: rgb(98, 98, 98)"
+  for (const label of upper.children) (label as HTMLElement).style.color = "rgb(255, 255, 255)"
+  row.append(upper)
+}
+
+/** The same with a pill that cuts off what does not stand on it. */
+const holds = (root: HTMLElement) => {
+  const row = root.querySelector("div")!
+  const upper = row.cloneNode(true) as HTMLElement
+  const { offsetLeft: left, offsetWidth: width, offsetHeight: height } = row.children[1] as HTMLElement
+  upper.style.cssText += `position: absolute; left: ${-left}px; top: 0; background: none`
+  for (const label of row.children)
+    (label as HTMLElement).style.cssText = "flex: none; color: rgb(98, 98, 98)"
+  for (const label of upper.children)
+    (label as HTMLElement).style.cssText = "flex: none; color: rgb(255, 255, 255)"
+  const pill = document.createElement("i")
+  pill.ariaHidden = "true"
+  pill.style.cssText = `position: absolute; left: ${left}px; width: ${width}px; height: ${height}px; overflow: hidden; background: rgb(23, 23, 23)`
+  pill.append(upper)
+  row.append(pill)
+}
+
 test.describe("without JavaScript the sweep misses", () => {
   test("a text that only a script writes", async ({ browser, trial, render }) => {
     const start = (root: HTMLElement) => void (root.querySelector("p")!.textContent = "Settings")
@@ -79,6 +120,31 @@ test.describe("without JavaScript the sweep misses", () => {
     ])
   })
 
+  test("the pill of a row, which only a script brings or puts in its place", async ({
+    browser,
+    trial,
+    render,
+  }) => {
+    const chosen = "rgb(255, 255, 255) on rgb(23, 23, 23)"
+    const other = "rgb(98, 98, 98) on rgb(245, 245, 245)"
+    const late = await missingWithoutScripts(browser, trial({ html: row(), start: clips }), render)
+    expect(late).toEqual(inBoth(`the text "Light" is ${other} without JavaScript, and ${chosen} with it`))
+    const misplaced = trial({ html: row("Light", "Dark"), start: clips })
+    expect(await missingWithoutScripts(browser, misplaced, render)).toEqual(
+      inBoth(`the text "Dark" is ${chosen} without JavaScript, and ${other} with it`),
+    )
+  })
+
+  // Neither is the second copy of a label, as in a pill.
+  for (const words of ["⌘S", "Save"])
+    test(`a text of its own that no screen reader hears: ${words}`, async ({ browser, trial, render }) => {
+      const start = `(root) => root.insertAdjacentHTML("beforeend", '<i aria-hidden="true">${words}</i>')`
+      const exhibit = trial({ html: "<p>Save</p>", start: start as never })
+      expect(await missingWithoutScripts(browser, exhibit, render)).toEqual(
+        inBoth(`the text "${words}" is not there without JavaScript`),
+      )
+    })
+
   test("a fill behind a text that only a script gives", async ({ browser, trial, render }) => {
     const start = (root: HTMLElement) => void (root.querySelector("p")!.style.background = "rgb(255, 0, 0)")
     const exhibit = trial({ html: '<p style="color: rgb(0, 0, 0)">Settings</p>', start })
@@ -120,6 +186,11 @@ test.describe("without JavaScript the sweep misses nothing", () => {
     ].join("")
     for (const more of [{}, { textScale: 2 }, { moves: true }, { window: { width: 320, height: 200 } }])
       expect(await missingWithoutScripts(browser, trial({ html, ...more }), render)).toEqual([])
+  })
+
+  test("of a row whose pill holds the labels a second time", async ({ browser, trial, render }) => {
+    for (const start of [clips, holds])
+      expect(await missingWithoutScripts(browser, trial({ html: row("Light"), start }), render)).toEqual([])
   })
 
   // So slow, and there only at the end, that a page read while it moves fails each time and not by chance.

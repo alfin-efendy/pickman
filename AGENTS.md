@@ -477,7 +477,10 @@ list to change.
   the pill of Tabs, when it is `aria-hidden`.
 - An ellipsis shows only in the element whose own lines hold the text, not in a flex box around it.
 - Without JavaScript an example has to show the same texts, names and colours as with it, before its
-  steps. So a server renders what is open at the start, and no text waits for a script to fade in.
+  steps. So a server renders what is open at the start, and no text waits for a script to fade in. A
+  stylesheet may fade it in. The copy of a label in a pill, which is `aria-hidden`, may come from a script:
+  a label counts in the colours that one sees, so the chosen one has to look chosen from the start. Clip
+  the copy with `clip-path: inset(…)` or a box that cuts it off. The sweeps know no other shape.
 - A trial page that breaks one rule stands beside each sweep, in `rest.spec.ts` and the others.
 
 ## The pictures and the sweeps of Flutter

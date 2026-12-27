@@ -124,6 +124,30 @@ const cutTo = (line: Box, box: Box, style: CSSStyleDeclaration): Box =>
     ...(cuts(style.overflowY) ? { top: box.top, bottom: box.bottom } : { top: -Infinity, bottom: Infinity }),
   })
 
+/** A length of a computed style, such as `calc(100% - 12px)`, where all of it is `whole` long. */
+function lengthOf(text: string, whole: number): number {
+  const terms = text.matchAll(/([+-]?)\s*(\d*\.?\d+(?:e[+-]?\d+)?)(px|%)/g)
+  return [...terms].reduce((sum, [, sign, amount, unit]) => {
+    const length = (Number(amount) * (unit === "%" ? whole : 100)) / 100
+    return sign === "-" ? sum - length : sum + length
+  }, 0)
+}
+
+/** What a `clip-path: inset(…)` leaves of an element. No other shape is known, and it then cuts nothing. */
+function clipOf(element: Element, { clipPath }: CSSStyleDeclaration): Box | undefined {
+  const sides = /^inset\((.+?)(?: round .+)?\)$/.exec(clipPath)?.[1]?.match(/calc\([^)]*\)|\S+/g)
+  if (!sides) return undefined
+  const box = boxOf(element)
+  const [width, height] = [box.right - box.left, box.bottom - box.top]
+  const [top, right = top, bottom = top, left = right] = sides as [string, ...string[]]
+  return {
+    left: box.left + lengthOf(left, width),
+    top: box.top + lengthOf(top, height),
+    right: box.right - lengthOf(right, width),
+    bottom: box.bottom - lengthOf(bottom, height),
+  }
+}
+
 /** Whether one sees its edges: a fill, a line or a shadow. */
 const isBox = (style: CSSStyleDeclaration) =>
   !isClear(style.backgroundColor) ||
@@ -147,8 +171,13 @@ const windowOf = (isInWindow: boolean): Box => ({
   bottom: isInWindow ? innerHeight : Infinity,
 })
 
-/** Why a text is not there as a whole. Nothing when it is, and null when nobody sees it at all. */
-function cutOf({ element, lines, fault }: Text): string | undefined | null {
+/** A text that somebody sees: what of its lines is in sight, and why it is not there as a whole. */
+type Look = { text: Text; seen: Box[]; cut: string | undefined }
+
+/** How a text can be seen, or null when nobody sees it at all. */
+function lookAt(text: Text): Look | null {
+  const { element, lines } = text
+  let { fault } = text
   const { holders, isInWindow } = holdersOf(element)
   const end = endOf(element)
   let seen = lines
@@ -158,6 +187,14 @@ function cutOf({ element, lines, fault }: Text): string | undefined | null {
   let isLoose = false
   for (const { at, style } of holders) {
     if (isClippedAway(style)) return null
+    const clip = clipOf(at, style)
+    if (clip) {
+      const left = seen.map((line) => meet(line, clip)).filter(hasArea)
+      if (left.length === 0) return null
+      if (seen.some((line) => reachesOutAcross(line, clip) || reachesOutDown(line, clip)))
+        fault ??= "is cut by a clip-path"
+      seen = left
+    }
     if (!isInline(style)) {
       const inner = innerOf(at, style)
       const isCutting = cuts(style.overflowX) || cuts(style.overflowY)
@@ -188,7 +225,7 @@ function cutOf({ element, lines, fault }: Text): string | undefined | null {
   const page = windowOf(isInWindow)
   if (seen.some((line) => reachesOutAcross(line, page) || reachesOutDown(line, page)))
     fault ??= "leaves the window"
-  return fault
+  return { text, seen, cut: fault }
 }
 
 const tidy = (text: string) => text.replace(/\s+/g, " ").trim()
@@ -301,16 +338,26 @@ function widerThanWindow(): string[] {
   return faults
 }
 
+/** Every text that somebody sees. */
+const looks = (texts: Text[]): Look[] => texts.map(lookAt).filter((look) => look !== null)
+
+/** Whether no screen reader hears a text, such as the second copy of a label. */
+const isHidden = ({ element }: Text) => element.closest("[aria-hidden=true]") !== null
+
+/** Whether one of them lies over the other one and says the same. */
+const isOver = (one: Look, other: Look) =>
+  one.text.words === other.text.words &&
+  one.seen.some((line) => other.seen.some((under) => hasArea(meet(line, under))))
+
 /** What of the page has no room, when its text is `scale` times as large as usual. */
 export function faultsOfTexts(scale: number): string[] {
   const all = textsOnPage()
   const still = stillnessOf(all, scale)
-  const seen = all.map((text) => ({ text, cut: cutOf(text) })).filter(({ cut }) => cut !== null)
+  const seen = looks(all)
   const whole = new Set(seen.filter(({ cut }) => cut === undefined).map(({ text }) => text.words))
   // The pill of Tabs and of a Toggle Group is a window onto the labels in a second colour. No screen
   // reader hears these, and each label stands below them as a whole.
-  const isCopy = ({ element, words }: Text) =>
-    element.closest("[aria-hidden=true]") !== null && whole.has(words)
+  const isCopy = (text: Text) => isHidden(text) && whole.has(text.words)
   const faults = seen.flatMap(({ text, cut }) => {
     const fault = still.get(text) ?? (isCopy(text) ? undefined : cut)
     return fault === undefined ? [] : [`the text "${text.words}" ${fault}`]
@@ -338,14 +385,29 @@ function fillBehind(element: Element): string {
   return "nothing"
 }
 
-/** Every text of the page and every name. */
+/**
+ * Every text of the page and every name. A label that stands a second time in a pill counts once, in the
+ * colours of the copy when that lies over it.
+ */
 export function textsShown(): Shown[] {
-  const texts = textsOnPage().flatMap((text): Shown[] => {
-    const cut = cutOf(text)
-    const { words, element } = text
-    const colors = { color: getComputedStyle(element).color, on: fillBehind(element) }
-    return cut === null ? [] : [{ kind: "text", words, ...colors, ...(cut !== undefined && { cut }) }]
-  })
+  const all = looks(textsOnPage())
+  const labels = all.filter(({ text }) => !isHidden(text))
+  /** What the pill does not show of its copies is cut off. */
+  const isCopy = (look: Look) =>
+    isHidden(look.text) &&
+    labels.some((label) =>
+      look.cut === undefined ? isOver(look, label) : look.text.words === label.text.words,
+    )
+  const copies = all.filter(isCopy)
+  const texts = all
+    .filter((look) => !copies.includes(look))
+    .map((look): Shown => {
+      const top = copies.find((copy) => copy.cut === undefined && isOver(copy, look)) ?? look
+      const { element } = top.text
+      const colors = { color: getComputedStyle(element).color, on: fillBehind(element) }
+      const { cut } = look
+      return { kind: "text", words: look.text.words, ...colors, ...(cut !== undefined && { cut }) }
+    })
   const names = [...document.querySelectorAll("[aria-label], img[alt]")]
     .filter((element) => isDrawn(element) && isShown(element))
     .map((element): Shown => {
