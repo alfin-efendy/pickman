@@ -21,7 +21,11 @@ Write `import { Button } from "@pickman/svelte/button"` and use it inside the `<
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmButton(label: 'Save changes', onPress: () {});
+```
 
 ### Rust
 

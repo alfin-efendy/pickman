@@ -233,6 +233,36 @@ void main() {
       },
     );
 
+    testWidgets(
+      'fades in from nothing and out to nothing without a tint of another colour',
+      (tester) async {
+        const colors = PmColors.light;
+        const nothing = Color(0x00000000);
+        final color = MovingColor(const TestVSync())
+          ..to(nothing, fade, colors: colors)
+          ..to(colors.destructiveTintHover, fade, colors: colors);
+        addTearDown(color.dispose);
+        Color seen(double share) => colors.destructiveTintHover.withValues(
+          alpha: colors.destructiveTintHover.a * share,
+        );
+        await tester.pump();
+        await tester.pump(ms80);
+        expect(
+          color.value,
+          isSameColorAs(seen(fadeAfterHalf), threshold: 0.001),
+        );
+        await tester.pump(ms80);
+
+        color.to(nothing, fade, colors: colors);
+        await tester.pump();
+        await tester.pump(ms80);
+        expect(
+          color.value,
+          isSameColorAs(seen(1 - fadeAfterHalf), threshold: 0.001),
+        );
+      },
+    );
+
     testWidgets('turns round from the colour it shows', (tester) async {
       await tester.pumpWidget(const _Fading(on: false));
       await tester.pumpWidget(const _Fading(on: true));

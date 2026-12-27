@@ -16,7 +16,7 @@ import 'package:pickman/pickman.dart';
 // end of Badge
 
 // Button
-// not built yet
+import 'components/button/example.dart' as buttonPage;
 // end of Button
 
 // Card
@@ -80,7 +80,7 @@ import 'components/spinner/example.dart' as spinnerPage;
 // end of Spinner
 
 // Switch
-// not built yet
+import 'components/switch/example.dart' as switchPage;
 // end of Switch
 
 // Tabs
@@ -202,7 +202,21 @@ extension type const CaseOptions(Map<String, Object?> json) {
 // end of Badge
 
 // Button
-// not built yet
+/// Button with the options of a case.
+Widget mountButton(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmButton(
+    label: given.needed('label', given.text('label')),
+    accessibleName: given.text('accessibleName'),
+    variant: given.choice('variant', PmButtonVariant.values) ?? PmButtonVariant.primary,
+    size: given.choice('size', PmButtonSize.values) ?? PmButtonSize.md,
+    icon: switch (given.icon('icon')) { final icon? => PmIcon(icon), null => null },
+    iconEnd: switch (given.icon('iconEnd')) { final icon? => PmIcon(icon), null => null },
+    loading: given.flag('loading') ?? false,
+    disabled: given.flag('disabled') ?? false,
+    onPress: () => emit('onPress'),
+  );
+}
 // end of Button
 
 // Card
@@ -273,7 +287,16 @@ Widget mountSpinner(Map<String, Object?> options, Emit emit) {
 // end of Spinner
 
 // Switch
-// not built yet
+/// Switch with the options of a case.
+Widget mountSwitch(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmSwitch(
+    label: given.needed('label', given.text('label')),
+    checked: given.flag('checked') ?? false,
+    onCheckedChange: (bool value) => emit('onCheckedChange', value),
+    disabled: given.flag('disabled') ?? false,
+  );
+}
 // end of Switch
 
 // Tabs
@@ -315,7 +338,10 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Badge
 
   // Button
-  // not built yet
+  'button': MountedComponent(
+    mount: mountButton,
+    example: buttonPage.example,
+  ),
   // end of Button
 
   // Card
@@ -382,7 +408,10 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Spinner
 
   // Switch
-  // not built yet
+  'switch': MountedComponent(
+    mount: mountSwitch,
+    example: switchPage.example,
+  ),
   // end of Switch
 
   // Tabs

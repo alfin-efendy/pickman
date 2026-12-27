@@ -6,13 +6,14 @@ import 'package:flutter/widgets.dart';
 import '../behavior/words.dart';
 import '../tokens/tokens.dart';
 import 'fonts.dart';
+import 'press_reach.dart';
 import 'primary.dart';
 import 'report.dart';
 
 export 'fonts.dart' show PmFonts;
 export 'icon.dart';
 export 'primary.dart' show PmPrimary;
-export 'text_styles.dart';
+export 'text_styles.dart' show PmTextStyles;
 
 /// Light, dark, or what the platform says.
 enum PmMode { system, light, dark }
@@ -173,7 +174,8 @@ class _PmThemeState extends State<PmTheme> {
       text: _text,
       motion: widget.motion,
       words: widget.words,
-      child: widget.child,
+      // So that no row and no card cuts off the press area of a control.
+      child: PressReach(child: widget.child),
     );
   }
 }

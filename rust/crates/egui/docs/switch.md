@@ -21,7 +21,15 @@ Write `import { Switch } from "@pickman/svelte/switch"` and use it inside the `<
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmSwitch(
+  label: 'Reduce motion',
+  checked: reduce,
+  onCheckedChange: (value) => setState(() => reduce = value),
+);
+```
 
 ### Rust
 

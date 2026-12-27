@@ -60,14 +60,17 @@ describe("the examples of the Flutter gallery", () => {
   const spinner = (text: string) => /'spinner': \[\n([^]*?)\n {2}\],/.exec(text)?.[1]
 
   test("are those of design/gallery/ for each built component, as Dart", () => {
-    const text = written((design) =>
+    const text = written((design) => {
+      edit(design, "components/button.json", (contract) => {
+        contract.platforms.flutter = "Not built yet."
+      })
       edit(design, "gallery/spinner.json", (gallery) => {
         gallery.examples = [
           { name: "medium", moves: true },
           { name: "costs", with: { label: "It's $5" }, textScale: 1.5, do: [{ hover: "spinner" }] },
         ]
-      }),
-    ).get(EXAMPLES)!
+      })
+    }).get(EXAMPLES)!
     expect(text.split("\n")[0]).toBe(`// ${GENERATED_BY}`)
     expect(spinner(text)).toBe(
       [
