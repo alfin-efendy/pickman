@@ -415,6 +415,33 @@ void main() {
       expect(ringOf(button), isNull);
     });
 
+    testWidgets('shows when a Tab that is held down comes round to a Button', (
+      tester,
+    ) async {
+      final node = FocusNode();
+      addTearDown(node.dispose);
+      await tester.pumpWidget(
+        app(
+          Column(
+            children: [
+              save(focusNode: node),
+              PmButton(label: 'Close', onPress: () {}),
+            ],
+          ),
+        ),
+      );
+      final first = button.first;
+      await tester.tap(first, kind: PointerDeviceKind.mouse);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(node.hasFocus, isFalse);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(node.hasPrimaryFocus, isTrue);
+      expect(ringOf(first), isNotNull);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.tab);
+    });
+
     group(
       'when the user goes to another window with Alt+Tab and comes back',
       () {

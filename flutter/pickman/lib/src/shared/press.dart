@@ -256,7 +256,8 @@ abstract final class _LastInput {
 
   static bool _onKey(KeyEvent event) {
     _wasKey = true;
-    if (event is KeyDownEvent) touches++;
+    // One that is held down counts each time that it comes: Tab moves the focus with each.
+    if (event is! KeyUpEvent) touches++;
     return false;
   }
 
