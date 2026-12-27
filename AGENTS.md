@@ -243,6 +243,7 @@ Its helpers, and what its tests share, stand in `tools/generate/look/egui/`.
 - For Toast the mount gives the `ToastHandle` of `Toaster::toast(ctx, …)`. It is called once, not in
   every frame, and `emit_toast` tells its events.
 - The tests of the writer build what it writes in small workspaces below `rust/target/look-egui/`.
+
 ## The theme and the gallery of Flutter
 
 - A widget reads `PmTheme.of(context)` in its `build`, never earlier: there it gets the text scale
