@@ -20,6 +20,7 @@ mod movement;
 mod report;
 mod shadow;
 mod text;
+mod touched;
 
 use std::sync::Arc;
 
@@ -39,6 +40,7 @@ pub use pickman_tokens::icons::Icon;
 pub use report::report;
 pub use shadow::soft_shadow;
 pub use text::TextStyle;
+pub use touched::pointer_was_last;
 
 /// The five things that an application sets, at the start and while it runs.
 #[derive(Clone, Debug, PartialEq)]

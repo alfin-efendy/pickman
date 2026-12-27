@@ -11,6 +11,7 @@ use pickman_tokens::{Color, Colors, Motion, Radius, Shadow, Space, Text};
 
 use super::fonts::{self, Bound};
 use super::movement::Movements;
+use super::touched::Touched;
 use super::{CurrentTheme, Fonts, Mode, MotionPreference, Primary, TextStyle, Theme, report};
 
 /// More pictures of icons than an application shows at one time. Each size on the screen is one.
@@ -24,6 +25,7 @@ pub(super) struct Kit {
     theme: Theme,
     current: Option<(ModeInForce, Bound, Arc<CurrentTheme>)>,
     pub movements: Movements,
+    pub touched: Touched,
     pub reported: BTreeSet<String>,
     pub icons: HashMap<(Icon, usize), TextureHandle>,
 }
@@ -118,6 +120,7 @@ impl Plugin for Kit {
     }
 
     fn on_begin_pass(&mut self, ui: &mut Ui) {
+        self.touched.see(ui);
         fonts::complete(ui.ctx());
         let own = self.fonts().clone();
         let bound = Bound::now(ui.ctx(), &own);

@@ -29,7 +29,13 @@ PmButton(label: 'Save changes', onPress: () {});
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Button;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+if Button::new("Save changes").show(ui).pressed() {
+    save();
+}
+```
 
 ## Parts
 

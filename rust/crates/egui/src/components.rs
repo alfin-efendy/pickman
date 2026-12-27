@@ -11,7 +11,9 @@
 // end of Badge
 
 // Button
-// not built yet
+mod button;
+pub use button::Button;
+pub use button::look::{ButtonAnswer, ButtonEvent, ButtonSize, ButtonVariant};
 // end of Button
 
 // Card
@@ -77,7 +79,9 @@ pub use spinner::look::SpinnerSize;
 // end of Spinner
 
 // Switch
-// not built yet
+mod switch;
+pub use switch::Switch;
+pub use switch::look::{SwitchAnswer, SwitchEvent};
 // end of Switch
 
 // Tabs

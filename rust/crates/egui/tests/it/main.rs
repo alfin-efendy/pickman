@@ -1,14 +1,20 @@
 //! The integration tests of pickman-egui.
 
 mod components;
+mod cut_text;
 mod drawing;
+mod field_scope;
 mod fonts;
 mod frames;
 mod moving;
 mod names;
 mod part;
+mod press;
 mod reports;
+mod stage;
+mod swipe;
 mod theme;
+mod windows;
 
 #[test]
 fn the_crate_carries_the_values_of_the_kit() {

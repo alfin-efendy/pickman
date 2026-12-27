@@ -637,3 +637,36 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
   Field, such as the Buttons of an Input Group, puts a scope of its own around that one.
 - `test/shared/stage.dart` has the application, the pointers and the look at what is drawn for the tests of a
   control. What a case cannot say stands in `test/<component>/`.
+## The shared parts of a control in egui
+
+They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go together.
+
+- `take_room(ui, size)` first, then `pressable(ui, id, rect, options)`, and only then the drawing: its
+  answer holds the states hover, pressed and focus of this very frame, `fires` when it was pressed, and
+  the `scale` of the press. `options.disabled` turns it off for everything; `busy` keeps the focus and takes
+  no press. A component never asks `clicked()` or `hovered()` of egui.
+- `options.least` is the press area of the contract. It reaches out of a smaller control and ends where
+  another widget begins that is pressed or dragged. Two small controls meet half-way. So nobody who holds
+  controls has to do anything for it, but only what is drawn in the same layer is seen.
+- A press gives the control the focus, without the focus line. The line shows unless the pointer brought the
+  focus, so a Label or a panel that moves it with `request_focus` does nothing for the line. A control that
+  is not pressed, such as the panel of Tabs, asks `focused_by_key(ctx, id)`.
+- The id is `self.id`, else `ui.next_auto_id()` before the room is taken. Hang every value that moves on
+  it, as in `id.with("scale")`.
+- `Surface` paints the fill, the line inside the edge and the focus line, and fades the first two.
+  `fading` does so for any other colour. A `Movement` of the look gives its value with `toward` or, where it
+  goes `from` and `to`, with `between`.
+- `moved(ui, rect, way, scale, draw)` draws without taking room, and moves and scales all of it at once.
+  Everything behind `pressable` is drawn in one.
+- What stands on a `Surface` with an opacity takes its colour from `surface.over(ui, color)`. egui dims each
+  shape alone, so the fill of a disabled Button would else shine through its label. An application's own
+  icon is dimmed by egui, because nobody knows its colours. `over` takes the page to be `background`: on a
+  ground far from it, such as a dark panel in light mode, the label of a disabled Button cannot be read.
+  Before a component brings such a ground, `over` has to know its colour.
+- `cut_text(ui, text, style, width)` is a text of one line. `paint` takes the response of the control.
+- `FieldScope::of(ui)` is what a Field around the control says, and is empty without one. `announce` gives
+  its texts and states to a screen reader. A component that dims itself leaves that out while the Field
+  disables it. Whoever holds a second control beside the one of the Field, such as the Buttons of an Input
+  Group, draws it in `FieldScope::default().show(ui, …)`, with only `disabled` taken over.
+- `Stage` in `rust/crates/egui/tests/it/stage.rs` is a window with a mouse, a keyboard and a clock for the
+  tests of a control. It gives the parts, the rectangles and the texts as they are seen, with their scale.
