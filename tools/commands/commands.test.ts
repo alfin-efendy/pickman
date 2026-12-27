@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { readFileSync } from "node:fs"
+import { readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 
 import { removeSandboxes, runIn, sandbox } from "../check/sandbox"
@@ -13,7 +13,9 @@ describe("the entrance of bun run pictures, compare and release", () => {
   test(
     "a command without a file answers Not built yet. with exit code 2",
     () => {
-      const ran = runIn(place(), ["bun", "run", "compare"])
+      const where = place()
+      rmSync(join(where, "tools", "commands", "compare.ts"))
+      const ran = runIn(where, ["bun", "run", "compare"])
       expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 2 })
       expect(ran.text).toContain("Not built yet.")
       expect(ran.text).toContain("tools/commands/compare.ts")

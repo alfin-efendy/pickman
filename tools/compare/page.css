@@ -1,0 +1,224 @@
+/* The page of `bun run compare`. It is a tool and no part of the kit, so DESIGN.md does not rule it: a
+   plain gray ground, on which light and dark pictures stand out alike and no colour of its own is near
+   the pictures. */
+
+:root {
+  --ground: #dedede;
+  --ink: #1b1b1b;
+  --quiet: #505050;
+  --line: #9a9a9a;
+  --gap: 16px;
+  color-scheme: light;
+  scroll-padding-top: 8rem;
+}
+
+body {
+  margin: 0;
+  padding: 0 24px 64px;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid #0b57d0;
+  outline-offset: 2px;
+}
+
+h1 {
+  margin: 24px 0 8px;
+  font-size: 24px;
+}
+
+header p {
+  max-width: 75ch;
+  margin: 4px 0;
+}
+
+#faults {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 2px solid #a3171f;
+  background: #fff;
+}
+
+#faults h2 {
+  margin: 0;
+  color: #a3171f;
+  font-size: 16px;
+}
+
+#faults ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+
+#faults pre {
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+/* The pages and the two choices stay in sight. */
+.bar {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 32px;
+  margin: 16px -24px 0;
+  padding: 8px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--ground);
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 32px;
+}
+
+fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  float: left;
+  padding: 0 12px 0 0;
+  color: var(--quiet);
+}
+
+main {
+  container-type: inline-size;
+}
+
+main h2 {
+  margin: 40px 0 0;
+  font-size: 20px;
+}
+
+article {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+main h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+/* A row: the mode, and three places beside each other, as close as what stands in them allows. A place takes
+   a third of the page at most. `--unit` is how long one px of a window is on this page. It is the same for the
+   three pictures of a row, whatever is chosen. */
+.row {
+  --mode: 40px;
+  --third: calc((100cqw - var(--mode) - 3 * var(--gap)) / 3);
+  --column: max(160px, var(--third));
+  --place: min(240px, var(--column));
+  --widest: var(--widest-cut);
+  --unit: min(1px, calc(var(--column) / var(--widest)));
+
+  display: grid;
+  grid-template-columns: var(--mode) repeat(3, minmax(var(--place), max-content));
+  gap: var(--gap);
+  overflow-x: auto;
+  margin: 0 -4px;
+  padding: 8px 4px;
+}
+
+.mode {
+  margin: 0;
+  color: var(--quiet);
+}
+
+figure {
+  margin: 0;
+}
+
+figcaption {
+  margin-bottom: 4px;
+}
+
+figcaption small {
+  color: var(--quiet);
+  font-size: 12px;
+}
+
+/* A window onto the picture: it cuts off what is not to be shown. */
+.picture {
+  --x: var(--cut-x);
+  --y: var(--cut-y);
+  --width: var(--cut-width);
+  --height: var(--cut-height);
+
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: calc(var(--width) * var(--unit));
+  height: calc(var(--height) * var(--unit));
+}
+
+.picture img {
+  position: absolute;
+  top: calc(-1 * var(--y) * var(--unit));
+  left: calc(-1 * var(--x) * var(--unit));
+  width: calc(var(--window-width) * var(--unit));
+  height: calc(var(--window-height) * var(--unit));
+}
+
+.missing {
+  box-sizing: border-box;
+  width: var(--place);
+  margin: 0;
+  padding: 12px;
+  border: 1px dashed var(--quiet);
+}
+
+/* What is chosen in the bar. */
+body:has(#size-1:checked) .row {
+  --unit: 1px;
+}
+
+body:has(#size-2:checked) .row {
+  --unit: 2px;
+}
+
+body:has(#size-4:checked) .row {
+  --unit: 4px;
+}
+
+/* Each pixel of a picture is two on the page here, and one wants to count them. */
+body:has(#size-4:checked) .picture img {
+  image-rendering: pixelated;
+}
+
+body:has(#show-window:checked) .row {
+  --widest: var(--widest-window);
+}
+
+body:has(#show-window:checked) .picture {
+  --x: 0;
+  --y: 0;
+  --width: var(--window-width);
+  --height: var(--window-height);
+}
