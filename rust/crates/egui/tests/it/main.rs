@@ -1,5 +1,6 @@
 //! The integration tests of pickman-egui.
 
+mod components;
 mod fonts;
 
 #[test]
