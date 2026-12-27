@@ -1,0 +1,204 @@
+// Trial pages for the sweep of text at 200%. Each that has to fail is right at the usual size.
+
+import type { Browser } from "@playwright/test"
+
+import type { Exhibit } from "./alone"
+import { cutsOf } from "./text"
+import { expect, test } from "./trial/trial"
+
+/** What is wrong at 200%, once nothing is wrong at 100%. */
+async function atTwice(browser: Browser, exhibit: Exhibit): Promise<string[]> {
+  expect(await cutsOf(browser, exhibit, 1), "at the usual size").toEqual([])
+  return await cutsOf(browser, exhibit)
+}
+
+const LONG = "Reconnect automatically"
+const ONE_LINE = "overflow: hidden; white-space: nowrap"
+const ELLIPSIS = `${ONE_LINE}; text-overflow: ellipsis`
+
+/** A text with room for its usual size and not for twice as much. */
+const tight = (style: string, attributes = "") =>
+  `<div ${attributes} style="font-size: 1rem; width: 200px; ${style}">${LONG}</div>`
+
+test.describe("the sweep of text at 200% finds", () => {
+  const atItsSide = `the text "${LONG}" is cut at its side`
+  const inItsHeight = `the text "${LONG}" is cut above or below`
+
+  test("a text that something cuts at its side", async ({ browser, trial }) => {
+    expect(await atTwice(browser, trial({ html: tight(ONE_LINE) }))).toEqual([atItsSide])
+  })
+
+  test("a text that something cuts below", async ({ browser, trial }) => {
+    const html = tight("overflow: hidden; height: 24px; width: 600px")
+    expect(await atTwice(browser, trial({ html }))).toEqual([inItsHeight])
+  })
+
+  test("a text that something further out cuts", async ({ browser, trial }) => {
+    const html = `<div style="overflow: clip; height: 24px"><p style="margin: 0"><b>${LONG}</b></p></div>`
+    expect(await atTwice(browser, trial({ html }))).toEqual([inItsHeight])
+  })
+
+  // The rows of an open list wrap, and so does what stands in a panel.
+  for (const part of ["field-description", "dialog-title", "select-row", "tabs-panel", "no-component"])
+    test(`an ellipsis where a text has to wrap: ${part}`, async ({ browser, trial }) => {
+      const html = tight(ELLIPSIS, `class="pm-${part.split("-")[0]} pm-${part}"`)
+      expect(await atTwice(browser, trial({ html }))).toEqual([atItsSide])
+    })
+
+  test("a one-line text that is cut without an ellipsis, or in its height", async ({ browser, trial }) => {
+    const button = 'class="pm-button pm-button-control"'
+    expect(await atTwice(browser, trial({ html: tight(ONE_LINE, button) }))).toEqual([atItsSide])
+    const low = tight(`${ELLIPSIS}; height: 24px`, button)
+    expect(await atTwice(browser, trial({ html: low }))).toEqual([inItsHeight])
+  })
+
+  const CLAMP =
+    "width: 260px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden"
+
+  test("a text of several lines that ends early", async ({ browser, trial }) => {
+    expect(await atTwice(browser, trial({ html: tight(CLAMP) }))).toEqual([inItsHeight])
+  })
+
+  test("a text that does not grow, nor its lines", async ({ browser, trial }) => {
+    expect(await atTwice(browser, trial({ html: tight("font-size: 16px") }))).toEqual([
+      `the text "${LONG}" does not grow with the text size`,
+    ])
+    expect(await atTwice(browser, trial({ html: tight("line-height: 24px") }))).toEqual([
+      `the text "${LONG}" has lines that do not grow with the text size`,
+    ])
+  })
+
+  test("a box that does not grow with the text on it", async ({ browser, trial }) => {
+    const html = tight("height: 40px; line-height: 2.5rem; width: 600px; background: silver")
+    const sticksOut = [`the text "${LONG}" sticks out of what it is drawn on`]
+    expect(await atTwice(browser, trial({ html }))).toEqual(sticksOut)
+    // What cuts it at its sides alone lets it stick out below.
+    const inside = `<div style="overflow-x: clip">${html}</div>`
+    const outside = html.replace("height: 40px", "overflow-x: clip; height: 40px")
+    for (const html of [inside, outside]) expect(await atTwice(browser, trial({ html }))).toEqual(sticksOut)
+  })
+
+  test("what is wider than the window", async ({ browser, trial }) => {
+    const window = { width: 400, height: 300 }
+    const wide = ["panel reaches out of the window: it is 480 wide in 400"]
+    const box = (style: string) =>
+      `<div data-part="panel" style="width: 15rem; height: 10px; background: silver; ${style}"></div>`
+    expect(await atTwice(browser, trial({ html: box(""), window }))).toEqual(wide)
+    // To the left of the window nobody can scroll, so the page itself does not get wider.
+    expect(await atTwice(browser, trial({ html: box("position: fixed; right: 0"), window }))).toEqual(wide)
+  })
+
+  test("a text that leaves the window", async ({ browser, trial }) => {
+    const window = { width: 300, height: 100 }
+    const leaves = `the text "${LONG}" leaves the window`
+    const html = tight("width: 0; white-space: nowrap")
+    expect(await atTwice(browser, trial({ html, window }))).toContain(leaves)
+    // Nobody can scroll to the lower end of what is fixed to the window.
+    const panel = tight("position: fixed; left: 0; top: 60px; line-height: 2rem; width: 290px")
+    expect(await atTwice(browser, trial({ html: panel, window }))).toEqual([leaves])
+  })
+
+  /** A field without anything around its line. */
+  const field = (style: string, attributes: string) =>
+    `<input ${attributes} style="font: 1rem / 1.5rem Inter; padding: 0; border: 0; ${style}" />`
+
+  test("a field that is lower than its line, or too narrow for its placeholder", async ({
+    browser,
+    trial,
+  }) => {
+    const low = field("height: 24px; width: 600px", `value="${LONG}"`)
+    expect(await atTwice(browser, trial({ html: low }))).toEqual([inItsHeight])
+    const narrow = field("height: 1.5rem; width: 200px", `placeholder="${LONG}"`)
+    expect(await atTwice(browser, trial({ html: narrow }))).toEqual([atItsSide])
+  })
+
+  /** A text area of two lines, in which the text takes one. */
+  const area = (style: string) =>
+    field(`width: 200px; height: 48px; ${style}`, "").replace("<input", "<textarea").replace("/>", ">") +
+    `${LONG}</textarea>`
+
+  test("a text area that neither grows nor scrolls", async ({ browser, trial }) => {
+    expect(await atTwice(browser, trial({ html: area("overflow: hidden") }))).toEqual([inItsHeight])
+  })
+
+  test("a text that is only cut after the steps", async ({ browser, trial }) => {
+    const start = (root: HTMLElement) => {
+      const [button, panel] = root.children as unknown as HTMLElement[]
+      button!.onclick = () => (panel!.hidden = false)
+    }
+    const button = '<button data-part="control" style="font-size: 1rem">Open</button>'
+    const exhibit = trial({ html: button + tight(ONE_LINE, "hidden"), start, do: [{ press: "control" }] })
+    expect(await atTwice(browser, exhibit)).toEqual([`${atItsSide}, after its steps`])
+  })
+
+  test("a second copy of a text that a screen reader hears, or that is nowhere whole", async ({
+    browser,
+    trial,
+  }) => {
+    const whole = `<p>${LONG}</p>`
+    expect(await atTwice(browser, trial({ html: whole + tight(ONE_LINE) }))).toEqual([atItsSide])
+    const alone = tight(ONE_LINE, 'aria-hidden="true"')
+    expect(await atTwice(browser, trial({ html: alone }))).toEqual([atItsSide])
+    // As in the pill of Tabs, whose labels stand below it.
+    expect(await atTwice(browser, trial({ html: whole + alone }))).toEqual([])
+  })
+
+  test("an ellipsis that never shows, because it stands on a row of boxes", async ({ browser, trial }) => {
+    const html = tight(`${ELLIPSIS}; display: flex`, 'class="pm-button pm-button-control"')
+    expect(await atTwice(browser, trial({ html }))).toEqual([atItsSide])
+    const inside = `<span style="${ELLIPSIS}">${LONG}</span>`
+    expect(await atTwice(browser, trial({ html: html.replace(LONG, inside) }))).toEqual([])
+  })
+
+  test("nothing in the same places when they have room", async ({ browser, trial }) => {
+    const html = [
+      // To what scrolls, the user reaches.
+      tight("overflow-x: auto; white-space: nowrap"),
+      tight("overflow-y: scroll; height: 30px"),
+      area("overflow: auto"),
+      field("width: 100px; height: 1.5rem", `value="${LONG}"`),
+      // Section 1 of components.md lets a Typography with `maxLines` end early.
+      tight(CLAMP, 'class="pm-typography pm-typography-text"'),
+      tight("height: 2.5rem; line-height: 2.5rem; width: 600px; background: silver"),
+      tight("scale: 0.97; width: 600px"),
+      `<div style="height: 60rem"></div>${LONG}`,
+    ].join("")
+    expect(await atTwice(browser, trial({ html }))).toEqual([])
+  })
+})
+
+test.describe("the sweep of text at 200% leaves alone", () => {
+  // As section 1 of components.md names them.
+  for (const part of [
+    "button-label",
+    "toggle-label",
+    "toggle-group-item",
+    "tabs-tab",
+    "badge-label",
+    "dropdown-menu-row",
+    "select-trigger",
+  ])
+    test(`a one-line text that ends with an ellipsis: ${part}`, async ({ browser, trial }) => {
+      const html = `<div class="pm-card pm-card-card"><div class="pm-${part}"><b>${tight(ELLIPSIS)}</b></div></div>`
+      expect(await atTwice(browser, trial({ html }))).toEqual([])
+    })
+
+  test("a text that nobody sees", async ({ browser, trial }) => {
+    const html = [
+      tight(`${ONE_LINE}; opacity: 0`),
+      tight(`${ONE_LINE}; visibility: hidden`),
+      tight(`${ONE_LINE}; display: none`),
+      // Folded up, as the content of what is closed.
+      tight(`${ONE_LINE}; height: 0`),
+      // For screen readers alone.
+      tight(`${ONE_LINE}; position: absolute; width: 1px; height: 1px; clip-path: inset(50%)`),
+    ].join("")
+    expect(await atTwice(browser, trial({ html }))).toEqual([])
+  })
+
+  test("a small label over the corner of what it belongs to", async ({ browser, trial }) => {
+    const label = '<b style="position: absolute; top: -8px; right: -8px">3</b>'
+    const html = `<div style="position: relative; width: 40px; height: 40px; background: silver">${label}</div>`
+    expect(await atTwice(browser, trial({ html }))).toEqual([])
+  })
+})
