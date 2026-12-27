@@ -579,8 +579,19 @@ describe("the motion of a page", () => {
       contract.motion = [
         { what: "mark.scale", when: "it opens", from: 0.7, spring: "{motion.spring.press}" },
         { what: "mark.opacity", when: "it closes", to: 0, duration: 120, curve: "linear" },
+        {
+          what: "mark.height",
+          when: "it opens",
+          follows: "mark.scale",
+          unit: "share",
+          values: [0, 1],
+          at: [0.125, 1],
+        },
       ]
     })
+    expect(rowOf(text, "`mark.height`")?.[2]).toBe(
+      "0 of its natural size at 12.5%, 1 of its natural size at 100%",
+    )
     expect(rowOf(text, "`mark.scale`")?.[2]).toBe("from 0.7")
     expect(rowOf(text, "`mark.opacity`")?.[2]).toBe("to 0")
   })

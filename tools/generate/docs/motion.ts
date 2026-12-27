@@ -16,12 +16,12 @@ function unitOf(motion: Motion): string {
 function valuesOf(motion: Motion): string {
   const { from, to, values, at } = motion
   const unit = unitOf(motion)
-  if (values)
-    return (
-      values
-        .map((value, index) => (at ? `${value} at ${Number((at[index]! * 100).toFixed(2))}%` : String(value)))
-        .join(", ") + unit
-    )
+  // A share of the time is no value of the property, so the unit stands between the two.
+  if (values && at)
+    return values
+      .map((value, index) => `${value}${unit} at ${Number((at[index]! * 100).toFixed(2))}%`)
+      .join(", ")
+  if (values) return values.join(", ") + unit
   const ends = [from === undefined ? "" : `from ${from}`, to === undefined ? "" : `to ${to}`].filter(Boolean)
   return ends.length === 0 ? "to its new value" : ends.join(" ") + unit
 }

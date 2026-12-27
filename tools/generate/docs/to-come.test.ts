@@ -69,4 +69,12 @@ describe("the page of a component to come", () => {
     for (const file of Object.keys(TO_COME))
       expect({ file, none: statesOf(file).includes("`none`") }).toEqual({ file, none: false })
   })
+
+  test("gives each value of a movement its unit, and the share of the time behind it", () => {
+    const values = (what: string) => rowOf(below(pageOf("select"), 2, "Motion"), `\`${what}\``)?.[2]
+    expect(values("list.y")).toBe("0 px at 0%, 0 px at 40%, 8 px at 100%")
+    expect(values("trigger.radius")).toBe("20 px at 0%, 0 px at 20%, 0 px at 40%, 20 px at 100%")
+    expect(values("list.opacity")).toBe("0 at 0%, 1 at 12%, 1 at 100%")
+    expect(values("list.height")).toBe("from 0 to 1 of its natural size")
+  })
 })
