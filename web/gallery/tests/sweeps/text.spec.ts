@@ -378,8 +378,12 @@ test.describe("the sweep of text at 200% leaves alone", () => {
   })
 
   test("a row that is longer than what holds it, in an area that scrolls", async ({ browser, trial }) => {
-    const html = `<div style="width: 400px; overflow-x: auto">${tabs("").replace("overflow-x: auto", "")}</div><p>Theme</p>`
-    expect(await atTwice(browser, trial({ html }))).toEqual([])
+    // The second one leaves room for the focus lines of its entries, which it would cut off.
+    for (const area of ["", "margin: -4px; padding: 4px"]) {
+      const row = `<div style="overflow-x: auto; ${area}">${tabs("").replace("overflow-x: auto", "")}</div>`
+      const html = `<div style="width: 400px">${row}<p>Theme</p></div>`
+      expect(await atTwice(browser, trial({ html })), area).toEqual([])
+    }
   })
 
   test("an open panel over the texts of the page", async ({ browser, trial }) => {

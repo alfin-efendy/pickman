@@ -153,6 +153,11 @@ test.describe("without JavaScript the sweep misses nothing", () => {
       expect(await missingWithoutScripts(browser, trial({ html: row("Light"), start }), render)).toEqual([])
   })
 
+  test("of a name in a pill, which no screen reader says there", async ({ browser, trial, render }) => {
+    const html = row("Light").replace("<b", '<b role="img" aria-label="Follow the system"')
+    expect(await missingWithoutScripts(browser, trial({ html, start: clips }), render)).toEqual([])
+  })
+
   // So slow, and there only at the end, that a page read while it moves fails each time and not by chance.
   for (const [how, style] of [
     ["@keyframes", "@keyframes enter { from { opacity: 0 } } p { animation: enter 5s step-end }"],

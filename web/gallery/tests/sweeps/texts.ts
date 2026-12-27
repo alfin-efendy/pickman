@@ -130,6 +130,20 @@ function isOutOfReach(line: Box, at: Element, box: Box, style: CSSStyleDeclarati
   return (scrolls(overflowX) && across > LEAST) || (scrolls(overflowY) && down > LEAST)
 }
 
+/**
+ * What an area that scrolls takes of the page. With a negative margin it reaches further out, so that it does
+ * not cut off the focus line of an entry, and shows a piece of its content there too.
+ */
+function placeOf(box: Box, style: CSSStyleDeclaration): Box {
+  const out = (margin: string) => Math.max(0, -parseFloat(margin))
+  return {
+    left: box.left + out(style.marginLeft),
+    top: box.top + out(style.marginTop),
+    right: box.right - out(style.marginRight),
+    bottom: box.bottom - out(style.marginBottom),
+  }
+}
+
 /** Where a line stands once the user has scrolled to it. */
 const scrolledTo = (line: Box, box: Box, style: CSSStyleDeclaration): Box => ({
   ...line,
@@ -266,7 +280,7 @@ function lookAt(text: Text): Look | null {
       if (!area && (scrolls(style.overflowX) || scrolls(style.overflowY))) [area, inArea] = [at, seen]
       if (seen.some((line) => isOutOfReach(line, at, inner, style)))
         fault ??= "begins where nobody can scroll to"
-      seen = seen.map((line) => scrolledTo(line, inner, style))
+      seen = seen.map((line) => scrolledTo(line, placeOf(inner, style), style))
       if (cuts(style.overflowX) && seen.some((line) => reachesOutAcross(line, inner))) {
         const isMarked = isOwnLine && holdsLines(style) && style.textOverflow.includes("ellipsis")
         const endsWell = isMarked && end !== "nowhere"
@@ -530,7 +544,7 @@ export function textsShown(): Shown[] {
       return { kind: "text", words: look.text.words, ...colors, ...(cut !== undefined && { cut }) }
     })
   const names = [...document.querySelectorAll("[aria-label], img[alt]")]
-    .filter((element) => isDrawn(element) && isShown(element))
+    .filter((element) => isDrawn(element) && isShown(element) && !element.closest("[aria-hidden=true]"))
     .map((element): Shown => {
       const words = tidy(element.getAttribute("aria-label") ?? element.getAttribute("alt") ?? "")
       return { kind: "name", words, color: "", on: "" }
