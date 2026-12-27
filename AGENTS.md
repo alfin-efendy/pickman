@@ -570,9 +570,9 @@ is found by both, and neither has a list to change.
   control is what a screen reader can press, or what has a role that is pressed. What only leads to a
   control, such as a Label or a scrim, sets `excludeFromSemantics` and then counts as none.
 - The press area of a small control reaches out of its edges and takes no room in the layout. Every
-  example has room of 12 on each side in which such a press arrives, on its page and alone. Whoever
-  holds children, such as a Card, a group or a fixture, owes that a press within their reach arrives at
-  them: a `Row` that is as low as its Buttons cuts off what reaches out of them.
+  example has room of 12 on each side in which such a press arrives, on its page and alone. A control
+  that stands on `Pressable` gets it there also from a parent that is smaller, such as a `Row` that is
+  as low as its Buttons. For anything else, whoever holds it owes that.
 - In an Input Group, the Input and each text or icon hear their own press. One detector around the whole
   frame is reported as overlapping with the Buttons in it.
 - A trial page that breaks one rule stands beside each sweep, in `text_test.dart` and the others.
@@ -593,3 +593,31 @@ still writes the page with all the others.
 - The pictures of an example always have one scale, whatever is chosen on the page. Each is cut to what differs
   from the colour of its corner, and the numbers beside its name are the size of that, in px of the window.
   They hold shadows and soft edges too, so half a px more may be a place between two pixels and no other size.
+## The shared parts of a control in Flutter
+
+They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they go together.
+
+- `Pressable` in `press.dart` is every control that is pressed. Its `builder` gets the states hover,
+  pressed and focus; `disabled` is added by the control, because a Field dims once for all that stands in
+  it. What a screen reader gets is `semantics`, and nothing of what the builder draws. While a control is
+  busy its `onPress` is null: it then keeps the focus, and takes no press.
+- `keys` are Enter and Space, and Space alone for what is not pressed with Enter. A key that is held down
+  presses once.
+- A press gives the control the focus, without the focus line. The line shows only when the last thing the
+  user touched was a key, so an application or a Label that moves the focus does nothing for it.
+- `PressScale` stands inside the builder, around what shrinks: all of a Button, only the thumb of a Switch.
+- `PressArea` in `theme/press_reach.dart` is the press area of a `Pressable`. `PmTheme` holds one
+  `PressReach` around the application, which brings a press to the nearest control whose area holds it, so
+  nobody who holds controls has to do anything. What lies above the control keeps the press, and so does a
+  neighbour, unless its render object is in the list `_silent` there. So a render object of the kit that
+  hears nothing goes into that list, or a Switch beside it has a press area of 28. Where something clips,
+  the area ends.
+- `Surface` draws a fill, a line inside the edge and the focus line outside it. `ContentColor` gives texts,
+  icons and the ring of a Spinner their colour. Both fade by themselves, and jump when the theme changes.
+- `CutText` is a text of one line. `look.labelText(…)?.style` from `text_style.dart` is a style of a contract
+  as Flutter takes it.
+- `FieldScope.of(context)` is what a Field around the control says, and is empty without one. A control
+  announces its `hint`, `required` and `validation`. Whoever holds a second control beside the one of the
+  Field, such as the Buttons of an Input Group, puts a scope of its own around that one.
+- `test/shared/stage.dart` has the application, the pointers and the look at what is drawn for the tests of a
+  control. What a case cannot say stands in `test/<component>/`.

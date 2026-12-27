@@ -5,7 +5,7 @@ import '../tokens/tokens.dart';
 /// The ten text styles, ready for a `Text`: `PmTheme.of(context).text.body`. They have no colour, so
 /// a text takes the one around it. `Text` enlarges them by the size that the user has set.
 extension PmTextStyles on PmText {
-  TextStyle get display => _style(
+  TextStyle get display => textStyle(
     displayFamily,
     displaySize,
     displayLine,
@@ -13,15 +13,15 @@ extension PmTextStyles on PmText {
     displayTracking,
   );
   TextStyle get title =>
-      _style(titleFamily, titleSize, titleLine, titleWeight, titleTracking);
-  TextStyle get heading => _style(
+      textStyle(titleFamily, titleSize, titleLine, titleWeight, titleTracking);
+  TextStyle get heading => textStyle(
     headingFamily,
     headingSize,
     headingLine,
     headingWeight,
     headingTracking,
   );
-  TextStyle get subheading => _style(
+  TextStyle get subheading => textStyle(
     subheadingFamily,
     subheadingSize,
     subheadingLine,
@@ -29,17 +29,17 @@ extension PmTextStyles on PmText {
     subheadingTracking,
   );
   TextStyle get body =>
-      _style(bodyFamily, bodySize, bodyLine, bodyWeight, bodyTracking);
+      textStyle(bodyFamily, bodySize, bodyLine, bodyWeight, bodyTracking);
   TextStyle get label =>
-      _style(labelFamily, labelSize, labelLine, labelWeight, labelTracking);
-  TextStyle get caption => _style(
+      textStyle(labelFamily, labelSize, labelLine, labelWeight, labelTracking);
+  TextStyle get caption => textStyle(
     captionFamily,
     captionSize,
     captionLine,
     captionWeight,
     captionTracking,
   );
-  TextStyle get captionStrong => _style(
+  TextStyle get captionStrong => textStyle(
     captionStrongFamily,
     captionStrongSize,
     captionStrongLine,
@@ -47,12 +47,13 @@ extension PmTextStyles on PmText {
     captionStrongTracking,
   );
   TextStyle get micro =>
-      _style(microFamily, microSize, microLine, microWeight, microTracking);
+      textStyle(microFamily, microSize, microLine, microWeight, microTracking);
   TextStyle get code =>
-      _style(codeFamily, codeSize, codeLine, codeWeight, codeTracking);
+      textStyle(codeFamily, codeSize, codeLine, codeWeight, codeTracking);
 }
 
-TextStyle _style(
+/// A text style of the tokens as Flutter takes it.
+TextStyle textStyle(
   List<String> family,
   double size,
   double line,

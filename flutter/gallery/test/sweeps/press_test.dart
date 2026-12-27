@@ -3,6 +3,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman/pickman.dart';
 import 'package:pickman_gallery/choices.dart';
 import 'package:pickman_gallery/frame.dart';
 import 'package:pickman_gallery/gallery.dart';
@@ -80,6 +81,22 @@ Widget row(double gap, List<Widget> children) => SizedBox(
     spacing: gap,
     children: [const SizedBox(width: 8), ...children, const SizedBox(width: 8)],
   ),
+);
+
+/// Two Switches of the kit, each in a `Row` that is as low as it is, with [gap] between the rows.
+Widget switches(double gap) => Column(
+  mainAxisSize: MainAxisSize.min,
+  spacing: gap,
+  children: [
+    for (final name in ['Sound', 'Motion'])
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          text(name),
+          PmSwitch(label: name),
+        ],
+      ),
+  ],
 );
 
 typedef _Trial = (String name, String fault, Mount mount, Json example);
@@ -160,6 +177,18 @@ void main() {
       'two areas that overlap where they reach out',
       '"Cut" and "Copy" overlap',
       (_, _) => row(7, [small('Cut'), small('Copy')]),
+      const {},
+    ),
+    (
+      'two Switches whose areas overlap between their rows',
+      '"Sound" and "Motion" overlap',
+      (_, _) => switches(19),
+      const {},
+    ),
+    (
+      'a Switch that something around it clips',
+      '"Motion" is 48 by 28',
+      (_, _) => const ClipRect(child: PmSwitch(label: 'Motion')),
       const {},
     ),
     (
@@ -296,6 +325,12 @@ void main() {
         ),
         const {},
       ),
+    (
+      'two Switches whose areas reach out of their rows',
+      '',
+      (_, _) => switches(20),
+      const {},
+    ),
     (
       'a button that hears the finger without any gesture',
       '',
