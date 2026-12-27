@@ -1,6 +1,8 @@
 // The runner itself: a component with one fault is reported with what the case expects and what the
 // runner found, and the same component without the fault passes the same case.
 
+import 'dart:async';
+
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -699,6 +701,22 @@ void main() {
         contains('no such timer'),
         startsWith('moving: '),
       ]);
+    });
+
+    testWidgets('a timer that still runs when it has been taken away', (
+      tester,
+    ) async {
+      late Timer timer;
+      Mount it({required bool ends}) =>
+          (options, emit) => Living((_) {
+            timer = Timer(const Duration(hours: 1), () {});
+            return () => ends ? timer.cancel() : null;
+          });
+      expect(await run(tester, it(ends: true)), isEmpty);
+      expect(await run(tester, it(ends: false)), [
+        'a timer still runs when it has been taken away',
+      ]);
+      timer.cancel();
     });
 
     // Flutter has both roles, but throws in debug builds where one is used.

@@ -1,6 +1,8 @@
 // Runs one case of a contract: it mounts the component with the options of the case, takes the steps,
 // lets all motion end and compares.
 
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
@@ -39,6 +41,35 @@ Future<List<String>> runCase(
   required MountedComponent component,
   required Json one,
 }) async {
+  // `flutter test` finds a timer that is left behind only after the test, too late for the record.
+  final timers = <Timer>[];
+  Timer keep(Timer timer) {
+    timers.add(timer);
+    return timer;
+  }
+
+  final faults = await runZoned(
+    () => _run(tester, contract, component, one),
+    zoneSpecification: ZoneSpecification(
+      createTimer: (_, parent, zone, time, run) =>
+          keep(parent.createTimer(zone, time, run)),
+      createPeriodicTimer: (_, parent, zone, time, run) =>
+          keep(parent.createPeriodicTimer(zone, time, run)),
+    ),
+  );
+  return [
+    ...faults,
+    if (timers.any((timer) => timer.isActive))
+      'a timer still runs when it has been taken away',
+  ];
+}
+
+Future<List<String>> _run(
+  WidgetTester tester,
+  CaseContract contract,
+  MountedComponent component,
+  Json one,
+) async {
   final mount = switch (one['fixture']) {
     final String fixture => component.fixtures[fixture],
     _ => component.mount,
@@ -124,7 +155,7 @@ Future<List<String>> runCase(
   await steps.end();
   final broken = tester.takeException();
   // A component also has to go without a fault.
-  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pumpWidget(const SizedBox.shrink(), duration: Duration.zero);
   final brokenAtEnd = tester.takeException();
   semantics.dispose();
   return [
