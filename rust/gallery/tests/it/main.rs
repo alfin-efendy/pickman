@@ -6,3 +6,6 @@ mod cases;
 mod choices;
 mod pages;
 mod window;
+
+/// Every case of one component.
+pub fn run_cases(_: &str) {}

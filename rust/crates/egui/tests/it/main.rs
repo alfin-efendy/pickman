@@ -6,6 +6,7 @@ mod fonts;
 mod frames;
 mod moving;
 mod names;
+mod part;
 mod reports;
 mod theme;
 
