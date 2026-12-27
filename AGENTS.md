@@ -245,6 +245,25 @@ Its helpers, and what its tests share, stand in `tools/generate/look/egui/`.
   every frame, and `emit_toast` tells its events.
 - The tests of the writer build what it writes in small workspaces below `rust/target/look-egui/`.
 
+## The theme and the gallery of the web
+
+- `<Theme>` writes every token as a variable into the head of the page. A stylesheet reads
+  `var(--pm-color-primary-text)`; `getTheme()` is for what a stylesheet cannot reach: `mode`,
+  `reduced`, `colors` and `words`. The theme stands in the context of Svelte, so nothing of it stands
+  in a module, where two pages of one server would share it.
+- Colours fade with a CSS transition. A change of `mode` or `primary` brings every fade of a colour to
+  its end, so a component does nothing for it. What changes a position, a size or a scale never uses
+  a CSS transition, which does not know `reduced`: it uses `moving(start, "place")` or `looping(…)`
+  of `web/svelte/src/theme/`. A component calls these and `getTheme()` while it starts, never later.
+- `web/svelte/src/tokens/values.ts` holds the tokens for TypeScript, with the springs, the curves and
+  the durations that `moving` and `looping` take.
+- A page of the gallery is one folder in `web/gallery/src/pages/`, whose `index.ts` gives its
+  examples; one that moves for ever says so with `moves: true`. The server of the gallery renders each
+  page before the browser takes it over, so a page may not need JavaScript to show its texts.
+- A browser test takes `test` from `web/gallery/tests/gallery-server.ts`, and gets the address of a
+  running gallery as `gallery`. `theme.spec.ts` runs in three browsers, the others in Chromium.
+- Stack blocks with margins in the gallery, not with grids inside grids: WebKit took 17 seconds for a
+  page of seven levels.
 ## The theme and the gallery of Flutter
 
 - A widget reads `PmTheme.of(context)` in its `build`, never earlier: there it gets the text scale

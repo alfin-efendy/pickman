@@ -1,6 +1,12 @@
-// The gallery of the web: every page of every component, with switches for mode, accent and
-// reduced motion. Ticket 10 fills it; today it is an empty program that builds.
+// The gallery of the web: a list of all pages, and each page with its examples and with switches for
+// mode, reduced motion and accent. The server has rendered it; here the browser takes it over.
 
-export function open(): void {
-  document.title = "pickman"
-}
+import { hydrate } from "svelte"
+
+import { readChoices } from "./choices"
+import Gallery from "./gallery.svelte"
+
+hydrate(Gallery, {
+  target: document.getElementById("gallery") as HTMLElement,
+  props: { name: location.pathname.slice(1), choices: readChoices(new URLSearchParams(location.search)) },
+})

@@ -18,5 +18,10 @@ export default defineConfig({
     viewport: { width: 1280, height: 800 },
     trace: "off",
   },
-  projects: [{ name: "chromium", use: { browserName: "chromium" } }],
+  // The theme leans on what each engine says about its transitions, so it is tried in all three.
+  projects: [
+    { name: "chromium", use: { browserName: "chromium" } },
+    { name: "firefox", use: { browserName: "firefox" }, testMatch: "theme.spec.ts" },
+    { name: "webkit", use: { browserName: "webkit" }, testMatch: "theme.spec.ts" },
+  ],
 })

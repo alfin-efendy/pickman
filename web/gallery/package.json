@@ -6,7 +6,7 @@
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
-    "build": "bun build ./src/main.ts --target browser --outdir dist"
+    "build": "vite build"
   },
   "dependencies": {
     "@pickman/svelte": "workspace:*"
