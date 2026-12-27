@@ -452,3 +452,30 @@ each case, and `build/cases/flutter/<component>.json` holds what became of it.
 - A page of the gallery is made of the examples in `design/gallery/`. The first comes from
   `example.dart`, where the documentation takes what stands between `// example` and
   `// end of example`. An example with steps shows its start there; its picture shows the steps.
+
+## The pictures and the sweeps of the web
+
+`web/gallery/tests/sweeps.spec.ts` takes every example of every page and finds one that does not rest,
+that has no room for text at 200%, or that cannot be read without JavaScript. In `web/gallery`,
+`bun run playwright test sweeps.spec --grep "spinner,"` runs one page and says why.
+`tools/pictures/web.ts` pictures them all, in Chromium. A new page is found by both, and neither has a
+list to change.
+
+- Each looks at one example alone, through `openAlone` in `tests/sweeps/alone.ts`: in the page of the
+  cases and on its clock, in a window of 1200 by 800 or its own, before its steps and after them. When
+  the last step is a `hold`, the mouse stays down. An example that is longer than its window needs a
+  longer one, or its picture shows only the top.
+- An example with `moves` is pictured before any time has passed. When something has to enter first, such
+  as a toast that is loading, a step `wait` lets it. A step `set` does not reach the first example of a
+  page, because that is written by hand.
+- To rest is to have no timer, no frame callback and no animation for a second. What comes once, such as
+  the end of a toast, may take 30 seconds before that.
+- A text and its lines have to grow with the text size, so both are in `rem`. It ends with an ellipsis only
+  where section 1 of `components.md` lets it. The list stands in `tests/sweeps/texts.ts`, by the classes
+  `pm-<component>` and `pm-<component>-<part>`: a text in the open list of a Select has to wrap. A
+  Typography with `maxLines` may end with one on its last line. A second copy of a label may be cut, as in
+  the pill of Tabs, when it is `aria-hidden`.
+- An ellipsis shows only in the element whose own lines hold the text, not in a flex box around it.
+- Without JavaScript an example has to show the same texts, names and colours as with it, before its
+  steps. So a server renders what is open at the start, and no text waits for a script to fade in.
+- A trial page that breaks one rule stands beside each sweep, in `rest.spec.ts` and the others.
