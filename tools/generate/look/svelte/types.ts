@@ -42,7 +42,7 @@ const write = (indent: string, { name, type, needed, about }: Field): string[] =
   `${indent}${name}${needed ? "" : "?"}: ${needed || type === "never" ? type : `${type} | undefined`}`,
 ]
 
-/** The types of the options, each as one declaration. */
+/** The types of the options, one after another, with the defaults of an entry or a group below its type. */
 export function typesOf(contract: Contract): string[] {
   const names = new Set<string>()
   const take = (name: string) => {
@@ -113,7 +113,13 @@ export function typesOf(contract: Contract): string[] {
         const type = take(prefix + capital(name))
         named.set(option, type)
         const about = option.about ?? `The \`${name}\` of ${contract.name}.`
-        later.push(() => [...doc("", about), `export type ${type} = {`, ...fieldsWithin(option.fields!), "}"])
+        later.push(() => [
+          ...doc("", about),
+          `export type ${type} = {`,
+          ...fieldsWithin(option.fields!),
+          "}",
+          ...defaultsBelow(type, option.fields!),
+        ])
         visit(option.fields!, type)
       } else if (option.type === "list" && typeof option.entries === "object") {
         const kinds = Object.entries(option.entries).map(([kind, fields]) => ({
@@ -129,6 +135,7 @@ export function typesOf(contract: Contract): string[] {
             ...(several ? [`  kind: ${literal(kind)}`] : []),
             ...fieldsWithin(fields),
             "}",
+            ...defaultsBelow(type, fields),
           ])
           visit(fields, type)
         }
@@ -189,16 +196,23 @@ export function typesOf(contract: Contract): string[] {
   return later.map((declaration) => declaration().join("\n"))
 }
 
-/** The defaults of the options, so that a component writes none of them itself. */
-export function defaultsOf(contract: Contract): string | undefined {
-  const lines = optionsHere(contract.options).flatMap(([name, option]) =>
-    option.default === undefined ? [] : [`  ${name}: ${literal(option.default)},`],
+/** The defaults of these options as a declaration, or no line when none of them has one. */
+function defaultsNamed(name: string, about: string, options: Options): string[] {
+  const lines = optionsHere(options).flatMap(([option, { default: value }]) =>
+    value === undefined ? [] : [`  ${option}: ${literal(value)},`],
   )
-  if (lines.length === 0) return undefined
-  return [
-    `/** What the options of ${contract.name} are when nobody sets them. */`,
-    `export const ${small(contract.name)}Defaults = {`,
-    ...lines,
-    "} as const",
-  ].join("\n")
+  if (lines.length === 0) return []
+  return [...doc("", about), `export const ${small(name)}Defaults = {`, ...lines, "} as const"]
+}
+
+/** The defaults of the options, so that a component writes none of them itself. */
+export function defaultsOf({ name, options }: Contract): string | undefined {
+  const lines = defaultsNamed(name, `What the options of ${name} are when nobody sets them.`, options)
+  return lines.length === 0 ? undefined : lines.join("\n")
+}
+
+/** The defaults of an entry or a group, to stand below its type. */
+function defaultsBelow(type: string, fields: Options): string[] {
+  const lines = defaultsNamed(type, `What the fields of ${type} are when nobody sets them.`, fields)
+  return lines.length === 0 ? [] : ["", ...lines]
 }

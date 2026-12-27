@@ -130,3 +130,9 @@ export const everyDefault = {
   loading: false,
   disabled: false,
 }
+
+/** The defaults within the entries of its lists. The other kinds, and the group undo, have none. */
+export const everyDefaultWithin = {
+  toggleGroupActionDefaults: { destructive: false },
+  toggleGroupRadioItemDefaults: { disabled: false },
+}

@@ -218,8 +218,9 @@ Its helpers, and what its tests share, stand in `tools/generate/look/svelte/`.
 
 - `web/svelte/src/<component>/look.ts` holds `ButtonOptions`, the types of the choices and of the
   entries, such as `ButtonVariant` and `DropdownMenuAction`, and `buttonDefaults`, `buttonMotion` and
-  `buttonNumbers`. The `transition` of a movement goes to the behaviour layer as it stands. `reduced`
-  says what stays of it under reduced motion.
+  `buttonNumbers`. The defaults within an entry or a group have the name of its type, such as
+  `dropdownMenuActionDefaults`. The `transition` of a movement goes to the behaviour layer as it
+  stands. `reduced` says what stays of it under reduced motion.
 - `look.css` beside it holds every value of the parts, in the cascade layer `pickman`. The component
   imports it with `import "./look.css"` and gives a part the class `pm-button-control`. The outermost
   element also gets the class `pm-button`; without it, the outermost part counts as that element, and

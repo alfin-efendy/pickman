@@ -11,7 +11,13 @@ import { removeSandboxes, runCheck, sandbox } from "../../check/sandbox"
 import { SLOW } from "../../check/slow"
 import { COMPONENTS } from "../../contracts/names"
 import type { Contract } from "../../contracts/types"
-import { everyDefault, everyMovement, everyNumber, everyType } from "../look/svelte/test/expected"
+import {
+  everyDefault,
+  everyDefaultWithin,
+  everyMovement,
+  everyNumber,
+  everyType,
+} from "../look/svelte/test/expected"
 import {
   contractOf,
   EVERY_OPTION,
@@ -126,8 +132,33 @@ describe("the look file of the contract with every form", () => {
     expect((await exportsOf(everyForm()))["toggleGroupDefaults"]).toEqual(everyDefault)
   })
 
+  test("holds every default within an entry, under the name of its type", async () => {
+    const { toggleGroupDefaults: _own, ...others } = await exportsOf(everyForm())
+    const within = Object.entries(others).filter(([name]) => name.endsWith("Defaults"))
+    expect(Object.fromEntries(within)).toEqual(everyDefaultWithin)
+  })
+
   test("says when a movement plays", () => {
     expect(lookOf(everyForm(), "look.ts")).toContain("`mark.x`, when value changes")
+  })
+})
+
+describe("the defaults within a group", () => {
+  test("stand under the name of its type, without those of another platform", async () => {
+    const contract = small("Toast", {
+      options: {
+        action: {
+          type: "group",
+          fields: {
+            label: { type: "string", required: true },
+            tone: { type: "enum", values: ["loud", "quiet"], default: "quiet" },
+            closes: { type: "boolean", default: true },
+            row: { type: "number", default: 2, only: ["egui"] },
+          },
+        },
+      },
+    })
+    expect(await exportsOf(contract)).toEqual({ toastActionDefaults: { tone: "quiet", closes: true } })
   })
 })
 
