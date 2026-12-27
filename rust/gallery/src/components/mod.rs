@@ -11,7 +11,9 @@
 // end of Badge
 
 // Button
-// not built yet
+pub mod button {
+    pub mod example;
+}
 // end of Button
 
 // Card
@@ -77,7 +79,9 @@ pub mod spinner {
 // end of Spinner
 
 // Switch
-// not built yet
+pub mod switch {
+    pub mod example;
+}
 // end of Switch
 
 // Tabs

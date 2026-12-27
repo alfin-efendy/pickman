@@ -11,7 +11,10 @@
 // end of Badge
 
 // Button
-// not built yet
+#[test]
+fn button() {
+    crate::run_cases("button");
+}
 // end of Button
 
 // Card
@@ -78,7 +81,10 @@ fn spinner() {
 // end of Spinner
 
 // Switch
-// not built yet
+#[test]
+fn switch() {
+    crate::run_cases("switch");
+}
 // end of Switch
 
 // Tabs

@@ -5,8 +5,11 @@ use core::fmt;
 use core::time::Duration;
 use std::rc::Rc;
 
+use egui::{Context, Id};
 use pickman_behavior::spring::Transition;
 use pickman_tokens::icons::Icon;
+
+use crate::theme::{Kind, Moves, moving};
 
 /// What an application draws inside a component.
 pub type Content<'a> = Box<dyn FnOnce(&mut egui::Ui) + 'a>;
@@ -110,6 +113,37 @@ pub struct Movement {
     /// It begins again for ever, and its curve runs once between two of its values.
     pub repeats: bool,
     pub reduced: Reduced,
+}
+
+impl Movement {
+    /// The value on its way to `target`, as `moving` of the theme gives it. A movement that repeats goes
+    /// through `looping`, and the component itself waits for a delay.
+    pub fn toward<T: Moves>(&self, ctx: &Context, id: Id, target: T) -> T {
+        let kind = match self.reduced {
+            Reduced::Jump => Kind::Place,
+            Reduced::Keep | Reduced::Pulse => Kind::Look,
+        };
+        moving(ctx, id, target, self.transition(), kind)
+    }
+
+    /// The value on its way to `to` while something is there, and back to `from` when it is not.
+    pub fn between(&self, ctx: &Context, id: Id, is_there: bool) -> f32 {
+        self.toward(ctx, id, self.end(is_there))
+    }
+
+    /// Where `between` comes to rest.
+    #[must_use]
+    pub fn end(&self, is_there: bool) -> f32 {
+        let end = if is_there { self.to } else { self.from };
+        end.unwrap_or_default()
+    }
+
+    fn transition(&self) -> Transition {
+        match self.timing {
+            Timing::Own(transition) => transition,
+            Timing::Follows(other) => other.transition(),
+        }
+    }
 }
 
 #[cfg(test)]

@@ -19,7 +19,41 @@ pub static PAGES: &[Page] = &[
     // end of Badge
 
     // Button
-    // not built yet
+    Page {
+        name: "button",
+        examples: &[
+            Example { name: "primary", moves: false, draw: crate::components::button::example::example },
+            Example { name: "secondary", moves: false, draw: |ui| mounted(ui, "button", "secondary", None, Options::default().with("label", "Save changes").with("variant", "secondary")) },
+            Example { name: "outline", moves: false, draw: |ui| mounted(ui, "button", "outline", None, Options::default().with("label", "Save changes").with("variant", "outline")) },
+            Example { name: "ghost", moves: false, draw: |ui| mounted(ui, "button", "ghost", None, Options::default().with("label", "Save changes").with("variant", "ghost")) },
+            Example { name: "destructive", moves: false, draw: |ui| mounted(ui, "button", "destructive", None, Options::default().with("label", "Delete sessions").with("variant", "destructive")) },
+            Example { name: "link", moves: false, draw: |ui| mounted(ui, "button", "link", None, Options::default().with("label", "Show all sessions").with("variant", "link")) },
+            Example { name: "small", moves: false, draw: |ui| mounted(ui, "button", "small", None, Options::default().with("label", "Save changes").with("size", "sm")) },
+            Example { name: "large", moves: false, draw: |ui| mounted(ui, "button", "large", None, Options::default().with("label", "Save changes").with("size", "lg")) },
+            Example { name: "icon-small", moves: false, draw: |ui| mounted(ui, "button", "icon-small", None, Options::default().with("label", "Show key").with("variant", "ghost").with("size", "iconSm").with("icon", "eye")) },
+            Example { name: "icon-medium", moves: false, draw: |ui| mounted(ui, "button", "icon-medium", None, Options::default().with("label", "More").with("variant", "ghost").with("size", "icon").with("icon", "more")) },
+            Example { name: "icon-large", moves: false, draw: |ui| mounted(ui, "button", "icon-large", None, Options::default().with("label", "Close").with("variant", "ghost").with("size", "iconLg").with("icon", "close")) },
+            Example { name: "with-icon", moves: false, draw: |ui| mounted(ui, "button", "with-icon", None, Options::default().with("label", "Add command").with("variant", "outline").with("icon", "plus")) },
+            Example { name: "with-icon-at-the-end", moves: false, draw: |ui| mounted(ui, "button", "with-icon-at-the-end", None, Options::default().with("label", "Black and white").with("variant", "outline").with("size", "sm").with("iconEnd", "chevron")) },
+            Example { name: "primary-hover", moves: false, draw: |ui| mounted(ui, "button", "primary-hover", None, Options::default().with("label", "Save changes")) },
+            Example { name: "secondary-hover", moves: false, draw: |ui| mounted(ui, "button", "secondary-hover", None, Options::default().with("label", "Save changes").with("variant", "secondary")) },
+            Example { name: "outline-hover", moves: false, draw: |ui| mounted(ui, "button", "outline-hover", None, Options::default().with("label", "Save changes").with("variant", "outline")) },
+            Example { name: "ghost-hover", moves: false, draw: |ui| mounted(ui, "button", "ghost-hover", None, Options::default().with("label", "Save changes").with("variant", "ghost")) },
+            Example { name: "destructive-hover", moves: false, draw: |ui| mounted(ui, "button", "destructive-hover", None, Options::default().with("label", "Delete sessions").with("variant", "destructive")) },
+            Example { name: "link-hover", moves: false, draw: |ui| mounted(ui, "button", "link-hover", None, Options::default().with("label", "Show all sessions").with("variant", "link")) },
+            Example { name: "primary-pressed", moves: false, draw: |ui| mounted(ui, "button", "primary-pressed", None, Options::default().with("label", "Save changes")) },
+            Example { name: "secondary-pressed", moves: false, draw: |ui| mounted(ui, "button", "secondary-pressed", None, Options::default().with("label", "Save changes").with("variant", "secondary")) },
+            Example { name: "outline-pressed", moves: false, draw: |ui| mounted(ui, "button", "outline-pressed", None, Options::default().with("label", "Save changes").with("variant", "outline")) },
+            Example { name: "ghost-pressed", moves: false, draw: |ui| mounted(ui, "button", "ghost-pressed", None, Options::default().with("label", "Save changes").with("variant", "ghost")) },
+            Example { name: "destructive-pressed", moves: false, draw: |ui| mounted(ui, "button", "destructive-pressed", None, Options::default().with("label", "Delete sessions").with("variant", "destructive")) },
+            Example { name: "link-pressed", moves: false, draw: |ui| mounted(ui, "button", "link-pressed", None, Options::default().with("label", "Show all sessions").with("variant", "link")) },
+            Example { name: "focus", moves: false, draw: |ui| mounted(ui, "button", "focus", None, Options::default().with("label", "Save changes")) },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "button", "disabled", None, Options::default().with("label", "Save changes").with("disabled", true)) },
+            Example { name: "loading", moves: true, draw: |ui| mounted(ui, "button", "loading", None, Options::default().with("label", "Save changes").with("loading", true)) },
+            Example { name: "icon-loading", moves: true, draw: |ui| mounted(ui, "button", "icon-loading", None, Options::default().with("label", "Show key").with("variant", "ghost").with("size", "iconSm").with("icon", "eye").with("loading", true)) },
+            Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "button", "long-text", None, Options::default().with("label", "Save changes and run the tests of every project on this device")) },
+        ],
+    },
     // end of Button
 
     // Card
@@ -91,7 +125,19 @@ pub static PAGES: &[Page] = &[
     // end of Spinner
 
     // Switch
-    // not built yet
+    Page {
+        name: "switch",
+        examples: &[
+            Example { name: "on", moves: false, draw: crate::components::switch::example::example },
+            Example { name: "off", moves: false, draw: |ui| mounted(ui, "switch", "off", None, Options::default().with("label", "Reduce motion")) },
+            Example { name: "focus", moves: false, draw: |ui| mounted(ui, "switch", "focus", None, Options::default().with("label", "Reduce motion").with("checked", true)) },
+            Example { name: "off-focus", moves: false, draw: |ui| mounted(ui, "switch", "off-focus", None, Options::default().with("label", "Reduce motion")) },
+            Example { name: "pressed", moves: false, draw: |ui| mounted(ui, "switch", "pressed", None, Options::default().with("label", "Reduce motion").with("checked", true)) },
+            Example { name: "off-pressed", moves: false, draw: |ui| mounted(ui, "switch", "off-pressed", None, Options::default().with("label", "Reduce motion")) },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "switch", "disabled", None, Options::default().with("label", "Reduce motion").with("checked", true).with("disabled", true)) },
+            Example { name: "off-disabled", moves: false, draw: |ui| mounted(ui, "switch", "off-disabled", None, Options::default().with("label", "Reduce motion").with("disabled", true)) },
+        ],
+    },
     // end of Switch
 
     // Tabs

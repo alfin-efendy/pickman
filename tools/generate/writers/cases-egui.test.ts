@@ -23,7 +23,9 @@ const optionsOf = (options: { [option: string]: unknown }) =>
 
 describe("the pages of the egui gallery", () => {
   test("stand in one generated file with a section for each component, built or not", () => {
-    const { path, content } = pagesOf([everyForm(), contractIn("design/components/button.json")], new Map())
+    const button = contractIn("design/components/button.json")
+    button.platforms.egui = "Not built yet."
+    const { path, content } = pagesOf([everyForm(), button], new Map())
     expect(path).toBe(PAGES)
     expect(content.split("\n")[0]).toBe(`// ${GENERATED_BY}`)
     expect(content.match(/\/\/ end of /g)).toHaveLength(26)

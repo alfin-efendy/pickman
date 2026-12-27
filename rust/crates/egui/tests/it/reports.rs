@@ -5,7 +5,7 @@ use std::process::Command;
 
 use egui::Context;
 use pickman_egui::theme::report;
-use pickman_egui::{Color, Fonts, Theme};
+use pickman_egui::{Button, ButtonSize, Color, Fonts, Icon, Theme};
 
 use crate::frames::{frame, rested};
 
@@ -89,4 +89,30 @@ fn a_family_that_the_application_never_loads_is_one_line() {
     let Some(lines) = lines else { return };
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(lines[0].contains("Plus Jakarta Sans"), "{lines:?}");
+}
+
+#[test]
+fn a_button_that_shows_only_an_icon_and_has_none_is_one_line() {
+    let lines = reported(
+        "a_button_that_shows_only_an_icon_and_has_none_is_one_line",
+        || {
+            let ctx = rested();
+            for ms in [16.0, 32.0, 48.0] {
+                frame(&ctx, ms, |ui| {
+                    Button::new("Show key").size(ButtonSize::IconSm).show(ui);
+                    // These two are right.
+                    Button::new("Close")
+                        .size(ButtonSize::Icon)
+                        .icon(Icon::Close)
+                        .show(ui);
+                    Button::new("Save changes").show(ui);
+                });
+            }
+        },
+    );
+    let Some(lines) = lines else { return };
+    assert_eq!(
+        lines,
+        ["pickman: Button \"Show key\": the size iconSm shows only an icon, and there is none."]
+    );
 }

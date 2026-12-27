@@ -39,7 +39,13 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Badge
 
     // Button
-    // not built yet
+    Mounted {
+        name: "button",
+        mount: Some(mount_button),
+        example: ("primary", crate::components::button::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Button
 
     // Card
@@ -109,7 +115,13 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Spinner
 
     // Switch
-    // not built yet
+    Mounted {
+        name: "switch",
+        mount: Some(mount_switch),
+        example: ("on", crate::components::switch::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Switch
 
     // Tabs
@@ -150,7 +162,44 @@ pub static COMPONENTS: &[Mounted] = &[
 // end of Badge
 
 // Button
-// not built yet
+use pickman_egui::{Button, ButtonEvent, ButtonSize, ButtonVariant};
+
+/// Button with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_button(ui: &mut egui::Ui, options: &mut Options, emit: &mut Emit<'_>) {
+    let mut component = Button::new(options.needed("label", options.text("label")));
+    if let Some(accessible_name) = options.text("accessibleName") {
+        component = component.accessible_name(accessible_name);
+    }
+    if let Some(variant) = options.text("variant").and_then(ButtonVariant::named) {
+        component = component.variant(variant);
+    }
+    if let Some(size) = options.text("size").and_then(ButtonSize::named) {
+        component = component.size(size);
+    }
+    if let Some(icon) = options.icon("icon") {
+        component = component.icon(icon);
+    }
+    if let Some(icon_end) = options.icon("iconEnd") {
+        component = component.icon_end(icon_end);
+    }
+    if let Some(loading) = options.flag("loading") {
+        component = component.loading(loading);
+    }
+    if let Some(disabled) = options.flag("disabled") {
+        component = component.disabled(disabled);
+    }
+    let answer = component.show(ui);
+    emit_button(&answer.events, emit);
+}
+
+/// Tells `emit` each event of a Button, in the words of its contract.
+pub fn emit_button(events: &[ButtonEvent], emit: &mut Emit<'_>) {
+    for event in events {
+        match event {
+            ButtonEvent::Press => emit("onPress", None),
+        }
+    }
+}
 // end of Button
 
 // Card
@@ -226,7 +275,28 @@ pub fn mount_spinner(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>)
 // end of Spinner
 
 // Switch
-// not built yet
+use pickman_egui::{Switch, SwitchEvent};
+
+/// Switch with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_switch(ui: &mut egui::Ui, options: &mut Options, emit: &mut Emit<'_>) {
+    let mut value = options.flag("checked").unwrap_or(false);
+    let mut component = Switch::new(options.needed("label", options.text("label")), &mut value);
+    if let Some(disabled) = options.flag("disabled") {
+        component = component.disabled(disabled);
+    }
+    let answer = component.show(ui);
+    options.set("checked", value);
+    emit_switch(&answer.events, emit);
+}
+
+/// Tells `emit` each event of a Switch, in the words of its contract.
+pub fn emit_switch(events: &[SwitchEvent], emit: &mut Emit<'_>) {
+    for event in events {
+        match event {
+            SwitchEvent::CheckedChange(value) => emit("onCheckedChange", Some((*value).into())),
+        }
+    }
+}
 // end of Switch
 
 // Tabs

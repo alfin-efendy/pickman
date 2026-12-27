@@ -11,7 +11,8 @@
 // end of Badge
 
 // Button
-// not built yet
+#[path = "button.rs"]
+mod button;
 // end of Button
 
 // Card
@@ -76,7 +77,8 @@ mod spinner;
 // end of Spinner
 
 // Switch
-// not built yet
+#[path = "switch.rs"]
+mod switch;
 // end of Switch
 
 // Tabs
