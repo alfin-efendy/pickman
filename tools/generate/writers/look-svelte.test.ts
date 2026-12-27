@@ -201,8 +201,9 @@ describe("each contract of design/components/, turned on for the web", () => {
 })
 
 describe("a component that leaves out an option of its contract", () => {
+  const HELD = "{...rest satisfies Rest<SpinnerOptions>}"
   /** A Spinner that takes these options, typed as this, and hands on the rest. */
-  const files = (taken: string, type: string, attributes = "{...rest satisfies Rest<SpinnerOptions>}") => ({
+  const files = (taken: string, type: string, attributes = HELD, more = "") => ({
     ...written([contractOf("Spinner")]),
     "design/components/spinner.json": JSON.stringify(contractOf("Spinner")),
     ...component(
@@ -216,6 +217,7 @@ describe("a component that leaves out an option of its contract", () => {
   type Handed = [Own, Props<SpinnerOptions>, Rest<SpinnerOptions>]
   export const handed: Handed | undefined = undefined
   let { ${taken}, ...rest }: ${type} = $props()
+  ${more}
 </script>
 <span ${attributes} data-size={size}></span>
 `,
@@ -225,6 +227,21 @@ describe("a component that leaves out an option of its contract", () => {
   test(
     "passes the check while it leaves out none",
     () => passes(files("size, label", "Props<SpinnerOptions>")),
+    SLOW,
+  )
+
+  test(
+    "passes the check too when its attributes have a type of their own and its lines are broken",
+    () => {
+      const within = `<
+    SpinnerOptions,
+    { id?: string }
+  >`
+      const taken = `
+    size,
+    label`
+      passes(files(taken, `Props${within}`, `{...rest satisfies Rest${within}}`))
+    },
     SLOW,
   )
 
@@ -269,6 +286,40 @@ describe("a component that leaves out an option of its contract", () => {
       const { code, text } = check(files("size", "Props<SpinnerOptions>", cast))
       expect(code).toBe(1)
       expect(text).toContain("satisfies Rest<SpinnerOptions>")
+    },
+    SLOW,
+  )
+
+  // In each of these the comparison is there, but not with what the component was given.
+  const CAST = "rest as Rest<SpinnerOptions>"
+  test.each([
+    ["a cast stands before the comparison", `{...${CAST} satisfies Rest<SpinnerOptions>}`, ""],
+    [
+      "a variable is compared that holds a cast",
+      "{...given satisfies Rest<SpinnerOptions>}",
+      `const given = $derived(${CAST})`,
+    ],
+    [
+      "a variable of that type holds a cast",
+      "{...given}",
+      `const given: Rest<SpinnerOptions> = $derived(${CAST})`,
+    ],
+  ])(
+    "fails the check when %s",
+    (_how, attributes, more) => {
+      const { code, text } = check(files("size", "Props<SpinnerOptions>", attributes, more))
+      expect(code).toBe(1)
+      expect(text).toContain("rest satisfies Rest<SpinnerOptions>")
+    },
+    SLOW,
+  )
+
+  test(
+    "fails the check when what it is given has no type of the contract",
+    () => {
+      const { code, text } = check(files("size", "any"))
+      expect(code).toBe(1)
+      expect(text).toContain("Props<SpinnerOptions>")
     },
     SLOW,
   )
