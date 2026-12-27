@@ -8,6 +8,8 @@ import { ROOT, runIn } from "../check/sandbox"
 import type { Ran } from "../check/sandbox"
 import { SLOW } from "../check/slow"
 import {
+  NEXT as VERSION,
+  PRESENT,
   clone,
   forgetInBun,
   git,
@@ -21,7 +23,6 @@ import {
 
 afterAll(removeClones, SLOW)
 
-const VERSION = "0.0.1"
 const MANIFESTS = ["package.json", "web/svelte/package.json", "web/gallery/package.json"]
 const PUBSPECS = ["flutter/pickman/pubspec.yaml", "flutter/gallery/pubspec.yaml"]
 const CRATES = ["pickman-behavior", "pickman-egui", "pickman-gallery", "pickman-tokens"]
@@ -33,7 +34,7 @@ const versions = (packages: Package[]) =>
   Object.fromEntries(packages.map(({ name, version }) => [name, version]))
 
 // One release that every test of this group looks at, made with a git that refuses to push.
-describe("bun run release 0.0.1 on a clean main with a green check", () => {
+describe("bun run release on a clean main with a green check", () => {
   const strict = gitThatRefuses(["push"])
   let place = ""
   let before = ""
@@ -125,7 +126,7 @@ describe("bun run release 0.0.1 on a clean main with a green check", () => {
     expect(git(place, "status", "--porcelain")).toBe("")
     const changed = git(place, "show", "--format=", "--unified=0", "main").split("\n")
     const lines = changed.filter((line) => /^[+-](?![+-])/.test(line))
-    expect(lines.filter((line) => !line.includes(line.startsWith("+") ? VERSION : "0.0.0"))).toEqual([])
+    expect(lines.filter((line) => !line.includes(line.startsWith("+") ? VERSION : PRESENT))).toEqual([])
     expect(lines.length).toBeGreaterThan(0)
   })
 

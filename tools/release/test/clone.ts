@@ -20,6 +20,12 @@ import { pathToFileURL } from "node:url"
 
 import { ROOT, runIn } from "../../check/sandbox"
 import type { Ran } from "../../check/sandbox"
+import { presentVersion } from "../version"
+
+/** The version that the packages carry in a clone, and the one that a test releases. */
+export const PRESENT = presentVersion(ROOT)
+const [major, minor, patch] = PRESENT.split("-", 1).join().split(".").map(Number)
+export const NEXT = `${major}.${minor}.${Number(patch) + 1}`
 
 /** Ends with the code of `CHECK_ENDS_WITH`, and leaves a file where `CHECK_LEAVES` says. */
 const CHECK = `import { writeFileSync } from "node:fs"
@@ -129,7 +135,7 @@ export function cleanClone(): string {
 /** Changes a file of a clone and commits it. */
 export function change(place: string, path: string, by: (text: string) => string): void {
   write(place, path, by(readFileSync(join(place, path), "utf8")))
-  git(place, "commit", "--quiet", "--all", "--message=a change")
+  git(place, "commit", "--quiet", "--all", "--allow-empty", "--message=a change")
 }
 
 const refsOf = (place: string) => git(place, "for-each-ref", "--format=%(refname) %(objectname)").split("\n")

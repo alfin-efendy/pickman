@@ -4,11 +4,20 @@ import { afterAll, describe, expect, test } from "bun:test"
 import { join } from "node:path"
 
 import { SLOW } from "../check/slow"
-import { change, cleanClone, git, gitThatRefuses, release, removeClones, stateOf, write } from "./test/clone"
+import {
+  NEXT as VERSION,
+  PRESENT,
+  change,
+  cleanClone,
+  git,
+  gitThatRefuses,
+  release,
+  removeClones,
+  stateOf,
+  write,
+} from "./test/clone"
 
 afterAll(removeClones, SLOW)
-
-const VERSION = "0.0.1"
 
 /** Runs the command where it has to fail, and holds it to its promise that nothing changes. */
 function fails(place: string, args: string[], env: Record<string, string> = {}) {
@@ -91,7 +100,9 @@ describe("bun run release changes nothing and names the reason", () => {
     "for %s when the packages carry %s",
     (version, present) => {
       const place = cleanClone()
-      change(place, "package.json", (text) => text.replace('"0.0.0"', `"${present}"`))
+      change(place, "package.json", (text) =>
+        text.replace(`"version": "${PRESENT}"`, `"version": "${present}"`),
+      )
       const ran = fails(place, [version])
       expect(ran).toMatchObject({ code: 1, checked: false })
       expect(ran.err).toContain(`the packages carry ${present} already`)
@@ -121,7 +132,7 @@ describe("bun run release takes everything back when a step fails", () => {
     () => {
       const place = cleanClone()
       change(place, "rust/Cargo.toml", (text) =>
-        text.replace('tokens", version = "0.0.0"', 'tokens", version = "0.0.7"'),
+        text.replace(`tokens", version = "${PRESENT}"`, 'tokens", version = "0.0.7"'),
       )
       const ran = fails(place, [VERSION])
       expect(ran.code).toBe(1)
