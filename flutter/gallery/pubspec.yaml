@@ -22,3 +22,9 @@ dev_dependencies:
   # dependency, so it stands from the start.
   integration_test:
     sdk: flutter
+
+# The contracts, as `bun run generate` copies them. The cases read them here, because a device has no
+# folder design/.
+flutter:
+  assets:
+    - assets/contracts/

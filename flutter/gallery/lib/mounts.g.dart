@@ -76,7 +76,7 @@ import 'package:pickman/pickman.dart';
 // end of Separator
 
 // Spinner
-// not built yet
+import 'components/spinner/example.dart' as spinnerPage;
 // end of Spinner
 
 // Switch
@@ -262,7 +262,14 @@ extension type const CaseOptions(Map<String, Object?> json) {
 // end of Separator
 
 // Spinner
-// not built yet
+/// Spinner with the options of a case.
+Widget mountSpinner(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmSpinner(
+    size: given.choice('size', PmSpinnerSize.values) ?? PmSpinnerSize.md,
+    label: given.text('label'),
+  );
+}
 // end of Spinner
 
 // Switch
@@ -368,7 +375,10 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Separator
 
   // Spinner
-  // not built yet
+  'spinner': MountedComponent(
+    mount: mountSpinner,
+    example: spinnerPage.example,
+  ),
   // end of Spinner
 
   // Switch

@@ -72,7 +72,8 @@ library;
 // end of Separator
 
 // Spinner
-// not built yet
+export 'spinner/spinner.dart' show PmSpinner;
+export 'spinner/look.g.dart' show PmSpinnerSize;
 // end of Spinner
 
 // Switch
