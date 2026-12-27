@@ -472,6 +472,7 @@ two sweeps go over every page with it, so a new page needs no line there.
 - `49-rust-sweeps.ts` names the page and the example. In `rust/`, `cargo test --package pickman-gallery
   --test it sweeps::every` runs both sweeps.
 - The first example of a page is written by hand, so no step of it can be `set`.
+
 ## The pictures and the sweeps of Flutter
 
 `flutter/gallery/test/sweeps_test.dart` takes every example of every page and finds one that does not
