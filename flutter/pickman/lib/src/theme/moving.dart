@@ -121,7 +121,7 @@ class MovingColor extends ChangeNotifier implements ValueListenable<Color> {
   PmColors? _colors;
 
   @override
-  Color get value => Color.lerp(_from, _to, _share.value)!;
+  Color get value => _mixed(_from, _to, _share.value);
 
   /// Fades to [target], a colour of [colors]. It jumps when [colors] are not those of the last call,
   /// because then the theme has changed, or this is the first colour. The target it already has
@@ -146,4 +146,21 @@ class MovingColor extends ChangeNotifier implements ValueListenable<Color> {
     _share.dispose();
     super.dispose();
   }
+}
+
+/// A colour on the way to another one, as CSS mixes them: each counts by how much of it can be seen.
+/// So a colour that comes from nothing has no tint of the nothing.
+Color _mixed(Color from, Color to, double share) {
+  if (share == 0) return from;
+  if (share == 1) return to;
+  final alpha = from.a + (to.a - from.a) * share;
+  if (alpha == 0) return to;
+  final part = to.a * share / alpha;
+  double mix(double one, double other) => one + (other - one) * part;
+  return Color.from(
+    alpha: alpha,
+    red: mix(from.r, to.r),
+    green: mix(from.g, to.g),
+    blue: mix(from.b, to.b),
+  );
 }
