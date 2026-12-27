@@ -1,5 +1,5 @@
-//! Every spring and every curve, in motion. Both go there and back for ever, and rest at their end
-//! under reduced motion.
+//! Every spring and every curve, in motion. Both go there and back for ever, and rest under reduced
+//! motion.
 
 use eframe::egui::{CornerRadius, Sense, Stroke, Ui, pos2, vec2};
 use pickman_egui::Theme;
@@ -95,7 +95,7 @@ fn curves(ui: &mut Ui) {
     tracks(ui, curves.len(), |ui, index| {
         let (name, curve) = curves[index];
         // It waits as long at each end as it is on its way.
-        let there_and_back = [1.0, 1.0, 0.0, 0.0, 1.0];
+        let there_and_back = [0.0, 0.0, 1.0, 1.0, 0.0];
         let duration = duration_d300 * (there_and_back.len() as u32 - 1);
         let at = looping(ui.ctx(), id.with(name), &there_and_back, duration, curve);
         let values = format!("{}, {}, {}, {}", curve.x1, curve.y1, curve.x2, curve.y2);
