@@ -299,6 +299,26 @@ fn a_press_ends_with_the_control_that_was_held() {
 }
 
 #[test]
+fn a_press_ends_also_when_the_application_has_taken_the_lift_out_of_the_events() {
+    let (looks_pressed, takes) = (Cell::new(false), Cell::new(false));
+    let mut stage = Stage::open(|ui| {
+        if takes.get() {
+            ui.input_mut(|input| input.events.clear());
+        }
+        let (rect, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::empty());
+        let press = pressable(ui, Id::unique("one"), rect, PressOptions::new(24.0));
+        part(ui, "control", &press.response);
+        looks_pressed.set(press.states.pressed);
+    });
+    let middle = stage.part("control").center();
+    stage.press_down(middle);
+    assert!(looks_pressed.get());
+    takes.set(true);
+    stage.let_go(middle);
+    assert!(!looks_pressed.get());
+}
+
+#[test]
 fn a_panel_over_a_held_control_keeps_the_press_from_it() {
     let presses = Cell::new(0);
     let is_covered = Cell::new(false);
@@ -323,6 +343,44 @@ fn a_panel_over_a_held_control_keeps_the_press_from_it() {
         stage.frame(0.0, [vec![button(middle, false)], gone].concat());
         stage.rest();
         assert_eq!(presses.get(), 0);
+    }
+}
+
+#[test]
+fn what_covers_a_control_keeps_the_press_from_it_also_when_the_pointer_leaves_at_once() {
+    let presses = Cell::new(0);
+    let is_covered = Cell::new(false);
+    for is_panel in [true, false] {
+        let mut stage = Stage::open(|ui| {
+            small(ui, Id::unique("small"), &presses);
+            let cover = Rect::from_min_size(ui.min_rect().min, vec2(30.0, 30.0));
+            if is_covered.get() && is_panel {
+                egui::Area::new(Id::unique("cover"))
+                    .fixed_pos(cover.min)
+                    .show(ui.ctx(), |ui| {
+                        ui.allocate_exact_size(cover.size(), Sense::empty())
+                    });
+            } else if is_covered.get() {
+                ui.interact(cover, Id::unique("cover"), Sense::click());
+            }
+        });
+        let middle = stage.part("control").center();
+        for (covered, wanted) in [(true, 0), (false, 1)] {
+            presses.set(0);
+            is_covered.set(covered);
+            stage.rest();
+            let away = Event::PointerMoved(middle + vec2(200.0, 0.0));
+            stage.frame(0.0, vec![Event::PointerMoved(middle), button(middle, true), away]);
+            is_covered.set(false);
+            stage.rest();
+            stage.point(middle);
+            stage.let_go(middle);
+            assert_eq!(
+                presses.get(),
+                wanted,
+                "covered: {covered}, by a panel: {is_panel}"
+            );
+        }
     }
 }
 

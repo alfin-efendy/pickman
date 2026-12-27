@@ -12,6 +12,7 @@ mod part;
 mod press;
 mod reports;
 mod stage;
+mod swipe;
 mod theme;
 
 #[test]
