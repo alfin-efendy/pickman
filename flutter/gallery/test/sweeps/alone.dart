@@ -25,6 +25,39 @@ final noContract = CaseContract(const {
   'access': <String, Object?>{},
 });
 
+/// What [look] finds wrong with [example], each time from its start: before its steps, and after them.
+/// What is wrong both times is named once.
+Future<List<String>> faultsOf(
+  WidgetTester tester,
+  GalleryExample example,
+  Future<List<String>> Function(Alone alone) look, {
+  CaseContract? contract,
+  double textScale = 1,
+  bool letGo = false,
+}) async {
+  final faults = <String>[];
+  for (final steps in [false, if (example.steps.isNotEmpty) true]) {
+    try {
+      final alone = await Alone.show(
+        tester,
+        example,
+        contract: contract,
+        textScale: textScale,
+      );
+      if (steps) await alone.takeSteps(letGo: letGo);
+      for (final fault in await look(alone)) {
+        if (!faults.contains(fault)) {
+          faults.add(steps ? '$fault, after its steps' : fault);
+        }
+      }
+      await alone.end();
+    } on StepFault catch (fault) {
+      faults.add(fault.reason);
+    }
+  }
+  return faults;
+}
+
 class Alone {
   Alone._(this.tester, this.example, CaseContract contract)
     : stage = Stage(tester) {

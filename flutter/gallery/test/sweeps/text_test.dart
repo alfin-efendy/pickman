@@ -1,0 +1,221 @@
+// The sweep for text at 200%, proven with trial examples that each leave one text too little room.
+// Every one of them has room enough for text of the usual size.
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman/src/shared/part.dart';
+import 'package:pickman_gallery/mounts.g.dart';
+
+import '../cases/contract.dart';
+import '../cases/trial.dart';
+import 'text.dart';
+import 'trial_page.dart';
+
+/// These stand in for components of the kit: the sweep knows a component by its name.
+class PmBadge extends StatelessWidget {
+  const PmBadge(this.child, {super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
+class PmSelect extends PmBadge {
+  const PmSelect(super.child, {super.key});
+}
+
+/// About 95 wide and 20 high, and twice of both at 200%.
+const _words = 'Reduce motion';
+
+Widget room({double? width, double? height, required Widget child}) => Align(
+  alignment: Alignment.topLeft,
+  heightFactor: 1,
+  child: SizedBox(width: width, height: height, child: child),
+);
+
+/// One line with an ellipsis, in too little room.
+const _line = SizedBox(
+  width: 120,
+  child: Text(_words, maxLines: 1, overflow: TextOverflow.ellipsis),
+);
+
+/// A contract by its name alone.
+CaseContract called(String name) => CaseContract({...trial.json, 'name': name});
+
+typedef _Trial = ({
+  String name,
+  String fault,
+  Mount mount,
+  Json example,
+  CaseContract contract,
+});
+
+_Trial _trial(
+  String name,
+  Widget Function(Json options, Emit emit) mount, {
+  String fault = '',
+  Json example = const {},
+  CaseContract? contract,
+}) => (
+  name: name,
+  fault: fault,
+  mount: mount,
+  example: example,
+  contract: contract ?? trial,
+);
+
+void main() {
+  for (final (:name, :fault, :mount, :example, :contract) in [
+    _trial(
+      'a row that overflows',
+      (_, _) => room(width: 120, child: const Row(children: [Text(_words)])),
+      fault: 'A RenderFlex overflowed',
+    ),
+    _trial(
+      'a text in a box that does not grow with it',
+      (_, _) => room(height: 24, child: const Text(_words)),
+      fault: '"$_words" is cut',
+    ),
+    _trial(
+      'a text on one line that ends with an ellipsis, in no component that may',
+      (_, _) => room(child: _line),
+      fault: '"$_words" is cut',
+    ),
+    _trial(
+      'a text of which the last lines are left out',
+      (_, _) => room(width: 120, child: const Text(_words, maxLines: 1)),
+      fault: '"$_words" is cut',
+    ),
+    _trial(
+      'a text that something around it cuts off',
+      (_, _) => ClipRect(
+        child: SizedBox(
+          height: 24,
+          child: OverflowBox(
+            maxHeight: double.infinity,
+            alignment: Alignment.topLeft,
+            child: const Text(_words),
+          ),
+        ),
+      ),
+      fault: '"$_words" is cut',
+    ),
+    _trial(
+      'a text that leaves the window',
+      (_, _) => const Padding(
+        padding: EdgeInsets.only(left: 240),
+        child: SizedBox(
+          height: 48,
+          width: 110,
+          child: OverflowBox(
+            maxWidth: double.infinity,
+            alignment: Alignment.topLeft,
+            child: Text(_words),
+          ),
+        ),
+      ),
+      fault: '"$_words" is cut',
+    ),
+    _trial(
+      'a text field that is lower than its line',
+      (_, emit) => room(
+        width: 200,
+        height: 20,
+        child: Writing(emit: emit, start: _words),
+      ),
+      fault: '"$_words" is cut',
+    ),
+    _trial(
+      'a one-line text that is cut without an ellipsis',
+      (_, _) => PmBadge(
+        room(
+          width: 120,
+          child: const Text(
+            _words,
+            softWrap: false,
+            overflow: TextOverflow.clip,
+          ),
+        ),
+      ),
+      fault: '"$_words" is cut',
+    ),
+    _trial(
+      'a row of a list that should wrap',
+      (_, _) => PmSelect(room(child: const Part('row/on', child: _line))),
+      fault: '"$_words" is cut',
+    ),
+    _trial(
+      'what a step has opened',
+      (options, emit) => stack([
+        Control(onPress: () => emit('onCheckedChange', true)),
+        if (options['checked'] == true) _line,
+      ]),
+      example: const {
+        'do': [
+          {'press': 'control'},
+        ],
+      },
+      fault: '"$_words" is cut',
+    ),
+  ]) {
+    testWidgets('finds $name', (tester) async {
+      Future<List<String>> cuts(double textScale) => cutsOf(
+        tester,
+        exampleOf(mount, example),
+        contract: contract,
+        textScale: textScale,
+      );
+      expect(await cuts(1), isEmpty, reason: 'at the usual size');
+      expect(await cuts(2), [contains(fault)]);
+    });
+  }
+
+  for (final (:name, fault: _, :mount, :example, :contract) in [
+    _trial(
+      'a text that wraps',
+      (_, _) => room(width: 120, child: const Text(_words)),
+    ),
+    _trial(
+      'the one line of a Badge, with its ellipsis',
+      (_, _) => PmBadge(room(child: _line)),
+    ),
+    _trial(
+      'the one line of a closed Select',
+      (_, _) => PmSelect(room(child: const Part('trigger', child: _line))),
+    ),
+    _trial(
+      'the row of a menu, which stands above the page and outside its component',
+      (_, _) => const Above(Part('row/on', child: _line)),
+      contract: called('Dropdown Menu'),
+    ),
+    _trial(
+      'a text that the page scrolls to',
+      (_, _) => const Padding(
+        padding: EdgeInsets.only(top: 1000),
+        child: Text(_words),
+      ),
+    ),
+    _trial(
+      'a line that scrolls sideways',
+      (_, _) => room(
+        width: 120,
+        child: const SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Text(_words),
+        ),
+      ),
+    ),
+    _trial(
+      'a text that nobody sees',
+      (_, _) => const Opacity(opacity: 0, child: _line),
+    ),
+  ]) {
+    testWidgets('leaves $name alone', (tester) async {
+      expect(
+        await cutsOf(tester, exampleOf(mount, example), contract: contract),
+        isEmpty,
+      );
+    });
+  }
+}

@@ -23,20 +23,12 @@ Future<List<String>> unrestOf(
   CaseContract? contract,
 }) async {
   if (example.moves) return const [];
-  final faults = <String>[];
-  for (final steps in [false, if (example.steps.isNotEmpty) true]) {
-    try {
-      final alone = await Alone.show(tester, example, contract: contract);
-      if (steps) await alone.takeSteps();
-      if (await _unrest(alone.stage) case final fault?) {
-        faults.add(steps ? '$fault, after its steps' : fault);
-      }
-      await alone.end();
-    } on StepFault catch (fault) {
-      faults.add(fault.reason);
-    }
-  }
-  return faults;
+  return faultsOf(
+    tester,
+    example,
+    (alone) async => [?await _unrest(alone.stage)],
+    contract: contract,
+  );
 }
 
 Future<String?> _unrest(Stage stage) async {
