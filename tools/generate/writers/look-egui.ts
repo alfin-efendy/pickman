@@ -30,14 +30,15 @@ function useOf(from: string, names: string[], before = ""): string[] {
 }
 
 /** What an application takes from the module of a component. */
-const exported = (model: Model): string =>
-  [
-    `mod ${model.module};`,
-    ...(componentNamed(model.name)?.called
-      ? useOf(model.module, [model.name, `${model.name}er`, `${model.name}Handle`], "pub ")
-      : useOf(model.module, [model.name], "pub ")),
-    ...useOf(`${model.module}::look`, exportsOf(model), "pub "),
-  ].join("\n")
+function exported(model: Model): string {
+  const { name, module } = model
+  const look = useOf(`${module}::look`, exportsOf(model), "pub ")
+  // rustfmt puts one name before the module `look`, and several in brackets behind it.
+  const own = componentNamed(name)?.called
+    ? [...look, ...useOf(module, [name, `${name}er`, `${name}Handle`], "pub ")]
+    : [...useOf(module, [name], "pub "), ...look]
+  return [`mod ${module};`, ...own].join("\n")
+}
 
 /** Every file for the contracts that are built in egui, and the lists, which stand there without one too. */
 export function filesOf(contracts: Contract[], galleries: Map<string, Gallery>): GeneratedFile[] {

@@ -8,6 +8,7 @@ import { join } from "node:path"
 import { testNeeding } from "../../check/needs"
 import { ROOT } from "../../check/sandbox"
 import { SLOW } from "../../check/slow"
+import { start } from "../../check/tool"
 import { readContract, readDesign } from "../../contracts/read"
 import type { Contract } from "../../contracts/types"
 import { readTokens } from "../tokens"
@@ -360,6 +361,11 @@ describe("the forms of components that come later", () => {
       expect(mounts).toContain('name: "dialog",\n        mount: Some(')
       for (const name of ["popover", "tabs", "toast"])
         expect(mounts).toContain(`name: "${name}",\n        mount: None,`)
+
+      // `cargo fmt --all` reads the list of modules too, so it has to find nothing to change there.
+      const list = join(place, "rust", "crates", "egui", "src", "components.rs")
+      const format = start(["rustfmt", "--check", "--config-path", join(ROOT, "rust", "rustfmt.toml"), list])
+      passes(format)
     },
     SLOW,
   )
