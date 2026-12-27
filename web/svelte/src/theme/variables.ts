@@ -68,7 +68,7 @@ export function accents(): (primary: Primary | undefined) => ColorsOfBothModes {
 }
 
 /** `primaryTintHover` is `--pm-color-primary-tint-hover`, by the rule of the generator. */
-const colorVariable = (name: string) =>
+export const colorVariable = (name: string) =>
   `--pm-color-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`
 
 /** Every variable with its value. A colour that differs between the modes is one `light-dark()`. */
