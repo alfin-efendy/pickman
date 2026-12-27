@@ -5,6 +5,8 @@
 mod cases;
 mod choices;
 mod pages;
+mod runner;
+mod trials;
 mod window;
 
 /// Every case of one component.
