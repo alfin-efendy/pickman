@@ -1,6 +1,7 @@
 //! One example of a page as its picture and the sweeps show it: alone in its window, as large and with
 //! the same gaps as on its page, and after its steps. The steps are those of the runner of the cases.
 
+use core::fmt;
 use core::num::NonZero;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use std::collections::BTreeMap;
@@ -16,7 +17,7 @@ use pickman_gallery::options::Options;
 use pickman_gallery::pages::Page;
 use serde_json::{Value as Json, json};
 
-use crate::runner::contract::{entries, only_known, value_of};
+use crate::runner::contract::{Contract, entries, only_known, value_of};
 use crate::runner::stage::{Scene, Setting, Stage};
 use crate::runner::{Fault, message, mount_of, setting_of};
 
@@ -34,6 +35,8 @@ pub struct Shown {
     pub name: String,
     /// Whether it moves for ever.
     pub moves: bool,
+    /// The other components in its fixture, each by the name that the fixture gives it.
+    pub uses: BTreeMap<String, String>,
     draw: Draw,
     /// As `design/gallery/` has it.
     example: Json,
@@ -57,6 +60,7 @@ impl Shown {
             page: page.to_owned(),
             name: example["name"].as_str().unwrap_or_default().to_owned(),
             moves: example["moves"] == true,
+            uses: BTreeMap::new(),
             draw,
             example: example.clone(),
         })
@@ -82,7 +86,11 @@ impl Shown {
                 let mount = mount_of(component, example["fixture"].as_str());
                 Draw::Mounted(mount.unwrap_or_else(|| panic!("nothing draws {example} of {}", page.name)))
             };
-            all.push(shown(draw, &example));
+            let mut shown = shown(draw, &example);
+            if let Some(fixture) = example["fixture"].as_str() {
+                shown.uses = Contract::read(page.name).uses(fixture);
+            }
+            all.push(shown);
         }
         all
     }
@@ -117,6 +125,12 @@ impl Shown {
         Stage::open_with(scene, setting, prepare)
     }
 
+    /// Whether the example sets an option, at its start or in a step.
+    pub fn sets(&self, option: &str) -> bool {
+        let is_set = |options: &Json| !options[option].is_null();
+        is_set(&self.example["with"]) || self.steps().iter().any(|step| is_set(&step["set"]))
+    }
+
     fn steps(&self) -> &[Json] {
         self.example["do"].as_array().map_or(&[], Vec::as_slice)
     }
@@ -141,11 +155,36 @@ impl Shown {
 
     /// Does something with the example. What goes wrong is named with the page and the example, also
     /// when the example breaks down.
-    pub fn attempt<T>(&self, work: impl FnOnce() -> Result<T, Fault>) -> Result<T, Fault> {
+    pub fn attempt<T>(&self, work: impl FnOnce() -> Result<T, Fault>) -> Result<T, Failure> {
         let outcome = catch_unwind(AssertUnwindSafe(work));
         let outcome = outcome.unwrap_or_else(|panic| Err(format!("it breaks down: {}", message(&*panic))));
-        outcome.map_err(|fault| format!("{}, {}: {fault}", self.page, self.name))
+        outcome.map_err(|fault| Failure {
+            page: self.page.clone(),
+            example: self.name.clone(),
+            fault,
+        })
     }
+}
+
+/// What is wrong with an example.
+#[derive(Debug)]
+pub struct Failure {
+    pub page: String,
+    pub example: String,
+    pub fault: Fault,
+}
+
+impl fmt::Display for Failure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}, {}: {}", self.page, self.example, self.fault)
+    }
+}
+
+/// Stops the test when something is wrong, with one line for each example.
+#[track_caller]
+pub fn assert_none(failures: &[Failure]) {
+    let lines: Vec<_> = failures.iter().map(ToString::to_string).collect();
+    assert!(lines.is_empty(), "\n{}", lines.join("\n"));
 }
 
 /// Does something with every example, several at a time, and gives back what went wrong, in the order of
@@ -154,8 +193,8 @@ pub fn each<T>(
     examples: &[Shown],
     tool: impl Fn() -> T + Sync,
     work: impl Fn(&T, &Shown) -> Result<(), Fault> + Sync,
-) -> Vec<Fault> {
-    let (next, faults) = (AtomicUsize::new(0), Mutex::new(BTreeMap::new()));
+) -> Vec<Failure> {
+    let (next, failures) = (AtomicUsize::new(0), Mutex::new(BTreeMap::new()));
     let threads = thread::available_parallelism()
         .map_or(1, NonZero::get)
         .div_ceil(2);
@@ -166,14 +205,14 @@ pub fn each<T>(
                 loop {
                     let index = next.fetch_add(1, Ordering::Relaxed);
                     let Some(shown) = examples.get(index) else { break };
-                    if let Err(fault) = shown.attempt(|| work(&tool, shown)) {
-                        faults.lock().unwrap().insert(index, fault);
+                    if let Err(failure) = shown.attempt(|| work(&tool, shown)) {
+                        failures.lock().unwrap().insert(index, failure);
                     }
                 }
             });
         }
     });
-    faults.into_inner().unwrap().into_values().collect()
+    failures.into_inner().unwrap().into_values().collect()
 }
 
 /// The examples of a component that are for egui, as its file in `design/gallery/` has them.

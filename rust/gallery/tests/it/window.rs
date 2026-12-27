@@ -44,11 +44,19 @@ pub struct Text {
     pub place: Rect,
     pub size: f32,
     pub family: eframe::egui::FontFamily,
+    /// How high its first line is, in points, also when its layer is drawn larger or smaller.
+    pub line: f32,
+    /// What its letters cover, and the piece of the window that it is drawn in.
+    pub letters: Rect,
+    pub clip: Rect,
+    pub opacity: f32,
+    /// Whether it ends with an ellipsis.
+    pub is_elided: bool,
     pub is_cut: bool,
 }
 
 /// Every text that the last frame painted.
-pub fn texts(window: &Window) -> Vec<Text> {
+pub fn texts<State>(window: &Harness<'_, State>) -> Vec<Text> {
     let mut found = Vec::new();
     for clipped in &window.output().shapes {
         walk(&clipped.shape, &mut |shape| {
@@ -61,6 +69,11 @@ pub fn texts(window: &Window) -> Vec<Text> {
                 place: text.galley.rect.translate(text.pos.to_vec2()),
                 size: section.format.font_id.size,
                 family: section.format.font_id.family.clone(),
+                line: text.galley.rows.first().map_or(0.0, |row| row.rect().height()),
+                letters: text.visual_bounding_rect(),
+                clip: clipped.clip_rect,
+                opacity: text.opacity_factor,
+                is_elided: text.galley.elided,
                 is_cut: text.galley.elided || !clipped.clip_rect.contains_rect(text.visual_bounding_rect()),
             });
         });
@@ -68,7 +81,7 @@ pub fn texts(window: &Window) -> Vec<Text> {
     found
 }
 
-fn walk(shape: &Shape, see: &mut impl FnMut(&Shape)) {
+pub fn walk(shape: &Shape, see: &mut impl FnMut(&Shape)) {
     if let Shape::Vec(shapes) = shape {
         for shape in shapes {
             walk(shape, see);

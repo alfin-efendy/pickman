@@ -4,7 +4,7 @@
 use core::iter;
 use std::collections::BTreeSet;
 
-use eframe::egui::Id;
+use eframe::egui::{Id, Rect, pos2};
 use eframe::egui::accesskit::{Live, NodeId, Role, Toggled};
 use egui_kittest::kittest::{AccessKitNode, NodeT as _};
 use pickman_egui::shared::{Part, drawn};
@@ -57,8 +57,22 @@ impl Access<'_> {
         role.to_owned()
     }
 
+    /// Whether text is typed in it. Such a field shows a piece of a long text and follows the caret.
+    pub fn is_field(&self) -> bool {
+        let role = self.0.role();
+        self.role() == "textbox" || role == Role::EditableComboBox
+    }
+
+    /// Where it stands, in points of the window.
+    pub fn place(&self, window: &Window) -> Option<Rect> {
+        let place = self.0.bounding_box()?;
+        let corner = |x: f64, y: f64| pos2(x as f32, y as f32);
+        let pixels = Rect::from_min_max(corner(place.x0, place.y0), corner(place.x1, place.y1));
+        Some(pixels / window.ctx.pixels_per_point())
+    }
+
     /// The accessible name. Plain text has it as its value.
-    fn name(&self) -> Option<String> {
+    pub fn name(&self) -> Option<String> {
         if self.0.label_comes_from_value() {
             self.0.value()
         } else {
@@ -94,6 +108,11 @@ impl Access<'_> {
             _ => return None,
         })
     }
+}
+
+/// Every node that a screen reader gets.
+pub fn all(window: &Window) -> Vec<Access<'_>> {
+    nodes(window, &BTreeSet::new())
 }
 
 /// Every node that a screen reader gets, from the outside to the inside, without those below `left_out`.
@@ -163,8 +182,7 @@ pub fn of_part<'a>(window: &'a Window, part: &Part) -> Option<Access<'a>> {
 }
 
 fn with_id(window: &Window, id: Id) -> Option<Access<'_>> {
-    let nodes = nodes(window, &BTreeSet::new());
-    nodes.into_iter().find(|node| node.id() == id.accesskit_id())
+    all(window).into_iter().find(|node| node.id() == id.accesskit_id())
 }
 
 /// The text that is selected in a control.

@@ -9,6 +9,7 @@ mod pages;
 mod pictures;
 mod runner;
 mod shown;
+mod sweeps;
 mod trials;
 mod window;
 

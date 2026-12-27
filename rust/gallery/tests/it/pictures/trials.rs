@@ -28,7 +28,8 @@ fn painter() -> Painter {
 
 fn try_in(mode: Mode, scale: f32, mount: Mount, example: &Json) -> Result<Picture, Fault> {
     let shown = Shown::new("trial", Draw::Mounted(mount), example)?;
-    shown.attempt(|| picture(&painter(), &shown, mode, scale))
+    let picture = shown.attempt(|| picture(&painter(), &shown, mode, scale));
+    picture.map_err(|failure| failure.to_string())
 }
 
 #[track_caller]

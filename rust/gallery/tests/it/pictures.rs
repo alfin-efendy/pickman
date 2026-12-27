@@ -82,9 +82,9 @@ fn make() {
     let is_wanted = |name: &str| pages.is_empty() || pages.iter().any(|page| page == name);
     let wanted = PAGES.iter().filter(|page| is_wanted(page.name));
     let examples: Vec<_> = wanted.flat_map(Shown::of_page).collect();
-    let faults = shown::each(&examples, Painter::new, |painter, shown| {
+    let failures = shown::each(&examples, Painter::new, |painter, shown| {
         let painter = painter.as_ref().map_err(Clone::clone)?;
         write(painter, shown, &folder.join(&shown.page), scale)
     });
-    assert!(faults.is_empty(), "\n{}", faults.join("\n"));
+    shown::assert_none(&failures);
 }

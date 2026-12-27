@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, channel};
 
 use eframe::egui::accesskit::NodeId;
-use eframe::egui::{self, Color32, Event, Id, Rect, Ui, UiBuilder, Vec2, vec2};
+use eframe::egui::{self, Color32, Event, Id, Rect, Ui, UiBuilder, Vec2, ViewportId, vec2};
 use egui_kittest::{Harness, HarnessBuilder};
 use pickman_egui::shared::{Part, drawn, record_parts};
 use pickman_egui::theme::{requests_of_loops, rest_loops};
@@ -21,7 +21,7 @@ use super::contract::json_of;
 
 /// The time between two frames while time goes on, in milliseconds. The harness itself would let 250
 /// go by, and nobody could see the state after 50.
-const FRAME: f64 = 16.0;
+pub const FRAME: f64 = 16.0;
 
 /// How long something may move before it counts as a loop that does not say so.
 const LONGEST: f64 = 10_000.0;
@@ -265,6 +265,17 @@ impl Stage {
     /// Lets all motion end. A loop of the kit goes on for ever, and does not count.
     pub fn settle(&mut self) -> Result<(), Fault> {
         self.while_moving(|_| false)
+    }
+
+    /// How long it is until the next frame that was asked for at a later time, in milliseconds.
+    pub fn next(&self) -> Option<f64> {
+        let next = self.later.iter().copied().min_by(f64::total_cmp);
+        next.map(|end| end - self.now)
+    }
+
+    /// Whether egui itself draws no frame any more.
+    pub fn is_at_rest(&self) -> bool {
+        self.window.output().viewport_output[&ViewportId::ROOT].repaint_delay == Duration::MAX
     }
 
     /// The piece of a part that can be seen, in points. Time goes on until then, but only while
