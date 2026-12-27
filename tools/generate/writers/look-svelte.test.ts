@@ -229,6 +229,18 @@ describe("a component that leaves out an option of its contract", () => {
     },
     SLOW,
   )
+
+  // The compiler takes this cast: `string | undefined` and `undefined` can be compared.
+  test(
+    "fails the check when a cast stands in for the comparison with the contract",
+    () => {
+      const cast = "{...rest as Rest<SpinnerOptions>}"
+      const { code, text } = check(files("size", "Props<SpinnerOptions>", cast))
+      expect(code).toBe(1)
+      expect(text).toContain("satisfies Rest<SpinnerOptions>")
+    },
+    SLOW,
+  )
 })
 
 describe("an attribute that a component hands on", () => {
