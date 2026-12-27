@@ -240,11 +240,12 @@ impl Pointer {
                 let taking = widgets.filter(|widget| widget.sense.interactive() && is_at(widget, at));
                 is_top_layer && taking.last().is_some_and(|widget| widget.id == response.id)
             };
-            // This frame knows only what is behind the control by now. The last one does not know yet that a
-            // list scrolls under the very first finger.
-            let behind = |at: Pos2| {
+            // egui knows from the last frame what is dragged from here. Under the very first finger, a list
+            // scrolls only from this frame on, which has drawn by now what is behind the control.
+            let drags = |at: Pos2| {
                 let mut widgets = viewport.this_pass.widgets.get_layer(response.layer_id);
-                widgets.any(|widget| widget.sense.senses_drag() && is_at(widget, at))
+                is_hit && viewport.hits.drag.is_some()
+                    || widgets.any(|widget| widget.sense.senses_drag() && is_at(widget, at))
             };
             for event in &input.events {
                 let (&Event::PointerMoved(pos)
@@ -267,7 +268,7 @@ impl Pointer {
                         frame,
                         is_over: true,
                         origin: pos,
-                        drags: behind(pos),
+                        drags: drags(pos),
                     });
                 } else if let Some(before) = before {
                     // Where the pointer has gone on since, or a finger has left, what was before counts.

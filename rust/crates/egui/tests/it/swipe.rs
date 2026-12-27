@@ -3,7 +3,7 @@
 
 use std::cell::Cell;
 
-use egui::{Event, Id, Rect, ScrollArea, Sense, TouchPhase, Ui, Vec2, pos2, vec2};
+use egui::{Event, Id, Rect, ScrollArea, Sense, TouchPhase, Ui, UiBuilder, Vec2, pos2, vec2};
 use pickman_egui::{Button, Switch};
 
 use crate::stage::{Stage, button};
@@ -17,12 +17,15 @@ enum Control {
 /// What stands behind the control.
 #[derive(Clone, Copy, Debug)]
 enum Ground {
-    /// Nothing that can be dragged. A slider stands elsewhere, and a row behind the control is disabled.
+    /// Nothing that can be dragged. A slider stands above, where a pointer comes by that
+    /// leaves the control, and a row behind the control is disabled.
     Page,
     /// It has more controls than there is room for, so it scrolls.
     List,
     /// It is pressed and dragged itself.
     Row,
+    /// The same, and it holds the control. egui knows its size only when all that it holds is drawn.
+    Card,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -75,7 +78,7 @@ impl Setting {
         let row = Rect::from_min_size(ui.min_rect().min, vec2(300.0, 60.0));
         match self.ground {
             Ground::Page => {
-                let slider = Rect::from_min_size(ui.min_rect().min + vec2(0.0, 300.0), vec2(300.0, 20.0));
+                let slider = Rect::from_min_size(ui.min_rect().min - vec2(0.0, 100.0), vec2(300.0, 50.0));
                 ui.interact(slider, Id::unique("slider"), Sense::drag());
                 ui.add_enabled_ui(false, |ui| ui.interact(row, Id::unique("row"), Sense::drag()));
                 one(ui, 0);
@@ -96,6 +99,10 @@ impl Setting {
             Ground::Row => {
                 ui.interact(row, Id::unique("row"), Sense::click_and_drag());
                 one(ui, 0);
+            }
+            Ground::Card => {
+                let card = UiBuilder::new().sense(Sense::click_and_drag());
+                ui.scope_builder(card, |ui| one(ui, 0));
             }
         }
     }
@@ -206,7 +213,7 @@ impl Setting {
     fn drags(self) -> bool {
         match (self.ground, self.pointer) {
             (Ground::Page, _) => false,
-            (Ground::Row, _) | (Ground::List, Pointer::Finger) => true,
+            (Ground::Row | Ground::Card, _) | (Ground::List, Pointer::Finger) => true,
             (Ground::List, Pointer::Mouse) => self.knows_touch,
         }
     }
@@ -214,7 +221,8 @@ impl Setting {
 
 #[test]
 fn a_swipe_that_moves_what_is_behind_the_control_presses_nothing() {
-    for setting in [Ground::List, Ground::Row].into_iter().flat_map(settings) {
+    let grounds = [Ground::List, Ground::Row, Ground::Card];
+    for setting in grounds.into_iter().flat_map(settings) {
         let wanted = u32::from(!setting.drags());
         for towards in [SIDEWAYS, UP] {
             setting.assert_presses(towards, &[6.0, 20.0], wanted);
