@@ -6,7 +6,7 @@ import { join } from "node:path"
 
 import { componentNamed } from "../../contracts/names"
 import { isBuilt, type Contract, type Platform } from "../../contracts/types"
-import { blocks, code } from "./text"
+import { blocks, code, prose } from "./text"
 
 type Language = {
   name: string
@@ -63,7 +63,7 @@ function between(text: string, { comment }: Language, path: string): string {
 
 /** What stands below the heading of one language. It is all that a page says about what is built. */
 export function exampleOf(contract: Contract, platform: Platform, root: string): string {
-  if (!isBuilt(contract, platform)) return String(contract.platforms[platform])
+  if (!isBuilt(contract, platform)) return prose(String(contract.platforms[platform]))
   const language = LANGUAGES[platform]
   const component = componentNamed(contract.name)!.file
   const path = language.file(component)

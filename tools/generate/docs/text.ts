@@ -19,15 +19,26 @@ export const platformsIn = (only: Platform[] | undefined): string =>
   only ? and(only.map((platform) => PLATFORM_NAMES[platform])) : "all"
 
 /**
+ * What Markdown takes for its own inside a line: tags, emphasis, links, a backtick without a second one,
+ * and the names of characters such as `&lt;`. An underscore between two letters means nothing to it.
+ */
+const INSIDE = /[\\<*[~`]|(?<![^\W_])_|_(?![^\W_])|&(?=#?\w+;)/g
+/** What makes a heading, a quote or a list of a line that begins with it. */
+const IN_FRONT = /^(?:#{1,6}(?= )|[-+](?= )|>|\d{1,9}(?=[.)] ))/
+
+/**
  * A text of a contract on one line. It is plain text with code between backticks. Outside of the code,
- * what Markdown would take for a tag or for emphasis is escaped.
+ * what Markdown would take for its own is escaped.
  */
 export const prose = (text: string | undefined): string =>
   (text ?? "")
     .replace(/\s+/g, " ")
+    .trim()
     .split(/(`[^`]*`)/)
-    .map((piece, index) => (index % 2 === 0 ? piece.replace(/[\\<*]/g, "\\$&") : piece))
+    .map((piece, index) => (index % 2 === 0 ? piece.replace(INSIDE, "\\$&") : piece))
     .join("")
+    // The sign behind a number is what makes a list of it, and a number itself cannot be escaped.
+    .replace(IN_FRONT, (found) => (/\d/.test(found) ? `${found}\\` : `\\${found}`))
 
 /** A table. A `|` in a cell would begin the next one, also inside of code, so each is escaped. */
 export function table(head: string[], rows: string[][]): string {

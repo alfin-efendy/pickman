@@ -468,8 +468,8 @@ page by hand: change the contract or the example, and run `bun run generate`.
   before anybody can write its example.
 - Below the heading of its language is the only place where a page says whether a platform is built. So
   branches that build the platforms of one component side by side merge without a conflict. Keep it that way.
-- A text of a contract is plain text with code between backticks. The writer escapes what Markdown would take
-  for a tag, for emphasis or for the end of a cell.
+- A text of a contract, also the reason of a platform, is plain text with code between backticks. The writer
+  escapes what Markdown would take for its own, such as a tag, emphasis, a link or the end of a cell.
 
 ## The pictures and the sweeps of Flutter
 

@@ -648,6 +648,51 @@ describe("a text of a contract", () => {
     expect(below(text, 2, "Wording")).toBe("- Write \\<kbd> with care.")
     expect(rowOf(below(text, 2, "Options"), "`label`")?.[4]).toBe("Inside \\<title>.")
   })
+
+  test("is what a reader sees, wherever it stands, also as the reason of a platform", () => {
+    const texts = [
+      "Only a browser has <select>.",
+      "_Never_, __never__ and *never*.",
+      "See [this](x) and ![that](y).",
+      "Write &lt; or &#60; there.",
+      "It was ~~old~~.",
+      "A lone ` or \\ stays.",
+      "<!-- This too. -->",
+      "- No list.",
+      "+ No list.",
+      "[ ] No task.",
+      "1. No number.",
+      "# No heading.",
+      "> No quote.",
+    ]
+    const encoded = (words: string) =>
+      words.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    const wrong = texts.flatMap((words) => {
+      const text = pageWith("button", (contract) => {
+        contract.platforms.egui = words
+        contract.use = words
+        contract.wording = [words]
+        contract.differences = { web: [words] }
+        contract.options.label.about = words
+      })
+      const html = Bun.markdown.html(text, { tables: true, strikethrough: true, tasklists: true })
+      const shown = encoded(words)
+      const places = {
+        "the use and the reason": html.split(`<p>${shown}</p>`).length === 3,
+        "the wording": html.includes(`<li>${shown}</li>`),
+        "the differences": html.includes(`<li><strong>web</strong>: ${shown}</li>`),
+        "an option": html.includes(`<td>${shown}</td>`),
+      }
+      return Object.entries(places).flatMap(([place, right]) => (right ? [] : [`${place}: ${words}`]))
+    })
+    expect(wrong).toEqual([])
+  })
+
+  test("keeps what Markdown takes for nothing, so that the page reads well as it is", () => {
+    const plain = 'Save & close snake_case at 5 - 3 = 2, item #1 of "x" > y.'
+    const text = pageWith("button", (contract) => (contract.wording = [plain]))
+    expect(below(text, 2, "Wording")).toBe(`- ${plain}`)
+  })
 })
 
 describe("the copies of a page in the packages", () => {
