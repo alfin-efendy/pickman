@@ -413,6 +413,21 @@ void main() {
       }
     });
 
+    testWidgets(
+      'focus is a fault where only what stands around the part takes it',
+      (tester) async {
+        expect(
+          await run(
+            tester,
+            (options, emit) =>
+                Part('panel', child: Focus(child: box('control'))),
+            steps: [focus],
+          ),
+          ['step $focus: control cannot take the focus'],
+        );
+      },
+    );
+
     // Nothing has the focus then, and that is not the part.
     for (final (how, component) in [
       (

@@ -246,6 +246,36 @@ void main() {
       said: 'focus: expected panel, found control',
     );
 
+    // A card that has it, or only its title; and a toast that has it, or its action.
+    final whole = Part(
+      'panel',
+      child: Focus(child: stack([box('control'), box('row/a')])),
+    );
+    final title = Part(
+      'panel',
+      child: stack([Focus(child: box('control')), box('row/a')]),
+    );
+    fault(
+      'the focus around a part in the one that should have it',
+      steps: [
+        {'key': 'Tab'},
+      ],
+      expected: {'focus': 'panel'},
+      right: (options, emit) => whole,
+      wrong: (options, emit) => title,
+      said: 'focus: expected panel, found control',
+    );
+    fault(
+      'the focus of the part around the one that should have it, where that cannot take it',
+      steps: [
+        {'key': 'Tab'},
+      ],
+      expected: {'focus': 'control'},
+      right: (options, emit) => title,
+      wrong: (options, emit) => whole,
+      said: 'focus: expected control, found panel',
+    );
+
     fault(
       'the focus around the component that should have it',
       steps: [
@@ -284,6 +314,46 @@ void main() {
         }
       },
     );
+
+    for (final (what, name, component) in [
+      (
+        'a part of another component, inside a part',
+        'field.control',
+        Part(
+          'panel',
+          child: Use('field', child: Focus(child: box('control'))),
+        ),
+      ),
+      (
+        'one part of a few, with another component in it',
+        'control',
+        Part(
+          'panel',
+          child: stack([
+            const Focus(
+              child: Part('control', child: Use('field', child: Control())),
+            ),
+            box('row/a'),
+          ]),
+        ),
+      ),
+    ]) {
+      testWidgets('no fault where the focus stands around $what', (
+        tester,
+      ) async {
+        expect(
+          await run(
+            tester,
+            (options, emit) => component,
+            steps: [
+              {'key': 'Tab'},
+            ],
+            expect: {'focus': name},
+          ),
+          isEmpty,
+        );
+      });
+    }
 
     for (final (how, hidden) in [
       ('is not there', (Widget panel) => const SizedBox.shrink()),

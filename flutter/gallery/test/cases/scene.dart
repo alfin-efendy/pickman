@@ -149,7 +149,8 @@ bool _isOurs(FocusNode node) {
 ///
 /// What else stands in the part has a focus of its own: another component of the fixture, and a part
 /// that the contract names. A component that the part brought along is not named there, so its focus
-/// is the one of the part.
+/// is the one of the part. One between two parts, inside the outer and around the inner, belongs to the
+/// outer when it stands around every part in there, and to the inner otherwise.
 FocusNode? focusOf(Placed placed, CaseContract contract) {
   final all = [
     for (final node in FocusManager.instance.rootScope.descendants)
@@ -159,15 +160,13 @@ FocusNode? focusOf(Placed placed, CaseContract contract) {
   final named = _namedIn(contract, parts);
   final use = _useAround(placed.element);
   final inside = all.where((node) => _isIn(placed.element, _at(node)));
+  final nested = _partsInside(placed.element, named);
   final own = inside.where(
     (node) =>
         _useAround(_at(node)) == use &&
-        !named.any(
-          (other) =>
-              other != placed.element &&
-              _isIn(placed.element, other) &&
-              _isIn(other, _at(node)),
-        ),
+        !nested.any((part) => _isIn(part, _at(node))) &&
+        (_standsAroundAll(node, nested) ||
+            !nested.any((part) => _isIn(_at(node), part))),
   );
   // One that Tab leaves out, such as a radio that is not chosen, can still have the focus.
   final first =
@@ -177,8 +176,11 @@ FocusNode? focusOf(Placed placed, CaseContract contract) {
       .where((node) => _isIn(_at(node), placed.element))
       .lastOrNull;
   if (around == null || _useAround(_at(around)) != use) return null;
-  // A part with others in it that take the focus may stand in one that takes it, too.
-  if (inside.isNotEmpty && named.any((outer) => _isIn(outer, _at(around)))) {
+  // The part may stand in another one, and then this may be the focus of that one.
+  final outer = named
+      .where((part) => _isIn(part, _at(around)) && _useAround(part) == use)
+      .lastOrNull;
+  if (outer != null && _standsAroundAll(around, _partsInside(outer, named))) {
     return null;
   }
   final kind = placed.part.split('/').first;
@@ -201,6 +203,14 @@ List<Element> _namedIn(CaseContract contract, List<Placed> parts) {
       if (use == null && contract.hasPart(part) && names.add(part)) element,
   ];
 }
+
+List<Element> _partsInside(Element outer, List<Element> parts) => [
+  for (final part in parts)
+    if (part != outer && _isIn(outer, part)) part,
+];
+
+bool _standsAroundAll(FocusNode node, List<Element> parts) =>
+    parts.every((part) => _isIn(_at(node), part));
 
 /// The component of the fixture that something belongs to, or null for the one under test.
 Element? _useAround(Element element) =>
