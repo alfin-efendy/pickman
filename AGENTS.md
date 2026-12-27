@@ -241,3 +241,53 @@ Its helpers, and what its tests share, stand in `tools/generate/look/svelte/`.
   component of its own there, such as `<CardFooter>`, and stands in `CardOptions` as `footer?: never`.
   The main content stands between the tags, beside a trigger as `<DialogContent>`. `wayOf` in
   `types.ts` settles which is which.
+## The theme and the gallery of Flutter
+
+- A widget reads `PmTheme.of(context)` in its `build`, never earlier: there it gets the text scale
+  and the two settings for reduced motion that are in force where it draws.
+- What moves stands in `flutter/pickman/lib/src/theme/`: `MovingValue` and `LoopingValue` for
+  numbers, and `MovingColor` for a colour that fades. `MovingColor` takes the `colors` of the theme
+  with each target and jumps when they are others, so that a change of `mode` or `primary` never
+  fades. `boxShadow()` turns a shadow of the tokens into one that Flutter draws alike.
+- A page of the gallery is one `GalleryPage` in the list of `flutter/gallery/lib/pages.dart`. An
+  example that moves for ever says so with `moves: true`.
+- `flutter/gallery/test/flutter_test_config.dart` loads the fonts of the kit for every test there.
+  The tests in `flutter/pickman` run without them and draw letters as boxes.
+
+## The theme and the gallery of egui
+
+- A component of `pickman-egui` reads everything from `Theme::of(ctx)`: `colors`, `space`, `radius`,
+  `text`, `shadow`, `motion`, `mode`, `reduced` and `words`. `format(style, color)` gives a text its
+  font, its weight, its line and its tracking. It never writes to the style or the fonts of egui,
+  because these belong to the application.
+- What moves goes through `moving` or `looping` of the module `theme`, never through an animation of
+  egui, and gives them an `Id` that stays the same from frame to frame. `Kind::Place` jumps under
+  reduced motion, and `Kind::Look` does not.
+- `rust/gallery` is a library with a small program. A page is one file in `rust/gallery/src/pages/`
+  and one entry of `PAGES`; an example that never rests has `moves: true`.
+- The tests of a page stand in `rust/gallery/tests/it/`. `open("tokens --mode dark")` in `window.rs`
+  opens the gallery as the command line does, without a screen.
+## Flutter components and their contracts
+
+`tools/generate/writers/look-flutter.ts` writes three things from the contracts that have
+`"flutter": true`. Its helpers, and what its tests share, stand in `tools/generate/look/flutter/`.
+
+- `flutter/pickman/lib/src/<component>/look.g.dart` holds the enums and the entry classes, such as
+  `PmButtonVariant` and `PmTabsItem`, `ButtonDefaults` with the default of each option, and
+  `ButtonLook(theme.colors, theme.text)`. Its methods are named after a part and a property, such as
+  `controlFill(variant: …, states: …)`, and ask only for what that value depends on. They give the
+  value for `touch` and `compact`, and null where a value is `none` or left out. Movements are
+  constants such as `ButtonLook.controlScaleMotion`; two of one property also carry when they play.
+- `LookState`, `LookChoice`, `LookText` and `LookMotion` stand in `shared/look.dart`. Hand a method
+  every state that holds: it takes the last one that the value names.
+- `components.g.dart` is the list that `pickman.dart` exports. From a component it takes `Pm<Name>`
+  out of `<component>/<component>.dart` and the names with `Pm` out of its look file. For Toast these
+  are `PmToaster` and `PmToastHandle`, whose `update` takes the same options as `toast`.
+- `flutter/gallery/lib/mounts.g.dart` calls each component with every option and every event of its
+  contract, so one that forgets an option does not compile. It names two kinds of files that a person
+  writes in `flutter/gallery/lib/components/<component>/`: `example.dart` with
+  `Widget example(BuildContext context)`, and `<fixture>.dart` with
+  `Widget <fixture>Fixture(Map<String, Object?> options, Emit emit)`.
+- A content or a focus node is a parameter of the mount, and one inside an entry a function of that
+  entry. Where one is required, `MountedComponent.mount` is null and only a fixture shows the
+  component.

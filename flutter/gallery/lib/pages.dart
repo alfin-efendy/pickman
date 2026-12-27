@@ -1,0 +1,31 @@
+import 'package:flutter/widgets.dart';
+
+import 'pages/motion.dart';
+import 'pages/tokens.dart';
+
+/// One example of a page. [build] draws it alone, without the frame of the gallery, as wide as its
+/// parent allows.
+class GalleryExample {
+  const GalleryExample(this.name, this.build, {this.moves = false});
+
+  final String name;
+  final WidgetBuilder build;
+
+  /// Whether it moves for ever, so that nothing waits for it to rest.
+  final bool moves;
+}
+
+/// One page, which the command line opens by its [name].
+class GalleryPage {
+  const GalleryPage(this.name, this.examples);
+
+  final String name;
+  final List<GalleryExample> examples;
+
+  /// `dropdown-menu` is called "Dropdown menu".
+  String get title =>
+      name[0].toUpperCase() + name.substring(1).replaceAll('-', ' ');
+}
+
+/// Every page of the gallery, in the order of its list.
+final List<GalleryPage> galleryPages = [tokensPage, motionPage];

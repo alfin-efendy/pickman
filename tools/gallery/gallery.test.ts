@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { readFileSync } from "node:fs"
+import { readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 
 import { removeSandboxes, runIn, sandbox } from "../check/sandbox"
@@ -26,6 +26,7 @@ describe("bun run gallery", () => {
     () => {
       const where = place()
       for (const platform of ["web", "flutter", "egui"]) {
+        rmSync(join(where, "tools", "gallery", `${platform}.ts`), { force: true })
         const ran = runIn(where, ["bun", "run", "gallery", platform])
         expect({ platform, code: ran.code, told: ran.text.includes("Not built yet.") }).toEqual({
           platform,
