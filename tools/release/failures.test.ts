@@ -54,6 +54,27 @@ describe("bun run release changes nothing and names the reason", () => {
       const ran = fails(place, [VERSION])
       expect(ran).toMatchObject({ code: 1, checked: false })
       expect(ran.err).toContain(`this is not: ${path}`)
+      expect(ran.err).not.toContain("git checkout")
+    },
+    SLOW,
+  )
+
+  test(
+    "beside the versions of a release that was stopped, and how to take them back",
+    () => {
+      const place = cleanClone()
+      // It leaves what a stop between the files and main leaves: the versions, and nothing else.
+      release(place, [VERSION], gitThatRefuses(["update-ref", 1], ["checkout", 2]).env)
+      expect(git(place, "diff", "--cached", "--name-only").split("\n")).toContain("web/svelte/package.json")
+      const ran = fails(place, [VERSION])
+      expect(ran).toMatchObject({ code: 1, checked: false })
+      expect(ran.err).toContain("this is not: bun.lock, flutter/gallery/pubspec.lock, ")
+      expect(ran.err).not.toContain(`the packages carry ${VERSION}`)
+      // The command that it names, as it stands there.
+      const [, back = ""] = /`git (checkout [^`]+)`/.exec(ran.err) ?? []
+      git(place, ...back.split(" "))
+      expect(git(place, "status", "--porcelain")).toBe("")
+      expect(git(place, "diff", "origin/main")).toBe("")
     },
     SLOW,
   )

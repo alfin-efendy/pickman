@@ -8,7 +8,7 @@ import { basename, dirname, join } from "node:path"
 import { BUN, brokeDownReason, start } from "../check/tool"
 import type { StartOptions } from "../check/tool"
 import { buildSvelte } from "./svelte"
-import { presentVersion, withVersion } from "./version"
+import { carriesVersion, presentVersion, withVersion } from "./version"
 
 /** git, which has to end with 0, so that no step goes on after one that failed. */
 function git(args: string[], options: StartOptions): string {
@@ -34,7 +34,11 @@ function ready(root: string, tags: string[]): string {
   }
   const changed = changes(root)
   if (changed.length > 0) {
-    throw new Error(`a release starts with everything committed, and this is not: ${changed.join(", ")}`)
+    const reason = `a release starts with everything committed, and this is not: ${changed.join(", ")}`
+    if (!changed.every(carriesVersion)) throw new Error(reason)
+    // One that is stopped between the files and main leaves these, already staged.
+    const back = `\`git checkout HEAD -- ${changed.join(" ")}\` takes back all that is changed in them`
+    throw new Error(`${reason}. If a release that was stopped left them, ${back}`)
   }
   const taken = git(["tag", "--list", ...tags], { cwd: root })
   if (taken !== "") throw new Error(`the tag ${taken.split("\n").join(" and the tag ")} exists already`)
@@ -89,13 +93,14 @@ const leftIn = (build: string): string[] =>
 
 /** Makes the release, or throws the reason and leaves everything as it was. */
 export function release(root: string, version: string, say: (line: string) => void): void {
+  const ofAll = `v${version}`
+  const ofSvelte = `svelte-v${version}`
+  // First, because the version in the files is that of the last commit only when nothing is changed.
+  const before = ready(root, [ofAll, ofSvelte])
   const present = presentVersion(root)
   if (Bun.semver.order(version, present) <= 0) {
     throw new Error(`the packages carry ${present} already, and a release only goes up`)
   }
-  const ofAll = `v${version}`
-  const ofSvelte = `svelte-v${version}`
-  const before = ready(root, [ofAll, ofSvelte])
   const files = withVersion(root, version)
 
   say("The check has to be green first, which takes some minutes.")

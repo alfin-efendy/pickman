@@ -18,6 +18,9 @@ const PLACES: [string, RegExp][] = [
   ["rust/Cargo.lock", /^name = "pickman-[\w-]+"\nversion = "/],
 ]
 
+/** Whether a release writes into that file. */
+export const carriesVersion = (path: string) => PLACES.some(([place]) => place === path)
+
 const NUMBER = "(?:0|[1-9][0-9]*)"
 const WORD = `(?:${NUMBER}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)`
 const IS_VERSION = new RegExp(`^${NUMBER}[.]${NUMBER}[.]${NUMBER}(?:-${WORD}(?:[.]${WORD})*)?$`)
