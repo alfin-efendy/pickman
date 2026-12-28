@@ -146,6 +146,22 @@ describe("a component that its contract names on a platform", () => {
       ])
   })
 
+  test("fails for a file of the web that exports no component, whatever else names it", () => {
+    const nothing = [
+      "export {}\n// Switch comes later\n",
+      "export type Switch = never\n",
+      'export { type Switch } from "./look"\n',
+      'export type { Switch } from "./look"\n',
+    ]
+    for (const index of nothing)
+      expect(saysOf(copy({ [FILES.code.web]: index }), "web"), index).toEqual([
+        `${FILES.code.web}: Switch on the web: its code is missing`,
+      ])
+    // A list that is too long for one line.
+    const long = 'export {\n  type SwitchOptions,\n  default as Switch,\n} from "./switch.svelte"\n'
+    expect(saysOf(copy({ [FILES.code.web]: long }), "web")).toEqual([])
+  })
+
   test("fails for a fixture that a case or an example stands in, and for no other", () => {
     const contract = contractOf("switch")
     const fixtures = Object.fromEntries(

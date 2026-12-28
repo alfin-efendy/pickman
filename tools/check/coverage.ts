@@ -31,7 +31,9 @@ const PLACES: Record<Platform, Places> = {
   web: {
     on: "on the web",
     code: ({ file }) => `web/svelte/src/${file}/index.ts`,
-    holds: (name) => new RegExp(`^export\\b[^"]*\\b${name}\\b`, "m"),
+    // A list of several names may stand in several lines. A type is no component.
+    holds: (name) =>
+      new RegExp(`^export\\b(?! type\\b)(?:[^"{\\n]*| \\{[^}]*)(?<!\\btype )\\b${name}\\b`, "m"),
     fixture: (name) => `${name}.svelte`,
     docs: "web/svelte/docs",
   },
