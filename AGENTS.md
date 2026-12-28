@@ -17,7 +17,7 @@ Bun is the only JavaScript runtime. Every command runs from the root of the repo
 | `bun run pictures <web\|flutter\|egui> [page]` | makes the pictures of a platform and compares them with the accepted ones |
 | `bun run compare` | one HTML page with all three platforms side by side |
 | `bun run release <version>` | the version in every package and the tags, all on this machine |
-| `bun tools/outside/run.ts <path|tag> [--from github]` | builds and tests three applications outside the repository, which take the packages by path or at a tag |
+| `bun tools/outside/run.ts <path\|tag> [--from github]` | builds and tests three applications outside the repository, which take the packages by path or at a tag |
 | `bun test` | the tests of `tools/` and of the web, without the browser tests |
 
 A writer in `tools/generate/writers/` and a rule in `tools/generate/rules/` are each one file,
@@ -733,6 +733,7 @@ Cargo.toml     pickman-egui = { git = "https://github.com/alfin-efendy/pickman.g
 - A trial tag is made by `bun run release 0.0.1-try` on the `main` of a throwaway clone. When a tag is not on
   GitHub, `--from github` prints a line that pushes it alone and one that deletes it again. Run the first in
   that clone. Only the user runs either.
+
 ## GitHub
 
 `check.yml` runs `bun run check` on Linux for each pull request and for `main`, `pictures-egui.yml` runs
