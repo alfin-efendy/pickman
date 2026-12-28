@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 const ROOT = join(import.meta.dir, "..", "..")
@@ -171,5 +172,51 @@ describe("what the workflows of GitHub run", () => {
       expect(offers).toBeGreaterThan(check)
       expect(steps[offers]).toMatchObject({ if: "failure()", with: { path: "build/pictures/" } })
     }
+  })
+})
+
+describe("the Node that the image of a runner brings along", () => {
+  /** The place of the step that takes it away, among the steps of check.yml. */
+  const step = () => stepsOf("check.yml").findIndex(({ run = "" }) => run.includes('sudo rm -f "$node"'))
+
+  test("is taken away before the check, because Bun would start its tools with that Node", () => {
+    const check = stepsOf("check.yml").findIndex(({ run = "" }) => /^bun run check/m.test(run))
+    expect(step()).toBeGreaterThan(-1)
+    expect(step()).toBeLessThan(check)
+  })
+
+  /** Runs that step where linux-env.sh sets a PATH of two folders, each with a `node`, and of no other. */
+  const take = (sudo: string) => {
+    const where = mkdtempSync(join(tmpdir(), "pickman-node-"))
+    try {
+      const script = (folder: string, name: string, text: string) => {
+        mkdirSync(join(where, folder), { recursive: true })
+        writeFileSync(join(where, folder, name), `${text}\n`, { mode: 0o755 })
+      }
+      for (const folder of ["first", "second"]) script(folder, "node", "#!/bin/sh")
+      script("first", "sudo", `#!/bin/sh\n${sudo}`)
+      script("tools/pictures", "linux-env.sh", `export PATH="${where}/first:${where}/second"`)
+      // As GitHub starts a step with `shell: bash`.
+      const ran = Bun.spawnSync(
+        ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", stepsOf("check.yml")[step()]?.run ?? ""],
+        { cwd: where },
+      )
+      const left = ["first", "second"].filter((folder) => existsSync(join(where, folder, "node")))
+      return { code: ran.exitCode, left, text: `${ran.stdout}${ran.stderr}` }
+    } finally {
+      rmSync(where, { recursive: true, force: true })
+    }
+  }
+  // The step belongs to the runner with Linux, and the `bash` of Windows may be the one of WSL.
+  const onLinux = test.skipIf(process.platform !== "linux")
+
+  onLinux("is found in every folder of the PATH that the check gets", () => {
+    expect(take('PATH=/usr/bin:/bin exec "$@"')).toEqual({ code: 0, left: [], text: "" })
+  })
+
+  onLinux("ends the run with a word that says so when one is left", () => {
+    const { code, text } = take("exit 1")
+    expect(code).toBe(1)
+    expect(text).toContain("Node is still on the PATH")
   })
 })

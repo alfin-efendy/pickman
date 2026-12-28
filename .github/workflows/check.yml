@@ -53,6 +53,18 @@ jobs:
           # Its own folder, because linux-env.sh sets another HOME, where rustup knows no toolchain.
           echo "RUST_FOLDER=$(dirname "$(rustup which --toolchain "$rust" cargo)")" >> "$GITHUB_ENV"
 
+      - name: Take away the Node of the image
+        run: |
+          # Bun starts tsc, svelte-check, Prettier and Playwright with any Node it finds, and versions.json has none.
+          . tools/pictures/linux-env.sh
+          while read -r node; do
+            sudo rm -f "$node" || true
+          done < <(type -aP node)
+          if type -aP node; then
+            echo "Node is still on the PATH, so the check would not run with Bun alone." >&2
+            exit 1
+          fi
+
       - name: bun run check
         run: |
           . tools/pictures/linux-env.sh
