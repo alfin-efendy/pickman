@@ -493,7 +493,8 @@ contract is the one at 100%. egui does so by its zoom factor.
 - What holds an icon grows with it or has room for it at 200%. The sweeps of the web and of Flutter find an
   icon of the kit or a Spinner that does not grow, that grows more than the text, or that is larger than its
   part and lies over what stands beside it.
-- A drawing that is no icon, such as the mark in a Checkbox, keeps the size of its box.
+- A drawing that is no icon, such as the mark in a Checkbox, keeps the size of its box, and has lines of its
+  own: the sweep of the web takes the lines of the icon `check` for that icon.
 
 ## The documentation pages
 
