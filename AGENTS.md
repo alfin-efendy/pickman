@@ -699,7 +699,8 @@ repository and points them at the packages of this checkout. With `v0.1.0` they 
 tag, the Svelte one from `svelte-v0.1.0`, and with `svelte-v0.1.0` only the Svelte application is built. A
 tag comes from this repository, or with `--from github` from there. Each application is built, a test
 presses its Button and looks at its Switch, and its window opens. Then the command lists what the kit adds
-to each, and ends with 1 when that is more than the spec allows.
+to each, and to a package that has nothing yet, because what an application has already does not show in its
+list. It ends with 1 when that is more than the spec allows.
 
 - `bun run check` does not run it, because it takes four to eight minutes, and the network the first time. Run
   it with `path` after a change to a manifest, to the `exports`, or to what a package needs. Run it at the tag
