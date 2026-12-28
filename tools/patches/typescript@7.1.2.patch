@@ -1,0 +1,24 @@
+TypeScript 7.1.2 (https://github.com/microsoft/TypeScript, Apache License 2.0), with one branch of
+pickman: on Linux and macOS its synchronous channel asks for descriptors that only Node has.
+
+diff --git a/dist/api/syncChannel.js b/dist/api/syncChannel.js
+index a6c04fb011db431381d39e8182c6aecb486cde3c..2dd24db2b40bdb4f4f3bfc2b7e93f978e5fbc907 100644
+--- a/dist/api/syncChannel.js
++++ b/dist/api/syncChannel.js
+@@ -140,6 +140,16 @@ export class SyncRpcChannel {
+             this.writeFd = fd;
+             this.pipeFd = fd;
+         }
++        else if (process.versions.bun) {
++            // pickman: Bun keeps the descriptors of the first three streams to itself and hands out
++            // those of the others, so the child reads and writes there. They do not block, which
++            // the loops around readSync and writeSync expect.
++            this.child = Bun.spawn(["/bin/sh", "-c", 'exec "$0" "$@" <&3 >&4 3<&- 4>&-', exe, ...args], {
++                stdio: ["ignore", "ignore", "inherit", "pipe", "pipe"],
++            });
++            this.writeFd = this.child.stdio[3];
++            this.readFd = this.child.stdio[4];
++        }
+         else {
+             // POSIX: use stdio pipe file descriptors directly.
+             this.child = spawn(exe, args, {
