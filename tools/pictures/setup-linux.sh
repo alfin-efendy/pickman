@@ -5,11 +5,23 @@
 #   wsl -d my-ubuntu -- bash tools/pictures/setup-linux.sh
 #
 # It asks for no password and writes below one folder, which linux-env.sh names. What is there already
-# stays as it is, so a second run changes nothing. Bun, Flutter and Playwright are unpacked beside
+# stays as it is, so a second run changes nothing. With `--with-libraries`, as on a runner of GitHub, it
+# also installs the libraries of the system that the browsers need, with sudo and before it asks for the
+# first browser. Bun, Flutter and Playwright are unpacked beside
 # their place and moved there when they are whole, so a run that is broken off installs nothing by half.
 
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/linux-env.sh"
+
+with_libraries=false
+case "${1-}" in
+"") ;;
+--with-libraries) with_libraries=true ;;
+*)
+  echo "setup-linux.sh knows --with-libraries, and not $1." >&2
+  exit 2
+  ;;
+esac
 
 if [ "$(uname -m)" != x86_64 ]; then
   echo "Flutter offers its Linux version for x86_64 alone, and this is $(uname -m)." >&2
@@ -79,6 +91,12 @@ if [ ! -d "$playwright_folder" ]; then
   (cd "$parts/playwright" && bun add --exact --silent "playwright@$(version playwright)" 9>&-)
   mv "$parts/playwright" "$playwright_folder"
   changed+=("Playwright $(version playwright)")
+fi
+
+if [ "$with_libraries" = true ]; then
+  echo "installs the libraries of the system that the browsers need"
+  (cd "$playwright_folder" && sudo env PATH="$bun_folder:/usr/bin:/bin" \
+    bun x playwright install-deps chromium firefox webkit 9>&-)
 fi
 
 missing="$(missing_browsers)"

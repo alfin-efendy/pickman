@@ -28,23 +28,28 @@ jobs:
     # The system on which the accepted pictures were made. Another one draws letters differently.
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    # A build of Rust is made once here and never debugged. What only a debugger reads, and what makes the
+    # next build faster, is more than half of it.
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_INCREMENTAL: 0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Install Bun, Flutter and the browsers of versions.json
+      # The image leaves too little of its disk for the build and the tools. These are the largest of the
+      # tools that no check uses, in the folders of https://github.com/actions/runner-images. One that is
+      # not there is no error.
+      - name: Take away the large tools of the image that no check uses
         run: |
-          # The first run ends before the last line when the browsers lack libraries of the system. Only
-          # the Playwright that it has installed by then can say which ones.
-          if ! bash tools/pictures/setup-linux.sh; then
-            (
-              . tools/pictures/linux-env.sh
-              cd "$playwright_folder"
-              sudo env PATH="$PATH" bun x playwright install-deps chromium firefox webkit
-            )
-            bash tools/pictures/setup-linux.sh
-          fi
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /usr/share/swift \
+            "$RUNNER_TOOL_CACHE/CodeQL"
+          df -h /
+
+      - name: Install Bun, Flutter and the browsers of versions.json
+        run: bash tools/pictures/setup-linux.sh --with-libraries
 
       - name: Install Rust of versions.json
         run: |
@@ -64,6 +69,9 @@ jobs:
             echo "Node is still on the PATH, so the check would not run with Bun alone." >&2
             exit 1
           fi
+
+      - name: Say how much of the disk the check begins with
+        run: df -h
 
       - name: bun run check
         run: |

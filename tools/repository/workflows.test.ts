@@ -7,7 +7,12 @@ const ROOT = join(import.meta.dir, "..", "..")
 const FOLDER = join(ROOT, ".github", "workflows")
 
 type Step = { name?: string; uses?: string; if?: string; run?: string; with?: Record<string, unknown> }
-type Job = { "runs-on"?: string; "timeout-minutes"?: unknown; steps?: Step[] }
+type Job = {
+  "runs-on"?: string
+  "timeout-minutes"?: unknown
+  env?: Record<string, unknown>
+  steps?: Step[]
+}
 type Workflow = {
   name?: string
   on?: Record<string, unknown>
@@ -175,9 +180,36 @@ describe("what the workflows of GitHub run", () => {
   })
 })
 
-describe("the last step of the check on Linux", () => {
-  test("says how much of the disk is free, also when the check failed", () => {
-    expect(stepsOf("check.yml").at(-1)).toMatchObject({ if: "always()", run: "df -h" })
+describe("the disk of the check on Linux", () => {
+  const steps = () => stepsOf("check.yml")
+  const place = (inIt: RegExp) => steps().findIndex(({ run = "" }) => inIt.test(run))
+  const check = () => place(/^bun run check/m)
+
+  test("is read before the check, and after it also when it failed", () => {
+    expect(steps()[check() - 1]).toMatchObject({ run: "df -h" })
+    expect(steps().at(-1)).toMatchObject({ if: "always()", run: "df -h" })
+  })
+
+  test("loses the large tools of the image that no check uses, before anything is installed", () => {
+    const taken = place(/^sudo rm -rf /m)
+    expect(taken).toBeGreaterThan(-1)
+    expect(taken).toBeLessThan(place(/setup-linux.sh/))
+    for (const folder of ["lib/android", "share/dotnet", ".ghcup", "share/swift", "CodeQL"])
+      expect(steps()[taken]?.run).toContain(folder)
+  })
+
+  test("holds a build of Rust without what only a debugger and the next build read", () => {
+    expect(jobs.find(([name]) => name === "check.yml: check")?.[1].env).toEqual({
+      CARGO_PROFILE_DEV_DEBUG: 0,
+      CARGO_INCREMENTAL: 0,
+    })
+  })
+})
+
+describe("the libraries that the browsers need on Linux", () => {
+  test("are asked for in the one run of the set-up, so that no browser is started without them", () => {
+    const calls = shellOf("check.yml").match(/setup-linux.sh.*/g)
+    expect(calls).toEqual(["setup-linux.sh --with-libraries"])
   })
 })
 
