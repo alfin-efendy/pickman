@@ -594,6 +594,39 @@ still writes the page with all the others.
 - The pictures of an example always have one scale, whatever is chosen on the page. Each is cut to what differs
   from the colour of its corner, and the numbers beside its name are the size of that, in px of the window.
   They hold shadows and soft edges too, so half a px more may be a place between two pixels and no other size.
+## The shared parts of a control on the web
+
+They stand in `web/svelte/src/shared/`. Button and Switch show how they go together. Each is called while
+the component starts.
+
+- `pressable({ … })` in `press.svelte.ts` is every control that is pressed. `{...press.control}` goes to the
+  element that takes the focus, before `{...rest}`. It writes `data-state-hover`, `-pressed` and `-focus` and
+  listens by itself, so an `onclick` of the application comes beside it and not in its place. `disabled` and
+  `busy` are getters. Dimming with `data-state-disabled` is up to the control, because a Field dims once for
+  all that stands in it.
+- The press is the browser's `click`, which also comes from a key, a label and a screen reader, so a control
+  is a `<button>` or a link. `keys: ["Space"]` is for what is not pressed with Enter.
+- The focus line shows only when a key brought the focus. A press or a script that moves the focus does
+  nothing for it. A `tabindex` stands on every control, because Safari then gives it the focus on a click.
+  Before its scripts run, a control has the line from `:focus-visible` of the browser, in `press.css`. Where the
+  line stands on a part inside the control, that rule has to go to the part too.
+- `shrink` names the variable of `look.css` with the scale. `{@attach press.shrinks}` goes to what shrinks: all of
+  a Button, only the thumb of a Switch. `press.scale` is its scale now. Where the control itself shrinks, write it
+  into `--pm-press-scale`, which keeps the press area as it is.
+- `--pm-press-area` is the smallest press area, from `--pm-button-press-area`. A control that is drawn smaller
+  can be pressed beside it, and steps back from everything there that it does not stand on.
+- `cutText(() => label)` in `cut-text.ts` ends a text of one line with an ellipsis: `{...cut.attributes}` on the
+  element that holds nothing but the text. The box around it is a grid with the column `minmax(0, max-content)`,
+  or a long text makes a grid of the application wider than its parent.
+- `fieldScope()` in `field-scope.ts` is what a Field around the control sets, and is empty without one. `label`,
+  `description` and `error` are ids of elements. `{...describedBy(field, rest)}` behind `{...rest}` announces
+  them. Whoever holds a second control beside the one of the Field calls `setFieldScope` for it.
+- `fade(…)` in `fade.ts` is the time and the curve of a CSS transition for a colour, d160 without an argument.
+- A control keeps its size where a parent stretches what stands in it: `fit-content`, and not `align-self`, which
+  would take the place in the row from the application.
+- `test` from `web/gallery/tests/controls/controls.ts` opens a component, or a composition of that folder such as
+  a form, also for a user with a touch screen. What every control owes is tried in `controls.spec.ts`, in three
+  browsers.
 
 ## The shared parts of a control in Flutter
 
@@ -623,6 +656,7 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
   Field, such as the Buttons of an Input Group, puts a scope of its own around that one.
 - `test/shared/stage.dart` has the application, the pointers and the look at what is drawn for the tests of a
   control. What a case cannot say stands in `test/<component>/`.
+
 ## The shared parts of a control in egui
 
 They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go together.

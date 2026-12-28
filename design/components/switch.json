@@ -5,7 +5,7 @@
   "insteadOf": { "Checkbox": "the choice counts only after a form is sent, or it is one of several", "Toggle": "it is a button in a toolbar" },
   "wording": ["The label names the setting, not its state: \"Reduce motion\", not \"Motion reduced\"."],
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": true,
 

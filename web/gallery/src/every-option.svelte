@@ -14,7 +14,7 @@
   // end of Badge
 
   // Button
-  // not built yet
+  import { Button } from "@pickman/svelte/button"
   // end of Button
 
   // Card
@@ -78,7 +78,7 @@
   // end of Spinner
 
   // Switch
-  // not built yet
+  import { Switch } from "@pickman/svelte/switch"
   // end of Switch
 
   // Tabs
@@ -119,7 +119,19 @@
 <!-- end of Badge -->
 
 <!-- Button -->
-<!-- not built yet -->
+<Button
+  label="label"
+  accessibleName="accessibleName"
+  variant="link"
+  size="iconLg"
+  icon="check"
+  iconEnd="check"
+  loading={true}
+  disabled={true}
+  href="href"
+  type="reset"
+  onPress={() => {}}
+/>
 <!-- end of Button -->
 
 <!-- Card -->
@@ -186,7 +198,13 @@
 <!-- end of Spinner -->
 
 <!-- Switch -->
-<!-- not built yet -->
+<Switch
+  label="label"
+  bind:checked={() => true, () => {}}
+  onCheckedChange={(value: boolean) => void value}
+  disabled={true}
+  name="name"
+/>
 <!-- end of Switch -->
 
 <!-- Tabs -->
