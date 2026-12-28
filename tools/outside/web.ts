@@ -47,7 +47,7 @@ export function web({ source, sources, folder, say }: Job): Built {
   say("installs, reads the types, builds, and presses the Button in Chromium")
   cpSync(sources, folder, { recursive: true })
   const list = install(folder, { [KIT]: source.svelte })
-  step([BUN, "x", "svelte-check"], folder)
+  step([BUN, "x", "svelte-check", "--fail-on-warnings"], folder)
   step([BUN, "x", "vite", "build"], folder)
   step([BUN, "test", "./press.ts"], folder)
 

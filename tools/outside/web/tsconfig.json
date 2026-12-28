@@ -9,5 +9,10 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "strict": true
-  }
+  },
+  "contentMappers": [
+    {
+      "package": "@sveltejs/ts-content-mapper"
+    }
+  ]
 }

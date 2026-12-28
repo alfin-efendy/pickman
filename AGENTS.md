@@ -17,6 +17,7 @@ Bun is the only JavaScript runtime. Every command runs from the root of the repo
 | `bun run pictures <web\|flutter\|egui> [page]` | makes the pictures of a platform and compares them with the accepted ones |
 | `bun run compare` | one HTML page with all three platforms side by side |
 | `bun run release <version>` | the version in every package and the tags, all on this machine |
+| `bun tools/outside/run.ts <path|tag> [--from github]` | builds and tests three applications outside the repository, which take the packages by path or at a tag |
 | `bun test` | the tests of `tools/` and of the web, without the browser tests |
 
 A writer in `tools/generate/writers/` and a rule in `tools/generate/rules/` are each one file,
@@ -690,3 +691,44 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
   Group, draws it in `FieldScope::default().show(ui, …)`, with only `disabled` taken over.
 - `Stage` in `rust/crates/egui/tests/it/stage.rs` is a window with a mouse, a keyboard and a clock for the
   tests of a control. It gives the parts, the rectangles and the texts as they are seen, with their scale.
+
+## The three applications outside the repository
+
+`bun tools/outside/run.ts path` copies the applications of `tools/outside/` to a folder outside the
+repository and points them at the packages of this checkout. With `v0.1.0` they take the packages of that
+tag, the Svelte one from `svelte-v0.1.0`, and with `svelte-v0.1.0` only the Svelte application is built. A
+tag comes from this repository, or with `--from github` from there. Each application is built, a test
+presses its Button and looks at its Switch, and its window opens. Then the command lists what the kit adds
+to each, and ends with 1 when that is more than the spec allows.
+
+- `bun run check` does not run it, because it takes about five minutes, and the network the first time. Run
+  it with `path` after a change to a manifest, to the `exports`, or to what a package needs. Run it at the tag
+  of each release, before that tag is pushed.
+- The check reads the formatting of these sources, but not their types: they need the package that they get
+  outside. There the command reads them, with `svelte-check`, `flutter analyze` and `cargo`, where a warning
+  is a fault too.
+- No version stands in `tools/outside/`. The manifests are written with those of `package.json` and
+  `rust/Cargo.toml`, and with what `flutter create` gives.
+- `tools/outside/flutter/lib/both.dart` exports Material and the kit. It is a fault as soon as both have
+  one name.
+- The folder is `pickman outside …` in the temporary folder of the system, one for each checkout, with about
+  3 GB. It stays, so that the applications can be opened, and the next run empties it. Pub and Cargo also keep
+  what they took from a tag in their own caches.
+
+How an application writes the packages of a tag of this private repository:
+
+```text
+package.json   "@pickman/svelte": "git+ssh://git@github.com/alfin-efendy/pickman.git#svelte-v0.1.0"
+pubspec.yaml   pickman: { git: { url: "https://github.com/alfin-efendy/pickman.git", ref: v0.1.0, path: flutter/pickman } }
+Cargo.toml     pickman-egui = { git = "https://github.com/alfin-efendy/pickman.git", tag = "v0.1.0" }
+```
+
+- Bun needs the address with `git+ssh`. For one with `https` or `github:` it asks GitHub for an archive,
+  without the sign-in of git, and a private repository answers 404. This one it gives to git, which tries
+  https first and then ssh.
+- git has to know the user without asking. `gh auth setup-git` sees to that. Without a sign-in the command
+  ends with the reason and opens no window. Cargo takes the sign-in of git with
+  `CARGO_NET_GIT_FETCH_WITH_CLI=true`, which the command sets.
+- A trial tag is made by `bun run release 0.0.1-try` on the `main` of a throwaway clone. When a tag is not on
+  GitHub, `--from github` prints a line that pushes it alone and one that deletes it again. Run the first in
+  that clone. Only the user runs either.
