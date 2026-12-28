@@ -38,8 +38,8 @@ abstract final class PmIcons {
 
   static const PmIconData error = PmIconData([
     [Offset(8.0, 2.0), Offset(8.653, 2.035), Offset(9.286, 2.139), Offset(9.895, 2.306), Offset(10.476, 2.535), Offset(11.027, 2.82), Offset(11.542, 3.159), Offset(12.019, 3.547), Offset(12.453, 3.981), Offset(12.841, 4.458), Offset(13.18, 4.973), Offset(13.465, 5.524), Offset(13.694, 6.105), Offset(13.861, 6.714), Offset(13.965, 7.347), Offset(14.0, 8.0), Offset(13.965, 8.653), Offset(13.861, 9.286), Offset(13.694, 9.895), Offset(13.465, 10.476), Offset(13.18, 11.027), Offset(12.841, 11.542), Offset(12.453, 12.019), Offset(12.019, 12.453), Offset(11.542, 12.841), Offset(11.027, 13.18), Offset(10.476, 13.465), Offset(9.895, 13.694), Offset(9.286, 13.861), Offset(8.653, 13.965), Offset(8.0, 14.0), Offset(7.347, 13.965), Offset(6.714, 13.861), Offset(6.105, 13.694), Offset(5.524, 13.465), Offset(4.973, 13.18), Offset(4.458, 12.841), Offset(3.981, 12.453), Offset(3.547, 12.019), Offset(3.159, 11.542), Offset(2.82, 11.027), Offset(2.535, 10.476), Offset(2.306, 9.895), Offset(2.139, 9.286), Offset(2.035, 8.653), Offset(2.0, 8.0), Offset(2.035, 7.347), Offset(2.139, 6.714), Offset(2.306, 6.105), Offset(2.535, 5.524), Offset(2.82, 4.973), Offset(3.159, 4.458), Offset(3.547, 3.981), Offset(3.981, 3.547), Offset(4.458, 3.159), Offset(4.973, 2.82), Offset(5.524, 2.535), Offset(6.105, 2.306), Offset(6.714, 2.139), Offset(7.347, 2.035), Offset(8.0, 2.0)],
-    [Offset(8.0, 5.0), Offset(8.0, 8.25)],
-    [Offset(8.0, 10.75), Offset(8.01, 10.75)],
+    [Offset(6.0, 6.0), Offset(10.0, 10.0)],
+    [Offset(10.0, 6.0), Offset(6.0, 10.0)],
   ]);
 
   static const PmIconData eye = PmIconData([
