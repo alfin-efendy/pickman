@@ -236,9 +236,11 @@ test.describe("the sweep of text at 200% finds", () => {
     const beside = (part: string, icon: string, gap = 8) =>
       `<div style="display: flex; gap: ${gap}px"><span data-part="icon" style="flex: none; width: 16px; height: 16px; ${part}">` +
       `<svg style="display: block" width="${icon}" height="${icon}" viewBox="0 0 16 16"><path d="M4 6L8 10L12 6" /></svg></span><span>Words</span></div>`
+    const chevron = `<svg style="display: block; flex: none" width="1rem" height="1rem" viewBox="0 0 16 16"><path d="M4 6L8 10L12 6" /></svg>`
     const wrong = beside("", "1rem")
     // The words beside it may stand in an element of their own or not.
-    for (const html of [wrong, wrong.replace("<span>Words</span>", "Words")])
+    const inArea = `<div style="height: 200px; overflow: auto">${wrong}</div>`
+    for (const html of [wrong, wrong.replace("<span>Words</span>", "Words"), inArea])
       expect(await atTwice(browser, trial({ html })), html).toEqual([
         "the icon chevron is larger than its part and lies over what stands beside it",
       ])
@@ -251,6 +253,9 @@ test.describe("the sweep of text at 200% finds", () => {
       `<div style="display: flex; position: relative">${beside("position: absolute", "1rem")}<span>Words</span></div>`,
       // What reaches out is cut off.
       beside("overflow: clip", "1rem"),
+      // Out of sight in an area that scrolls, and so not over what stands below it or behind it.
+      `<div style="height: 80px; overflow-y: auto">${`<p>${chevron}</p>`.repeat(9)}</div><p style="height: 900px; background: silver">Below</p>`,
+      `<div style="display: flex"><div style="display: flex; flex: none; width: 80px; overflow-x: auto">${chevron.repeat(9)}</div><p>Behind it stand more words than one</p></div>`,
     ]
     for (const html of right) expect(await atTwice(browser, trial({ html })), html).toEqual([])
   })

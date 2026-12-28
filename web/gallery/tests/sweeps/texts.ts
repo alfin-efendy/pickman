@@ -459,7 +459,9 @@ function reachesOver(element: Element): boolean {
     // What is placed on its own may stand over something, such as the corner of a picture.
     if (style.position === "absolute" || style.position === "fixed") return false
     if (at !== element && !isInline(style)) {
-      box = cutTo(box, innerOf(at, style), style)
+      const inner = innerOf(at, style)
+      // In an area that scrolls, only what is in sight there can lie over something outside.
+      box = cutTo(scrolledTo(box, placeOf(inner, style), style), inner, style)
       if (!hasArea(box)) return false
       const own = boxOf(at)
       const reachesOut = reachesOutAcross(box, own) || reachesOutDown(box, own)
