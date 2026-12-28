@@ -83,3 +83,8 @@ jobs:
           path: build/pictures/
           if-no-files-found: ignore
           retention-days: 7
+
+      # The build and the tools fill most of the disk that a runner has.
+      - name: Say how much of the disk is free
+        if: always()
+        run: df -h

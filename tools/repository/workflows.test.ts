@@ -175,6 +175,12 @@ describe("what the workflows of GitHub run", () => {
   })
 })
 
+describe("the last step of the check on Linux", () => {
+  test("says how much of the disk is free, also when the check failed", () => {
+    expect(stepsOf("check.yml").at(-1)).toMatchObject({ if: "always()", run: "df -h" })
+  })
+})
+
 describe("the Node that the image of a runner brings along", () => {
   /** The place of the step that takes it away, among the steps of check.yml. */
   const step = () => stepsOf("check.yml").findIndex(({ run = "" }) => run.includes('sudo rm -f "$node"'))
