@@ -76,6 +76,21 @@ it was asked for something that is no part.
   `bun run gallery <platform>` starts `open(page, choices)` in `tools/gallery/<platform>.ts`.
   Without that file, a command answers "Not built yet." with exit code 2.
 
+## A component is complete
+
+`29-web-coverage.ts`, `39-flutter-coverage.ts` and `49-rust-coverage.ts` fail when a platform that a contract
+sets to `true` lacks one of these, and name the component, the platform and the file. `tools/check/coverage.ts`
+says where each of them stands.
+
+- its code, and the component in that file;
+- a passing case. The cases that ran have to be those of the contract, so the three platforms list the same.
+  A case may be left out only where its `only` does not name the platform;
+- its page in the gallery: `example` with its ending, the file of each fixture that a case or an example of that
+  platform stands in, and the examples in `design/gallery/`;
+- its page in `docs/components/` and the copy in the package.
+
+A platform with a reason has no code: as soon as the code is there, the contract has to say `true`.
+
 ## The pictures
 
 `bun run pictures <web|flutter|egui> [page]` makes the pictures of a gallery, compares them pixel by
