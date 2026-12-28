@@ -701,7 +701,7 @@ tag comes from this repository, or with `--from github` from there. Each applica
 presses its Button and looks at its Switch, and its window opens. Then the command lists what the kit adds
 to each, and ends with 1 when that is more than the spec allows.
 
-- `bun run check` does not run it, because it takes about five minutes, and the network the first time. Run
+- `bun run check` does not run it, because it takes four to eight minutes, and the network the first time. Run
   it with `path` after a change to a manifest, to the `exports`, or to what a package needs. Run it at the tag
   of each release, before that tag is pushed.
 - The check reads the formatting of these sources, but not their types: they need the package that they get
