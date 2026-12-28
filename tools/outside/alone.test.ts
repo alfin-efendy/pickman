@@ -15,7 +15,7 @@ import { alone as svelteAlone } from "./web"
 
 const ROOT = join(import.meta.dir, "..", "..")
 const place = mkdtempSync(join(tmpdir(), "pickman outside alone "))
-afterAll(() => rmSync(place, { recursive: true, force: true }))
+afterAll(() => rmSync(place, { recursive: true, force: true }), SLOW)
 
 /** A Svelte kit that asks for this, and what the command finds wrong with it. */
 function svelteKit(name: string, asks: object): string[] {
