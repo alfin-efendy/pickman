@@ -7,6 +7,7 @@ import { join } from "node:path"
 
 import { ROOT, sandbox } from "../../../../check/sandbox"
 import { componentNamed } from "../../../../contracts/names"
+import { beside } from "../../../../contracts/test/trial"
 import type { Contract, Gallery } from "../../../../contracts/types"
 import { readTokens } from "../../../tokens"
 import { write } from "../../../writers/look-flutter"
@@ -69,7 +70,7 @@ export function written(
     const save = (folder: string, name: string, content: unknown) =>
       writeFileSync(join(design, folder, `${componentNamed(name)!.file}.json`), JSON.stringify(content))
     for (const contract of standing())
-      save("components", contract.name, flutterIs("Not built yet.", contract))
+      save("components", contract.name, flutterIs("Not built yet.", beside(contract)))
     for (const contract of contracts) save("components", contract.name, contract)
     for (const [name, gallery] of Object.entries(galleries)) save("gallery", name, gallery)
     const files = write({ root, tokens: readTokens(design) })

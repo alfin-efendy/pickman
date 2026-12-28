@@ -50,6 +50,15 @@ export function trial(change: (contract: Loose) => void = () => {}): Loose {
   return contract
 }
 
+/**
+ * A contract of the kit that only stands beside the one under test. It has no cases of its own: those of
+ * Field name `input.control`, which an Input that a test makes up need not have.
+ */
+export const beside = (contract: Contract): Contract => ({
+  ...contract,
+  cases: [{ it: "stands beside", do: [], expect: { moving: false } }],
+})
+
 /** What the reader refuses in the trial contract with one change, as "place: reason". */
 export function refusalsOf(change?: (contract: Loose) => void): string[] {
   return readContract(trial(change), { place: PLACE }).refusals.map(

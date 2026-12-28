@@ -8,6 +8,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { componentNamed } from "../../../../contracts/names"
+import { beside } from "../../../../contracts/test/trial"
 import type { Contract } from "../../../../contracts/types"
 import { readTokens } from "../../../tokens"
 import { write } from "../../../writers/look-svelte"
@@ -82,7 +83,7 @@ export function written(contracts: Contract[]): Record<string, string> {
         join(design, "components", `${componentNamed(contract.name)!.file}.json`),
         JSON.stringify(contract),
       )
-    for (const contract of standing()) save(webIs("Not built yet.", contract))
+    for (const contract of standing()) save(webIs("Not built yet.", beside(contract)))
     for (const contract of contracts) save(contract)
     const files = write({ root, tokens: readTokens(design) })
     return Object.fromEntries(files.map(({ path, content }) => [path, content]))

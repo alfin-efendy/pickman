@@ -420,7 +420,8 @@ for (const name of BROWSERS)
         const written = [...css.matchAll(/\{\n((?: +[\w-]+: [^\n]*;\n)+)/g)].map(([, inside]) =>
           [...inside!.matchAll(/^ +([\w-]+):/gm)].map(([, property]) => property!),
         )
-        expect(written.length).toBeGreaterThan(2)
+        // The smallest component has one part with one value.
+        expect(written.length).toBeGreaterThan(0)
         const dropped = await page.evaluate(
           ([css, written]) => {
             const sheet = new CSSStyleSheet()

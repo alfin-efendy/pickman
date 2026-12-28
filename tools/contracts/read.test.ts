@@ -5,7 +5,18 @@ import { join } from "node:path"
 
 import { DESIGN_ROOT } from "../generate/tokens"
 import { readContract, readContracts, readDesign } from "./read"
-import { refusalsOf, refusalsOfExamples, type Loose } from "./test/trial"
+import { refusalsOf, refusalsOfExamples, trial, type Loose } from "./test/trial"
+
+/** Hands on a copy of design/ that a test may change, and takes it away again. */
+function withDesign<Found>(look: (place: string) => Found): Found {
+  const place = mkdtempSync(join(tmpdir(), "pickman-design-"))
+  try {
+    cpSync(DESIGN_ROOT, place, { recursive: true })
+    return look(place)
+  } finally {
+    rmSync(place, { recursive: true, force: true })
+  }
+}
 
 /** The one refusal of a change, or all of them side by side when there are more or none. */
 const only = (lines: string[]) => (lines.length === 1 ? lines[0]! : lines.join("\n") || "nothing was refused")
@@ -263,8 +274,19 @@ describe("a part of another component", () => {
   })
 
   test("is refused while the contract of that component is not there, and the fixture alone is not", () => {
-    expect(only(press("later.panel", "pair"))).toContain("the contract of Tabs is not there")
-    expect(refusalsOf((c) => (c.cases[0].fixture = "pair"))).toEqual([])
+    // Tabs has a contract one day, so this looks at a design folder without it.
+    withDesign((place) => {
+      rmSync(join(place, "components", "tabs.json"), { force: true })
+      const refused = (change: Loose) =>
+        readContract(
+          trial((c) => Object.assign(c.cases[0], { fixture: "pair", ...change })),
+          {
+            designRoot: place,
+          },
+        ).refusals.map(({ reason }) => reason)
+      expect(only(refused({ do: [{ press: "later.panel" }] }))).toContain("the contract of Tabs is not there")
+      expect(refused({})).toEqual([])
+    })
   })
 })
 
@@ -638,16 +660,11 @@ describe("the examples of a gallery", () => {
 })
 
 /** design/ with one file written over, as the reader refuses it. */
-function readDesignWith(path: string, content: unknown): string[] {
-  const place = mkdtempSync(join(tmpdir(), "pickman-design-"))
-  try {
-    cpSync(DESIGN_ROOT, place, { recursive: true })
+const readDesignWith = (path: string, content: unknown): string[] =>
+  withDesign((place) => {
     writeFileSync(join(place, path), typeof content === "string" ? content : JSON.stringify(content))
     return readDesign(place).refusals.map(({ place: at, reason }) => `${at}: ${reason}`)
-  } finally {
-    rmSync(place, { recursive: true, force: true })
-  }
-}
+  })
 
 describe("the contracts of design/components/", () => {
   const button = () =>
@@ -698,8 +715,12 @@ describe("the contracts of design/components/", () => {
   })
 
   test("a gallery file without a contract is refused", () => {
-    expect(only(readDesignWith("gallery/toggle.json", { examples: [{ name: "plain" }] }))).toStartWith(
-      "design/gallery/toggle.json: ",
-    )
+    // One day Toggle has a contract, so this looks at a design folder without it.
+    const refused = withDesign((place) => {
+      rmSync(join(place, "components", "toggle.json"), { force: true })
+      writeFileSync(join(place, "gallery", "toggle.json"), JSON.stringify({ examples: [{ name: "plain" }] }))
+      return readDesign(place).refusals.map(({ place: at }) => at)
+    })
+    expect(refused).toEqual(["design/gallery/toggle.json"])
   })
 })
