@@ -2,7 +2,7 @@
 // versions, the built Svelte package and its commit. Only the last step changes something that stands,
 // and it takes back what it did when it fails. Nothing here pushes.
 
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
 
 import { BUN, brokeDownReason, start } from "../check/tool"
@@ -98,16 +98,27 @@ function tidyUp(folder: string, say: (line: string) => void): void {
         Bun.sleepSync(100)
         continue
       }
+      // All that stood in it may be gone, and the next release has to know it again.
+      try {
+        mark(folder)
+      } catch {
+        // The line below names it all the same.
+      }
       const stays = `build/${basename(folder)} stays, because it cannot be removed now`
       return say(`${stays}: ${reasonOf(error)}. The next release tries again.`)
     }
   }
 }
 
+/** Stands in each folder that a release makes, because a folder of the user may be called alike. */
+export const MARK = "made-by-bun-run-release"
+
+const mark = (folder: string) => writeFileSync(join(folder, MARK), "")
+
 /** The folders that a release left in `build`, because it was stopped or could not remove its own. */
 const leftIn = (build: string): string[] =>
   readdirSync(build, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && /^release-[0-9A-Za-z]{6}$/.test(entry.name))
+    .filter((entry) => entry.isDirectory() && existsSync(join(build, entry.name, MARK)))
     .map((entry) => join(build, entry.name))
 
 /** Makes the release, or throws the reason and leaves everything as it was. */
@@ -131,6 +142,7 @@ export function release(root: string, version: string, say: (line: string) => vo
   mkdirSync(build, { recursive: true })
   for (const older of leftIn(build)) tidyUp(older, say)
   const beside = mkdtempSync(join(build, "release-"))
+  mark(beside)
   try {
     const versions = join(beside, "versions")
     for (const [path, text] of files) {

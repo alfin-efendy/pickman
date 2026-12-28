@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { SLOW } from "../check/slow"
+import { MARK } from "./release"
 import {
   NEXT as VERSION,
   PRESENT,
@@ -243,13 +244,16 @@ test(
   "bun run release removes what a release that was stopped left in build/, and nothing else there",
   () => {
     const place = cleanClone()
-    for (const folder of ["release-9aZnfC", "release-qDrkpf", "release-notes", "pictures"]) {
+    // Two that were stopped, and folders of the user, one with as many letters as those have.
+    const mine = ["release-assets", "release-notes", "pictures"]
+    for (const folder of ["release-9aZnfC", "release-qDrkpf", ...mine]) {
       write(place, `build/${folder}/svelte/package.json`, "{}")
     }
+    for (const folder of ["release-9aZnfC", "release-qDrkpf"]) write(place, `build/${folder}/${MARK}`, "")
     write(place, "build/release-letter", "")
     const { code, err } = release(place, [VERSION])
     expect({ code, err }).toMatchObject({ code: 0 })
-    expect(builtIn(place).sort()).toEqual(["pictures", "release-letter", "release-notes"])
+    expect(builtIn(place).sort()).toEqual(["pictures", "release-assets", "release-letter", "release-notes"])
   },
   SLOW,
 )
@@ -277,6 +281,10 @@ describe("bun run release, when another program is in the folder that it built i
       } finally {
         leave()
       }
+      // The next release knows it again and removes it.
+      const next = release(place, ["0.0.2"])
+      expect({ code: next.code, err: next.err }).toMatchObject({ code: 0 })
+      expect(builtIn(place)).toEqual([])
     },
     SLOW,
   )
