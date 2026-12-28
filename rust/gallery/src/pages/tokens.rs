@@ -22,6 +22,11 @@ pub const PAGE: Page = Page {
             draw: text,
         },
         Example {
+            name: "signs",
+            moves: false,
+            draw: signs,
+        },
+        Example {
             name: "sizes",
             moves: false,
             draw: sizes,
@@ -150,6 +155,20 @@ fn text(ui: &mut Ui) {
         }
         for (name, fonts) in families {
             named(ui, name, &fonts.join(", "));
+        }
+    });
+}
+
+/// The signs that neither font would have by its letters and its punctuation.
+fn signs(ui: &mut Ui) {
+    let theme = Theme::of(ui.ctx());
+    stack(ui, theme.space.s16, |ui| {
+        for (name, style) in [("Inter", TextStyle::Body), ("JetBrains Mono", TextStyle::Code)] {
+            stack(ui, theme.space.s2, |ui| {
+                let signs = "− ™ № ← ↑ → ↓ ↔ ↕ ↖ ↗ ↘ ↙";
+                write(ui, style, theme.colors.foreground, signs);
+                write(ui, TextStyle::Caption, theme.colors.muted_foreground, name);
+            });
         }
     });
 }

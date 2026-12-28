@@ -5,8 +5,8 @@ nothing in the repository depends on the tool that cuts them.
 
 | Font | Version | From | Original | Cut, TrueType | Cut, WOFF2 |
 |---|---|---|---|---|---|
-| Inter | 4.1 | [rsms/inter](https://github.com/rsms/inter/releases/tag/v4.1) | 879,708 bytes | 421,792 | 166,632 |
-| JetBrains Mono | 2.304 | [JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304) | 303,144 bytes | 162,244 | 62,672 |
+| Inter | 4.1 | [rsms/inter](https://github.com/rsms/inter/releases/tag/v4.1) | 879,708 bytes | 424,520 | 169,440 |
+| JetBrains Mono | 2.304 | [JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304) | 303,144 bytes | 164,672 | 65,272 |
 
 | File | What it holds |
 |---|---|
@@ -26,6 +26,8 @@ nothing in the repository depends on the tool that cuts them.
 
 - Every letter of Latin, Greek and Cyrillic that the original has, the accents that combine with
   them, general punctuation and every currency sign.
+- The minus sign (U+2212), the trade mark (U+2122), the numero sign (U+2116) and the ten arrows from
+  U+2190 to U+2199. Both originals have all of them.
 - The whole axis of weight, upright only. Inter has a second axis, `opsz`, which draws large text in
   another form. Browsers move it by themselves, Flutter and egui do not, so it is fixed at 14, its
   default, and one text looks the same on the three platforms.

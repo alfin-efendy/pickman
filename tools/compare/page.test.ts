@@ -150,7 +150,7 @@ describe("the page of the three platforms", () => {
     () => {
       const spinner = JSON.parse(readFileSync(join(ROOT, "design/gallery/spinner.json"), "utf8")) as Gallery
       const examples = {
-        tokens: ["colors", "icons", "shadows", "sizes", "text"],
+        tokens: ["colors", "icons", "shadows", "signs", "sizes", "text"],
         motion: ["curves", "springs"],
         spinner: spinner.examples.map(({ name }) => name),
       }

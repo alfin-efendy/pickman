@@ -63,7 +63,7 @@ fn assert_shows(window: &Window, label: &str) {
 #[test]
 fn the_page_tokens_shows_every_token_and_the_14_icons_in_the_settings_it_is_opened_with() {
     let window = open("tokens --mode dark --accent violet");
-    for example in ["colors", "text", "sizes", "shadows", "icons"] {
+    for example in ["colors", "text", "signs", "sizes", "shadows", "icons"] {
         assert_shows(&window, example);
     }
     for color in names("dark.tokens.json", "color") {
