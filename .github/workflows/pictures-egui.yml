@@ -47,7 +47,7 @@ jobs:
 
       - name: bun run check rust
         run: |
-          # Else Bun and Flutter write their lines for GitHub, which the check does not read.
+          # Else Bun writes the names of the test files for GitHub, and the check reads them wrongly.
           unset GITHUB_ACTIONS
           bun install --frozen-lockfile
           bun run check rust

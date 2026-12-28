@@ -152,6 +152,9 @@ describe("what the workflows of GitHub run", () => {
         install: -1,
       })
       expect(lines.indexOf(command)).toBeGreaterThan(lines.indexOf("bun install --frozen-lockfile"))
+      // With this variable Bun writes the names of the test files in another way than the check reads them.
+      const unset = lines.indexOf("unset GITHUB_ACTIONS")
+      expect({ file, unset: unset > -1 && unset < lines.indexOf(command) }).toEqual({ file, unset: true })
     }
   })
 
