@@ -32,6 +32,8 @@ const SPINNERS = [
   ["small", "Loading", 14],
   ["large", "Loading", 24],
   ["own-label", "Loading models", 16],
+  // On its page it has the size of the page, and at 200% it is only pictured.
+  ["large-text", "Loading", 16],
 ]
 
 test("bun run gallery web spinner shows every example of its file under its name", async ({ page }) => {

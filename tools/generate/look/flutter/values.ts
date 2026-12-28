@@ -147,9 +147,10 @@ export function valuesOf(types: Types) {
   /** The text styles that the file needs, each in a getter of its own. */
   const styles = new Set<string>()
 
-  function endOf(property: string, end: End): string {
+  function endOf(property: string, end: End, grows: boolean): string {
     if (end === "none") return "null"
     if (typeof end === "boolean") return String(end)
+    if (grows) return `${typeof end === "number" ? double(end) : constantOf(end)} * iconScale`
     if (typeof end === "number") return double(end)
     const name = tokenName(end)
     if (property === "text") {
@@ -171,7 +172,8 @@ export function valuesOf(types: Types) {
             ? "bool"
             : "double"
 
-  function method(name: string, property: string, value: Value | Part["underline"]): string {
+  /** A method for a value. One that `grows` is the size at a text size of 100%. */
+  function method(name: string, property: string, value: Value | Part["underline"], grows = false): string {
     const node = reduce(value as End)
     const unset = property === "underline" ? "false" : "null"
     const parameters = new Map(
@@ -179,7 +181,7 @@ export function valuesOf(types: Types) {
     )
     const render = (node: Node, indent: string): string => {
       if (!node) return unset
-      if ("end" in node) return endOf(property, node.end)
+      if ("end" in node) return endOf(property, node.end, grows && node.end !== 0)
       const { name, patterns, covered } = parameters.get(node.axis)!
       const arms = patterns.filter(({ entry }) => node.entries.has(entry))
       return [

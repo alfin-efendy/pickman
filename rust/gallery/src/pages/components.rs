@@ -52,6 +52,9 @@ pub static PAGES: &[Page] = &[
             Example { name: "loading", moves: true, draw: |ui| mounted(ui, "button", "loading", None, Options::default().with("label", "Save changes").with("loading", true)) },
             Example { name: "icon-loading", moves: true, draw: |ui| mounted(ui, "button", "icon-loading", None, Options::default().with("label", "Show key").with("variant", "ghost").with("size", "iconSm").with("icon", "eye").with("loading", true)) },
             Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "button", "long-text", None, Options::default().with("label", "Save changes and run the tests of every project on this device")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "button", "large-text", None, Options::default().with("label", "Add command").with("variant", "outline").with("icon", "plus")) },
+            Example { name: "large-text-icon", moves: false, draw: |ui| mounted(ui, "button", "large-text-icon", None, Options::default().with("label", "Close").with("variant", "outline").with("size", "icon").with("icon", "close")) },
+            Example { name: "large-text-loading", moves: true, draw: |ui| mounted(ui, "button", "large-text-loading", None, Options::default().with("label", "Save changes").with("loading", true)) },
         ],
     },
     // end of Button
@@ -120,6 +123,7 @@ pub static PAGES: &[Page] = &[
             Example { name: "small", moves: true, draw: |ui| mounted(ui, "spinner", "small", None, Options::default().with("size", "sm")) },
             Example { name: "large", moves: true, draw: |ui| mounted(ui, "spinner", "large", None, Options::default().with("size", "lg")) },
             Example { name: "own-label", moves: true, draw: |ui| mounted(ui, "spinner", "own-label", None, Options::default().with("label", "Loading models")) },
+            Example { name: "large-text", moves: true, draw: |ui| mounted(ui, "spinner", "large-text", None, Options::default()) },
         ],
     },
     // end of Spinner

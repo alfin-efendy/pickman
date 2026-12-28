@@ -68,7 +68,7 @@ const head = (...more: string[]) => `
   import 'package:pickman/src/tokens/tokens.dart';
   ${more.map((file) => `import 'package:pickman/src/${file}.dart';`).join("\n")}
 
-  const look = ToggleGroupLook(PmColors.light, PmText.base);
+  const look = ToggleGroupLook(PmColors.light, PmText.base, 1);
 `
 
 /** Every branch of every value, every movement, every number and every default. */
@@ -119,7 +119,7 @@ export function lookTests(contract: Contract): string {
       });
 
       test('the colours and the texts are those it is given', () {
-        const dark = ToggleGroupLook(PmColors.dark, PmText.base);
+        const dark = ToggleGroupLook(PmColors.dark, PmText.base, 1);
         expect(dark.controlFill(states: {}), PmColors.dark.card);
         expect(dark.controlFill(states: {}), isNot(PmColors.light.card));
       });

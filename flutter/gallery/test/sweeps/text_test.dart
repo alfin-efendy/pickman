@@ -3,6 +3,7 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman/pickman.dart';
 import 'package:pickman/src/shared/part.dart';
 import 'package:pickman_gallery/mounts.g.dart';
 
@@ -101,6 +102,22 @@ void main() {
       'a text in a box that does not grow with it',
       (_, _) => room(height: 24, child: const Text(_words)),
       fault: '"$_words" is cut',
+    ),
+    _trial(
+      'an icon in a box that does not grow with the text',
+      (_, _) => const SizedBox.square(
+        dimension: 16,
+        child: FittedBox(child: PmIcon(PmIcons.eye)),
+      ),
+      fault: 'the icon eye does not grow with the text size',
+    ),
+    _trial(
+      'a Spinner in a box that does not grow with the text',
+      (_, _) => const SizedBox.square(
+        dimension: 16,
+        child: FittedBox(child: PmSpinner()),
+      ),
+      fault: 'a Spinner does not grow with the text size',
     ),
     _trial(
       'a text on one line that ends with an ellipsis, in no component that may',
@@ -235,6 +252,10 @@ void main() {
   }
 
   for (final (:name, fault: _, :mount, :example, :contract) in [
+    _trial(
+      'an icon and a Spinner by themselves',
+      (_, _) => stack(const [PmIcon(PmIcons.eye), PmSpinner()]),
+    ),
     _trial(
       'a text that wraps',
       (_, _) => room(width: 120, child: const Text(_words)),

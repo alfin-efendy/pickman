@@ -358,7 +358,8 @@ describe("the parts of a page", () => {
 
   test("say in which unit a length is", () => {
     expect(below(page(written(), "spinner"), 2, "Parts").split("\n\n")[0]).toContain(
-      "Any other length is in px: CSS pixels on the web, logical pixels in Flutter and points in egui.",
+      "Any other length is in px: CSS pixels on the web, logical pixels in Flutter and points in egui. " +
+        "It is the size at a text size of 100%: icons and Spinners grow with the text.",
     )
   })
 })

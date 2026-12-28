@@ -41,7 +41,7 @@ fn the_page_spinner_shows_every_example_of_its_file_under_its_name() {
     let window = open("spinner");
     let mut names: Vec<_> = texts(&window)
         .into_iter()
-        .filter(|text| ["medium", "small", "large", "own-label"].contains(&text.text.as_str()))
+        .filter(|text| ["medium", "small", "large", "own-label", "large-text"].contains(&text.text.as_str()))
         .collect();
     names.sort_by(|one, other| one.place.top().total_cmp(&other.place.top()));
     let mut spinners: Vec<_> = window
@@ -63,6 +63,8 @@ fn the_page_spinner_shows_every_example_of_its_file_under_its_name() {
         ("small", 14.0, "Loading"),
         ("large", 24.0, "Loading"),
         ("own-label", 16.0, "Loading models"),
+        // On its page it has the size of the page, and at 200% it is only pictured.
+        ("large-text", 16.0, "Loading"),
     ];
     assert_eq!(shown, wanted);
     assert_eq!(spinners.len(), wanted.len());

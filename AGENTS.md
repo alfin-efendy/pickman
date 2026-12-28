@@ -329,7 +329,7 @@ Its helpers, and what its tests share, stand in `tools/generate/look/svelte/`.
 
 - `flutter/pickman/lib/src/<component>/look.g.dart` holds the enums and the entry classes, such as
   `PmButtonVariant` and `PmTabsItem`, `ButtonDefaults` with the default of each option, and
-  `ButtonLook(theme.colors, theme.text)`. Its methods are named after a part and a property, such as
+  `ButtonLook(theme.colors, theme.text, theme.iconScale)`. Its methods are named after a part and a property, such as
   `controlFill(variant: …, states: …)`, and ask only for what that value depends on. They give the
   value for `touch` and `compact`, and null where a value is `none` or left out. Movements are
   constants such as `ButtonLook.controlScaleMotion`; two of one property also carry when they play.
@@ -452,6 +452,21 @@ each case, and `build/cases/flutter/<component>.json` holds what became of it.
 - A page of the gallery is made of the examples in `design/gallery/`. The first comes from
   `example.dart`, where the documentation takes what stands between `// example` and
   `// end of example`. An example with steps shows its start there; its picture shows the steps.
+
+## Icons and the text size
+
+An icon, and a Spinner with its ring, grow with the text of the user on every platform. The size in a
+contract is the one at 100%. egui does so by its zoom factor.
+
+- `tools/generate/look/grows.ts` says which sizes of a contract these are: every length of Spinner, and the
+  `size` of a part called `icon`, `spinner`, `chevron`, `check` or with a name that ends in `Icon` or `Spinner`,
+  unless the part has a fill, a line, a radius or a text of its own. So an icon is a part of its own in a
+  contract, under such a name. The look files then hold `rem` on the web and `* iconScale` in Flutter.
+- `<Icon>` and `PmIcon` grow by themselves, and a number given to them is the size at 100%. An `svg` or an
+  `img` that an application gives to a Button fills the place of the icon.
+- What holds an icon grows with it or has room for it at 200%. The sweeps of the web and of Flutter find an
+  icon of the kit or a Spinner that does not grow. A drawing that is no icon, such as the mark in a Checkbox,
+  keeps the size of its box.
 
 ## The documentation pages
 

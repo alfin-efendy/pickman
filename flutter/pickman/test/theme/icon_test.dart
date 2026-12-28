@@ -43,6 +43,20 @@ void main() {
   });
 
   testWidgets(
+    'an icon and its lines are twice as large at a text size of 200%',
+    (tester) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: _around(const PmIcon(PmIcons.check)),
+        ),
+      );
+      expect(tester.getSize(find.byType(PmIcon)), const Size.square(32));
+      expect(find.byType(PmIcon), paints..path(strokeWidth: 3));
+    },
+  );
+
+  testWidgets(
     'where the text has no colour, an icon has the foreground of the theme',
     (tester) async {
       await tester.pumpWidget(_around(const PmIcon(PmIcons.check)));

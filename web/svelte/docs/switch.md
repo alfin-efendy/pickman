@@ -41,7 +41,7 @@ Switch::new("Reduce motion", &mut reduce).show(ui);
 
 ## Parts
 
-A name with dots, such as `color.border`, is a token of the kit. Any other length is in px: CSS pixels on the web, logical pixels in Flutter and points in egui.
+A name with dots, such as `color.border`, is a token of the kit. Any other length is in px: CSS pixels on the web, logical pixels in Flutter and points in egui. It is the size at a text size of 100%: icons and Spinners grow with the text.
 
 ### `track`
 

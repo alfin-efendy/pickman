@@ -295,7 +295,8 @@ class _AccentName extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final PmThemeData(:colors, :space, :mode) = PmTheme.of(context);
+    final PmThemeData(:colors, :space, :mode, :iconScale) = PmTheme.of(context);
+    final dot = space.s12 * iconScale;
     final light = mode == Brightness.light;
     final own = (light ? PmColors.light : PmColors.dark).primaryFill;
     final primary = accent.primary;
@@ -304,13 +305,13 @@ class _AccentName extends StatelessWidget {
       spacing: space.s8,
       children: [
         SizedBox.square(
-          dimension: PmIcons.grid,
+          dimension: PmIcons.grid * iconScale,
           child: chosen
               ? const PmIcon(PmIcons.check)
               : Center(
                   child: Container(
-                    width: space.s12,
-                    height: space.s12,
+                    width: dot,
+                    height: dot,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: (light ? primary?.light : primary?.dark) ?? own,

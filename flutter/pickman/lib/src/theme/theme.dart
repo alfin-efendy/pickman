@@ -6,12 +6,13 @@ import 'package:flutter/widgets.dart';
 import '../behavior/words.dart';
 import '../tokens/tokens.dart';
 import 'fonts.dart';
+import 'icon.dart' show iconScaleAt;
 import 'press_reach.dart';
 import 'primary.dart';
 import 'report.dart';
 
 export 'fonts.dart' show PmFonts;
-export 'icon.dart';
+export 'icon.dart' hide iconScaleAt;
 export 'primary.dart' show PmPrimary;
 export 'text_styles.dart' show PmTextStyles;
 
@@ -80,6 +81,7 @@ class PmTheme extends StatefulWidget {
       text: scope.text.at(scaler),
       words: scope.words,
       reduced: reduced,
+      iconScale: iconScaleAt(scaler),
     );
   }
 
@@ -95,6 +97,7 @@ class PmThemeData {
     required this.text,
     required this.words,
     required this.reduced,
+    required this.iconScale,
   });
 
   /// Light or dark, with `system` resolved.
@@ -114,6 +117,9 @@ class PmThemeData {
   final bool reduced;
 
   final PmWords words;
+
+  /// How much larger icons and Spinners are, because of the text size that the user has set.
+  final double iconScale;
 }
 
 class _PmThemeState extends State<PmTheme> {

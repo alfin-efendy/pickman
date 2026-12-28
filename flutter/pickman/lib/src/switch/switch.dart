@@ -71,7 +71,7 @@ class _PmSwitchState extends State<PmSwitch>
     final PmSwitch(:checked, :disabled) = widget;
     final theme = PmTheme.of(context);
     final field = FieldScope.of(context);
-    final look = SwitchLook(theme.colors, theme.text);
+    final look = SwitchLook(theme.colors, theme.text, theme.iconScale);
     final choices = {if (checked) LookChoice.checked};
     _thumb
       ..reduced = theme.reduced

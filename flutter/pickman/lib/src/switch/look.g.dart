@@ -14,13 +14,16 @@ abstract final class SwitchDefaults {
 
 /// The look of Switch, from its contract: the values of its parts, its movements and its numbers.
 class SwitchLook {
-  const SwitchLook(this.colors, this.text);
+  const SwitchLook(this.colors, this.text, this.iconScale);
 
   /// The colours in force, from the theme.
   final PmColors colors;
 
   /// The text styles in force, from the theme.
   final PmText text;
+
+  /// How much larger icons and Spinners are with the text of the user, from the theme.
+  final double iconScale;
 
   double trackWidth() => 48.0;
 

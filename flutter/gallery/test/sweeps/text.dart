@@ -4,7 +4,9 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman/pickman.dart';
 import 'package:pickman/src/shared/part.dart';
+import 'package:pickman/src/shared/spinner_ring.dart';
 import 'package:pickman_gallery/pages.dart';
 
 import '../cases/contract.dart';
@@ -108,16 +110,48 @@ List<String> _faultsOfTexts(
   }
 
   visit(root);
+  final still = _stillDrawings(root, textScale);
   final whole = {
     for (final text in texts)
       if (text.fault == null) text.words,
   };
   return [
+    ...still,
     for (final (:words, :fault, :mayBeCopy) in texts)
       // The pill of Tabs and of a Toggle Group is a window onto the labels in a second colour. No
       // screen reader hears these, and each label stands below them as a whole.
       if (fault != null && !(mayBeCopy && whole.contains(words))) fault,
   ];
+}
+
+/// No icon of the kit is smaller at the usual text size: this is the one of Badge.
+const _smallestIcon = 12;
+
+/// The icons of the kit and the Spinners that are too small for the text size, whatever holds them.
+List<String> _stillDrawings(Element root, double textScale) {
+  final still = <String>[];
+  void visit(Element element) {
+    final name = switch (element.widget) {
+      PmIcon(:final icon) =>
+        'the icon ${PmIcons.all.entries.firstWhere((one) => one.value == icon).key}',
+      SpinnerRing() => 'a Spinner',
+      _ => null,
+    };
+    if (name != null) {
+      final object = element.renderObject! as RenderBox;
+      final seen = MatrixUtils.transformRect(
+        object.getTransformTo(null),
+        Offset.zero & object.size,
+      );
+      if (seen.width < _smallestIcon * textScale - _least) {
+        still.add('$name does not grow with the text size');
+      }
+    }
+    element.debugVisitOnstageChildren(visit);
+  }
+
+  visit(root);
+  return still;
 }
 
 /// Whether a text is as large as the user asks for, by itself or with the line that it stands in.

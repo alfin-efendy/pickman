@@ -197,6 +197,13 @@
       flex: none;
     }
 
+    /* So does the drawing of an application, whatever size it was drawn in. */
+    .pm-button-icon > :global(:is(svg, img)) {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
     /* The Spinner pushes the icon out, and neither is seen beside the place of the icon. */
     .place {
       display: flex;

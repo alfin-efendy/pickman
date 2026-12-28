@@ -203,6 +203,21 @@ test.describe("the sweep of text at 200% finds", () => {
     ])
   })
 
+  test("an icon of the kit, or a Spinner, that does not grow", async ({ browser, trial }) => {
+    const side = (length: string) => `style="display: block; width: ${length}; height: ${length}"`
+    const icon = (length: string) =>
+      `<svg ${side(length)} viewBox="0 0 16 16"><path d="M4 6L8 10L12 6" /></svg>`
+    const spinner = (length: string) => `<b class="pm-spinner" ${side(length)}><svg></svg></b>`
+    expect(await atTwice(browser, trial({ html: icon("16px") + spinner("16px") }))).toEqual([
+      "the icon chevron does not grow with the text size",
+      "a Spinner does not grow with the text size",
+    ])
+    expect(await atTwice(browser, trial({ html: icon("1rem") + spinner("1rem") }))).toEqual([])
+    // The drawing of an application is its own affair.
+    const own = `<svg ${side("16px")} viewBox="0 0 16 16"><path d="M1 1L8 8" /></svg>`
+    expect(await atTwice(browser, trial({ html: own }))).toEqual([])
+  })
+
   test("a box that does not grow with the text on it", async ({ browser, trial }) => {
     const html = tight("height: 40px; line-height: 2.5rem; width: 600px; background: silver")
     const sticksOut = [`the text "${LONG}" sticks out of what it is drawn on`]

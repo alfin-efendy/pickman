@@ -8,28 +8,28 @@
       height: unset;
     }
     .pm-spinner-spinner:where(:scope[data-size="sm"], :scope[data-size="sm"] *) {
-      width: 14px;
-      height: 14px;
+      width: 0.875rem;
+      height: 0.875rem;
     }
     .pm-spinner-spinner:where(:scope[data-size="md"], :scope[data-size="md"] *) {
-      width: 16px;
-      height: 16px;
+      width: 1rem;
+      height: 1rem;
     }
     .pm-spinner-spinner:where(:scope[data-size="lg"], :scope[data-size="lg"] *) {
-      width: 24px;
-      height: 24px;
+      width: 1.5rem;
+      height: 1.5rem;
     }
 
     .pm-spinner-track:where(:scope, :scope *) {
       box-sizing: border-box;
-      --pm-spinner-track-line-width: 2px;
+      --pm-spinner-track-line-width: 0.125rem;
       stroke-width: var(--pm-spinner-track-line-width);
       opacity: 0.2;
     }
 
     .pm-spinner-arc:where(:scope, :scope *) {
       box-sizing: border-box;
-      --pm-spinner-arc-line-width: 2px;
+      --pm-spinner-arc-line-width: 0.125rem;
       stroke-width: var(--pm-spinner-arc-line-width);
       opacity: 1;
     }

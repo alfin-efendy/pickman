@@ -83,7 +83,7 @@ class _PmButtonState extends State<PmButton>
     final PmButton(:label, :variant, :size, :loading, :disabled) = widget;
     final theme = PmTheme.of(context);
     final field = FieldScope.of(context);
-    final look = ButtonLook(theme.colors, theme.text);
+    final look = ButtonLook(theme.colors, theme.text, theme.iconScale);
     final height = look.controlHeight(size: size);
     // The icon sizes have no text style, because they draw no label.
     final text = look.labelText(size: size);

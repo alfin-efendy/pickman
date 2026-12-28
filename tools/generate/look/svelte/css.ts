@@ -11,6 +11,7 @@ import { AXES, mapOf, type End } from "../../../contracts/value"
 import { cssVariable } from "../../names"
 import type { Token } from "../../tokens"
 import { GENERATED_BY } from "../../types"
+import { growsWithText } from "../grows"
 import { fileOf, kebab } from "./ts"
 import { isHere } from "./types"
 
@@ -50,12 +51,20 @@ const LENGTHS: Record<string, string[]> = {
   ringGap: ["outline-offset"],
 }
 
-/** What one end of a property says in CSS. `own` names a variable of the part. */
+/** A size that grows with the text of the user, in rem. A token of it has no variable in rem, so its number counts. */
+const growing = (end: End | undefined, tokens: Map<string, Token>) => {
+  if (end === undefined || end === "none") return "unset"
+  const px = typeof end === "number" ? end : tokens.get(String(end).slice(1, -1))!.light
+  return `${Number(px) / 16}rem`
+}
+
+/** What one end of a property says in CSS. `own` names a variable of the part, and `size` writes a length. */
 function declare(
   property: string,
   end: End | undefined,
   own: (property: string) => string,
   hasLine: boolean,
+  size: (end: End | undefined) => string,
 ): string[] {
   const nothing = end === undefined || end === "none"
   if (property in LENGTHS) return LENGTHS[property]!.map((name) => `${name}: ${size(end)}`)
@@ -253,7 +262,10 @@ export function stylesheetOf(contract: Contract, tokens: Map<string, Token>): st
       `.${partClass(name, part)}`,
       Object.entries(values).map(([property, value]) => ({
         steps: steps(value),
-        declare: (end) => declare(property, end, own, values.line !== undefined),
+        declare: (end) =>
+          declare(property, end, own, values.line !== undefined, (end) =>
+            growsWithText(contract, part, property) ? growing(end, tokens) : size(end),
+          ),
       })),
       whole,
     )

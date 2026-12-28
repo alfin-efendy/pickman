@@ -408,6 +408,33 @@ describe("the names of Button", () => {
     expect(css).not.toMatch(/touch|undefined/)
   })
 
+  test("give an icon and the ring of a Spinner sizes that grow with the text, and nothing else", () => {
+    const sizes = (name: string, part: string) => {
+      const rules = lookOf(contractOf(name), "look.css").split("}")
+      const own = rules.filter((rule) => rule.includes(`.pm-${part}:where(`)).join()
+      return [
+        ...new Set([...own.matchAll(/(?:^|[ -])(?:width|gap|padding-inline): (.*?);/gm)].map((at) => at[1])),
+      ]
+    }
+    expect(sizes("Button", "button-icon")).toEqual(["unset", "0.875rem", "1rem"])
+    expect(sizes("Button", "button-spinner")).toEqual(["unset", "0.875rem", "1rem"])
+    expect(sizes("Spinner", "spinner-spinner")).toEqual(["unset", "0.875rem", "1rem", "1.5rem"])
+    expect(sizes("Spinner", "spinner-track")).toContain("0.125rem")
+    expect(sizes("Switch", "switch-thumb")).toEqual(["20px"])
+  })
+
+  test("take the size of an icon from a token too, and leave a box and a mark in it as they are", () => {
+    const parts = {
+      startIcon: { size: "{space.s16}" },
+      chevron: { size: 16 },
+      close: { size: 24, radius: "{radius.full}" },
+      mark: { size: 12 },
+    } as const
+    const css = lookOf(small("Badge", { parts }), "look.css")
+    const width = (part: string) => /[^-]width: (.*?);/.exec(css.split(`.pm-badge-${part}:where(`)[1]!)?.[1]
+    expect(["start-icon", "chevron", "close", "mark"].map(width)).toEqual(["1rem", "1rem", "24px", "12px"])
+  })
+
   test("leave out an option, with its type and its default, that only another platform has", () => {
     const contract = small("Badge", {
       options: {

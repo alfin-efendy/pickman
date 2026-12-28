@@ -2,6 +2,7 @@
 // they may be when the user wants a larger text, and in which colours they stand.
 
 import { COMPONENTS } from "../../../../tools/contracts/names"
+import { iconPaths } from "../../../svelte/src/tokens/icons"
 import { boxOf, hasArea, isClear, isClippedAway, isDrawn, isShown, meet, type Box } from "../runner/parts"
 
 /**
@@ -415,6 +416,22 @@ function stillnessOf(text: Text, usual: Heights, scale: number): string | undefi
   return line < usual.line * least ? "has lines that do not grow with the text size" : undefined
 }
 
+/**
+ * The icons of the kit and its Spinners, with what each is called. An icon has no class of its own, and is
+ * known by its first line. What else an application draws is its own affair.
+ */
+function drawings(): { element: Element; name: string }[] {
+  const icons = new Map(Object.entries(iconPaths).map(([name, paths]) => [paths.join(), name]))
+  return [...document.querySelectorAll("svg, .pm-spinner")].flatMap((element) => {
+    const lines = [...element.querySelectorAll("path")].map((path) => path.getAttribute("d"))
+    const icon = icons.get(lines.join())
+    const name = icon !== undefined ? `the icon ${icon}` : "a Spinner"
+    return icon !== undefined || element.matches(".pm-spinner") ? [{ element, name }] : []
+  })
+}
+
+const widthOf = (element: Element) => parseFloat(getComputedStyle(element).width)
+
 /** What an element is called: the name of its part, else its class or its tag. */
 const nameOf = (element: Element) =>
   (element as HTMLElement).dataset["part"] ?? element.classList[0] ?? element.localName
@@ -524,6 +541,10 @@ export function faultsOfTexts(scale: number): string[] {
     heights: seen.map(({ text }) => heightsOf(text)),
     seen: looks(textsOnPage()),
   }))
+  // Not the box on the screen, because a Spinner that enters has a scale.
+  const drawn = drawings().map((one) => ({ ...one, width: widthOf(one.element) }))
+  const widths = atUsualSize(() => drawn.map(({ element }) => widthOf(element)))
+  const still = drawn.filter(({ width }, index) => width < widths[index]! * (scale - 0.01))
   const nodes = new Set(seen.map(({ text }) => text.node))
   const gone = usual.seen.filter(({ text }) => !nodes.has(text.node))
   const whole = seen.filter(({ cut }) => cut === undefined)
@@ -538,7 +559,14 @@ export function faultsOfTexts(scale: number): string[] {
     ...gone.map(({ text }) => ({ text, fault: isCopy(text) ? undefined : "is gone" })),
   ].flatMap(({ text, fault }) => (fault === undefined ? [] : [`the text "${text.words}" ${fault}`]))
   // A text that has left its place is named already.
-  return [...new Set([...faults, ...withAllThere(() => piles(whole)), ...outOfWindow()])]
+  return [
+    ...new Set([
+      ...faults,
+      ...still.map(({ name }) => `${name} does not grow with the text size`),
+      ...withAllThere(() => piles(whole)),
+      ...outOfWindow(),
+    ]),
+  ]
 }
 
 /** A text that somebody sees, or a name that a screen reader says instead of what is drawn. */

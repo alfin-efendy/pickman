@@ -222,28 +222,28 @@
       height: unset;
     }
     .pm-button-icon:where(:scope[data-size="sm"], :scope[data-size="sm"] *) {
-      width: 14px;
-      height: 14px;
+      width: 0.875rem;
+      height: 0.875rem;
     }
     .pm-button-icon:where(:scope[data-size="md"], :scope[data-size="md"] *) {
-      width: 16px;
-      height: 16px;
+      width: 1rem;
+      height: 1rem;
     }
     .pm-button-icon:where(:scope[data-size="lg"], :scope[data-size="lg"] *) {
-      width: 16px;
-      height: 16px;
+      width: 1rem;
+      height: 1rem;
     }
     .pm-button-icon:where(:scope[data-size="iconSm"], :scope[data-size="iconSm"] *) {
-      width: 16px;
-      height: 16px;
+      width: 1rem;
+      height: 1rem;
     }
     .pm-button-icon:where(:scope[data-size="icon"], :scope[data-size="icon"] *) {
-      width: 16px;
-      height: 16px;
+      width: 1rem;
+      height: 1rem;
     }
     .pm-button-icon:where(:scope[data-size="iconLg"], :scope[data-size="iconLg"] *) {
-      width: 16px;
-      height: 16px;
+      width: 1rem;
+      height: 1rem;
     }
 
     .pm-button-spinner:where(:scope, :scope *) {
@@ -252,28 +252,28 @@
       height: unset;
     }
     .pm-button-spinner:where(:scope[data-size="sm"], :scope[data-size="sm"] *) {
-      width: 14px;
-      height: 14px;
+      width: 0.875rem;
+      height: 0.875rem;
     }
     .pm-button-spinner:where(:scope[data-size="md"], :scope[data-size="md"] *) {
-      width: 16px;
-      height: 16px;
+      width: 1rem;
+      height: 1rem;
     }
     .pm-button-spinner:where(:scope[data-size="lg"], :scope[data-size="lg"] *) {
-      width: 16px;
-      height: 16px;
+      width: 1rem;
+      height: 1rem;
     }
     .pm-button-spinner:where(:scope[data-size="iconSm"], :scope[data-size="iconSm"] *) {
-      width: 16px;
-      height: 16px;
+      width: 1rem;
+      height: 1rem;
     }
     .pm-button-spinner:where(:scope[data-size="icon"], :scope[data-size="icon"] *) {
-      width: 16px;
-      height: 16px;
+      width: 1rem;
+      height: 1rem;
     }
     .pm-button-spinner:where(:scope[data-size="iconLg"], :scope[data-size="iconLg"] *) {
-      width: 16px;
-      height: 16px;
+      width: 1rem;
+      height: 1rem;
     }
   }
 }
