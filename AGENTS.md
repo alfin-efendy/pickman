@@ -89,7 +89,9 @@ says where each of them stands.
   platform stands in, and the examples in `design/gallery/`;
 - its page in `docs/components/` and the copy in the package.
 
-A platform with a reason has no code: as soon as the code is there, the contract has to say `true`.
+A platform with a reason has no code: git tracks no file in the folder of the component, nor in that of its
+example and fixtures. As soon as one is there, the contract has to say `true`. When a platform goes back to a
+reason, delete its generated look files by hand, because `bun run generate` leaves them there.
 
 ## The pictures
 

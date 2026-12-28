@@ -2,10 +2,11 @@
 // write in a run in which every case has passed, and no runner starts.
 
 import { afterEach, describe, expect, test } from "bun:test"
-import { readFileSync, rmSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
 
 import { PLATFORMS, type Contract, type Platform } from "../contracts/types"
+import { GENERATED_BY } from "../generate/types"
 import { coverageOn } from "./coverage"
 import { ROOT, removeSandboxes, runCheck, sandbox } from "./sandbox"
 import { SLOW } from "./slow"
@@ -56,12 +57,13 @@ const pieces = (file: string, name: string): Record<string, string> => ({
  * The repository after a run in which everything has passed. Only two components stand in it, so that
  * neither one that is built later nor a gap in this checkout changes what these tests see.
  */
-const copy = (write: Record<string, string> = {}, checks = CHECKS) =>
+const copy = (write: Record<string, string> = {}, checks = CHECKS, git = false) =>
   sandbox({
     // The generator reads the rule of the accent from there.
     folders: ["web/svelte/src/behavior"],
     write: { ...pieces("button", "Button"), ...pieces("switch", "Switch"), ...write },
     checks,
+    git,
     modules: false,
   })
 
@@ -246,11 +248,73 @@ describe("a platform with a reason", () => {
     return { "design/components/switch.json": JSON.stringify({ ...contract, platforms }) }
   }
 
+  /** The folder of the component in the kit, and the one of its pages in the gallery. */
+  const FOLDERS = {
+    web: ["web/svelte/src/switch", "web/gallery/src/components/switch"],
+    flutter: ["flutter/pickman/lib/src/switch", "flutter/gallery/lib/components/switch"],
+    egui: ["rust/crates/egui/src/components/switch", "rust/gallery/src/components/switch"],
+  }
+  /** Nothing of Switch stands on the platform but these files. */
+  const alone = (platform: Platform, reason: string, write: Record<string, string>) => {
+    const root = without(copy(because(platform, reason)), FILES.code[platform], FILES.page[platform])
+    for (const [path, content] of Object.entries(write)) {
+      mkdirSync(join(root, dirname(path)), { recursive: true })
+      writeFileSync(join(root, path), content)
+    }
+    return root
+  }
+  const isHere = (path: string, platform: Platform, reason: string) =>
+    `${path}: Switch ${ON[platform]}: this is here, and its contract says "${reason}"`
+
   test("fails when it says that nothing is built yet and the code is there", () => {
+    const reason = "Not built yet."
     for (const platform of PLATFORMS)
-      expect(saysOf(copy(because(platform, "Not built yet.")), platform)).toEqual([
-        `${FILES.code[platform]}: Switch ${ON[platform]}: its code is here, and its contract says "Not built yet."`,
+      expect(saysOf(copy(because(platform, reason)), platform)).toEqual([
+        isHere(FILES.code[platform], platform, reason),
+        isHere(FILES.page[platform], platform, reason),
       ])
+  })
+
+  test("fails for any file of the component, in the kit or in the gallery, and names it", () => {
+    const reason = "A desktop has menus."
+    for (const platform of PLATFORMS) {
+      const files = FOLDERS[platform].flatMap((folder) => [
+        `${folder}/deeper/other.txt`,
+        `${folder}/other.txt`,
+      ])
+      const root = alone(platform, reason, Object.fromEntries(files.map((file) => [file, ""])))
+      expect(saysOf(root, platform)).toEqual(files.map((file) => isHere(file, platform, reason)))
+    }
+  })
+
+  test("says of a look that is left over that nothing takes it away by itself", () => {
+    const looks = { web: "look.css", flutter: "look.g.dart", egui: "look.rs" }
+    for (const platform of PLATFORMS) {
+      const look = `${FOLDERS[platform][0]}/${looks[platform]}`
+      const root = alone(platform, "Not built yet.", { [look]: `/* ${GENERATED_BY} */\n` })
+      expect(saysOf(root, platform)).toEqual([
+        `${isHere(look, platform, "Not built yet.")}. \`bun run generate\` does not take it away, so delete it`,
+      ])
+    }
+  })
+
+  test("passes with a folder that is empty, or whose files git does not track", () => {
+    for (const platform of PLATFORMS) {
+      const root = without(
+        copy(because(platform, "Not built yet."), CHECKS, true),
+        FILES.code[platform],
+        FILES.page[platform],
+      )
+      const [kit, gallery] = FOLDERS[platform]
+      mkdirSync(join(root, kit!), { recursive: true })
+      mkdirSync(join(root, gallery!), { recursive: true })
+      expect(saysOf(root, platform)).toEqual([])
+      const loose = `${kit}/loose.txt`
+      writeFileSync(join(root, loose), "")
+      expect(saysOf(root, platform)).toEqual([])
+      Bun.spawnSync(["git", "add", loose], { cwd: root })
+      expect(saysOf(root, platform)).toEqual([isHere(loose, platform, "Not built yet.")])
+    }
   })
 
   for (const reason of ["A desktop has menus.", "Not built yet."])

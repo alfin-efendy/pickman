@@ -1,17 +1,18 @@
 // Whether a component is complete on a platform that its contract names: its code, its passing cases, its
 // page in the gallery with the fixtures that stand there, and its page in the documentation. Where a
-// contract names a reason instead, there is no code.
+// contract names a reason instead, git tracks no file of it, neither in the kit nor in the gallery.
 //
 // The three platforms list the same cases, because the list of each has to be that of the contract.
 
-import { existsSync, readFileSync, readdirSync } from "node:fs"
-import { join } from "node:path"
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
+import { dirname, join } from "node:path"
 
 import { componentNamed, type Component } from "../contracts/names"
 import { isBuilt, type Contract, type Example, type Gallery, type Platform } from "../contracts/types"
 import { LANGUAGES } from "../generate/docs/examples"
 import { folderOf } from "../generate/look/flutter/dart"
 import { fixtureName } from "../generate/look/egui/mounts"
+import { isGenerated, tracked } from "./tracked"
 import type { CheckInput, CheckResult, Failure } from "./types"
 
 /** Where the pieces of a component stand on a platform, from the root of the repository. */
@@ -19,6 +20,8 @@ type Places = {
   /** How the platform is called in a sentence. */
   on: string
   code: (component: Component) => string
+  /** The folder of its other files in the kit. */
+  folder: (component: Component) => string
   /** What the file of the code holds when the component is there, by the name of what is placed. */
   holds: (name: string) => RegExp
   /** The file of a fixture, beside the first example. */
@@ -31,6 +34,7 @@ const PLACES: Record<Platform, Places> = {
   web: {
     on: "on the web",
     code: ({ file }) => `web/svelte/src/${file}/index.ts`,
+    folder: ({ file }) => `web/svelte/src/${file}`,
     // A list of several names may stand in several lines. A type is no component.
     holds: (name) =>
       new RegExp(`^export\\b(?! type\\b)(?:[^"{\\n]*| \\{[^}]*)(?<!\\btype )\\b${name}\\b`, "m"),
@@ -40,6 +44,7 @@ const PLACES: Record<Platform, Places> = {
   flutter: {
     on: "in Flutter",
     code: ({ name }) => `flutter/pickman/lib/src/${folderOf(name)}/${folderOf(name)}.dart`,
+    folder: ({ name }) => `flutter/pickman/lib/src/${folderOf(name)}`,
     holds: (name) => new RegExp(`^class Pm${name}\\b`, "m"),
     fixture: (name) => `${name.replaceAll("-", "_")}.dart`,
     docs: "flutter/pickman/docs",
@@ -47,6 +52,7 @@ const PLACES: Record<Platform, Places> = {
   egui: {
     on: "in egui",
     code: ({ file }) => `rust/crates/egui/src/components/${file.replaceAll("-", "_")}.rs`,
+    folder: ({ file }) => `rust/crates/egui/src/components/${file.replaceAll("-", "_")}`,
     holds: (name) => new RegExp(`^pub struct ${name}\\b`, "m"),
     fixture: (name) => `${fixtureName(name)}.rs`,
     docs: "rust/crates/egui/docs",
@@ -77,6 +83,33 @@ function casesIn(contract: Contract, platform: Platform, ran: CaseRecord[]): str
   ]
 }
 
+/** The files below a folder, by their paths from the root. */
+function filesBelow(root: string, folder: string): string[] {
+  const at = join(root, folder)
+  if (!existsSync(at)) return []
+  return readdirSync(at, { recursive: true, encoding: "utf8" })
+    .filter((path) => statSync(join(at, path)).isFile())
+    .map((path) => `${folder}/${path.replaceAll("\\", "/")}`)
+    .sort()
+}
+
+/**
+ * What git tracks of a component whose contract gives a reason why it is not on this platform: any file of it
+ * in the kit or in the gallery. Outside of a checkout every file counts.
+ */
+function leftOf(component: Component, platform: Platform, root: string): string[] {
+  const { code, folder } = PLACES[platform]
+  const main = code(component)
+  const folders = [folder(component), dirname(LANGUAGES[platform].file(component.file))]
+  const files = [
+    ...(existsSync(join(root, main)) ? [main] : []),
+    ...folders.flatMap((one) => filesBelow(root, one)),
+  ]
+  if (files.length === 0 || !existsSync(join(root, ".git"))) return [...new Set(files)]
+  const ours = new Set(tracked(root))
+  return [...new Set(files)].filter((path) => ours.has(path))
+}
+
 function missingOf(contract: Contract, platform: Platform, root: string): Failure[] {
   const component = componentNamed(contract.name)
   // What is no component of the kit is said by the part design.
@@ -94,7 +127,10 @@ function missingOf(contract: Contract, platform: Platform, root: string): Failur
 
   const code = places.code(component)
   if (!isBuilt(contract, platform)) {
-    if (isThere(code)) fail(code, `its code is here, and its contract says "${contract.platforms[platform]}"`)
+    for (const path of leftOf(component, platform, root)) {
+      const rest = isGenerated(root, path) ? ". `bun run generate` does not take it away, so delete it" : ""
+      fail(path, `this is here, and its contract says "${contract.platforms[platform]}"${rest}`)
+    }
     return failures
   }
   // An application calls a Toast, and places a Toaster.
