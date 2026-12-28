@@ -703,6 +703,9 @@ starts it. A push to another branch starts nothing. `tools/repository/workflows.
   download, `pictures` or `pictures-egui`.
 - The check has to pass on Linux without Node. `tools/patches/` holds one patch for that: TypeScript asks Bun
   for something that only Node has. `bun install` puts it in place. After a new version of TypeScript, make it
-  again with `bun patch typescript`; `22-web-types.test.ts` fails on Linux without it.
+  again with `bun patch typescript`: `dependencies.test.ts` fails while the two versions differ. Without the
+  patch, `22-web-types.test.ts` fails too, but only on Linux and only where there is no Node.
+- Where there is a Node, Bun starts `tsc`, `svelte-check`, Prettier and Playwright with it. So `check.yml`
+  takes the one of the runner away first.
 - A workflow takes `GITHUB_ACTIONS` out of the environment of the check, because Bun then writes the names of
   the test files in another way than `23-web-tests.ts` reads them.
