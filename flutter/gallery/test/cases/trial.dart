@@ -29,6 +29,8 @@ final trial = CaseContract({
     'control': <String, Object?>{},
     'panel': <String, Object?>{},
     'row': <String, Object?>{},
+    'scrim': <String, Object?>{},
+    'card': <String, Object?>{},
   },
   'access': {
     'role': 'button',

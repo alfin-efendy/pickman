@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'contract.dart';
 import 'scene.dart';
 import 'stage.dart';
+import 'strike.dart';
 
 class Steps {
   Steps(this.stage, {required this.contract, required this.set});
@@ -83,7 +84,7 @@ class Steps {
   }
 
   Future<void> _press(String part, Duration time, {bool keep = false}) async {
-    final at = seenOf(await stage.reach(part))!.center;
+    final at = strikeOf(await stage.reach(part), contract, _tester);
     final finger = await _tester.startGesture(at);
     await stage.draw();
     if (time > Duration.zero) await stage.wait(time);
@@ -95,7 +96,7 @@ class Steps {
   }
 
   Future<void> _hover(String part) async {
-    final at = seenOf(await stage.reach(part))!.center;
+    final at = strikeOf(await stage.reach(part), contract, _tester);
     var mouse = _mouse;
     if (mouse == null) {
       mouse = await _tester.createGesture(kind: PointerDeviceKind.mouse);

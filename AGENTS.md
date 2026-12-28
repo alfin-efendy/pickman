@@ -367,6 +367,18 @@ Its helpers, and what its tests share, stand in `tools/generate/look/svelte/`.
   entry. Where one is required, `MountedComponent.mount` is null and only a fixture shows the
   component.
 
+## The point that a step strikes
+
+`press`, `hold` and `hover` strike a part alike on the three platforms. The trials stand in
+`web/gallery/tests/runner/steps.spec.ts`, `flutter/gallery/test/cases/strike_test.dart` and
+`rust/gallery/tests/it/trials/strikes.rs`.
+
+- They strike a point of the part itself, the middle first: a scrim beside its card, also when the scrim
+  stands around the card and does not get the press itself.
+- A part that is full of what stands inside it, or that takes no pointer, is struck in its middle.
+- One that lies wholly under another part is a fault that names that part.
+- egui does not know what stands inside a part. There, whatever lies within its place in the same panel does.
+
 ## The cases in egui
 
 `rust/gallery/tests/it/runner/` runs every case of every contract with `"egui": true`, straight from
@@ -436,9 +448,6 @@ and `build/cases/web/<component>.json` holds what became of it.
 - The page of a case has a clock of its own, which stands still between the steps. It drives timers,
   frames and CSS transitions. After the last step it goes on only while something moves. A movement
   that never ends has to be one of `looping()`, whose running loops do not count.
-- `press`, `hold` and `hover` strike a point of the part itself, the middle first: a scrim beside its
-  card. A part that is full of what stands inside it, or that takes no pointer, is struck in its middle.
-  One that lies wholly under another part is a fault that names that part.
 - A component that is gone leaves no timer and no frame behind, or the case fails.
 - A live region has to stand on the page before its text comes; only an alert is heard at once.
 - `test` from `web/gallery/tests/runner/kit-test.ts` is for what a case cannot say: `run` takes a case of
