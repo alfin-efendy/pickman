@@ -48,6 +48,39 @@ describe("the check for the tests of TypeScript", () => {
   )
 
   test(
+    "a failing test says why: what was expected, what was thrown, or that its time ran out",
+    () => {
+      const trial = [
+        'import { expect, test } from "bun:test"',
+        'test("expects", () => expect({ a: 1, b: 3 }).toEqual({ a: 2, b: 3 }))',
+        'test("throws", () => {',
+        '  console.error("error: not the reason")',
+        '  throw new TypeError("no such thing")',
+        "})",
+        'test("waits", () => new Promise(() => {}), 50)',
+        `test("is long", () => { throw new Error("${"word ".repeat(400)}") })`,
+        "",
+      ].join("\n")
+      const ran = runCheck(place({ "tools/a.test.ts": trial }), "web")
+      expect(ran.code).toBe(1)
+      const said = (name: string) => {
+        const start = `tools/a.test.ts: the test "${name}" `
+        const line = ran.text.split("\n").find((line) => line.trim().startsWith(start))
+        return line?.trim().slice(start.length)
+      }
+      expect(said("expects")).toBe(
+        'fails: expect(received).toEqual(expected) / { / - "a": 2, / + "a": 1, / "b": 3, / } / - Expected - 1 / + Received + 1',
+      )
+      expect(said("throws")).toBe("fails: TypeError: no such thing")
+      expect(said("waits")).toBe("fails: this test timed out after 50ms")
+      expect(said("is long")).toStartWith("fails: word word ")
+      expect(said("is long")).toEndWith("…")
+      expect(said("is long")!.length).toBeLessThan(500)
+    },
+    SLOW,
+  )
+
+  test(
     "a failing test is named once, at its own file, also when Bun lists it again behind many tests",
     () => {
       const many = 'import { test } from "bun:test"\nfor (let i = 0; i < 30; i++) test(`${i}`, () => {})\n'
