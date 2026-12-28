@@ -279,7 +279,8 @@ Its helpers, and what its tests share, stand in `tools/generate/look/egui/`.
   examples; one that moves for ever says so with `moves: true`. The server of the gallery renders each
   page before the browser takes it over, so a page may not need JavaScript to show its texts.
 - A browser test takes `test` from `web/gallery/tests/gallery-server.ts`, and gets the address of a
-  running gallery as `gallery`. `theme.spec.ts` runs in three browsers, the others in Chromium.
+  running gallery as `gallery`. `IN_EACH` in `web/gallery/playwright.config.ts` names the tests that run
+  in three browsers; the others run in Chromium.
 - Stack blocks with margins in the gallery, not with grids inside grids: WebKit took 17 seconds for a
   page of seven levels.
 ## Svelte components and their contracts
