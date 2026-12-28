@@ -119,7 +119,7 @@ export function pressable(options: PressOptions): Pressable {
       const moves = new MutationObserver(() => {
         if (!hasFocus()) blur()
       })
-      moves.observe(element.getRootNode(), { childList: true, subtree: true })
+      for (const root of rootsOf(element)) moves.observe(root, { childList: true, subtree: true })
       return () => moves.disconnect()
     })
     $effect(() => {
@@ -205,6 +205,12 @@ export function pressable(options: PressOptions): Pressable {
 
 /** The one in which the control stands. An application may draw into another one than that of its script. */
 const windowOf = (element: Element) => element.ownerDocument.defaultView!
+
+/** The document or the shadow root in which the control stands, and then each one around that. */
+function rootsOf(element: Element): Node[] {
+  const root = element.getRootNode()
+  return [root, ...("host" in root ? rootsOf((root as ShadowRoot).host) : [])]
+}
 
 const isIn = ({ left, top, right, bottom }: DOMRect, { clientX: x, clientY: y }: MouseEvent) =>
   x >= left && x < right && y >= top && y < bottom

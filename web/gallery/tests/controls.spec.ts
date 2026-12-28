@@ -663,6 +663,35 @@ test.describe("a control in the document of another window", () => {
   })
 })
 
+test.describe("a control in a shadow root", () => {
+  type Host = HTMLElement & { control: HTMLElement }
+
+  const statesIn = (page: Page, host: string) =>
+    page
+      .locator(`#${host}`)
+      .evaluate((host: Host) =>
+        host.control.getAttributeNames().filter((name) => name.startsWith("data-state-")),
+      )
+
+  /** The first element changes places with the second one, as in a list that is sorted. */
+  const swap = (page: Page) =>
+    page.evaluate(() => document.getElementById("second")!.after(document.getElementById("first")!))
+
+  for (const mode of ["open", "closed"] as const) {
+    test(`leaves no focus line behind when what holds the ${mode} root is moved`, async ({ open }) => {
+      await open("in-shadow-roots", { with: { mode } }, async (page) => {
+        await page.keyboard.press("Tab")
+        await draw(page)
+        expect(await statesIn(page, "first")).toEqual(["data-state-focus"])
+        await swap(page)
+        await draw(page)
+        expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
+        expect(await statesIn(page, "first")).toEqual([])
+      })
+    })
+  }
+})
+
 test("a control that is disabled loses the focus and its line, and has neither when it is back", async ({
   open,
 }) => {
