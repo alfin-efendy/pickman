@@ -432,6 +432,53 @@ function drawings(): { element: Element; name: string }[] {
 
 const widthOf = (element: Element) => parseFloat(getComputedStyle(element).width)
 
+/** Where a drawing stands. The box around one that turns is larger than the drawing. */
+function drawnBox(element: Element): Box {
+  const { left, top, right, bottom } = boxOf(element)
+  const { width, height } = getComputedStyle(element)
+  const across = Math.max(0, right - left - parseFloat(width)) / 2 || 0
+  const down = Math.max(0, bottom - top - parseFloat(height)) / 2 || 0
+  return { left: left + across, top: top + down, right: right - across, bottom: bottom - down }
+}
+
+/** Whether a box lies over words that stand beside an element without one of their own. */
+function isOverWords(box: Box, at: Element): boolean {
+  const range = document.createRange()
+  return [...(at.parentElement?.childNodes ?? [])].some((node) => {
+    if (!(node instanceof globalThis.Text) || tidy(node.data) === "") return false
+    range.selectNodeContents(node)
+    return [...range.getClientRects()].some((line) => meets(box, line))
+  })
+}
+
+/** Whether a drawing is larger than what holds it, and is seen over what stands beside that. */
+function reachesOver(element: Element): boolean {
+  if (!isDrawn(element) || !isShown(element)) return false
+  let box = drawnBox(element)
+  for (const { at, style } of holdersOf(element).holders) {
+    // What is placed on its own may stand over something, such as the corner of a picture.
+    if (style.position === "absolute" || style.position === "fixed") return false
+    if (at !== element && !isInline(style)) {
+      box = cutTo(box, innerOf(at, style), style)
+      if (!hasArea(box)) return false
+      const own = boxOf(at)
+      const reachesOut = reachesOutAcross(box, own) || reachesOutDown(box, own)
+      if (reachesOut && (isOverNeighbour(box, at) || isOverWords(box, at))) return true
+    }
+  }
+  return false
+}
+
+/** An icon that grows at most this many times as much as the text does no more than round. */
+const MORE = 1.05
+
+/** What is wrong with a drawing that is `width` wide, and `usual` for a user with the usual text size. */
+function faultOfDrawing(element: Element, width: number, usual: number, scale: number): string | undefined {
+  if (width < usual * (scale - 0.01)) return "does not grow with the text size"
+  if (width > usual * scale * MORE) return "grows more than the text"
+  return reachesOver(element) ? "is larger than its part and lies over what stands beside it" : undefined
+}
+
 /** What an element is called: the name of its part, else its class or its tag. */
 const nameOf = (element: Element) =>
   (element as HTMLElement).dataset["part"] ?? element.classList[0] ?? element.localName
@@ -544,7 +591,10 @@ export function faultsOfTexts(scale: number): string[] {
   // Not the box on the screen, because a Spinner that enters has a scale.
   const drawn = drawings().map((one) => ({ ...one, width: widthOf(one.element) }))
   const widths = atUsualSize(() => drawn.map(({ element }) => widthOf(element)))
-  const still = drawn.filter(({ width }, index) => width < widths[index]! * (scale - 0.01))
+  const misdrawn = drawn.flatMap(({ element, name, width }, index) => {
+    const fault = faultOfDrawing(element, width, widths[index]!, scale)
+    return fault === undefined ? [] : [`${name} ${fault}`]
+  })
   const nodes = new Set(seen.map(({ text }) => text.node))
   const gone = usual.seen.filter(({ text }) => !nodes.has(text.node))
   const whole = seen.filter(({ cut }) => cut === undefined)
@@ -559,14 +609,7 @@ export function faultsOfTexts(scale: number): string[] {
     ...gone.map(({ text }) => ({ text, fault: isCopy(text) ? undefined : "is gone" })),
   ].flatMap(({ text, fault }) => (fault === undefined ? [] : [`the text "${text.words}" ${fault}`]))
   // A text that has left its place is named already.
-  return [
-    ...new Set([
-      ...faults,
-      ...still.map(({ name }) => `${name} does not grow with the text size`),
-      ...withAllThere(() => piles(whole)),
-      ...outOfWindow(),
-    ]),
-  ]
+  return [...new Set([...faults, ...misdrawn, ...withAllThere(() => piles(whole)), ...outOfWindow()])]
 }
 
 /** A text that somebody sees, or a name that a screen reader says instead of what is drawn. */
