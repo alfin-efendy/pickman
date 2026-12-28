@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use egui::text::{LayoutJob, TextWrapping};
-use egui::{Color32, Galley, Rect, Response, Stroke, Ui, pos2};
+use egui::{Color32, Galley, Rect, Response, Stroke, Ui, pos2, vec2};
 use pickman_tokens::Color;
 
 use crate::theme::{TextStyle, Theme, color32};
@@ -12,6 +12,8 @@ use crate::theme::{TextStyle, Theme, color32};
 #[derive(Clone, Debug)]
 pub struct CutText {
     galley: Arc<Galley>,
+    /// The room it takes: a cut text takes all that it was given.
+    width: f32,
     /// Whether it ends with an ellipsis, because not all of it fits.
     pub is_cut: bool,
 }
@@ -32,13 +34,20 @@ pub fn cut_text(ui: &Ui, text: &str, style: TextStyle, width: f32) -> CutText {
         galley = ui.painter().layout_job(job);
     }
     let is_cut = galley.elided;
-    CutText { galley, is_cut }
+    let own = galley.size().x;
+    CutText {
+        width: if is_cut { own.max(width) } else { own },
+        galley,
+        is_cut,
+    }
 }
 
 impl CutText {
+    /// How wide it is. A cut text takes all the room that it was given, as on the web and in Flutter: the
+    /// letters that are left would make a control a little narrower.
     #[must_use]
     pub fn width(&self) -> f32 {
-        self.galley.size().x
+        self.width
     }
 
     #[must_use]
@@ -61,7 +70,8 @@ impl CutText {
     /// `response` this is. Gives the place of the text.
     pub fn paint(self, ui: &Ui, response: &Response, left: f32, color: Color) -> Rect {
         let middle = response.rect.center().y;
-        let place = Rect::from_min_size(pos2(left, middle - self.height() / 2.0), self.galley.size());
+        let size = vec2(self.width, self.height());
+        let place = Rect::from_min_size(pos2(left, middle - size.y / 2.0), size);
         ui.painter().galley(place.min, self.galley, color32(color));
         place
     }

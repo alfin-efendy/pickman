@@ -700,7 +700,8 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
   icon is dimmed by egui, because nobody knows its colours. `over` takes the page to be `background`: on a
   ground far from it, such as a dark panel in light mode, the label of a disabled Button cannot be read.
   Before a component brings such a ground, `over` has to know its colour.
-- `cut_text(ui, text, style, width)` is a text of one line. `paint` takes the response of the control.
+- `cut_text(ui, text, style, width)` is a text of one line, and takes all of `width` once it is cut. `paint`
+  takes the response of the control.
 - `FieldScope::of(ui)` is what a Field around the control says, and is empty without one. `announce` gives
   its texts and states to a screen reader. A component that dims itself leaves that out while the Field
   disables it. Whoever holds a second control beside the one of the Field, such as the Buttons of an Input

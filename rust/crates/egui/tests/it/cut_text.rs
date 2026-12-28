@@ -26,13 +26,14 @@ fn a_text_that_fits_is_as_wide_as_it_is_and_whole() {
 }
 
 #[test]
-fn a_text_that_is_wider_than_its_room_is_cut_and_stays_in_it() {
+fn a_text_that_is_wider_than_its_room_is_cut_and_takes_all_of_it() {
     let ctx = rested();
     let (whole, _) = cut(&ctx, "Save changes", f32::INFINITY);
     for room in [whole - 1.0, 60.0, 30.0] {
         let (width, is_cut) = cut(&ctx, "Save changes", room);
         assert!(is_cut, "in {room}");
-        assert!(width > 0.0 && width <= room, "{width} in {room}");
+        // Not only what is left of it: a control would else be narrower than the room it was given.
+        assert_eq!(width, room);
     }
 }
 

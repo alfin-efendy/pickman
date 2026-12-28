@@ -818,6 +818,24 @@ fn every_size_has_its_height_and_its_padding() {
 }
 
 #[test]
+fn an_icon_behind_a_cut_label_stands_at_the_end() {
+    let mut stage = Stage::open(|ui| {
+        ui.set_max_width(200.0);
+        Button::new("Save changes and run the tests of every project")
+            .icon_end(Icon::Chevron)
+            .show(ui);
+    });
+    stage.rest();
+    let (control, label, icon) = (stage.part("control"), stage.part("label"), stage.part("icon"));
+    assert_eq!(control.width(), 200.0);
+    assert_eq!(
+        (label.left(), icon.right()),
+        (control.left() + 20.0, control.right() - 20.0)
+    );
+    assert_eq!(icon.left() - label.right(), 8.0);
+}
+
+#[test]
 fn a_label_that_is_too_long_ends_with_an_ellipsis_and_is_announced_whole() {
     let label = "Save changes and run the tests of every project on this device";
     let width = Cell::new(200.0);
@@ -827,7 +845,7 @@ fn a_label_that_is_too_long_ends_with_an_ellipsis_and_is_announced_whole() {
     });
     let (control, text) = (stage.part("control"), stage.text());
     assert!(text.is_cut);
-    assert!(control.width() <= 200.0, "{control}");
+    assert_eq!(control.width(), 200.0, "as wide as its room");
     let inside = control.shrink2(vec2(20.0, 0.0)).expand(0.05);
     assert!(inside.contains_rect(text.rect), "{} in {inside}", text.rect);
     assert_eq!(stage.node(Role::Button).label(), Some(label));
