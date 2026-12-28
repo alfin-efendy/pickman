@@ -483,9 +483,17 @@ contract is the one at 100%. egui does so by its zoom factor.
   contract, under such a name. The look files then hold `rem` on the web and `* iconScale` in Flutter.
 - `<Icon>` and `PmIcon` grow by themselves, and a number given to them is the size at 100%. An `svg` or an
   `img` that an application gives to a Button fills the place of the icon.
+- A part draws its icon so that it grows once, and that part alone gives the size:
+  - web: the class of the part, such as `pm-button-icon`, has the size, and `<Icon width="100%" height="100%">`
+    or `<Spinner aria-hidden="true" style="width: 100%; height: 100%">` in it fills it;
+  - Flutter: `SizedBox.square(dimension: look.iconSize(…), child: FittedBox(child: icon))`, and
+    `spinnerRing(theme, look.spinnerSize(…))`. Never `PmIcon(…, size: look.iconSize(…))`, which grows twice;
+  - egui: `paint_icon(ui, icon, place, color)` or `spinner_ring(ui, place, color)`, with a `place` as large as
+    `look::icon_size(…)` or `look::spinner_size(…)`.
 - What holds an icon grows with it or has room for it at 200%. The sweeps of the web and of Flutter find an
-  icon of the kit or a Spinner that does not grow. A drawing that is no icon, such as the mark in a Checkbox,
-  keeps the size of its box.
+  icon of the kit or a Spinner that does not grow, that grows more than the text, or that is larger than its
+  part and lies over what stands beside it.
+- A drawing that is no icon, such as the mark in a Checkbox, keeps the size of its box.
 
 ## The documentation pages
 
