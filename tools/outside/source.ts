@@ -39,14 +39,27 @@ export type Source = {
   root: string
 }
 
+/** The ssh that the user chose for git, by the ways git has for that, in its order, and told to ask nothing. */
+function quietSsh(): string {
+  const { GIT_SSH_COMMAND, GIT_SSH } = process.env
+  const set = start(["git", "config", "--get", "core.sshCommand"], { cwd: import.meta.dir }).out.trim()
+  const chosen = GIT_SSH_COMMAND || set || (GIT_SSH ? `'${GIT_SSH}'` : "ssh")
+  // PuTTY has another word for it.
+  return `${chosen} ${/plink/i.test(chosen) ? "-batch" : "-oBatchMode=yes"}`
+}
+
+let ssh: string | undefined
+
 /**
  * For every tool that takes something from git. None of them may wait for a sign-in that nobody sees:
  * git gives up instead, and says why.
  */
 export const environment = (): Record<string, string> => ({
-  GIT_SSH_COMMAND: "ssh -oBatchMode=yes",
   ...(process.env as Record<string, string>),
+  GIT_SSH_COMMAND: (ssh ??= quietSsh()),
   GIT_TERMINAL_PROMPT: "0",
+  // Empty and not left out, or git asks in the window that Git Bash names in SSH_ASKPASS.
+  GIT_ASKPASS: "",
   GCM_INTERACTIVE: "never",
   // Else Cargo signs in by itself, which knows less than git does.
   CARGO_NET_GIT_FETCH_WITH_CLI: "true",

@@ -2,7 +2,7 @@
 // applications is shown by running it, which takes minutes and stands in AGENTS.md.
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { mkdtempSync, readdirSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -49,8 +49,21 @@ async function run(args: string[], settings: Settings = {}, cwd = ROOT, more: Se
   return { code, out, err }
 }
 
-const command = (args: string[], settings?: Settings) =>
-  run([process.execPath, "tools/outside/run.ts", ...args], settings)
+const command = (args: string[], settings?: Settings, more?: Settings) =>
+  run([process.execPath, "tools/outside/run.ts", ...args], settings, ROOT, more)
+
+/** A program that writes down what it was given, and then gives up. `heard` empties what it wrote. */
+function program(name: string): { path: string; heard: () => string[] } {
+  const file = join(place, name)
+  writeFileSync(file, `#!/bin/sh\nprintf '%s\\n' "$*" >> "$0.heard"\nexit 255\n`, { mode: 0o755 })
+  const heard = () => {
+    if (!existsSync(`${file}.heard`)) return []
+    const lines = readFileSync(`${file}.heard`, "utf8").trim().split("\n")
+    rmSync(`${file}.heard`)
+    return lines
+  }
+  return { path: file.replaceAll("\\", "/"), heard }
+}
 
 describe("bun tools/outside/run.ts ends with 2 and says how it is called", () => {
   test.each([
@@ -86,6 +99,7 @@ test(
 describe("with --from github", () => {
   const source = join(place, "with tags")
   const standIn = join(place, "git hub.git")
+  const forSvelte = ["svelte-v0.0.1-try", "--from", "github"]
   const redirected = { [`url.${pathToFileURL(standIn).href}.insteadOf`]: GITHUB }
 
   beforeAll(async () => {
@@ -140,15 +154,19 @@ describe("with --from github", () => {
   test(
     "a repository that wants a sign-in ends with a reason, and does not wait for one",
     async () => {
+      const window = program("window that asks")
       const server = Bun.serve({
         port: 0,
         fetch: () => new Response("", { status: 401, headers: { "www-authenticate": 'Basic realm="x"' } }),
       })
       try {
-        const ran = await command(["svelte-v0.0.1-try", "--from", "github"], {
+        const wantsSignIn = {
           [`url.${server.url.href}.insteadOf`]: "https://github.com/",
           "credential.helper": "",
-        })
+        }
+        // Git Bash names a program here that asks in a window.
+        const ran = await command(forSvelte, wantsSignIn, { SSH_ASKPASS: window.path })
+        expect(window.heard()).toEqual([])
         expect(ran.code).toBe(1)
         expect(ran.err).toContain("git cannot read https://github.com/alfin-efendy/pickman.git")
         expect(ran.err).toContain("gh auth setup-git")
@@ -159,4 +177,29 @@ describe("with --from github", () => {
     },
     SLOW,
   )
+
+  describe("over ssh, git uses the program that the user chose for it, and that one asks nothing", () => {
+    const ssh = program("ssh of the user")
+    const plink = program("plink of the user")
+    test.each([
+      ["core.sshCommand", { "core.sshCommand": `"${ssh.path}" -v` }, {}, ssh, "-v -oBatchMode=yes "],
+      ["GIT_SSH_COMMAND", {}, { GIT_SSH_COMMAND: `"${ssh.path}" -4` }, ssh, "-4 -oBatchMode=yes "],
+      ["GIT_SSH", {}, { GIT_SSH: ssh.path }, ssh, "-oBatchMode=yes "],
+      ["core.sshCommand of PuTTY", { "core.sshCommand": `"${plink.path}"` }, {}, plink, "-batch "],
+    ] as [string, Settings, Settings, ReturnType<typeof program>, string][])(
+      "%s",
+      async (_name, settings, variables, { heard }, begins) => {
+        const overSsh = { "url.ssh://git@github.invalid/.insteadOf": "https://github.com/" }
+        // Without what the user of this machine chose.
+        const nobody = { GIT_CONFIG_GLOBAL: join(place, "none"), GIT_CONFIG_NOSYSTEM: "1" }
+        const ran = await command(forSvelte, { ...overSsh, ...settings }, { ...nobody, ...variables })
+        expect(ran.code).toBe(1)
+        expect(ran.err).toContain("git cannot read https://github.com/alfin-efendy/pickman.git")
+        const lines = heard()
+        expect(lines).not.toEqual([])
+        for (const line of lines) expect(line).toStartWith(begins)
+      },
+      SLOW,
+    )
+  })
 })

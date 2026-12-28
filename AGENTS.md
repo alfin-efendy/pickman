@@ -728,8 +728,9 @@ Cargo.toml     pickman-egui = { git = "https://github.com/alfin-efendy/pickman.g
   without the sign-in of git, and a private repository answers 404. This one it gives to git, which tries
   https first and then ssh.
 - git has to know the user without asking. `gh auth setup-git` sees to that. Without a sign-in the command
-  ends with the reason and opens no window. Cargo takes the sign-in of git with
-  `CARGO_NET_GIT_FETCH_WITH_CLI=true`, which the command sets.
+  ends with the reason and opens no window. An ssh that git is told to use, as in `core.sshCommand`, stays
+  the one that is used. Cargo takes the sign-in of git with `CARGO_NET_GIT_FETCH_WITH_CLI=true`, which the
+  command sets.
 - A trial tag is made by `bun run release 0.0.1-try` on the `main` of a throwaway clone. When a tag is not on
   GitHub, `--from github` prints a line that pushes it alone and one that deletes it again. Run the first in
   that clone. Only the user runs either.
