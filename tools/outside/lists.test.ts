@@ -3,18 +3,31 @@ import { describe, expect, test } from "bun:test"
 import { compare, fromBun, fromCargo, fromPub } from "./lists"
 
 describe("the list of an application, as each tool writes it", () => {
-  test("bun pm ls --all", () => {
+  test("bun pm ls --all, with what lies in a node_modules below another package", () => {
     const said = [
       String.raw`C:\Temp\pickman outside\web node_modules`,
       "├── @jridgewell/gen-mapping@0.3.13",
       "├── @pickman/svelte@git+ssh://git@github.com/alfin-efendy/pickman.git#d3dcd84",
+      "│   ├── string-width@4.2.3",
+      "│   │   └── emoji-regex@8.0.0",
+      "│   └── svelte@5.62.0",
+      "├── svelte@5.63.0",
       "└── vite@8.4.6",
+      "    ├── esbuild@0.25.0",
+      "    │   └── emoji-regex@8.0.0",
+      "    └── @types/estree@1.0.11",
       "",
     ].join("\r\n")
     expect(fromBun(said)).toEqual([
       "@jridgewell/gen-mapping 0.3.13",
       "@pickman/svelte git+ssh://git@github.com/alfin-efendy/pickman.git#d3dcd84",
+      "string-width 4.2.3",
+      "emoji-regex 8.0.0",
+      "svelte 5.62.0",
+      "svelte 5.63.0",
       "vite 8.4.6",
+      "esbuild 0.25.0",
+      "@types/estree 1.0.11",
     ])
   })
 
@@ -35,9 +48,17 @@ describe("the list of an application, as each tool writes it", () => {
       "egui v0.38.1",
       "serde_derive v1.0.230 (proc-macro)",
       "egui v0.38.1 (*)",
+      "syn v2.0.117",
+      "syn v3.0.3",
       "",
     ].join("\n")
-    expect(fromCargo(said)).toEqual(["pickman-egui 0.0.1-try", "egui 0.38.1", "serde_derive 1.0.230"])
+    expect(fromCargo(said)).toEqual([
+      "pickman-egui 0.0.1-try",
+      "egui 0.38.1",
+      "serde_derive 1.0.230",
+      "syn 2.0.117",
+      "syn 3.0.3",
+    ])
   })
 })
 
