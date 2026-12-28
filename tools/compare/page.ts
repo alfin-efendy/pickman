@@ -7,6 +7,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 
 import type { Platform } from "../contracts/types"
+import { readTokens } from "../generate/tokens"
 import { PLATFORMS, SYSTEMS } from "../pictures/compare"
 import { decode } from "../pictures/png"
 import { contentOf, type Box } from "./content"
@@ -103,10 +104,13 @@ function madeWhen(): string {
   return `Made on ${SYSTEMS[process.platform] ?? process.platform}, ${text(now)}.`
 }
 
+/** The height of a control of medium size that a finger or a pointer presses, in px. */
+const heightOf = (device: "touch" | "pointer") => Number(readTokens().get(`control.${device}.md`)?.light)
+
 /**
  * What differs on purpose, so that nobody takes it for a fault. The windows are measured, not written down
- * again. The heights are `control.touch` and `control.pointer`, where a contract gives them as a pair. A
- * part with one height, such as the track of Switch, has it on each platform, so it is not excused here.
+ * again, and the heights are the tokens that a contract such as that of Button gives as a pair. A part with
+ * one height, such as the track of Switch, has it on each platform, so it is not excused here.
  */
 function meant(windows: Learned["windows"]): string {
   const most = (Object.keys(PLATFORMS) as Platform[]).flatMap((platform) => {
@@ -118,14 +122,16 @@ function meant(windows: Learned["windows"]): string {
     return first === undefined ? [] : [{ size: first[0], name: PLATFORMS[platform].name }]
   })
   const areAlike = new Set(most.map(({ size }) => size)).size < 2
+  const [touch, pointer] = [heightOf("touch"), heightOf("pointer")]
   const list = most.map(({ size, name }) => `${size} for ${name}`).join(", ")
   return [
     "Some differences are on purpose and no faults.",
     ...(areAlike
       ? []
       : [`Most windows are ${list}, so whatever fills the width is narrower in a narrower window.`]),
-    "A control with a height of its own for touch, such as Button, is higher in Flutter than on the web and in egui. Switch has one height on all three.",
-    "A size with a half px holds a soft edge.",
+    `A control such as Button is higher in Flutter, because a finger needs more room: ${touch} px instead of ${pointer} at the medium size. Switch has one size on all three.`,
+    `With a text of 200%, as in large-text, Button is lower in Flutter: the web and egui double its height to ${2 * pointer}, and Flutter keeps ${touch}, in which the larger text still fits. With a label it is also wider in egui, which doubles the gaps and lines too.`,
+    "Each platform smooths the edges of letters in its own way, so they look a little bolder or thinner. Up to 1 px of a size comes from rounding and soft edges.",
   ].join(" ")
 }
 

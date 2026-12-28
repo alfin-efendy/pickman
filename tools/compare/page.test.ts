@@ -411,19 +411,36 @@ describe("the page of the three platforms", () => {
     expect(meant).toContain(
       "Most windows are 200 × 100 for the web, 80 × 160 for Flutter, 200 × 100 for egui, so whatever fills the width is narrower in a narrower window.",
     )
-    expect(meant).toContain("A size with a half px holds a soft edge")
   })
 
   test("excuses another height only for a control with one for touch, not for a Switch", () => {
     const { meant } = read(comparePage(made([])).html)
     expect(meant).toContain(
-      "A control with a height of its own for touch, such as Button, is higher in Flutter than on the web and in egui. Switch has one height on all three.",
+      "A control such as Button is higher in Flutter, because a finger needs more room: 48 px instead of 40 at the medium size. Switch has one size on all three.",
     )
     // What it says of these two is so in their contracts.
     const { contracts } = readDesign()
     const partsOf = (name: string) => contracts.find((one) => one.name === name)?.parts
-    expect(JSON.stringify(partsOf("Button")?.control?.height)).toContain('"touch":"{control.touch.md}"')
+    expect(JSON.stringify(partsOf("Button")?.control?.height)).toContain(
+      '"md":{"device":{"pointer":"{control.pointer.md}","touch":"{control.touch.md}"}}',
+    )
     expect(partsOf("Switch")?.track?.height).toBe(28)
+  })
+
+  test("says what is so in the examples with a text of 200%, where Flutter is the lower one", () => {
+    const { meant } = read(comparePage(made([])).html)
+    expect(meant).toContain(
+      "With a text of 200%, as in large-text, Button is lower in Flutter: the web and egui double its height to 80, and Flutter keeps 48, in which the larger text still fits. With a label it is also wider in egui, which doubles the gaps and lines too.",
+    )
+    const { examples } = readDesign().galleries.get("Button")!
+    expect(examples.find(({ name }) => name === "large-text")).toMatchObject({ textScale: 2 })
+  })
+
+  test("says that letters and small lengths differ a little, whatever the example", () => {
+    const { meant } = read(comparePage(made([])).html)
+    expect(meant).toContain(
+      "Each platform smooths the edges of letters in its own way, so they look a little bolder or thinner. Up to 1 px of a size comes from rounding and soft edges.",
+    )
   })
 
   test("says nothing of the windows when all of them are alike or none is there", () => {

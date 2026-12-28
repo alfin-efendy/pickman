@@ -35,7 +35,8 @@ function place(
     name: "pickman two words ",
     // The reader of the contracts measures colours with the second one.
     files: [".gitignore", "web/svelte/src/behavior/accent.ts"],
-    folders,
+    // The page says how high a control is.
+    folders: ["design/tokens", ...folders],
     write: {
       ...Object.fromEntries(NAMES.map((name) => [`tools/pictures/${name}.ts`, platforms[name] ?? trial])),
       ...Object.fromEntries(
