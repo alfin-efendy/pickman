@@ -229,16 +229,15 @@ impl<'a> Stage<'a> {
         texts[0].clone()
     }
 
-    /// How many texts have a line under them.
-    pub fn underlines(&self) -> usize {
-        let is_underlined = |clipped: &&ClippedShape| match &clipped.shape {
-            Shape::Text(shape) => {
-                let mut sections = shape.galley.job.sections.iter();
-                sections.any(|section| section.format.underline != Stroke::NONE)
+    /// The lines from left to right that are drawn, such as the one under a text.
+    pub fn underlines(&self) -> Vec<Rect> {
+        let line = |clipped: &ClippedShape| match &clipped.shape {
+            Shape::LineSegment { points, stroke } if points[0].y == points[1].y => {
+                Some(Rect::from_two_pos(points[0], points[1]).expand2(vec2(0.0, stroke.width / 2.0)))
             }
-            _ => false,
+            _ => None,
         };
-        self.shapes.iter().filter(is_underlined).count()
+        self.shapes.iter().filter_map(line).collect()
     }
 
     /// How far the middle of the line of a Spinner is from the middle of the Spinner.

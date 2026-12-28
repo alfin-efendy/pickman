@@ -56,6 +56,16 @@ test.describe("the look of a Button", () => {
     })
   })
 
+  test("the line under a link stands where the font wants it, as in Flutter and in egui", async ({
+    open,
+  }) => {
+    await open("Button", { with: { ...save, variant: "link" } }, async (page) => {
+      await mouseTo(page, await middleOf(page, "control"))
+      expect(await styleOf(page, "label", "text-decoration-line")).toEqual(["underline"])
+      expect(await styleOf(page, "label", "text-underline-position")).toEqual(["from-font"])
+    })
+  })
+
   test("the right button of the mouse shows no press", async ({ open }) => {
     await open("Button", { with: save }, async (page) => {
       await mouseTo(page, await middleOf(page, "control"))

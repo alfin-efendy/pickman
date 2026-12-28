@@ -8,12 +8,18 @@ use pickman_tokens::Color;
 
 use crate::theme::{TextStyle, Theme, color32};
 
+/// How far below the letters the line under them begins, as a share of their size. Inter says so in its
+/// table `post`: 348 of 2048.
+const UNDERLINE: f32 = 348.0 / 2048.0;
+
 /// A text on one line, laid out and not painted yet.
 #[derive(Clone, Debug)]
 pub struct CutText {
     galley: Arc<Galley>,
     /// The room it takes: a cut text takes all that it was given.
     width: f32,
+    /// How wide the line under it is, if it has one.
+    underline: Option<f32>,
     /// Whether it ends with an ellipsis, because not all of it fits.
     pub is_cut: bool,
 }
@@ -38,6 +44,7 @@ pub fn cut_text(ui: &Ui, text: &str, style: TextStyle, width: f32) -> CutText {
     CutText {
         width: if is_cut { own.max(width) } else { own },
         galley,
+        underline: None,
         is_cut,
     }
 }
@@ -57,13 +64,11 @@ impl CutText {
 
     /// The same with a line of this width under it, in the colour of the text.
     #[must_use]
-    pub fn underlined(self, ui: &Ui, width: f32) -> Self {
-        let mut job = LayoutJob::clone(&self.galley.job);
-        for section in &mut job.sections {
-            section.format.underline = Stroke::new(width, Color32::PLACEHOLDER);
+    pub fn underlined(self, width: f32) -> Self {
+        Self {
+            underline: Some(width),
+            ..self
         }
-        let galley = ui.painter().layout_job(job);
-        Self { galley, ..self }
     }
 
     /// Paints it from `left` on, in the middle of the height of the part that it stands in, whose
@@ -72,6 +77,22 @@ impl CutText {
         let middle = response.rect.center().y;
         let size = vec2(self.width, self.height());
         let place = Rect::from_min_size(pos2(left, middle - size.y / 2.0), size);
+        if let (Some(width), Some(row)) = (self.underline, self.galley.rows.first())
+            && let Some(letter) = row.glyphs.first()
+        {
+            // egui itself draws it at the lower end of the letters, 1 lower than the other platforms.
+            let size = self
+                .galley
+                .job
+                .sections
+                .first()
+                .map_or(0.0, |one| one.format.font_id.size);
+            let top = place.top() + row.pos.y + letter.pos.y + size * UNDERLINE;
+            let line = Stroke::new(width, color32(color));
+            // Under the letters alone, also when they are cut and leave some room.
+            let under = place.left()..=place.left() + self.galley.size().x;
+            ui.painter().hline(under, top + width / 2.0, line);
+        }
         ui.painter().galley(place.min, self.galley, color32(color));
         place
     }

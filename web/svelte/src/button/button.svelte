@@ -187,6 +187,8 @@
 
     .pm-button-label {
       transition: color var(--pm-button-fade);
+      /* The line under a link stands where the font wants it, as on the other platforms. */
+      text-underline-position: from-font;
     }
 
     .pm-button-icon,

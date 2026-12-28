@@ -534,11 +534,21 @@ fn a_link_has_no_fill_and_is_underlined_under_the_mouse() {
     let mut stage = Stage::open(|ui| {
         save().variant(ButtonVariant::Link).show(ui);
     });
-    assert_eq!(stage.underlines(), 0);
+    assert_eq!(stage.underlines(), []);
     let middle = stage.part("control").center();
     stage.point(middle);
     stage.rest();
-    assert_eq!(stage.underlines(), 1);
+    let [line] = stage.underlines()[..] else {
+        panic!("one line: {:?}", stage.underlines())
+    };
+    let label = stage.part("label");
+    assert_eq!(
+        (line.left(), line.right(), line.height()),
+        (label.left(), label.right(), 1.0)
+    );
+    // The letters of 14 have their baseline 15.1 below the top of their line of 20, and Inter wants the line
+    // 348 of 2048 below that. The other two toolkits ask the font too.
+    assert_near(line.top() - label.top(), 15.1 + 14.0 * 348.0 / 2048.0, 0.5);
 }
 
 #[test]
