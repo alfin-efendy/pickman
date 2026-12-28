@@ -223,7 +223,10 @@ bool _isOverNeighbour(RenderBox drawing) {
   for (var parent = drawing.parent; parent != null; parent = parent.parent) {
     // In a Stack, one thing may stand over another on purpose.
     if (child.parentData is StackParentData) return false;
-    if (child is RenderBox && !_holds(_placeOf(child), seen)) {
+    // What is moved or turned leaves its own place on purpose, and is no larger for it.
+    final isMoved =
+        child is RenderTransform || child is RenderFractionalTranslation;
+    if (child is RenderBox && !isMoved && !_holds(_placeOf(child), seen)) {
       var isOver = false;
       parent.visitChildren((other) {
         if (other != child) isOver = isOver || _drawsIn(other, seen);

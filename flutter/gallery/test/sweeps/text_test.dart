@@ -340,6 +340,35 @@ void main() {
       ]),
     ),
     _trial(
+      'an icon as large as its part that is moved onto something',
+      (_, _) => stack([
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(_words),
+            Transform.translate(
+              offset: const Offset(-12, -8),
+              child: const PmIcon(PmIcons.eye),
+            ),
+          ],
+        ),
+      ]),
+    ),
+    _trial(
+      'an icon that is on its way round, close to its words',
+      (_, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Transform.rotate(
+            angle: math.pi / 4,
+            child: const PmIcon(PmIcons.chevron),
+          ),
+          const SizedBox(width: 2),
+          const Text(_words),
+        ],
+      ),
+    ),
+    _trial(
       'a text that wraps',
       (_, _) => room(width: 120, child: const Text(_words)),
     ),
