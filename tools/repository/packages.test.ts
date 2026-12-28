@@ -136,12 +136,43 @@ describe("pickman, the Flutter package", () => {
   })
 })
 
+const ran = (command: string[], cwd: string) => {
+  const { exitCode, stdout, stderr } = Bun.spawnSync(command, { cwd: join(ROOT, cwd) })
+  return { code: exitCode, out: stdout.toString(), err: stderr.toString() }
+}
+
+describe("the licences of the two fonts", () => {
+  const LICENCES = ["Inter-LICENSE.txt", "JetBrainsMono-OFL.txt"]
+
+  test("stand beside the fonts in each package that holds them, word for word", () => {
+    for (const folder of ["web/svelte/src/tokens/fonts", "flutter/pickman/fonts", "rust/crates/tokens/fonts"])
+      for (const file of LICENCES)
+        expect({ folder, file, text: read(`${folder}/${file}`) }).toEqual({
+          folder,
+          file,
+          text: read(`design/fonts/${file}`),
+        })
+  })
+
+  testNeeding("cargo")(
+    "are in the packed crate that holds the fonts",
+    () => {
+      const list = ["cargo", "package", "--list", "--allow-dirty", "--package", "pickman-tokens"]
+      const { code, out, err } = ran(list, "rust")
+      expect({ code, err }).toMatchObject({ code: 0 })
+      const files = out.split(/\r?\n/).map((path) => path.replaceAll("\\", "/"))
+      expect(files).toEqual(
+        expect.arrayContaining(
+          [...LICENCES, "Inter.ttf", "JetBrainsMono.ttf"].map((file) => `fonts/${file}`),
+        ),
+      )
+    },
+    SLOW,
+  )
+})
+
 describe("the documentation pages", () => {
   const pages = () => readdirSync(join(ROOT, "docs", "components"))
-  const ran = (command: string[], cwd: string) => {
-    const { exitCode, stdout, stderr } = Bun.spawnSync(command, { cwd: join(ROOT, cwd) })
-    return { code: exitCode, out: stdout.toString(), err: stderr.toString() }
-  }
 
   test(
     "are in the packed Svelte package",

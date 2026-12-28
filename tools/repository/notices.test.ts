@@ -23,6 +23,12 @@ describe("THIRD_PARTY_NOTICES.md", () => {
     }
   })
 
+  test("says at its top which files of others reach a user", () => {
+    const [opening] = notices().split(/^## /m)
+    expect(opening).not.toContain("Everything that reaches a user of pickman is written in this repository")
+    for (const family of ["Inter", "JetBrains Mono"]) expect(opening).toContain(family)
+  })
+
   test("says which values come from beUI", () => {
     const text = notices()
     for (const value of ["#fcfcfc", "#171717", "cubic-bezier(0.16, 1, 0.3, 1)", "500 / 30 / 0.6", "685.4"]) {

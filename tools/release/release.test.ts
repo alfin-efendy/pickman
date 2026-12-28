@@ -160,6 +160,19 @@ describe("bun run release on a clean main with a green check", () => {
     SLOW,
   )
 
+  test("packs the licence of each font beside it in the built Svelte package", () => {
+    const files = git(place, "ls-tree", "-r", "--name-only", `svelte-v${VERSION}`).split("\n")
+    const fonts = files.filter((path) => path.includes("/fonts/")).map((path) => path.split("/fonts/")[1])
+    expect(fonts).toEqual(
+      expect.arrayContaining([
+        "Inter-LICENSE.txt",
+        "Inter.woff2",
+        "JetBrainsMono-OFL.txt",
+        "JetBrainsMono.woff2",
+      ]),
+    )
+  })
+
   test("leaves the tests out of the built Svelte package", () => {
     const files = git(place, "ls-tree", "-r", "--name-only", `svelte-v${VERSION}`).split("\n")
     expect(files).toContain("dist/src/theme/moving.js")

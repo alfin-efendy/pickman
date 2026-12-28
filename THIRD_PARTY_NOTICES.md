@@ -1,8 +1,9 @@
 # Third party notices
 
-Everything that reaches a user of pickman is written in this repository. Where values were
-adapted from another project, that project stands below with its notice. One section per
-project; a later ticket appends its own and leaves the others as they are.
+The code that reaches a user of pickman is written in this repository. The two fonts that ship with
+it, Inter and JetBrains Mono, are the work of others, cut to fewer letters. Every project whose
+files, values or code stand here has a section below with its notice. One section per project; a
+later ticket appends its own and leaves the others as they are.
 
 ## beUI
 
