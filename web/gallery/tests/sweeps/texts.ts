@@ -10,7 +10,7 @@ import { boxOf, hasArea, isClear, isClippedAway, isDrawn, isShown, meet, type Bo
  * section 1 of docs/specs/2026-12-26-ui-kit-foundation/contracts/components.md names them. Where only one
  * part is meant, it stands behind the name: the open list of a Select wraps its rows.
  */
-const ONE_LINE: { [component: string]: string | undefined } = {
+export const ONE_LINE: { [component: string]: string | undefined } = {
   button: undefined,
   toggle: undefined,
   "toggle-group": undefined,
@@ -21,7 +21,7 @@ const ONE_LINE: { [component: string]: string | undefined } = {
 }
 
 /** The component that may end with an ellipsis when it has the option `maxLines`, and the attribute of that. */
-const SEVERAL_LINES = "typography"
+export const SEVERAL_LINES = "typography"
 const MAX_LINES = "[data-max-lines]"
 
 /** Less than this is rounding, and nobody sees it. */

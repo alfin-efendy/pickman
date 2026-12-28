@@ -2,8 +2,10 @@
 
 import type { Browser } from "@playwright/test"
 
+import { COMPONENTS } from "../../../../tools/contracts/names"
 import type { Exhibit } from "./alone"
 import { cutsOf } from "./text"
+import { ONE_LINE as MAY_END_EARLY, SEVERAL_LINES } from "./texts"
 import { clips, holds, lies, row } from "./trial/pill"
 import { expect, test } from "./trial/trial"
 
@@ -493,4 +495,9 @@ test.describe("the sweep of text at 200% leaves alone", () => {
     const html = `<div style="position: relative; width: 40px; height: 40px; background: silver">${label}</div>`
     expect(await atTwice(browser, trial({ html }))).toEqual([])
   })
+})
+
+test("the lists of the sweep name only components of the kit", () => {
+  const files = COMPONENTS.map(({ file }) => file)
+  expect(files).toEqual(expect.arrayContaining([...Object.keys(MAY_END_EARLY), SEVERAL_LINES]))
 })

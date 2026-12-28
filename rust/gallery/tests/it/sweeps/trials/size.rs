@@ -11,7 +11,7 @@ use pickman_gallery::mounts::Mount;
 use pickman_gallery::options::{Emit, Options};
 use serde_json::{Value as Json, json};
 
-use super::super::size::holds_at_twice_the_size;
+use super::super::size::{ONE_LINE, SEVERAL_LINES, holds_at_twice_the_size, page_of};
 use super::{on_the_page, plain, said, trial};
 use crate::runner::contract::Contract;
 use crate::shown::Shown;
@@ -196,12 +196,40 @@ fn in_a_fixture_each_text_counts_for_its_own_component() {
     let of = |cut: &str| {
         let example = json!({ "name": "pair", "with": { "cut": cut } });
         let mut shown = on_the_page("dialog", fixture, &example);
-        let uses = [("save", "Button"), ("mode", "Toggle Group"), ("hint", "Label")];
+        let uses = [("save", "Button"), ("mode", "ToggleGroup"), ("hint", "Label")];
         shown.uses = uses.map(|(name, of)| (name.to_owned(), of.to_owned())).into();
         says(&shown)
     };
     assert_eq!([of("save"), of("mode")], ["", ""]);
     assert!(of("hint").contains("is cut"));
+}
+
+/// The 26 components as a contract writes them, such as `ToggleGroup`, and the names of their pages.
+fn names() -> Vec<(String, String)> {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/contracts/names.ts");
+    let source = std::fs::read_to_string(path).unwrap_or_default();
+    let list = source.split("const TITLES = [").nth(1).unwrap_or_default();
+    let list = list.split(']').next().unwrap_or_default();
+    let titles = list.split('"').skip(1).step_by(2);
+    let names = titles.map(|title| (title.replace(' ', ""), title.to_lowercase().replace(' ', "-")));
+    names.collect()
+}
+
+#[test]
+fn a_component_in_a_fixture_counts_by_the_name_of_its_page() {
+    let names = names();
+    assert_eq!(names.len(), 26);
+    for (name, page) in names {
+        assert_eq!(page_of(&name), page);
+    }
+}
+
+#[test]
+fn the_lists_of_the_sweep_name_only_components_of_the_kit() {
+    let pages: Vec<_> = names().into_iter().map(|(_, page)| page).collect();
+    for name in ONE_LINE.into_iter().chain([SEVERAL_LINES]) {
+        assert!(pages.contains(&name.to_owned()), "there is no component {name}");
+    }
 }
 
 #[test]

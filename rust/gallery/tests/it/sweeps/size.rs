@@ -18,7 +18,10 @@ use crate::window::{Text, texts, walk};
 
 /// The components whose texts are all on one line, by the names of their pages. They stand in section 1 of
 /// `docs/specs/2026-12-26-ui-kit-foundation/contracts/components.md`.
-const ONE_LINE: [&str; 4] = ["button", "toggle", "toggle-group", "badge"];
+pub const ONE_LINE: [&str; 4] = ["button", "toggle", "toggle-group", "badge"];
+
+/// The component whose option `maxLines` lets a text of several lines end with an ellipsis.
+pub const SEVERAL_LINES: &str = "typography";
 
 /// The other texts on one line in the same place, by their roles: a tab, a row of a menu and the closed
 /// Select. What stands in the panel of a tab or in an open list wraps.
@@ -333,8 +336,8 @@ fn may_be_elided(shown: &Shown, view: &View<'_>, text: &Text) -> bool {
     }
     match component_of(shown, view, text) {
         // Its option `maxLines` asks for the ellipsis.
-        Some((component, None)) if component == "typography" => shown.sets("maxLines"),
-        Some((component, Some(name))) if component == "typography" => {
+        Some((component, None)) if component == SEVERAL_LINES => shown.sets("maxLines"),
+        Some((component, Some(name))) if component == SEVERAL_LINES => {
             shown.sets_in_fixture(&name, "maxLines")
         }
         Some((component, _)) => ONE_LINE.contains(&component.as_str()),
@@ -355,6 +358,17 @@ fn component_of(shown: &Shown, view: &View<'_>, text: &Text) -> Option<(String, 
     let Some((name, _)) = innermost.name.split_once('.') else {
         return Some((shown.page.clone(), None));
     };
-    let component = shown.uses.get(name)?.to_lowercase().replace(' ', "-");
-    Some((component, Some(name.to_owned())))
+    Some((page_of(shown.uses.get(name)?), Some(name.to_owned())))
+}
+
+/// The name of the page of a component that a contract names: `toggle-group` for `ToggleGroup`.
+pub fn page_of(component: &str) -> String {
+    let mut page = String::new();
+    for letter in component.chars() {
+        if letter.is_uppercase() && !page.is_empty() {
+            page.push('-');
+        }
+        page.extend(letter.to_lowercase());
+    }
+    page
 }

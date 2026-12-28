@@ -1,6 +1,7 @@
 // The sweep for text at 200%, proven with trial examples that each leave one text too little room.
 // Every one of them has room enough for text of the usual size.
 
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -115,7 +116,23 @@ _Trial _trial(
   contract: contract ?? trial,
 );
 
+/// The names of the 26 components, as a contract writes them: `ToggleGroup`.
+Set<String> _names() {
+  final source = File('../../tools/contracts/names.ts').readAsStringSync();
+  final list = source.split('const TITLES = [').last.split(']').first;
+  return {
+    for (final title in RegExp('"(.+)"').allMatches(list))
+      title[1]!.replaceAll(' ', ''),
+  };
+}
+
 void main() {
+  test('the lists of the sweep name only components of the kit', () {
+    final names = _names();
+    expect(names, hasLength(26));
+    expect({...oneLine.keys, severalLines}.difference(names), isEmpty);
+  });
+
   for (final (:name, :fault, :mount, :example, :contract) in [
     _trial(
       'a row that overflows',
@@ -387,7 +404,7 @@ void main() {
     _trial(
       'the row of a menu, which stands above the page and outside its component',
       (_, _) => const Above(Part('row/on', child: _line)),
-      contract: called('Dropdown Menu'),
+      contract: called('DropdownMenu'),
     ),
     _trial(
       'a text that the page scrolls to',
