@@ -19,6 +19,8 @@ export function run(input: CheckInput): CheckResult {
   let file = "bun test"
   let unread = false
   for (const line of ran.text.split("\n").map((entry) => entry.trim())) {
+    // Behind many tests, Bun lists again what failed, without the names of the files.
+    if (/^\d+ tests failed:$/.test(line)) break
     if (/^\S.*[._](test|spec)\.[cm]?[jt]sx?:$/i.test(line)) file = line.slice(0, -1).replaceAll("\\", "/")
     const failed = /^\(fail\) (.*?)(?: \[[0-9.]+m?s\])?$/.exec(line)
     if (failed) failures.push({ place: file, reason: `the test "${failed[1]}" fails` })

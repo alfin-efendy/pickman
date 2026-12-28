@@ -35,6 +35,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "typescript@7.1.2": "tools/patches/typescript@7.1.2.patch",
+  },
   "packages": {
     "@google/design.md": ["@google/design.md@0.5.0", "", { "dependencies": { "citty": "^0.1.6", "remark-frontmatter": "^5.0.0", "remark-mdx": "^3.1.1", "remark-parse": "^11.0.0", "remark-stringify": "^11.0.0", "unified": "^11.0.5", "unist-util-visit": "^5.1.0", "yaml": "^2.7.1", "zod": "^4.6.7" }, "bin": { "designmd": "dist/index.js", "design.md": "dist/index.js" } }, "sha512-h3cDO8dwNDVOV77lS9yV2MdQZhih42wR/u6w++ZztVuiSlRpFQUKdwamSbIfT2OldoimO+IyMxVKcDeEba5K0g=="],
 

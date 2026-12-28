@@ -48,6 +48,18 @@ describe("the check for the tests of TypeScript", () => {
   )
 
   test(
+    "a failing test is named once, at its own file, also when Bun lists it again behind many tests",
+    () => {
+      const many = 'import { test } from "bun:test"\nfor (let i = 0; i < 30; i++) test(`${i}`, () => {})\n'
+      const ran = runCheck(place({ "tools/a.test.ts": failing, "web/svelte/src/b.test.ts": many }), "web")
+      expect(ran.code).toBe(1)
+      expect(ran.text).toContain('tools/a.test.ts: the test "two and two make five" fails')
+      expect(ran.text).toContain("1 failure in")
+    },
+    SLOW,
+  )
+
+  test(
     "a test that cannot even be read fails the check, rather than passing it",
     () => {
       // The import is used, else Bun's transpiler leaves it out and the file holds no test at all.

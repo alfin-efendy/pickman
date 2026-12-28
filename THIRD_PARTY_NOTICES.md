@@ -278,3 +278,10 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
+
+## TypeScript
+
+`tools/patches/typescript@7.1.2.patch` changes one branch in a file of the TypeScript compiler
+(https://github.com/microsoft/TypeScript) for the machines that check this repository, and quotes six
+lines around it. It reaches no user of pickman. Copyright (c) Microsoft Corporation, licensed under
+the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
