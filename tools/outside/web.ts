@@ -10,6 +10,17 @@ import { fromBun } from "./lists"
 
 const KIT = "@pickman/svelte"
 
+/** What the application is built and tested with. */
+const TOOLS = [
+  "@playwright/test",
+  "@sveltejs/ts-content-mapper",
+  "@sveltejs/vite-plugin-svelte",
+  "@types/bun",
+  "svelte-check",
+  "typescript",
+  "vite",
+]
+
 const json = (path: string) => JSON.parse(readFileSync(path, "utf8"))
 
 export function web({ source, sources, folder, say }: Job): Built {
@@ -25,7 +36,7 @@ export function web({ source, sources, folder, say }: Job): Built {
       private: true,
       type: "module",
       dependencies: { ...of("svelte"), ...kit },
-      devDependencies: of("@playwright/test", "@sveltejs/vite-plugin-svelte", "vite"),
+      devDependencies: of(...TOOLS),
     }
     write(place, "package.json", JSON.stringify(manifest, null, 2))
     cpSync(join(source.root, "bunfig.toml"), join(place, "bunfig.toml"))
@@ -33,9 +44,10 @@ export function web({ source, sources, folder, say }: Job): Built {
     return fromBun(step([BUN, "pm", "ls", "--all"], place, env))
   }
 
-  say("installs, builds, and presses the Button in Chromium")
+  say("installs, reads the types, builds, and presses the Button in Chromium")
   cpSync(sources, folder, { recursive: true })
   const list = install(folder, { [KIT]: source.svelte })
+  step([BUN, "x", "svelte-check"], folder)
   step([BUN, "x", "vite", "build"], folder)
   step([BUN, "test", "./press.ts"], folder)
 

@@ -32,9 +32,10 @@ export function flutter({ source, sources, folder, say }: Job): Built {
   rmSync(join(folder, "lib"), { recursive: true })
   cpSync(sources, folder, { recursive: true })
 
+  // The analyzer wants a path with slashes, on Windows too.
   const kit = source.git
     ? { git: { url: source.git.url, ref: source.git.tag, path: "flutter/pickman" } }
-    : { path: join(source.root, "flutter", "pickman") }
+    : { path: join(source.root, "flutter", "pickman").replaceAll("\\", "/") }
   const manifest = readFileSync(join(folder, "pubspec.yaml"), "utf8").replaceAll("\r\n", "\n")
   if (!manifest.includes(ASKS))
     throw new Error("the pubspec.yaml of `flutter create` has no place for the kit")
