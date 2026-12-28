@@ -65,6 +65,10 @@ describe("the characters of the cut fonts", () => {
   test.each(EVERY)("$file has …, •, € and ₫, and the digits", ({ file }) => {
     expect(missingIn(file, [..."…•€₫0123456789"])).toEqual([])
   })
+
+  test.each(EVERY)("$file has the minus, the trade mark, the numero sign and the ten arrows", ({ file }) => {
+    expect(missingIn(file, [..."−™№←↑→↓↔↕↖↗↘↙"])).toEqual([])
+  })
 })
 
 describe("the weights of Inter", () => {

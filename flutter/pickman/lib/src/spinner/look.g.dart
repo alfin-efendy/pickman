@@ -17,7 +17,7 @@ abstract final class SpinnerDefaults {
 
 /// The look of Spinner, from its contract: the values of its parts, its movements and its numbers.
 class SpinnerLook {
-  const SpinnerLook(this.colors, this.text);
+  const SpinnerLook(this.colors, this.text, this.iconScale);
 
   /// The colours in force, from the theme.
   final PmColors colors;
@@ -25,17 +25,20 @@ class SpinnerLook {
   /// The text styles in force, from the theme.
   final PmText text;
 
+  /// How much larger icons and Spinners are with the text of the user, from the theme.
+  final double iconScale;
+
   double spinnerSize({required PmSpinnerSize size}) => switch (size) {
-    PmSpinnerSize.sm => 14.0,
-    PmSpinnerSize.md => 16.0,
-    PmSpinnerSize.lg => 24.0,
+    PmSpinnerSize.sm => 14.0 * iconScale,
+    PmSpinnerSize.md => 16.0 * iconScale,
+    PmSpinnerSize.lg => 24.0 * iconScale,
   };
 
-  double trackLineWidth() => 2.0;
+  double trackLineWidth() => 2.0 * iconScale;
 
   double trackOpacity() => 0.2;
 
-  double arcLineWidth() => 2.0;
+  double arcLineWidth() => 2.0 * iconScale;
 
   double arcOpacity() => 1.0;
 

@@ -3,6 +3,11 @@ import 'package:flutter/widgets.dart';
 import '../tokens/icons.dart';
 import 'theme.dart';
 
+/// How much larger icons and Spinners are with this text size: as much as a text of 16. A phone may
+/// enlarge a small text more than a large one, but an icon and its lines keep their proportions.
+double iconScaleAt(TextScaler scaler) =>
+    scaler.scale(PmIcons.grid) / PmIcons.grid;
+
 /// An icon of the kit, as in `PmIcon(PmIcons.eye)`, in the colour of the text around it. It says
 /// nothing to a screen reader: the control or the text beside it does.
 class PmIcon extends StatelessWidget {
@@ -10,12 +15,17 @@ class PmIcon extends StatelessWidget {
 
   final PmIconData icon;
 
-  /// Its width and its height. The lines grow with them.
+  /// Its width and its height at a text size of 100%. They grow with the text, and the lines with them.
   final double size;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    size: Size.square(size),
+    size: Size.square(
+      size *
+          iconScaleAt(
+            MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling,
+          ),
+    ),
     painter: _IconPainter(
       icon,
       DefaultTextStyle.of(context).style.color ??

@@ -6,8 +6,8 @@ use std::thread;
 
 use eframe::egui::{Color32, CornerRadius, Sense, Ui, vec2};
 use eframe::wgpu::DeviceType;
-use pickman_egui::Mode;
-use pickman_egui::theme::{Kind, Transition, color32, looping, moving};
+use pickman_egui::theme::{Kind, Transition, color32, looping, moving, paint_icon};
+use pickman_egui::{Icon, Mode, Spinner};
 use pickman_gallery::mounts::Mount;
 use pickman_gallery::options::{Emit, Options};
 use pickman_tokens::{Colors, Motion};
@@ -102,6 +102,32 @@ fn the_window_stays_as_large_when_the_text_grows() {
     assert_eq!((picture.width, picture.height), (1200, 800));
     let behind = color32(Colors::LIGHT.background);
     assert_eq!(drawn(&picture, behind), Some([520, 368, 160, 64]));
+}
+
+/// The icon that has its ends in the corners of a square of 8, with half a line around it.
+fn an_icon(ui: &mut Ui, _: &mut Options, _: &mut Emit<'_>) {
+    let (rect, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::empty());
+    paint_icon(ui, Icon::Close, rect, Colors::LIGHT.foreground);
+}
+
+fn a_spinner(ui: &mut Ui, _: &mut Options, _: &mut Emit<'_>) {
+    Spinner::new().show(ui);
+}
+
+#[test]
+fn an_icon_and_a_spinner_are_twice_as_large_when_the_text_is() {
+    let behind = color32(Colors::LIGHT.background);
+    // The icon itself is 9.5 wide and the ring 16. A soft edge adds up to one pixel on each side.
+    for (mount, name, wide) in [(an_icon as Mount, "an icon", 9.5), (a_spinner, "a Spinner", 16.0)] {
+        for scale in [1.0, 2.0] {
+            let picture = light(mount, &json!({ "name": name, "textScale": scale }));
+            let [_, _, width, height] = drawn(&picture, behind).expect("something is drawn");
+            for side in [width, height] {
+                let more = side as f32 - wide * scale;
+                assert!((0.0..=2.0).contains(&more), "{name} at {scale}: {side}");
+            }
+        }
+    }
 }
 
 #[test]

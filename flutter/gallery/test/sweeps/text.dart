@@ -1,10 +1,16 @@
 // Text follows the size that the user has set (R12): at 200% every text is twice as large, nothing
 // overflows and no text is cut.
 
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman/pickman.dart';
 import 'package:pickman/src/shared/part.dart';
+import 'package:pickman/src/shared/spinner_ring.dart';
+import 'package:pickman/src/theme/icon.dart' show iconScaleAt;
 import 'package:pickman_gallery/pages.dart';
 
 import '../cases/contract.dart';
@@ -44,21 +50,33 @@ Future<List<String>> cutsOf(
 }) async {
   // Flutter itself reports what overflows, once for each widget, while it draws.
   final overflows = <String>{};
+  var atUsualSize = false;
   final before = FlutterError.onError;
-  FlutterError.onError = (details) =>
-      overflows.add(details.exceptionAsString().split('\n').first);
+  FlutterError.onError = (details) {
+    if (atUsualSize) return;
+    overflows.add(details.exceptionAsString().split('\n').first);
+  };
   try {
     return await faultsOf(
       tester,
       example,
-      (alone) async => [
-        ...overflows,
-        ..._faultsOfTexts(
-          WidgetsBinding.instance.rootElement!,
-          contract,
-          textScale,
-        ),
-      ],
+      (alone) async {
+        final root = WidgetsBinding.instance.rootElement!;
+        final faults = [
+          ...overflows,
+          ..._faultsOfTexts(root, contract, textScale),
+        ];
+        final drawings = _drawingsIn(root);
+        // The last look at the example, so the size of the user does not come back.
+        atUsualSize = true;
+        tester.platformDispatcher.textScaleFactorTestValue = 1;
+        await alone.stage.draw();
+        atUsualSize = false;
+        return [
+          ...faults,
+          ..._faultsOfDrawings(drawings, _drawingsIn(root), textScale),
+        ];
+      },
       contract: contract,
       textScale: textScale,
     );
@@ -118,6 +136,132 @@ List<String> _faultsOfTexts(
       // screen reader hears these, and each label stands below them as a whole.
       if (fault != null && !(mayBeCopy && whole.contains(words))) fault,
   ];
+}
+
+/// No icon of the kit is smaller at the usual text size: this is the one of Badge.
+const _smallestIcon = 12;
+
+/// An icon of the kit or a Spinner, as it is drawn.
+typedef _Drawing = ({
+  String name,
+  double width,
+
+  /// How much larger icons are where it stands. An example may set a text size of its own.
+  double iconScale,
+  bool isOverNeighbour,
+});
+
+/// The icons of the kit and the Spinners, whatever holds them, in the order of the page.
+List<_Drawing> _drawingsIn(Element root) {
+  final drawings = <_Drawing>[];
+  void visit(Element element) {
+    final name = switch (element.widget) {
+      PmIcon(:final icon) =>
+        'the icon ${PmIcons.all.entries.firstWhere((one) => one.value == icon).key}',
+      SpinnerRing() => 'a Spinner',
+      _ => null,
+    };
+    if (name != null) {
+      final object = element.renderObject! as RenderBox;
+      drawings.add((
+        name: name,
+        width: _placeOf(object).width,
+        iconScale: iconScaleAt(MediaQuery.textScalerOf(element)),
+        isOverNeighbour: _isOverNeighbour(object),
+      ));
+    }
+    element.debugVisitOnstageChildren(visit);
+  }
+
+  visit(root);
+  return drawings;
+}
+
+/// What is wrong with [drawings], which are as large as [usual] at the usual text size.
+List<String> _faultsOfDrawings(
+  List<_Drawing> drawings,
+  List<_Drawing> usual,
+  double textScale,
+) {
+  // A page that is laid out in another way at a larger size may show others.
+  final areTheSame = listEquals(
+    [for (final one in drawings) one.name],
+    [for (final one in usual) one.name],
+  );
+  return [
+    for (final (index, drawing) in drawings.indexed)
+      if (_faultOfDrawing(drawing, areTheSame ? usual[index] : null, textScale)
+          case final fault?)
+        '${drawing.name} $fault',
+  ];
+}
+
+String? _faultOfDrawing(_Drawing drawing, _Drawing? usual, double textScale) {
+  final right = usual == null
+      ? null
+      : usual.width * drawing.iconScale / usual.iconScale;
+  if (drawing.width <
+      math.max(_smallestIcon * textScale, right ?? 0) - _least) {
+    return 'does not grow with the text size';
+  }
+  if (right != null && drawing.width > right * 1.05 + _least) {
+    return 'grows more than the text';
+  }
+  return drawing.isOverNeighbour
+      ? 'is larger than its part and lies over what stands beside it'
+      : null;
+}
+
+/// Where something stands in the window.
+Rect _placeOf(RenderBox box) =>
+    MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
+
+/// Whether a drawing is larger than what holds it, and is seen over what stands beside that.
+bool _isOverNeighbour(RenderBox drawing) {
+  var seen = _placeOf(drawing);
+  RenderObject child = drawing;
+  for (var parent = drawing.parent; parent != null; parent = parent.parent) {
+    // In a Stack, one thing may stand over another on purpose.
+    if (child.parentData is StackParentData) return false;
+    // What is moved or turned leaves its own place on purpose, and is no larger for it.
+    final isMoved =
+        child is RenderTransform || child is RenderFractionalTranslation;
+    if (child is RenderBox && !isMoved && !_holds(_placeOf(child), seen)) {
+      var isOver = false;
+      parent.visitChildren((other) {
+        if (other != child) isOver = isOver || _drawsIn(other, seen);
+      });
+      if (isOver) return true;
+    }
+    if (parent.describeApproximatePaintClip(child) case final clip?) {
+      seen = seen.intersect(
+        MatrixUtils.transformRect(parent.getTransformTo(null), clip),
+      );
+      if (seen.isEmpty) return false;
+    }
+    child = parent;
+  }
+  return false;
+}
+
+/// Whether [object], or something in it, draws in [place]. A gap is a box too, and draws nothing.
+bool _drawsIn(RenderObject object, Rect place) {
+  final isDrawn = switch (object) {
+    RenderParagraph() ||
+    RenderEditable() ||
+    RenderImage() ||
+    RenderDecoratedBox() => true,
+    RenderCustomPaint(:final painter, :final foregroundPainter) =>
+      painter != null || foregroundPainter != null,
+    _ => false,
+  };
+  if (isDrawn) {
+    final shared = _placeOf(object as RenderBox).intersect(place);
+    if (shared.width > _least && shared.height > _least) return true;
+  }
+  var draws = false;
+  object.visitChildren((child) => draws = draws || _drawsIn(child, place));
+  return draws;
 }
 
 /// Whether a text is as large as the user asks for, by itself or with the line that it stands in.

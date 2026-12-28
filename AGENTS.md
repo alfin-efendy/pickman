@@ -77,6 +77,23 @@ it was asked for something that is no part.
   `bun run gallery <platform>` starts `open(page, choices)` in `tools/gallery/<platform>.ts`.
   Without that file, a command answers "Not built yet." with exit code 2.
 
+## A component is complete
+
+`29-web-coverage.ts`, `39-flutter-coverage.ts` and `49-rust-coverage.ts` fail when a platform that a contract
+sets to `true` lacks one of these, and name the component, the platform and the file. `tools/check/coverage.ts`
+says where each of them stands.
+
+- its code, and the component in that file;
+- a passing case. The cases that ran have to be those of the contract, so the three platforms list the same.
+  A case may be left out only where its `only` does not name the platform;
+- its page in the gallery: `example` with its ending, the file of each fixture that a case or an example of that
+  platform stands in, and the examples in `design/gallery/`;
+- its page in `docs/components/` and the copy in the package.
+
+A platform with a reason has no code: git tracks no file in the folder of the component, nor in that of its
+example and fixtures. As soon as one is there, the contract has to say `true`. When a platform goes back to a
+reason, delete its generated look files by hand, because `bun run generate` leaves them there.
+
 ## The pictures
 
 `bun run pictures <web|flutter|egui> [page]` makes the pictures of a gallery, compares them pixel by
@@ -321,6 +338,8 @@ Its helpers, and what its tests share, stand in `tools/generate/look/svelte/`.
   reduced motion, and `Kind::Look` does not.
 - `rust/gallery` is a library with a small program. A page is one file in `rust/gallery/src/pages/`
   and one entry of `PAGES`; an example that never rests has `moves: true`.
+- A page is one column of 720, as in the other two galleries. An example that is written by hand and is higher
+  than 800 in it gets a window in `window_of` of `pages.rs`, so that its picture shows all of it.
 - The tests of a page stand in `rust/gallery/tests/it/`. `open("tokens --mode dark")` in `window.rs`
   opens the gallery as the command line does, without a screen.
 ## Flutter components and their contracts
@@ -330,7 +349,7 @@ Its helpers, and what its tests share, stand in `tools/generate/look/svelte/`.
 
 - `flutter/pickman/lib/src/<component>/look.g.dart` holds the enums and the entry classes, such as
   `PmButtonVariant` and `PmTabsItem`, `ButtonDefaults` with the default of each option, and
-  `ButtonLook(theme.colors, theme.text)`. Its methods are named after a part and a property, such as
+  `ButtonLook(theme.colors, theme.text, theme.iconScale)`. Its methods are named after a part and a property, such as
   `controlFill(variant: …, states: …)`, and ask only for what that value depends on. They give the
   value for `touch` and `compact`, and null where a value is `none` or left out. Movements are
   constants such as `ButtonLook.controlScaleMotion`; two of one property also carry when they play.
@@ -453,6 +472,32 @@ each case, and `build/cases/flutter/<component>.json` holds what became of it.
 - A page of the gallery is made of the examples in `design/gallery/`. The first comes from
   `example.dart`, where the documentation takes what stands between `// example` and
   `// end of example`. An example with steps shows its start there; its picture shows the steps.
+
+## Icons and the text size
+
+An icon, and a Spinner with its ring, grow with the text of the user on every platform. The size in a
+contract is the one at 100%. egui does so by its zoom factor.
+
+- `tools/generate/look/grows.ts` says which sizes of a contract these are: every length of Spinner, and the
+  `size` of a part called `icon`, `spinner`, `chevron`, `check` or with a name that ends in `Icon` or `Spinner`,
+  unless the part has a fill, a line, a radius or a text of its own. So an icon is a part of its own in a
+  contract, under such a name. The look files then hold `rem` on the web and `* iconScale` in Flutter.
+- `<Icon>` and `PmIcon` grow by themselves, and a number given to them is the size at 100%. An `svg` or an
+  `img` that an application gives to a Button fills the place of the icon.
+- A part draws its icon so that it grows once, and that part alone gives the size:
+  - web: the class of the part, such as `pm-button-icon`, has the size. The part is a grid, as in Button:
+    `display: grid; grid-template: 100% / 100%; flex: none`. A plain `<span>` has no size, and in a block the
+    icon stands 1 px too low. `<Icon width="100%" height="100%">` or
+    `<Spinner aria-hidden="true" style="width: 100%; height: 100%">` in it fills it;
+  - Flutter: `SizedBox.square(dimension: look.iconSize(…), child: FittedBox(child: icon))`, and
+    `spinnerRing(theme, look.spinnerSize(…))`. Never `PmIcon(…, size: look.iconSize(…))`, which grows twice;
+  - egui: `paint_icon(ui, icon, place, color)` or `spinner_ring(ui, place, color)`, with a `place` as large as
+    `look::icon_size(…)` or `look::spinner_size(…)`.
+- What holds an icon grows with it or has room for it at 200%. The sweeps of the web and of Flutter find an
+  icon of the kit or a Spinner that does not grow, that grows more than the text, or that is larger than its
+  part and lies over what stands beside it.
+- A drawing that is no icon, such as the mark in a Checkbox, keeps the size of its box, and has lines of its
+  own: the sweep of the web takes the lines of the icon `check` for that icon.
 
 ## The documentation pages
 
@@ -684,7 +729,8 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
   icon is dimmed by egui, because nobody knows its colours. `over` takes the page to be `background`: on a
   ground far from it, such as a dark panel in light mode, the label of a disabled Button cannot be read.
   Before a component brings such a ground, `over` has to know its colour.
-- `cut_text(ui, text, style, width)` is a text of one line. `paint` takes the response of the control.
+- `cut_text(ui, text, style, width)` is a text of one line, and takes all of `width` once it is cut. `paint`
+  takes the response of the control.
 - `FieldScope::of(ui)` is what a Field around the control says, and is empty without one. `announce` gives
   its texts and states to a screen reader. A component that dims itself leaves that out while the Field
   disables it. Whoever holds a second control beside the one of the Field, such as the Buttons of an Input

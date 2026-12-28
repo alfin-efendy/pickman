@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
 import 'package:pickman/src/shared/field_scope.dart';
+import 'package:pickman/src/shared/spinner_ring.dart';
 import 'package:pickman/src/theme/report.dart';
 
 import '../shared/stage.dart';
@@ -24,6 +25,7 @@ void main() {
   setUp(() => presses = 0);
 
   Widget save({
+    Key? key,
     PmButtonVariant variant = PmButtonVariant.primary,
     PmButtonSize size = PmButtonSize.md,
     bool loading = false,
@@ -31,6 +33,7 @@ void main() {
     Widget? icon,
     FocusNode? focusNode,
   }) => PmButton(
+    key: key,
     label: 'Save',
     variant: variant,
     size: size,
@@ -706,6 +709,70 @@ void main() {
         tester.getRect(find.text('Save')).left - tester.getRect(button).left,
         12 + 14 + 6,
       );
+    });
+  });
+
+  group('at a text size of 200%', () {
+    Widget twice(Widget child) => app(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+        child: child,
+      ),
+    );
+    final part = find.byType(PmIcon);
+    final ring = find.byType(SpinnerRing);
+
+    testWidgets('its icon and its Spinner are twice as large', (tester) async {
+      for (final (size, side) in [
+        (PmButtonSize.sm, 28.0),
+        (PmButtonSize.md, 32.0),
+        (PmButtonSize.lg, 32.0),
+      ]) {
+        const eye = PmIcon(PmIcons.eye);
+        await tester.pumpWidget(
+          twice(
+            save(key: ValueKey(size), size: size, icon: eye, loading: true),
+          ),
+        );
+        for (final one in [part, ring]) {
+          final Rect(:width, :height) = tester.getRect(one);
+          expect(width, closeTo(side, 0.001), reason: '$size');
+          expect(height, closeTo(side, 0.001), reason: '$size');
+        }
+        // The gap behind the Spinner is the one it had.
+        expect(
+          tester.getRect(part).left - tester.getRect(ring).right,
+          closeTo(size == PmButtonSize.sm ? 6 : 8, 0.001),
+        );
+      }
+    });
+
+    testWidgets('in the icon sizes it stays a circle around its icon', (
+      tester,
+    ) async {
+      for (final (size, side) in [
+        (PmButtonSize.iconSm, 40.0),
+        (PmButtonSize.icon, 48.0),
+        (PmButtonSize.iconLg, 56.0),
+      ]) {
+        const eye = PmIcon(PmIcons.eye);
+        for (final loading in [false, true]) {
+          await tester.pumpWidget(
+            twice(
+              save(
+                key: ValueKey((size, loading)),
+                size: size,
+                icon: eye,
+                loading: loading,
+              ),
+            ),
+          );
+          expect(tester.getSize(button), Size.square(side));
+          final drawn = tester.getRect(loading ? ring : part);
+          expect(drawn.width, closeTo(32, 0.001));
+          expect(drawn.center, tester.getCenter(button));
+        }
+      }
     });
   });
 

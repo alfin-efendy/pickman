@@ -203,6 +203,63 @@ test.describe("the sweep of text at 200% finds", () => {
     ])
   })
 
+  test("an icon of the kit, or a Spinner, that does not grow", async ({ browser, trial }) => {
+    const side = (length: string) => `style="display: block; width: ${length}; height: ${length}"`
+    const icon = (length: string) =>
+      `<svg ${side(length)} viewBox="0 0 16 16"><path d="M4 6L8 10L12 6" /></svg>`
+    const spinner = (length: string) => `<b class="pm-spinner" ${side(length)}><svg></svg></b>`
+    expect(await atTwice(browser, trial({ html: icon("16px") + spinner("16px") }))).toEqual([
+      "the icon chevron does not grow with the text size",
+      "a Spinner does not grow with the text size",
+    ])
+    expect(await atTwice(browser, trial({ html: icon("1rem") + spinner("1rem") }))).toEqual([])
+    // The drawing of an application is its own affair.
+    const own = `<svg ${side("16px")} viewBox="0 0 16 16"><path d="M1 1L8 8" /></svg>`
+    expect(await atTwice(browser, trial({ html: own }))).toEqual([])
+  })
+
+  test("an icon of the kit, or a Spinner, that grows more than the text", async ({ browser, trial }) => {
+    // 16 at the usual size and 64 at 200%, as when it grows twice.
+    const side = `style="display: block; width: calc(3rem - 32px); height: calc(3rem - 32px)"`
+    const icon = `<svg ${side} viewBox="0 0 16 16"><path d="M4 6L8 10L12 6" /></svg>`
+    const spinner = `<b class="pm-spinner" ${side}><svg></svg></b>`
+    expect(await atTwice(browser, trial({ html: icon + spinner }))).toEqual([
+      "the icon chevron grows more than the text",
+      "a Spinner grows more than the text",
+    ])
+  })
+
+  test("an icon that is larger than its part and lies over what stands beside it", async ({
+    browser,
+    trial,
+  }) => {
+    const beside = (part: string, icon: string, gap = 8) =>
+      `<div style="display: flex; gap: ${gap}px"><span data-part="icon" style="flex: none; width: 16px; height: 16px; ${part}">` +
+      `<svg style="display: block" width="${icon}" height="${icon}" viewBox="0 0 16 16"><path d="M4 6L8 10L12 6" /></svg></span><span>Words</span></div>`
+    const chevron = `<svg style="display: block; flex: none" width="1rem" height="1rem" viewBox="0 0 16 16"><path d="M4 6L8 10L12 6" /></svg>`
+    const wrong = beside("", "1rem")
+    // The words beside it may stand in an element of their own or not.
+    const inArea = `<div style="height: 200px; overflow: auto">${wrong}</div>`
+    for (const html of [wrong, wrong.replace("<span>Words</span>", "Words"), inArea])
+      expect(await atTwice(browser, trial({ html })), html).toEqual([
+        "the icon chevron is larger than its part and lies over what stands beside it",
+      ])
+    const right = [
+      // As large as its part, which grows.
+      beside("width: 1rem; height: 1rem", "100%"),
+      // It reaches out, and only into the gap.
+      beside("", "1rem", 24),
+      // On the corner of something, where it is placed to lie over what is there.
+      `<div style="display: flex; position: relative">${beside("position: absolute", "1rem")}<span>Words</span></div>`,
+      // What reaches out is cut off.
+      beside("overflow: clip", "1rem"),
+      // Out of sight in an area that scrolls, and so not over what stands below it or behind it.
+      `<div style="height: 80px; overflow-y: auto">${`<p>${chevron}</p>`.repeat(9)}</div><p style="height: 900px; background: silver">Below</p>`,
+      `<div style="display: flex"><div style="display: flex; flex: none; width: 80px; overflow-x: auto">${chevron.repeat(9)}</div><p>Behind it stand more words than one</p></div>`,
+    ]
+    for (const html of right) expect(await atTwice(browser, trial({ html })), html).toEqual([])
+  })
+
   test("a box that does not grow with the text on it", async ({ browser, trial }) => {
     const html = tight("height: 40px; line-height: 2.5rem; width: 600px; background: silver")
     const sticksOut = [`the text "${LONG}" sticks out of what it is drawn on`]

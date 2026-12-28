@@ -212,16 +212,16 @@
     ],
     "files": {
       "flutter/pickman/fonts/Inter.ttf": {
-        "bytes": 421792,
-        "sha256": "cbfda89034bffc9b98dfed75120e538d61798d3c5b6bf436dfa78fc9580c6027"
+        "bytes": 424520,
+        "sha256": "51e3200293c258135886b18c3c387a005ebc8f1c8cc22177f087bb6a6a6fc85c"
       },
       "rust/crates/tokens/fonts/Inter.ttf": {
-        "bytes": 421792,
-        "sha256": "cbfda89034bffc9b98dfed75120e538d61798d3c5b6bf436dfa78fc9580c6027"
+        "bytes": 424520,
+        "sha256": "51e3200293c258135886b18c3c387a005ebc8f1c8cc22177f087bb6a6a6fc85c"
       },
       "web/svelte/src/tokens/fonts/Inter.woff2": {
-        "bytes": 166632,
-        "sha256": "732b809a902e4827f40fc333e67beb7e5c33878ca7e9d1a6b66b8ef0e94366ab"
+        "bytes": 169440,
+        "sha256": "c687419eaafa25fae7e0251a41ecd2d03833ea3577cec9a1cf5a0574b1823050"
       }
     }
   },
@@ -435,16 +435,16 @@
     ],
     "files": {
       "flutter/pickman/fonts/JetBrainsMono.ttf": {
-        "bytes": 162244,
-        "sha256": "89a8866b32df64ccd35cca8918563fb048ceaf7c75a2fea7cbd0a585345168a5"
+        "bytes": 164672,
+        "sha256": "e047e130be7094e631c2def446f61cd460dba79d46da4b0a3ead1754ab5687ea"
       },
       "rust/crates/tokens/fonts/JetBrainsMono.ttf": {
-        "bytes": 162244,
-        "sha256": "89a8866b32df64ccd35cca8918563fb048ceaf7c75a2fea7cbd0a585345168a5"
+        "bytes": 164672,
+        "sha256": "e047e130be7094e631c2def446f61cd460dba79d46da4b0a3ead1754ab5687ea"
       },
       "web/svelte/src/tokens/fonts/JetBrainsMono.woff2": {
-        "bytes": 62672,
-        "sha256": "8c2b3dc27bd91c48536eabcf2f4b6b172a757893b941b5a5cb197a0fed9faec0"
+        "bytes": 65272,
+        "sha256": "7da72ec91228e771044e2d71cbcb6163fc045a167e70c5b221515d18087c35f3"
       }
     }
   }

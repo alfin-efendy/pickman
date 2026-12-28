@@ -56,6 +56,16 @@ test.describe("the look of a Button", () => {
     })
   })
 
+  test("the line under a link stands where the font wants it, as in Flutter and in egui", async ({
+    open,
+  }) => {
+    await open("Button", { with: { ...save, variant: "link" } }, async (page) => {
+      await mouseTo(page, await middleOf(page, "control"))
+      expect(await styleOf(page, "label", "text-decoration-line")).toEqual(["underline"])
+      expect(await styleOf(page, "label", "text-underline-position")).toEqual(["from-font"])
+    })
+  })
+
   test("the right button of the mouse shows no press", async ({ open }) => {
     await open("Button", { with: save }, async (page) => {
       await mouseTo(page, await middleOf(page, "control"))
@@ -183,6 +193,65 @@ test.describe("the look of a Button", () => {
       })
     }
   })
+})
+
+test.describe("a Button for somebody with a text size of 200%", () => {
+  const large = { ...save, icon: "eye", loading: true }
+
+  test("has an icon and a Spinner twice as large, with the gaps it had", async ({ open }) => {
+    for (const [size, twice, gap] of [
+      ["sm", 28, 6],
+      ["md", 32, 8],
+      ["lg", 32, 8],
+    ] as const) {
+      await open("Button", { with: { ...large, size }, textScale: 2 }, async (page) => {
+        const [spinner, icon, label] = await Promise.all(
+          ["spinner", "icon", "label"].map((part) => boxOf(page, part)),
+        )
+        expect([spinner, icon], size).toMatchObject(Array(2).fill({ width: twice, height: twice }))
+        expect(icon!.left - spinner!.right).toBeCloseTo(gap, 1)
+        expect(label!.left - icon!.right).toBeCloseTo(gap, 1)
+      })
+    }
+  })
+
+  test("stays a circle around its icon in the icon sizes", async ({ open }) => {
+    for (const [size, side] of [
+      ["iconSm", 64],
+      ["icon", 80],
+      ["iconLg", 96],
+    ] as const)
+      for (const loading of [false, true])
+        await open("Button", { with: { ...large, loading, size }, textScale: 2 }, async (page) => {
+          expect(await boxOf(page, "control"), size).toMatchObject({ width: side, height: side })
+          const drawn = await boxOf(page, loading ? "spinner" : "icon")
+          expect(drawn, size).toMatchObject({ width: 32, height: 32 })
+          expect(drawn.left + 16).toBeCloseTo((await middleOf(page, "control")).x, 1)
+        })
+  })
+})
+
+test("an icon that an application draws is as large as one of the kit, at every text size", async ({
+  open,
+}) => {
+  const sidesAt = (textScale: number) =>
+    open("own-icons", { textScale }, (page) =>
+      page.evaluate(() =>
+        Object.fromEntries(
+          [...document.querySelectorAll<HTMLElement>("[data-own]")].map((one) => {
+            const { width, height } = one.getBoundingClientRect()
+            return [one.dataset["own"], [width, height]]
+          }),
+        ),
+      ),
+    )
+  const square = (side: number) => [side, side]
+  const usual = { sized: 16, large: 14, loaded: 16, kept: 8, alone: 16, number: 24, px: 24 }
+  const twice = { sized: 32, large: 28, loaded: 32, kept: 8, alone: 32, number: 48, px: 24 }
+  const squares = (sides: { [name: string]: number }) =>
+    Object.fromEntries(Object.entries(sides).map(([name, side]) => [name, square(side)]))
+  expect(await sidesAt(1)).toEqual(squares(usual))
+  expect(await sidesAt(2)).toEqual(squares(twice))
 })
 
 test.describe("a finger on a Button", () => {

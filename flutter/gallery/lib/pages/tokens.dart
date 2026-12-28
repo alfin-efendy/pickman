@@ -15,6 +15,7 @@ final tokensPage = GalleryPage('tokens', [
     window: const Size(390, 1720),
   ),
   GalleryExample('text', (_) => const _Text()),
+  GalleryExample('signs', (_) => const _Signs()),
   GalleryExample('sizes', (_) => const _Sizes(), window: const Size(390, 920)),
   GalleryExample('shadows', (_) => const _Shadows()),
   GalleryExample('icons', (_) => const _Icons()),
@@ -307,6 +308,34 @@ class _Text extends StatelessWidget {
             children: [
               Text(name, style: text.label),
               Quiet(families(family)),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// The signs that neither font would have by its letters and its punctuation.
+class _Signs extends StatelessWidget {
+  const _Signs();
+
+  @override
+  Widget build(BuildContext context) {
+    final PmThemeData(:space, :text) = PmTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: space.s16,
+      children: [
+        for (final (name, style) in [
+          ('Inter', text.body),
+          ('JetBrains Mono', text.code),
+        ])
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: space.s2,
+            children: [
+              Text('− ™ № ← ↑ → ↓ ↔ ↕ ↖ ↗ ↘ ↙', style: style),
+              Quiet(name),
             ],
           ),
       ],

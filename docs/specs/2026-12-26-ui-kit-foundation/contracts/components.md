@@ -25,7 +25,8 @@ A section below only names what it adds to these rules or changes in them.
 - A number is a CSS pixel on the web, a logical pixel in Flutter and a point in egui.
 - `control.pointer.*` heights are for the web and egui, `control.touch.*` heights for Flutter. A table writes `control.md` for the pair. A phone's browser gets the web's sizes.
 - A height is a minimum. It grows when the user's text is larger.
-- On the web, text sizes, line heights and control heights are written in `rem`, with 16 px to 1 rem. All other sizes are in px.
+- On the web, text sizes, line heights and control heights are written in `rem`, with 16 px to 1 rem. All other sizes are in px, except those of icons and Spinners.
+- An icon, and a Spinner with its ring, grow with the user's text size as the text beside them does: in `rem` on the web, by the text scale in Flutter, and by the zoom factor in egui. A size in a contract is the size at 100%.
 - The press area is at least 24 by 24 on the web and in egui, and at least 48 by 48 in Flutter. It may be larger than what is drawn. Two press areas do not overlap.
 - "Start" and "end" follow the reading direction on the web and in Flutter. In egui, start is left and end is right.
 - A line is drawn inside the edge of its part and takes no extra room. It is 1 wide where no width is given.

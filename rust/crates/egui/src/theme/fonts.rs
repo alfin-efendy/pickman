@@ -2,7 +2,7 @@
 //! takes a family and a size, and knows no weight.
 //!
 //! The families of the application stay as they are. They stand behind the font of the kit, so that
-//! a letter it lacks, such as an arrow, still finds a font.
+//! a letter it lacks, such as an emoji, still finds a font.
 
 use std::sync::{Arc, LazyLock};
 

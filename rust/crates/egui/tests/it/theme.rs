@@ -216,7 +216,7 @@ fn a_style_is_laid_out_with_its_size_its_line_and_its_tracking() {
 
 #[test]
 fn the_fonts_of_the_application_stand_behind_the_one_of_the_kit() {
-    // So a letter that Inter lacks, such as an arrow, is not drawn as a box.
+    // So a letter that Inter lacks, such as an emoji, is not drawn as a box.
     let ctx = rested();
     ctx.set_fonts(application_fonts());
     frame(&ctx, 16.0, |_| ());

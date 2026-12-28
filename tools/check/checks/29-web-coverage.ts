@@ -1,0 +1,10 @@
+// Every component whose contract says so is complete on the web: its code, its passing cases, its page in
+// the gallery and its page in the documentation. coverage.ts says what each of them is. The check of the
+// tests, which comes first, has taken away what an earlier run wrote of the cases.
+
+import { coverageOn } from "../coverage"
+import type { CheckInput, CheckResult } from "../types"
+
+export const part = "web"
+
+export const run = (input: CheckInput): CheckResult => coverageOn("web", input)

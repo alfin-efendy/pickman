@@ -34,13 +34,16 @@ abstract final class ButtonDefaults {
 
 /// The look of Button, from its contract: the values of its parts, its movements and its numbers.
 class ButtonLook {
-  const ButtonLook(this.colors, this.text);
+  const ButtonLook(this.colors, this.text, this.iconScale);
 
   /// The colours in force, from the theme.
   final PmColors colors;
 
   /// The text styles in force, from the theme.
   final PmText text;
+
+  /// How much larger icons and Spinners are with the text of the user, from the theme.
+  final double iconScale;
 
   double controlHeight({required PmButtonSize size}) => switch (size) {
     PmButtonSize.sm => PmControl.base.touchSm,
@@ -162,21 +165,21 @@ class ButtonLook {
   };
 
   double iconSize({required PmButtonSize size}) => switch (size) {
-    PmButtonSize.sm => 14.0,
-    PmButtonSize.md => 16.0,
-    PmButtonSize.lg => 16.0,
-    PmButtonSize.iconSm => 16.0,
-    PmButtonSize.icon => 16.0,
-    PmButtonSize.iconLg => 16.0,
+    PmButtonSize.sm => 14.0 * iconScale,
+    PmButtonSize.md => 16.0 * iconScale,
+    PmButtonSize.lg => 16.0 * iconScale,
+    PmButtonSize.iconSm => 16.0 * iconScale,
+    PmButtonSize.icon => 16.0 * iconScale,
+    PmButtonSize.iconLg => 16.0 * iconScale,
   };
 
   double spinnerSize({required PmButtonSize size}) => switch (size) {
-    PmButtonSize.sm => 14.0,
-    PmButtonSize.md => 16.0,
-    PmButtonSize.lg => 16.0,
-    PmButtonSize.iconSm => 16.0,
-    PmButtonSize.icon => 16.0,
-    PmButtonSize.iconLg => 16.0,
+    PmButtonSize.sm => 14.0 * iconScale,
+    PmButtonSize.md => 16.0 * iconScale,
+    PmButtonSize.lg => 16.0 * iconScale,
+    PmButtonSize.iconSm => 16.0 * iconScale,
+    PmButtonSize.icon => 16.0 * iconScale,
+    PmButtonSize.iconLg => 16.0 * iconScale,
   };
 
   /// The smallest press area, in both directions.

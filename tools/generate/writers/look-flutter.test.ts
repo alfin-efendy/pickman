@@ -174,6 +174,20 @@ describe("the names of Button", () => {
     ])
   })
 
+  test("give an icon and the ring of a Spinner sizes that grow with the text, and nothing else", () => {
+    const files = written(["Button", "Spinner", "Switch"].map(contractOf))
+    const growing = (component: string) =>
+      [
+        ...(files[`${LIBRARY}/${component}/look.g.dart`] ?? "").matchAll(
+          /^ {2}double\?? (\w+)\([^)]*\) => ([^;]*);/gm,
+        ),
+      ].flatMap(([, name, body]) => (body!.includes("iconScale") ? [name] : []))
+    expect(growing("button")).toEqual(["iconSize", "spinnerSize"])
+    expect(growing("spinner")).toEqual(["spinnerSize", "trackLineWidth", "arcLineWidth"])
+    expect(growing("switch")).toEqual([])
+    expect(files[`${LIBRARY}/button/look.g.dart`]).toContain("PmButtonSize.sm => 14.0 * iconScale,")
+  })
+
   test("hold no type and no value of an option that only the web has", () => {
     expect(button()).toContain("abstract final class ButtonDefaults {")
     expect(button()).not.toMatch(/href|submit|ButtonType|static const \w+ type\b/)

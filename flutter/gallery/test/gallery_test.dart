@@ -403,6 +403,7 @@ void main() {
           'tokens': [
             ('colors', false),
             ('text', false),
+            ('signs', false),
             ('sizes', false),
             ('shadows', false),
             ('icons', false),

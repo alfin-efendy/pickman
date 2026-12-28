@@ -15,6 +15,7 @@ import InAFrame from "./in-a-frame.svelte"
 import InAList from "./in-a-list.svelte"
 import InRows from "./in-rows.svelte"
 import InShadowRoots from "./in-shadow-roots.svelte"
+import OwnIcons from "./own-icons.svelte"
 import WithALabel from "./with-a-label.svelte"
 
 const compositions: { [name: string]: Component<any> } = {
@@ -28,6 +29,7 @@ const compositions: { [name: string]: Component<any> } = {
   "in-a-list": InAList,
   "in-rows": InRows,
   "in-shadow-roots": InShadowRoots,
+  "own-icons": OwnIcons,
   "with-a-label": WithALabel,
 }
 

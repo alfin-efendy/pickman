@@ -39,6 +39,10 @@ BLOCKS = [
     (0x00A0, 0x00FF),  # Latin-1 Supplement: "¢", "£", "¥", "·", "×"
     (0x02B0, 0x036F),  # modifier letters and the accents that combine with a letter
     (0x2000, 0x206F),  # General Punctuation
+    (0x2116, 0x2116),  # the numero sign
+    (0x2122, 0x2122),  # the trade mark
+    (0x2190, 0x2199),  # the ten plain arrows
+    (0x2212, 0x2212),  # the minus sign
 ]
 
 # What the tool keeps by itself (kerning, marks, local forms, fractions, ligatures), and the figures

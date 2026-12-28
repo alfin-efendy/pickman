@@ -31,10 +31,11 @@ class PmSpinner extends StatelessWidget {
   }
 }
 
-SpinnerLook _lookOf(PmThemeData theme) => SpinnerLook(theme.colors, theme.text);
+SpinnerLook _lookOf(PmThemeData theme) =>
+    SpinnerLook(theme.colors, theme.text, theme.iconScale);
 
-/// The ring of Spinner alone, [size] wide, for use inside another component. That component
-/// announces itself as busy, so the ring is not announced.
+/// The ring of Spinner alone, [size] wide as the look of a component gives it, for use inside another
+/// component. That component announces itself as busy, so the ring is not announced.
 SpinnerRing spinnerRing(PmThemeData theme, double size) {
   final look = _lookOf(theme);
   return SpinnerRing(

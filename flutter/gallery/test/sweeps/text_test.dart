@@ -1,8 +1,11 @@
 // The sweep for text at 200%, proven with trial examples that each leave one text too little room.
 // Every one of them has room enough for text of the usual size.
 
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman/pickman.dart';
 import 'package:pickman/src/shared/part.dart';
 import 'package:pickman_gallery/mounts.g.dart';
 
@@ -65,6 +68,28 @@ final _pill = ClipRect(
 /// At most two lines, with an ellipsis at the end of the last one.
 const _twoLines = Text(_sentence, maxLines: 2, overflow: TextOverflow.ellipsis);
 
+/// An icon that grows out of a part of 16, on all four sides alike.
+Widget _tightIcon({Clip clip = Clip.none}) => ClipRect(
+  clipBehavior: clip,
+  child: const SizedBox.square(
+    dimension: 16,
+    child: OverflowBox(
+      maxWidth: double.infinity,
+      maxHeight: double.infinity,
+      child: PmIcon(PmIcons.eye),
+    ),
+  ),
+);
+
+Widget _besideWords(double gap, {Clip clip = Clip.none}) => Row(
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    _tightIcon(clip: clip),
+    SizedBox(width: gap),
+    const Text(_words),
+  ],
+);
+
 /// A contract by its name alone.
 CaseContract called(String name) => CaseContract({...trial.json, 'name': name});
 
@@ -101,6 +126,61 @@ void main() {
       'a text in a box that does not grow with it',
       (_, _) => room(height: 24, child: const Text(_words)),
       fault: '"$_words" is cut',
+    ),
+    _trial(
+      'an icon in a box that does not grow with the text',
+      (_, _) => const SizedBox.square(
+        dimension: 16,
+        child: FittedBox(child: PmIcon(PmIcons.eye)),
+      ),
+      fault: 'the icon eye does not grow with the text size',
+    ),
+    _trial(
+      'a Spinner in a box that does not grow with the text',
+      (_, _) => const SizedBox.square(
+        dimension: 16,
+        child: FittedBox(child: PmSpinner()),
+      ),
+      fault: 'a Spinner does not grow with the text size',
+    ),
+    _trial(
+      'an icon of 24 that does not grow',
+      (_, _) => const SizedBox.square(
+        dimension: 24,
+        child: FittedBox(child: PmIcon(PmIcons.eye)),
+      ),
+      fault: 'the icon eye does not grow with the text size',
+    ),
+    _trial(
+      'a large Spinner that does not grow',
+      (_, _) => const SizedBox.square(
+        dimension: 24,
+        child: FittedBox(child: PmSpinner(size: PmSpinnerSize.lg)),
+      ),
+      fault: 'a Spinner does not grow with the text size',
+    ),
+    _trial(
+      'an icon that is given a size which has grown already',
+      (_, _) => Builder(
+        builder: (context) =>
+            PmIcon(PmIcons.eye, size: 16 * PmTheme.of(context).iconScale),
+      ),
+      fault: 'the icon eye grows more than the text',
+    ),
+    _trial(
+      'a Spinner that grows twice',
+      (_, _) => Builder(
+        builder: (context) => SizedBox.square(
+          dimension: 16 * math.pow(PmTheme.of(context).iconScale, 2).toDouble(),
+          child: const FittedBox(child: PmSpinner()),
+        ),
+      ),
+      fault: 'a Spinner grows more than the text',
+    ),
+    _trial(
+      'an icon that is larger than its part and lies over what stands beside it',
+      (_, _) => _besideWords(4),
+      fault: 'the icon eye is larger than its part and lies over what stands beside it',
     ),
     _trial(
       'a text on one line that ends with an ellipsis, in no component that may',
@@ -235,6 +315,59 @@ void main() {
   }
 
   for (final (:name, fault: _, :mount, :example, :contract) in [
+    _trial(
+      'an icon and a Spinner by themselves',
+      (_, _) => stack(const [PmIcon(PmIcons.eye), PmSpinner()]),
+    ),
+    _trial(
+      'an icon that reaches out of its part into the gap alone',
+      (_, _) => _besideWords(24),
+    ),
+    _trial(
+      'an icon that reaches out of its part and is cut off there',
+      (_, _) => _besideWords(4, clip: Clip.hardEdge),
+    ),
+    _trial(
+      'an icon on the corner of something',
+      (_, _) => stack([
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            const Text(_words),
+            Positioned(right: 0, top: 0, child: _tightIcon()),
+          ],
+        ),
+      ]),
+    ),
+    _trial(
+      'an icon as large as its part that is moved onto something',
+      (_, _) => stack([
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(_words),
+            Transform.translate(
+              offset: const Offset(-12, -8),
+              child: const PmIcon(PmIcons.eye),
+            ),
+          ],
+        ),
+      ]),
+    ),
+    _trial(
+      'an icon that is on its way round, close to its words',
+      (_, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Transform.rotate(
+            angle: math.pi / 4,
+            child: const PmIcon(PmIcons.chevron),
+          ),
+          const SizedBox(width: 2),
+          const Text(_words),
+        ],
+      ),
+    ),
     _trial(
       'a text that wraps',
       (_, _) => room(width: 120, child: const Text(_words)),

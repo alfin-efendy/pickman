@@ -14,7 +14,7 @@ use egui_kittest::HarnessBuilder;
 use pickman_gallery::frame;
 use pickman_gallery::mounts::{COMPONENTS, Mount};
 use pickman_gallery::options::Options;
-use pickman_gallery::pages::Page;
+use pickman_gallery::pages::{Page, window_of};
 use serde_json::{Value as Json, json};
 
 use crate::runner::contract::{Contract, entries, only_known, value_of};
@@ -76,7 +76,10 @@ impl Shown {
         };
         let Some(component) = COMPONENTS.iter().find(|one| one.name == page.name) else {
             let by_hand = page.examples.iter().map(|one| {
-                let example = json!({ "name": one.name, "moves": one.moves });
+                let mut example = json!({ "name": one.name, "moves": one.moves });
+                if let Some([width, height]) = window_of(page.name, one.name) {
+                    example["window"] = json!({ "width": width, "height": height });
+                }
                 shown(Draw::ByHand(one.draw), &example)
             });
             return by_hand.collect();

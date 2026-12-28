@@ -61,7 +61,7 @@ test("bun run gallery web tokens --mode dark --accent violet shows every token a
       ["Reduced motion", "System"],
       ["Accent", "Violet"],
     ])
-    expect(await examplesOf(page)).toEqual(["colors", "text", "sizes", "shadows", "icons"])
+    expect(await examplesOf(page)).toEqual(["colors", "text", "signs", "sizes", "shadows", "icons"])
     const expected = tokens.filter((token) => !moves(token))
     expect(expected.length).toBeGreaterThan(100)
     expect(await missingOn(page, expected)).toEqual([])

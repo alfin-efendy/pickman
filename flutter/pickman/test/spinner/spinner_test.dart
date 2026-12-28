@@ -84,6 +84,19 @@ void main() {
     },
   );
 
+  testWidgets('it and its ring are twice as large at a text size of 200%', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+        child: around(const PmSpinner()),
+      ),
+    );
+    expect(tester.getSize(find.byType(PmSpinner)), const Size.square(32));
+    expect([for (final arc in drawn(tester)) arc.width], [4, 4]);
+  });
+
   testWidgets(
     'under reduced motion it stands still and its opacity goes to 0.4 and back',
     (tester) async {

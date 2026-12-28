@@ -1,6 +1,6 @@
 // Writes the tokens as CSS variables for the Svelte package.
 // A colour that differs between the modes becomes one variable with light-dark().
-// Text sizes, line heights and control heights are in rem; all other sizes are in px.
+// Text sizes, line heights and control heights are in rem; all other tokens are in px.
 
 import { cssVariable } from "../names"
 import { formatColor } from "../../../web/svelte/src/behavior/accent"

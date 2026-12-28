@@ -5,6 +5,7 @@ import type { Contract } from "../../../contracts/types"
 import { mapOf, type End } from "../../../contracts/value"
 import type { AxisMap, Value } from "../../../contracts/types"
 import { GENERATED_BY } from "../../types"
+import { growsWithText } from "../grows"
 import { capital } from "./dart"
 import { movementsOf, numbersOf, type Member } from "./motion"
 import { defaultsOf, type Types } from "./types"
@@ -22,7 +23,7 @@ function methodsOf(contract: Contract, types: Types): { members: Member[]; style
   for (const [part, { about: _about, on: _on, ...values }] of Object.entries(contract.parts))
     for (const [property, value] of Object.entries(values) as [string, Value][]) {
       const name = part + capital(property)
-      members.push({ name, lines: [method(name, property, value)] })
+      members.push({ name, lines: [method(name, property, value, growsWithText(contract, part, property))] })
     }
   if (contract.access.press !== undefined)
     members.push({
@@ -64,13 +65,16 @@ export function lookOf(types: Types): string {
   const look = [
     `/// The look of ${name}, from its contract: the values of its parts, its movements and its numbers.`,
     `class ${name}Look {`,
-    `  const ${name}Look(this.colors, this.text);`,
+    `  const ${name}Look(this.colors, this.text, this.iconScale);`,
     "",
     "  /// The colours in force, from the theme.",
     "  final PmColors colors;",
     "",
     "  /// The text styles in force, from the theme.",
     "  final PmText text;",
+    "",
+    "  /// How much larger icons and Spinners are with the text of the user, from the theme.",
+    "  final double iconScale;",
     ...all.flatMap(({ lines }) => ["", ...lines]),
     ...styles.flatMap((style) => ["", style]),
     "}",

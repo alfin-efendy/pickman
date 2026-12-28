@@ -91,6 +91,18 @@ test("the ring of a Spinner fills its place and stays inside it, whatever its si
   }
 })
 
+test("a Spinner and its ring are twice as large at a text size of 200%", async ({ open }) => {
+  const drawn = await open("Spinner", { textScale: 2 }, (page) =>
+    page.evaluate(() => {
+      const circle = stage.partCalled("arc") as SVGCircleElement
+      const { width, height } = stage.partCalled("spinner")!.getBoundingClientRect()
+      const line = parseFloat(getComputedStyle(circle).strokeWidth)
+      return { width, height, line, ring: circle.getBBox().width + line }
+    }),
+  )
+  expect(drawn).toEqual({ width: 32, height: 32, line: 4, ring: 32 })
+})
+
 test("a Spinner hands on the attributes that it does not know, and keeps its own look", async ({ open }) => {
   const given = { class: "mine", style: "margin-top: 3px", id: "wait", "data-part": "busy" }
   const seen = await open("Spinner", { with: given }, (page) =>

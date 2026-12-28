@@ -534,11 +534,21 @@ fn a_link_has_no_fill_and_is_underlined_under_the_mouse() {
     let mut stage = Stage::open(|ui| {
         save().variant(ButtonVariant::Link).show(ui);
     });
-    assert_eq!(stage.underlines(), 0);
+    assert_eq!(stage.underlines(), []);
     let middle = stage.part("control").center();
     stage.point(middle);
     stage.rest();
-    assert_eq!(stage.underlines(), 1);
+    let [line] = stage.underlines()[..] else {
+        panic!("one line: {:?}", stage.underlines())
+    };
+    let label = stage.part("label");
+    assert_eq!(
+        (line.left(), line.right(), line.height()),
+        (label.left(), label.right(), 1.0)
+    );
+    // The letters of 14 have their baseline 15.1 below the top of their line of 20, and Inter wants the line
+    // 348 of 2048 below that. The other two toolkits ask the font too.
+    assert_near(line.top() - label.top(), 15.1 + 14.0 * 348.0 / 2048.0, 0.5);
 }
 
 #[test]
@@ -818,6 +828,24 @@ fn every_size_has_its_height_and_its_padding() {
 }
 
 #[test]
+fn an_icon_behind_a_cut_label_stands_at_the_end() {
+    let mut stage = Stage::open(|ui| {
+        ui.set_max_width(200.0);
+        Button::new("Save changes and run the tests of every project")
+            .icon_end(Icon::Chevron)
+            .show(ui);
+    });
+    stage.rest();
+    let (control, label, icon) = (stage.part("control"), stage.part("label"), stage.part("icon"));
+    assert_eq!(control.width(), 200.0);
+    assert_eq!(
+        (label.left(), icon.right()),
+        (control.left() + 20.0, control.right() - 20.0)
+    );
+    assert_eq!(icon.left() - label.right(), 8.0);
+}
+
+#[test]
 fn a_label_that_is_too_long_ends_with_an_ellipsis_and_is_announced_whole() {
     let label = "Save changes and run the tests of every project on this device";
     let width = Cell::new(200.0);
@@ -827,7 +855,7 @@ fn a_label_that_is_too_long_ends_with_an_ellipsis_and_is_announced_whole() {
     });
     let (control, text) = (stage.part("control"), stage.text());
     assert!(text.is_cut);
-    assert!(control.width() <= 200.0, "{control}");
+    assert_eq!(control.width(), 200.0, "as wide as its room");
     let inside = control.shrink2(vec2(20.0, 0.0)).expand(0.05);
     assert!(inside.contains_rect(text.rect), "{} in {inside}", text.rect);
     assert_eq!(stage.node(Role::Button).label(), Some(label));

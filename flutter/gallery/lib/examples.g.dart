@@ -46,6 +46,9 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
     {'name': 'loading', 'with': {'label': 'Save changes', 'loading': true}, 'moves': true},
     {'name': 'icon-loading', 'with': {'label': 'Show key', 'variant': 'ghost', 'size': 'iconSm', 'icon': 'eye', 'loading': true}, 'moves': true},
     {'name': 'long-text', 'with': {'label': 'Save changes and run the tests of every project on this device'}, 'window': {'width': 320, 'height': 200}},
+    {'name': 'large-text', 'with': {'label': 'Add command', 'variant': 'outline', 'icon': 'plus'}, 'textScale': 2},
+    {'name': 'large-text-icon', 'with': {'label': 'Close', 'variant': 'outline', 'size': 'icon', 'icon': 'close'}, 'textScale': 2},
+    {'name': 'large-text-loading', 'with': {'label': 'Save changes', 'loading': true}, 'textScale': 2, 'moves': true},
   ],
   // end of Button
 
@@ -111,6 +114,7 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
     {'name': 'small', 'with': {'size': 'sm'}, 'moves': true},
     {'name': 'large', 'with': {'size': 'lg'}, 'moves': true},
     {'name': 'own-label', 'with': {'label': 'Loading models'}, 'moves': true},
+    {'name': 'large-text', 'textScale': 2, 'moves': true},
   ],
   // end of Spinner
 

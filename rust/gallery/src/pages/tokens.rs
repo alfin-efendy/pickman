@@ -22,6 +22,11 @@ pub const PAGE: Page = Page {
             draw: text,
         },
         Example {
+            name: "signs",
+            moves: false,
+            draw: signs,
+        },
+        Example {
             name: "sizes",
             moves: false,
             draw: sizes,
@@ -47,8 +52,9 @@ macro_rules! tokens {
     }};
 }
 
-/// The width of a cell that holds the longest name beside its swatch.
-const CELL: f32 = 260.0;
+/// The width of a cell that holds the longest name beside its swatch, and of one that holds a shadow.
+const CELL: f32 = 224.0;
+const SHADOW: f32 = 260.0;
 
 fn colors(ui: &mut Ui) {
     let theme = Theme::of(ui.ctx());
@@ -154,6 +160,20 @@ fn text(ui: &mut Ui) {
     });
 }
 
+/// The signs that neither font would have by its letters and its punctuation.
+fn signs(ui: &mut Ui) {
+    let theme = Theme::of(ui.ctx());
+    stack(ui, theme.space.s16, |ui| {
+        for (name, style) in [("Inter", TextStyle::Body), ("JetBrains Mono", TextStyle::Code)] {
+            stack(ui, theme.space.s2, |ui| {
+                let signs = "− ™ № ← ↑ → ↓ ↔ ↕ ↖ ↗ ↘ ↙";
+                write(ui, style, theme.colors.foreground, signs);
+                write(ui, TextStyle::Caption, theme.colors.muted_foreground, name);
+            });
+        }
+    });
+}
+
 fn sizes(ui: &mut Ui) {
     let theme = Theme::of(ui.ctx());
     let space = tokens!(
@@ -242,7 +262,7 @@ fn sizes(ui: &mut Ui) {
 fn shadows(ui: &mut Ui) {
     let theme = Theme::of(ui.ctx());
     let shadows = tokens!(theme.shadow, Shadow { panel, dialog });
-    grid(ui, CELL, shadows.len(), |ui, index| {
+    grid(ui, SHADOW, shadows.len(), |ui, index| {
         let (name, shadow) = shadows[index];
         let around = theme.space.s32;
         let size = vec2(ui.available_width(), around * 6.0);

@@ -122,16 +122,17 @@ in what was chosen before the page was loaded again, but the address says it alr
     outline-offset: var(--pm-space-s2);
   }
 
+  /* An icon grows with the text, and so does the colour in its place. */
   .mark {
     display: grid;
     place-items: center;
-    width: 16px;
-    height: 16px;
+    width: 1rem;
+    height: 1rem;
   }
 
   .circle {
-    width: 12px;
-    height: 12px;
+    width: 0.75rem;
+    height: 0.75rem;
     border-radius: var(--pm-radius-full);
     background: var(--pm-color-foreground);
   }

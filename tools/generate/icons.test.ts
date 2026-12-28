@@ -67,6 +67,23 @@ describe("design/icons/", () => {
     )
     expect(outside.map((icon) => icon.name)).toEqual([])
   })
+
+  test("error is a cross inside the circle of info, so that nobody takes one for the other", () => {
+    const lines = (name: string) => readIcons(DESIGN).find((icon) => icon.name === name)!.paths
+    const [circle, ...cross] = lines("error")
+    expect(circle).toBe(lines("info")[0]!)
+    const ends = cross.map((path) => flatten(path).flat())
+    expect(ends).toEqual([
+      [
+        [6, 6],
+        [10, 10],
+      ],
+      [
+        [10, 6],
+        [6, 10],
+      ],
+    ])
+  })
 })
 
 describe("the reader of the icons", () => {

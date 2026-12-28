@@ -214,7 +214,7 @@ impl<'a> Button<'a> {
             }
             if let Some(mut label) = label {
                 if look::label_underline(variant, states) {
-                    label = label.underlined(ui, look::control_line_width());
+                    label = label.underlined(look::control_line_width());
                 }
                 let place = label.paint(ui, &response, left, color);
                 mark(ui, "label", id.with("label"), place);

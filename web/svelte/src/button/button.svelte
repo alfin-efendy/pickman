@@ -187,6 +187,8 @@
 
     .pm-button-label {
       transition: color var(--pm-button-fade);
+      /* The line under a link stands where the font wants it, as on the other platforms. */
+      text-underline-position: from-font;
     }
 
     .pm-button-icon,
@@ -195,6 +197,13 @@
       /* So that what stands in it is as large as the contract says, and no larger. */
       grid-template: 100% / 100%;
       flex: none;
+    }
+
+    /* So does the drawing of an application, whatever size it was drawn in. */
+    .pm-button-icon > :global(:is(svg, img)) {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
     }
 
     /* The Spinner pushes the icon out, and neither is seen beside the place of the icon. */
