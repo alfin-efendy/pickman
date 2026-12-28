@@ -484,8 +484,10 @@ contract is the one at 100%. egui does so by its zoom factor.
 - `<Icon>` and `PmIcon` grow by themselves, and a number given to them is the size at 100%. An `svg` or an
   `img` that an application gives to a Button fills the place of the icon.
 - A part draws its icon so that it grows once, and that part alone gives the size:
-  - web: the class of the part, such as `pm-button-icon`, has the size, and `<Icon width="100%" height="100%">`
-    or `<Spinner aria-hidden="true" style="width: 100%; height: 100%">` in it fills it;
+  - web: the class of the part, such as `pm-button-icon`, has the size. The part is a grid, as in Button:
+    `display: grid; grid-template: 100% / 100%; flex: none`. A plain `<span>` has no size, and in a block the
+    icon stands 1 px too low. `<Icon width="100%" height="100%">` or
+    `<Spinner aria-hidden="true" style="width: 100%; height: 100%">` in it fills it;
   - Flutter: `SizedBox.square(dimension: look.iconSize(…), child: FittedBox(child: icon))`, and
     `spinnerRing(theme, look.spinnerSize(…))`. Never `PmIcon(…, size: look.iconSize(…))`, which grows twice;
   - egui: `paint_icon(ui, icon, place, color)` or `spinner_ring(ui, place, color)`, with a `place` as large as
