@@ -11,10 +11,6 @@ pub mod shared;
 #[doc(hidden)]
 pub mod theme;
 
-#[allow(
-    unused_imports,
-    reason = "the list is empty until the first component is built"
-)]
 pub use components::*;
 pub use shared::look::{Content, IconOption};
 pub use theme::{

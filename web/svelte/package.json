@@ -29,8 +29,5 @@
   },
   "peerDependencies": {
     "svelte": "^5.46.4"
-  },
-  "scripts": {
-    "build": "bun build ./src/behavior/accent.ts --target browser --outdir dist"
   }
 }

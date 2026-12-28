@@ -1,6 +1,7 @@
 // The entrance of the check, without the process around it.
-// It finds the checks by their folder, runs the parts at the same time and those of a part in the
-// order of their file names, and prints the lines of a part under the name of that part.
+// It finds the checks by their folder and runs one at a time, because each waits for the tool that it
+// starts. The parts take turns, and the checks of a part run in the order of their file names. The lines
+// of a part are printed under its name.
 
 import { existsSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"

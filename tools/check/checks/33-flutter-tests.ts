@@ -1,5 +1,4 @@
-// Every test of every package below flutter/. A package without a test folder is a note: the
-// ticket that writes its tests is still to come.
+// Every test of every package below flutter/. A package without a test folder is a note.
 
 import { existsSync, rmSync } from "node:fs"
 import { join } from "node:path"

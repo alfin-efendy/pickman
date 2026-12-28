@@ -52,8 +52,8 @@ export function run(input: CheckInput): CheckResult {
 
   const where = join(input.root, ...GALLERY.split("/"))
   if (!holdsFiles(join(where, "tests"))) {
-    // Git records no empty folder, so a fresh clone has no tests/ until the first test lands.
-    return { failures: [], notes: [`${GALLERY} has no browser test yet; tickets 09, 16 and 19 write them`] }
+    // So it is only in a copy that a test makes of the repository.
+    return { failures: [], notes: [`${GALLERY} has no browser test yet`] }
   }
   if (!existsSync(join(where, "playwright.config.ts"))) {
     const reason = "this file is missing, so no runner starts the browser tests beside it"
