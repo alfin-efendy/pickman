@@ -124,10 +124,17 @@ export function pressable(options: PressOptions): Pressable {
     })
     $effect(() => {
       if (!isHovered) return
-      const elsewhere = (event: PointerEvent) => {
-        if (!event.composedPath().includes(element)) leave(event)
-      }
-      return on(windowOf(element), "pointermove", elsewhere, { capture: true })
+      // Outside of a closed shadow root, an event names what holds the root and not what stands in it.
+      let inside = element as Element
+      const ends = rootsOf(element).map((root) => {
+        const own = inside
+        if ("host" in root) inside = (root as ShadowRoot).host
+        const elsewhere = (event: PointerEvent) => {
+          if (!event.composedPath().includes(own)) leave(event)
+        }
+        return on(root as Document, "pointermove", elsewhere, { capture: true })
+      })
+      return () => ends.forEach((end) => end())
     })
 
     function key(event: KeyboardEvent) {

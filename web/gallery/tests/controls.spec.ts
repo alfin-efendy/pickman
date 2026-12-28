@@ -673,6 +673,12 @@ test.describe("a control in a shadow root", () => {
         host.control.getAttributeNames().filter((name) => name.startsWith("data-state-")),
       )
 
+  const middleIn = (page: Page, host: string) =>
+    page.locator(`#${host}`).evaluate((host: Host) => {
+      const { x, y, width, height } = host.control.getBoundingClientRect()
+      return { x: x + width / 2, y: y + height / 2 }
+    })
+
   /** The first element changes places with the second one, as in a list that is sorted. */
   const swap = (page: Page) =>
     page.evaluate(() => document.getElementById("second")!.after(document.getElementById("first")!))
@@ -686,6 +692,37 @@ test.describe("a control in a shadow root", () => {
         await swap(page)
         await draw(page)
         expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
+        expect(await statesIn(page, "first")).toEqual([])
+      })
+    })
+
+    test(`keeps its states while the mouse moves on it, and no longer, in a root that is ${mode}`, async ({
+      open,
+    }) => {
+      await open("in-shadow-roots", { with: { mode } }, async (page) => {
+        const { x, y } = await middleIn(page, "first")
+        await mouseTo(page, { x, y })
+        await page.mouse.down()
+        await draw(page)
+        const both = ["data-state-hover", "data-state-pressed"]
+        expect(await statesIn(page, "first")).toEqual(both)
+        const changes = await page.evaluateHandle(() => {
+          const { control } = document.getElementById("first") as Host
+          const seen: string[] = []
+          new MutationObserver((all) => all.forEach((one) => seen.push(one.attributeName!))).observe(
+            control,
+            {
+              attributeFilter: ["data-state-hover", "data-state-pressed"],
+            },
+          )
+          return seen
+        })
+        for (let step = 1; step <= 5; step++) await mouseTo(page, { x: x + step, y })
+        expect(await changes.jsonValue()).toEqual([])
+        await page.mouse.up()
+        expect(await events(page)).toEqual([["onPress"]])
+        await swap(page)
+        await mouseTo(page, { x: 5, y: 5 })
         expect(await statesIn(page, "first")).toEqual([])
       })
     })
