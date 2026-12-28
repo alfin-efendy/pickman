@@ -37,7 +37,7 @@ afterEach(removeSandboxes)
 function check(files: Record<string, string>) {
   const place = sandbox({
     checks: ["22-web-types.ts", "28-web-options.ts"],
-    folders: ["design", `${LIBRARY}/tokens`, `${LIBRARY}/behavior`, `${LIBRARY}/shared`],
+    folders: ["design", ...["tokens", "behavior", "theme", "shared"].map((name) => `${LIBRARY}/${name}`)],
     files: ["web/css.d.ts", "web/svelte/package.json", "web/gallery/package.json"],
     write: { ...unbuilt(), ...files },
     git: true,

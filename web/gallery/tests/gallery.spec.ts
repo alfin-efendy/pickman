@@ -88,6 +88,8 @@ test("bun run gallery web tokens --mode dark --accent violet shows every token a
 test("bun run gallery web motion shows the seven springs and the three curves in motion", async ({
   page,
 }) => {
+  // It starts a gallery and then watches for 5 s, on a machine that may have other builds to do.
+  test.setTimeout(60_000)
   await page.emulateMedia({ reducedMotion: "no-preference" })
   const { address, stop } = await startGallery("motion")
   try {
