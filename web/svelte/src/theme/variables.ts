@@ -1,7 +1,7 @@
 // What the theme writes into the head of the page: every token as a CSS variable, with the accent and
 // the fonts of the application in place of the kit's own.
 
-import { accentFamily, alphaToByte, formatColor, parseColor, type Mode, type Rgb } from "../behavior/accent"
+import { accentFamily, formatColor, parseColor, type Mode, type Rgb } from "../behavior/accent"
 import { colors as ofTheKit, variables as inBothModes, type Colors } from "../tokens/values"
 import { report } from "./report"
 
@@ -26,11 +26,8 @@ function readColor(written: unknown): Rgb | undefined {
   }
 }
 
-const SELECTION = alphaToByte(0.25)
-
 /** The colours of the kit in one mode, with those that follow the accent worked out from `fill`. */
-function withAccent(fill: Rgb, mode: Mode): Colors {
-  const kit = ofTheKit[mode]
+function withAccent(fill: Rgb, mode: Mode, kit: Colors): Colors {
   const surfaces = { page: parseColor(kit.background), card: parseColor(kit.card) }
   const family = accentFamily(fill, surfaces, mode)
   return {
@@ -43,22 +40,28 @@ function withAccent(fill: Rgb, mode: Mode): Colors {
     primaryTintHover: formatColor(family.tintHover),
     primaryText: formatColor(family.text),
     primaryOutline: formatColor(family.outline),
-    selection: formatColor({ ...family.fill, a: SELECTION }),
+    selection: formatColor({ ...family.fill, a: parseColor(kit.selection).a }),
   }
 }
 
 /**
  * The colours for each accent that one theme is given, one after the other. What is no accent leaves
- * the colours as they were before it.
+ * the colours as they were before it. A test may give other colours than those of the kit.
  */
-export function accents(): (primary: Primary | undefined) => ColorsOfBothModes {
-  let last: ColorsOfBothModes = ofTheKit
+export function accents(
+  kit: ColorsOfBothModes = ofTheKit,
+): (primary: Primary | undefined) => ColorsOfBothModes {
+  let last = kit
   return (primary) => {
-    if (primary === undefined) return (last = ofTheKit)
+    if (primary === undefined) return (last = kit)
     const pair = typeof primary === "string" ? { light: primary, dark: primary } : primary
     const light = readColor(pair?.light)
     const dark = readColor(pair?.dark)
-    if (light && dark) return (last = { light: withAccent(light, "light"), dark: withAccent(dark, "dark") })
+    if (light && dark)
+      return (last = {
+        light: withAccent(light, "light", kit.light),
+        dark: withAccent(dark, "dark", kit.dark),
+      })
     report(
       "Theme",
       `\`primary\` is ${JSON.stringify(primary)}, and wants an opaque colour such as "#0285f7", or a pair of them. The last valid accent stays.`,

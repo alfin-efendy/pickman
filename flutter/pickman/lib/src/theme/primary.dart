@@ -38,8 +38,8 @@ String written(Color color) {
   return '#${argb.substring(2)}${argb.substring(0, 2)}';
 }
 
-/// The colours of one mode with [fill] as their accent. `selection` belongs to it too: the accent
-/// rule gives it as the fill with a quarter of its strength.
+/// The colours of one mode with [fill] as their accent. `selection` belongs to it too: it is
+/// the fill, as strong as the token of [base] says.
 PmColors withPrimary(PmColors base, Color fill, Brightness mode) {
   final primary = accentFamily(
     fill,
@@ -90,6 +90,6 @@ PmColors withPrimary(PmColors base, Color fill, Brightness mode) {
     warningTintHover: base.warningTintHover,
     warningText: base.warningText,
     warningOutline: base.warningOutline,
-    selection: primary.fill.withAlpha((0.25 * 255).round()),
+    selection: primary.fill.withAlpha(base.selection.toARGB32() >>> 24),
   );
 }

@@ -46,6 +46,15 @@ describe("the variables of the theme", () => {
     ])
   })
 
+  test("the selection is as strong as the token of its mode says", () => {
+    const kit = {
+      light: { ...colors.light, selection: "#17171766" },
+      dark: { ...colors.dark, selection: "#f5f5f580" },
+    }
+    const got = variables(accents(kit)("#0285f7"))
+    expect(got["--pm-color-selection"]).toBe("light-dark(#0285f766, #0285f780)")
+  })
+
   test("of a pair, light and dark take one colour each", () => {
     const got = variables(accents()({ light: "#001f5b", dark: "#f9a300" }))
     expect(got["--pm-color-primary-fill"]).toBe("light-dark(#001f5b, #f9a300)")
