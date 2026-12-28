@@ -16,7 +16,7 @@ impl Stage {
                 "focus" => self.focus(word),
                 "press" => self.press_down(word, 0.0).map(|at| self.let_go(at)),
                 "hold" => self.hold(what).map(|at| self.let_go(at)),
-                "hover" => self.reach(word).map(|place| self.point(place.center())),
+                "hover" => self.strike(word).map(|at| self.point(at)),
                 "key" => self.key(word),
                 "type" => {
                     for letter in word.chars() {
@@ -92,9 +92,9 @@ impl Stage {
         self.press_down(part, what["ms"].as_f64().unwrap_or_default())
     }
 
-    /// Presses the middle of what can be seen of a part, for `ms`, and does not let go.
+    /// Presses a part for `ms`, and does not let go.
     fn press_down(&mut self, name: &str, ms: f64) -> Result<Pos2, Fault> {
-        let at = self.reach(name)?.center();
+        let at = self.strike(name)?;
         self.point(at);
         self.button(at, true);
         if ms > 0.0 {

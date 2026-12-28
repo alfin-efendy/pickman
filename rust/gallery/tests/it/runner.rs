@@ -7,6 +7,7 @@ mod expect;
 pub mod record;
 pub mod stage;
 mod steps;
+mod strike;
 
 use core::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};

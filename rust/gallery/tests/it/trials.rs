@@ -5,6 +5,7 @@ mod pinned;
 mod record;
 mod roles;
 mod steps;
+mod strikes;
 mod time;
 
 use eframe::egui::accesskit::Node;
