@@ -2,7 +2,7 @@
 id: ui-kit-foundation/09
 type: story
 title: "One command makes the pictures of a platform and compares them"
-status: ready-for-agent
+status: done
 blocked_by: [02]
 covers: [R28]
 areas: [pictures]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 09: One command makes the pictures of a platform and compares them

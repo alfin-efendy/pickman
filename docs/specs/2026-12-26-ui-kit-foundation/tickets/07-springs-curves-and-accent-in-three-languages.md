@@ -2,7 +2,7 @@
 id: ui-kit-foundation/07
 type: task
 title: "Springs, curves and the accent rule give the same numbers in three languages"
-status: ready-for-agent
+status: done
 blocked_by: [02]
 covers: [R10, R13]
 areas: [behavior/spring, behavior/curve, behavior/accent]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 07: Springs, curves and the accent rule give the same numbers in three languages

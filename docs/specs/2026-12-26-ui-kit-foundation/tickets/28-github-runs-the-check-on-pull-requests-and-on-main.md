@@ -2,7 +2,7 @@
 id: ui-kit-foundation/28
 type: task
 title: "GitHub runs the check on pull requests and on `main`"
-status: ready-for-agent
+status: done
 blocked_by: [09, 19, 20, 21]
 covers: [R6, R28]
 areas: [ci]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 28: GitHub runs the check on pull requests and on `main`

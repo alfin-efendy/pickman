@@ -2,7 +2,7 @@
 id: ui-kit-foundation/24
 type: story
 title: "Button and Switch work in Flutter as their contracts say"
-status: ready-for-agent
+status: done
 blocked_by: [20, 22]
 covers: [R18, R19, R20, R21]
 areas: [flutter/button, flutter/switch, flutter/shared/press, flutter/shared/cut-text, flutter/shared/field-scope]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 24: Button and Switch work in Flutter as their contracts say

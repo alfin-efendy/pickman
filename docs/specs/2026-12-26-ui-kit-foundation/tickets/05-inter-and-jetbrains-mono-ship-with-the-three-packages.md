@@ -2,7 +2,7 @@
 id: ui-kit-foundation/05
 type: task
 title: "Inter and JetBrains Mono ship with the three packages"
-status: ready-for-agent
+status: done
 blocked_by: [02]
 covers: [R2]
 areas: [fonts]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 05: Inter and JetBrains Mono ship with the three packages

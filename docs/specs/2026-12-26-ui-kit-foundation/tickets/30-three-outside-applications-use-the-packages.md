@@ -2,7 +2,7 @@
 id: ui-kit-foundation/30
 type: story
 title: "Three applications outside the repository use the packages"
-status: ready-for-agent
+status: done
 blocked_by: [23, 24, 25, 29]
 covers: [R2, R4, SC5]
 areas: [outside-apps]
@@ -12,7 +12,7 @@ human_gate: apply
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 30: Three applications outside the repository use the packages

@@ -2,7 +2,7 @@
 id: ui-kit-foundation/03
 type: story
 title: "The generator refuses unsound tokens and keeps `DESIGN.md` in step"
-status: ready-for-agent
+status: done
 blocked_by: [02]
 covers: [R7, R8]
 areas: [generator/rules, design-system]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 03: The generator refuses unsound tokens and keeps `DESIGN.md` in step

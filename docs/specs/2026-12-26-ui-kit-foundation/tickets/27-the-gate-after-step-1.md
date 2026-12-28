@@ -2,7 +2,7 @@
 id: ui-kit-foundation/27
 type: story
 title: "Button and Switch run unchanged on three platforms, and the check finds what a component misses"
-status: ready-for-agent
+status: done
 blocked_by: [08, 22, 23, 24, 25, 26]
 covers: [R17, SC4]
 areas: [check/coverage]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 27: Button and Switch run unchanged on three platforms, and the check finds what a component misses

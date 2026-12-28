@@ -2,7 +2,7 @@
 id: ui-kit-foundation/25
 type: story
 title: "Button and Switch work in egui as their contracts say"
-status: ready-for-agent
+status: done
 blocked_by: [21, 22]
 covers: [R18, R19, R20]
 areas: [egui/button, egui/switch, egui/shared/press, egui/shared/cut-text, egui/shared/field-scope]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 25: Button and Switch work in egui as their contracts say

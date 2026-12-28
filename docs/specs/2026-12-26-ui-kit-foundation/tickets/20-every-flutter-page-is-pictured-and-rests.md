@@ -2,7 +2,7 @@
 id: ui-kit-foundation/20
 type: story
 title: "Every page of the Flutter gallery is pictured, rests, grows and has large press areas"
-status: ready-for-agent
+status: done
 blocked_by: [09, 17]
 covers: [R12, R15, R21, R28]
 areas: [flutter/sweeps]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 20: Every page of the Flutter gallery is pictured, rests, grows and has large press areas

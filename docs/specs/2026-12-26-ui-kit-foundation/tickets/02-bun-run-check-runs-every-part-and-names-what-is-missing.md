@@ -2,7 +2,7 @@
 id: ui-kit-foundation/02
 type: story
 title: "`bun run check` runs every part and names what is missing"
-status: ready-for-agent
+status: done
 blocked_by: [01]
 covers: [R3, R5, R6]
 areas: [check, versions]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 02: `bun run check` runs every part and names what is missing

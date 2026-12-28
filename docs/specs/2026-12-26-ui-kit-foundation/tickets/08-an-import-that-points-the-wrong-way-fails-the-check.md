@@ -2,7 +2,7 @@
 id: ui-kit-foundation/08
 type: task
 title: "An import that points the wrong way fails the check"
-status: ready-for-agent
+status: done
 blocked_by: [02]
 covers: [R1, R2]
 areas: [check/layers]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 08: An import that points the wrong way fails the check

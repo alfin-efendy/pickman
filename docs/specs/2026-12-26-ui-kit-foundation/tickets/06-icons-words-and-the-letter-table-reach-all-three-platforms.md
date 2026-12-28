@@ -2,7 +2,7 @@
 id: ui-kit-foundation/06
 type: task
 title: "Icons, words and the letter table reach all three platforms"
-status: ready-for-agent
+status: done
 blocked_by: [02]
 covers: [R22]
 areas: [icons, words, behavior/letters]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 06: Icons, words and the letter table reach all three platforms

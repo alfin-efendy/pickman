@@ -2,7 +2,7 @@
 id: ui-kit-foundation/10
 type: story
 title: "A Svelte application sets mode, accent and motion while it runs"
-status: ready-for-agent
+status: done
 blocked_by: [03, 05, 06, 07]
 covers: [R9, R10, R11, R12, R14, R25, S6]
 areas: [web/theme, web/gallery]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 10: A Svelte application sets mode, accent and motion while it runs

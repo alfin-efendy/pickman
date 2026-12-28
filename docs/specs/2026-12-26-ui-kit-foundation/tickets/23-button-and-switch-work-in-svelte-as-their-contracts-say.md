@@ -2,7 +2,7 @@
 id: ui-kit-foundation/23
 type: story
 title: "Button and Switch work in Svelte as their contracts say"
-status: ready-for-agent
+status: done
 blocked_by: [19, 22]
 covers: [R18, R19, R20]
 areas: [web/button, web/switch, web/shared/press, web/shared/cut-text, web/shared/field-scope]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 23: Button and Switch work in Svelte as their contracts say

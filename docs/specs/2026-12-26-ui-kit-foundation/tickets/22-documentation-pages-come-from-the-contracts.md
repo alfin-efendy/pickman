@@ -2,7 +2,7 @@
 id: ui-kit-foundation/22
 type: story
 title: "Each component has a documentation page made from its contract"
-status: ready-for-agent
+status: done
 blocked_by: [04, 16, 17, 18]
 covers: [R24]
 areas: [generator/docs]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 22: Each component has a documentation page made from its contract

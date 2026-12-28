@@ -2,7 +2,7 @@
 id: ui-kit-foundation/04
 type: story
 title: "A contract that breaks its rules is refused"
-status: ready-for-agent
+status: done
 blocked_by: [02]
 covers: [R8, R16]
 areas: [contracts]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 04: A contract that breaks its rules is refused

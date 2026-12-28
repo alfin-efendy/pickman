@@ -2,7 +2,7 @@
 id: ui-kit-foundation/18
 type: story
 title: "The cases of a contract run in egui, first for Spinner"
-status: ready-for-agent
+status: done
 blocked_by: [12, 15]
 covers: [R18, R20, R22, R25, SC4]
 areas: [egui/runner, egui/spinner, egui/gallery/components]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 18: The cases of a contract run in egui, first for Spinner

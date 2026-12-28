@@ -2,7 +2,7 @@
 id: ui-kit-foundation/29
 type: story
 title: "One command turns the repository into a version with its tags"
-status: ready-for-agent
+status: done
 blocked_by: [10]
 covers: [R4]
 areas: [release]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 29: One command turns the repository into a version with its tags

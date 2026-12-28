@@ -2,7 +2,7 @@
 id: ui-kit-foundation/14
 type: task
 title: "Option types and look values of Flutter components come from the contracts"
-status: ready-for-agent
+status: done
 blocked_by: [04]
 covers: [R16, R19]
 areas: [generator/flutter-look]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 14: Option types and look values of Flutter components come from the contracts

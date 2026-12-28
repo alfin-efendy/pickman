@@ -2,7 +2,7 @@
 id: ui-kit-foundation/26
 type: story
 title: "One page shows the three platforms side by side"
-status: ready-for-agent
+status: done
 blocked_by: [19, 20, 21]
 covers: [R26]
 areas: [compare]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 26: One page shows the three platforms side by side

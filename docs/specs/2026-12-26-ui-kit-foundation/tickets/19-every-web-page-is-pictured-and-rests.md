@@ -2,7 +2,7 @@
 id: ui-kit-foundation/19
 type: story
 title: "Every page of the web gallery is pictured, rests, grows and works without JavaScript"
-status: ready-for-agent
+status: done
 blocked_by: [09, 16]
 covers: [R11, R12, R15, R23, R28]
 areas: [web/sweeps]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 19: Every page of the web gallery is pictured, rests, grows and works without JavaScript

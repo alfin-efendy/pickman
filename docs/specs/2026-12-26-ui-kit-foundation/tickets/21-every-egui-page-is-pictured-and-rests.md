@@ -2,7 +2,7 @@
 id: ui-kit-foundation/21
 type: story
 title: "Every page of the egui gallery is pictured, rests and grows"
-status: ready-for-agent
+status: done
 blocked_by: [09, 18]
 covers: [R12, R15, R28]
 areas: [egui/sweeps]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 21: Every page of the egui gallery is pictured, rests and grows

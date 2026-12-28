@@ -2,7 +2,7 @@
 id: ui-kit-foundation/17
 type: story
 title: "The cases of a contract run in Flutter, first for Spinner"
-status: ready-for-agent
+status: done
 blocked_by: [11, 14]
 covers: [R18, R20, R22, R25, SC4]
 areas: [flutter/runner, flutter/spinner, flutter/gallery/components]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/1"
 ---
 
 # 17: The cases of a contract run in Flutter, first for Spinner
