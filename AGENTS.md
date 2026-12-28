@@ -723,3 +723,22 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
   Group, draws it in `FieldScope::default().show(ui, …)`, with only `disabled` taken over.
 - `Stage` in `rust/crates/egui/tests/it/stage.rs` is a window with a mouse, a keyboard and a clock for the
   tests of a control. It gives the parts, the rectangles and the texts as they are seen, with their scale.
+
+## GitHub
+
+`check.yml` runs `bun run check` on Linux for each pull request and for `main`, `pictures-egui.yml` runs
+`bun run check rust` on Windows for `main`, and `ios.yml` runs the cases of Flutter in an iPhone when somebody
+starts it. A push to another branch starts nothing. `tools/repository/workflows.test.ts` reads the three files.
+
+- No version stands in a workflow: a tool gets its own from `versions.json`, and an action stands there by its
+  commit. Every job has a time limit, because all of them share a free allowance of $12 a month.
+- When a picture is new or differs, the run fails and offers `new`, `accepted` and `difference` as a
+  download, `pictures` or `pictures-egui`.
+- The check has to pass on Linux without Node. `tools/patches/` holds one patch for that: TypeScript asks Bun
+  for something that only Node has. `bun install` puts it in place. After a new version of TypeScript, make it
+  again with `bun patch typescript`: `dependencies.test.ts` fails while the two versions differ. Without the
+  patch, `22-web-types.test.ts` fails too, but only on Linux and only where there is no Node.
+- Where there is a Node, Bun starts `tsc`, `svelte-check`, Prettier and Playwright with it. So `check.yml`
+  takes the one of the runner away first.
+- A workflow takes `GITHUB_ACTIONS` out of the environment of the check, because Bun then writes the names of
+  the test files in another way than `23-web-tests.ts` reads them.

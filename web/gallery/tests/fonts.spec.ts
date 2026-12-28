@@ -7,6 +7,10 @@ import { fileURLToPath } from "node:url"
 import { expect, test } from "@playwright/test"
 import type { Page } from "@playwright/test"
 
+// Without it, Chromium on Linux moves the edges of each letter to a whole pixel, and with them its width:
+// then one digit has 64 pixels and another 65. These tests are about the widths that stand in the files.
+test.use({ launchOptions: { args: ["--font-render-hinting=none"] } })
+
 const SITE = "http://pickman.test"
 const css = fileURLToPath(import.meta.resolve("@pickman/svelte/fonts.css"))
 

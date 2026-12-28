@@ -1,0 +1,63 @@
+# The pictures of egui, which belong to Windows. `bun run check rust` compares them there, beside every
+# other check of Rust. It runs for main alone, because a minute of Windows costs more than one of Linux.
+
+name: pictures-egui
+
+on:
+  push:
+    branches: [main]
+
+# A newer run cancels the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  pictures-egui:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Bun of versions.json
+        run: |
+          releases="https://github.com/oven-sh/bun/releases/download/bun-v$(jq -r .bun versions.json)"
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --remote-name-all \
+            "$releases/bun-windows-x64.zip" "$releases/SHASUMS256.txt"
+          grep ' bun-windows-x64.zip$' SHASUMS256.txt | sha256sum --check --strict -
+          unzip -q bun-windows-x64.zip
+          cygpath -w "$PWD/bun-windows-x64" >> "$GITHUB_PATH"
+
+      - name: Install Rust of versions.json
+        run: |
+          rust="$(jq -r .rust versions.json)"
+          rustup toolchain install "$rust" --profile minimal --component clippy --component rustfmt --no-self-update
+          # It counts more than the channel of rust/rust-toolchain.toml.
+          echo "RUSTUP_TOOLCHAIN=$rust" >> "$GITHUB_ENV"
+
+      - name: bun run check rust
+        run: |
+          # Else Bun writes the names of the test files for GitHub, and the check reads them wrongly.
+          unset GITHUB_ACTIONS
+          bun install --frozen-lockfile
+          bun run check rust
+
+      - name: Offer the pictures that are new or differ
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # In egui/: new/, accepted/ and difference/.
+          name: pictures-egui
+          path: build/pictures/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -62,6 +62,15 @@ describe("the lock files hold every development tool of the plan", () => {
     expect(lock()).toContain(`"@playwright/test@${versions.playwright}"`)
   })
 
+  test("the patch of TypeScript is made for the TypeScript that is installed", () => {
+    const { devDependencies = {}, patchedDependencies = {} } = manifest()
+    const patched = Object.keys(patchedDependencies).filter((name) => name.startsWith("typescript@"))
+    const other =
+      "Bun leaves out a patch for another version without a word, and TypeScript then fails under Bun on Linux. " +
+      "Make the patch again with `bun patch typescript`: AGENTS.md, GitHub."
+    expect(patched, other).toEqual([`typescript@${devDependencies.typescript}`])
+  })
+
   test("Cargo.lock holds eframe, egui_kittest and serde_json", () => {
     const text = read("rust/Cargo.lock")
     const crates = ["eframe", "egui_kittest", "serde_json", "egui"]

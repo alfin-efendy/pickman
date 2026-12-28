@@ -1,0 +1,90 @@
+# Whether the repository is sound: `bun run check`, as a person runs it, for each pull request and for
+# main. The pictures of the web and of Flutter are compared here; the check says that it leaves out
+# those of egui, which pictures-egui.yml compares.
+#
+# No version of a tool stands in this folder. versions.json has them, and the check fails for another one.
+
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer run of a branch cancels the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    # The system on which the accepted pictures were made. Another one draws letters differently.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Bun, Flutter and the browsers of versions.json
+        run: |
+          # The first run ends before the last line when the browsers lack libraries of the system. Only
+          # the Playwright that it has installed by then can say which ones.
+          if ! bash tools/pictures/setup-linux.sh; then
+            (
+              . tools/pictures/linux-env.sh
+              cd "$playwright_folder"
+              sudo env PATH="$PATH" bun x playwright install-deps chromium firefox webkit
+            )
+            bash tools/pictures/setup-linux.sh
+          fi
+
+      - name: Install Rust of versions.json
+        run: |
+          rust="$(jq -r .rust versions.json)"
+          rustup toolchain install "$rust" --profile minimal --component clippy --component rustfmt --no-self-update
+          # Its own folder, because linux-env.sh sets another HOME, where rustup knows no toolchain.
+          echo "RUST_FOLDER=$(dirname "$(rustup which --toolchain "$rust" cargo)")" >> "$GITHUB_ENV"
+
+      - name: Take away the Node of the image
+        run: |
+          # Bun starts tsc, svelte-check, Prettier and Playwright with any Node it finds, and versions.json has none.
+          . tools/pictures/linux-env.sh
+          while read -r node; do
+            sudo rm -f "$node" || true
+          done < <(type -aP node)
+          if type -aP node; then
+            echo "Node is still on the PATH, so the check would not run with Bun alone." >&2
+            exit 1
+          fi
+
+      - name: bun run check
+        run: |
+          . tools/pictures/linux-env.sh
+          export PATH="$RUST_FOLDER:$PATH"
+          # Else Bun writes the names of the test files for GitHub, and the check reads them wrongly.
+          unset GITHUB_ACTIONS
+          bun install --frozen-lockfile
+          bun run check
+
+      - name: Offer the pictures that are new or differ
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # For each platform: new/, accepted/ and difference/.
+          name: pictures
+          path: build/pictures/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # The build and the tools fill most of the disk that a runner has.
+      - name: Say how much of the disk is free
+        if: always()
+        run: df -h

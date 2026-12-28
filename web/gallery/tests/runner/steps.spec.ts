@@ -491,7 +491,9 @@ test("the focus stands where the browser puts it, also where Tab passes by", asy
 
 // Safari gives a button no focus on a click, and a panel that gives the focus back has to know it. The
 // runner says so and helps nobody along. Safari also passes by a button on Tab, which this WebKit does not.
-test("in WebKit a case says that a click has not given a button the focus", async ({ run, browserName }) => {
+// The WebKit of Linux gives the focus as the other browsers do.
+test("where a click gives a button no focus, as in Safari, a case says so", async ({ run, browserName }) => {
   const found = await run(button, { focus: "control" }, { do: [{ press: "control" }] })
-  expect(found).toEqual(browserName === "webkit" ? ["focus: expected control, found nothing"] : [])
+  const asSafari = browserName === "webkit" && process.platform !== "linux"
+  expect(found).toEqual(asSafari ? ["focus: expected control, found nothing"] : [])
 })
