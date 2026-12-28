@@ -1,6 +1,6 @@
 # flutter-native: what does Flutter 3.50.4's widgets layer give a shadcn-style kit without Material, and what must we write?
 
-Paths are relative to `C:\Users\alfin\develop\flutter\packages\flutter\lib\src\`; those starting with `packages/`, `engine/` or `docs/` are relative to the SDK root. Everything holds for 3.50.4. "Since" is the first stable tag that contains the API, checked in the local git tags from 3.0 to 3.50; "≤3.0" means the oldest tag already had it.
+Paths are relative to `packages/flutter/lib/src/` in the Flutter SDK; those starting with `packages/`, `engine/` or `docs/` are relative to the root of the SDK. Everything holds for 3.50.4. "Since" is the first stable tag that contains the API, checked in the local git tags from 3.0 to 3.50; "≤3.0" means the oldest tag already had it.
 
 ## Answer
 
