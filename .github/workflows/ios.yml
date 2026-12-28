@@ -1,0 +1,59 @@
+# Every case of Flutter in an iPhone of the simulator. Nothing else here can run iOS. It starts by hand
+# alone, before a release: the free allowance holds about 193 minutes of macOS a month and pays for the
+# other two workflows as well.
+
+name: ios
+
+on:
+  workflow_dispatch:
+
+# A newer run of a branch cancels the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter of versions.json
+        run: |
+          flutter="$(jq -r .flutter versions.json)"
+          releases="https://storage.googleapis.com/flutter_infra_release/releases"
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --retry 3 --remote-name "$releases/releases_macos.json"
+          read -r archive sum < <(jq -r --arg version "$flutter" '
+            .releases[]
+            | select(.version == $version and .dart_sdk_arch == "arm64")
+            | "\(.archive) \(.sha256)"
+          ' releases_macos.json)
+          curl --fail --silent --show-error --retry 3 --output flutter.zip "$releases/$archive"
+          echo "$sum  flutter.zip" | shasum --algorithm 256 --check --strict -
+          unzip -q flutter.zip
+          flutter/bin/flutter --disable-analytics
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Start an iPhone
+        run: |
+          iphone="$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[] | select(.name | startswith("iPhone"))]
+            | last | .udid
+          ')"
+          xcrun simctl bootstatus "$iphone" -b
+          echo "IPHONE=$iphone" >> "$GITHUB_ENV"
+
+      - name: Run every case of Flutter
+        working-directory: flutter/gallery
+        run: flutter test integration_test -d "$IPHONE"
