@@ -52,8 +52,9 @@ macro_rules! tokens {
     }};
 }
 
-/// The width of a cell that holds the longest name beside its swatch.
-const CELL: f32 = 260.0;
+/// The width of a cell that holds the longest name beside its swatch, and of one that holds a shadow.
+const CELL: f32 = 224.0;
+const SHADOW: f32 = 260.0;
 
 fn colors(ui: &mut Ui) {
     let theme = Theme::of(ui.ctx());
@@ -261,7 +262,7 @@ fn sizes(ui: &mut Ui) {
 fn shadows(ui: &mut Ui) {
     let theme = Theme::of(ui.ctx());
     let shadows = tokens!(theme.shadow, Shadow { panel, dialog });
-    grid(ui, CELL, shadows.len(), |ui, index| {
+    grid(ui, SHADOW, shadows.len(), |ui, index| {
         let (name, shadow) = shadows[index];
         let around = theme.space.s32;
         let size = vec2(ui.available_width(), around * 6.0);

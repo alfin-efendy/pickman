@@ -3,15 +3,16 @@
 
 use eframe::egui::style::ScrollAnimation;
 use eframe::egui::{
-    Align, CentralPanel, Context, Frame, Key, Role, ScrollArea, ThemePreference, Ui, Vec2, Visuals, vec2,
+    Align, CentralPanel, Context, Frame, Key, Role, ScrollArea, ThemePreference, Ui, UiBuilder, Vec2,
+    Visuals, vec2,
 };
 use pickman_egui::theme::{TextStyle, color32};
-use pickman_egui::{Mode, Theme};
-use pickman_tokens::{Breakpoint, Space};
+use pickman_egui::{Mode, ModeInForce, Theme};
+use pickman_tokens::{Breakpoint, Colors, Space};
 
 use crate::choices::{ACCENTS, Choice, Choices, MODES, MOTIONS, primary};
-use crate::pages::{PAGES, Page};
-use crate::parts::{heading, pill, stack, switch, write};
+use crate::pages::PAGES;
+use crate::parts::{Mark, Press, Switch, heading, stack, switches};
 
 /// The gallery while it runs.
 pub struct Gallery {
@@ -52,9 +53,13 @@ impl Gallery {
                 .auto_shrink(false)
                 .show(ui, |ui| {
                     let margin = margin(ui.available_width());
-                    Frame::NONE
-                        .inner_margin(margin)
-                        .show(ui, |ui| stack(ui, theme.space.s32, |ui| self.content(ui)));
+                    // The margin of a frame of egui is never more than 127.
+                    let column = ui.available_rect_before_wrap().shrink2(vec2(margin.x, 0.0));
+                    ui.scope_builder(UiBuilder::new().max_rect(column), |ui| {
+                        ui.add_space(margin.y);
+                        stack(ui, theme.space.s32, |ui| self.content(ui));
+                        ui.add_space(margin.y);
+                    });
                     scroll_by_keyboard(ui);
                 });
         });
@@ -80,16 +85,11 @@ impl Gallery {
 
     fn content(&mut self, ui: &mut Ui) {
         let Some(page) = self.choices.page else {
-            heading(ui, TextStyle::Title, 1, "pickman");
-            self.switches(ui);
+            self.head(ui, "pickman");
             self.list(ui);
             return;
         };
-        if pill(ui, "All pages", Role::Link, None).clicked() {
-            self.choices.page = None;
-        }
-        heading(ui, TextStyle::Title, 1, page.name);
-        self.switches(ui);
+        self.head(ui, &page.title());
         for one in page.examples {
             example(ui, |ui| {
                 heading(ui, TextStyle::Heading, 2, one.name);
@@ -98,43 +98,75 @@ impl Gallery {
         }
     }
 
+    /// The way back to the list, the title and the three switches.
+    fn head(&mut self, ui: &mut Ui, title: &str) {
+        stack(ui, Theme::of(ui.ctx()).space.s16, |ui| {
+            if self.choices.page.is_some() {
+                let back = Press {
+                    mark: Some(Mark::Back),
+                    ..Press::new("All pages", Role::Link)
+                };
+                if back.show(ui).clicked() {
+                    self.choices.page = None;
+                }
+            }
+            heading(ui, TextStyle::Title, 1, title);
+            self.switches(ui);
+        });
+    }
+
     fn switches(&mut self, ui: &mut Ui) {
         let Choices {
             mode, accent, motion, ..
-        } = &mut self.choices;
-        stack(ui, Theme::of(ui.ctx()).space.s16, |ui| {
-            choose(ui, "Mode", &MODES, mode);
-            choose(ui, "Accent", &ACCENTS, accent);
-            choose(ui, "Motion", &MOTIONS, motion);
-        });
+        } = self.choices;
+        let own = match Theme::of(ui.ctx()).mode {
+            ModeInForce::Light => Colors::LIGHT.primary_fill,
+            ModeInForce::Dark => Colors::DARK.primary_fill,
+        };
+        let mut accents = entries("Accent", &ACCENTS, accent);
+        for (entry, choice) in accents.entries.iter_mut().zip(&ACCENTS) {
+            entry.mark = Some(Mark::Accent(choice.value.unwrap_or(own)));
+        }
+        let all = vec![
+            entries("Mode", &MODES, mode),
+            entries("Reduced motion", &MOTIONS, motion),
+            accents,
+        ];
+        match switches(ui, all) {
+            Some((0, at)) => self.choices.mode = MODES[at].value,
+            Some((1, at)) => self.choices.motion = MOTIONS[at].value,
+            Some((_, at)) => self.choices.accent = ACCENTS[at].value,
+            None => {}
+        }
     }
 
     fn list(&mut self, ui: &mut Ui) {
         let theme = Theme::of(ui.ctx());
-        stack(ui, theme.space.s16, |ui| {
+        stack(ui, theme.space.s8, |ui| {
             for page in PAGES.iter() {
-                stack(ui, theme.space.s4, |ui| {
-                    if pill(ui, page.name, Role::Link, None).clicked() {
-                        self.choices.page = Some(page);
-                    }
-                    ui.horizontal_wrapped(|ui| {
-                        // Below the name, which stands inside its pill.
-                        ui.add_space(theme.space.s12);
-                        let muted = theme.colors.muted_foreground;
-                        write(ui, TextStyle::Caption, muted, names(page));
-                    });
-                });
+                let title = page.title();
+                let row = Press {
+                    is_row: true,
+                    ..Press::new(&title, Role::Link)
+                };
+                if row.show(ui).clicked() {
+                    self.choices.page = Some(page);
+                }
             }
         });
     }
 }
+
+/// One column of 720, as `DESIGN.md` has it for a page of settings.
+const COLUMN: f32 = 720.0;
 
 /// The room beside a page and above it, in a window that is `width` wide.
 #[must_use]
 pub fn margin(width: f32) -> Vec2 {
     let space = Space::BASE;
     let is_compact = width < Breakpoint::BASE.compact;
-    vec2(if is_compact { space.s16 } else { space.s32 }, space.s32)
+    let side = if is_compact { space.s16 } else { space.s32 };
+    vec2(side.max(((width - COLUMN) / 2.0).floor()), side)
 }
 
 /// Draws an example with the gaps that it has on its page.
@@ -142,18 +174,15 @@ pub fn example(ui: &mut Ui, draw: impl FnOnce(&mut Ui)) {
     stack(ui, Theme::of(ui.ctx()).space.s16, draw);
 }
 
-fn names(page: &Page) -> String {
-    let names: Vec<_> = page.examples.iter().map(|example| example.name).collect();
-    names.join(", ")
-}
-
-/// A switch that sets `value` to the choice that is pressed.
-fn choose<T: Copy + PartialEq>(ui: &mut Ui, name: &str, choices: &[Choice<T>], value: &mut T) {
-    let labels = choices
-        .iter()
-        .map(|choice| (choice.label, choice.value == *value));
-    if let Some(pressed) = switch(ui, name, labels) {
-        *value = choices[pressed].value;
+/// A switch that shows `value` as chosen.
+fn entries<T: PartialEq>(name: &'static str, choices: &[Choice<T>], value: T) -> Switch<'static> {
+    let entries = choices.iter().map(|choice| Press {
+        chosen: Some(choice.value == value),
+        ..Press::new(choice.label, Role::RadioButton)
+    });
+    Switch {
+        name,
+        entries: entries.collect(),
     }
 }
 

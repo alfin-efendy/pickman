@@ -33,7 +33,7 @@ pub const ACCENTS: [Choice<Option<Color>>; 6] = [
 
 pub const MOTIONS: [Choice<MotionPreference>; 2] = [
     choice("system", "System", MotionPreference::System),
-    choice("reduced", "Reduced", MotionPreference::Reduced),
+    choice("reduced", "On", MotionPreference::Reduced),
 ];
 
 /// The accent as the theme takes it.

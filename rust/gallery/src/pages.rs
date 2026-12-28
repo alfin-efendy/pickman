@@ -26,6 +26,18 @@ pub struct Example {
     pub draw: fn(&mut Ui),
 }
 
+impl Page {
+    /// The name as the heading of the page and in the list.
+    #[must_use]
+    pub fn title(&self) -> String {
+        let mut title = self.name.replace('-', " ");
+        if let Some(first) = title.get_mut(..1) {
+            first.make_ascii_uppercase();
+        }
+        title
+    }
+}
+
 impl PartialEq for Page {
     fn eq(&self, other: &Self) -> bool {
         self.name == other.name
@@ -35,6 +47,13 @@ impl PartialEq for Page {
 /// Every page, in the order of the list: those that are written here, then one for each component.
 pub static PAGES: LazyLock<Vec<Page>> =
     LazyLock::new(|| [&[tokens::PAGE, motion::PAGE], components::PAGES].concat());
+
+/// The window of an example without a file of its own that is higher than that of the others, so that its
+/// picture shows all of it.
+#[must_use]
+pub fn window_of(page: &str, example: &str) -> Option<[f32; 2]> {
+    (page == "tokens" && example == "colors").then_some([1200.0, 1000.0])
+}
 
 /// The page of that name.
 #[must_use]

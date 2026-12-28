@@ -320,6 +320,8 @@ Its helpers, and what its tests share, stand in `tools/generate/look/svelte/`.
   reduced motion, and `Kind::Look` does not.
 - `rust/gallery` is a library with a small program. A page is one file in `rust/gallery/src/pages/`
   and one entry of `PAGES`; an example that never rests has `moves: true`.
+- A page is one column of 720, as in the other two galleries. An example that is written by hand and is higher
+  than 800 in it gets a window in `window_of` of `pages.rs`, so that its picture shows all of it.
 - The tests of a page stand in `rust/gallery/tests/it/`. `open("tokens --mode dark")` in `window.rs`
   opens the gallery as the command line does, without a screen.
 ## Flutter components and their contracts

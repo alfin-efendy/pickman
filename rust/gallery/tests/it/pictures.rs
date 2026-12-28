@@ -85,3 +85,20 @@ fn make() {
     let failures = shown::each(&examples, |shown| write(shown, &folder.join(&shown.page), scale));
     shown::assert_none(&failures);
 }
+
+#[test]
+fn every_example_stands_in_its_window_as_a_whole() {
+    let examples: Vec<_> = PAGES.iter().flat_map(Shown::of_page).collect();
+    assert!(examples.len() > 40, "{}", examples.len());
+    for shown in &examples {
+        let setting = shown.setting().unwrap_or_else(|fault| panic!("{fault}"));
+        let stage = shown.start(&setting, |harness| harness);
+        let (size, window) = (stage.window.state().size, setting.size / setting.text_scale);
+        assert!(
+            size.x <= window.x && size.y <= window.y,
+            "{} of {} is {size:?} in a window of {window:?}",
+            shown.name,
+            shown.page
+        );
+    }
+}

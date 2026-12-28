@@ -4,13 +4,14 @@ use std::collections::BTreeMap;
 use std::slice;
 use std::sync::Arc;
 
-use eframe::egui::{self, Context, FontData, FontFamily, Key, Shape, vec2};
+use eframe::egui::{self, Context, FontData, FontFamily, Key, Rect, Shape, Stroke, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use pickman_egui::theme::{TextStyle, color32, rest_loops};
 use pickman_egui::{Color, Fonts, ModeInForce, Theme};
 use pickman_gallery::choices::{ACCENTS, MODES, MOTIONS};
-use pickman_gallery::pages::PAGES;
+use pickman_gallery::frame;
+use pickman_gallery::pages::{PAGES, Page};
 use pickman_tokens::Colors;
 use pickman_tokens::fonts::JETBRAINS_MONO;
 use serde_json::Value;
@@ -148,7 +149,8 @@ fn the_page_motion_shows_the_seven_springs_and_the_three_curves_in_motion() {
 fn dots(window: &Window) -> Vec<f32> {
     let shapes = window.output().shapes.iter();
     let dots = shapes.filter_map(|clipped| match &clipped.shape {
-        Shape::Circle(circle) => Some(circle.center),
+        // Those with a radius of 6 show the accents.
+        Shape::Circle(circle) if circle.radius != 6.0 => Some(circle.center),
         _ => None,
     });
     let mut dots: Vec<_> = dots.collect();
@@ -210,7 +212,11 @@ fn both_pages_carry_the_three_switches_as_they_are_set() {
         for (switch, labels, chosen) in [
             ("Mode", MODES.map(|choice| choice.label).to_vec(), "Dark"),
             ("Accent", ACCENTS.map(|choice| choice.label).to_vec(), "Violet"),
-            ("Motion", MOTIONS.map(|choice| choice.label).to_vec(), "Reduced"),
+            (
+                "Reduced motion",
+                MOTIONS.map(|choice| choice.label).to_vec(),
+                "On",
+            ),
         ] {
             for label in labels {
                 assert_eq!(
@@ -221,6 +227,99 @@ fn both_pages_carry_the_three_switches_as_they_are_set() {
             }
         }
     }
+}
+
+#[test]
+fn a_page_is_one_column_of_720_in_the_middle_with_less_beside_it_in_a_narrow_window() {
+    for (width, left, wide) in [
+        (1200.0, 240.0, 720.0),
+        (784.0, 32.0, 720.0),
+        (700.0, 32.0, 636.0),
+        (600.0, 16.0, 568.0),
+    ] {
+        assert_eq!(frame::margin(width).x, left, "in {width}");
+        // The window of a test has 8 around what it shows.
+        let left = left + 8.0;
+        let window = open_in("tokens", vec2(width + 16.0, 8000.0), |_| ());
+        let texts = texts(&window);
+        let title = texts.iter().find(|text| text.text == "Tokens");
+        let title = title.unwrap_or_else(|| panic!("no title in {width}"));
+        assert_eq!(title.place.left(), left, "in {width}");
+        let most = texts.iter().map(|text| text.place.right()).fold(0.0, f32::max);
+        assert!(most <= left + wide, "in {width}: {most}");
+    }
+}
+
+/// The lines around the pills and rows that nobody has chosen, by the text that stands in each.
+fn lined(window: &Window, color: Color) -> Vec<String> {
+    let shapes = window.output().shapes.iter();
+    let lines = shapes.filter_map(|clipped| match &clipped.shape {
+        Shape::Rect(rect) if rect.stroke == Stroke::new(1.0, color32(color)) => Some(rect.rect),
+        _ => None,
+    });
+    let texts = texts(window);
+    let inside = |line: Rect| {
+        let text = texts.iter().find(|text| line.contains(text.place.center()));
+        text.map(|text| text.text.clone())
+    };
+    lines.filter_map(inside).collect()
+}
+
+#[test]
+fn what_is_pressed_in_the_frame_has_a_line_around_it_as_in_the_other_galleries() {
+    let border = Colors::LIGHT.border_strong;
+    let list = lined(&open("--mode light"), border);
+    let rows: Vec<_> = PAGES.iter().map(Page::title).collect();
+    let switches = ["System", "Dark", "On", "Sky", "Violet", "Green", "Amber", "Red"];
+    assert_eq!(list, [&switches.map(str::to_owned)[..], &rows].concat());
+    // On a page a link leads back instead, and what is chosen has a line in the accent.
+    let page = lined(&open("spinner --mode light --motion reduced"), border);
+    assert_eq!(
+        page,
+        [
+            "All pages",
+            "System",
+            "Dark",
+            "System",
+            "Sky",
+            "Violet",
+            "Green",
+            "Amber",
+            "Red"
+        ]
+    );
+}
+
+#[test]
+fn an_accent_stands_beside_its_colour_and_the_chosen_one_beside_a_check() {
+    let window = open("spinner --mode light --accent green");
+    let dots = |window: &Window| -> Vec<_> {
+        let shapes = window.output().shapes.iter();
+        let dots = shapes.filter_map(|clipped| match &clipped.shape {
+            Shape::Circle(circle) if circle.radius == 6.0 => Some(circle.fill),
+            _ => None,
+        });
+        dots.collect()
+    };
+    let wanted = ACCENTS.map(|accent| color32(accent.value.unwrap_or(Colors::LIGHT.primary_fill)));
+    let others: Vec<_> = wanted.into_iter().filter(|color| *color != wanted[3]).collect();
+    assert_eq!(dots(&window), others);
+}
+
+#[test]
+fn the_switches_stand_beside_each_other_where_there_is_room() {
+    let tops = |width: f32| {
+        let window = open_in("tokens", vec2(width, 8000.0), |_| ());
+        ["Mode", "Reduced motion", "Accent"].map(|name| {
+            let texts = texts(&window);
+            let title = texts.into_iter().find(|text| text.text == name);
+            title.unwrap_or_else(|| panic!("no {name}")).place.top()
+        })
+    };
+    let [mode, motion, accent] = tops(1200.0);
+    assert!(mode == motion && motion < accent, "{mode}, {motion}, {accent}");
+    let [mode, motion, accent] = tops(320.0);
+    assert!(mode < motion && motion < accent, "{mode}, {motion}, {accent}");
 }
 
 #[test]
@@ -235,7 +334,7 @@ fn each_switch_changes_the_whole_page_at_once() {
         (ModeInForce::Dark, VIOLET)
     );
     assert!(!theme.reduced);
-    choose(&mut window, "Motion", "Reduced");
+    choose(&mut window, "Reduced motion", "On");
     assert!(Theme::of(&window.ctx).reduced);
     choose(&mut window, "Accent", "Black and white");
     assert_eq!(Theme::of(&window.ctx).colors, Colors::DARK);
@@ -246,7 +345,7 @@ fn without_a_name_the_gallery_opens_on_the_list_and_every_page_is_one_press_away
     for page in PAGES.iter() {
         let mut window = open("");
         assert_shows(&window, "pickman");
-        window.get_by_label(page.name).click();
+        window.get_by_label(&page.title()).click();
         window.run_ok();
         for example in page.examples {
             assert_shows(&window, example.name);
@@ -254,7 +353,7 @@ fn without_a_name_the_gallery_opens_on_the_list_and_every_page_is_one_press_away
         window.get_by_label("All pages").click();
         window.run_ok();
         for page in PAGES.iter() {
-            assert_shows(&window, page.name);
+            assert_shows(&window, &page.title());
         }
         assert_eq!(window.query_all_by_label(page.examples[0].name).count(), 0);
     }
@@ -285,7 +384,7 @@ fn a_switch_is_reached_and_set_by_the_keyboard_and_shows_the_focus() {
 #[test]
 fn the_keyboard_scrolls_a_page_that_is_higher_than_the_window() {
     let mut window = open_in("tokens", vec2(1200.0, 800.0), |_| ());
-    let top = |window: &Window| texts(window).iter().any(|text| text.text == "tokens");
+    let top = |window: &Window| texts(window).iter().any(|text| text.text == "Tokens");
     assert!(top(&window));
     window.key_press(Key::PageDown);
     window.run();
@@ -318,7 +417,7 @@ fn sizes(window: &Window) -> BTreeMap<String, f32> {
     for text in texts(window) {
         sizes.insert(format!("text {}", text.text), text.size * pixels);
     }
-    for control in ["System", "Violet", "Reduced", "All pages"] {
+    for control in ["System", "Violet", "On", "All pages"] {
         let node = window.get_all_by_label(control).next();
         let node = node.unwrap_or_else(|| panic!("no {control}"));
         sizes.insert(format!("control {control}"), node.rect().height() * pixels);
