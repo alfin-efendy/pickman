@@ -2,7 +2,7 @@
 id: ui-kit-foundation/37
 type: task
 title: "The contracts of Select and Combobox"
-status: ready-for-agent
+status: done
 blocked_by: [27]
 covers: [R16, R18, R21]
 areas: [contracts/select, contracts/combobox]

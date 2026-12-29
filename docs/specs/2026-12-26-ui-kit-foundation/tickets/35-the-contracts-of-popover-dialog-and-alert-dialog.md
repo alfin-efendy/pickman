@@ -2,7 +2,7 @@
 id: ui-kit-foundation/35
 type: task
 title: "The contracts of Popover, Dialog and Alert Dialog"
-status: ready-for-agent
+status: done
 blocked_by: [27, 34]
 covers: [R16, R18, R21]
 areas: [contracts/popover, contracts/dialog, contracts/alert-dialog]

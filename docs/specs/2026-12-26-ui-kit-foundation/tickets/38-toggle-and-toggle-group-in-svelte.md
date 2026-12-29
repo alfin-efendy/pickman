@@ -2,7 +2,7 @@
 id: ui-kit-foundation/38
 type: story
 title: "Toggle and Toggle Group in Svelte"
-status: ready-for-agent
+status: done
 blocked_by: [31]
 covers: [R18, R19, R20]
 areas: [web/toggle, web/toggle-group, web/behavior/group, web/shared/pill, web/shared/scroll-row]

@@ -2,7 +2,7 @@
 id: ui-kit-foundation/34
 type: task
 title: "The contracts of Input, Textarea, Input Group and Field"
-status: ready-for-agent
+status: done
 blocked_by: [27]
 covers: [R16, R18]
 areas: [contracts/input, contracts/textarea, contracts/input-group, contracts/field]

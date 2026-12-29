@@ -2,7 +2,7 @@
 id: ui-kit-foundation/47
 type: story
 title: "Badge in Svelte"
-status: ready-for-agent
+status: done
 blocked_by: [33]
 covers: [R18, R19, R20]
 areas: [web/badge, web/shared/exchange, web/shared/announce]

@@ -2,7 +2,7 @@
 id: ui-kit-foundation/42
 type: story
 title: "Tabs in Flutter"
-status: ready-for-agent
+status: done
 blocked_by: [39]
 covers: [R18, R19, R20]
 areas: [flutter/tabs]

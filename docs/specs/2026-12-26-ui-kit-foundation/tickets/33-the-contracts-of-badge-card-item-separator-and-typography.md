@@ -2,7 +2,7 @@
 id: ui-kit-foundation/33
 type: task
 title: "The contracts of Badge, Card, Item, Separator and Typography"
-status: ready-for-agent
+status: done
 blocked_by: [27]
 covers: [R16, R18]
 areas: [contracts/badge, contracts/card, contracts/item, contracts/separator, contracts/typography]

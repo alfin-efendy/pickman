@@ -2,7 +2,7 @@
 id: ui-kit-foundation/45
 type: story
 title: "Checkbox, Radio Group and Label in Flutter"
-status: ready-for-agent
+status: done
 blocked_by: [32, 39]
 covers: [R18, R19, R20]
 areas: [flutter/checkbox, flutter/radio-group, flutter/label, flutter/shared/choice-row]

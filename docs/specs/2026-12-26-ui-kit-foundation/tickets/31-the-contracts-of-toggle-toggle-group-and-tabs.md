@@ -2,7 +2,7 @@
 id: ui-kit-foundation/31
 type: task
 title: "The contracts of Toggle, Toggle Group and Tabs"
-status: ready-for-agent
+status: done
 blocked_by: [27]
 covers: [R16, R18]
 areas: [contracts/toggle, contracts/toggle-group, contracts/tabs]

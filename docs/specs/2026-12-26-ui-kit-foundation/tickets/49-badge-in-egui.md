@@ -2,7 +2,7 @@
 id: ui-kit-foundation/49
 type: story
 title: "Badge in egui"
-status: ready-for-agent
+status: done
 blocked_by: [33]
 covers: [R18, R19, R20]
 areas: [egui/badge, egui/shared/exchange, egui/shared/announce]
