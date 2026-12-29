@@ -545,6 +545,17 @@ test.describe("a Button on a page of HTML", () => {
     })
   })
 
+  test("is not pressed by Space with `href`, as no link is", async ({ open }) => {
+    await open("Button", { with: { ...save, href: "#sessions" } }, async (page) => {
+      await page.keyboard.press("Tab")
+      expect(await focused(page)).toBe("control")
+      await page.keyboard.press("Space")
+      await settle(page)
+      expect(await events(page)).toEqual([])
+      expect(new URL(page.url()).hash).toBe("")
+    })
+  })
+
   test("leads nowhere with `href` and `disabled`, and Tab skips it", async ({ open }) => {
     await open("Button", { with: { ...save, href: "#sessions", disabled: true } }, async (page) => {
       const control = page.getByRole("link", { name: "Save changes", disabled: true })

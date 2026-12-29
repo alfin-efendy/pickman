@@ -166,6 +166,7 @@ A Spinner in the label's colour, before the label. In the icon sizes it takes th
 ## Differences between platforms
 
 - **web**: With href the role is link, because it leads to another page.
+- **web**: With href, Space does not press the Button, as with every link. Enter does.
 - **Flutter**: Semantics has no busy state. While the button loads, its semantics value is the built-in word "Loading", and the runner reads that as busy.
 
 ## Wording
