@@ -1174,4 +1174,6 @@ test("differences say what the tickets ask for", () => {
     expect(contract(name).differences?.flutter?.join(" ")).toContain("cannot be selected")
   for (const name of ["Input", "Textarea"])
     expect(contract(name).differences?.flutter?.join(" ")).toContain('"Paste" with an empty clipboard')
+  expect(contract("Tabs").differences?.web?.join(" ")).toContain("has square corners")
+  expect(contract("Tabs").differences?.flutter?.join(" ")).toContain("always stands 16 below the list")
 })
