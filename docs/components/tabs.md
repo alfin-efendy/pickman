@@ -31,15 +31,16 @@ Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, whic
 ```dart
 PmTabs(
   label: 'Settings',
-  items: const [
+  items: [
     PmTabsItem(
       value: 'general',
       label: 'General',
-      content: PmTypography(
-        text: 'Shown to the agent and in shared sessions.',
+      content: Text(
+        'Shown to the agent and in shared sessions.',
+        style: body,
       ),
     ),
-    PmTabsItem(
+    const PmTabsItem(
       value: 'model',
       label: 'Model',
       content: Align(
@@ -55,7 +56,7 @@ PmTabs(
     PmTabsItem(
       value: 'permissions',
       label: 'Permissions',
-      content: PmTypography(text: 'These run without asking.'),
+      content: Text('These run without asking.', style: body),
     ),
   ],
   value: tab,

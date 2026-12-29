@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:pickman/pickman.dart';
 
+import 'rows.dart';
+
 Widget example(BuildContext context) => const _Notifications();
 
 /// The application holds the values.
@@ -24,27 +26,23 @@ class _NotificationsState extends State<_Notifications> {
         content: Column(
           spacing: PmTheme.of(context).space.s16,
           children: [
-            PmItem(
+            NotificationRow(
               title: 'When the agent needs an answer',
               description: 'With a sound, also while the app is hidden.',
-              actions: [
-                PmSwitch(
-                  label: 'When the agent needs an answer',
-                  checked: answer,
-                  onCheckedChange: (value) => setState(() => answer = value),
-                ),
-              ],
+              control: PmSwitch(
+                label: 'When the agent needs an answer',
+                checked: answer,
+                onCheckedChange: (value) => setState(() => answer = value),
+              ),
             ),
-            PmItem(
+            NotificationRow(
               title: 'When a session ends',
               description: 'Only if it ran longer than 5 minutes.',
-              actions: [
-                PmSwitch(
-                  label: 'When a session ends',
-                  checked: ends,
-                  onCheckedChange: (value) => setState(() => ends = value),
-                ),
-              ],
+              control: PmSwitch(
+                label: 'When a session ends',
+                checked: ends,
+                onCheckedChange: (value) => setState(() => ends = value),
+              ),
             ),
           ],
         ),

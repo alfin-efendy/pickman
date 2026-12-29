@@ -20,38 +20,46 @@ class _NotificationRowsState extends State<NotificationRows> {
     // The gap of the part `content`. In Dart the content is one widget, so its entries bring it along.
     spacing: PmTheme.of(context).space.s16,
     children: [
-      _Row(
-        use: 'answer',
+      NotificationRow(
         title: 'When the agent needs an answer',
         description: 'With a sound, also while the app is hidden.',
-        checked: _answer,
-        onChange: (value) => setState(() => _answer = value),
+        control: Use(
+          'answer',
+          child: PmSwitch(
+            label: 'When the agent needs an answer',
+            checked: _answer,
+            onCheckedChange: (value) => setState(() => _answer = value),
+          ),
+        ),
       ),
-      _Row(
-        use: 'ends',
+      NotificationRow(
         title: 'When a session ends',
         description: 'Only if it ran longer than 5 minutes.',
-        checked: _ends,
-        onChange: (value) => setState(() => _ends = value),
+        control: Use(
+          'ends',
+          child: PmSwitch(
+            label: 'When a session ends',
+            checked: _ends,
+            onCheckedChange: (value) => setState(() => _ends = value),
+          ),
+        ),
       ),
     ],
   );
 }
 
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.use,
+/// Two plain texts and a control behind them, which the gallery draws itself.
+class NotificationRow extends StatelessWidget {
+  const NotificationRow({
+    super.key,
     required this.title,
     required this.description,
-    required this.checked,
-    required this.onChange,
+    required this.control,
   });
 
-  final String use;
   final String title;
   final String description;
-  final bool checked;
-  final ValueChanged<bool> onChange;
+  final Widget control;
 
   @override
   Widget build(BuildContext context) {
@@ -72,14 +80,7 @@ class _Row extends StatelessWidget {
             ],
           ),
         ),
-        Use(
-          use,
-          child: PmSwitch(
-            label: title,
-            checked: checked,
-            onCheckedChange: onChange,
-          ),
-        ),
+        control,
       ],
     );
   }
