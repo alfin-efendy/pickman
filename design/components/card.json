@@ -40,16 +40,16 @@
   "access": { "role": "none", "parts": { "title": { "role": "heading", "name": "title" } } },
   "fixtures": {
     "with-content": {
-      "about": "The Card with the options of the case, and three entries as its content. First an Item \"When the agent needs an answer\" with the description \"With a sound, also while the app is hidden.\". Its `actions` hold a Switch with the same label, which is on. Then a Separator with its defaults. Then an Item \"When a session ends\" with the description \"Only if it ran longer than 5 minutes.\" and a Switch with the same label, which is off. A press on a Switch changes it.",
-      "uses": { "answer": "Item", "line": "Separator", "ends": "Item" }
+      "about": "The Card with the options of the case, and two rows as the entries of its content, each as wide as the content. At the start of a row stand two plain texts below each other with 2 between them, the upper one in `label` and `foreground`, the lower one in `caption` and `mutedForeground`. They take the room that is left, and they wrap. At the end of the row, 16 behind the texts, stands a Switch with the upper text as its label, and both sides are centred. The first row says \"When the agent needs an answer\" and \"With a sound, also while the app is hidden.\", and its Switch is on. The second one says \"When a session ends\" and \"Only if it ran longer than 5 minutes.\", and its Switch is off. A press on a Switch changes it. The gallery draws the rows and their texts itself. No line stands between them.",
+      "uses": { "answer": "Switch", "ends": "Switch" }
     },
     "with-footer": {
       "about": "As `with-content`. The `footer` of the Card holds one Button \"Save changes\" with its defaults, which does nothing.",
-      "uses": { "answer": "Item", "line": "Separator", "ends": "Item", "save": "Button" }
+      "uses": { "answer": "Switch", "ends": "Switch", "save": "Button" }
     },
     "with-action": {
-      "about": "The Card with the options of the case. Its `action` holds an outline Button \"Add command\" in `sm`, which does nothing. Its content is one Typography in the tone `muted` with the text \"None yet. The agent asks before every command.\".",
-      "uses": { "add": "Button", "empty": "Typography" }
+      "about": "The Card with the options of the case. Its `action` holds an outline Button \"Add command\" in `sm`, which does nothing. Its content is one plain text in `body` and `mutedForeground`, which wraps and which the gallery draws itself: \"None yet. The agent asks before every command.\".",
+      "uses": { "add": "Button" }
     }
   },
   "cases": [

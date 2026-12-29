@@ -93,7 +93,13 @@
     }
   },
   "cases": [
-    { "it": "is not announced when it is not live", "with": { "label": "New" }, "do": [], "expect": { "access": { "role": "none" } } },
+    { "it": "is announced as plain text when it is not live", "with": { "label": "New" }, "do": [], "expect": { "access": { "role": "none", "name": "New" } } },
+    {
+      "it": "does not announce a new label by itself when it is not live",
+      "with": { "label": "New" },
+      "do": [{ "set": { "label": "Updated" } }],
+      "expect": { "announced": [], "access": { "role": "none", "name": "Updated" } }
+    },
     {
       "it": "announces a new label when live",
       "with": { "label": "Connected", "live": true },

@@ -13,18 +13,18 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // Badge
   'badge': [
     {'name': 'secondary', 'with': {'label': 'This project'}},
-    {'name': 'success', 'with': {'label': 'Connected', 'variant': 'success'}},
+    {'name': 'success', 'with': {'label': 'Connected', 'variant': 'success', 'live': true}},
     {'name': 'warning', 'with': {'label': 'Deletes files', 'variant': 'warning'}},
-    {'name': 'destructive', 'with': {'label': 'Not connected', 'variant': 'destructive'}},
+    {'name': 'destructive', 'with': {'label': 'Not connected', 'variant': 'destructive', 'live': true}},
     {'name': 'primary', 'with': {'label': 'New', 'variant': 'primary'}},
     {'name': 'outline', 'with': {'label': 'Everywhere', 'variant': 'outline'}},
-    {'name': 'with-icon', 'with': {'label': 'Connected', 'variant': 'success', 'icon': 'check'}},
-    {'name': 'loading', 'with': {'label': 'Connecting…', 'loading': true}, 'moves': true},
-    {'name': 'loading-with-icon', 'with': {'label': 'Connecting…', 'loading': true, 'icon': 'info'}, 'moves': true},
+    {'name': 'with-icon', 'with': {'label': 'Connected', 'variant': 'success', 'icon': 'check', 'live': true}},
+    {'name': 'loading', 'with': {'label': 'Connecting…', 'loading': true, 'live': true}, 'moves': true},
+    {'name': 'loading-with-icon', 'with': {'label': 'Connecting…', 'loading': true, 'icon': 'info', 'live': true}, 'moves': true},
     {'name': 'connection', 'fixture': 'connection', 'with': {'label': 'Not connected', 'variant': 'destructive', 'live': true}},
     {'name': 'long-text', 'with': {'label': 'Only in the project harbour-api, and only until the end of this session'}, 'window': {'width': 320, 'height': 200}},
     {'name': 'large-text', 'with': {'label': 'This project'}, 'textScale': 2},
-    {'name': 'large-text-with-icon', 'with': {'label': 'Connected', 'variant': 'success', 'icon': 'check'}, 'textScale': 2},
+    {'name': 'large-text-with-icon', 'with': {'label': 'Connected', 'variant': 'success', 'icon': 'check', 'live': true}, 'textScale': 2},
   ],
   // end of Badge
 

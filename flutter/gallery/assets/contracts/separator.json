@@ -24,8 +24,8 @@
   "access": { "role": { "decorative": { "true": "none", "false": "separator" } } },
   "fixtures": {
     "in-a-row": {
-      "about": "A row that is as high as its texts, with 12 between its entries: a Typography \"General\", the Separator with the options of the case, and a Typography \"Model\". Both Typographies have their defaults.",
-      "uses": { "before": "Typography", "after": "Typography" }
+      "about": "A row that is as high as its texts, with 12 between its entries: the text \"General\", the Separator with the options of the case, and the text \"Model\". Both are plain texts in `body` and `foreground`, whose lines are 20 high, and the gallery draws them itself.",
+      "uses": {}
     }
   },
   "cases": [
@@ -42,7 +42,7 @@
       "fixture": "in-a-row",
       "with": { "orientation": "vertical" },
       "do": [],
-      "expect": { "size": { "line": { "width": 1, "height": 20 } }, "place": [["line", "after", "before.text"], ["line", "before", "after.text"]] }
+      "expect": { "size": { "line": { "width": 1, "height": 20 } } }
     }
   ],
   "differences": { "flutter": ["Never announced: Flutter has no role for a separator."] }
