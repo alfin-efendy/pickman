@@ -17,7 +17,15 @@ Not built yet.
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmCheckbox(
+  label: 'Send me updates',
+  checked: send,
+  onCheckedChange: (value) => setState(() => send = value),
+);
+```
 
 ### Rust
 

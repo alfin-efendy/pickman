@@ -22,7 +22,7 @@ export 'button/look.g.dart' show PmButtonVariant, PmButtonSize;
 // end of Card
 
 // Checkbox
-// not built yet
+export 'checkbox/checkbox.dart' show PmCheckbox;
 // end of Checkbox
 
 // Combobox
@@ -54,7 +54,7 @@ export 'button/look.g.dart' show PmButtonVariant, PmButtonSize;
 // end of Item
 
 // Label
-// not built yet
+export 'label/label.dart' show PmLabel;
 // end of Label
 
 // Popover
@@ -62,7 +62,8 @@ export 'button/look.g.dart' show PmButtonVariant, PmButtonSize;
 // end of Popover
 
 // Radio Group
-// not built yet
+export 'radio_group/radio_group.dart' show PmRadioGroup;
+export 'radio_group/look.g.dart' show PmRadioGroupItem;
 // end of Radio Group
 
 // Select

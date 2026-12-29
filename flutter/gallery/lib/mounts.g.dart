@@ -24,7 +24,7 @@ import 'components/button/example.dart' as buttonPage;
 // end of Card
 
 // Checkbox
-// not built yet
+import 'components/checkbox/example.dart' as checkboxPage;
 // end of Checkbox
 
 // Combobox
@@ -56,7 +56,8 @@ import 'components/button/example.dart' as buttonPage;
 // end of Item
 
 // Label
-// not built yet
+import 'components/label/example.dart' as labelPage;
+import 'components/label/with_checkbox.dart' as labelPage;
 // end of Label
 
 // Popover
@@ -64,7 +65,7 @@ import 'components/button/example.dart' as buttonPage;
 // end of Popover
 
 // Radio Group
-// not built yet
+import 'components/radio_group/example.dart' as radioGroupPage;
 // end of Radio Group
 
 // Select
@@ -234,7 +235,21 @@ Widget mountButton(Map<String, Object?> options, Emit emit) {
 // end of Card
 
 // Checkbox
-// not built yet
+/// Checkbox with the options of a case.
+Widget mountCheckbox(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmCheckbox(
+    label: given.needed('label', given.text('label')),
+    labelHidden: given.flag('labelHidden') ?? false,
+    description: given.text('description'),
+    checked: given.flag('checked') ?? false,
+    onCheckedChange: (bool value) => emit('onCheckedChange', value),
+    mixed: given.flag('mixed') ?? false,
+    onMixedChange: (bool value) => emit('onMixedChange', value),
+    invalid: given.flag('invalid') ?? false,
+    disabled: given.flag('disabled') ?? false,
+  );
+}
 // end of Checkbox
 
 // Combobox
@@ -266,7 +281,19 @@ Widget mountButton(Map<String, Object?> options, Emit emit) {
 // end of Item
 
 // Label
-// not built yet
+/// Label with the options of a case.
+Widget mountLabel(
+  Map<String, Object?> options,
+  Emit emit, {
+  FocusNode? control,
+}) {
+  final given = CaseOptions(options);
+  return PmLabel(
+    text: given.needed('text', given.text('text')),
+    control: control,
+    disabled: given.flag('disabled') ?? false,
+  );
+}
 // end of Label
 
 // Popover
@@ -274,7 +301,26 @@ Widget mountButton(Map<String, Object?> options, Emit emit) {
 // end of Popover
 
 // Radio Group
-// not built yet
+/// RadioGroup with the options of a case.
+Widget mountRadioGroup(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmRadioGroup(
+    label: given.text('label'),
+    items: given.needed('items', given.entries('items', (entry) => _radioGroupItem(entry, emit))),
+    value: given.text('value'),
+    onValueChange: (String value) => emit('onValueChange', value),
+    invalid: given.flag('invalid') ?? false,
+    disabled: given.flag('disabled') ?? false,
+  );
+}
+
+PmRadioGroupItem _radioGroupItem(CaseOptions given, Emit emit) =>
+    PmRadioGroupItem(
+      value: given.needed('value', given.text('value')),
+      label: given.needed('label', given.text('label')),
+      description: given.text('description'),
+      disabled: given.flag('disabled') ?? false,
+    );
 // end of Radio Group
 
 // Select
@@ -405,7 +451,10 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Card
 
   // Checkbox
-  // not built yet
+  'checkbox': MountedComponent(
+    mount: mountCheckbox,
+    example: checkboxPage.example,
+  ),
   // end of Checkbox
 
   // Combobox
@@ -437,7 +486,13 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Item
 
   // Label
-  // not built yet
+  'label': MountedComponent(
+    mount: mountLabel,
+    example: labelPage.example,
+    fixtures: {
+      'with-checkbox': labelPage.withCheckboxFixture,
+    },
+  ),
   // end of Label
 
   // Popover
@@ -445,7 +500,10 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Popover
 
   // Radio Group
-  // not built yet
+  'radio-group': MountedComponent(
+    mount: mountRadioGroup,
+    example: radioGroupPage.example,
+  ),
   // end of Radio Group
 
   // Select

@@ -14,7 +14,25 @@ Not built yet.
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+Column(
+  crossAxisAlignment: CrossAxisAlignment.start,
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    PmLabel(text: 'Accept terms', control: _focus),
+    const SizedBox(height: 12),
+    PmCheckbox(
+      label: 'Accept terms',
+      labelHidden: true,
+      checked: accepted,
+      onCheckedChange: (value) => setState(() => accepted = value),
+      focusNode: _focus,
+    ),
+  ],
+);
+```
 
 ### Rust
 

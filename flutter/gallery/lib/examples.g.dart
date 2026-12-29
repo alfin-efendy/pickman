@@ -69,7 +69,21 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Card
 
   // Checkbox
-  // not built yet
+  'checkbox': [
+    {'name': 'checked', 'with': {'label': 'Send me updates', 'checked': true}},
+    {'name': 'unchecked', 'with': {'label': 'Send me updates'}},
+    {'name': 'mixed', 'with': {'label': 'Select all', 'mixed': true}},
+    {'name': 'with-description', 'with': {'label': 'Send me updates', 'description': 'One email a week, no more.'}},
+    {'name': 'focus', 'with': {'label': 'Send me updates', 'checked': true}, 'do': [{'focus': 'square'}]},
+    {'name': 'unchecked-focus', 'with': {'label': 'Send me updates'}, 'do': [{'focus': 'square'}]},
+    {'name': 'pressed', 'with': {'label': 'Send me updates', 'checked': true}, 'do': [{'hold': {'part': 'square', 'ms': 500}}]},
+    {'name': 'unchecked-pressed', 'with': {'label': 'Send me updates'}, 'do': [{'hold': {'part': 'square', 'ms': 500}}]},
+    {'name': 'disabled', 'with': {'label': 'Send me updates', 'checked': true, 'disabled': true}},
+    {'name': 'unchecked-disabled', 'with': {'label': 'Send me updates', 'disabled': true}},
+    {'name': 'invalid', 'with': {'label': 'Accept terms', 'invalid': true}},
+    {'name': 'invalid-checked', 'with': {'label': 'Accept terms', 'checked': true, 'invalid': true}},
+    {'name': 'large-text', 'with': {'label': 'Send me updates', 'checked': true}, 'textScale': 2},
+  ],
   // end of Checkbox
 
   // Combobox
@@ -101,7 +115,10 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Item
 
   // Label
-  // not built yet
+  'label': [
+    {'name': 'with-checkbox', 'with': {'text': 'Accept terms'}, 'fixture': 'with-checkbox'},
+    {'name': 'disabled', 'with': {'text': 'Accept terms', 'disabled': true}, 'fixture': 'with-checkbox'},
+  ],
   // end of Label
 
   // Popover
@@ -109,7 +126,17 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Popover
 
   // Radio Group
-  // not built yet
+  'radio-group': [
+    {'name': 'chosen', 'with': {'label': 'Speed', 'items': [{'value': 'quick', 'label': 'Quick'}, {'value': 'balanced', 'label': 'Balanced'}, {'value': 'thorough', 'label': 'Thorough'}], 'value': 'balanced'}},
+    {'name': 'none-chosen', 'with': {'label': 'Speed', 'items': [{'value': 'quick', 'label': 'Quick'}, {'value': 'balanced', 'label': 'Balanced'}, {'value': 'thorough', 'label': 'Thorough'}]}},
+    {'name': 'with-description', 'with': {'label': 'Speed', 'items': [{'value': 'quick', 'label': 'Quick', 'description': 'Fastest results, less detail.'}, {'value': 'balanced', 'label': 'Balanced', 'description': 'A good mix of speed and detail.'}, {'value': 'thorough', 'label': 'Thorough', 'description': 'Every detail, takes longer.'}], 'value': 'balanced'}},
+    {'name': 'focus', 'with': {'label': 'Speed', 'items': [{'value': 'quick', 'label': 'Quick'}, {'value': 'balanced', 'label': 'Balanced'}, {'value': 'thorough', 'label': 'Thorough'}], 'value': 'balanced'}, 'do': [{'focus': 'ring/balanced'}]},
+    {'name': 'pressed', 'with': {'label': 'Speed', 'items': [{'value': 'quick', 'label': 'Quick'}, {'value': 'balanced', 'label': 'Balanced'}, {'value': 'thorough', 'label': 'Thorough'}], 'value': 'balanced'}, 'do': [{'hold': {'part': 'ring/quick', 'ms': 500}}]},
+    {'name': 'disabled', 'with': {'label': 'Speed', 'items': [{'value': 'quick', 'label': 'Quick'}, {'value': 'balanced', 'label': 'Balanced'}, {'value': 'thorough', 'label': 'Thorough'}], 'value': 'balanced', 'disabled': true}},
+    {'name': 'disabled-item', 'with': {'label': 'Speed', 'items': [{'value': 'quick', 'label': 'Quick'}, {'value': 'balanced', 'label': 'Balanced', 'disabled': true}, {'value': 'thorough', 'label': 'Thorough'}], 'value': 'quick'}},
+    {'name': 'invalid', 'with': {'label': 'Speed', 'items': [{'value': 'quick', 'label': 'Quick'}, {'value': 'balanced', 'label': 'Balanced'}, {'value': 'thorough', 'label': 'Thorough'}], 'invalid': true}},
+    {'name': 'large-text', 'with': {'label': 'Speed', 'items': [{'value': 'quick', 'label': 'Quick'}, {'value': 'balanced', 'label': 'Balanced'}, {'value': 'thorough', 'label': 'Thorough'}], 'value': 'balanced'}, 'textScale': 2},
+  ],
   // end of Radio Group
 
   // Select
@@ -221,7 +248,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Card
 
   // Checkbox
-  // not built yet
+  'checkbox': {'onCheckedChange': 'checked', 'onMixedChange': 'mixed'},
   // end of Checkbox
 
   // Combobox
@@ -253,7 +280,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Item
 
   // Label
-  // not built yet
+  'label': {},
   // end of Label
 
   // Popover
@@ -261,7 +288,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Popover
 
   // Radio Group
-  // not built yet
+  'radio-group': {'onValueChange': 'value'},
   // end of Radio Group
 
   // Select

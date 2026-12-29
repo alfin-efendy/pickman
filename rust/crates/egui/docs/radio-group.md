@@ -16,7 +16,20 @@ Not built yet.
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmRadioGroup(
+  label: 'Speed',
+  items: const [
+    PmRadioGroupItem(value: 'quick', label: 'Quick'),
+    PmRadioGroupItem(value: 'balanced', label: 'Balanced'),
+    PmRadioGroupItem(value: 'thorough', label: 'Thorough'),
+  ],
+  value: speed,
+  onValueChange: (value) => setState(() => speed = value),
+);
+```
 
 ### Rust
 
