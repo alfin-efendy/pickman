@@ -1,18 +1,19 @@
 #[rustfmt::skip]
 pub(crate) mod look;
 
-use egui::{Layout, Rect, Role, Sense, Ui, UiBuilder, WidgetInfo, vec2};
-use pickman_tokens::{Breakpoint, Space};
+use core::fmt;
+
+use egui::{Align, Layout, Rect, Sense, Ui, UiBuilder, vec2};
 
 use crate::shared::look::Content;
-use crate::shared::part;
+use crate::shared::{Surface, TextRow, TextStyles, draw_content, mark};
 use crate::theme::Theme;
 use look::CardVariant;
 
-/// Groups what belongs together, as in `Card::new().title("Account").show(ui, |ui| { … })`.
+/// Groups what belongs together, as in `Card::new().title("Notifications").show(ui, |ui| { … })`.
 ///
-/// It fills the width of its parent. The header holds a title, a description, and an action side by
-/// side. Between header, contents and footer are `card_gap`.
+/// It is as wide as its parent allows. The entries of its content stand below each other, with the gap of the kit
+/// between them.
 pub struct Card<'a> {
     title: Option<String>,
     description: Option<String>,
@@ -22,10 +23,23 @@ pub struct Card<'a> {
     variant: CardVariant,
 }
 
+impl fmt::Debug for Card<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut card = formatter.debug_struct("Card");
+        card.field("title", &self.title)
+            .field("description", &self.description);
+        card.finish_non_exhaustive()
+    }
+}
+
+impl Default for Card<'_> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<'a> Card<'a> {
-    /// A new Card with no title, no description and the outline variant.
     #[must_use]
-    #[allow(clippy::new_without_default)]
     pub fn new() -> Self {
         Self {
             title: None,
@@ -43,13 +57,14 @@ impl<'a> Card<'a> {
         self
     }
 
+    /// Below the title.
     #[must_use]
     pub fn description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
 
-    /// The heading level of the title, 1 to 6.
+    /// The level of the title as a heading, 1 to 6.
     #[must_use]
     pub fn level(mut self, level: f32) -> Self {
         self.level = level as u8;
@@ -58,14 +73,15 @@ impl<'a> Card<'a> {
 
     /// At the end of the header, for example a Badge or a Button.
     #[must_use]
-    pub fn action(mut self, action: Content<'a>) -> Self {
-        self.action = Some(action);
+    pub fn action(mut self, action: impl FnOnce(&mut Ui) + 'a) -> Self {
+        self.action = Some(Box::new(action));
         self
     }
 
+    /// Below the content, at the start.
     #[must_use]
-    pub fn footer(mut self, footer: Content<'a>) -> Self {
-        self.footer = Some(footer);
+    pub fn footer(mut self, footer: impl FnOnce(&mut Ui) + 'a) -> Self {
+        self.footer = Some(Box::new(footer));
         self
     }
 
@@ -78,149 +94,72 @@ impl<'a> Card<'a> {
     pub fn show(self, ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
         let theme = Theme::of(ui.ctx());
         let id = ui.next_auto_id();
-        let variant = self.variant;
-
-        // The card fills the width of its parent.
-        let width = ui.available_width();
-
-        // Responsive padding: use compact values below the breakpoint.
-        let window_width = ui.ctx().content_rect().width();
-        let is_compact = window_width < Breakpoint::BASE.compact;
-        let padding_x = if is_compact {
-            Space::BASE.s16
-        } else {
-            look::card_padding_x()
-        };
-        let padding_y = if is_compact {
-            Space::BASE.s16
-        } else {
-            look::card_padding_y()
-        };
+        let window = ui.ctx().content_rect().width();
+        let padding = vec2(look::card_padding_x(window), look::card_padding_y(window));
         let gap = look::card_gap();
-        let inner_width = (width - 2.0 * padding_x).max(0.0);
+        let start = ui.available_rect_before_wrap().min;
+        let width = ui.available_width();
+        let inner = (width - 2.0 * padding.x).max(0.0);
 
-        let has_header = self.title.is_some() || self.description.is_some() || self.action.is_some();
+        // It is as high as what stands in it, and is painted below all of that.
+        let below = [(); 2].map(|()| ui.painter().add(egui::Shape::Noop));
+        let mut at = start + padding;
 
-        // Reserve the surface shape so it paints behind the content.
-        let surface_idx = ui.painter().add(egui::Shape::Noop);
-        let line_idx = ui.painter().add(egui::Shape::Noop);
-
-        // Build the content in a vertical child at the inner position.
-        let start = ui.cursor().min;
-        let inner_start = start + vec2(padding_x, padding_y);
-
-        let mut inner = ui.new_child(
-            UiBuilder::new()
-                .max_rect(Rect::from_min_size(
-                    inner_start,
-                    vec2(inner_width, ui.available_height()),
-                ))
-                .layout(Layout::top_down(egui::Align::Min)),
-        );
-        inner.set_min_size(vec2(inner_width, 0.0));
-
-        if has_header {
-            // The header is a horizontal row: texts on the left, action on the right.
-            inner.horizontal(|ui| {
-                // Texts column: flex 1.
-                let header_gap = look::header_gap();
-                let texts_width = if self.action.is_some() {
-                    (ui.available_width() - header_gap).max(0.0)
-                } else {
-                    ui.available_width()
-                };
-
-                ui.vertical(|ui| {
-                    ui.set_max_width(texts_width);
-                    ui.set_min_width(0.0);
-
-                    if let Some(title) = &self.title {
-                        let style = look::title_text();
-                        let color = look::title_color(&theme.colors);
-                        let format = theme.format(style, color);
-                        let mut job = egui::text::LayoutJob::single_section(title.clone(), format);
-                        job.wrap.max_width = texts_width;
-                        let galley = ui.painter().layout_job(job);
-                        let text_size = galley.size();
-                        let (rect, title_response) = ui.allocate_exact_size(text_size, Sense::empty());
-                        title_response.widget_info(|| WidgetInfo::labeled(Role::Heading, true, title));
-                        ui.ctx().accesskit_node_builder(title_response.id, |node| {
-                            node.set_level(self.level.into());
-                        });
-                        part(ui, "title", &title_response);
-                        ui.painter().galley(rect.min, galley, egui::Color32::PLACEHOLDER);
-                    }
-                    if let Some(description) = &self.description {
-                        if self.title.is_some() {
-                            ui.add_space(Space::BASE.s2);
-                        }
-                        let style = look::description_text();
-                        let color = look::description_color(&theme.colors);
-                        let format = theme.format(style, color);
-                        let mut job = egui::text::LayoutJob::single_section(description.clone(), format);
-                        job.wrap.max_width = texts_width;
-                        let galley = ui.painter().layout_job(job);
-                        let text_size = galley.size();
-                        let (rect, desc_response) = ui.allocate_exact_size(text_size, Sense::empty());
-                        desc_response.widget_info(|| WidgetInfo::new(Role::GenericContainer));
-                        part(ui, "description", &desc_response);
-                        ui.painter().galley(rect.min, galley, egui::Color32::PLACEHOLDER);
-                    }
-                });
-
-                if let Some(action) = self.action {
-                    ui.add_space(header_gap);
-                    action(ui);
-                }
-            });
+        if self.title.is_some() || self.description.is_some() || self.action.is_some() {
+            let header = TextRow {
+                title: self.title.as_deref(),
+                level: Some(self.level),
+                description: self.description.as_deref(),
+                texts: TextStyles {
+                    title: (look::title_text(), look::title_color(&theme.colors)),
+                    description: (look::description_text(), look::description_color(&theme.colors)),
+                    gap: look::texts_gap(),
+                },
+                media: None,
+                actions: self.action.map(|action| ("action", action)),
+                actions_gap: None,
+                gap: look::header_gap(),
+                below: None,
+            };
+            let height = header.show(ui, id.with("header"), at, inner);
+            let place = Rect::from_min_size(at, vec2(inner, height));
+            mark(ui, "header", id.with("header"), place);
+            at.y += height + gap;
         }
 
-        // Content.
-        if has_header {
-            inner.add_space(gap);
-        }
-        content(&mut inner);
+        let room = Rect::from_min_size(at, vec2(inner, (ui.max_rect().bottom() - at.y).max(0.0)));
+        let entries = UiBuilder::new()
+            .id_salt("content")
+            .max_rect(room)
+            .layout(Layout::top_down(Align::Min));
+        let mut entries = ui.new_child(entries);
+        // Between its entries stands the gap of the Card. Beside each other they keep that of the application.
+        entries.spacing_mut().item_spacing.y = look::content_gap();
+        content(&mut entries);
+        let place = Rect::from_min_size(at, vec2(inner, entries.min_rect().height()));
+        mark(ui, "content", id.with("content"), place);
+        at.y += place.height();
 
-        // Footer.
         if let Some(footer) = self.footer {
-            inner.add_space(gap);
-            let footer_start = inner.cursor().min;
-            footer(&mut inner);
-            let footer_rect = Rect::from_min_max(footer_start, inner.cursor().min);
-            if footer_rect.is_positive() {
-                let footer_response = inner.interact(footer_rect, id.with("footer"), Sense::empty());
-                footer_response.widget_info(|| WidgetInfo::new(Role::GenericContainer));
-                part(&inner, "footer", &footer_response);
+            at.y += gap;
+            let id = id.with("footer");
+            let drawn = draw_content(ui, id, at, inner, footer);
+            if drawn.is_shown {
+                mark(ui, "footer", id, drawn.place);
             }
+            at.y += drawn.place.height();
         }
 
-        let inner_height = inner.min_rect().height();
-        let total_height = inner_height + 2.0 * padding_y;
-        let card_rect = Rect::from_min_size(start, vec2(width, total_height));
-
-        // Paint the surface behind everything.
-        let fill = look::card_fill(&theme.colors, variant);
-        let radius = egui::CornerRadius::from(look::card_radius());
-        ui.painter().set(
-            surface_idx,
-            egui::Shape::rect_filled(card_rect, radius, crate::theme::color32(fill)),
-        );
-
-        // Line (border).
-        if let Some(line_color) = look::card_line(&theme.colors, variant) {
-            let stroke = egui::Stroke::new(look::card_line_width(), crate::theme::color32(line_color));
-            ui.painter().set(
-                line_idx,
-                egui::Shape::rect_stroke(card_rect, radius, stroke, egui::StrokeKind::Inside),
-            );
-        }
-
-        // The card response (non-interactive).
-        let card_response = ui.interact(card_rect, id, Sense::empty());
-        card_response.widget_info(|| WidgetInfo::new(Role::GenericContainer));
-        part(ui, "card", &card_response);
-
-        // Advance the parent cursor past the card.
-        ui.allocate_rect(card_rect, Sense::empty());
+        let place = Rect::from_min_max(start, egui::pos2(start.x + width, at.y + padding.y));
+        let surface = Surface {
+            radius: look::card_radius(),
+            fill: Some(look::card_fill(&theme.colors, self.variant)),
+            line: look::card_line(&theme.colors, self.variant),
+            line_width: look::card_line_width(),
+            ..Surface::default()
+        };
+        surface.paint_at(ui, place, below);
+        ui.allocate_rect(place, Sense::empty());
+        mark(ui, "card", id, place);
     }
 }

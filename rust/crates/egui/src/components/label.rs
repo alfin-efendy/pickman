@@ -1,17 +1,21 @@
 #[rustfmt::skip]
 pub(crate) mod look;
 
-use egui::accesskit::{Action, ActionRequest, TreeId};
-use egui::{Event, Id, Sense, Ui};
+use egui::{Id, Ui};
 
 use crate::shared::look::States;
-use crate::shared::{part, take_room};
+use crate::shared::{
+    PressOptions, TakesFocus, faint, name_control, part, plain_text, press_control, pressable, take_room,
+    wrapped,
+};
 use crate::theme::{Theme, color32};
 
-/// The visible name of a control, as in `Label::new("Accept terms").control(checkbox_id).show(ui)`.
+/// The visible name of a control, as in `Label::new("Accept terms").control(id).show(ui)`, where the control
+/// has the same `id`.
 ///
-/// A press on it gives the named control the focus and fires its press. Without a `control`, it is
-/// only text.
+/// The control is announced with this text. A press on it gives the control the focus: a Checkbox or a Switch
+/// also changes, and a Radio Group gets the focus on its chosen item. A Button is not pressed by it. Without a `control` it is only text. It is
+/// as wide as its text and at most as wide as its parent, and it wraps.
 #[derive(Clone, Debug)]
 pub struct Label {
     text: String,
@@ -29,7 +33,7 @@ impl Label {
         }
     }
 
-    /// The control it names. A Field sets it by itself.
+    /// The control it names, by the id that the control was given with `id(…)`.
     #[must_use]
     pub fn control(mut self, id: Id) -> Self {
         self.control = Some(id);
@@ -44,53 +48,34 @@ impl Label {
 
     pub fn show(self, ui: &mut Ui) {
         let theme = Theme::of(ui.ctx());
-        let style = look::text_text();
-        let color = look::text_color(&theme.colors);
+        let id = ui.next_auto_id();
+        let galley = wrapped(ui, &self.text, look::text_text(), ui.available_width());
+        let place = take_room(ui, galley.size());
+        // A piece of the window that egui disables is dimmed by egui.
         let opacity = look::text_opacity(States {
-            disabled: self.disabled,
+            disabled: self.disabled && ui.is_enabled(),
             ..States::default()
         });
-
-        let format = theme.format(style, color);
-        let galley = ui
-            .painter()
-            .layout_no_wrap(self.text.clone(), format.font_id, color32(color));
-        let size = galley.size();
-        let rect = take_room(ui, size);
-
-        let sense = if self.control.is_some() && !self.disabled {
-            Sense::click()
-        } else {
-            Sense::empty()
+        let color = faint(look::text_color(&theme.colors), opacity);
+        let Some(control) = self.control else {
+            let response = plain_text(ui, id, place.min, galley, color, None);
+            part(ui, "text", &response);
+            return;
         };
-        let id = ui.next_auto_id();
-        let response = ui.interact(rect, id, sense);
-        part(ui, "text", &response);
 
-        if response.clicked()
-            && let Some(control) = self.control
-        {
-            ui.memory_mut(|memory| memory.request_focus(control));
-            // Tell the control to fire, as a screen reader would. It picks it up in the same
-            // frame if it draws after this Label, and in the next one otherwise.
-            let request = ActionRequest {
-                action: Action::Click,
-                target_tree: TreeId::ROOT,
-                target_node: control.accesskit_id(),
-                data: None,
-            };
-            ui.input_mut(|input| {
-                input.events.push(Event::AccessKitActionRequest(request));
-            });
-        }
-
-        let color = color32(color);
-        if opacity < 1.0 {
-            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
-            child.multiply_opacity(opacity);
-            child.painter().galley(rect.min, galley, color);
-        } else {
-            ui.painter().galley(rect.min, galley, color);
+        name_control(ui.ctx(), control, &self.text);
+        let options = PressOptions {
+            keys: &[],
+            disabled: self.disabled,
+            focus: TakesFocus::Never,
+            // Its press area is the text. The control has one of its own.
+            ..PressOptions::new(0.0)
+        };
+        let press = pressable(ui, id, place, options);
+        part(ui, "text", &press.response);
+        ui.painter().galley(place.min, galley, color32(color));
+        if press.fires {
+            press_control(ui.ctx(), control);
         }
     }
 }

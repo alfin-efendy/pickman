@@ -1,19 +1,24 @@
 #[rustfmt::skip]
 pub(crate) mod look;
 
-use egui::style::ScrollAnimation;
-use egui::{CornerRadius, Id, Key, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2};
-use pickman_behavior::group::{self, GroupKey, GroupOptions};
+use egui::accesskit::{Invalid, Role};
+use egui::{CornerRadius, Id, Key, Rect, Sense, Ui, UiBuilder, Vec2, WidgetInfo, vec2};
+use pickman_behavior::group::GroupDirection;
 
 use crate::shared::look::{Choices, States};
 use crate::shared::{
-    FieldScope, PressOptions, PressScale, Surface, fading, moved, part, pressable, take_room,
+    ChoiceLook, ChoiceRow, FieldScope, Press, PressOptions, PressScale, Surface, entry_ids, fading, faint,
+    first_with_each_value, following, group_focus, moved, needs_a_name, part, pressable, report_values,
+    take_room,
 };
 use crate::theme::{Theme, color32};
 use look::{RadioGroupAnswer, RadioGroupEvent, RadioGroupItem};
 
-/// One choice of a few, all visible, as in
-/// `RadioGroup::new(items, &mut value).label("Speed").show(ui)`.
+/// One choice of a few, all visible, as in `RadioGroup::new(items, &mut value).label("Speed").show(ui)`.
+///
+/// The whole row of an item can be pressed, with its label and its description. The group is as wide as its
+/// texts and at most as wide as its parent, and they wrap.
+#[derive(Debug)]
 pub struct RadioGroup<'a> {
     label: Option<String>,
     items: Vec<RadioGroupItem>,
@@ -36,7 +41,7 @@ impl<'a> RadioGroup<'a> {
         }
     }
 
-    /// The group's name, announced only when outside a Field.
+    /// The name of the group, announced only. In a Field, the label of that wins.
     #[must_use]
     pub fn label(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
@@ -55,335 +60,254 @@ impl<'a> RadioGroup<'a> {
         self
     }
 
-    /// Its id in egui. Without one, its place in the window gives it.
+    /// Its id in egui, such as for a Label that names it. Without one, its place in the window gives it.
     #[must_use]
     pub fn id(mut self, id: Id) -> Self {
         self.id = Some(id);
         self
     }
 
-    pub fn show(self, ui: &mut Ui) -> RadioGroupAnswer {
+    pub fn show(mut self, ui: &mut Ui) -> RadioGroupAnswer {
         let theme = Theme::of(ui.ctx());
         let field = FieldScope::of(ui);
         let id = self.id.unwrap_or_else(|| ui.next_auto_id());
-        let all_disabled = self.disabled || field.disabled;
-        let n = self.items.len();
-
-        let ring_w = look::ring_width();
-        let ring_h = look::ring_height();
-        let label_gap = look::label_gap();
-        let list_gap = look::list_gap();
-        let label_style = look::label_text();
-        let desc_style = look::description_text();
-        let desc_gap = look::description_gap();
-        let dot_size = look::dot_size();
-
-        let available = ui.available_width();
-        let text_width = (available - ring_w - label_gap).max(0.0);
-
-        // Measure each item.
-        struct ItemLayout {
-            label_galley: std::sync::Arc<egui::Galley>,
-            desc_galley: Option<std::sync::Arc<egui::Galley>>,
-            height: f32,
+        let chosen: Vec<_> = self.value.iter().map(String::as_str).collect();
+        report_values(ui, "RadioGroup", &self.values(), &chosen);
+        let is_disabled = self.disabled || field.disabled;
+        let is_invalid = self.invalid || field.error.is_some();
+        let ids = entry_ids(id, "ring", &self.values());
+        let disabled: Vec<_> = self
+            .items
+            .iter()
+            .map(|item| is_disabled || item.disabled)
+            .collect();
+        let focus = group_focus(ui, id, &ids, &disabled, self.chosen(), GroupDirection::Both);
+        let mut events = Vec::new();
+        if let Some(moved_to) = focus.moved_to {
+            events.extend(self.choose(moved_to));
         }
 
-        let label_format = theme.format(label_style, look::label_color(&theme.colors));
-        let desc_format = theme.format(desc_style, look::description_color(&theme.colors));
-
-        let layouts: Vec<ItemLayout> = self
+        let measures = ChoiceLook {
+            mark: vec2(look::ring_width(), look::ring_height()),
+            gap: look::item_gap(),
+            texts_gap: look::texts_gap(),
+            label: look::label_text(),
+            description: look::description_text(),
+        };
+        let room = ui.available_width();
+        let least = look::item_height().unwrap_or(0.0);
+        let rows: Vec<_> = self
             .items
             .iter()
             .map(|item| {
-                let label_galley = ui.painter().layout(
-                    item.label.clone(),
-                    label_format.font_id.clone(),
-                    color32(look::label_color(&theme.colors)),
-                    text_width,
-                );
-                let desc_galley = item.description.as_ref().map(|desc| {
-                    ui.painter().layout(
-                        desc.clone(),
-                        desc_format.font_id.clone(),
-                        color32(look::description_color(&theme.colors)),
-                        text_width,
-                    )
-                });
-                let label_h = label_galley.size().y;
-                let desc_h = desc_galley.as_ref().map_or(0.0, |g| g.size().y);
-                let text_h = label_h
-                    + if desc_galley.is_some() {
-                        desc_gap + desc_h
-                    } else {
-                        0.0
-                    };
-                let height = ring_h.max(text_h);
-                ItemLayout {
-                    label_galley,
-                    desc_galley,
-                    height,
-                }
+                let description = item.description.as_deref();
+                ChoiceRow::lay_out(ui, measures, Some(&item.label), description, room)
             })
             .collect();
+        let width = rows.iter().map(|row| row.size.x).fold(0.0, f32::max);
+        let gap = look::list_gap();
+        let mut top = 0.0;
+        let mut tops = Vec::new();
+        for row in &rows {
+            tops.push(top);
+            top += row.size.y.max(least) + gap;
+        }
+        let place = take_room(ui, vec2(width, (top - gap).max(0.0)));
 
-        let total_height: f32 = layouts.iter().map(|l| l.height).sum::<f32>()
-            + if n > 1 { list_gap * (n as f32 - 1.0) } else { 0.0 };
-        let list_rect = take_room(ui, vec2(available, total_height));
-
-        // Announce the group.
-        let list_response = ui.interact(list_rect, id, Sense::empty());
-        part(ui, "list", &list_response);
-        // Inside a field, the field's label takes over.
-        let label = field.label.as_deref().or(self.label.as_deref());
-        list_response.widget_info(|| {
+        // The radios stand in the group for a screen reader too.
+        let list = UiBuilder::new().scope_id(id).max_rect(place);
+        let mut list = ui.new_child(list.accessibility_role(Role::RadioGroup));
+        let ui = &mut list;
+        ui.expand_to_include_rect(place);
+        let response = ui.interact(place, id, Sense::empty());
+        let name = field.label.as_ref().or(self.label.as_ref());
+        response.widget_info(|| {
             let mut info = WidgetInfo::new(Role::RadioGroup);
-            if let Some(label) = label {
-                info.label = Some(label.to_owned());
-            }
-            if all_disabled {
-                info.enabled = false;
-            }
+            info.label = name.cloned();
+            info.enabled = !is_disabled && ui.is_enabled();
             info
         });
-        if self.invalid {
-            ui.ctx().accesskit_node_builder(id, |node| {
-                node.set_invalid(egui::accesskit::Invalid::True);
-            });
+        if name.is_none() {
+            needs_a_name(ui.ctx(), id, "RadioGroup");
+        }
+        if is_invalid {
+            ui.ctx()
+                .accesskit_node_builder(id, |node| node.set_invalid(Invalid::True));
         }
         field.announce(ui, id);
+        part(ui, "list", &response);
 
-        // Apply list opacity for the whole group when disabled.
-        let list_opacity = look::list_opacity(States {
-            disabled: self.disabled && !field.disabled && ui.is_enabled(),
-            ..States::default()
-        });
-
-        // Find focused item for keyboard navigation.
-        let focused_item = ui.memory(|memory| {
-            let focused = memory.focused()?;
-            (0..n).find(|i| focused == id.with(("ring", *i)))
-        });
-
-        // Handle keyboard navigation.
-        let arrow_key = focused_item.and_then(|_| {
-            ui.ctx().input(|input| {
-                for event in &input.events {
-                    if let egui::Event::Key {
-                        key,
-                        pressed: true,
-                        repeat: false,
-                        modifiers,
-                        ..
-                    } = event
-                        && modifiers.is_none()
-                    {
-                        match key {
-                            Key::ArrowDown | Key::ArrowRight => return Some(GroupKey::Next),
-                            Key::ArrowUp | Key::ArrowLeft => return Some(GroupKey::Previous),
-                            Key::Home => return Some(GroupKey::First),
-                            Key::End => return Some(GroupKey::Last),
-                            _ => {}
-                        }
-                    }
-                }
-                None
+        let places: Vec<_> = rows
+            .iter()
+            .zip(&tops)
+            .map(|(row, top)| {
+                let corner = place.min + vec2(0.0, *top);
+                Rect::from_min_size(corner, vec2(width, row.size.y.max(least)))
             })
-        });
-
-        let disabled_flags: Vec<bool> = self
-            .items
-            .iter()
-            .map(|item| item.disabled || all_disabled)
             .collect();
+        let presses: Vec<_> = places
+            .iter()
+            .enumerate()
+            .map(|(index, item)| {
+                let options = PressOptions {
+                    keys: &[Key::Space],
+                    disabled: disabled[index],
+                    focus: focus.of(index),
+                    scale: Some(PressScale {
+                        of: look::ring_scale,
+                        motion: &look::RING_SCALE_MOTION,
+                    }),
+                    ..PressOptions::new(look::press_area())
+                };
+                pressable(ui, ids[index], *item, options)
+            })
+            .collect();
+        if let Some(pressed) = presses.iter().position(|press| press.fires) {
+            events.extend(self.choose(pressed));
+        }
 
-        // The dot glides from one ring to another.
-        let selected_index = self
+        let chosen = self.chosen();
+        let dims = |disabled: bool| States {
+            disabled: disabled && !field.disabled && ui.is_enabled(),
+            ..States::default()
+        };
+        // The whole group is dimmed once, with every item in it.
+        let opacities: Vec<_> = self
             .items
             .iter()
-            .position(|item| self.value.as_deref() == Some(item.value.as_str()));
-
-        // Draw items.
-        let mut fired_index: Option<usize> = None;
-        let mut top = list_rect.top();
-        let mut ring_centres: Vec<(f32, f32)> = Vec::with_capacity(n);
-
-        for (i, (item, layout)) in self.items.iter().zip(layouts.iter()).enumerate() {
-            let item_id = id.with(("ring", i));
-            let is_selected = selected_index == Some(i);
-            let item_rect = Rect::from_min_size(
-                pos2(list_rect.left(), top),
-                vec2(list_rect.width(), layout.height),
-            );
-
-            let item_disabled = item.disabled || all_disabled;
-            let options = PressOptions {
-                keys: &[Key::Space],
-                disabled: item_disabled,
-                scale: Some(PressScale {
-                    of: look::ring_scale,
-                    motion: &look::RING_SCALE_MOTION,
-                }),
-                ..PressOptions::new(look::press_area())
+            .map(|item| {
+                let is_own = item.disabled && !self.disabled;
+                look::list_opacity(dims(self.disabled)) * look::item_opacity(dims(is_own))
+            })
+            .collect();
+        for (index, press) in presses.iter().enumerate() {
+            let item = &self.items[index];
+            let shown = Shown {
+                item,
+                row: &rows[index],
+                place: places[index],
+                is_chosen: chosen == Some(index),
+                is_invalid,
+                opacity: opacities[index],
             };
-            let press = pressable(ui, item_id, item_rect, options);
-            let item_states = press.states;
+            shown.paint(ui, ids[index], press);
+        }
 
-            // Announce the radio button.
-            press.response.widget_info(|| {
-                let mut info = WidgetInfo::labeled(Role::RadioButton, press.response.enabled(), &item.label);
-                info.selected = Some(is_selected);
-                info
+        // The dot glides from ring to ring. The first one appears in its place.
+        let dot = id.with("dot");
+        let there = look::DOT_SCALE_MOTION.between(ui.ctx(), dot.with("scale"), chosen.is_some());
+        if let Some(chosen) = chosen {
+            let ring = rows[chosen].mark(places[chosen]);
+            let way = ring.center() - place.min;
+            let glide = |name: &str, target: f32, movement| {
+                following(ui, dot.with(name), ids[chosen], target, movement)
+            };
+            let x = glide("x", way.x, &look::DOT_X_MOTION);
+            let y = glide("y", way.y, &look::DOT_Y_MOTION);
+            // It stands in the ring, and shrinks with it.
+            let scale = there * presses[chosen].scale;
+            let side = look::dot_size() * scale;
+            let at = Rect::from_center_size(place.min + vec2(x, y), Vec2::splat(side));
+            part(ui, "dot", &ui.interact(at, dot, Sense::empty()));
+            let fill = fading(ui, dot.with("fill"), look::dot_fill(&theme.colors));
+            let fill = color32(faint(fill, opacities[chosen]));
+            // It is round, and a scale must not make it jump from pixel to pixel.
+            let whole = Rect::from_center_size(at.center(), Vec2::splat(look::dot_size()));
+            moved(ui, whole, Vec2::ZERO, scale, |ui| {
+                let radius = CornerRadius::from(whole.width() / 2.0);
+                ui.painter().rect_filled(whole, radius, fill);
             });
-
-            // The ring is centred on the first line of text, using the line height of the label style.
-            let first_line_height = pickman_tokens::Text::BASE.label_line;
-            let first_line_centre = top + first_line_height / 2.0;
-            let ring_rect = Rect::from_center_size(
-                pos2(list_rect.left() + ring_w / 2.0, first_line_centre),
-                vec2(ring_w, ring_h),
-            );
-            ring_centres.push((ring_rect.center().x, ring_rect.center().y));
-
-            let part_name = format!("ring/{}", item.value);
-            moved(ui, ring_rect, Vec2::ZERO, press.scale, |ui| {
-                part(ui, &part_name, &press.response);
-                let choices = Choices {
-                    selected: is_selected,
-                    ..Choices::default()
-                };
-                let error_states = States {
-                    error: self.invalid,
-                    ..item_states
-                };
-                let surface = Surface {
-                    radius: look::ring_radius(),
-                    fill: None,
-                    fill_motion: None,
-                    line: Some(look::ring_line(&theme.colors, choices, error_states)),
-                    line_width: look::ring_line_width(),
-                    ring: look::ring_ring(&theme.colors, item_states),
-                    ring_width: look::ring_ring_width(),
-                    ring_gap: look::ring_ring_gap(),
-                    opacity: if list_opacity < 1.0 { list_opacity } else { 1.0 },
-                };
-                surface.paint(ui, item_id, ring_rect);
-            });
-
-            // Draw label.
-            let label_x = list_rect.left() + ring_w + label_gap;
-            let label_y = top;
-            let label_rect = Rect::from_min_size(pos2(label_x, label_y), layout.label_galley.size());
-            let label_id = item_id.with("label");
-            let label_response = ui.interact(label_rect, label_id, Sense::empty());
-            let label_part_name = format!("label/{}", item.value);
-            part(ui, &label_part_name, &label_response);
-            let label_color = fading(ui, item_id.with("label color"), look::label_color(&theme.colors));
-            if list_opacity < 1.0 {
-                let mut child = ui.new_child(UiBuilder::new().max_rect(label_rect));
-                child.multiply_opacity(list_opacity);
-                child
-                    .painter()
-                    .galley(label_rect.min, layout.label_galley.clone(), color32(label_color));
-            } else {
-                ui.painter()
-                    .galley(label_rect.min, layout.label_galley.clone(), color32(label_color));
-            }
-
-            // Draw description.
-            if let Some(desc_galley) = &layout.desc_galley {
-                let desc_x = label_x;
-                let desc_y = top + layout.label_galley.size().y + desc_gap;
-                let desc_rect = Rect::from_min_size(pos2(desc_x, desc_y), desc_galley.size());
-                let desc_id = item_id.with("description");
-                let desc_response = ui.interact(desc_rect, desc_id, Sense::empty());
-                let desc_part_name = format!("description/{}", item.value);
-                part(ui, &desc_part_name, &desc_response);
-                let desc_color = fading(
-                    ui,
-                    item_id.with("desc color"),
-                    look::description_color(&theme.colors),
-                );
-                if list_opacity < 1.0 {
-                    let mut child = ui.new_child(UiBuilder::new().max_rect(desc_rect));
-                    child.multiply_opacity(list_opacity);
-                    child
-                        .painter()
-                        .galley(desc_rect.min, desc_galley.clone(), color32(desc_color));
-                } else {
-                    ui.painter()
-                        .galley(desc_rect.min, desc_galley.clone(), color32(desc_color));
-                }
-            }
-
-            if press.fires {
-                fired_index = Some(i);
-            }
-
-            top += layout.height + list_gap;
         }
 
-        // Draw the dot on the selected ring, with glide animation.
-        if let Some(si) = selected_index {
-            let (target_x, target_y) = ring_centres[si];
-            let dot_x = look::DOT_X_MOTION.toward(ui.ctx(), id.with("dot x"), target_x);
-            let dot_y = look::DOT_Y_MOTION.toward(ui.ctx(), id.with("dot y"), target_y);
-
-            // Scale animation for first appearance.
-            let dot_scale = look::DOT_SCALE_MOTION.between(ui.ctx(), id.with("dot scale"), true);
-
-            let dot_rect = Rect::from_center_size(pos2(dot_x, dot_y), Vec2::splat(dot_size * dot_scale));
-            let dot_id = id.with("dot");
-            let dot_response = ui.interact(dot_rect, dot_id, Sense::empty());
-            part(ui, "dot", &dot_response);
-            let dot_fill = fading(ui, id.with("dot fill"), look::dot_fill(&theme.colors));
-            let radius = CornerRadius::from(dot_size * dot_scale / 2.0);
-            if list_opacity < 1.0 {
-                let mut child = ui.new_child(UiBuilder::new().max_rect(dot_rect));
-                child.multiply_opacity(list_opacity);
-                child.painter().rect_filled(dot_rect, radius, color32(dot_fill));
-            } else {
-                ui.painter().rect_filled(dot_rect, radius, color32(dot_fill));
-            }
-        } else {
-            // No selection: drive the scale to its start so the first dot appears with animation.
-            look::DOT_SCALE_MOTION.between(ui.ctx(), id.with("dot scale"), false);
+        let mut answer = RadioGroupAnswer::new(response);
+        if !events.is_empty() {
+            answer.response.mark_changed();
         }
-
-        // Handle navigation key: move focus and choose.
-        if let Some(group_key) = arrow_key
-            && let Some(next) = group::next_in_group(
-                n,
-                focused_item,
-                group_key,
-                &disabled_flags,
-                GroupOptions::default(),
-            )
-        {
-            let next_id = id.with(("ring", next));
-            ui.memory_mut(|memory| memory.request_focus(next_id));
-            fired_index = Some(next);
-        }
-
-        // Handle the fired item.
-        let mut answer = RadioGroupAnswer::new(list_response);
-        if let Some(i) = fired_index {
-            let item_value = &self.items[i].value;
-            if self.value.as_deref() != Some(item_value.as_str()) {
-                *self.value = Some(item_value.clone());
-                answer
-                    .events
-                    .push(RadioGroupEvent::ValueChange(Some(item_value.clone())));
-            }
-        }
-
-        // Scroll focused item into view.
-        if let Some(fi) = focused_item {
-            let (_, cy) = ring_centres[fi];
-            let ring_rect = Rect::from_center_size(pos2(ring_centres[fi].0, cy), vec2(ring_w, ring_h));
-            let shown = ring_rect.expand(theme.space.s4);
-            ui.scroll_to_rect_animation(shown, None, ScrollAnimation::none());
-        }
-
+        answer.events = events;
         answer
+    }
+
+    fn values(&self) -> Vec<&str> {
+        self.items.iter().map(|item| item.value.as_str()).collect()
+    }
+
+    /// The chosen item. Of two with one value, it is the first.
+    fn chosen(&self) -> Option<usize> {
+        let value = self.value.as_deref()?;
+        let values = self.values();
+        let first = first_with_each_value(&values);
+        (0..values.len()).find(|index| first[*index] && values[*index] == value)
+    }
+
+    /// Chooses an item. The chosen one changes nothing.
+    fn choose(&mut self, index: usize) -> Option<RadioGroupEvent> {
+        let value = Some(self.items[index].value.clone());
+        if *self.value == value {
+            return None;
+        }
+        self.value.clone_from(&value);
+        Some(RadioGroupEvent::ValueChange(value))
+    }
+}
+
+/// One item with its place, without the dot.
+struct Shown<'a> {
+    item: &'a RadioGroupItem,
+    row: &'a ChoiceRow,
+    place: Rect,
+    is_chosen: bool,
+    is_invalid: bool,
+    opacity: f32,
+}
+
+impl Shown<'_> {
+    fn paint(&self, ui: &mut Ui, id: Id, press: &Press) {
+        let theme = Theme::of(ui.ctx());
+        let (item, opacity) = (self.item, self.opacity);
+        let entry = format!("/{}", item.value);
+        press.response.widget_info(|| {
+            let is_enabled = press.response.enabled();
+            WidgetInfo::selected(Role::RadioButton, is_enabled, self.is_chosen, &item.label)
+        });
+        if let Some(description) = &item.description {
+            ui.ctx()
+                .accesskit_node_builder(id, |node| node.set_description(description.as_str()));
+        }
+        // The part of the item has an id of its own, because the press and the focus belong to the ring.
+        let row = ui.interact(self.place, id.with("item"), Sense::empty());
+        part(ui, &format!("item{entry}"), &row);
+
+        let ring = self.row.mark(self.place);
+        let states = States {
+            error: self.is_invalid,
+            ..press.states
+        };
+        let choices = Choices {
+            selected: self.is_chosen,
+            ..Choices::default()
+        };
+        moved(ui, ring, Vec2::ZERO, press.scale, |ui| {
+            let mut of_ring = press.response.clone();
+            of_ring.rect = ring;
+            part(ui, &format!("ring{entry}"), &of_ring);
+            let line = look::ring_line(&theme.colors, choices, states);
+            let surface = Surface {
+                radius: look::ring_radius(),
+                line: Some(line),
+                line_motion: Some(&look::RING_LINE_MOTION),
+                line_width: look::ring_line_width(),
+                ring: look::ring_ring(&theme.colors, states),
+                ring_width: look::ring_ring_width(),
+                ring_gap: look::ring_ring_gap(),
+                opacity,
+                ..Surface::default()
+            };
+            surface.paint(ui, id, ring);
+        });
+        let colors = [
+            look::label_color(&theme.colors),
+            look::description_color(&theme.colors),
+        ];
+        self.row.paint(ui, id, self.place, &entry, colors, opacity);
     }
 }

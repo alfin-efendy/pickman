@@ -2,14 +2,19 @@
 pub(crate) mod look;
 
 use egui::accesskit::Live;
-use egui::{Id, Rect, Role, Sense, Ui, Vec2, WidgetInfo, pos2, vec2};
+use egui::{Id, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2};
 
 use crate::shared::look::{IconOption, Movement, Reduced, Timing};
-use crate::shared::{Surface, cut_text, part, spinner_ring, take_room};
+use crate::shared::{
+    ExchangeKey, Surface, cut_job, digits, exchange, following, mark, part, spinner_ring, take_room,
+};
 use crate::theme::{Loop, Theme, Transition, color32, looping, paint_icon};
 use look::BadgeVariant;
 
 /// A short status or a category, as in `Badge::new("New").variant(BadgeVariant::Primary).show(ui)`.
+///
+/// It is as wide as its content and at most as wide as its parent. A label that does not fit ends with an
+/// ellipsis, and a screen reader still gets all of it.
 #[derive(Clone, Debug)]
 pub struct Badge<'a> {
     label: String,
@@ -37,20 +42,21 @@ impl<'a> Badge<'a> {
         self
     }
 
+    /// Before the label, in its colour.
     #[must_use]
     pub fn icon(mut self, icon: impl Into<IconOption<'a>>) -> Self {
         self.icon = Some(icon.into());
         self
     }
 
-    /// While it loads, the badge pulses.
+    /// Shows a Spinner in place of the icon.
     #[must_use]
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
         self
     }
 
-    /// With live the badge has the role status, so a new label is announced by itself.
+    /// Has a screen reader say a new label by itself, for a Badge that shows the state of a connection.
     #[must_use]
     pub fn live(mut self, live: bool) -> Self {
         self.live = live;
@@ -62,115 +68,106 @@ impl<'a> Badge<'a> {
         let theme = Theme::of(ui.ctx());
         let id = ui.next_auto_id();
 
-        let height = look::badge_height();
-        let padding_x = look::badge_padding_x();
-        let gap = look::badge_gap();
-        let icon_side = look::icon_size();
-        let spinner_side = look::spinner_size();
-
-        // The spinner takes the place of the icon while loading.
-        let has_leading = self.icon.is_some() || self.loading;
-        let leading_side = if self.loading { spinner_side } else { icon_side };
-        let leading = if has_leading { leading_side + gap } else { 0.0 };
-
-        let label = cut_text(
-            ui,
-            &self.label,
-            look::label_text(),
-            ui.available_width() - 2.0 * padding_x - leading,
-        );
-        let natural_width = 2.0 * padding_x + leading + label.width();
-
-        // Animate badge width when the label changes.
-        let width = look::BADGE_WIDTH_MOTION.toward(ui.ctx(), id.with("width"), natural_width);
-
-        let room = vec2(width, height.max(label.height()));
-        let rect = take_room(ui, room);
-
-        // The badge itself is not interactive.
-        let response = ui.interact(rect, id, Sense::empty());
-
-        // AccessKit: role, name and live.
-        if self.live {
-            response.widget_info(|| WidgetInfo::labeled(Role::Status, true, &self.label));
-            ui.ctx()
-                .accesskit_node_builder(id, |node| node.set_live(Live::Polite));
+        // The Spinner takes the place of the icon.
+        let side = if self.loading {
+            Some(look::spinner_size())
         } else {
-            response.widget_info(|| WidgetInfo::new(Role::GenericContainer));
-        }
-        if self.loading {
-            ui.ctx().accesskit_node_builder(id, |node| node.set_busy());
-        }
-
-        // Opacity: pulse while loading.
-        let opacity = if self.loading {
-            looped(ui, id, &look::BADGE_OPACITY_MOTION)
-        } else {
-            1.0
+            self.icon.as_ref().map(|_| look::icon_size())
         };
+        let before = look::badge_padding_x() + side.map_or(0.0, |side| side + look::badge_gap());
+        let around = before + look::badge_padding_x();
+        let label = digits(ui, &self.label, look::label_text());
+        let label = cut_job(ui, label, (ui.available_width() - around).max(0.0));
+        let content = id.with(self.label.as_str());
+        let cause = content.with(side.is_some());
+        let width = around + label.width();
+        let width = following(ui, id.with("width"), cause, width, &look::BADGE_WIDTH_MOTION);
+        let height = look::badge_height().max(label.height());
+        let place = take_room(ui, vec2(width.max(0.0), height));
 
+        let response = ui.interact(place, id, Sense::empty());
+        let role = if self.live { Role::Status } else { Role::Label };
+        response.widget_info(|| WidgetInfo::labeled(role, ui.is_enabled(), &self.label));
+        ui.ctx().accesskit_node_builder(id, |node| {
+            if self.live {
+                node.set_live(Live::Polite);
+            }
+            if self.loading {
+                node.set_busy();
+            }
+        });
         part(ui, "badge", &response);
+
         let surface = Surface {
             radius: look::badge_radius(),
             fill: look::badge_fill(&theme.colors, variant),
             fill_motion: Some(&look::BADGE_FILL_MOTION),
             line: Some(look::badge_line(&theme.colors, variant)),
+            line_motion: Some(&look::BADGE_LINE_MOTION),
             line_width: look::badge_line_width(),
-            opacity,
+            opacity: if self.loading { pulse(ui, id) } else { 1.0 },
             ..Surface::default()
         };
-        surface.paint(ui, id, rect);
-
+        surface.paint(ui, id, place);
         let own = look::label_color(&theme.colors, variant);
         let own = look::LABEL_COLOR_MOTION.toward(ui.ctx(), id.with("label color"), own);
         let color = surface.over(ui, own);
 
-        let mut left = rect.left() + padding_x;
-
-        if self.loading {
-            let top = rect.center().y - spinner_side / 2.0;
-            let spinner_rect = Rect::from_min_size(pos2(left, top), Vec2::splat(spinner_side));
-            mark(ui, "spinner", id.with("spinner"), spinner_rect);
-            spinner_ring(ui, spinner_rect, color);
-            left += spinner_side + gap;
-        } else if let Some(icon) = &self.icon {
-            let top = rect.center().y - icon_side / 2.0;
-            let icon_rect = Rect::from_min_size(pos2(left, top), Vec2::splat(icon_side));
-            mark(ui, "icon", id.with("icon"), icon_rect);
-            match icon {
-                IconOption::Kit(icon) => paint_icon(ui, *icon, icon_rect, color),
-                IconOption::Own(draw) => {
-                    ui.multiply_opacity(surface.opacity);
-                    draw(ui, icon_rect, color32(own));
+        // A label on its way in or out, or one that is wider than the Badge yet, is not seen outside of it.
+        let mut inside = ui.new_child(UiBuilder::new().max_rect(place));
+        inside.shrink_clip_rect(place);
+        if let Some(side) = side {
+            let corner = pos2(
+                place.left() + look::badge_padding_x(),
+                place.center().y - side / 2.0,
+            );
+            let square = Rect::from_min_size(corner, Vec2::splat(side));
+            match &self.icon {
+                _ if self.loading => {
+                    mark(&inside, "spinner", id.with("spinner"), square);
+                    spinner_ring(&inside, square, color);
                 }
+                Some(IconOption::Kit(icon)) => {
+                    mark(&inside, "icon", id.with("icon"), square);
+                    paint_icon(&inside, *icon, square, color);
+                }
+                Some(IconOption::Own(draw)) => {
+                    mark(&inside, "icon", id.with("icon"), square);
+                    let mut slot = inside.new_child(UiBuilder::new().max_rect(square));
+                    // It may have colours that nobody here knows.
+                    slot.multiply_opacity(surface.opacity);
+                    draw(&mut slot, square, color32(own));
+                }
+                None => {}
             }
-            left += icon_side + gap;
         }
-
-        let label_place = label.paint(ui, &response, left, color);
-        mark(ui, "label", id.with("label"), label_place);
+        let key = ExchangeKey {
+            content,
+            origin: place.min,
+            leaves: &look::LABEL_Y_WHEN_THE_OLD_LABEL_OR_VARIANT_LEAVES_MOTION,
+            enters: &look::LABEL_Y_WHEN_THE_NEW_LABEL_OR_VARIANT_ENTERS_MOTION,
+        };
+        exchange(&mut inside, id, key, |ui| {
+            let place = label.paint(ui, &response, place.left() + before, color);
+            mark(ui, "label", id.with("label"), place);
+        });
     }
 }
 
-/// Marks a part that is only drawn.
-fn mark(ui: &Ui, name: &str, id: Id, place: Rect) {
-    part(ui, name, &ui.interact(place, id, Sense::empty()));
-}
-
-/// Where a loop of the contract is in this frame.
-fn looped(ui: &Ui, id: Id, movement: &Movement) -> f32 {
-    let ends = [movement.from, movement.to].map(Option::unwrap_or_default);
-    let values = if movement.values.is_empty() {
-        &ends
-    } else {
-        movement.values
-    };
-    let Timing::Own(Transition::Timed { duration, curve }) = movement.timing else {
-        return values[0];
+/// The opacity of a Badge that is loading, in this frame.
+fn pulse(ui: &Ui, id: Id) -> f32 {
+    let Movement {
+        values,
+        timing: Timing::Own(Transition::Timed { duration, curve }),
+        reduced,
+        ..
+    } = look::BADGE_OPACITY_MOTION
+    else {
+        return 1.0;
     };
     let values = Loop {
         values,
-        keep: movement.reduced == Reduced::Keep,
+        keep: reduced == Reduced::Keep,
     };
     looping(ui.ctx(), id.with("pulse"), values, duration, curve)
 }

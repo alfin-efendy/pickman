@@ -1,7 +1,9 @@
 //! The marks by which the cases of a contract find the parts of a component. In an application nobody
 //! asks for them, and nothing is kept.
 
-use egui::{Context, Id, Plugin, Rect, Response, Ui};
+use std::collections::HashMap;
+
+use egui::{Context, Id, Plugin, Rect, Response, Sense, Ui, ViewportId};
 
 /// A part as the last frame has drawn it. Places are in points of the window.
 #[derive(Clone, Debug)]
@@ -49,6 +51,11 @@ pub fn part(ui: &Ui, name: &str, response: &Response) {
     });
 }
 
+/// Marks a part that is only drawn, or no more than a place.
+pub(crate) fn mark(ui: &Ui, name: &str, id: Id, place: Rect) {
+    part(ui, name, &ui.interact(place, id, Sense::empty()));
+}
+
 /// Draws another component of the kit, whose parts then belong to `name`: its `control` is
 /// `field.control` for a case. A fixture takes the name from `uses` of the contract.
 pub fn use_as<R>(ui: &mut Ui, name: &str, draw: impl FnOnce(&mut Ui) -> R) -> R {
@@ -68,14 +75,38 @@ pub fn use_as<R>(ui: &mut Ui, name: &str, draw: impl FnOnce(&mut Ui) -> R) -> R 
 
 /// From now on, the parts of each frame are kept.
 pub fn record_parts(ctx: &Context) {
-    ctx.add_plugin(Record::default());
+    ctx.add_plugin(Records::default());
 }
 
-/// The parts of the last frame, and nothing without `record_parts`.
+/// The parts of the last frame of this window, and nothing without `record_parts`. Outside of every window it is
+/// the first one that counts.
 #[must_use]
 pub fn drawn(ctx: &Context) -> Drawn {
-    let record = ctx.plugin_opt::<Record>();
-    record.map_or_else(Drawn::default, |record| record.lock().drawn.clone())
+    let mut drawn = Drawn::default();
+    in_record(ctx, |record| drawn = record.drawn.clone());
+    drawn
+}
+
+/// How many parts are marked in this frame until now.
+pub(super) fn marked(ctx: &Context) -> usize {
+    let mut count = 0;
+    in_record(ctx, |record| count = record.drawn.parts.len());
+    count
+}
+
+/// Nothing is seen of the parts that were marked behind the first `count` ones.
+pub(super) fn hide_parts(ctx: &Context, count: usize) {
+    in_record(ctx, |record| {
+        for part in record.drawn.parts.iter_mut().skip(count) {
+            part.seen = None;
+        }
+    });
+}
+
+/// One can be drawn in the middle of another.
+#[derive(Default)]
+struct Records {
+    windows: HashMap<ViewportId, Record>,
 }
 
 #[derive(Default)]
@@ -85,18 +116,18 @@ struct Record {
     drawn: Drawn,
 }
 
-impl Plugin for Record {
+impl Plugin for Records {
     fn debug_name(&self) -> &'static str {
         "pickman parts"
     }
 
-    fn on_begin_pass(&mut self, _: &mut Ui) {
-        *self = Self::default();
+    fn on_begin_pass(&mut self, ui: &mut Ui) {
+        self.windows.insert(ui.ctx().viewport_id(), Record::default());
     }
 }
 
 fn in_record(ctx: &Context, change: impl FnOnce(&mut Record)) {
-    if let Some(record) = ctx.plugin_opt::<Record>() {
-        change(&mut record.lock());
+    if let Some(records) = ctx.plugin_opt::<Records>() {
+        change(records.lock().windows.entry(ctx.viewport_id()).or_default());
     }
 }
