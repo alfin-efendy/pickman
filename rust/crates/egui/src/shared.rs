@@ -11,6 +11,7 @@ mod field_scope;
 mod focus;
 mod follow;
 mod group;
+mod kept;
 pub mod look;
 mod names;
 mod part;

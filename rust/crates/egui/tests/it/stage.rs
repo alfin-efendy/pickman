@@ -2,6 +2,7 @@
 //! test lets it.
 
 use core::cmp::Ordering;
+use core::num::NonZeroUsize;
 use core::time::Duration;
 use std::sync::Arc;
 
@@ -194,6 +195,29 @@ impl<'a> Stage<'a> {
         self.rest();
     }
 
+    /// Shift and Tab.
+    pub fn tab_back(&mut self) {
+        self.frame(0.0, vec![tab_back()]);
+        self.rest();
+    }
+
+    /// How often egui may draw one frame.
+    pub fn draws_at_most(&self, passes: usize) {
+        let passes = NonZeroUsize::new(passes).unwrap_or_else(|| panic!("no pass at all"));
+        self.ctx.options_mut(|options| options.max_passes = passes);
+    }
+
+    /// The theme changes, as when the user chooses another one.
+    pub fn apply(&self, theme: &Theme) {
+        theme.apply(&self.ctx);
+    }
+
+    /// The piece of a part that can be seen.
+    pub fn seen(&self, name: &str) -> Option<Rect> {
+        let mut parts = drawn(&self.ctx).parts.into_iter();
+        parts.find(|part| part.name == name)?.seen
+    }
+
     /// The part of this name, as a contract calls it.
     #[track_caller]
     pub fn part(&self, name: &str) -> Rect {
@@ -238,6 +262,21 @@ impl<'a> Stage<'a> {
         let mut nodes = self.nodes.iter();
         let node = nodes.find(|(node, _)| *node == id);
         &node.unwrap_or_else(|| panic!("{name} is not announced")).1
+    }
+
+    /// Every text with this role that a screen reader says by itself, in the order of the tree.
+    pub fn live(&self, role: Role) -> Vec<(NodeId, String)> {
+        let orders = self.nodes.iter().map(|(_, node)| node.children());
+        let order: Vec<_> = orders.flatten().copied().collect();
+        let nodes = self.nodes.iter().filter(|(_, node)| node.role() == role);
+        let mut nodes: Vec<_> = nodes
+            .map(|(id, node)| (*id, node.label().unwrap_or_default().to_owned()))
+            .collect();
+        nodes.sort_by_key(|(id, _)| {
+            let place = order.iter().position(|child| child == id);
+            place.unwrap_or_else(|| panic!("a text that stands nowhere in the tree"))
+        });
+        nodes
     }
 
     pub fn has_node(&self, id: NodeId) -> bool {
@@ -319,6 +358,14 @@ impl<'a> Stage<'a> {
         texts.collect()
     }
 
+    /// The same where a test goes over all of them, and has to have some.
+    #[track_caller]
+    pub fn some_texts(&self) -> Vec<SeenText> {
+        let texts = self.texts();
+        assert!(!texts.is_empty(), "no text is drawn");
+        texts
+    }
+
     #[track_caller]
     pub fn text(&self) -> SeenText {
         let texts = self.texts();
@@ -391,6 +438,17 @@ pub fn button(at: Pos2, pressed: bool) -> Event {
         button: PointerButton::Primary,
         pressed,
         modifiers: Modifiers::NONE,
+    }
+}
+
+/// Shift and Tab go down.
+pub fn tab_back() -> Event {
+    Event::Key {
+        key: Key::Tab,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::SHIFT,
     }
 }
 
