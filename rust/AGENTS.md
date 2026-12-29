@@ -61,7 +61,8 @@ became of it. The runner's own tests stand in `rust/gallery/tests/it/trials/`.
 
 - `part(ui, "control", &response)` from `pickman_egui::shared` marks a part, in the `ui` it is drawn in.
   Its `response` is the one that takes the press and the focus and that a screen reader gets, because
-  the runner finds all three by its id. What is not drawn is not marked. An application keeps no marks.
+  the runner finds all three by its id. What is not drawn is not marked. An application keeps no marks. A part of
+  an entry carries its value, such as `icon/general` and `chosenText/general`.
 - `use_as(ui, "field", |ui| …)` from the same module stands around another component of the kit, in a
   fixture and in a component that brings one along. Its `control` is then `field.control`, and it does
   not count when a case asks for the component itself.
@@ -122,6 +123,11 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
 - A press gives the control the focus, without the focus line. The line shows unless the pointer brought the
   focus, so a Label or a panel that moves it with `request_focus` does nothing for the line. A control that
   is not pressed, such as the panel of Tabs, asks `focused_by_key(ctx, id)`.
+- `press_control(ctx, id)` is the press on a Label. The control has the focus in the next frame, and changes only
+  when it sets `by_label` in its `PressOptions`, as Checkbox and Switch do. A Button never does.
+- What a component remembers from frame to frame goes through `keep(ctx, id, value)` and `kept(ctx, id)`, never
+  through `ctx.data`. It counts for one window, because an application may give a control one id in two of them.
+  What a frame does not keep once more is gone, so it has to be kept in every frame.
 - The id is `self.id`, else `ui.next_auto_id()` before the room is taken. Hang every value that moves on
   it, as in `id.with("scale")`.
 - `Surface` paints the fill, the line inside the edge and the focus line, and fades the first two.
@@ -144,12 +150,19 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
   before anything is drawn: it moves the focus with the keys and takes them out of the events. Its `of(index)`
   goes into `focus` of the `PressOptions` of each entry. A Label that names the group gives it the focus by the
   id of the group.
-- `EntryRow`, `scroll_row` and `pill` are the row of Toggle Group and Tabs. Whatever is painted in `scroll_row`
-  is cut off at its ends, so `ring_in_row` paints the focus line behind it.
+- The ids of the entries come from `entry_ids(id, "tab", &values)`, so the focus, the colours and the pill go with
+  the value when an entry changes its place.
+- `EntryRow`, `scroll_row` and `pill` are the row of Toggle Group and Tabs. `scroll_row` takes the entry with the
+  focus and the chosen one, and brings into view the one that has changed. Whatever is painted in it is cut off at
+  its ends, so `ring_in_row` paints the focus line behind it. `pill(ui, id, target, draw)` has its look in `target`.
 - `following(ui, id, cause, target, movement)` glides when `cause` is another one, and jumps when only the target
-  is, as when the window changes. `exchange` lets one content give way to the next.
+  is, as when the window changes. `exchange(ui, id, key, draw)` lets one content give way to the next; `key` names
+  the content, its place and its movements. When the theme changes, the old content is gone at once.
 - A part whose size only the application knows is drawn with `draw_content`, and laid out before that with
-  `known_size`. When both differ, egui draws the frame once more, and nobody sees a wrong place.
+  `known_size`. When both differ, egui draws the frame once more. Where it draws no further pass, the content is
+  not painted and takes no press in this frame, and `is_shown` says so.
+- `announce(ctx, text, role)` has a screen reader say a text once. Several in one frame are all said, in their
+  order.
 - `plain_text` paints a text that the user can select. `needs_a_name` reports a control without a name, unless a
   Label names it.
 - The colour of a line fades in d160, and with `line_motion` of `Surface` as the contract has it.
