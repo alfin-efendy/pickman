@@ -210,27 +210,33 @@ describe("the list of Select and Combobox", () => {
 
   /** The height has the spring, and everything else its progress. */
   const opens = (one: Contract) => {
-    expect(movement(one, "list.height", "it opens")).toMatchObject({
+    expect(movement(one, "list.height", "it opens")).toEqual({
+      what: "list.height",
+      when: "it opens",
+      only: ["web", "egui"],
       from: 8,
       spring: "{motion.spring.unroll}",
     })
     for (const [what, values] of Object.entries(TRACKS)) {
       const track = movement(one, what, "it opens")
-      expect({ what, follows: track.follows }).toEqual({ what, follows: "list.height" })
+      expect(track).toMatchObject({ what, follows: "list.height", only: ["web", "egui"] })
       const found = [0, 0.12, 0.2, 0.4, 1].map((progress) => Number(valueAt(track, progress).toFixed(3)))
       expect({ what, values: found }).toEqual({ what, values })
     }
   }
 
   const closes = (one: Contract) => {
-    expect(movement(one, "list.height", "it closes")).toMatchObject({
+    expect(movement(one, "list.height", "it closes")).toEqual({
+      what: "list.height",
+      when: "it closes",
+      only: ["web", "egui"],
       to: 8,
       duration: "{motion.duration.d160}",
       curve: "{motion.curve.out}",
     })
     for (const what of Object.keys(TRACKS)) {
       const [there, back] = [movement(one, what, "it opens"), movement(one, what, "it closes")]
-      expect({ what, follows: back.follows }).toEqual({ what, follows: "list.height" })
+      expect(back).toMatchObject({ what, follows: "list.height", only: ["web", "egui"] })
       for (const progress of [0, 0.12, 0.2, 0.4, 0.5, 1])
         expect(valueAt(back, 1 - progress)).toBeCloseTo(valueAt(there, progress), 6)
     }
@@ -239,6 +245,21 @@ describe("the list of Select and Combobox", () => {
   for (const name of ["Select", "Combobox"]) {
     test(`${name} opens with the progress of unroll`, () => opens(contract(name)))
     test(`${name} closes the same way back, in d160 on out`, () => closes(contract(name)))
+
+    test(`${name}: the height must reach the whole list and drive both pointer platforms`, () => {
+      for (const change of [
+        (copy: Contract) => (movement(copy, "list.height", "it opens").to = 8),
+        (copy: Contract) => (movement(copy, "list.height", "it closes").from = 8),
+        (copy: Contract) => (movement(copy, "list.height", "it opens").only = ["web"]),
+        (copy: Contract) => (movement(copy, "trigger.radius", "it closes").only = ["egui"]),
+      ]) {
+        const wrong = changed(contract(name), change)
+        expect(() => {
+          opens(wrong)
+          closes(wrong)
+        }).toThrow()
+      }
+    })
 
     test(`${name}: a movement that follows another one than the height is found`, () => {
       for (const what of Object.keys(TRACKS))
