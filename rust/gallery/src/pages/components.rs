@@ -166,6 +166,7 @@ pub static PAGES: &[Page] = &[
             Example { name: "with-checkbox", moves: false, draw: crate::components::label::example::example },
             Example { name: "with-radio-group", moves: false, draw: |ui| mounted(ui, "label", "with-radio-group", Some("with-radio-group"), Options::default().with("text", "Thinking")) },
             Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "label", "disabled", Some("with-checkbox"), Options::default().with("text", "Accept terms").with("disabled", true)) },
+            Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "label", "long-text", Some("with-checkbox"), Options::default().with("text", "Let the agent read every file of this project without asking you first")) },
             Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "label", "large-text", Some("with-checkbox"), Options::default().with("text", "Accept terms")) },
         ],
     },

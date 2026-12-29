@@ -68,6 +68,9 @@
   ],
   "keys": [
     { "key": "ArrowUp, ArrowDown, ArrowLeft, ArrowRight", "does": "Moves and chooses, with loop." },
+    { "key": "Home", "does": "Goes to the first item that is not disabled and chooses it." },
+    { "key": "End", "does": "Goes to the last item that is not disabled and chooses it." },
+    { "key": "Tab", "does": "Goes to the chosen item, or to the first one that is not disabled when nothing is chosen, without choosing it." },
     { "key": "Space", "does": "Chooses the item that has the focus. Enter does nothing." }
   ],
   "access": {
@@ -158,8 +161,8 @@
     {
       "it": "does nothing while disabled",
       "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }], "disabled": true },
-      "do": [{ "press": "ring/quick" }],
-      "expect": { "events": [], "access": { "role": "radiogroup", "name": "Speed", "disabled": true } }
+      "do": [{ "press": "ring/quick" }, { "key": "Space" }],
+      "expect": { "options": { "value": null }, "events": [], "focus": null, "access": { "role": "radiogroup", "name": "Speed", "disabled": true } }
     },
     {
       "it": "is skipped by Tab while disabled",

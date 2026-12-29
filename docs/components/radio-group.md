@@ -164,6 +164,9 @@ The label, and the description below it.
 | Key | What it does | Platforms |
 |---|---|---|
 | `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight` | Moves and chooses, with loop. | all |
+| `Home` | Goes to the first item that is not disabled and chooses it. | all |
+| `End` | Goes to the last item that is not disabled and chooses it. | all |
+| `Tab` | Goes to the chosen item, or to the first one that is not disabled when nothing is chosen, without choosing it. | all |
 | `Space` | Chooses the item that has the focus. Enter does nothing. | all |
 
 ## Motion

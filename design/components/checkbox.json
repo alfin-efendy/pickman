@@ -123,8 +123,13 @@
     {
       "it": "does nothing while disabled",
       "with": { "label": "Send me updates", "disabled": true },
-      "do": [{ "press": "square" }],
-      "expect": { "events": [], "access": { "role": "checkbox", "name": "Send me updates", "checked": false, "disabled": true } }
+      "do": [{ "press": "square" }, { "key": "Space" }],
+      "expect": {
+        "options": { "checked": false },
+        "events": [],
+        "focus": null,
+        "access": { "role": "checkbox", "name": "Send me updates", "checked": false, "disabled": true }
+      }
     },
     { "it": "is skipped by Tab while disabled", "with": { "label": "Send me updates", "disabled": true }, "do": [{ "key": "Tab" }], "expect": { "focus": null } },
     {
