@@ -7,6 +7,7 @@ import { ROOT } from "../check/sandbox"
 import { SLOW } from "../check/slow"
 import { readDesign, type Design } from "../contracts/read"
 import type { Contract, Example, Gallery } from "../contracts/types"
+import { growsWithText } from "../generate/look/grows"
 import { PLATFORMS } from "../pictures/compare"
 import { encode } from "../pictures/png"
 import { contentOf, type Box } from "./content"
@@ -434,6 +435,44 @@ describe("the page of the three platforms", () => {
     )
     const { examples } = readDesign().galleries.get("Button")!
     expect(examples.find(({ name }) => name === "large-text")).toMatchObject({ textScale: 2 })
+  })
+
+  test("says that at 200% egui alone doubles the box of a Checkbox and the ring of a Radio Group", () => {
+    const { meant } = read(comparePage(made([])).html)
+    expect(meant).toContain(
+      "With such a text, egui doubles every size, also the box of a Checkbox and the ring of a Radio Group. The web and Flutter keep these two at 20.",
+    )
+    const { contracts, galleries } = readDesign()
+    for (const [name, part] of [
+      ["Checkbox", "square"],
+      ["RadioGroup", "ring"],
+    ] as const) {
+      const contract = contracts.find((one) => one.name === name)!
+      expect(contract.parts[part], name).toMatchObject({ width: 20, height: 20 })
+      for (const property of ["width", "height"]) expect(growsWithText(contract, part, property)).toBe(false)
+      const example = galleries.get(name)!.examples.find((one) => one.name === "large-text")
+      expect(example, name).toMatchObject({ textScale: 2 })
+      expect(example?.only).toBeUndefined()
+    }
+  })
+
+  test("says where a line breaks and a cut text ends, with examples of all three platforms", () => {
+    const { meant } = read(comparePage(made([])).html)
+    expect(meant).toContain(
+      "egui also counts the space behind a word, so a line can break one word earlier there, as in long-text of Checkbox and Item. Each platform decides by itself after which letter a cut text ends, as in max-lines of Typography and long-text of Badge.",
+    )
+    const { galleries } = readDesign()
+    for (const [name, example, holds] of [
+      ["Checkbox", "long-text", { with: { label: expect.any(String) } }],
+      ["Item", "long-text", { with: { description: expect.any(String) } }],
+      ["Typography", "max-lines", { with: { maxLines: expect.any(Number) } }],
+      ["Badge", "long-text", { with: { label: expect.any(String) } }],
+    ] as const) {
+      const found = galleries.get(name)!.examples.find((one) => one.name === example)
+      // In a narrow window of its own, which is the same on each platform, the text does not fit.
+      expect(found, name).toMatchObject({ window: { width: expect.any(Number) }, ...holds })
+      expect(found?.only).toBeUndefined()
+    }
   })
 
   test("says that letters and small lengths differ a little, whatever the example", () => {

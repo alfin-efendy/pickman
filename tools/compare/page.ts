@@ -131,6 +131,8 @@ function meant(windows: Learned["windows"]): string {
       : [`Most windows are ${list}, so whatever fills the width is narrower in a narrower window.`]),
     `A control such as Button is higher in Flutter, because a finger needs more room: ${touch} px instead of ${pointer} at the medium size. Switch has one size on all three.`,
     `With a text of 200%, as in large-text, Button is lower in Flutter: the web and egui double its height to ${2 * pointer}, and Flutter keeps ${touch}, in which the larger text still fits. With a label it is also wider in egui, which doubles the gaps and lines too.`,
+    "With such a text, egui doubles every size, also the box of a Checkbox and the ring of a Radio Group. The web and Flutter keep these two at 20.",
+    "egui also counts the space behind a word, so a line can break one word earlier there, as in long-text of Checkbox and Item. Each platform decides by itself after which letter a cut text ends, as in max-lines of Typography and long-text of Badge.",
     "Each platform smooths the edges of letters in its own way, so they look a little bolder or thinner. Up to 1 px of a size comes from rounding and soft edges.",
   ].join(" ")
 }
