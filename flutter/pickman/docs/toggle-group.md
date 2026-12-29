@@ -16,7 +16,20 @@ Not built yet.
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmToggleGroup(
+  label: 'Theme',
+  items: const [
+    PmToggleGroupItem(value: 'system', label: 'System'),
+    PmToggleGroupItem(value: 'light', label: 'Light'),
+    PmToggleGroupItem(value: 'dark', label: 'Dark'),
+  ],
+  value: theme,
+  onValueChange: (value) => setState(() => theme = value),
+);
+```
 
 ### Rust
 

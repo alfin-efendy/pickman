@@ -96,11 +96,11 @@ import 'components/switch/example.dart' as switchPage;
 // end of Toast
 
 // Toggle
-// not built yet
+import 'components/toggle/example.dart' as togglePage;
 // end of Toggle
 
 // Toggle Group
-// not built yet
+import 'components/toggle_group/example.dart' as toggleGroupPage;
 // end of Toggle Group
 
 // Tooltip
@@ -312,11 +312,54 @@ Widget mountSwitch(Map<String, Object?> options, Emit emit) {
 // end of Toast
 
 // Toggle
-// not built yet
+/// Toggle with the options of a case.
+Widget mountToggle(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmToggle(
+    label: given.needed('label', given.text('label')),
+    labelHidden: given.flag('labelHidden') ?? false,
+    pressed: given.flag('pressed') ?? false,
+    onPressedChange: (bool value) => emit('onPressedChange', value),
+    variant: given.choice('variant', PmToggleVariant.values) ?? PmToggleVariant.ghost,
+    size: given.choice('size', PmToggleSize.values) ?? PmToggleSize.md,
+    icon: switch (given.icon('icon')) { final icon? => PmIcon(icon), null => null },
+    disabled: given.flag('disabled') ?? false,
+  );
+}
 // end of Toggle
 
 // Toggle Group
-// not built yet
+/// ToggleGroup with the options of a case.
+Widget mountToggleGroup(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  if (given.flag('multiple') ?? false) {
+    return PmToggleGroup.multiple(
+      label: given.text('label'),
+      items: given.needed('items', given.entries('items', (entry) => _toggleGroupItem(entry, emit))),
+      value: given.texts('value') ?? const [],
+      onValueChange: (List<String> value) => emit('onValueChange', value),
+      stretch: given.flag('stretch') ?? false,
+      disabled: given.flag('disabled') ?? false,
+    );
+  }
+  return PmToggleGroup(
+    label: given.text('label'),
+    items: given.needed('items', given.entries('items', (entry) => _toggleGroupItem(entry, emit))),
+    value: given.text('value'),
+    onValueChange: (String value) => emit('onValueChange', value),
+    stretch: given.flag('stretch') ?? false,
+    disabled: given.flag('disabled') ?? false,
+  );
+}
+
+PmToggleGroupItem _toggleGroupItem(CaseOptions given, Emit emit) =>
+    PmToggleGroupItem(
+      value: given.needed('value', given.text('value')),
+      label: given.needed('label', given.text('label')),
+      icon: switch (given.icon('icon')) { final icon? => PmIcon(icon), null => null },
+      labelHidden: given.flag('labelHidden') ?? false,
+      disabled: given.flag('disabled') ?? false,
+    );
 // end of Toggle Group
 
 // Tooltip
@@ -427,11 +470,17 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Toast
 
   // Toggle
-  // not built yet
+  'toggle': MountedComponent(
+    mount: mountToggle,
+    example: togglePage.example,
+  ),
   // end of Toggle
 
   // Toggle Group
-  // not built yet
+  'toggle-group': MountedComponent(
+    mount: mountToggleGroup,
+    example: toggleGroupPage.example,
+  ),
   // end of Toggle Group
 
   // Tooltip
