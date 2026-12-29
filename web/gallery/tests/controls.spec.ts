@@ -1,4 +1,4 @@
-// What Button and Switch share with every control to come: the press, the focus line and the press area.
+// What every control shares: the press, the focus line and the press area.
 // It runs in three browsers, because each has its own way with the focus and with a press.
 
 import type { Locator, Page } from "@playwright/test"
@@ -24,7 +24,26 @@ import {
 } from "./controls/controls"
 import type { Waking } from "./controls/wake"
 
-const CONTROLS = [
+const items = [
+  { value: "quick", label: "Quick" },
+  { value: "deep", label: "Deep" },
+]
+
+type Control = {
+  name: string
+  /** The part that takes the focus. */
+  part: string
+  options: { [option: string]: unknown }
+  /** The event of a press. */
+  pressed: unknown[]
+  radius: number
+  /** What the focus line stands around, where that is only drawn in the part. */
+  drawn?: string
+  /** A control that no option disables as a whole. */
+  isAlwaysOn?: true
+}
+
+const CONTROLS: Control[] = [
   { name: "Button", part: "control", options: { label: "Save changes" }, pressed: ["onPress"], radius: 20 },
   {
     name: "Switch",
@@ -33,7 +52,46 @@ const CONTROLS = [
     pressed: ["onCheckedChange", true],
     radius: 14,
   },
-] as const
+  {
+    name: "Toggle",
+    part: "control",
+    options: { label: "Bold" },
+    pressed: ["onPressedChange", true],
+    radius: 20,
+  },
+  {
+    name: "ToggleGroup",
+    part: "item/quick",
+    options: { label: "Thinking", items },
+    pressed: ["onValueChange", "quick"],
+    radius: 16,
+  },
+  {
+    name: "Tabs",
+    part: "tab/quick",
+    // Nothing is chosen, so that a press chooses something.
+    options: { label: "Thinking", items, value: "none" },
+    pressed: ["onValueChange", "quick"],
+    radius: 16,
+    isAlwaysOn: true,
+  },
+  {
+    name: "Checkbox",
+    part: "square",
+    options: { label: "Read files" },
+    pressed: ["onCheckedChange", true],
+    radius: 6,
+    drawn: ".pm-checkbox-square",
+  },
+  {
+    name: "RadioGroup",
+    part: "ring/quick",
+    options: { label: "Thinking", items },
+    pressed: ["onValueChange", "quick"],
+    radius: 10,
+    drawn: ".pm-radio-group-ring",
+  },
+]
 
 const focusedPart = (page: Page) =>
   page.evaluate(() => document.activeElement?.getAttribute("data-part") ?? null)
@@ -46,7 +104,18 @@ const keepDown = (page: Page) =>
     window.addEventListener("pointerdown", (down) => Object.assign(window, { down }), { capture: true }),
   )
 
-for (const { name, part, options, pressed, radius } of CONTROLS) {
+for (const { name, part, options, pressed, radius, drawn, isAlwaysOn } of CONTROLS) {
+  const selector = `[data-part="${part}"]`
+  /** The computed values of what the focus line stands around. */
+  const lineOf = (page: Page, ...names: string[]) =>
+    page
+      .locator(drawn ?? selector)
+      .first()
+      .evaluate((element, names) => {
+        const style = getComputedStyle(element)
+        return names.map((name) => style.getPropertyValue(name))
+      }, names)
+
   test.describe(`a ${name}`, () => {
     test("is reached with Tab, and shows a focus line 2 wide and 2 outside its edge", async ({ open }) => {
       await open(name, { with: options }, async (page) => {
@@ -55,12 +124,7 @@ for (const { name, part, options, pressed, radius } of CONTROLS) {
         expect(await focusedPart(page)).toBe(part)
         expect(await statesOf(page, part)).toEqual(["focus"])
         const line = ["outline-style", "outline-width", "outline-offset", "outline-color"]
-        expect(await styleOf(page, part, ...line)).toEqual([
-          "solid",
-          "2px",
-          "2px",
-          await colorOf(page, "ring"),
-        ])
+        expect(await lineOf(page, ...line)).toEqual(["solid", "2px", "2px", await colorOf(page, "ring")])
         // The line has the radius of the part and 4 more: on the pill of a control, it is a pill too.
         const seen = await lineAround(page, await boxOf(page, part))
         expect(seen.middle).toBeCloseTo(1, 1)
@@ -77,7 +141,7 @@ for (const { name, part, options, pressed, radius } of CONTROLS) {
         // Safari alone gives a button no focus for a click, so the kit asks for it.
         expect(await focusedPart(page)).toBe(part)
         expect(await statesOf(page, part)).not.toContain("focus")
-        expect(await styleOf(page, part, "outline-style")).toEqual(["none"])
+        expect(await lineOf(page, "outline-style")).toEqual(["none"])
         expect(await events(page)).toEqual([pressed])
       })
     })
@@ -112,15 +176,15 @@ for (const { name, part, options, pressed, radius } of CONTROLS) {
     test("shows the line where a script puts the focus after a key, and none after a click", async ({
       open,
     }) => {
-      await open(name, { with: { ...options, id: "it" } }, async (page) => {
-        await page.evaluate(() => {
+      await open(name, { with: options }, async (page) => {
+        await page.evaluate((selector) => {
           const other = document.createElement("button")
           other.textContent = "Close"
           other.id = "other"
           other.tabIndex = 0
-          other.onclick = () => document.getElementById("it")!.focus()
+          other.onclick = () => document.querySelector<HTMLElement>(selector)!.focus()
           document.body.append(other)
-        })
+        }, selector)
         await page.locator("#other").click()
         await draw(page)
         expect(await focusedPart(page)).toBe(part)
@@ -174,7 +238,7 @@ for (const { name, part, options, pressed, radius } of CONTROLS) {
         await page.evaluate((part) => {
           const { pointerId } = (window as never as Down).down
           const back = new PointerEvent("pointerenter", { pointerId, pointerType: "mouse", buttons: 0 })
-          document.querySelector(`[data-part=${part}]`)!.dispatchEvent(back)
+          document.querySelector(`[data-part="${part}"]`)!.dispatchEvent(back)
         }, part)
         await draw(page)
         expect(await statesOf(page, part)).toEqual(["hover"])
@@ -193,7 +257,7 @@ for (const { name, part, options, pressed, radius } of CONTROLS) {
         await page.evaluate((part) => {
           const { pointerId } = (window as never as Down).down
           const taken = new PointerEvent("pointercancel", { pointerId, bubbles: true })
-          document.querySelector(`[data-part=${part}]`)!.dispatchEvent(taken)
+          document.querySelector(`[data-part="${part}"]`)!.dispatchEvent(taken)
         }, part)
         await draw(page)
         expect(await statesOf(page, part)).toEqual(["hover"])
@@ -201,19 +265,20 @@ for (const { name, part, options, pressed, radius } of CONTROLS) {
       })
     })
 
-    test("does not look pressed when it is back after it was disabled while one held it", async ({
-      open,
-    }) => {
-      await open(name, { with: options }, async (page) => {
-        await mouseTo(page, await middleOf(page, part))
-        await page.mouse.down()
-        await set(page, { disabled: true })
-        await page.mouse.up()
-        await set(page, { disabled: false })
-        expect(await statesOf(page, part)).toEqual(["hover"])
-        expect(await events(page)).toEqual([])
+    if (!isAlwaysOn)
+      test("does not look pressed when it is back after it was disabled while one held it", async ({
+        open,
+      }) => {
+        await open(name, { with: options }, async (page) => {
+          await mouseTo(page, await middleOf(page, part))
+          await page.mouse.down()
+          await set(page, { disabled: true })
+          await page.mouse.up()
+          await set(page, { disabled: false })
+          expect(await statesOf(page, part)).toEqual(["hover"])
+          expect(await events(page)).toEqual([])
+        })
       })
-    })
 
     test("is pressed at its very edge, although it shrinks", async ({ open }) => {
       await open(name, { with: options }, async (page) => {
@@ -259,12 +324,12 @@ for (const { name, part, options, pressed, radius } of CONTROLS) {
         // What an application writes as an attribute goes to the same element.
         const { x, y } = await middleOf(page, part)
         await page.evaluate((part) => {
-          const element = document.querySelector<HTMLElement>(`[data-part=${part}]`)!
+          const element = document.querySelector<HTMLElement>(`[data-part="${part}"]`)!
           element.onclick = () => element.setAttribute("title", "clicked")
         }, part)
         await page.mouse.click(x, y)
         expect(await events(page)).toEqual([pressed])
-        expect(await page.locator(`[data-part=${part}]`).getAttribute("title")).toBe("clicked")
+        expect(await page.locator(`[data-part="${part}"]`).getAttribute("title")).toBe("clicked")
       })
     })
 
@@ -427,7 +492,7 @@ test.describe("the room that a parent gives a control", () => {
     for (const parent of PARENTS) {
       await page.evaluate(
         ([parent, part]) => {
-          const control = document.querySelector(`[data-part=${part}]`)!
+          const control = document.querySelector(`[data-part="${part}"]`)!
           const around = document.createElement("div")
           around.style.cssText = parent
           control.before(around)
@@ -438,7 +503,7 @@ test.describe("the room that a parent gives a control", () => {
       const { width, height } = await boxOf(page, part)
       sizes.push({ width, height })
       await page.evaluate((part) => {
-        const around = document.querySelector(`[data-part=${part}]`)!.parentElement!
+        const around = document.querySelector(`[data-part="${part}"]`)!.parentElement!
         around.replaceWith(...around.children)
       }, part)
     }

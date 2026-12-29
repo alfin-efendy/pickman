@@ -252,6 +252,8 @@ test("Space and the arrow keys do not scroll the page", async ({ open }) => {
     await open(name, { with: options }, async (page) => {
       await page.evaluate(() => (document.body.style.minHeight = "3000px"))
       await page.keyboard.press("Tab")
+      // WebKit goes to what has the focus only with the next key.
+      await page.evaluate(() => document.activeElement!.scrollIntoView({ block: "center" }))
       const before = await page.evaluate(() => scrollY)
       await page.keyboard.press("Space")
       if (name === "RadioGroup") await page.keyboard.press("ArrowDown")

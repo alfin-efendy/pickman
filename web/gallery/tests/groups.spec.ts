@@ -397,7 +397,8 @@ test.describe("in a room that is too narrow", () => {
         const room = await boxOf(page, "other")
         const isInside = async (value: string) => {
           const { left, right } = await boxOf(page, `${part}/${value}`)
-          return left >= room.left && right <= room.right
+          // Not every browser scrolls by less than 1 px.
+          return left >= room.left - 1 && right <= room.right + 1
         }
         expect(await isInside("contrast")).toBe(false)
         await page.keyboard.press("Tab")

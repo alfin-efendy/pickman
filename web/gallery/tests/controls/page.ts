@@ -5,6 +5,7 @@ import type { Component } from "svelte"
 
 import { kit } from "../../src/components"
 import { openStage } from "../runner/page"
+import Announces from "./announces.svelte"
 import Beside from "./beside.svelte"
 import ByHand from "./by-hand.svelte"
 import ChoicesInAForm from "./choices-in-a-form.svelte"
@@ -23,6 +24,7 @@ import StretchedItem from "./stretched-item.svelte"
 import WithALabel from "./with-a-label.svelte"
 
 const compositions: { [name: string]: Component<any> } = {
+  announces: Announces,
   beside: Beside,
   "by-hand": ByHand,
   "choices-in-a-form": ChoicesInAForm,
