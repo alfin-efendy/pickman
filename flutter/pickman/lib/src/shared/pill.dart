@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../behavior/spring.dart';
 import '../theme/moving.dart';
 import '../theme/theme.dart';
+import 'entry_follower.dart';
 import 'entry_places.dart';
 
 /// The pill behind the chosen entry of a row. It glides from one entry to the next on [spring] and
@@ -137,13 +138,15 @@ class _PillBox extends SingleChildRenderObjectWidget {
 
   @override
   void updateRenderObject(BuildContext context, _RenderPill renderObject) =>
-      renderObject.look = look;
+      renderObject
+        ..places = look.places
+        ..at = look.at
+        ..look = look;
 }
 
-/// It learns where its entry stands while it paints, because only then the row has its layout, whatever
-/// has changed it.
-class _RenderPill extends RenderProxyBox {
-  _RenderPill(this._look, this._x, this._width, this._share);
+class _RenderPill extends RenderEntryFollower {
+  _RenderPill(this._look, this._x, this._width, this._share)
+    : super([_x, _width, _share], places: _look.places, at: _look.at);
 
   final MovingValue _x;
   final MovingValue _width;
@@ -155,38 +158,9 @@ class _RenderPill extends RenderProxyBox {
     markNeedsPaint();
   }
 
-  /// The entry that it goes to, and the place of that one when it was last painted.
-  int? _at;
-  Rect? _place;
-
-  /// While it follows its entry it paints already.
-  var _isFollowing = false;
-
   final _fading = LayerHandle<OpacityLayer>();
   final _dimmed = LayerHandle<OpacityLayer>();
   final _cut = LayerHandle<ClipRRectLayer>();
-
-  List<MovingValue> get _moving => [_x, _width, _share];
-
-  void _moved() {
-    if (!_isFollowing) markNeedsPaint();
-  }
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    for (final value in _moving) {
-      value.addListener(_moved);
-    }
-  }
-
-  @override
-  void detach() {
-    for (final value in _moving) {
-      value.removeListener(_moved);
-    }
-    super.detach();
-  }
 
   @override
   void dispose() {
@@ -200,37 +174,23 @@ class _RenderPill extends RenderProxyBox {
   @override
   bool get alwaysNeedsCompositing => true;
 
-  void _follow() {
-    final at = _look.at;
-    if (at == null) {
-      _at = null;
-      return;
-    }
-    final place = switch (_look.places) {
-      final places? => places.placeOf(at, within: this),
-      null => Offset.zero & size,
-    };
-    if (place == null) return;
-    final isNext = _at != null && _at != at;
-    final goesOn = _at != null && _x.isMoving;
-    _isFollowing = true;
-    if (isNext || goesOn) {
+  @override
+  bool get isGoing => _x.isMoving;
+
+  @override
+  void go(Rect place, {required bool glides}) {
+    if (glides) {
       _x.to(place.left, _look.spring!);
       _width.to(place.width, _look.spring!);
     } else {
-      // It stays with its entry when the window or the text changes, and appears where nothing was
-      // chosen before.
       _x.jump(place.left);
       _width.jump(place.width);
     }
-    _isFollowing = false;
-    _at = at;
-    _place = place;
   }
 
   /// Where it stands now, or null when it does not show.
   RRect? get _shape {
-    final place = _place;
+    final place = this.place;
     if (place == null || _share.value <= 0 || _width.value <= 0) return null;
     final height = _look.thickness ?? place.height;
     return RRect.fromRectAndRadius(
@@ -241,7 +201,7 @@ class _RenderPill extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    _follow();
+    follow();
     final shape = _shape;
     if (shape == null) return;
     _faded(context, offset, _share.value, _fading, (context, offset) {

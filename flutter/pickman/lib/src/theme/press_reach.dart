@@ -12,24 +12,57 @@ import 'package:flutter/widgets.dart';
 /// Gives [child] a press area of at least [least] by [least], in whose middle it stands. The area takes
 /// no room in the layout. The [PressReach] around both brings a press beside the child to it.
 class PressArea extends SingleChildRenderObjectWidget {
-  const PressArea({super.key, required this.least, required super.child});
+  const PressArea({
+    super.key,
+    required this.least,
+    this.control,
+    required super.child,
+  });
 
   final double least;
 
+  /// The focus node of the control, by which a [LeadsTo] finds it.
+  final FocusNode? control;
+
   @override
   RenderPressArea createRenderObject(BuildContext context) =>
-      RenderPressArea(least);
+      RenderPressArea(least, control);
 
   @override
   void updateRenderObject(BuildContext context, RenderPressArea renderObject) =>
-      renderObject.least = least;
+      renderObject
+        ..least = least
+        ..control = control;
+}
+
+/// Says that a press on [child] only leads to the control with this focus node, as one on a Label does. So
+/// where both could take a press beside the control, the control takes it.
+class LeadsTo extends SingleChildRenderObjectWidget {
+  const LeadsTo({super.key, required this.control, required super.child});
+
+  final FocusNode? control;
+
+  @override
+  RenderLeadsTo createRenderObject(BuildContext context) =>
+      RenderLeadsTo(control);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderLeadsTo renderObject) =>
+      renderObject.control = control;
+}
+
+class RenderLeadsTo extends RenderProxyBox {
+  RenderLeadsTo(this.control);
+
+  FocusNode? control;
 }
 
 class RenderPressArea extends RenderProxyBox {
-  /// Only a hit test asks for [least], so a change of it draws nothing again.
-  RenderPressArea(this.least);
+  /// Only a hit test asks for these two, so a change of them draws nothing again.
+  RenderPressArea(this.least, [this.control]);
 
   double least;
+  FocusNode? control;
 
   /// The outermost [PressReach] around it. A theme within the theme has one of its own, which does not
   /// see what stands beside that theme, so it leaves the press to this one.
@@ -299,8 +332,15 @@ class RenderPressReach extends RenderProxyBox {
     for (RenderObject at = control; at != this; at = at.parent!) {
       inside[at.parent!] = at;
     }
+    // All that stands in one of these gives a press on to the control anyway.
+    final leading = path.whereType<RenderLeadsTo>().where(
+      (one) => one.control != null && one.control == control.control,
+    );
     for (final target in path) {
       if (inside.containsKey(target)) return false;
+      if (target is RenderObject && leading.any((one) => _isIn(one, target))) {
+        continue;
+      }
       if (target is! RenderObject) {
         if (_hears(target)) return true;
         continue;
@@ -357,6 +397,13 @@ Offset _nearestIn(Rect rect, {required Offset to}) {
     within(to.dx, rect.left, rect.right),
     within(to.dy, rect.top, rect.bottom),
   );
+}
+
+bool _isIn(RenderObject outer, RenderObject inner) {
+  for (RenderObject? at = inner; at != null; at = at.parent) {
+    if (at == outer) return true;
+  }
+  return false;
 }
 
 /// Whether [target] leaves a tap to a control in front of it: a detector does, and what hears only a

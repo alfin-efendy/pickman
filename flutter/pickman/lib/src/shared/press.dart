@@ -134,6 +134,7 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     };
     return PressArea(
       least: widget.least,
+      control: widget.focusNode,
       child: NamedByLabel(
         control: widget.focusNode,
         properties: widget.semantics,
