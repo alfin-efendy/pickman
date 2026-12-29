@@ -3,7 +3,7 @@
   "name": "Badge",
   "use": "A short status or a category.",
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": true,
 
