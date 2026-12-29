@@ -1,0 +1,84 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Popover",
+  "use": "A small panel with controls that belong to its trigger.",
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "open": { "type": "boolean", "default": false, "event": "onOpenChange" },
+    "trigger": { "type": "content", "required": true, "about": "A Button." },
+    "label": { "type": "string", "required": true, "about": "Announced only." },
+    "content": { "type": "content", "required": true },
+    "side": { "type": "enum", "values": ["top", "right", "bottom", "left"], "default": "bottom" },
+    "align": { "type": "enum", "values": ["start", "center", "end"], "default": "start" }
+  },
+  "parts": {
+    "panel": {
+      "about": "Grows from the corner nearest to the trigger.",
+      "offset": 8,
+      "maxWidth": 320,
+      "paddingX": 16,
+      "paddingY": 16,
+      "radius": "{radius.panel}",
+      "fill": "{color.background}",
+      "line": "{color.border}",
+      "shadow": "{shadow.panel}"
+    }
+  },
+  "motion": [
+    { "what": "panel.opacity", "when": "it opens", "from": 0, "to": 1, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "panel.scale", "when": "it opens", "from": 0.94, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
+    { "what": "panel.y", "when": "it opens, travel away from the trigger", "from": 6, "to": 0, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
+    { "what": "panel.opacity", "when": "it closes", "from": 1, "to": 0, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "panel.scale", "when": "it closes", "from": 1, "to": 0.97, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "panel.y", "when": "it closes, travel away from the trigger", "from": 0, "to": 3, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" }
+  ],
+  "keys": [
+    { "key": "Enter, Space", "does": "On the trigger: opens the popover." },
+    { "key": "Escape", "does": "Closes the popover and returns the focus to the trigger." },
+    { "key": "Tab", "does": "Past the last control: closes the popover and goes on after the trigger. Before the first: closes it and goes to the trigger." }
+  ],
+  "access": {
+    "role": "dialog",
+    "name": "label",
+    "states": ["expanded"]
+  },
+  "fixtures": {
+    "settings": {
+      "about": "A Button \"Settings\" as the trigger. Inside: a Button \"Reset\" and a Button \"Apply\".",
+      "uses": { "trigger": "Button" }
+    }
+  },
+  "cases": [
+    {
+      "it": "Enter on the trigger opens it and focuses its first control",
+      "fixture": "settings",
+      "do": [{ "focus": "trigger.control" }, { "key": "Enter" }],
+      "expect": { "visible": { "panel": true }, "access": { "role": "dialog", "name": "Settings" } }
+    },
+    {
+      "it": "Escape closes it and returns the focus",
+      "fixture": "settings",
+      "do": [{ "focus": "trigger.control" }, { "key": "Enter" }, { "key": "Escape" }],
+      "expect": {
+        "events": [["onOpenChange", true], ["onOpenChange", false]],
+        "focus": "trigger.control",
+        "visible": { "panel": false }
+      }
+    },
+    {
+      "it": "a press on the trigger closes it",
+      "fixture": "settings",
+      "do": [{ "focus": "trigger.control" }, { "key": "Enter" }, { "press": "trigger.control" }],
+      "expect": {
+        "events": [["onOpenChange", true], ["onOpenChange", false]],
+        "visible": { "panel": false }
+      }
+    }
+  ]
+}

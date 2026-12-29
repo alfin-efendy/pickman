@@ -1,0 +1,45 @@
+{
+  "examples": [
+    {
+      "name": "open-bottom",
+      "fixture": "settings",
+      "with": { "label": "Settings" },
+      "do": [{ "press": "trigger.control" }],
+      "window": { "width": 500, "height": 400 }
+    },
+    {
+      "name": "open-top",
+      "fixture": "settings",
+      "with": { "label": "Settings", "side": "top" },
+      "do": [{ "press": "trigger.control" }],
+      "window": { "width": 500, "height": 400 }
+    },
+    {
+      "name": "open-right",
+      "fixture": "settings",
+      "with": { "label": "Settings", "side": "right" },
+      "do": [{ "press": "trigger.control" }],
+      "window": { "width": 500, "height": 400 }
+    },
+    {
+      "name": "open-left",
+      "fixture": "settings",
+      "with": { "label": "Settings", "side": "left" },
+      "do": [{ "press": "trigger.control" }],
+      "window": { "width": 500, "height": 400 }
+    },
+    {
+      "name": "closed",
+      "fixture": "settings",
+      "with": { "label": "Settings" }
+    },
+    {
+      "name": "large-text",
+      "fixture": "settings",
+      "with": { "label": "Settings" },
+      "do": [{ "press": "trigger.control" }],
+      "textScale": 2,
+      "window": { "width": 600, "height": 500 }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "examples": [
+    {
+      "name": "destructive",
+      "fixture": "delete-sessions",
+      "with": { "open": true, "title": "Delete 1,284 sessions?", "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.", "action": "Delete sessions", "cancel": "Keep them", "destructive": true }
+    },
+    {
+      "name": "closed",
+      "fixture": "delete-sessions",
+      "with": { "title": "Delete 1,284 sessions?", "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.", "action": "Delete sessions", "cancel": "Keep them", "destructive": true }
+    },
+    {
+      "name": "not-destructive",
+      "fixture": "delete-sessions",
+      "with": { "open": true, "title": "Sign out?", "description": "You will need to sign in again to continue.", "action": "Sign out", "cancel": "Stay signed in" }
+    },
+    {
+      "name": "large-text",
+      "fixture": "delete-sessions",
+      "with": { "open": true, "title": "Delete 1,284 sessions?", "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.", "action": "Delete sessions", "cancel": "Keep them", "destructive": true },
+      "textScale": 2,
+      "window": { "width": 600, "height": 600 }
+    }
+  ]
+}

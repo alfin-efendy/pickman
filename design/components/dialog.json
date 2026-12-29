@@ -1,0 +1,140 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Dialog",
+  "use": "A task that has to be finished or cancelled before the user goes on.",
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "open": { "type": "boolean", "default": false, "event": "onOpenChange" },
+    "title": { "type": "string", "required": true },
+    "description": { "type": "string" },
+    "content": { "type": "content" },
+    "actions": { "type": "content", "about": "Buttons, the main one last." },
+    "trigger": { "type": "content", "about": "Opens it. An application can also open it by `open`." },
+    "maxWidth": { "type": "number", "default": 416, "only": ["web", "egui"] }
+  },
+  "parts": {
+    "scrim": {
+      "about": "`scrim` over the whole window.",
+      "fill": "{color.scrim}"
+    },
+    "card": {
+      "about": "Centred, as wide as `maxWidth` and at least 16 from every edge. In Flutter a card from the bottom with padding 24.",
+      "on": "page",
+      "paddingX": 24,
+      "paddingY": 24,
+      "gap": 20,
+      "radius": { "device": { "pointer": "{radius.panel}", "touch": "{radius.container}" } },
+      "fill": "{color.background}",
+      "line": "{color.border}",
+      "shadow": "{shadow.dialog}"
+    },
+    "title": {
+      "about": "A heading of level 2.",
+      "on": "card",
+      "text": "{text.heading}",
+      "color": "{color.foreground}"
+    },
+    "description": {
+      "about": "4 below the title.",
+      "on": "card",
+      "text": "{text.body}",
+      "color": "{color.mutedForeground}"
+    },
+    "actions": {
+      "about": "In a row at the end, gap 8. When they do not fit, the row wraps and its lines stay at the end.",
+      "gap": 8
+    },
+    "close": {
+      "about": "A ghost Button in `iconSm` with the icon `close` and the word \"Close\", 16 from the top and from the end. The title ends 8 before it."
+    }
+  },
+  "numbers": {
+    "edgeDistance": { "value": 16, "unit": "px", "only": ["web", "egui"], "about": "The card stays at least this far from every edge of the window." },
+    "dragCloses": { "value": 110, "unit": "px", "only": ["flutter"], "about": "Past this the card closes." },
+    "dragSpeed": { "value": 900, "unit": "px/s", "only": ["flutter"], "about": "Faster than this it closes." }
+  },
+  "motion": [
+    { "what": "card.y", "when": "it opens", "only": ["web", "egui"], "from": 20, "to": 0, "spring": "{motion.spring.panel}" },
+    { "what": "card.scale", "when": "it opens", "only": ["web", "egui"], "from": 0.97, "to": 1, "follows": "card.y", "values": [0.97, 1] },
+    { "what": "card.opacity", "when": "it opens", "only": ["web", "egui"], "from": 0, "to": 1, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "scrim.opacity", "when": "it opens", "only": ["web", "egui"], "from": 0, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
+    { "what": "card.opacity", "when": "it closes", "only": ["web", "egui"], "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "card.scale", "when": "it closes", "only": ["web", "egui"], "from": 1, "to": 0.98, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "card.y", "when": "it closes", "only": ["web", "egui"], "from": 0, "to": 20, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "scrim.opacity", "when": "it closes", "only": ["web", "egui"], "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "card.y", "when": "it opens", "only": ["flutter"], "unit": "share", "from": 1, "to": 0, "spring": "{motion.spring.sheet}" },
+    { "what": "scrim.opacity", "when": "it opens", "only": ["flutter"], "from": 0, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
+    { "what": "scrim.opacity", "when": "it closes", "only": ["flutter"], "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" }
+  ],
+  "keys": [
+    { "key": "Escape", "does": "Closes the dialog." },
+    { "key": "Tab", "does": "Moves between the content, the actions and the close button, in this order. Goes round inside." }
+  ],
+  "access": {
+    "role": "dialog",
+    "name": "title",
+    "states": ["expanded"]
+  },
+  "fixtures": {
+    "add-command": {
+      "about": "A Button \"Add command\" as the trigger. Title \"Add a command\", description \"The agent runs it without asking.\". A Field \"Command\" with an Input, description \"Exactly as you would type it.\". Actions: a ghost Button \"Cancel\" and a primary Button \"Add command\".",
+      "uses": { "trigger": "Button", "field": "Field", "input": "Input" }
+    }
+  },
+  "cases": [
+    {
+      "it": "opens with the focus on its first field",
+      "fixture": "add-command",
+      "do": [{ "press": "trigger.control" }],
+      "expect": { "focus": "input.control", "visible": { "card": true } },
+      "only": ["web", "egui"]
+    },
+    {
+      "it": "opens with the focus on the card",
+      "fixture": "add-command",
+      "do": [{ "press": "trigger.control" }],
+      "expect": { "focus": "card", "visible": { "card": true } },
+      "only": ["flutter"]
+    },
+    {
+      "it": "Tab goes round inside",
+      "fixture": "add-command",
+      "do": [{ "press": "trigger.control" }, { "key": "Tab" }, { "key": "Tab" }, { "key": "Tab" }, { "key": "Tab" }],
+      "expect": { "focus": "input.control" }
+    },
+    {
+      "it": "Escape closes it and returns the focus to the trigger",
+      "fixture": "add-command",
+      "do": [{ "press": "trigger.control" }, { "key": "Escape" }],
+      "expect": {
+        "events": [["onOpenChange", true], ["onOpenChange", false]],
+        "focus": "trigger.control",
+        "visible": { "card": false }
+      }
+    },
+    {
+      "it": "a press on the scrim closes it",
+      "fixture": "add-command",
+      "do": [{ "press": "trigger.control" }, { "press": "scrim" }],
+      "expect": {
+        "events": [["onOpenChange", true], ["onOpenChange", false]],
+        "visible": { "card": false }
+      }
+    },
+    {
+      "it": "is announced as a dialog with its title",
+      "fixture": "add-command",
+      "do": [{ "press": "trigger.control" }],
+      "expect": { "access": { "role": "dialog", "name": "Add a command" } }
+    }
+  ],
+  "differences": {
+    "flutter": ["A card from the bottom replaces the centred panel. Its radius is `container`, its shadow `shadow.dialog`. It keeps 8 from the left, right and lower edge, at most 416 wide. The user can drag it down to close it. The focus goes to the card itself."]
+  }
+}
