@@ -1,0 +1,70 @@
+{
+  "examples": [
+    {
+      "name": "with-value",
+      "with": { "label": "Instructions for every session", "value": "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards." }
+    },
+    { "name": "empty", "with": { "label": "Instructions for every session" } },
+    { "name": "with-placeholder", "with": { "label": "Instructions for every session", "placeholder": "Answer in Indonesian." } },
+    { "name": "mono", "with": { "label": "Script", "mono": true, "value": "bun install\nbun run check" } },
+    {
+      "name": "read-only",
+      "with": {
+        "label": "Instructions for every session",
+        "value": "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.",
+        "readOnly": true
+      }
+    },
+    { "name": "four-rows", "with": { "label": "Instructions for every session", "minRows": 4 } },
+
+    {
+      "name": "hover",
+      "with": { "label": "Instructions for every session", "value": "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards." },
+      "do": [{ "hover": "control" }]
+    },
+    {
+      "name": "focus",
+      "with": { "label": "Instructions for every session", "value": "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards." },
+      "do": [{ "focus": "control" }]
+    },
+    {
+      "name": "invalid",
+      "with": {
+        "label": "Instructions for every session",
+        "value": "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.",
+        "invalid": true
+      }
+    },
+    {
+      "name": "invalid-focus",
+      "with": {
+        "label": "Instructions for every session",
+        "value": "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.",
+        "invalid": true
+      },
+      "do": [{ "focus": "control" }]
+    },
+    {
+      "name": "disabled",
+      "with": {
+        "label": "Instructions for every session",
+        "value": "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.",
+        "disabled": true
+      }
+    },
+
+    {
+      "name": "long-text",
+      "with": {
+        "label": "Instructions for every session",
+        "value": "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.\nLeave everything under legacy/ as it is.\nRule 1 of this project.\nRule 2 of this project.\nRule 3 of this project.\nRule 4 of this project.\nRule 5 of this project.\nRule 6 of this project.\nRule 7 of this project.\nRule 8 of this project."
+      },
+      "window": { "width": 390, "height": 400 }
+    },
+    {
+      "name": "large-text",
+      "with": { "label": "Instructions for every session", "value": "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards." },
+      "textScale": 2
+    }
+  ]
+}

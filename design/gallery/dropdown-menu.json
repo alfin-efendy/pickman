@@ -1,0 +1,109 @@
+{
+  "examples": [
+    {
+      "name": "actions",
+      "fixture": "file",
+      "with": {
+        "label": "File",
+        "items": [
+          { "kind": "action", "label": "Rename", "icon": "pencil" },
+          { "kind": "action", "label": "Copy path", "icon": "copy", "shortcut": "Ctrl+Shift+C" },
+          { "kind": "separator" },
+          { "kind": "action", "label": "Remove", "icon": "trash", "destructive": true },
+          { "kind": "action", "label": "Archive", "disabled": true }
+        ],
+        "open": true
+      },
+      "window": { "width": 600, "height": 500 }
+    },
+    {
+      "name": "every-kind",
+      "fixture": "file",
+      "with": {
+        "label": "File",
+        "items": [
+          { "kind": "action", "label": "Rename", "icon": "pencil" },
+          { "kind": "action", "label": "Copy path", "icon": "copy", "shortcut": "Ctrl+Shift+C" },
+          { "kind": "submenu", "label": "Share", "items": [{ "kind": "action", "label": "Copy link" }, { "kind": "action", "label": "Send by email" }] },
+          { "kind": "separator" },
+          { "kind": "action", "label": "Remove", "icon": "trash", "destructive": true },
+          { "kind": "action", "label": "Archive", "disabled": true },
+          { "kind": "separator" },
+          { "kind": "check", "label": "Empty folders" },
+          { "kind": "separator" },
+          { "kind": "groupLabel", "label": "Rows" },
+          { "kind": "radio", "value": "comfortable", "options": [{ "value": "comfortable", "label": "Comfortable" }, { "value": "compact", "label": "Compact" }] }
+        ],
+        "open": true
+      },
+      "window": { "width": 600, "height": 700 }
+    },
+    {
+      "name": "checks-and-radio-rows",
+      "fixture": "file",
+      "with": {
+        "label": "View",
+        "items": [
+          { "kind": "check", "label": "Hidden files", "checked": true },
+          { "kind": "check", "label": "Empty folders" },
+          { "kind": "separator" },
+          { "kind": "groupLabel", "label": "Rows" },
+          { "kind": "radio", "value": "comfortable", "options": [{ "value": "comfortable", "label": "Comfortable" }, { "value": "compact", "label": "Compact" }] }
+        ],
+        "open": true
+      },
+      "window": { "width": 600, "height": 500 }
+    },
+    { "name": "closed", "fixture": "file" },
+
+    { "name": "active-row", "fixture": "file", "with": { "open": true }, "window": { "width": 600, "height": 500 }, "do": [{ "hover": "row/rename" }] },
+    { "name": "active-destructive-row", "fixture": "file", "with": { "open": true }, "window": { "width": 600, "height": 500 }, "do": [{ "hover": "row/remove" }] },
+    {
+      "name": "submenu",
+      "fixture": "file",
+      "with": { "open": true },
+      "window": { "width": 600, "height": 500 },
+      "do": [{ "hover": "row/share" }, { "wait": 100 }],
+      "only": ["web", "egui"]
+    },
+    { "name": "submenu", "fixture": "file", "with": { "open": true }, "window": { "width": 600, "height": 500 }, "do": [{ "press": "row/share" }], "only": ["flutter"] },
+    { "name": "right", "fixture": "file", "with": { "side": "right", "open": true }, "window": { "width": 600, "height": 500 } },
+    { "name": "align-end", "fixture": "file", "with": { "align": "end", "open": true }, "window": { "width": 600, "height": 500 } },
+
+    {
+      "name": "higher-than-its-window",
+      "fixture": "file",
+      "with": {
+        "label": "Sessions",
+        "items": [
+          { "kind": "action", "label": "Session 1" },
+          { "kind": "action", "label": "Session 2" },
+          { "kind": "action", "label": "Session 3" },
+          { "kind": "action", "label": "Session 4" },
+          { "kind": "action", "label": "Session 5" },
+          { "kind": "action", "label": "Session 6" },
+          { "kind": "action", "label": "Session 7" },
+          { "kind": "action", "label": "Session 8" },
+          { "kind": "action", "label": "Session 9" },
+          { "kind": "action", "label": "Session 10" },
+          { "kind": "action", "label": "Session 11" },
+          { "kind": "action", "label": "Session 12" },
+          { "kind": "action", "label": "Session 13" },
+          { "kind": "action", "label": "Session 14" }
+        ],
+        "open": true
+      },
+      "window": { "width": 600, "height": 300 }
+    },
+    {
+      "name": "long-text",
+      "fixture": "file",
+      "with": {
+        "items": [{ "kind": "action", "label": "Copy the whole path of this file, from the root of the disk", "icon": "copy", "shortcut": "Ctrl+Shift+C" }],
+        "open": true
+      },
+      "window": { "width": 600, "height": 500 }
+    },
+    { "name": "large-text", "fixture": "file", "with": { "open": true }, "window": { "width": 700, "height": 800 }, "textScale": 2 }
+  ]
+}

@@ -3,10 +3,11 @@
 use std::sync::Arc;
 
 use egui::text::{LayoutJob, TextWrapping};
-use egui::{Color32, Galley, Rect, Response, Stroke, Ui, pos2, vec2};
+use egui::{Galley, Rect, Response, Stroke, Ui, pos2, vec2};
 use pickman_tokens::Color;
 
-use crate::theme::{TextStyle, Theme, color32};
+use super::texts::text_job;
+use crate::theme::{TextStyle, color32};
 
 /// How far below the letters the line under them begins, as a share of their size. Inter says so in its
 /// table `post`: 348 of 2048.
@@ -28,12 +29,13 @@ pub struct CutText {
 /// whole text to a screen reader itself.
 #[must_use]
 pub fn cut_text(ui: &Ui, text: &str, style: TextStyle, width: f32) -> CutText {
-    let theme = Theme::of(ui.ctx());
-    let mut format = theme.format(style, theme.colors.foreground);
-    // It gets its colour when it is painted, so that a colour that fades lays out nothing anew.
-    format.color = Color32::PLACEHOLDER;
     let one_line = text.lines().collect::<Vec<_>>().join(" ");
-    let mut job = LayoutJob::single_section(one_line, format);
+    cut_job(ui, text_job(ui, &one_line, style), width)
+}
+
+/// The same for a text that is no more to be put together, such as that of `digits`.
+#[must_use]
+pub fn cut_job(ui: &Ui, mut job: LayoutJob, width: f32) -> CutText {
     let mut galley = ui.painter().layout_job(job.clone());
     if galley.size().x > width {
         job.wrap = TextWrapping::truncate_at_width(width);
@@ -74,7 +76,12 @@ impl CutText {
     /// Paints it from `left` on, in the middle of the height of the part that it stands in, whose
     /// `response` this is. Gives the place of the text.
     pub fn paint(self, ui: &Ui, response: &Response, left: f32, color: Color) -> Rect {
-        let middle = response.rect.center().y;
+        self.paint_in(ui, response.rect, left, color)
+    }
+
+    /// The same for a part whose place this is.
+    pub fn paint_in(self, ui: &Ui, part: Rect, left: f32, color: Color) -> Rect {
+        let middle = part.center().y;
         let size = vec2(self.width, self.height());
         let place = Rect::from_min_size(pos2(left, middle - size.y / 2.0), size);
         if let (Some(width), Some(row)) = (self.underline, self.galley.rows.first())

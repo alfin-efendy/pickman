@@ -2,7 +2,7 @@
 id: ui-kit-foundation/43
 type: story
 title: "Tabs in egui"
-status: ready-for-agent
+status: done
 blocked_by: [40]
 covers: [R18, R19, R20]
 areas: [egui/tabs]

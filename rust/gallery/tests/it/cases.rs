@@ -7,7 +7,10 @@
 // end of Alert Dialog
 
 // Badge
-// not built yet
+#[test]
+fn badge() {
+    crate::run_cases("badge");
+}
 // end of Badge
 
 // Button
@@ -18,11 +21,17 @@ fn button() {
 // end of Button
 
 // Card
-// not built yet
+#[test]
+fn card() {
+    crate::run_cases("card");
+}
 // end of Card
 
 // Checkbox
-// not built yet
+#[test]
+fn checkbox() {
+    crate::run_cases("checkbox");
+}
 // end of Checkbox
 
 // Combobox
@@ -50,11 +59,17 @@ fn button() {
 // end of Input Group
 
 // Item
-// not built yet
+#[test]
+fn item() {
+    crate::run_cases("item");
+}
 // end of Item
 
 // Label
-// not built yet
+#[test]
+fn label() {
+    crate::run_cases("label");
+}
 // end of Label
 
 // Popover
@@ -62,7 +77,10 @@ fn button() {
 // end of Popover
 
 // Radio Group
-// not built yet
+#[test]
+fn radio_group() {
+    crate::run_cases("radio-group");
+}
 // end of Radio Group
 
 // Select
@@ -70,7 +88,10 @@ fn button() {
 // end of Select
 
 // Separator
-// not built yet
+#[test]
+fn separator() {
+    crate::run_cases("separator");
+}
 // end of Separator
 
 // Spinner
@@ -88,7 +109,10 @@ fn switch() {
 // end of Switch
 
 // Tabs
-// not built yet
+#[test]
+fn tabs() {
+    crate::run_cases("tabs");
+}
 // end of Tabs
 
 // Textarea
@@ -100,11 +124,17 @@ fn switch() {
 // end of Toast
 
 // Toggle
-// not built yet
+#[test]
+fn toggle() {
+    crate::run_cases("toggle");
+}
 // end of Toggle
 
 // Toggle Group
-// not built yet
+#[test]
+fn toggle_group() {
+    crate::run_cases("toggle-group");
+}
 // end of Toggle Group
 
 // Tooltip
@@ -112,5 +142,8 @@ fn switch() {
 // end of Tooltip
 
 // Typography
-// not built yet
+#[test]
+fn typography() {
+    crate::run_cases("typography");
+}
 // end of Typography

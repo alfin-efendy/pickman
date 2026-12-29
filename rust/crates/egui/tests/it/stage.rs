@@ -1,14 +1,17 @@
 //! A window for the tests of a control. It has a mouse and a keyboard, and its clock goes on only when a
 //! test lets it.
 
+use core::cmp::Ordering;
+use core::num::NonZeroUsize;
 use core::time::Duration;
+use std::sync::Arc;
 
-use egui::accesskit::{Node, Role};
+use egui::accesskit::{Node, NodeId, Role};
 use egui::emath::TSTransform;
-use egui::epaint::{ClippedShape, RectShape, TextShape};
+use egui::epaint::{ClippedShape, ColorMode, RectShape, TextShape};
 use egui::{
-    Color32, Context, Event, Id, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, Shape, Stroke, Ui,
-    UiBuilder, ViewportId, pos2, vec2,
+    Color32, Context, Event, Galley, Id, Key, Modifiers, OutputCommand, PointerButton, Pos2, RawInput, Rect,
+    Shape, Stroke, Ui, UiBuilder, Vec2, ViewportId, pos2, vec2,
 };
 use pickman_egui::shared::{drawn, record_parts};
 use pickman_egui::{Mode, Theme};
@@ -32,8 +35,10 @@ pub struct Stage<'a> {
     draw: Box<dyn FnMut(&mut Ui) + 'a>,
     now: f64,
     is_active: bool,
+    size: Vec2,
     shapes: Vec<ClippedShape>,
-    nodes: Vec<Node>,
+    nodes: Vec<(NodeId, Node)>,
+    copied: Option<String>,
     asks: bool,
 }
 
@@ -45,14 +50,35 @@ pub struct Seen {
     pub radius: f32,
     pub fill: Color32,
     pub line: Stroke,
+    /// Outside of this, nothing of it is seen.
+    pub clip: Rect,
 }
 
 /// A text as it is seen.
 #[derive(Clone, Debug)]
 pub struct SeenText {
+    pub text: String,
     pub is_cut: bool,
     pub rect: Rect,
+    /// The piece of it that nothing cuts off. It has no size when nothing of it is seen.
+    pub shown: Rect,
     pub color: Color32,
+    pub galley: Arc<Galley>,
+}
+
+/// A line that is drawn open, such as the mark of a Checkbox.
+#[derive(Clone, Debug)]
+pub struct SeenLine {
+    pub points: Vec<Pos2>,
+    pub width: f32,
+    pub color: Color32,
+}
+
+impl SeenLine {
+    pub fn length(&self) -> f32 {
+        let pieces = self.points.windows(2);
+        pieces.map(|ends| ends[0].distance(ends[1])).sum()
+    }
 }
 
 impl<'a> Stage<'a> {
@@ -71,8 +97,10 @@ impl<'a> Stage<'a> {
             draw: Box::new(|_| ()),
             now: 0.0,
             is_active: true,
+            size: vec2(800.0, 600.0),
             shapes: Vec::new(),
             nodes: Vec::new(),
+            copied: None,
             asks: false,
         };
         // They bring the fonts.
@@ -87,7 +115,7 @@ impl<'a> Stage<'a> {
         self.now += ms;
         let input = RawInput {
             time: Some(self.now / 1000.0),
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
             events,
             focused: self.is_active,
             ..RawInput::default()
@@ -98,12 +126,23 @@ impl<'a> Stage<'a> {
         });
         self.shapes = core::mem::take(&mut output.shapes);
         self.asks = output.viewport_output[&ViewportId::ROOT].repaint_delay == Duration::ZERO;
+        for command in &output.platform_output.commands {
+            if let OutputCommand::CopyText(text) = command {
+                self.copied = Some(text.clone());
+            }
+        }
         let update = output.platform_output.accesskit_update.take();
         output.drop_without_applying_deltas();
         let nodes = update
             .unwrap_or_else(|| panic!("no tree for screen readers"))
             .nodes;
-        self.nodes = nodes.into_iter().map(|(_, node)| node).collect();
+        self.nodes = nodes;
+    }
+
+    /// Makes the window as large as this.
+    pub fn resize(&mut self, size: Vec2) {
+        self.size = size;
+        self.rest();
     }
 
     /// Draws what has changed, without any time.
@@ -156,6 +195,29 @@ impl<'a> Stage<'a> {
         self.rest();
     }
 
+    /// Shift and Tab.
+    pub fn tab_back(&mut self) {
+        self.frame(0.0, vec![tab_back()]);
+        self.rest();
+    }
+
+    /// How often egui may draw one frame.
+    pub fn draws_at_most(&self, passes: usize) {
+        let passes = NonZeroUsize::new(passes).unwrap_or_else(|| panic!("no pass at all"));
+        self.ctx.options_mut(|options| options.max_passes = passes);
+    }
+
+    /// The theme changes, as when the user chooses another one.
+    pub fn apply(&self, theme: &Theme) {
+        theme.apply(&self.ctx);
+    }
+
+    /// The piece of a part that can be seen.
+    pub fn seen(&self, name: &str) -> Option<Rect> {
+        let mut parts = drawn(&self.ctx).parts.into_iter();
+        parts.find(|part| part.name == name)?.seen
+    }
+
     /// The part of this name, as a contract calls it.
     #[track_caller]
     pub fn part(&self, name: &str) -> Rect {
@@ -178,10 +240,68 @@ impl<'a> Stage<'a> {
     /// The first node with this role that a screen reader gets.
     #[track_caller]
     pub fn node(&self, role: Role) -> &Node {
-        let mut nodes = self.nodes.iter();
+        let nodes = self.nodes(role);
         nodes
-            .find(|node| node.role() == role)
+            .first()
             .unwrap_or_else(|| panic!("nothing is announced as {role:?}"))
+    }
+
+    /// Every node with this role, from the top left on.
+    pub fn nodes(&self, role: Role) -> Vec<&Node> {
+        let nodes = self.nodes.iter().map(|(_, node)| node);
+        let mut nodes: Vec<_> = nodes.filter(|node| node.role() == role).collect();
+        let place = |node: &Node| node.bounds().map_or([0.0; 2], |place| [place.y0, place.x0]);
+        nodes.sort_by(|one, two| place(one).partial_cmp(&place(two)).unwrap_or(Ordering::Equal));
+        nodes
+    }
+
+    /// What a screen reader gets for a part.
+    #[track_caller]
+    pub fn node_of(&self, name: &str) -> &Node {
+        let id = self.id_of(name).accesskit_id();
+        let mut nodes = self.nodes.iter();
+        let node = nodes.find(|(node, _)| *node == id);
+        &node.unwrap_or_else(|| panic!("{name} is not announced")).1
+    }
+
+    /// Every text with this role that a screen reader says by itself, in the order of the tree.
+    pub fn live(&self, role: Role) -> Vec<(NodeId, String)> {
+        let orders = self.nodes.iter().map(|(_, node)| node.children());
+        let order: Vec<_> = orders.flatten().copied().collect();
+        let nodes = self.nodes.iter().filter(|(_, node)| node.role() == role);
+        let mut nodes: Vec<_> = nodes
+            .map(|(id, node)| (*id, node.label().unwrap_or_default().to_owned()))
+            .collect();
+        nodes.sort_by_key(|(id, _)| {
+            let place = order.iter().position(|child| child == id);
+            place.unwrap_or_else(|| panic!("a text that stands nowhere in the tree"))
+        });
+        nodes
+    }
+
+    pub fn has_node(&self, id: NodeId) -> bool {
+        self.nodes.iter().any(|(node, _)| *node == id)
+    }
+
+    /// The id of a part in egui.
+    #[track_caller]
+    pub fn id_of(&self, name: &str) -> Id {
+        let mut parts = drawn(&self.ctx).parts.into_iter();
+        let part = parts.find(|part| part.name == name);
+        part.unwrap_or_else(|| panic!("there is no part {name}")).id
+    }
+
+    /// The part that has the focus.
+    pub fn focus(&self) -> Option<String> {
+        let focused = self.focused()?;
+        let mut parts = drawn(&self.ctx).parts.into_iter();
+        let part = parts.find(|part| part.id == focused);
+        Some(part.map_or_else(|| "something that is no part".to_owned(), |part| part.name))
+    }
+
+    /// What was copied last.
+    pub fn copied(&self) -> Option<&str> {
+        self.copied.as_deref()
     }
 
     /// Whether the last frame asks for no other one.
@@ -192,7 +312,7 @@ impl<'a> Stage<'a> {
     /// Every rectangle, in the order in which they are painted.
     pub fn rects(&self) -> Vec<Seen> {
         let rects = self.shapes.iter().filter_map(|clipped| match &clipped.shape {
-            Shape::Rect(shape) => Some(seen(shape, clipped.transform_after_tessellation)),
+            Shape::Rect(shape) => Some(seen(shape, clipped)),
             _ => None,
         });
         rects.collect()
@@ -207,6 +327,19 @@ impl<'a> Stage<'a> {
             .unwrap_or_else(|| panic!("nothing is filled"))
     }
 
+    /// The first rectangle that is filled and stands here, such as that of a part.
+    #[track_caller]
+    pub fn fill_of(&self, place: Rect) -> Seen {
+        let near = |rect: Rect| {
+            let ends = [rect.min - place.min, rect.max - place.max];
+            ends.iter().all(|way| way.length() <= 0.1)
+        };
+        let mut rects = self.rects().into_iter();
+        rects
+            .find(|seen| seen.fill != Color32::TRANSPARENT && near(seen.rect))
+            .unwrap_or_else(|| panic!("nothing is filled at {place}"))
+    }
+
     /// The first rectangle that is a line of this colour.
     pub fn line(&self, color: Color32) -> Option<Seen> {
         let mut rects = self.rects().into_iter();
@@ -216,10 +349,21 @@ impl<'a> Stage<'a> {
     /// Every text, in the order in which they are painted.
     pub fn texts(&self) -> Vec<SeenText> {
         let texts = self.shapes.iter().filter_map(|clipped| match &clipped.shape {
-            Shape::Text(shape) => Some(seen_text(shape, clipped.transform_after_tessellation)),
+            Shape::Text(shape) => {
+                let transform = clipped.transform_after_tessellation;
+                Some(seen_text(shape, transform, clipped.clip_rect))
+            }
             _ => None,
         });
         texts.collect()
+    }
+
+    /// The same where a test goes over all of them, and has to have some.
+    #[track_caller]
+    pub fn some_texts(&self) -> Vec<SeenText> {
+        let texts = self.texts();
+        assert!(!texts.is_empty(), "no text is drawn");
+        texts
     }
 
     #[track_caller]
@@ -227,6 +371,29 @@ impl<'a> Stage<'a> {
         let texts = self.texts();
         assert_eq!(texts.len(), 1, "one text: {texts:?}");
         texts[0].clone()
+    }
+
+    /// Every open line, in the order in which they are painted.
+    pub fn lines(&self) -> Vec<SeenLine> {
+        let line = |clipped: &ClippedShape| {
+            let transform = clipped.transform_after_tessellation;
+            let (points, width, color) = match &clipped.shape {
+                Shape::LineSegment { points, stroke } => (points.to_vec(), stroke.width, stroke.color),
+                Shape::Path(path) if !path.closed => {
+                    let ColorMode::Solid(color) = path.stroke.color else {
+                        panic!("a line of one colour")
+                    };
+                    (path.points.clone(), path.stroke.width, color)
+                }
+                _ => return None,
+            };
+            Some(SeenLine {
+                points: points.into_iter().map(|point| transform * point).collect(),
+                width: width * transform.scaling,
+                color,
+            })
+        };
+        self.shapes.iter().filter_map(line).collect()
     }
 
     /// The lines from left to right that are drawn, such as the one under a text.
@@ -274,6 +441,17 @@ pub fn button(at: Pos2, pressed: bool) -> Event {
     }
 }
 
+/// Shift and Tab go down.
+pub fn tab_back() -> Event {
+    Event::Key {
+        key: Key::Tab,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::SHIFT,
+    }
+}
+
 pub fn key_event(key: Key, pressed: bool, repeat: bool) -> Event {
     Event::Key {
         key,
@@ -284,21 +462,27 @@ pub fn key_event(key: Key, pressed: bool, repeat: bool) -> Event {
     }
 }
 
-fn seen(shape: &RectShape, transform: TSTransform) -> Seen {
+fn seen(shape: &RectShape, clipped: &ClippedShape) -> Seen {
+    let transform = clipped.transform_after_tessellation;
     let half = shape.rect.width().min(shape.rect.height()) / 2.0;
     Seen {
         rect: transform * shape.rect,
         radius: f32::from(shape.corner_radius.nw).min(half) * transform.scaling,
         fill: shape.fill,
         line: shape.stroke,
+        clip: clipped.clip_rect,
     }
 }
 
-fn seen_text(shape: &TextShape, transform: TSTransform) -> SeenText {
+fn seen_text(shape: &TextShape, transform: TSTransform, clip: Rect) -> SeenText {
+    let rect = transform * Rect::from_min_size(shape.pos, shape.galley.size());
     SeenText {
+        text: shape.galley.job.text.clone(),
         is_cut: shape.galley.elided,
-        rect: transform * Rect::from_min_size(shape.pos, shape.galley.size()),
+        rect,
+        shown: rect.intersect(clip),
         color: shape.fallback_color,
+        galley: Arc::clone(&shape.galley),
     }
 }
 

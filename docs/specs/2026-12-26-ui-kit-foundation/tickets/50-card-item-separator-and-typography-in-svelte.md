@@ -2,7 +2,7 @@
 id: ui-kit-foundation/50
 type: story
 title: "Card, Item, Separator and Typography in Svelte"
-status: ready-for-agent
+status: done
 blocked_by: [33]
 covers: [R18, R19, R20]
 areas: [web/card, web/item, web/separator, web/typography]

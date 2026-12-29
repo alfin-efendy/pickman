@@ -1,0 +1,288 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Tabs",
+  "use": "Switches between parts of one page.",
+  "platforms": {
+    "web": true,
+
+    "flutter": true,
+
+    "egui": true
+  },
+  "options": {
+    "label": { "type": "string", "required": true, "about": "Name of the list, announced only." },
+    "items": {
+      "type": "list",
+      "required": true,
+      "entries": {
+        "item": {
+          "value": { "type": "string", "required": true },
+          "label": { "type": "string", "required": true },
+          "icon": { "type": "icon" },
+          "disabled": { "type": "boolean", "default": false },
+          "content": { "type": "content", "about": "The inside of its panel." }
+        }
+      }
+    },
+    "value": { "type": "entry", "event": "onValueChange", "about": "The value of the chosen tab. Without one the first item is chosen, and no event fires." },
+    "variant": { "type": "enum", "values": ["pill", "line"], "default": "pill" },
+    "stretch": { "type": "boolean", "default": false, "about": "All tabs equally wide." }
+  },
+  "parts": {
+    "list": {
+      "about": "When the tabs do not fit, it scrolls sideways and keeps the chosen tab in view.",
+      "fill": { "variant": { "pill": "{color.card}", "line": "none" } },
+      "paddingX": { "variant": { "pill": "{space.s4}", "line": 0 } },
+      "paddingY": { "variant": { "pill": "{space.s4}", "line": 0 } },
+      "gap": { "variant": { "pill": "{space.s4}", "line": "{space.s4}" } },
+      "radius": { "variant": { "pill": "{radius.full}", "line": 0 } }
+    },
+    "listLine": {
+      "about": "Only in the variant `line`: a line along the lower edge of the list.",
+      "fill": { "variant": { "line": "{color.border}" } },
+      "height": { "variant": { "line": 1 } }
+    },
+    "tab": {
+      "about": "Its text and its icon, in the variant `pill` where the pill does not cover them. A disabled tab is dimmed.",
+      "on": "list",
+      "height": {
+        "variant": { "pill": { "device": { "pointer": "{control.pointer.tab}", "touch": "{control.touch.tab}" } }, "line": { "device": { "pointer": 44, "touch": 48 } } }
+      },
+      "paddingX": { "variant": { "pill": 14, "line": "{space.s12}" } },
+      "gap": "{space.s6}",
+      "radius": { "variant": { "pill": "{radius.full}", "line": 0 } },
+      "ring": { "state": { "focus": "{color.ring}" } },
+      "ringWidth": 2,
+      "ringGap": 2,
+      "text": "{text.label}",
+      "color": {
+        "variant": {
+          "pill": { "state": { "rest": "{color.mutedForeground}", "hover": "{color.foreground}" } },
+          "line": { "choice": { "rest": { "state": { "rest": "{color.mutedForeground}", "hover": "{color.foreground}" } }, "selected": "{color.foreground}" } }
+        }
+      },
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } }
+    },
+    "icon": { "about": "Same colour as the text beside it.", "on": "tab", "size": 16 },
+    "pill": {
+      "about": "Only in the variant `pill`: behind the chosen tab.",
+      "on": "list",
+      "fill": { "variant": { "pill": "{color.primary.fill}" } },
+      "line": { "variant": { "pill": "{color.primary.outline}" } },
+      "lineWidth": 1,
+      "radius": "{radius.full}"
+    },
+    "chosenText": {
+      "about": "Only in the variant `pill`: the text and the icon of a tab inside the pill. They change their colour exactly at the edge of the pill while it passes.",
+      "on": "pill",
+      "text": "{text.label}",
+      "color": { "variant": { "pill": "{color.primary.on}" } }
+    },
+    "mark": {
+      "about": "Only in the variant `line`: a line on the lower edge of the list, as wide as the chosen tab.",
+      "on": "list",
+      "fill": { "variant": { "line": "{color.primary.outline}" } },
+      "height": { "variant": { "line": 1 } }
+    },
+    "panel": {
+      "about": "Only that of the chosen tab is drawn. It is as wide as its parent allows. A panel without anything to focus takes the focus itself.",
+      "ring": { "state": { "focus": "{color.ring}" } },
+      "ringWidth": 2,
+      "ringGap": 2
+    }
+  },
+  "motion": [
+    { "what": "pill.x", "when": "the choice changes", "if": { "variant": "pill" }, "spring": "{motion.spring.pill}" },
+    { "what": "pill.width", "when": "the choice changes", "if": { "variant": "pill" }, "follows": "pill.x", "values": [0, 1] },
+    { "what": "mark.x", "when": "the choice changes", "if": { "variant": "line" }, "spring": "{motion.spring.pill}" },
+    { "what": "mark.width", "when": "the choice changes", "if": { "variant": "line" }, "follows": "mark.x", "values": [0, 1] },
+    { "what": "tab.color", "when": "hover changes, and in the variant `line` the choice", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    {
+      "what": "panel.opacity",
+      "when": "a new panel enters, and the old one goes at once",
+      "from": 0,
+      "to": 1,
+      "duration": "{motion.duration.d200}",
+      "curve": "{motion.curve.out}"
+    },
+    {
+      "what": "panel.y",
+      "when": "a new panel enters, and the old one goes at once",
+      "from": 4,
+      "to": 0,
+      "duration": "{motion.duration.d200}",
+      "curve": "{motion.curve.out}"
+    }
+  ],
+  "keys": [
+    { "key": "ArrowLeft, ArrowRight", "does": "Moves in the list, with loop. Moving also chooses." },
+    { "key": "Home", "does": "Goes to the first tab that is not disabled and chooses it." },
+    { "key": "End", "does": "Goes to the last tab that is not disabled and chooses it." },
+    { "key": "Tab", "does": "Goes to the chosen tab, or to the first one that is not disabled, and from the list into the panel." }
+  ],
+  "access": {
+    "role": "tablist",
+    "name": "label",
+    "press": { "device": { "pointer": 24, "touch": 48 } },
+    "parts": { "tab": { "role": "tab", "name": "label", "states": ["selected", "disabled"] }, "panel": { "role": "tabpanel", "name": "label" } }
+  },
+  "fixtures": {
+    "settings": {
+      "about": "The Tabs with the options of the case. The panel of the entry with the value `general` holds only a plain text in `body` and `foreground`: \"Shown to the agent and in shared sessions.\". That of `model` holds only an outline Button \"Replace\" in `sm`, which does nothing. Every other panel holds only a plain text in `body` and `foreground`: \"These run without asking.\". The gallery draws both texts itself. Each of them, and the Button, stands at the start of its panel, and a text wraps.",
+      "uses": { "replace": "Button" }
+    }
+  },
+  "cases": [
+    {
+      "it": "is announced as a tab list with its label",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }]
+      },
+      "do": [],
+      "expect": { "access": { "role": "tablist", "name": "Settings" } }
+    },
+    {
+      "it": "chooses the first tab without a value and names its panel by it",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }]
+      },
+      "do": [],
+      "expect": {
+        "events": [],
+        "accessOf": { "tab/general": { "role": "tab", "name": "General", "selected": true }, "panel/general": { "role": "tabpanel", "name": "General" } }
+      }
+    },
+    {
+      "it": "chooses Model with ArrowRight on General and shows its panel only",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general"
+      },
+      "do": [{ "focus": "tab/general" }, { "key": "ArrowRight" }],
+      "expect": {
+        "options": { "value": "model" },
+        "events": [["onValueChange", "model"]],
+        "focus": "tab/model",
+        "visible": { "panel/model": true, "panel/general": false }
+      }
+    },
+    {
+      "it": "wraps from the first tab to the last",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general"
+      },
+      "do": [{ "focus": "tab/general" }, { "key": "ArrowLeft" }],
+      "expect": { "options": { "value": "permissions" }, "events": [["onValueChange", "permissions"]], "focus": "tab/permissions" }
+    },
+    {
+      "it": "chooses the last tab with End",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general"
+      },
+      "do": [{ "focus": "tab/general" }, { "key": "End" }],
+      "expect": { "options": { "value": "permissions" }, "events": [["onValueChange", "permissions"]], "focus": "tab/permissions" }
+    },
+    {
+      "it": "goes with Tab from the list into a panel without anything to focus",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general"
+      },
+      "do": [{ "focus": "tab/general" }, { "key": "Tab" }],
+      "expect": { "events": [], "focus": "panel/general" }
+    },
+    {
+      "it": "goes with Tab from the list to the Button in the panel",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "model"
+      },
+      "do": [{ "focus": "tab/model" }, { "key": "Tab" }],
+      "expect": { "events": [], "focus": "replace.control" }
+    },
+    {
+      "it": "skips a disabled tab with the arrow keys",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [
+          { "value": "general", "label": "General" },
+          { "value": "model", "label": "Model", "disabled": true },
+          { "value": "permissions", "label": "Permissions" }
+        ],
+        "value": "general"
+      },
+      "do": [{ "focus": "tab/general" }, { "key": "ArrowRight" }],
+      "expect": { "options": { "value": "permissions" }, "events": [["onValueChange", "permissions"]], "focus": "tab/permissions" }
+    },
+    {
+      "it": "does nothing on a press on a disabled tab",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [
+          { "value": "general", "label": "General" },
+          { "value": "model", "label": "Model", "disabled": true },
+          { "value": "permissions", "label": "Permissions" }
+        ],
+        "value": "general"
+      },
+      "do": [{ "press": "tab/model" }, { "key": "Space" }],
+      "expect": {
+        "options": { "value": "general" },
+        "events": [],
+        "focus": null,
+        "accessOf": { "tab/model": { "role": "tab", "name": "Model", "disabled": true } }
+      }
+    },
+    {
+      "it": "skips a disabled tab with Tab, also when it is the chosen one",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [
+          { "value": "general", "label": "General", "disabled": true },
+          { "value": "model", "label": "Model" },
+          { "value": "permissions", "label": "Permissions" }
+        ],
+        "value": "general"
+      },
+      "do": [{ "key": "Tab" }],
+      "expect": { "options": { "value": "general" }, "events": [], "focus": "tab/model" }
+    },
+    {
+      "it": "shows a value that the application sets and fires nothing",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general"
+      },
+      "do": [{ "set": { "value": "model" } }],
+      "expect": { "events": [], "visible": { "panel/model": true, "panel/general": false } }
+    }
+  ],
+  "differences": {
+    "web": [
+      "The focus line around a tab of the variant `line` and around a panel has square corners, because a browser rounds an outline only around a part that is itself round. On the other two platforms, the corners have a radius of 4."
+    ],
+    "flutter": ["The panel always stands 16 below the list. The other two platforms have 16 only in a window below `compact`, and 24 in a wider one."],
+    "egui": ["The text changes its colour at a straight line, not at the round end of the pill."]
+  }
+}

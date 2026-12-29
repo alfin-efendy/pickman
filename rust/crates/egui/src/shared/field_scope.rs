@@ -41,9 +41,16 @@ impl FieldScope {
 
     /// Announces with a control what is set beside its name. That it is disabled, the control says itself.
     pub fn announce(&self, ui: &Ui, id: Id) {
+        self.announce_with(ui, id, None);
+    }
+
+    /// The same for a control that has a description of its own, which comes first.
+    pub fn announce_with(&self, ui: &Ui, id: Id, own: Option<&str>) {
+        let field = self.error.as_deref().or(self.description.as_deref());
         ui.ctx().accesskit_node_builder(id, |node| {
-            if let Some(text) = self.error.as_ref().or(self.description.as_ref()) {
-                node.set_description(text.as_str());
+            let texts: Vec<_> = [own, field].into_iter().flatten().collect();
+            if !texts.is_empty() {
+                node.set_description(texts.join(" "));
             }
             if self.error.is_some() {
                 node.set_invalid(Invalid::True);

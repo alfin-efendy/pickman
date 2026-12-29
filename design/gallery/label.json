@@ -1,0 +1,14 @@
+{
+  "examples": [
+    { "name": "with-checkbox", "fixture": "with-checkbox", "with": { "text": "Accept terms" } },
+    { "name": "with-radio-group", "fixture": "with-radio-group", "with": { "text": "Thinking" } },
+    { "name": "disabled", "fixture": "with-checkbox", "with": { "text": "Accept terms", "disabled": true } },
+    {
+      "name": "long-text",
+      "fixture": "with-checkbox",
+      "with": { "text": "Let the agent read every file of this project without asking you first" },
+      "window": { "width": 240, "height": 200 }
+    },
+    { "name": "large-text", "fixture": "with-checkbox", "with": { "text": "Accept terms" }, "textScale": 2 }
+  ]
+}

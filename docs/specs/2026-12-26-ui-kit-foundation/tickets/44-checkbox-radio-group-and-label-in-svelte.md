@@ -2,7 +2,7 @@
 id: ui-kit-foundation/44
 type: story
 title: "Checkbox, Radio Group and Label in Svelte"
-status: ready-for-agent
+status: done
 blocked_by: [32, 38]
 covers: [R18, R19, R20]
 areas: [web/checkbox, web/radio-group, web/label, web/shared/choice-row]

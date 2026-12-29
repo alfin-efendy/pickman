@@ -1,0 +1,31 @@
+{
+  "examples": [
+    { "name": "ghost-off", "with": { "label": "Bold", "icon": "pencil" } },
+    { "name": "ghost-on", "with": { "label": "Bold", "icon": "pencil", "pressed": true } },
+    { "name": "outline-off", "with": { "label": "Bold", "icon": "pencil", "variant": "outline" } },
+    { "name": "outline-on", "with": { "label": "Bold", "icon": "pencil", "variant": "outline", "pressed": true } },
+
+    { "name": "small", "with": { "label": "Bold", "icon": "pencil", "size": "sm" } },
+    { "name": "large", "with": { "label": "Bold", "icon": "pencil", "size": "lg" } },
+    { "name": "icon-only", "with": { "label": "Bold", "icon": "pencil", "labelHidden": true } },
+    { "name": "icon-only-on", "with": { "label": "Bold", "icon": "pencil", "labelHidden": true, "pressed": true } },
+    { "name": "without-icon", "with": { "label": "Bold" } },
+
+    { "name": "ghost-hover", "with": { "label": "Bold", "icon": "pencil" }, "do": [{ "hover": "control" }] },
+    { "name": "outline-hover", "with": { "label": "Bold", "icon": "pencil", "variant": "outline" }, "do": [{ "hover": "control" }] },
+    { "name": "on-hover", "with": { "label": "Bold", "icon": "pencil", "pressed": true }, "do": [{ "hover": "control" }] },
+    { "name": "pressed", "with": { "label": "Bold", "icon": "pencil" }, "do": [{ "hold": { "part": "control", "ms": 500 } }] },
+    { "name": "on-pressed", "with": { "label": "Bold", "icon": "pencil", "pressed": true }, "do": [{ "hold": { "part": "control", "ms": 500 } }] },
+    { "name": "focus", "with": { "label": "Bold", "icon": "pencil" }, "do": [{ "focus": "control" }] },
+    { "name": "disabled", "with": { "label": "Bold", "icon": "pencil", "disabled": true } },
+    { "name": "disabled-on", "with": { "label": "Bold", "icon": "pencil", "pressed": true, "disabled": true } },
+
+    {
+      "name": "long-text",
+      "with": { "label": "Show the hidden files of every project on this device", "icon": "eye", "variant": "outline" },
+      "window": { "width": 320, "height": 200 }
+    },
+    { "name": "large-text", "with": { "label": "Bold", "icon": "pencil" }, "textScale": 2 },
+    { "name": "large-text-icon-only", "with": { "label": "Bold", "icon": "pencil", "labelHidden": true }, "textScale": 2 }
+  ]
+}

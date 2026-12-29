@@ -1,0 +1,135 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Toggle",
+  "use": "A button that stays on or off.",
+  "insteadOf": { "Switch": "it turns a setting on or off at once", "Button": "the button does not stay on" },
+  "platforms": {
+    "web": true,
+
+    "flutter": true,
+
+    "egui": true
+  },
+  "options": {
+    "label": { "type": "string", "required": true },
+    "labelHidden": {
+      "type": "boolean",
+      "default": false,
+      "about": "Shows only the icon, 16 in every size; the control is then as wide as it is high. Without an `icon`, development builds report it."
+    },
+    "pressed": { "type": "boolean", "default": false, "event": "onPressedChange" },
+    "variant": { "type": "enum", "values": ["ghost", "outline"], "default": "ghost" },
+    "size": { "type": "enum", "values": ["sm", "md", "lg"], "default": "md" },
+    "icon": { "type": "icon" },
+    "disabled": { "type": "boolean", "default": false }
+  },
+  "parts": {
+    "control": {
+      "height": {
+        "size": {
+          "sm": { "device": { "pointer": "{control.pointer.sm}", "touch": "{control.touch.sm}" } },
+          "md": { "device": { "pointer": "{control.pointer.md}", "touch": "{control.touch.md}" } },
+          "lg": { "device": { "pointer": "{control.pointer.lg}", "touch": "{control.touch.lg}" } }
+        }
+      },
+      "paddingX": { "labelHidden": { "true": 0, "false": { "size": { "sm": "{space.s12}", "md": "{space.s20}", "lg": "{space.s24}" } } } },
+      "gap": { "size": { "sm": "{space.s6}", "md": "{space.s8}", "lg": "{space.s8}" } },
+      "radius": "{radius.full}",
+      "fill": {
+        "pressed": {
+          "true": { "state": { "rest": "{color.primary.fill}", "hover": "{color.primary.hover}", "pressed": "{color.primary.pressed}" } },
+          "false": {
+            "variant": {
+              "outline": { "state": { "rest": "none", "hover": "{color.hover}", "pressed": "{color.pressed}" } },
+              "ghost": { "state": { "rest": "none", "hover": "{color.hover}", "pressed": "{color.pressed}" } }
+            }
+          }
+        }
+      },
+      "line": { "pressed": { "true": "{color.primary.outline}", "false": { "variant": { "outline": "{color.borderStrong}", "ghost": "none" } } } },
+      "lineWidth": 1,
+      "ring": { "state": { "focus": "{color.ring}" } },
+      "ringWidth": 2,
+      "ringGap": 2,
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } },
+      "scale": { "state": { "rest": 1, "pressed": 0.97 } }
+    },
+    "label": {
+      "on": "control",
+      "text": { "size": { "sm": "{text.captionStrong}", "md": "{text.label}", "lg": "{text.subheading}" } },
+      "color": {
+        "pressed": {
+          "true": "{color.primary.on}",
+          "false": {
+            "variant": {
+              "outline": "{color.foreground}",
+              "ghost": { "state": { "rest": "{color.mutedForeground}", "hover": "{color.foreground}", "pressed": "{color.foreground}" } }
+            }
+          }
+        }
+      }
+    },
+    "icon": { "about": "Same colour as the label, also while it changes.", "on": "control", "size": { "labelHidden": { "true": 16, "false": { "size": { "sm": 14, "md": 16, "lg": 16 } } } } }
+  },
+  "motion": [
+    { "what": "control.scale", "when": "pressed or released", "spring": "{motion.spring.press}" },
+    { "what": "control.fill", "when": "hover, press or `pressed` changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "control.line", "when": "`pressed` changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "label.color", "when": "hover, press or `pressed` changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
+  ],
+  "keys": [
+    { "key": "Enter, Space", "does": "Turns it on or off." }
+  ],
+  "access": { "role": "button", "name": "label", "states": ["pressed", "disabled"], "press": { "device": { "pointer": 24, "touch": 48 } } },
+  "cases": [
+    {
+      "it": "is announced as a button that is not pressed",
+      "with": { "label": "Bold" },
+      "do": [],
+      "expect": { "access": { "role": "button", "name": "Bold", "pressed": false } }
+    },
+    {
+      "it": "turns on with Space",
+      "with": { "label": "Bold" },
+      "do": [{ "focus": "control" }, { "key": "Space" }],
+      "expect": { "options": { "pressed": true }, "events": [["onPressedChange", true]], "focus": "control" }
+    },
+    {
+      "it": "turns off again with a second press",
+      "with": { "label": "Bold" },
+      "do": [{ "focus": "control" }, { "key": "Space" }, { "key": "Space" }],
+      "expect": { "options": { "pressed": false }, "events": [["onPressedChange", true], ["onPressedChange", false]], "focus": "control" }
+    },
+    {
+      "it": "turns on with Enter",
+      "with": { "label": "Bold" },
+      "do": [{ "focus": "control" }, { "key": "Enter" }],
+      "expect": { "options": { "pressed": true }, "events": [["onPressedChange", true]], "focus": "control" }
+    },
+    {
+      "it": "turns on with the pointer",
+      "with": { "label": "Bold" },
+      "do": [{ "press": "control" }],
+      "expect": { "options": { "pressed": true }, "events": [["onPressedChange", true]] }
+    },
+    {
+      "it": "does nothing while disabled",
+      "with": { "label": "Bold", "disabled": true },
+      "do": [{ "press": "control" }, { "key": "Space" }],
+      "expect": { "options": { "pressed": false }, "events": [], "focus": null, "access": { "role": "button", "name": "Bold", "disabled": true } }
+    },
+    { "it": "is skipped by Tab while disabled", "with": { "label": "Bold", "disabled": true }, "do": [{ "key": "Tab" }], "expect": { "focus": null } },
+    {
+      "it": "shows a value that the application sets and fires nothing",
+      "with": { "label": "Bold" },
+      "do": [{ "set": { "pressed": true } }],
+      "expect": { "events": [], "access": { "role": "button", "name": "Bold", "pressed": true } }
+    },
+    {
+      "it": "is announced by its label when only the icon shows",
+      "with": { "label": "Bold", "labelHidden": true, "icon": "pencil" },
+      "do": [],
+      "expect": { "access": { "role": "button", "name": "Bold" } }
+    }
+  ]
+}

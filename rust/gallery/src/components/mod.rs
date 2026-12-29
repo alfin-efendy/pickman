@@ -7,7 +7,10 @@
 // end of Alert Dialog
 
 // Badge
-// not built yet
+pub mod badge {
+    pub mod example;
+    pub mod connection;
+}
 // end of Badge
 
 // Button
@@ -17,11 +20,18 @@ pub mod button {
 // end of Button
 
 // Card
-// not built yet
+pub mod card {
+    pub mod example;
+    pub mod with_content;
+    pub mod with_footer;
+    pub mod with_action;
+}
 // end of Card
 
 // Checkbox
-// not built yet
+pub mod checkbox {
+    pub mod example;
+}
 // end of Checkbox
 
 // Combobox
@@ -49,11 +59,19 @@ pub mod button {
 // end of Input Group
 
 // Item
-// not built yet
+pub mod item {
+    pub mod example;
+    pub mod with_switch;
+    pub mod with_media_and_actions;
+}
 // end of Item
 
 // Label
-// not built yet
+pub mod label {
+    pub mod example;
+    pub mod with_checkbox;
+    pub mod with_radio_group;
+}
 // end of Label
 
 // Popover
@@ -61,7 +79,9 @@ pub mod button {
 // end of Popover
 
 // Radio Group
-// not built yet
+pub mod radio_group {
+    pub mod example;
+}
 // end of Radio Group
 
 // Select
@@ -69,7 +89,10 @@ pub mod button {
 // end of Select
 
 // Separator
-// not built yet
+pub mod separator {
+    pub mod example;
+    pub mod in_a_row;
+}
 // end of Separator
 
 // Spinner
@@ -85,7 +108,10 @@ pub mod switch {
 // end of Switch
 
 // Tabs
-// not built yet
+pub mod tabs {
+    pub mod example;
+    pub mod settings;
+}
 // end of Tabs
 
 // Textarea
@@ -97,11 +123,15 @@ pub mod switch {
 // end of Toast
 
 // Toggle
-// not built yet
+pub mod toggle {
+    pub mod example;
+}
 // end of Toggle
 
 // Toggle Group
-// not built yet
+pub mod toggle_group {
+    pub mod example;
+}
 // end of Toggle Group
 
 // Tooltip
@@ -109,5 +139,7 @@ pub mod switch {
 // end of Tooltip
 
 // Typography
-// not built yet
+pub mod typography {
+    pub mod example;
+}
 // end of Typography

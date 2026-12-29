@@ -2,7 +2,7 @@
 id: ui-kit-foundation/36
 type: task
 title: "The contracts of Dropdown Menu, Tooltip and Toast"
-status: ready-for-agent
+status: done
 blocked_by: [27]
 covers: [R16, R18]
 areas: [contracts/dropdown-menu, contracts/tooltip, contracts/toast]

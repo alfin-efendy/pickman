@@ -2,7 +2,7 @@
 id: ui-kit-foundation/46
 type: story
 title: "Checkbox, Radio Group and Label in egui"
-status: ready-for-agent
+status: done
 blocked_by: [32, 40]
 covers: [R18, R19, R20]
 areas: [egui/checkbox, egui/radio-group, egui/label, egui/shared/choice-row]

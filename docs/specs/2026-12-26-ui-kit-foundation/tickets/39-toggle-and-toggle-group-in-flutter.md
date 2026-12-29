@@ -2,7 +2,7 @@
 id: ui-kit-foundation/39
 type: story
 title: "Toggle and Toggle Group in Flutter"
-status: ready-for-agent
+status: done
 blocked_by: [31]
 covers: [R18, R19, R20]
 areas: [flutter/toggle, flutter/toggle-group, flutter/behavior/group, flutter/shared/pill, flutter/shared/scroll-row]

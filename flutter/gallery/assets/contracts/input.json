@@ -1,0 +1,142 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Input",
+  "use": "One line of text.",
+  "wording": ["A placeholder is an example, never the only label."],
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "label": { "type": "string", "required": "outsideField", "about": "A Field around it draws it." },
+    "value": { "type": "string", "default": "", "event": "onValueChange" },
+    "placeholder": { "type": "string", "about": "An example, never the only label." },
+    "kind": {
+      "type": "enum",
+      "values": ["text", "password", "email", "url", "search", "tel", "decimal"],
+      "default": "text",
+      "about": "Chooses the on-screen keyboard. `decimal` stays text: the application reads the number."
+    },
+    "mono": { "type": "boolean", "default": false, "about": "Text style `code`." },
+    "readOnly": { "type": "boolean", "default": false },
+    "invalid": { "type": "boolean", "default": false },
+    "disabled": { "type": "boolean", "default": false },
+    "name": { "type": "string", "only": ["web"], "about": "Name of the value in a form." }
+  },
+  "events": { "onSubmit": "Enter, unless the Input is `readOnly`. It carries no value." },
+  "parts": {
+    "control": {
+      "height": { "device": { "pointer": "{control.pointer.md}", "touch": "{control.touch.md}" } },
+      "paddingX": "{space.s16}",
+      "radius": "{radius.full}",
+      "fill": "none",
+      "line": { "state": { "rest": "{color.border}", "hover": "{color.borderStrong}", "focus": "{color.ring}", "error": "{color.destructive.outline}" } },
+      "lineWidth": { "state": { "rest": 1, "focus": 2 } },
+      "ring": { "state": { "error": "{color.destructive.tintHover}" } },
+      "ringWidth": 2,
+      "ringGap": 0,
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } },
+      "about": "The focus line shows whenever it has the focus. With an error and the focus, the line is 2 wide in `destructive.outline`, and the ring outside it stays."
+    },
+    "text": { "on": "control", "text": { "mono": { "true": "{text.code}", "false": "{text.body}" } }, "color": "{color.foreground}" },
+    "placeholder": { "on": "control", "text": { "mono": { "true": "{text.code}", "false": "{text.body}" } }, "color": "{color.mutedForeground}" },
+    "caret": { "on": "control", "color": "{color.foreground}" },
+    "selection": { "about": "Behind the selected text.", "fill": "{color.selection}" },
+    "handle": { "about": "Only in Flutter: the two handles of a selection, drops of 20.", "size": 20, "fill": "{color.primary.outline}" },
+    "toolbar": {
+      "about": "Only in Flutter: a panel like that of a Dropdown Menu, with its buttons in one row.",
+      "offset": 8,
+      "paddingX": "{space.s8}",
+      "paddingY": "{space.s8}",
+      "minWidth": 192,
+      "maxWidth": 320,
+      "radius": "{radius.panel}",
+      "fill": "{color.background}",
+      "line": "{color.border}",
+      "shadow": "{shadow.panel}"
+    },
+    "toolbarItem": {
+      "about": "Only in Flutter: \"Cut\", \"Copy\", \"Paste\" or \"Select all\". It has the values of a row of a Dropdown Menu, but the text `label`.",
+      "on": "toolbar",
+      "height": "{control.touch.row}",
+      "paddingX": "{space.s12}",
+      "gap": "{space.s8}",
+      "radius": "{radius.row}",
+      "fill": { "state": { "rest": "none", "active": "{color.hover}" } },
+      "text": "{text.label}",
+      "color": "{color.foreground}"
+    }
+  },
+  "numbers": {
+    "ownWidth": { "value": 208, "unit": "px", "about": "Its width where the parent sets no limit. Else it is as wide as its parent allows." },
+    "fingerTextSize": { "value": 16, "unit": "px", "only": ["web"], "about": "The text size on devices whose main pointer is a finger, also with `mono`." },
+    "fingerLineHeight": { "value": 24, "unit": "px", "only": ["web"], "about": "The line height that goes with `fingerTextSize`." }
+  },
+  "motion": [
+    { "what": "control.x", "when": "an error appears, and not when only its text changes", "values": [0, -6, 6, -4, 4, -2, 0], "duration": 450, "curve": "linear" },
+    { "what": "control.line", "when": "hover or focus changes, or an error appears or goes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "control.ring", "when": "an error appears or goes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "toolbarItem.fill", "when": "it becomes active or no longer is", "only": ["flutter"], "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
+  ],
+  "keys": [
+    { "key": "Enter", "does": "Fires `onSubmit`, unless the Input is `readOnly`." }
+  ],
+  "access": { "role": "textbox", "name": "label", "states": ["invalid", "required", "disabled"] },
+  "cases": [
+    { "it": "is announced as a text field with its label", "with": { "label": "Name" }, "do": [], "expect": { "access": { "role": "textbox", "name": "Name" } } },
+    {
+      "it": "types letter by letter",
+      "with": { "label": "Name" },
+      "do": [{ "focus": "control" }, { "type": "kes" }],
+      "expect": { "options": { "value": "kes" }, "events": [["onValueChange", "k"], ["onValueChange", "ke"], ["onValueChange", "kes"]] }
+    },
+    {
+      "it": "fires onSubmit once on Enter",
+      "with": { "label": "Name" },
+      "do": [{ "focus": "control" }, { "type": "kes" }, { "key": "Enter" }],
+      "expect": { "events": [["onValueChange", "k"], ["onValueChange", "ke"], ["onValueChange", "kes"], ["onSubmit"]] }
+    },
+    {
+      "it": "takes the focus, lets the text be selected and changes nothing while readOnly",
+      "with": { "label": "API key", "value": "abc", "readOnly": true },
+      "do": [{ "focus": "control" }, { "type": "x" }, { "key": "End" }, { "key": "Shift+Home" }],
+      "expect": { "options": { "value": "abc" }, "events": [], "focus": "control", "selection": "abc" }
+    },
+    {
+      "it": "fires nothing on Enter while readOnly",
+      "with": { "label": "API key", "value": "abc", "readOnly": true },
+      "do": [{ "focus": "control" }, { "key": "Enter" }],
+      "expect": { "events": [], "focus": "control" }
+    },
+    {
+      "it": "is announced as invalid",
+      "with": { "label": "Amount", "invalid": true },
+      "do": [],
+      "expect": { "access": { "role": "textbox", "name": "Amount", "invalid": true } }
+    },
+    {
+      "it": "does nothing while disabled",
+      "with": { "label": "Name", "disabled": true },
+      "do": [{ "press": "control" }, { "type": "kes" }, { "key": "Enter" }],
+      "expect": { "options": { "value": "" }, "events": [], "focus": null, "access": { "role": "textbox", "name": "Name", "disabled": true } }
+    },
+    { "it": "is skipped by Tab while disabled", "with": { "label": "Name", "disabled": true }, "do": [{ "key": "Tab" }], "expect": { "focus": null } },
+    {
+      "it": "shows a value that the application sets and fires nothing",
+      "with": { "label": "Name" },
+      "do": [{ "set": { "value": "hello" } }],
+      "expect": { "events": [], "access": { "role": "textbox", "name": "Name", "value": "hello" } }
+    }
+  ],
+  "differences": {
+    "web": ["On devices whose main pointer is a finger, the text is 16 on a line of 24, also with `mono`, because Safari on iOS zooms the page for smaller text."],
+    "flutter": [
+      "Flutter has no text field outside Material and Cupertino, so the kit builds it on `EditableText`: tap, double tap and long press, two handles, and a toolbar with \"Cut\", \"Copy\", \"Paste\" and \"Select all\". A magnifier is left out.",
+      "The toolbar shows only what can act: \"Copy\" and \"Select all\" while `readOnly`, neither \"Cut\" nor \"Copy\" for a password, and no \"Paste\" with an empty clipboard.",
+      "On iOS the kit uses the system's own menu through `SystemContextMenu`. A read-only field gets the kit's toolbar there too, because the system has no menu for it."
+    ]
+  }
+}

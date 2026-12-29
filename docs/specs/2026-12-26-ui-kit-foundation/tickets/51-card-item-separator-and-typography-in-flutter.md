@@ -2,7 +2,7 @@
 id: ui-kit-foundation/51
 type: story
 title: "Card, Item, Separator and Typography in Flutter"
-status: ready-for-agent
+status: done
 blocked_by: [33]
 covers: [R18, R19, R20]
 areas: [flutter/card, flutter/item, flutter/separator, flutter/typography]

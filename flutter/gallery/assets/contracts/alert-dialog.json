@@ -1,0 +1,166 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "AlertDialog",
+  "use": "A question that needs an answer, before something that cannot be undone.",
+  "wording": [
+    "The title is the question and says how much is lost: \"Delete 1,284 sessions?\"",
+    "The action repeats the verb: \"Delete sessions\".",
+    "Cancel says what is kept: \"Keep them\"."
+  ],
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "open": { "type": "boolean", "default": false, "event": "onOpenChange" },
+    "title": { "type": "string", "required": true },
+    "description": { "type": "string", "required": true },
+    "action": { "type": "string", "required": true, "about": "Label of the action button." },
+    "cancel": { "type": "string", "required": true, "about": "Label of the cancel button." },
+    "destructive": { "type": "boolean", "default": false, "about": "The action is a destructive Button instead of a primary one." },
+    "trigger": { "type": "content", "about": "Opens it. An application can also open it by `open`." }
+  },
+  "events": { "onAction": "A press on the action. It fires before the dialog closes." },
+  "parts": {
+    "scrim": { "about": "Over the whole window. A press on it does nothing.", "fill": "{color.scrim}" },
+    "card": {
+      "about": "In the middle of the window, as wide as `maxWidth`, which is the default of a Dialog. When it is higher than the window, the content scrolls, and the title and the actions stay. In Flutter a card from the bottom.",
+      "on": "page",
+      "maxWidth": 416,
+      "paddingX": "{space.s24}",
+      "paddingY": "{space.s24}",
+      "gap": "{space.s20}",
+      "radius": { "device": { "pointer": "{radius.panel}", "touch": "{radius.container}" } },
+      "fill": "{color.background}",
+      "line": "{color.border}",
+      "shadow": "{shadow.dialog}"
+    },
+    "texts": { "about": "The title, and the description below it.", "on": "card", "gap": "{space.s4}" },
+    "title": { "about": "A heading of level 2.", "on": "card", "text": "{text.heading}", "color": "{color.foreground}" },
+    "description": { "about": "It also describes the dialog for a screen reader.", "on": "card", "text": "{text.body}", "color": "{color.mutedForeground}" },
+    "actions": {
+      "about": "In a row at the end, the cancel button first. When they do not fit, the row wraps and its lines stay at the end.",
+      "on": "card",
+      "gap": "{space.s8}"
+    },
+    "cancel": { "about": "A ghost Button with the label `cancel`. The focus starts on it." },
+    "action": { "about": "A primary Button with the label `action`, or a destructive one with `destructive`." }
+  },
+  "numbers": {
+    "edgeDistance": { "value": 16, "unit": "px", "only": ["web", "egui"], "about": "The card stays at least this far from every edge of the window." },
+    "cardDistance": { "value": 8, "unit": "px", "only": ["flutter"], "about": "The card keeps this distance to the left, the right and the lower edge of the screen." },
+    "cardTop": { "value": 16, "unit": "px", "only": ["flutter"], "about": "The card is at most as high as the screen without its safe areas and this." }
+  },
+  "motion": [
+    { "what": "card.y", "when": "it opens", "only": ["web", "egui"], "from": 20, "to": 0, "spring": "{motion.spring.panel}" },
+    { "what": "card.scale", "when": "it opens", "only": ["web", "egui"], "follows": "card.y", "values": [0.97, 1] },
+    { "what": "card.opacity", "when": "it opens", "only": ["web", "egui"], "from": 0, "to": 1, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "scrim.opacity", "when": "it opens", "from": 0, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
+    { "what": "card.y", "when": "it closes", "only": ["web", "egui"], "from": 0, "to": 20, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "card.scale", "when": "it closes", "only": ["web", "egui"], "from": 1, "to": 0.98, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "card.opacity", "when": "it closes", "only": ["web", "egui"], "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "scrim.opacity", "when": "it closes", "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "card.y", "when": "it opens", "only": ["flutter"], "unit": "share", "from": 1, "to": 0, "spring": "{motion.spring.sheet}" },
+    { "what": "card.y", "when": "it closes", "only": ["flutter"], "unit": "share", "from": 0, "to": 1, "spring": "{motion.spring.sheet}" }
+  ],
+  "keys": [
+    { "key": "Escape", "does": "Cancels: closes it and returns the focus to where it was." },
+    { "key": "Tab, Shift+Tab", "does": "Goes between the two buttons, and round." }
+  ],
+  "access": {
+    "role": "alertdialog",
+    "name": "title",
+    "parts": { "title": { "role": "heading", "name": "title" }, "cancel": { "role": "button", "name": "cancel" }, "action": { "role": "button", "name": "action" } }
+  },
+  "fixtures": {
+    "delete-sessions": {
+      "about": "The Alert Dialog with the options of the case. Its `trigger` is a destructive Button \"Delete all…\" in `sm`.",
+      "uses": { "trigger": "Button" }
+    }
+  },
+  "cases": [
+    {
+      "it": "opens with the focus on cancel",
+      "fixture": "delete-sessions",
+      "with": {
+        "title": "Delete 1,284 sessions?",
+        "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.",
+        "action": "Delete sessions",
+        "cancel": "Keep them",
+        "destructive": true
+      },
+      "do": [{ "press": "trigger.control" }],
+      "expect": {
+        "events": [["onOpenChange", true]],
+        "focus": "cancel",
+        "access": {
+          "role": "alertdialog",
+          "name": "Delete 1,284 sessions?",
+          "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are."
+        },
+        "accessOf": { "title": { "role": "heading", "level": 2, "name": "Delete 1,284 sessions?" } }
+      }
+    },
+    {
+      "it": "closes with Enter on cancel and fires no onAction",
+      "fixture": "delete-sessions",
+      "with": {
+        "title": "Delete 1,284 sessions?",
+        "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.",
+        "action": "Delete sessions",
+        "cancel": "Keep them",
+        "destructive": true
+      },
+      "do": [{ "press": "trigger.control" }, { "key": "Enter" }],
+      "expect": { "events": [["onOpenChange", true], ["onOpenChange", false]], "focus": "trigger.control", "visible": { "card": false } }
+    },
+    {
+      "it": "closes with Escape and fires no onAction",
+      "fixture": "delete-sessions",
+      "with": {
+        "title": "Delete 1,284 sessions?",
+        "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.",
+        "action": "Delete sessions",
+        "cancel": "Keep them",
+        "destructive": true
+      },
+      "do": [{ "press": "trigger.control" }, { "key": "Escape" }],
+      "expect": { "events": [["onOpenChange", true], ["onOpenChange", false]], "focus": "trigger.control", "visible": { "card": false } }
+    },
+    {
+      "it": "changes nothing on a press on the scrim",
+      "fixture": "delete-sessions",
+      "with": {
+        "title": "Delete 1,284 sessions?",
+        "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.",
+        "action": "Delete sessions",
+        "cancel": "Keep them",
+        "destructive": true
+      },
+      "do": [{ "press": "trigger.control" }, { "press": "scrim" }],
+      "expect": { "events": [["onOpenChange", true]], "visible": { "card": true } }
+    },
+    {
+      "it": "fires onAction once and closes on a press on the action",
+      "fixture": "delete-sessions",
+      "with": {
+        "title": "Delete 1,284 sessions?",
+        "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.",
+        "action": "Delete sessions",
+        "cancel": "Keep them",
+        "destructive": true
+      },
+      "do": [{ "press": "trigger.control" }, { "press": "action" }],
+      "expect": { "events": [["onOpenChange", true], ["onAction"], ["onOpenChange", false]], "visible": { "card": false } }
+    }
+  ],
+  "differences": {
+    "flutter": [
+      "It is a card from the bottom: modal, with a scrim, 8 from the left, the right and the lower edge, above the on-screen keyboard, and at most 416 wide in the middle. It rises from below the screen and leaves the same way.",
+      "It cannot be dragged."
+    ]
+  }
+}

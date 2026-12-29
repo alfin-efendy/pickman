@@ -1,0 +1,47 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Label",
+  "use": "The visible name of a control.",
+  "platforms": {
+    "web": true,
+
+    "flutter": true,
+
+    "egui": true
+  },
+  "options": {
+    "text": { "type": "string", "required": true },
+    "control": { "type": "target", "about": "The control it names. A Field sets it by itself." },
+    "disabled": { "type": "boolean", "default": false }
+  },
+  "parts": {
+    "text": { "text": "{text.label}", "color": "{color.foreground}", "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } } }
+  },
+  "access": { "role": "none" },
+  "fixtures": {
+    "with-checkbox": {
+      "about": "The Label stands above a Checkbox, with 6 between them, and its `control` names that Checkbox. The Checkbox has the text of the Label as its own label, with `labelHidden`. It starts unchecked, and it is disabled while the Label is.",
+      "uses": { "checkbox": "Checkbox" }
+    },
+    "with-radio-group": {
+      "about": "The Label stands above a Radio Group, with 12 between them, and its `control` names that Radio Group. The Radio Group has the text of the Label as its own label and the items \"Quick\", \"Balanced\" and \"Deep\", with the values `quick`, `balanced` and `deep`. `balanced` is chosen at the start, and the group is disabled while the Label is.",
+      "uses": { "group": "RadioGroup" }
+    }
+  },
+  "cases": [
+    {
+      "it": "checks the checkbox and gives it the focus on a press",
+      "fixture": "with-checkbox",
+      "with": { "text": "Accept terms" },
+      "do": [{ "press": "text" }],
+      "expect": { "focus": "checkbox.square", "accessOf": { "checkbox.square": { "role": "checkbox", "name": "Accept terms", "checked": true } } }
+    },
+    {
+      "it": "gives the chosen item of a Radio Group the focus on a press and changes nothing",
+      "fixture": "with-radio-group",
+      "with": { "text": "Thinking" },
+      "do": [{ "press": "text" }],
+      "expect": { "focus": "group.ring/balanced", "accessOf": { "group.ring/balanced": { "role": "radio", "name": "Balanced", "checked": true } } }
+    }
+  ]
+}

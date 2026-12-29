@@ -15,7 +15,24 @@ pub static PAGES: &[Page] = &[
     // end of Alert Dialog
 
     // Badge
-    // not built yet
+    Page {
+        name: "badge",
+        examples: &[
+            Example { name: "secondary", moves: false, draw: crate::components::badge::example::example },
+            Example { name: "success", moves: false, draw: |ui| mounted(ui, "badge", "success", None, Options::default().with("label", "Connected").with("variant", "success").with("live", true)) },
+            Example { name: "warning", moves: false, draw: |ui| mounted(ui, "badge", "warning", None, Options::default().with("label", "Deletes files").with("variant", "warning")) },
+            Example { name: "destructive", moves: false, draw: |ui| mounted(ui, "badge", "destructive", None, Options::default().with("label", "Not connected").with("variant", "destructive").with("live", true)) },
+            Example { name: "primary", moves: false, draw: |ui| mounted(ui, "badge", "primary", None, Options::default().with("label", "New").with("variant", "primary")) },
+            Example { name: "outline", moves: false, draw: |ui| mounted(ui, "badge", "outline", None, Options::default().with("label", "Everywhere").with("variant", "outline")) },
+            Example { name: "with-icon", moves: false, draw: |ui| mounted(ui, "badge", "with-icon", None, Options::default().with("label", "Connected").with("variant", "success").with("icon", "check").with("live", true)) },
+            Example { name: "loading", moves: true, draw: |ui| mounted(ui, "badge", "loading", None, Options::default().with("label", "Connecting…").with("loading", true).with("live", true)) },
+            Example { name: "loading-with-icon", moves: true, draw: |ui| mounted(ui, "badge", "loading-with-icon", None, Options::default().with("label", "Connecting…").with("loading", true).with("icon", "info").with("live", true)) },
+            Example { name: "connection", moves: false, draw: |ui| mounted(ui, "badge", "connection", Some("connection"), Options::default().with("label", "Not connected").with("variant", "destructive").with("live", true)) },
+            Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "badge", "long-text", None, Options::default().with("label", "Only in the project harbour-api, and only until the end of this session")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "badge", "large-text", None, Options::default().with("label", "This project")) },
+            Example { name: "large-text-with-icon", moves: false, draw: |ui| mounted(ui, "badge", "large-text-with-icon", None, Options::default().with("label", "Connected").with("variant", "success").with("icon", "check").with("live", true)) },
+        ],
+    },
     // end of Badge
 
     // Button
@@ -60,11 +77,44 @@ pub static PAGES: &[Page] = &[
     // end of Button
 
     // Card
-    // not built yet
+    Page {
+        name: "card",
+        examples: &[
+            Example { name: "outline", moves: false, draw: crate::components::card::example::example },
+            Example { name: "muted", moves: false, draw: |ui| mounted(ui, "card", "muted", Some("with-content"), Options::default().with("title", "Notifications").with("description", "Sounds and messages on this device.").with("variant", "muted")) },
+            Example { name: "with-footer", moves: false, draw: |ui| mounted(ui, "card", "with-footer", Some("with-footer"), Options::default().with("title", "Notifications").with("description", "Sounds and messages on this device.")) },
+            Example { name: "with-action", moves: false, draw: |ui| mounted(ui, "card", "with-action", Some("with-action"), Options::default().with("title", "Allowed commands").with("description", "These run without asking.")) },
+            Example { name: "without-header", moves: false, draw: |ui| mounted(ui, "card", "without-header", Some("with-content"), Options::default()) },
+            Example { name: "heading-level-3", moves: false, draw: |ui| mounted(ui, "card", "heading-level-3", Some("with-content"), Options::default().with("title", "Notifications").with("level", Value::Number(3.0))) },
+            Example { name: "compact", moves: false, draw: |ui| mounted(ui, "card", "compact", Some("with-content"), Options::default().with("title", "Notifications").with("description", "Sounds and messages on this device.")) },
+            Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "card", "long-text", Some("with-action"), Options::default().with("title", "Commands that the agent may run in this project without asking first").with("description", "These run without asking. Everything else waits until you have answered, also while the app is hidden.")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "card", "large-text", Some("with-content"), Options::default().with("title", "Notifications").with("description", "Sounds and messages on this device.")) },
+        ],
+    },
     // end of Card
 
     // Checkbox
-    // not built yet
+    Page {
+        name: "checkbox",
+        examples: &[
+            Example { name: "checked", moves: false, draw: crate::components::checkbox::example::example },
+            Example { name: "unchecked", moves: false, draw: |ui| mounted(ui, "checkbox", "unchecked", None, Options::default().with("label", "Read files").with("description", "Only inside the project folder.")) },
+            Example { name: "mixed", moves: false, draw: |ui| mounted(ui, "checkbox", "mixed", None, Options::default().with("label", "Select all").with("mixed", true)) },
+            Example { name: "without-description", moves: false, draw: |ui| mounted(ui, "checkbox", "without-description", None, Options::default().with("label", "Read files").with("checked", true)) },
+            Example { name: "label-hidden", moves: false, draw: |ui| mounted(ui, "checkbox", "label-hidden", None, Options::default().with("label", "Read files").with("checked", true).with("labelHidden", true)) },
+            Example { name: "focus", moves: false, draw: |ui| mounted(ui, "checkbox", "focus", None, Options::default().with("label", "Read files").with("checked", true)) },
+            Example { name: "unchecked-focus", moves: false, draw: |ui| mounted(ui, "checkbox", "unchecked-focus", None, Options::default().with("label", "Read files")) },
+            Example { name: "pressed", moves: false, draw: |ui| mounted(ui, "checkbox", "pressed", None, Options::default().with("label", "Read files").with("checked", true)) },
+            Example { name: "unchecked-pressed", moves: false, draw: |ui| mounted(ui, "checkbox", "unchecked-pressed", None, Options::default().with("label", "Read files")) },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "checkbox", "disabled", None, Options::default().with("label", "Read files").with("description", "Only inside the project folder.").with("checked", true).with("disabled", true)) },
+            Example { name: "unchecked-disabled", moves: false, draw: |ui| mounted(ui, "checkbox", "unchecked-disabled", None, Options::default().with("label", "Read files").with("description", "Only inside the project folder.").with("disabled", true)) },
+            Example { name: "invalid", moves: false, draw: |ui| mounted(ui, "checkbox", "invalid", None, Options::default().with("label", "Accept terms").with("invalid", true)) },
+            Example { name: "invalid-checked", moves: false, draw: |ui| mounted(ui, "checkbox", "invalid-checked", None, Options::default().with("label", "Accept terms").with("checked", true).with("invalid", true)) },
+            Example { name: "invalid-mixed", moves: false, draw: |ui| mounted(ui, "checkbox", "invalid-mixed", None, Options::default().with("label", "Select all").with("mixed", true).with("invalid", true)) },
+            Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "checkbox", "long-text", None, Options::default().with("label", "Run commands without asking first, in every project on this device").with("description", "Any command, also ones that delete files.").with("checked", true)) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "checkbox", "large-text", None, Options::default().with("label", "Read files").with("description", "Only inside the project folder.").with("checked", true)) },
+        ],
+    },
     // end of Checkbox
 
     // Combobox
@@ -92,11 +142,34 @@ pub static PAGES: &[Page] = &[
     // end of Input Group
 
     // Item
-    // not built yet
+    Page {
+        name: "item",
+        examples: &[
+            Example { name: "ghost", moves: false, draw: crate::components::item::example::example },
+            Example { name: "outline", moves: false, draw: |ui| mounted(ui, "item", "outline", Some("with-switch"), Options::default().with("title", "Reduce motion").with("description", "Panels appear in place. Colours still fade.").with("variant", "outline")) },
+            Example { name: "muted", moves: false, draw: |ui| mounted(ui, "item", "muted", Some("with-switch"), Options::default().with("title", "Reduce motion").with("description", "Panels appear in place. Colours still fade.").with("variant", "muted")) },
+            Example { name: "text-only", moves: false, draw: |ui| mounted(ui, "item", "text-only", None, Options::default().with("title", "Reduce motion").with("description", "Panels appear in place. Colours still fade.")) },
+            Example { name: "horizontal", moves: false, draw: |ui| mounted(ui, "item", "horizontal", Some("with-media-and-actions"), Options::default().with("title", "Text size").with("description", "Applies to the whole app.")) },
+            Example { name: "vertical", moves: false, draw: |ui| mounted(ui, "item", "vertical", Some("with-media-and-actions"), Options::default().with("title", "Text size").with("description", "Applies to the whole app.").with("orientation", "vertical")) },
+            Example { name: "responsive", moves: false, draw: |ui| mounted(ui, "item", "responsive", Some("with-media-and-actions"), Options::default().with("title", "Text size").with("description", "Applies to the whole app.").with("orientation", "responsive")) },
+            Example { name: "responsive-wide", moves: false, draw: |ui| mounted(ui, "item", "responsive-wide", Some("with-media-and-actions"), Options::default().with("title", "Text size").with("description", "Applies to the whole app.").with("orientation", "responsive")) },
+            Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "item", "long-text", Some("with-media-and-actions"), Options::default().with("title", "When the agent needs an answer before it can go on").with("description", "With a sound, also while the app is hidden. The message stays until you have opened the session.").with("variant", "outline")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "item", "large-text", Some("with-switch"), Options::default().with("title", "Reduce motion").with("description", "Panels appear in place. Colours still fade.").with("variant", "outline")) },
+        ],
+    },
     // end of Item
 
     // Label
-    // not built yet
+    Page {
+        name: "label",
+        examples: &[
+            Example { name: "with-checkbox", moves: false, draw: crate::components::label::example::example },
+            Example { name: "with-radio-group", moves: false, draw: |ui| mounted(ui, "label", "with-radio-group", Some("with-radio-group"), Options::default().with("text", "Thinking")) },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "label", "disabled", Some("with-checkbox"), Options::default().with("text", "Accept terms").with("disabled", true)) },
+            Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "label", "long-text", Some("with-checkbox"), Options::default().with("text", "Let the agent read every file of this project without asking you first")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "label", "large-text", Some("with-checkbox"), Options::default().with("text", "Accept terms")) },
+        ],
+    },
     // end of Label
 
     // Popover
@@ -104,7 +177,22 @@ pub static PAGES: &[Page] = &[
     // end of Popover
 
     // Radio Group
-    // not built yet
+    Page {
+        name: "radio-group",
+        examples: &[
+            Example { name: "chosen", moves: false, draw: crate::components::radio_group::example::example },
+            Example { name: "none-chosen", moves: false, draw: |ui| mounted(ui, "radio-group", "none-chosen", None, Options::default().with("label", "Speed").with("items", Value::List(vec![Options::default().with("value", "quick").with("label", "Quick").into(), Options::default().with("value", "balanced").with("label", "Balanced").into(), Options::default().with("value", "thorough").with("label", "Thorough").into()]))) },
+            Example { name: "without-descriptions", moves: false, draw: |ui| mounted(ui, "radio-group", "without-descriptions", None, Options::default().with("label", "Speed").with("items", Value::List(vec![Options::default().with("value", "quick").with("label", "Quick").into(), Options::default().with("value", "balanced").with("label", "Balanced").into(), Options::default().with("value", "thorough").with("label", "Thorough").into()])).with("value", "balanced")) },
+            Example { name: "focus", moves: false, draw: |ui| mounted(ui, "radio-group", "focus", None, Options::default().with("label", "Speed").with("items", Value::List(vec![Options::default().with("value", "quick").with("label", "Quick").into(), Options::default().with("value", "balanced").with("label", "Balanced").into(), Options::default().with("value", "thorough").with("label", "Thorough").into()])).with("value", "balanced")) },
+            Example { name: "pressed", moves: false, draw: |ui| mounted(ui, "radio-group", "pressed", None, Options::default().with("label", "Speed").with("items", Value::List(vec![Options::default().with("value", "quick").with("label", "Quick").into(), Options::default().with("value", "balanced").with("label", "Balanced").into(), Options::default().with("value", "thorough").with("label", "Thorough").into()])).with("value", "balanced")) },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "radio-group", "disabled", None, Options::default().with("label", "Where").with("items", Value::List(vec![Options::default().with("value", "project").with("label", "This project").with("description", "Only in D:\\work\\harbour-api.").into(), Options::default().with("value", "everywhere").with("label", "Everywhere").with("description", "In every project on this device.").into()])).with("value", "project").with("disabled", true)) },
+            Example { name: "disabled-item", moves: false, draw: |ui| mounted(ui, "radio-group", "disabled-item", None, Options::default().with("label", "Where").with("items", Value::List(vec![Options::default().with("value", "project").with("label", "This project").with("description", "Only in D:\\work\\harbour-api.").into(), Options::default().with("value", "everywhere").with("label", "Everywhere").with("description", "In every project on this device.").with("disabled", true).into()])).with("value", "project")) },
+            Example { name: "invalid", moves: false, draw: |ui| mounted(ui, "radio-group", "invalid", None, Options::default().with("label", "Speed").with("items", Value::List(vec![Options::default().with("value", "quick").with("label", "Quick").into(), Options::default().with("value", "balanced").with("label", "Balanced").into(), Options::default().with("value", "thorough").with("label", "Thorough").into()])).with("invalid", true)) },
+            Example { name: "invalid-chosen", moves: false, draw: |ui| mounted(ui, "radio-group", "invalid-chosen", None, Options::default().with("label", "Speed").with("items", Value::List(vec![Options::default().with("value", "quick").with("label", "Quick").into(), Options::default().with("value", "balanced").with("label", "Balanced").into(), Options::default().with("value", "thorough").with("label", "Thorough").into()])).with("value", "balanced").with("invalid", true)) },
+            Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "radio-group", "long-text", None, Options::default().with("label", "Thinking").with("items", Value::List(vec![Options::default().with("value", "quick").with("label", "Quick").with("description", "Answers at once. Good for small edits.").into(), Options::default().with("value", "deep").with("label", "Deep, for work that takes the agent a while").with("description", "Slow and thorough. Costs about four times as much.").into()])).with("value", "deep")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "radio-group", "large-text", None, Options::default().with("label", "Where").with("items", Value::List(vec![Options::default().with("value", "project").with("label", "This project").with("description", "Only in D:\\work\\harbour-api.").into(), Options::default().with("value", "everywhere").with("label", "Everywhere").with("description", "In every project on this device.").into()])).with("value", "project")) },
+        ],
+    },
     // end of Radio Group
 
     // Select
@@ -112,7 +200,14 @@ pub static PAGES: &[Page] = &[
     // end of Select
 
     // Separator
-    // not built yet
+    Page {
+        name: "separator",
+        examples: &[
+            Example { name: "horizontal", moves: false, draw: crate::components::separator::example::example },
+            Example { name: "vertical", moves: false, draw: |ui| mounted(ui, "separator", "vertical", Some("in-a-row"), Options::default().with("orientation", "vertical")) },
+            Example { name: "not-decorative", moves: false, draw: |ui| mounted(ui, "separator", "not-decorative", None, Options::default().with("decorative", false)) },
+        ],
+    },
     // end of Separator
 
     // Spinner
@@ -145,7 +240,27 @@ pub static PAGES: &[Page] = &[
     // end of Switch
 
     // Tabs
-    // not built yet
+    Page {
+        name: "tabs",
+        examples: &[
+            Example { name: "pill", moves: false, draw: crate::components::tabs::example::example },
+            Example { name: "line", moves: false, draw: |ui| mounted(ui, "tabs", "line", Some("settings"), Options::default().with("label", "Settings").with("items", Value::List(vec![Options::default().with("value", "general").with("label", "General").into(), Options::default().with("value", "model").with("label", "Model").into(), Options::default().with("value", "permissions").with("label", "Permissions").into()])).with("value", "general").with("variant", "line")) },
+            Example { name: "with-icons", moves: false, draw: |ui| mounted(ui, "tabs", "with-icons", Some("settings"), Options::default().with("label", "Settings").with("items", Value::List(vec![Options::default().with("value", "general").with("label", "General").with("icon", "eye").into(), Options::default().with("value", "model").with("label", "Model").with("icon", "eye").into(), Options::default().with("value", "permissions").with("label", "Permissions").with("icon", "eye").into()])).with("value", "general")) },
+            Example { name: "line-with-icons", moves: false, draw: |ui| mounted(ui, "tabs", "line-with-icons", Some("settings"), Options::default().with("label", "Settings").with("items", Value::List(vec![Options::default().with("value", "general").with("label", "General").with("icon", "eye").into(), Options::default().with("value", "model").with("label", "Model").with("icon", "eye").into(), Options::default().with("value", "permissions").with("label", "Permissions").with("icon", "eye").into()])).with("value", "general").with("variant", "line")) },
+            Example { name: "stretch", moves: false, draw: |ui| mounted(ui, "tabs", "stretch", Some("settings"), Options::default().with("label", "Settings").with("items", Value::List(vec![Options::default().with("value", "general").with("label", "General").into(), Options::default().with("value", "model").with("label", "Model").into(), Options::default().with("value", "permissions").with("label", "Permissions").into()])).with("value", "general").with("stretch", true)) },
+            Example { name: "line-stretch", moves: false, draw: |ui| mounted(ui, "tabs", "line-stretch", Some("settings"), Options::default().with("label", "Settings").with("items", Value::List(vec![Options::default().with("value", "general").with("label", "General").into(), Options::default().with("value", "model").with("label", "Model").into(), Options::default().with("value", "permissions").with("label", "Permissions").into()])).with("value", "general").with("variant", "line").with("stretch", true)) },
+            Example { name: "panel-with-a-button", moves: false, draw: |ui| mounted(ui, "tabs", "panel-with-a-button", Some("settings"), Options::default().with("label", "Settings").with("items", Value::List(vec![Options::default().with("value", "general").with("label", "General").into(), Options::default().with("value", "model").with("label", "Model").into(), Options::default().with("value", "permissions").with("label", "Permissions").into()])).with("value", "model")) },
+            Example { name: "pill-hover", moves: false, draw: |ui| mounted(ui, "tabs", "pill-hover", Some("settings"), Options::default().with("label", "Settings").with("items", Value::List(vec![Options::default().with("value", "general").with("label", "General").into(), Options::default().with("value", "model").with("label", "Model").into(), Options::default().with("value", "permissions").with("label", "Permissions").into()])).with("value", "general")) },
+            Example { name: "line-hover", moves: false, draw: |ui| mounted(ui, "tabs", "line-hover", Some("settings"), Options::default().with("label", "Settings").with("items", Value::List(vec![Options::default().with("value", "general").with("label", "General").into(), Options::default().with("value", "model").with("label", "Model").into(), Options::default().with("value", "permissions").with("label", "Permissions").into()])).with("value", "general").with("variant", "line")) },
+            Example { name: "focus", moves: false, draw: |ui| mounted(ui, "tabs", "focus", Some("settings"), Options::default().with("label", "Settings").with("items", Value::List(vec![Options::default().with("value", "general").with("label", "General").into(), Options::default().with("value", "model").with("label", "Model").into(), Options::default().with("value", "permissions").with("label", "Permissions").into()])).with("value", "general")) },
+            Example { name: "line-focus", moves: false, draw: |ui| mounted(ui, "tabs", "line-focus", Some("settings"), Options::default().with("label", "Settings").with("items", Value::List(vec![Options::default().with("value", "general").with("label", "General").into(), Options::default().with("value", "model").with("label", "Model").into(), Options::default().with("value", "permissions").with("label", "Permissions").into()])).with("value", "general").with("variant", "line")) },
+            Example { name: "panel-focus", moves: false, draw: |ui| mounted(ui, "tabs", "panel-focus", Some("settings"), Options::default().with("label", "Settings").with("items", Value::List(vec![Options::default().with("value", "general").with("label", "General").into(), Options::default().with("value", "model").with("label", "Model").into(), Options::default().with("value", "permissions").with("label", "Permissions").into()])).with("value", "general")) },
+            Example { name: "disabled-tab", moves: false, draw: |ui| mounted(ui, "tabs", "disabled-tab", Some("settings"), Options::default().with("label", "Settings").with("items", Value::List(vec![Options::default().with("value", "general").with("label", "General").into(), Options::default().with("value", "model").with("label", "Model").with("disabled", true).into(), Options::default().with("value", "permissions").with("label", "Permissions").into()])).with("value", "general")) },
+            Example { name: "long-list", moves: false, draw: |ui| mounted(ui, "tabs", "long-list", Some("settings"), Options::default().with("label", "Settings").with("items", Value::List(vec![Options::default().with("value", "general").with("label", "General").into(), Options::default().with("value", "model").with("label", "Model").into(), Options::default().with("value", "permissions").with("label", "Permissions").into(), Options::default().with("value", "notifications").with("label", "Notifications").into(), Options::default().with("value", "shortcuts").with("label", "Keyboard shortcuts").into()])).with("value", "general")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "tabs", "large-text", Some("settings"), Options::default().with("label", "Settings").with("items", Value::List(vec![Options::default().with("value", "general").with("label", "General").into(), Options::default().with("value", "model").with("label", "Model").into(), Options::default().with("value", "permissions").with("label", "Permissions").into()])).with("value", "general")) },
+            Example { name: "large-text-line", moves: false, draw: |ui| mounted(ui, "tabs", "large-text-line", Some("settings"), Options::default().with("label", "Settings").with("items", Value::List(vec![Options::default().with("value", "general").with("label", "General").into(), Options::default().with("value", "model").with("label", "Model").into(), Options::default().with("value", "permissions").with("label", "Permissions").into()])).with("value", "general").with("variant", "line")) },
+        ],
+    },
     // end of Tabs
 
     // Textarea
@@ -157,11 +272,51 @@ pub static PAGES: &[Page] = &[
     // end of Toast
 
     // Toggle
-    // not built yet
+    Page {
+        name: "toggle",
+        examples: &[
+            Example { name: "ghost-off", moves: false, draw: crate::components::toggle::example::example },
+            Example { name: "ghost-on", moves: false, draw: |ui| mounted(ui, "toggle", "ghost-on", None, Options::default().with("label", "Bold").with("icon", "pencil").with("pressed", true)) },
+            Example { name: "outline-off", moves: false, draw: |ui| mounted(ui, "toggle", "outline-off", None, Options::default().with("label", "Bold").with("icon", "pencil").with("variant", "outline")) },
+            Example { name: "outline-on", moves: false, draw: |ui| mounted(ui, "toggle", "outline-on", None, Options::default().with("label", "Bold").with("icon", "pencil").with("variant", "outline").with("pressed", true)) },
+            Example { name: "small", moves: false, draw: |ui| mounted(ui, "toggle", "small", None, Options::default().with("label", "Bold").with("icon", "pencil").with("size", "sm")) },
+            Example { name: "large", moves: false, draw: |ui| mounted(ui, "toggle", "large", None, Options::default().with("label", "Bold").with("icon", "pencil").with("size", "lg")) },
+            Example { name: "icon-only", moves: false, draw: |ui| mounted(ui, "toggle", "icon-only", None, Options::default().with("label", "Bold").with("icon", "pencil").with("labelHidden", true)) },
+            Example { name: "icon-only-on", moves: false, draw: |ui| mounted(ui, "toggle", "icon-only-on", None, Options::default().with("label", "Bold").with("icon", "pencil").with("labelHidden", true).with("pressed", true)) },
+            Example { name: "without-icon", moves: false, draw: |ui| mounted(ui, "toggle", "without-icon", None, Options::default().with("label", "Bold")) },
+            Example { name: "ghost-hover", moves: false, draw: |ui| mounted(ui, "toggle", "ghost-hover", None, Options::default().with("label", "Bold").with("icon", "pencil")) },
+            Example { name: "outline-hover", moves: false, draw: |ui| mounted(ui, "toggle", "outline-hover", None, Options::default().with("label", "Bold").with("icon", "pencil").with("variant", "outline")) },
+            Example { name: "on-hover", moves: false, draw: |ui| mounted(ui, "toggle", "on-hover", None, Options::default().with("label", "Bold").with("icon", "pencil").with("pressed", true)) },
+            Example { name: "pressed", moves: false, draw: |ui| mounted(ui, "toggle", "pressed", None, Options::default().with("label", "Bold").with("icon", "pencil")) },
+            Example { name: "on-pressed", moves: false, draw: |ui| mounted(ui, "toggle", "on-pressed", None, Options::default().with("label", "Bold").with("icon", "pencil").with("pressed", true)) },
+            Example { name: "focus", moves: false, draw: |ui| mounted(ui, "toggle", "focus", None, Options::default().with("label", "Bold").with("icon", "pencil")) },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "toggle", "disabled", None, Options::default().with("label", "Bold").with("icon", "pencil").with("disabled", true)) },
+            Example { name: "disabled-on", moves: false, draw: |ui| mounted(ui, "toggle", "disabled-on", None, Options::default().with("label", "Bold").with("icon", "pencil").with("pressed", true).with("disabled", true)) },
+            Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "toggle", "long-text", None, Options::default().with("label", "Show the hidden files of every project on this device").with("icon", "eye").with("variant", "outline")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "toggle", "large-text", None, Options::default().with("label", "Bold").with("icon", "pencil")) },
+            Example { name: "large-text-icon-only", moves: false, draw: |ui| mounted(ui, "toggle", "large-text-icon-only", None, Options::default().with("label", "Bold").with("icon", "pencil").with("labelHidden", true)) },
+        ],
+    },
     // end of Toggle
 
     // Toggle Group
-    // not built yet
+    Page {
+        name: "toggle-group",
+        examples: &[
+            Example { name: "single", moves: false, draw: crate::components::toggle_group::example::example },
+            Example { name: "nothing-chosen", moves: false, draw: |ui| mounted(ui, "toggle-group", "nothing-chosen", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").into(), Options::default().with("value", "light").with("label", "Light").into(), Options::default().with("value", "dark").with("label", "Dark").into()]))) },
+            Example { name: "multiple", moves: false, draw: |ui| mounted(ui, "toggle-group", "multiple", None, Options::default().with("label", "Format").with("items", Value::List(vec![Options::default().with("value", "bold").with("label", "Bold").into(), Options::default().with("value", "italic").with("label", "Italic").into(), Options::default().with("value", "underline").with("label", "Underline").into()])).with("multiple", true).with("value", Value::List(vec!["bold".into(), "italic".into()]))) },
+            Example { name: "with-icons", moves: false, draw: |ui| mounted(ui, "toggle-group", "with-icons", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").with("icon", "eye").into(), Options::default().with("value", "light").with("label", "Light").with("icon", "eye").into(), Options::default().with("value", "dark").with("label", "Dark").with("icon", "eye").into()])).with("value", "light")) },
+            Example { name: "icon-only", moves: false, draw: |ui| mounted(ui, "toggle-group", "icon-only", None, Options::default().with("label", "Format").with("items", Value::List(vec![Options::default().with("value", "bold").with("label", "Bold").with("icon", "pencil").with("labelHidden", true).into(), Options::default().with("value", "italic").with("label", "Italic").with("icon", "pencil").with("labelHidden", true).into(), Options::default().with("value", "underline").with("label", "Underline").with("icon", "pencil").with("labelHidden", true).into()])).with("value", "bold")) },
+            Example { name: "stretch", moves: false, draw: |ui| mounted(ui, "toggle-group", "stretch", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").into(), Options::default().with("value", "light").with("label", "Light").into(), Options::default().with("value", "dark").with("label", "Dark").into()])).with("value", "light").with("stretch", true)) },
+            Example { name: "hover", moves: false, draw: |ui| mounted(ui, "toggle-group", "hover", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").into(), Options::default().with("value", "light").with("label", "Light").into(), Options::default().with("value", "dark").with("label", "Dark").into()])).with("value", "system")) },
+            Example { name: "focus", moves: false, draw: |ui| mounted(ui, "toggle-group", "focus", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").into(), Options::default().with("value", "light").with("label", "Light").into(), Options::default().with("value", "dark").with("label", "Dark").into()])).with("value", "system")) },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "toggle-group", "disabled", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").into(), Options::default().with("value", "light").with("label", "Light").into(), Options::default().with("value", "dark").with("label", "Dark").into()])).with("value", "system").with("disabled", true)) },
+            Example { name: "disabled-item", moves: false, draw: |ui| mounted(ui, "toggle-group", "disabled-item", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").into(), Options::default().with("value", "light").with("label", "Light").with("disabled", true).into(), Options::default().with("value", "dark").with("label", "Dark").into()])).with("value", "system")) },
+            Example { name: "long-list", moves: false, draw: |ui| mounted(ui, "toggle-group", "long-list", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "Follow this device").into(), Options::default().with("value", "light").with("label", "Always light").into(), Options::default().with("value", "dark").with("label", "Always dark").into(), Options::default().with("value", "contrast").with("label", "High contrast").into()])).with("value", "system")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "toggle-group", "large-text", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").into(), Options::default().with("value", "light").with("label", "Light").into(), Options::default().with("value", "dark").with("label", "Dark").into()])).with("value", "light")) },
+        ],
+    },
     // end of Toggle Group
 
     // Tooltip
@@ -169,6 +324,29 @@ pub static PAGES: &[Page] = &[
     // end of Tooltip
 
     // Typography
-    // not built yet
+    Page {
+        name: "typography",
+        examples: &[
+            Example { name: "body", moves: false, draw: crate::components::typography::example::example },
+            Example { name: "display", moves: false, draw: |ui| mounted(ui, "typography", "display", None, Options::default().with("text", "The quick brown fox").with("variant", "display")) },
+            Example { name: "title", moves: false, draw: |ui| mounted(ui, "typography", "title", None, Options::default().with("text", "The quick brown fox").with("variant", "title")) },
+            Example { name: "heading", moves: false, draw: |ui| mounted(ui, "typography", "heading", None, Options::default().with("text", "The quick brown fox").with("variant", "heading")) },
+            Example { name: "subheading", moves: false, draw: |ui| mounted(ui, "typography", "subheading", None, Options::default().with("text", "The quick brown fox").with("variant", "subheading")) },
+            Example { name: "label", moves: false, draw: |ui| mounted(ui, "typography", "label", None, Options::default().with("text", "The quick brown fox").with("variant", "label")) },
+            Example { name: "caption", moves: false, draw: |ui| mounted(ui, "typography", "caption", None, Options::default().with("text", "The quick brown fox").with("variant", "caption")) },
+            Example { name: "caption-strong", moves: false, draw: |ui| mounted(ui, "typography", "caption-strong", None, Options::default().with("text", "The quick brown fox").with("variant", "captionStrong")) },
+            Example { name: "micro", moves: false, draw: |ui| mounted(ui, "typography", "micro", None, Options::default().with("text", "The quick brown fox").with("variant", "micro")) },
+            Example { name: "code", moves: false, draw: |ui| mounted(ui, "typography", "code", None, Options::default().with("text", "const x = 42").with("variant", "code")) },
+            Example { name: "muted", moves: false, draw: |ui| mounted(ui, "typography", "muted", None, Options::default().with("text", "Muted text").with("tone", "muted")) },
+            Example { name: "primary", moves: false, draw: |ui| mounted(ui, "typography", "primary", None, Options::default().with("text", "Primary text").with("tone", "primary")) },
+            Example { name: "success", moves: false, draw: |ui| mounted(ui, "typography", "success", None, Options::default().with("text", "Success text").with("tone", "success")) },
+            Example { name: "warning", moves: false, draw: |ui| mounted(ui, "typography", "warning", None, Options::default().with("text", "Warning text").with("tone", "warning")) },
+            Example { name: "destructive", moves: false, draw: |ui| mounted(ui, "typography", "destructive", None, Options::default().with("text", "Destructive text").with("tone", "destructive")) },
+            Example { name: "with-level", moves: false, draw: |ui| mounted(ui, "typography", "with-level", None, Options::default().with("text", "Section heading").with("variant", "heading").with("level", Value::Number(1.0))) },
+            Example { name: "max-lines", moves: false, draw: |ui| mounted(ui, "typography", "max-lines", None, Options::default().with("text", "This is a long paragraph that should be truncated after two lines. It keeps going and going to make sure it overflows.").with("maxLines", Value::Number(2.0))) },
+            Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "typography", "long-text", None, Options::default().with("text", "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "typography", "large-text", None, Options::default().with("text", "The quick brown fox").with("variant", "heading")) },
+        ],
+    },
     // end of Typography
 ];

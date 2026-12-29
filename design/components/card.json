@@ -1,0 +1,81 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Card",
+  "use": "Groups what belongs together.",
+  "platforms": {
+    "web": true,
+
+    "flutter": true,
+
+    "egui": true
+  },
+  "options": {
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+    "level": { "type": "number", "default": 2, "about": "The heading level of the title, 1 to 6." },
+    "action": { "type": "content", "about": "At the end of the header, for example a Badge or a Button." },
+    "content": { "type": "content", "required": true },
+    "footer": { "type": "content" },
+    "variant": { "type": "enum", "values": ["outline", "muted"], "default": "outline" }
+  },
+  "parts": {
+    "card": {
+      "about": "Header, content and footer below each other. One that is not there leaves no gap.",
+      "radius": "{radius.panel}",
+      "paddingX": { "device": { "pointer": { "window": { "compact": "{space.s16}", "wide": "{space.s24}" } }, "touch": "{space.s16}" } },
+      "paddingY": { "device": { "pointer": { "window": { "compact": "{space.s16}", "wide": "{space.s24}" } }, "touch": "{space.s16}" } },
+      "gap": "{space.s16}",
+      "fill": { "variant": { "outline": "{color.background}", "muted": "{color.card}" } },
+      "line": { "variant": { "outline": "{color.border}", "muted": "none" } },
+      "lineWidth": 1
+    },
+    "header": { "about": "Title and description, and the action at the end, centred beside them.", "on": "card", "gap": "{space.s12}" },
+    "texts": { "about": "The title, and the description below it.", "on": "card", "gap": "{space.s2}" },
+    "title": { "on": "card", "text": "{text.subheading}", "color": "{color.foreground}" },
+    "description": { "on": "card", "text": "{text.caption}", "color": "{color.mutedForeground}" },
+    "action": { "about": "At the end of the header, centred beside title and description.", "on": "card" },
+    "content": { "about": "The entries of the content below each other.", "on": "card", "gap": "{space.s16}" },
+    "footer": { "about": "Below the content.", "on": "card" }
+  },
+  "access": { "role": "none", "parts": { "title": { "role": "heading", "name": "title" } } },
+  "fixtures": {
+    "with-content": {
+      "about": "The Card with the options of the case, and two rows as the entries of its content, each as wide as the content. At the start of a row stand two plain texts below each other with 2 between them, the upper one in `label` and `foreground`, the lower one in `caption` and `mutedForeground`. They take the room that is left, and they wrap. At the end of the row, 16 behind the texts, stands a Switch with the upper text as its label, and both sides are centred. The first row says \"When the agent needs an answer\" and \"With a sound, also while the app is hidden.\", and its Switch is on. The second one says \"When a session ends\" and \"Only if it ran longer than 5 minutes.\", and its Switch is off. A press on a Switch changes it. The gallery draws the rows and their texts itself. No line stands between them.",
+      "uses": { "answer": "Switch", "ends": "Switch" }
+    },
+    "with-footer": {
+      "about": "As `with-content`. The `footer` of the Card holds one Button \"Save changes\" with its defaults, which does nothing.",
+      "uses": { "answer": "Switch", "ends": "Switch", "save": "Button" }
+    },
+    "with-action": {
+      "about": "The Card with the options of the case. Its `action` holds an outline Button \"Add command\" in `sm`, which does nothing. Its content is one plain text in `body` and `mutedForeground`, which wraps and which the gallery draws itself: \"None yet. The agent asks before every command.\".",
+      "uses": { "add": "Button" }
+    }
+  },
+  "cases": [
+    {
+      "it": "announces the title as a heading of its level",
+      "fixture": "with-content",
+      "with": { "title": "Account", "level": 3 },
+      "do": [],
+      "expect": { "accessOf": { "title": { "role": "heading", "level": 3, "name": "Account" } } }
+    },
+    {
+      "it": "announces the title as a heading of level 2 by default",
+      "fixture": "with-content",
+      "with": { "title": "Account" },
+      "do": [],
+      "expect": { "accessOf": { "title": { "role": "heading", "level": 2, "name": "Account" } } }
+    },
+    {
+      "it": "places the action behind the title, and the content below both",
+      "fixture": "with-action",
+      "with": { "title": "Allowed commands", "description": "These run without asking." },
+      "do": [],
+      "expect": { "place": [["action", "after", "title"], ["content", "below", "description"]] }
+    }
+  ],
+  "differences": {
+    "flutter": ["Its texts cannot be selected. Plain text can on the web and in egui, because those platforms offer it by themselves.", "The padding is always 16."]
+  }
+}

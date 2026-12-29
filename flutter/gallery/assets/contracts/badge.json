@@ -1,0 +1,127 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Badge",
+  "use": "A short status or a category.",
+  "platforms": {
+    "web": true,
+
+    "flutter": true,
+
+    "egui": true
+  },
+  "options": {
+    "label": { "type": "string", "required": true },
+    "variant": { "type": "enum", "values": ["primary", "secondary", "outline", "success", "warning", "destructive"], "default": "secondary" },
+    "icon": { "type": "icon" },
+    "loading": { "type": "boolean", "default": false },
+    "live": {
+      "type": "boolean",
+      "default": false,
+      "about": "Gives it the role status, so that a new label is announced by itself. A Badge that shows the state of a connection is `live`, one that names a category is not."
+    }
+  },
+  "parts": {
+    "badge": {
+      "height": 24,
+      "paddingX": "{space.s8}",
+      "gap": "{space.s6}",
+      "radius": "{radius.full}",
+      "fill": {
+        "variant": {
+          "primary": "{color.primary.fill}",
+          "secondary": "{color.card}",
+          "outline": "none",
+          "success": "{color.success.tint}",
+          "warning": "{color.warning.tint}",
+          "destructive": "{color.destructive.tint}"
+        }
+      },
+      "line": {
+        "variant": {
+          "primary": "{color.primary.outline}",
+          "secondary": "{color.border}",
+          "outline": "{color.borderStrong}",
+          "success": "{color.success.tintHover}",
+          "warning": "{color.warning.tintHover}",
+          "destructive": "{color.destructive.tintHover}"
+        }
+      },
+      "lineWidth": 1
+    },
+    "label": {
+      "about": "Its digits have equal width.",
+      "on": "badge",
+      "text": "{text.micro}",
+      "color": {
+        "variant": {
+          "primary": "{color.primary.on}",
+          "secondary": "{color.mutedForeground}",
+          "outline": "{color.foreground}",
+          "success": "{color.success.text}",
+          "warning": "{color.warning.text}",
+          "destructive": "{color.destructive.text}"
+        }
+      }
+    },
+    "icon": { "about": "Same colour as the label.", "on": "badge", "size": 12 },
+    "spinner": { "about": "A Spinner in the label's colour, in place of the icon while `loading`.", "on": "badge", "size": 12 }
+  },
+  "motion": [
+    { "what": "label.y", "when": "the old label or variant leaves", "from": 0, "to": -8, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "label.y", "when": "the new label or variant enters", "from": 8, "to": 0, "spring": "{motion.spring.swap}" },
+    {
+      "what": "label.blur",
+      "when": "the old label or variant leaves",
+      "only": ["web"],
+      "from": 0,
+      "to": 3,
+      "duration": "{motion.duration.d120}",
+      "curve": "{motion.curve.out}"
+    },
+    { "what": "label.blur", "when": "the new label or variant enters", "only": ["web"], "from": 3, "to": 0, "spring": "{motion.spring.swap}" },
+    { "what": "badge.width", "when": "the label changes", "spring": "{motion.spring.glide}" },
+    { "what": "badge.fill", "when": "variant changes", "duration": "{motion.duration.d300}", "curve": "{motion.curve.standard}" },
+    { "what": "badge.line", "when": "variant changes", "duration": "{motion.duration.d300}", "curve": "{motion.curve.standard}" },
+    { "what": "label.color", "when": "variant changes", "duration": "{motion.duration.d300}", "curve": "{motion.curve.standard}" },
+    { "what": "badge.opacity", "when": "loading is on", "values": [1, 0.6, 1], "duration": 1600, "curve": "{motion.curve.inOut}", "loop": true, "reduced": "jump" }
+  ],
+  "access": { "role": { "live": { "true": "status", "false": "none" } }, "name": "label", "states": ["busy"] },
+  "fixtures": {
+    "connection": {
+      "about": "A Button \"Connect\" with its defaults, and the Badge 12 behind it, centred. The Badge starts with the options of the case. A press on the Button gives it the label \"Connecting…\", the variant `secondary` and `loading`. 1.5 s later it gets the label \"Connected\", the variant `success` and no `loading`.",
+      "uses": { "connect": "Button" }
+    }
+  },
+  "cases": [
+    { "it": "is announced as plain text when it is not live", "with": { "label": "New" }, "do": [], "expect": { "access": { "role": "none", "name": "New" } } },
+    {
+      "it": "does not announce a new label by itself when it is not live",
+      "with": { "label": "New" },
+      "do": [{ "set": { "label": "Updated" } }],
+      "expect": { "announced": [], "access": { "role": "none", "name": "Updated" } }
+    },
+    {
+      "it": "announces a new label when live",
+      "with": { "label": "Connected", "live": true },
+      "do": [{ "set": { "label": "Disconnected" } }],
+      "expect": { "announced": ["Disconnected"], "access": { "role": "status", "name": "Disconnected" } }
+    },
+    {
+      "it": "is announced as busy while loading",
+      "with": { "label": "Syncing", "live": true, "loading": true },
+      "do": [],
+      "expect": { "access": { "role": "status", "name": "Syncing", "busy": true } }
+    },
+    {
+      "it": "announces each state of a connection once",
+      "fixture": "connection",
+      "with": { "label": "Not connected", "variant": "destructive", "live": true },
+      "do": [{ "press": "connect.control" }, { "wait": 1500 }],
+      "expect": { "announced": ["Connecting…", "Connected"], "access": { "role": "status", "name": "Connected", "busy": false } }
+    }
+  ],
+  "differences": {
+    "web": ["Both the old and the new label blur by 3 while they pass."],
+    "flutter": ["Semantics has no busy state. While loading, its semantics value is the built-in word \"Loading\", and the runner reads that as busy."]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Separator",
+  "use": "A line between two things.",
+  "platforms": {
+    "web": true,
+
+    "flutter": true,
+
+    "egui": true
+  },
+  "options": {
+    "orientation": { "type": "enum", "values": ["horizontal", "vertical"], "default": "horizontal" },
+    "decorative": { "type": "boolean", "default": true }
+  },
+  "parts": {
+    "line": {
+      "about": "Horizontal, it is as wide as its parent. Vertical, it is as high as the row around it.",
+      "fill": "{color.border}",
+      "height": { "orientation": { "horizontal": 1 } },
+      "width": { "orientation": { "vertical": 1 } }
+    }
+  },
+  "access": { "role": { "decorative": { "true": "none", "false": "separator" } } },
+  "fixtures": {
+    "in-a-row": {
+      "about": "A row that is as high as its texts, with 12 between its entries: the text \"General\", the Separator with the options of the case, and the text \"Model\". Both are plain texts in `body` and `foreground`, whose lines are 20 high, and the gallery draws them itself.",
+      "uses": {}
+    }
+  },
+  "cases": [
+    { "it": "a decorative one is not announced", "do": [], "expect": { "access": { "role": "none" } } },
+    {
+      "it": "one that is not decorative is announced as a separator",
+      "with": { "decorative": false },
+      "only": ["web", "egui"],
+      "do": [],
+      "expect": { "access": { "role": "separator" } }
+    },
+    {
+      "it": "is as high as the row around it when it is vertical",
+      "fixture": "in-a-row",
+      "with": { "orientation": "vertical" },
+      "do": [],
+      "expect": { "size": { "line": { "width": 1, "height": 20 } } }
+    }
+  ],
+  "differences": { "flutter": ["Never announced: Flutter has no role for a separator."] }
+}

@@ -2,7 +2,7 @@
 id: ui-kit-foundation/48
 type: story
 title: "Badge in Flutter"
-status: ready-for-agent
+status: done
 blocked_by: [33]
 covers: [R18, R19, R20]
 areas: [flutter/badge, flutter/shared/exchange, flutter/shared/announce]

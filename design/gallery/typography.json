@@ -1,0 +1,33 @@
+{
+  "examples": [
+    { "name": "body", "with": { "text": "The quick brown fox jumps over the lazy dog." } },
+    { "name": "display", "with": { "text": "The quick brown fox", "variant": "display" } },
+    { "name": "title", "with": { "text": "The quick brown fox", "variant": "title" } },
+    { "name": "heading", "with": { "text": "The quick brown fox", "variant": "heading" } },
+    { "name": "subheading", "with": { "text": "The quick brown fox", "variant": "subheading" } },
+    { "name": "label", "with": { "text": "The quick brown fox", "variant": "label" } },
+    { "name": "caption", "with": { "text": "The quick brown fox", "variant": "caption" } },
+    { "name": "caption-strong", "with": { "text": "The quick brown fox", "variant": "captionStrong" } },
+    { "name": "micro", "with": { "text": "The quick brown fox", "variant": "micro" } },
+    { "name": "code", "with": { "text": "const x = 42", "variant": "code" } },
+
+    { "name": "muted", "with": { "text": "Muted text", "tone": "muted" } },
+    { "name": "primary", "with": { "text": "Primary text", "tone": "primary" } },
+    { "name": "success", "with": { "text": "Success text", "tone": "success" } },
+    { "name": "warning", "with": { "text": "Warning text", "tone": "warning" } },
+    { "name": "destructive", "with": { "text": "Destructive text", "tone": "destructive" } },
+
+    { "name": "with-level", "with": { "text": "Section heading", "variant": "heading", "level": 1 } },
+    {
+      "name": "max-lines",
+      "with": { "text": "This is a long paragraph that should be truncated after two lines. It keeps going and going to make sure it overflows.", "maxLines": 2 },
+      "window": { "width": 320, "height": 200 }
+    },
+    {
+      "name": "long-text",
+      "with": { "text": "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards." },
+      "window": { "width": 320, "height": 200 }
+    },
+    { "name": "large-text", "with": { "text": "The quick brown fox", "variant": "heading" }, "textScale": 2 }
+  ]
+}

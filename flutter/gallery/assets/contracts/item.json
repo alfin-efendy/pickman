@@ -1,0 +1,92 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Item",
+  "use": "One row: a title with a description, media before it and actions after it.",
+  "platforms": {
+    "web": true,
+
+    "flutter": true,
+
+    "egui": true
+  },
+  "options": {
+    "title": { "type": "string", "required": true },
+    "description": { "type": "string" },
+    "media": { "type": "content", "about": "Before the text." },
+    "actions": { "type": "content", "about": "After the text, or below it in the vertical orientation." },
+    "variant": { "type": "enum", "values": ["ghost", "outline", "muted"], "default": "ghost" },
+    "orientation": {
+      "type": "enum",
+      "values": ["horizontal", "vertical", "responsive"],
+      "default": "horizontal",
+      "about": "`responsive` is vertical in Flutter and below the breakpoint `compact`."
+    }
+  },
+  "parts": {
+    "item": {
+      "about": "Horizontal: everything is centred, and the text takes the room that is left. Vertical: the media stay beside the text, and the actions stand below both.",
+      "gap": { "orientation": { "horizontal": "{space.s16}", "vertical": "{space.s16}", "responsive": "{space.s16}" } },
+      "paddingX": { "variant": { "ghost": 0, "outline": "{space.s16}", "muted": "{space.s16}" } },
+      "paddingY": { "variant": { "ghost": 0, "outline": "{space.s16}", "muted": "{space.s16}" } },
+      "radius": { "variant": { "ghost": 0, "outline": "{radius.panel}", "muted": "{radius.panel}" } },
+      "fill": { "variant": { "ghost": "none", "outline": "none", "muted": "{color.card}" } },
+      "line": { "variant": { "ghost": "none", "outline": "{color.border}", "muted": "none" } },
+      "lineWidth": 1
+    },
+    "media": { "about": "Before the text, also in the vertical orientation.", "on": "item" },
+    "texts": { "about": "The title, and the description below it.", "on": "item", "gap": "{space.s2}" },
+    "title": { "on": "item", "text": "{text.label}", "color": "{color.foreground}" },
+    "description": { "on": "item", "text": "{text.caption}", "color": "{color.mutedForeground}" },
+    "actions": { "about": "After the text. In the vertical orientation below the media and the text, over the whole width.", "on": "item" }
+  },
+  "numbers": {
+    "actionsGap": { "value": 8, "unit": "px", "about": "Above the actions in the vertical orientation." }
+  },
+  "access": { "role": "none" },
+  "fixtures": {
+    "with-switch": {
+      "about": "The Item with the options of the case. Its `actions` hold a Switch that has the title of the Item as its label and is off. A press changes it.",
+      "uses": { "setting": "Switch" }
+    },
+    "with-media-and-actions": {
+      "about": "The Item with the options of the case. Its `media` hold the icon `search` of the kit, 16 by 16, in the colour `mutedForeground`. Its `actions` hold one outline Button \"Change\" in `sm`, which does nothing.",
+      "uses": { "change": "Button" }
+    }
+  },
+  "cases": [
+    { "it": "is not announced by itself", "with": { "title": "Session" }, "do": [], "expect": { "access": { "role": "none" } } },
+    {
+      "it": "in responsive the actions stand below the text at 639",
+      "fixture": "with-media-and-actions",
+      "with": { "title": "Text size", "description": "Applies to the whole app.", "orientation": "responsive" },
+      "only": ["web", "egui"],
+      "window": { "width": 639, "height": 800 },
+      "do": [],
+      "expect": { "place": [["actions", "below", "description"], ["media", "before", "title"]] }
+    },
+    {
+      "it": "in responsive the actions stand beside the text at 640",
+      "fixture": "with-media-and-actions",
+      "with": { "title": "Text size", "description": "Applies to the whole app.", "orientation": "responsive" },
+      "only": ["web", "egui"],
+      "window": { "width": 640, "height": 800 },
+      "do": [],
+      "expect": { "place": [["actions", "after", "description"], ["media", "before", "title"]] }
+    },
+    {
+      "it": "in responsive the actions stand below the text also at 1200",
+      "fixture": "with-media-and-actions",
+      "with": { "title": "Text size", "description": "Applies to the whole app.", "orientation": "responsive" },
+      "only": ["flutter"],
+      "window": { "width": 1200, "height": 800 },
+      "do": [],
+      "expect": { "place": [["actions", "below", "description"], ["media", "before", "title"]] }
+    }
+  ],
+  "differences": {
+    "flutter": [
+      "Its texts cannot be selected. Plain text can on the web and in egui, because those platforms offer it by themselves.",
+      "`responsive` is always vertical."
+    ]
+  }
+}

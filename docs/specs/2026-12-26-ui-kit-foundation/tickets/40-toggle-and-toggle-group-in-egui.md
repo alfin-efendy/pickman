@@ -2,7 +2,7 @@
 id: ui-kit-foundation/40
 type: story
 title: "Toggle and Toggle Group in egui"
-status: ready-for-agent
+status: done
 blocked_by: [31]
 covers: [R18, R19, R20]
 areas: [egui/toggle, egui/toggle-group, egui/behavior/group, egui/shared/pill, egui/shared/scroll-row]

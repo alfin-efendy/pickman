@@ -1,0 +1,28 @@
+{
+  "examples": [
+    { "name": "outline", "fixture": "with-content", "with": { "title": "Notifications", "description": "Sounds and messages on this device." } },
+    { "name": "muted", "fixture": "with-content", "with": { "title": "Notifications", "description": "Sounds and messages on this device.", "variant": "muted" } },
+    { "name": "with-footer", "fixture": "with-footer", "with": { "title": "Notifications", "description": "Sounds and messages on this device." } },
+    { "name": "with-action", "fixture": "with-action", "with": { "title": "Allowed commands", "description": "These run without asking." } },
+    { "name": "without-header", "fixture": "with-content" },
+    { "name": "heading-level-3", "fixture": "with-content", "with": { "title": "Notifications", "level": 3 } },
+
+    {
+      "name": "compact",
+      "fixture": "with-content",
+      "with": { "title": "Notifications", "description": "Sounds and messages on this device." },
+      "window": { "width": 639, "height": 600 },
+      "only": ["web", "egui"]
+    },
+    {
+      "name": "long-text",
+      "fixture": "with-action",
+      "with": {
+        "title": "Commands that the agent may run in this project without asking first",
+        "description": "These run without asking. Everything else waits until you have answered, also while the app is hidden."
+      },
+      "window": { "width": 390, "height": 500 }
+    },
+    { "name": "large-text", "fixture": "with-content", "with": { "title": "Notifications", "description": "Sounds and messages on this device." }, "textScale": 2 }
+  ]
+}

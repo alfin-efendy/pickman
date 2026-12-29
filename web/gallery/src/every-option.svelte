@@ -10,7 +10,7 @@
   // end of Alert Dialog
 
   // Badge
-  // not built yet
+  import { Badge } from "@pickman/svelte/badge"
   // end of Badge
 
   // Button
@@ -18,11 +18,11 @@
   // end of Button
 
   // Card
-  // not built yet
+  import { Card, CardAction, CardFooter } from "@pickman/svelte/card"
   // end of Card
 
   // Checkbox
-  // not built yet
+  import { Checkbox } from "@pickman/svelte/checkbox"
   // end of Checkbox
 
   // Combobox
@@ -50,11 +50,11 @@
   // end of Input Group
 
   // Item
-  // not built yet
+  import { Item, ItemMedia, ItemActions } from "@pickman/svelte/item"
   // end of Item
 
   // Label
-  // not built yet
+  import { Label } from "@pickman/svelte/label"
   // end of Label
 
   // Popover
@@ -62,7 +62,7 @@
   // end of Popover
 
   // Radio Group
-  // not built yet
+  import { RadioGroup } from "@pickman/svelte/radio-group"
   // end of Radio Group
 
   // Select
@@ -70,7 +70,7 @@
   // end of Select
 
   // Separator
-  // not built yet
+  import { Separator } from "@pickman/svelte/separator"
   // end of Separator
 
   // Spinner
@@ -82,7 +82,7 @@
   // end of Switch
 
   // Tabs
-  // not built yet
+  import { Tabs } from "@pickman/svelte/tabs"
   // end of Tabs
 
   // Textarea
@@ -94,11 +94,11 @@
   // end of Toast
 
   // Toggle
-  // not built yet
+  import { Toggle } from "@pickman/svelte/toggle"
   // end of Toggle
 
   // Toggle Group
-  // not built yet
+  import { ToggleGroup } from "@pickman/svelte/toggle-group"
   // end of Toggle Group
 
   // Tooltip
@@ -106,7 +106,7 @@
   // end of Tooltip
 
   // Typography
-  // not built yet
+  import { Typography } from "@pickman/svelte/typography"
   // end of Typography
 </script>
 
@@ -115,7 +115,13 @@
 <!-- end of Alert Dialog -->
 
 <!-- Badge -->
-<!-- not built yet -->
+<Badge
+  label="label"
+  variant="destructive"
+  icon="check"
+  loading={true}
+  live={true}
+/>
 <!-- end of Badge -->
 
 <!-- Button -->
@@ -135,11 +141,32 @@
 <!-- end of Button -->
 
 <!-- Card -->
-<!-- not built yet -->
+<Card
+  title="title"
+  description="description"
+  level={1}
+  variant="muted"
+>
+  content
+  <CardAction>action</CardAction>
+  <CardFooter>footer</CardFooter>
+</Card>
 <!-- end of Card -->
 
 <!-- Checkbox -->
-<!-- not built yet -->
+<Checkbox
+  label="label"
+  labelHidden={true}
+  description="description"
+  bind:checked={() => true, () => {}}
+  onCheckedChange={(value: boolean) => void value}
+  bind:mixed={() => true, () => {}}
+  onMixedChange={(value: boolean) => void value}
+  invalid={true}
+  disabled={true}
+  name="name"
+  value="value"
+/>
 <!-- end of Checkbox -->
 
 <!-- Combobox -->
@@ -167,11 +194,23 @@
 <!-- end of Input Group -->
 
 <!-- Item -->
-<!-- not built yet -->
+<Item
+  title="title"
+  description="description"
+  variant="muted"
+  orientation="responsive"
+>
+  <ItemMedia>media</ItemMedia>
+  <ItemActions>actions</ItemActions>
+</Item>
 <!-- end of Item -->
 
 <!-- Label -->
-<!-- not built yet -->
+<Label
+  text="text"
+  control="control"
+  disabled={true}
+/>
 <!-- end of Label -->
 
 <!-- Popover -->
@@ -179,7 +218,15 @@
 <!-- end of Popover -->
 
 <!-- Radio Group -->
-<!-- not built yet -->
+<RadioGroup
+  label="label"
+  items={[{ value: "value", label: "label", description: "description", disabled: true }]}
+  bind:value={() => "one", () => {}}
+  onValueChange={(value: string) => void value}
+  invalid={true}
+  disabled={true}
+  name="name"
+/>
 <!-- end of Radio Group -->
 
 <!-- Select -->
@@ -187,7 +234,10 @@
 <!-- end of Select -->
 
 <!-- Separator -->
-<!-- not built yet -->
+<Separator
+  orientation="vertical"
+  decorative={false}
+/>
 <!-- end of Separator -->
 
 <!-- Spinner -->
@@ -208,7 +258,15 @@
 <!-- end of Switch -->
 
 <!-- Tabs -->
-<!-- not built yet -->
+{#snippet tabsInside()}inside{/snippet}
+<Tabs
+  label="label"
+  items={[{ value: "value", label: "label", icon: "check", disabled: true, content: tabsInside }]}
+  bind:value={() => "one", () => {}}
+  onValueChange={(value: string) => void value}
+  variant="line"
+  stretch={true}
+/>
 <!-- end of Tabs -->
 
 <!-- Textarea -->
@@ -220,11 +278,33 @@
 <!-- end of Toast -->
 
 <!-- Toggle -->
-<!-- not built yet -->
+<Toggle
+  label="label"
+  labelHidden={true}
+  bind:pressed={() => true, () => {}}
+  onPressedChange={(value: boolean) => void value}
+  variant="outline"
+  size="lg"
+  icon="check"
+  disabled={true}
+/>
 <!-- end of Toggle -->
 
 <!-- Toggle Group -->
-<!-- not built yet -->
+<ToggleGroup
+  label="label"
+  items={[{ value: "value", label: "label", icon: "check", labelHidden: true, disabled: true }]}
+  multiple={true}
+  bind:value={() => ["one"], () => {}}
+  onValueChange={(value: string[]) => void value}
+  stretch={true}
+  disabled={true}
+/>
+<ToggleGroup
+  items={[{ value: "value", label: "label", icon: "check", labelHidden: true, disabled: true }]}
+  bind:value={() => "one", () => {}}
+  onValueChange={(value: string) => void value}
+/>
 <!-- end of Toggle Group -->
 
 <!-- Tooltip -->
@@ -232,5 +312,11 @@
 <!-- end of Tooltip -->
 
 <!-- Typography -->
-<!-- not built yet -->
+<Typography
+  text="text"
+  variant="code"
+  tone="destructive"
+  level={1}
+  maxLines={1}
+/>
 <!-- end of Typography -->

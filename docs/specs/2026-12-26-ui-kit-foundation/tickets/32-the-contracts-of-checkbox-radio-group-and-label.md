@@ -2,7 +2,7 @@
 id: ui-kit-foundation/32
 type: task
 title: "The contracts of Checkbox, Radio Group and Label"
-status: ready-for-agent
+status: done
 blocked_by: [27]
 covers: [R16, R18]
 areas: [contracts/checkbox, contracts/radio-group, contracts/label]

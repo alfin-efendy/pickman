@@ -56,6 +56,7 @@ impl<'a> Switch<'a> {
                 of: look::thumb_scale,
                 motion: &look::THUMB_SCALE_MOTION,
             }),
+            by_label: true,
             ..PressOptions::new(look::press_area())
         };
         let press = pressable(ui, id, rect, options);
@@ -83,6 +84,7 @@ impl<'a> Switch<'a> {
                 fill: Some(look::track_fill(&theme.colors, choices)),
                 fill_motion: Some(&look::TRACK_FILL_MOTION),
                 line: look::track_line(&theme.colors, choices),
+                line_motion: None,
                 line_width: look::track_line_width(),
                 ring: look::track_ring(&theme.colors, states),
                 ring_width: look::track_ring_width(),

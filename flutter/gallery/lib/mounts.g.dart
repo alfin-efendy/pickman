@@ -12,7 +12,8 @@ import 'package:pickman/pickman.dart';
 // end of Alert Dialog
 
 // Badge
-// not built yet
+import 'components/badge/example.dart' as badgePage;
+import 'components/badge/connection.dart' as badgePage;
 // end of Badge
 
 // Button
@@ -20,11 +21,14 @@ import 'components/button/example.dart' as buttonPage;
 // end of Button
 
 // Card
-// not built yet
+import 'components/card/example.dart' as cardPage;
+import 'components/card/with_content.dart' as cardPage;
+import 'components/card/with_footer.dart' as cardPage;
+import 'components/card/with_action.dart' as cardPage;
 // end of Card
 
 // Checkbox
-// not built yet
+import 'components/checkbox/example.dart' as checkboxPage;
 // end of Checkbox
 
 // Combobox
@@ -52,11 +56,15 @@ import 'components/button/example.dart' as buttonPage;
 // end of Input Group
 
 // Item
-// not built yet
+import 'components/item/example.dart' as itemPage;
+import 'components/item/with_switch.dart' as itemPage;
+import 'components/item/with_media_and_actions.dart' as itemPage;
 // end of Item
 
 // Label
-// not built yet
+import 'components/label/example.dart' as labelPage;
+import 'components/label/with_checkbox.dart' as labelPage;
+import 'components/label/with_radio_group.dart' as labelPage;
 // end of Label
 
 // Popover
@@ -64,7 +72,7 @@ import 'components/button/example.dart' as buttonPage;
 // end of Popover
 
 // Radio Group
-// not built yet
+import 'components/radio_group/example.dart' as radioGroupPage;
 // end of Radio Group
 
 // Select
@@ -72,7 +80,8 @@ import 'components/button/example.dart' as buttonPage;
 // end of Select
 
 // Separator
-// not built yet
+import 'components/separator/example.dart' as separatorPage;
+import 'components/separator/in_a_row.dart' as separatorPage;
 // end of Separator
 
 // Spinner
@@ -84,7 +93,8 @@ import 'components/switch/example.dart' as switchPage;
 // end of Switch
 
 // Tabs
-// not built yet
+import 'components/tabs/example.dart' as tabsPage;
+import 'components/tabs/settings.dart' as tabsPage;
 // end of Tabs
 
 // Textarea
@@ -96,11 +106,11 @@ import 'components/switch/example.dart' as switchPage;
 // end of Toast
 
 // Toggle
-// not built yet
+import 'components/toggle/example.dart' as togglePage;
 // end of Toggle
 
 // Toggle Group
-// not built yet
+import 'components/toggle_group/example.dart' as toggleGroupPage;
 // end of Toggle Group
 
 // Tooltip
@@ -108,7 +118,7 @@ import 'components/switch/example.dart' as switchPage;
 // end of Tooltip
 
 // Typography
-// not built yet
+import 'components/typography/example.dart' as typographyPage;
 // end of Typography
 
 /// Takes an event of the component under test, by its name in the contract and with its value, if it
@@ -198,7 +208,17 @@ extension type const CaseOptions(Map<String, Object?> json) {
 // end of Alert Dialog
 
 // Badge
-// not built yet
+/// Badge with the options of a case.
+Widget mountBadge(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmBadge(
+    label: given.needed('label', given.text('label')),
+    variant: given.choice('variant', PmBadgeVariant.values) ?? PmBadgeVariant.secondary,
+    icon: switch (given.icon('icon')) { final icon? => PmIcon(icon), null => null },
+    loading: given.flag('loading') ?? false,
+    live: given.flag('live') ?? false,
+  );
+}
 // end of Badge
 
 // Button
@@ -220,11 +240,43 @@ Widget mountButton(Map<String, Object?> options, Emit emit) {
 // end of Button
 
 // Card
-// not built yet
+/// Card with the options of a case.
+Widget mountCard(
+  Map<String, Object?> options,
+  Emit emit, {
+  Widget? action,
+  required Widget content,
+  Widget? footer,
+}) {
+  final given = CaseOptions(options);
+  return PmCard(
+    title: given.text('title'),
+    description: given.text('description'),
+    level: given.number('level') ?? 2,
+    action: action,
+    content: content,
+    footer: footer,
+    variant: given.choice('variant', PmCardVariant.values) ?? PmCardVariant.outline,
+  );
+}
 // end of Card
 
 // Checkbox
-// not built yet
+/// Checkbox with the options of a case.
+Widget mountCheckbox(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmCheckbox(
+    label: given.needed('label', given.text('label')),
+    labelHidden: given.flag('labelHidden') ?? false,
+    description: given.text('description'),
+    checked: given.flag('checked') ?? false,
+    onCheckedChange: (bool value) => emit('onCheckedChange', value),
+    mixed: given.flag('mixed') ?? false,
+    onMixedChange: (bool value) => emit('onMixedChange', value),
+    invalid: given.flag('invalid') ?? false,
+    disabled: given.flag('disabled') ?? false,
+  );
+}
 // end of Checkbox
 
 // Combobox
@@ -252,11 +304,39 @@ Widget mountButton(Map<String, Object?> options, Emit emit) {
 // end of Input Group
 
 // Item
-// not built yet
+/// Item with the options of a case.
+Widget mountItem(
+  Map<String, Object?> options,
+  Emit emit, {
+  Widget? media,
+  List<Widget>? actions,
+}) {
+  final given = CaseOptions(options);
+  return PmItem(
+    title: given.needed('title', given.text('title')),
+    description: given.text('description'),
+    media: media,
+    actions: actions,
+    variant: given.choice('variant', PmItemVariant.values) ?? PmItemVariant.ghost,
+    orientation: given.choice('orientation', PmItemOrientation.values) ?? PmItemOrientation.horizontal,
+  );
+}
 // end of Item
 
 // Label
-// not built yet
+/// Label with the options of a case.
+Widget mountLabel(
+  Map<String, Object?> options,
+  Emit emit, {
+  FocusNode? control,
+}) {
+  final given = CaseOptions(options);
+  return PmLabel(
+    text: given.needed('text', given.text('text')),
+    control: control,
+    disabled: given.flag('disabled') ?? false,
+  );
+}
 // end of Label
 
 // Popover
@@ -264,7 +344,26 @@ Widget mountButton(Map<String, Object?> options, Emit emit) {
 // end of Popover
 
 // Radio Group
-// not built yet
+/// RadioGroup with the options of a case.
+Widget mountRadioGroup(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmRadioGroup(
+    label: given.text('label'),
+    items: given.needed('items', given.entries('items', (entry) => _radioGroupItem(entry, emit))),
+    value: given.text('value'),
+    onValueChange: (String value) => emit('onValueChange', value),
+    invalid: given.flag('invalid') ?? false,
+    disabled: given.flag('disabled') ?? false,
+  );
+}
+
+PmRadioGroupItem _radioGroupItem(CaseOptions given, Emit emit) =>
+    PmRadioGroupItem(
+      value: given.needed('value', given.text('value')),
+      label: given.needed('label', given.text('label')),
+      description: given.text('description'),
+      disabled: given.flag('disabled') ?? false,
+    );
 // end of Radio Group
 
 // Select
@@ -272,7 +371,14 @@ Widget mountButton(Map<String, Object?> options, Emit emit) {
 // end of Select
 
 // Separator
-// not built yet
+/// Separator with the options of a case.
+Widget mountSeparator(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmSeparator(
+    orientation: given.choice('orientation', PmSeparatorOrientation.values) ?? PmSeparatorOrientation.horizontal,
+    decorative: given.flag('decorative') ?? true,
+  );
+}
 // end of Separator
 
 // Spinner
@@ -300,7 +406,31 @@ Widget mountSwitch(Map<String, Object?> options, Emit emit) {
 // end of Switch
 
 // Tabs
-// not built yet
+/// Tabs with the options of a case.
+Widget mountTabs(
+  Map<String, Object?> options,
+  Emit emit, {
+  Widget Function(Map<String, Object?> entry)? itemContent,
+}) {
+  final given = CaseOptions(options);
+  return PmTabs(
+    label: given.needed('label', given.text('label')),
+    items: given.needed('items', given.entries('items', (entry) => _tabsItem(entry, emit, itemContent: itemContent))),
+    value: given.text('value'),
+    onValueChange: (String value) => emit('onValueChange', value),
+    variant: given.choice('variant', PmTabsVariant.values) ?? PmTabsVariant.pill,
+    stretch: given.flag('stretch') ?? false,
+  );
+}
+
+PmTabsItem _tabsItem(CaseOptions given, Emit emit, {required Widget Function(Map<String, Object?> entry)? itemContent}) =>
+    PmTabsItem(
+      value: given.needed('value', given.text('value')),
+      label: given.needed('label', given.text('label')),
+      icon: switch (given.icon('icon')) { final icon? => PmIcon(icon), null => null },
+      disabled: given.flag('disabled') ?? false,
+      content: itemContent?.call(given.json),
+    );
 // end of Tabs
 
 // Textarea
@@ -312,11 +442,54 @@ Widget mountSwitch(Map<String, Object?> options, Emit emit) {
 // end of Toast
 
 // Toggle
-// not built yet
+/// Toggle with the options of a case.
+Widget mountToggle(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmToggle(
+    label: given.needed('label', given.text('label')),
+    labelHidden: given.flag('labelHidden') ?? false,
+    pressed: given.flag('pressed') ?? false,
+    onPressedChange: (bool value) => emit('onPressedChange', value),
+    variant: given.choice('variant', PmToggleVariant.values) ?? PmToggleVariant.ghost,
+    size: given.choice('size', PmToggleSize.values) ?? PmToggleSize.md,
+    icon: switch (given.icon('icon')) { final icon? => PmIcon(icon), null => null },
+    disabled: given.flag('disabled') ?? false,
+  );
+}
 // end of Toggle
 
 // Toggle Group
-// not built yet
+/// ToggleGroup with the options of a case.
+Widget mountToggleGroup(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  if (given.flag('multiple') ?? false) {
+    return PmToggleGroup.multiple(
+      label: given.text('label'),
+      items: given.needed('items', given.entries('items', (entry) => _toggleGroupItem(entry, emit))),
+      value: given.texts('value') ?? const [],
+      onValueChange: (List<String> value) => emit('onValueChange', value),
+      stretch: given.flag('stretch') ?? false,
+      disabled: given.flag('disabled') ?? false,
+    );
+  }
+  return PmToggleGroup(
+    label: given.text('label'),
+    items: given.needed('items', given.entries('items', (entry) => _toggleGroupItem(entry, emit))),
+    value: given.text('value'),
+    onValueChange: (String value) => emit('onValueChange', value),
+    stretch: given.flag('stretch') ?? false,
+    disabled: given.flag('disabled') ?? false,
+  );
+}
+
+PmToggleGroupItem _toggleGroupItem(CaseOptions given, Emit emit) =>
+    PmToggleGroupItem(
+      value: given.needed('value', given.text('value')),
+      label: given.needed('label', given.text('label')),
+      icon: switch (given.icon('icon')) { final icon? => PmIcon(icon), null => null },
+      labelHidden: given.flag('labelHidden') ?? false,
+      disabled: given.flag('disabled') ?? false,
+    );
 // end of Toggle Group
 
 // Tooltip
@@ -324,7 +497,17 @@ Widget mountSwitch(Map<String, Object?> options, Emit emit) {
 // end of Tooltip
 
 // Typography
-// not built yet
+/// Typography with the options of a case.
+Widget mountTypography(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmTypography(
+    text: given.needed('text', given.text('text')),
+    variant: given.choice('variant', PmTypographyVariant.values) ?? PmTypographyVariant.body,
+    tone: given.choice('tone', PmTypographyTone.values) ?? PmTypographyTone.neutral,
+    level: given.number('level'),
+    maxLines: given.number('maxLines'),
+  );
+}
 // end of Typography
 
 /// Every built component, by the name of its files.
@@ -334,7 +517,13 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Alert Dialog
 
   // Badge
-  // not built yet
+  'badge': MountedComponent(
+    mount: mountBadge,
+    example: badgePage.example,
+    fixtures: {
+      'connection': badgePage.connectionFixture,
+    },
+  ),
   // end of Badge
 
   // Button
@@ -345,11 +534,21 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Button
 
   // Card
-  // not built yet
+  'card': MountedComponent(
+    example: cardPage.example,
+    fixtures: {
+      'with-content': cardPage.withContentFixture,
+      'with-footer': cardPage.withFooterFixture,
+      'with-action': cardPage.withActionFixture,
+    },
+  ),
   // end of Card
 
   // Checkbox
-  // not built yet
+  'checkbox': MountedComponent(
+    mount: mountCheckbox,
+    example: checkboxPage.example,
+  ),
   // end of Checkbox
 
   // Combobox
@@ -377,11 +576,25 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Input Group
 
   // Item
-  // not built yet
+  'item': MountedComponent(
+    mount: mountItem,
+    example: itemPage.example,
+    fixtures: {
+      'with-switch': itemPage.withSwitchFixture,
+      'with-media-and-actions': itemPage.withMediaAndActionsFixture,
+    },
+  ),
   // end of Item
 
   // Label
-  // not built yet
+  'label': MountedComponent(
+    mount: mountLabel,
+    example: labelPage.example,
+    fixtures: {
+      'with-checkbox': labelPage.withCheckboxFixture,
+      'with-radio-group': labelPage.withRadioGroupFixture,
+    },
+  ),
   // end of Label
 
   // Popover
@@ -389,7 +602,10 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Popover
 
   // Radio Group
-  // not built yet
+  'radio-group': MountedComponent(
+    mount: mountRadioGroup,
+    example: radioGroupPage.example,
+  ),
   // end of Radio Group
 
   // Select
@@ -397,7 +613,13 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Select
 
   // Separator
-  // not built yet
+  'separator': MountedComponent(
+    mount: mountSeparator,
+    example: separatorPage.example,
+    fixtures: {
+      'in-a-row': separatorPage.inARowFixture,
+    },
+  ),
   // end of Separator
 
   // Spinner
@@ -415,7 +637,13 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Switch
 
   // Tabs
-  // not built yet
+  'tabs': MountedComponent(
+    mount: mountTabs,
+    example: tabsPage.example,
+    fixtures: {
+      'settings': tabsPage.settingsFixture,
+    },
+  ),
   // end of Tabs
 
   // Textarea
@@ -427,11 +655,17 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Toast
 
   // Toggle
-  // not built yet
+  'toggle': MountedComponent(
+    mount: mountToggle,
+    example: togglePage.example,
+  ),
   // end of Toggle
 
   // Toggle Group
-  // not built yet
+  'toggle-group': MountedComponent(
+    mount: mountToggleGroup,
+    example: toggleGroupPage.example,
+  ),
   // end of Toggle Group
 
   // Tooltip
@@ -439,6 +673,9 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Tooltip
 
   // Typography
-  // not built yet
+  'typography': MountedComponent(
+    mount: mountTypography,
+    example: typographyPage.example,
+  ),
   // end of Typography
 };

@@ -7,7 +7,8 @@
 // end of Alert Dialog
 
 // Badge
-// not built yet
+#[path = "badge.rs"]
+mod badge;
 // end of Badge
 
 // Button
@@ -16,11 +17,13 @@ mod button;
 // end of Button
 
 // Card
-// not built yet
+#[path = "card.rs"]
+mod card;
 // end of Card
 
 // Checkbox
-// not built yet
+#[path = "checkbox.rs"]
+mod checkbox;
 // end of Checkbox
 
 // Combobox
@@ -48,11 +51,13 @@ mod button;
 // end of Input Group
 
 // Item
-// not built yet
+#[path = "item.rs"]
+mod item;
 // end of Item
 
 // Label
-// not built yet
+#[path = "label.rs"]
+mod label;
 // end of Label
 
 // Popover
@@ -60,7 +65,8 @@ mod button;
 // end of Popover
 
 // Radio Group
-// not built yet
+#[path = "radio_group.rs"]
+mod radio_group;
 // end of Radio Group
 
 // Select
@@ -68,7 +74,8 @@ mod button;
 // end of Select
 
 // Separator
-// not built yet
+#[path = "separator.rs"]
+mod separator;
 // end of Separator
 
 // Spinner
@@ -82,7 +89,8 @@ mod switch;
 // end of Switch
 
 // Tabs
-// not built yet
+#[path = "tabs.rs"]
+mod tabs;
 // end of Tabs
 
 // Textarea
@@ -94,11 +102,13 @@ mod switch;
 // end of Toast
 
 // Toggle
-// not built yet
+#[path = "toggle.rs"]
+mod toggle;
 // end of Toggle
 
 // Toggle Group
-// not built yet
+#[path = "toggle_group.rs"]
+mod toggle_group;
 // end of Toggle Group
 
 // Tooltip
@@ -106,5 +116,6 @@ mod switch;
 // end of Tooltip
 
 // Typography
-// not built yet
+#[path = "typography.rs"]
+mod typography;
 // end of Typography

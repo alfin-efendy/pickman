@@ -1,0 +1,115 @@
+{
+  "examples": [
+    {
+      "name": "with-action",
+      "fixture": "toaster",
+      "with": { "title": "Command removed", "variant": "success", "action": { "label": "Undo" } },
+      "do": [{ "press": "notify.control" }],
+      "window": { "width": 390, "height": 300 }
+    },
+    { "name": "neutral", "fixture": "toaster", "with": { "title": "Command copied" }, "do": [{ "press": "notify.control" }], "window": { "width": 390, "height": 300 } },
+    {
+      "name": "success",
+      "fixture": "toaster",
+      "with": { "title": "Command copied", "variant": "success" },
+      "do": [{ "press": "notify.control" }],
+      "window": { "width": 390, "height": 300 }
+    },
+    {
+      "name": "info",
+      "fixture": "toaster",
+      "with": { "title": "A new version is ready", "variant": "info" },
+      "do": [{ "press": "notify.control" }],
+      "window": { "width": 390, "height": 300 }
+    },
+    {
+      "name": "warning",
+      "fixture": "toaster",
+      "with": { "title": "The disk is almost full", "variant": "warning" },
+      "do": [{ "press": "notify.control" }],
+      "window": { "width": 390, "height": 300 }
+    },
+    {
+      "name": "error",
+      "fixture": "toaster",
+      "with": { "title": "Could not copy the command.", "variant": "error" },
+      "do": [{ "press": "notify.control" }],
+      "window": { "width": 390, "height": 300 }
+    },
+    {
+      "name": "loading",
+      "fixture": "toaster",
+      "with": { "title": "Loading the sessions", "variant": "loading" },
+      "do": [{ "press": "notify.control" }, { "wait": 200 }],
+      "window": { "width": 390, "height": 300 },
+      "moves": true
+    },
+    {
+      "name": "with-description",
+      "fixture": "toaster",
+      "with": { "title": "Session saved", "description": "It is in the list of this project.", "variant": "success" },
+      "do": [{ "press": "notify.control" }],
+      "window": { "width": 390, "height": 300 }
+    },
+    {
+      "name": "with-description-and-action",
+      "fixture": "toaster",
+      "with": { "title": "Upload failed", "description": "Check your connection.", "variant": "error", "action": { "label": "Try again" } },
+      "do": [{ "press": "notify.control" }],
+      "window": { "width": 390, "height": 300 }
+    },
+
+    {
+      "name": "three-behind-each-other",
+      "fixture": "toaster",
+      "with": { "title": "Command removed", "variant": "success", "action": { "label": "Undo" } },
+      "do": [{ "press": "notify.control" }, { "press": "notify.control" }, { "press": "notify.control" }],
+      "window": { "width": 390, "height": 300 }
+    },
+    {
+      "name": "wide-window",
+      "fixture": "toaster",
+      "with": { "title": "Command removed", "variant": "success", "action": { "label": "Undo" } },
+      "do": [{ "press": "notify.control" }],
+      "window": { "width": 1200, "height": 400 },
+      "only": ["web", "egui"]
+    },
+    {
+      "name": "action-hover",
+      "fixture": "toaster",
+      "with": { "title": "Command removed", "variant": "success", "action": { "label": "Undo" } },
+      "do": [{ "press": "notify.control" }, { "hover": "action" }],
+      "window": { "width": 390, "height": 300 }
+    },
+    {
+      "name": "focus",
+      "fixture": "toaster",
+      "with": { "title": "Command removed", "variant": "success", "action": { "label": "Undo" } },
+      "do": [{ "press": "notify.control" }, { "key": "F6" }],
+      "window": { "width": 390, "height": 300 }
+    },
+    {
+      "name": "focus-without-action",
+      "fixture": "toaster",
+      "with": { "title": "Command copied" },
+      "do": [{ "press": "notify.control" }, { "key": "F6" }],
+      "window": { "width": 390, "height": 300 }
+    },
+
+    {
+      "name": "long-text",
+      "fixture": "toaster",
+      "with": { "title": "The command stays on the list, because another session uses it right now", "variant": "info" },
+      "do": [{ "press": "notify.control" }],
+      "window": { "width": 390, "height": 300 }
+    },
+    {
+      "name": "large-text",
+      "fixture": "toaster",
+      "with": { "title": "Command removed", "variant": "success", "action": { "label": "Undo" } },
+      "do": [{ "press": "notify.control" }],
+      "window": { "width": 390, "height": 300 },
+      "textScale": 2
+    }
+  ]
+}

@@ -506,5 +506,33 @@ void main() {
         }
       },
     );
+
+    testWidgets('a status that is busy says its text without the word for it', (
+      tester,
+    ) async {
+      // Busy is a state, which Flutter has no other way to say, and no text.
+      expect(
+        await run(
+          tester,
+          (options, emit) => _node(
+            SemanticsProperties(
+              role: SemanticsRole.status,
+              label: options['label'] as String? ?? 'At rest',
+              value: 'Loading',
+            ),
+          ),
+          steps: [
+            {
+              'set': {'label': 'Connecting'},
+            },
+          ],
+          expect: {
+            'announced': ['Connecting'],
+            'access': {'role': 'status', 'name': 'Connecting', 'busy': true},
+          },
+        ),
+        isEmpty,
+      );
+    });
   });
 }

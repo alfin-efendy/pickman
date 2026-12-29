@@ -1,0 +1,146 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Dialog",
+  "use": "A task that has to be finished or cancelled before the user goes on.",
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "open": { "type": "boolean", "default": false, "event": "onOpenChange" },
+    "title": { "type": "string", "required": true },
+    "description": { "type": "string" },
+    "content": { "type": "content" },
+    "actions": { "type": "content", "about": "Buttons, the main one last." },
+    "trigger": { "type": "content", "about": "Opens it. An application can also open it by `open`." },
+    "maxWidth": { "type": "number", "default": 416, "only": ["web", "egui"], "about": "In Flutter the card is at most 416 wide." }
+  },
+  "parts": {
+    "scrim": { "about": "Over the whole window.", "fill": "{color.scrim}" },
+    "card": {
+      "about": "In the middle of the window, as wide as `maxWidth`. When it is higher than the window, the content scrolls, and the title and the actions stay. In Flutter a card from the bottom, which takes the focus itself.",
+      "on": "page",
+      "maxWidth": { "device": { "touch": 416 } },
+      "paddingX": "{space.s24}",
+      "paddingY": "{space.s24}",
+      "gap": "{space.s20}",
+      "radius": { "device": { "pointer": "{radius.panel}", "touch": "{radius.container}" } },
+      "fill": "{color.background}",
+      "line": "{color.border}",
+      "shadow": "{shadow.dialog}"
+    },
+    "texts": { "about": "The title, and the description below it.", "on": "card", "gap": "{space.s4}" },
+    "title": { "about": "A heading of level 2.", "on": "card", "text": "{text.heading}", "color": "{color.foreground}" },
+    "description": { "on": "card", "text": "{text.body}", "color": "{color.mutedForeground}" },
+    "content": { "about": "Between the title and the actions.", "on": "card" },
+    "actions": { "about": "In a row at the end. When they do not fit, the row wraps and its lines stay at the end.", "on": "card", "gap": "{space.s8}" },
+    "close": { "about": "A ghost Button in `iconSm` with the icon `close` and the word \"Close\", its `offset` from the top and from the end of the card.", "offset": 16 }
+  },
+  "numbers": {
+    "edgeDistance": { "value": 16, "unit": "px", "only": ["web", "egui"], "about": "The card stays at least this far from every edge of the window." },
+    "cardDistance": { "value": 8, "unit": "px", "only": ["flutter"], "about": "The card keeps this distance to the left, the right and the lower edge of the screen." },
+    "cardTop": { "value": 16, "unit": "px", "only": ["flutter"], "about": "The card is at most as high as the screen without its safe areas and this." },
+    "closeGap": { "value": 8, "unit": "px", "about": "The title ends this far before the close button." },
+    "dragCloses": { "value": 110, "unit": "px", "only": ["flutter"], "about": "The card closes when a drag down passes this." },
+    "dragSpeed": { "value": 900, "unit": "px/s", "only": ["flutter"], "about": "It also closes when the drag ends faster than this." }
+  },
+  "motion": [
+    { "what": "card.y", "when": "it opens", "only": ["web", "egui"], "from": 20, "to": 0, "spring": "{motion.spring.panel}" },
+    { "what": "card.scale", "when": "it opens", "only": ["web", "egui"], "follows": "card.y", "values": [0.97, 1] },
+    { "what": "card.opacity", "when": "it opens", "only": ["web", "egui"], "from": 0, "to": 1, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "scrim.opacity", "when": "it opens", "from": 0, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
+    { "what": "card.y", "when": "it closes", "only": ["web", "egui"], "from": 0, "to": 20, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "card.scale", "when": "it closes", "only": ["web", "egui"], "from": 1, "to": 0.98, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "card.opacity", "when": "it closes", "only": ["web", "egui"], "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "scrim.opacity", "when": "it closes", "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "card.y", "when": "it opens", "only": ["flutter"], "unit": "share", "from": 1, "to": 0, "spring": "{motion.spring.sheet}" },
+    { "what": "card.y", "when": "it closes", "only": ["flutter"], "unit": "share", "from": 0, "to": 1, "spring": "{motion.spring.sheet}" },
+    { "what": "card.y", "when": "a drag ends too early", "only": ["flutter"], "to": 0, "spring": "{motion.spring.sheet}" }
+  ],
+  "keys": [
+    { "key": "Escape", "does": "Closes it and returns the focus to where it was." },
+    { "key": "Tab, Shift+Tab", "does": "Goes through the content, the actions and the close button, in this order, and round." }
+  ],
+  "access": { "role": "dialog", "name": "title", "parts": { "title": { "role": "heading", "name": "title" }, "close": { "role": "button" } } },
+  "fixtures": {
+    "add-command": {
+      "about": "The Dialog with the options of the case. Its `trigger` is an outline Button \"Add command\" in `sm`. Its `content` is a Field \"Command\" with the description \"Exactly as you would type it.\" around an Input. Its `actions` are a ghost Button \"Cancel\", which closes the Dialog, and a primary Button \"Add command\", which does nothing.",
+      "uses": { "trigger": "Button", "field": "Field", "input": "Input", "cancel": "Button", "add": "Button" }
+    }
+  },
+  "cases": [
+    {
+      "it": "opens with the focus on its first field",
+      "fixture": "add-command",
+      "with": { "title": "Add a command", "description": "The agent runs it without asking." },
+      "do": [{ "press": "trigger.control" }],
+      "expect": { "events": [["onOpenChange", true]], "focus": "input.control", "visible": { "card": true } },
+      "only": ["web", "egui"]
+    },
+    {
+      "it": "opens with the focus on the card",
+      "fixture": "add-command",
+      "with": { "title": "Add a command", "description": "The agent runs it without asking." },
+      "do": [{ "press": "trigger.control" }],
+      "expect": { "events": [["onOpenChange", true]], "focus": "card", "visible": { "card": true } },
+      "only": ["flutter"]
+    },
+    {
+      "it": "goes round inside with Tab, from its first field back to it",
+      "fixture": "add-command",
+      "with": { "title": "Add a command", "description": "The agent runs it without asking." },
+      "do": [{ "press": "trigger.control" }, { "key": "Tab" }, { "key": "Tab" }, { "key": "Tab" }, { "key": "Tab" }],
+      "expect": { "focus": "input.control" },
+      "only": ["web", "egui"]
+    },
+    {
+      "it": "goes round inside with Tab, from the card back to its first field",
+      "fixture": "add-command",
+      "with": { "title": "Add a command", "description": "The agent runs it without asking." },
+      "do": [{ "press": "trigger.control" }, { "key": "Tab" }, { "key": "Tab" }, { "key": "Tab" }, { "key": "Tab" }, { "key": "Tab" }],
+      "expect": { "focus": "input.control" },
+      "only": ["flutter"]
+    },
+    {
+      "it": "closes with Escape and returns the focus to the trigger",
+      "fixture": "add-command",
+      "with": { "title": "Add a command", "description": "The agent runs it without asking." },
+      "do": [{ "press": "trigger.control" }, { "key": "Escape" }],
+      "expect": { "events": [["onOpenChange", true], ["onOpenChange", false]], "focus": "trigger.control", "visible": { "card": false } }
+    },
+    {
+      "it": "closes on a press on the scrim",
+      "fixture": "add-command",
+      "with": { "title": "Add a command", "description": "The agent runs it without asking." },
+      "do": [{ "press": "trigger.control" }, { "press": "scrim" }],
+      "expect": { "events": [["onOpenChange", true], ["onOpenChange", false]], "visible": { "card": false } }
+    },
+    {
+      "it": "closes with its close button",
+      "fixture": "add-command",
+      "with": { "title": "Add a command", "description": "The agent runs it without asking." },
+      "do": [{ "press": "trigger.control" }, { "press": "close" }],
+      "expect": { "events": [["onOpenChange", true], ["onOpenChange", false]], "focus": "trigger.control", "visible": { "card": false } }
+    },
+    {
+      "it": "is announced as a dialog with its title, which is a heading of level 2",
+      "fixture": "add-command",
+      "with": { "title": "Add a command", "description": "The agent runs it without asking.", "open": true },
+      "do": [],
+      "expect": {
+        "access": { "role": "dialog", "name": "Add a command" },
+        "accessOf": { "title": { "role": "heading", "level": 2, "name": "Add a command" }, "close": { "role": "button", "name": "Close" } }
+      }
+    }
+  ],
+  "differences": {
+    "flutter": [
+      "It is a card from the bottom: modal, with a scrim, 8 from the left, the right and the lower edge, above the on-screen keyboard, and at most 416 wide in the middle. It rises from below the screen and leaves the same way.",
+      "The user can drag it down from any place on it. On the part that scrolls, the drag moves the card only while that part is at its top. It closes when the drag passes 110 or ends faster than 900 per second. Otherwise it returns.",
+      "The focus goes to the card itself, so that the on-screen keyboard does not cover it at once."
+    ]
+  }
+}

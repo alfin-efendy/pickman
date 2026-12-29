@@ -2,7 +2,7 @@
 id: ui-kit-foundation/41
 type: story
 title: "Tabs in Svelte"
-status: ready-for-agent
+status: done
 blocked_by: [38]
 covers: [R18, R19, R20]
 areas: [web/tabs]

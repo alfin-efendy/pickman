@@ -1,0 +1,37 @@
+{
+  "examples": [
+    { "name": "open", "fixture": "add-command", "with": { "title": "Add a command", "description": "The agent runs it without asking.", "open": true } },
+    { "name": "without-description", "fixture": "add-command", "with": { "title": "Add a command", "open": true } },
+    {
+      "name": "wide",
+      "fixture": "add-command",
+      "with": { "title": "Add a command", "description": "The agent runs it without asking.", "open": true, "maxWidth": 560 },
+      "only": ["web", "egui"]
+    },
+    { "name": "closed", "fixture": "add-command", "with": { "title": "Add a command", "description": "The agent runs it without asking." } },
+
+    {
+      "name": "higher-than-its-window",
+      "fixture": "add-command",
+      "with": { "title": "Add a command", "description": "The agent runs it without asking.", "open": true },
+      "window": { "width": 390, "height": 280 }
+    },
+    {
+      "name": "long-text",
+      "fixture": "add-command",
+      "with": {
+        "title": "Add a command that the agent may run in this project",
+        "description": "The agent runs it without asking, in every session and also while the app is hidden.",
+        "open": true
+      },
+      "window": { "width": 390, "height": 640 }
+    },
+    {
+      "name": "large-text",
+      "fixture": "add-command",
+      "with": { "title": "Add a command", "description": "The agent runs it without asking.", "open": true },
+      "textScale": 2,
+      "window": { "width": 600, "height": 800 }
+    }
+  ]
+}

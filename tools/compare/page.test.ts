@@ -7,8 +7,10 @@ import { ROOT } from "../check/sandbox"
 import { SLOW } from "../check/slow"
 import { readDesign, type Design } from "../contracts/read"
 import type { Contract, Example, Gallery } from "../contracts/types"
+import { growsWithText } from "../generate/look/grows"
+import { readTokens } from "../generate/tokens"
 import { PLATFORMS } from "../pictures/compare"
-import { encode } from "../pictures/png"
+import { decode, encode } from "../pictures/png"
 import { contentOf, type Box } from "./content"
 import { comparePage } from "./page"
 import type { Made } from "./rows"
@@ -416,7 +418,7 @@ describe("the page of the three platforms", () => {
   test("excuses another height only for a control with one for touch, not for a Switch", () => {
     const { meant } = read(comparePage(made([])).html)
     expect(meant).toContain(
-      "A control such as Button is higher in Flutter, because a finger needs more room: 48 px instead of 40 at the medium size. Switch has one size on all three.",
+      "With a text of 100%, Switch has one size on all three, and a control such as Button is higher in Flutter, because a finger needs more room: 48 px instead of 40 at the medium size.",
     )
     // What it says of these two is so in their contracts.
     const { contracts } = readDesign()
@@ -436,6 +438,88 @@ describe("the page of the three platforms", () => {
     expect(examples.find(({ name }) => name === "large-text")).toMatchObject({ textScale: 2 })
   })
 
+  test("says that at 200% egui alone doubles a Switch, the box of a Checkbox and the ring of a Radio Group", () => {
+    const { meant } = read(comparePage(made([])).html)
+    expect(meant).toContain(
+      "For such a text, egui zooms in on everything, so a Switch, the box of a Checkbox and the ring of a Radio Group double too. The web and Flutter keep these three as large as at 100%.",
+    )
+    const { contracts, galleries } = readDesign()
+    const contractOf = (name: string) => contracts.find((one) => one.name === name)!
+    for (const [name, part, size] of [
+      ["Switch", "track", { width: 48, height: 28 }],
+      ["Switch", "thumb", { size: 20 }],
+      ["Checkbox", "square", { width: 20, height: 20 }],
+      ["RadioGroup", "ring", { width: 20, height: 20 }],
+    ] as const) {
+      const contract = contractOf(name)
+      expect(contract.parts[part], name).toMatchObject(size)
+      for (const property of Object.keys(size)) expect(growsWithText(contract, part, property)).toBe(false)
+    }
+    // A Switch has no such example of its own. It stands in those of Card and Item.
+    for (const name of ["Checkbox", "RadioGroup", "Card", "Item"]) {
+      const example = galleries.get(name)!.examples.find((one) => one.name === "large-text")
+      expect(example, name).toMatchObject({ textScale: 2 })
+      expect(example?.only).toBeUndefined()
+      const uses = Object.values(contractOf(name).fixtures?.[example?.fixture ?? ""]?.uses ?? {})
+      expect(uses.includes("Switch"), name).toBe(name === "Card" || name === "Item")
+    }
+  })
+
+  test("says that a window is narrow for egui at 200%, and what that makes of a Card, an Item and Tabs", () => {
+    const { meant } = read(comparePage(made([])).html)
+    expect(meant).toContain(
+      "Zoomed in, a window of 1200 counts as 600, and less than 640 is narrow. So in egui the padding of a Card and the gap above the panel of Tabs are 32, twice the 16 of a narrow window, and the web keeps its 24. At 200%, a Card and an Item are also wider in egui than the 720 of the web, because the column around them grows too.",
+    )
+    // The 16 and the 24 are so in the contracts, and half of 1200 is on the other side of the 640.
+    const { contracts, galleries } = readDesign()
+    const contractOf = (name: string) => contracts.find((one) => one.name === name)!
+    const { paddingX, paddingY } = contractOf("Card").parts.card!
+    for (const padding of [paddingX, paddingY]) {
+      const window = { compact: "{space.s16}", wide: "{space.s24}" }
+      expect(padding).toMatchObject({ device: { pointer: { window } } })
+    }
+    expect(contractOf("Tabs").differences?.flutter?.join(" ")).toContain(
+      "The other two platforms have 16 only in a window below `compact`, and 24 in a wider one.",
+    )
+    const compact = Number(readTokens().get("breakpoint.compact")?.light)
+    expect(1200).toBeGreaterThanOrEqual(compact)
+    expect(1200 / 2).toBeLessThan(compact)
+
+    // The windows and the widths are so in the accepted pictures.
+    const pictureOf = (platform: "web" | "egui", name: string) =>
+      decode(
+        readFileSync(join(ROOT, PLATFORMS[platform].accepted, name.toLowerCase(), "large-text.light.png")),
+      )
+    for (const name of ["Card", "Item", "Tabs"]) {
+      const example = galleries.get(name)!.examples.find((one) => one.name === "large-text")
+      expect(example, name).toMatchObject({ textScale: 2 })
+      const [web, egui] = [pictureOf("web", name), pictureOf("egui", name)]
+      expect([web.width, egui.width], name).toEqual([1200, 1200])
+      if (name === "Tabs") continue
+      expect(contentOf(web)?.width, name).toBe(720)
+      expect(contentOf(egui)?.width, name).toBeGreaterThan(720)
+    }
+  })
+
+  test("says where a line breaks and a cut text ends, with examples of all three platforms", () => {
+    const { meant } = read(comparePage(made([])).html)
+    expect(meant).toContain(
+      "egui also counts the space behind a word, so a line can break one word earlier there, as in long-text of Checkbox and Item. Each platform decides by itself after which letter a cut text ends, as in max-lines of Typography and long-text of Badge.",
+    )
+    const { galleries } = readDesign()
+    for (const [name, example, holds] of [
+      ["Checkbox", "long-text", { with: { label: expect.any(String) } }],
+      ["Item", "long-text", { with: { description: expect.any(String) } }],
+      ["Typography", "max-lines", { with: { maxLines: expect.any(Number) } }],
+      ["Badge", "long-text", { with: { label: expect.any(String) } }],
+    ] as const) {
+      const found = galleries.get(name)!.examples.find((one) => one.name === example)
+      // In a narrow window of its own, which is the same on each platform, the text does not fit.
+      expect(found, name).toMatchObject({ window: { width: expect.any(Number) }, ...holds })
+      expect(found?.only).toBeUndefined()
+    }
+  })
+
   test("says that letters and small lengths differ a little, whatever the example", () => {
     const { meant } = read(comparePage(made([])).html)
     expect(meant).toContain(
@@ -443,11 +527,11 @@ describe("the page of the three platforms", () => {
     )
   })
 
-  test("says nothing of the windows when all of them are alike or none is there", () => {
+  test("lists no windows when all of them are alike or none is there", () => {
     for (const pictures of [both("trial/box", "web", "flutter", "egui"), []]) {
       const { meant } = read(comparePage(made(pictures)).html)
       expect(meant).toContain("higher in Flutter")
-      expect(meant).not.toContain("window")
+      expect(meant).not.toContain("Most windows")
     }
   })
 

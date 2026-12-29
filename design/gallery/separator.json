@@ -1,0 +1,7 @@
+{
+  "examples": [
+    { "name": "horizontal" },
+    { "name": "vertical", "fixture": "in-a-row", "with": { "orientation": "vertical" } },
+    { "name": "not-decorative", "with": { "decorative": false } }
+  ]
+}

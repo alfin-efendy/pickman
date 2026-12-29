@@ -1,0 +1,33 @@
+{
+  "examples": [
+    { "name": "open", "fixture": "key", "with": { "text": "Show key" }, "do": [{ "hover": "trigger.control" }, { "wait": 120 }], "only": ["web", "egui"] },
+    { "name": "open", "fixture": "key", "with": { "text": "Show key" }, "do": [{ "hold": { "part": "trigger.control", "ms": 500 } }], "only": ["flutter"] },
+    { "name": "bottom", "fixture": "key", "with": { "text": "Show key", "side": "bottom" }, "do": [{ "focus": "trigger.control" }], "only": ["web", "egui"] },
+    { "name": "left", "fixture": "key", "with": { "text": "Show key", "side": "left" }, "do": [{ "focus": "trigger.control" }], "only": ["web", "egui"] },
+    { "name": "right", "fixture": "key", "with": { "text": "Show key", "side": "right" }, "do": [{ "focus": "trigger.control" }], "only": ["web", "egui"] },
+
+    {
+      "name": "long-text",
+      "fixture": "key",
+      "with": { "text": "Shows the whole key. Anybody who sees your screen can read it then." },
+      "do": [{ "focus": "trigger.control" }],
+      "only": ["web", "egui"]
+    },
+    {
+      "name": "long-text",
+      "fixture": "key",
+      "with": { "text": "Shows the whole key. Anybody who sees your screen can read it then." },
+      "do": [{ "hold": { "part": "trigger.control", "ms": 500 } }],
+      "only": ["flutter"]
+    },
+    { "name": "large-text", "fixture": "key", "with": { "text": "Show key" }, "do": [{ "focus": "trigger.control" }], "only": ["web", "egui"], "textScale": 2 },
+    {
+      "name": "large-text",
+      "fixture": "key",
+      "with": { "text": "Show key" },
+      "do": [{ "hold": { "part": "trigger.control", "ms": 500 } }],
+      "only": ["flutter"],
+      "textScale": 2
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "examples": [
+    {
+      "name": "chosen",
+      "with": {
+        "label": "Where",
+        "items": [
+          { "value": "project", "label": "This project", "description": "Only in D:\\work\\harbour-api." },
+          { "value": "everywhere", "label": "Everywhere", "description": "In every project on this device." }
+        ],
+        "value": "project"
+      }
+    },
+    {
+      "name": "none-chosen",
+      "with": {
+        "label": "Speed",
+        "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }]
+      }
+    },
+    {
+      "name": "without-descriptions",
+      "with": {
+        "label": "Speed",
+        "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }],
+        "value": "balanced"
+      }
+    },
+
+    {
+      "name": "focus",
+      "with": {
+        "label": "Speed",
+        "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }],
+        "value": "balanced"
+      },
+      "do": [{ "focus": "ring/balanced" }]
+    },
+    {
+      "name": "pressed",
+      "with": {
+        "label": "Speed",
+        "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }],
+        "value": "balanced"
+      },
+      "do": [{ "hold": { "part": "ring/quick", "ms": 500 } }]
+    },
+    {
+      "name": "disabled",
+      "with": {
+        "label": "Where",
+        "items": [
+          { "value": "project", "label": "This project", "description": "Only in D:\\work\\harbour-api." },
+          { "value": "everywhere", "label": "Everywhere", "description": "In every project on this device." }
+        ],
+        "value": "project",
+        "disabled": true
+      }
+    },
+    {
+      "name": "disabled-item",
+      "with": {
+        "label": "Where",
+        "items": [
+          { "value": "project", "label": "This project", "description": "Only in D:\\work\\harbour-api." },
+          { "value": "everywhere", "label": "Everywhere", "description": "In every project on this device.", "disabled": true }
+        ],
+        "value": "project"
+      }
+    },
+    {
+      "name": "invalid",
+      "with": {
+        "label": "Speed",
+        "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }],
+        "invalid": true
+      }
+    },
+    {
+      "name": "invalid-chosen",
+      "with": {
+        "label": "Speed",
+        "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }],
+        "value": "balanced",
+        "invalid": true
+      }
+    },
+
+    {
+      "name": "long-text",
+      "with": {
+        "label": "Thinking",
+        "items": [
+          { "value": "quick", "label": "Quick", "description": "Answers at once. Good for small edits." },
+          { "value": "deep", "label": "Deep, for work that takes the agent a while", "description": "Slow and thorough. Costs about four times as much." }
+        ],
+        "value": "deep"
+      },
+      "window": { "width": 320, "height": 300 }
+    },
+    {
+      "name": "large-text",
+      "with": {
+        "label": "Where",
+        "items": [
+          { "value": "project", "label": "This project", "description": "Only in D:\\work\\harbour-api." },
+          { "value": "everywhere", "label": "Everywhere", "description": "In every project on this device." }
+        ],
+        "value": "project"
+      },
+      "textScale": 2
+    }
+  ]
+}

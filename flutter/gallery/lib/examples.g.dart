@@ -11,7 +11,21 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Alert Dialog
 
   // Badge
-  // not built yet
+  'badge': [
+    {'name': 'secondary', 'with': {'label': 'This project'}},
+    {'name': 'success', 'with': {'label': 'Connected', 'variant': 'success', 'live': true}},
+    {'name': 'warning', 'with': {'label': 'Deletes files', 'variant': 'warning'}},
+    {'name': 'destructive', 'with': {'label': 'Not connected', 'variant': 'destructive', 'live': true}},
+    {'name': 'primary', 'with': {'label': 'New', 'variant': 'primary'}},
+    {'name': 'outline', 'with': {'label': 'Everywhere', 'variant': 'outline'}},
+    {'name': 'with-icon', 'with': {'label': 'Connected', 'variant': 'success', 'icon': 'check', 'live': true}},
+    {'name': 'loading', 'with': {'label': 'Connecting…', 'loading': true, 'live': true}, 'moves': true},
+    {'name': 'loading-with-icon', 'with': {'label': 'Connecting…', 'loading': true, 'icon': 'info', 'live': true}, 'moves': true},
+    {'name': 'connection', 'fixture': 'connection', 'with': {'label': 'Not connected', 'variant': 'destructive', 'live': true}},
+    {'name': 'long-text', 'with': {'label': 'Only in the project harbour-api, and only until the end of this session'}, 'window': {'width': 320, 'height': 200}},
+    {'name': 'large-text', 'with': {'label': 'This project'}, 'textScale': 2},
+    {'name': 'large-text-with-icon', 'with': {'label': 'Connected', 'variant': 'success', 'icon': 'check', 'live': true}, 'textScale': 2},
+  ],
   // end of Badge
 
   // Button
@@ -53,11 +67,37 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Button
 
   // Card
-  // not built yet
+  'card': [
+    {'name': 'outline', 'fixture': 'with-content', 'with': {'title': 'Notifications', 'description': 'Sounds and messages on this device.'}},
+    {'name': 'muted', 'fixture': 'with-content', 'with': {'title': 'Notifications', 'description': 'Sounds and messages on this device.', 'variant': 'muted'}},
+    {'name': 'with-footer', 'fixture': 'with-footer', 'with': {'title': 'Notifications', 'description': 'Sounds and messages on this device.'}},
+    {'name': 'with-action', 'fixture': 'with-action', 'with': {'title': 'Allowed commands', 'description': 'These run without asking.'}},
+    {'name': 'without-header', 'fixture': 'with-content'},
+    {'name': 'heading-level-3', 'fixture': 'with-content', 'with': {'title': 'Notifications', 'level': 3}},
+    {'name': 'long-text', 'fixture': 'with-action', 'with': {'title': 'Commands that the agent may run in this project without asking first', 'description': 'These run without asking. Everything else waits until you have answered, also while the app is hidden.'}, 'window': {'width': 390, 'height': 500}},
+    {'name': 'large-text', 'fixture': 'with-content', 'with': {'title': 'Notifications', 'description': 'Sounds and messages on this device.'}, 'textScale': 2},
+  ],
   // end of Card
 
   // Checkbox
-  // not built yet
+  'checkbox': [
+    {'name': 'checked', 'with': {'label': 'Read files', 'description': 'Only inside the project folder.', 'checked': true}},
+    {'name': 'unchecked', 'with': {'label': 'Read files', 'description': 'Only inside the project folder.'}},
+    {'name': 'mixed', 'with': {'label': 'Select all', 'mixed': true}},
+    {'name': 'without-description', 'with': {'label': 'Read files', 'checked': true}},
+    {'name': 'label-hidden', 'with': {'label': 'Read files', 'checked': true, 'labelHidden': true}},
+    {'name': 'focus', 'with': {'label': 'Read files', 'checked': true}, 'do': [{'focus': 'square'}]},
+    {'name': 'unchecked-focus', 'with': {'label': 'Read files'}, 'do': [{'focus': 'square'}]},
+    {'name': 'pressed', 'with': {'label': 'Read files', 'checked': true}, 'do': [{'hold': {'part': 'square', 'ms': 500}}]},
+    {'name': 'unchecked-pressed', 'with': {'label': 'Read files'}, 'do': [{'hold': {'part': 'square', 'ms': 500}}]},
+    {'name': 'disabled', 'with': {'label': 'Read files', 'description': 'Only inside the project folder.', 'checked': true, 'disabled': true}},
+    {'name': 'unchecked-disabled', 'with': {'label': 'Read files', 'description': 'Only inside the project folder.', 'disabled': true}},
+    {'name': 'invalid', 'with': {'label': 'Accept terms', 'invalid': true}},
+    {'name': 'invalid-checked', 'with': {'label': 'Accept terms', 'checked': true, 'invalid': true}},
+    {'name': 'invalid-mixed', 'with': {'label': 'Select all', 'mixed': true, 'invalid': true}},
+    {'name': 'long-text', 'with': {'label': 'Run commands without asking first, in every project on this device', 'description': 'Any command, also ones that delete files.', 'checked': true}, 'window': {'width': 320, 'height': 200}},
+    {'name': 'large-text', 'with': {'label': 'Read files', 'description': 'Only inside the project folder.', 'checked': true}, 'textScale': 2},
+  ],
   // end of Checkbox
 
   // Combobox
@@ -85,11 +125,27 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Input Group
 
   // Item
-  // not built yet
+  'item': [
+    {'name': 'ghost', 'fixture': 'with-switch', 'with': {'title': 'Reduce motion', 'description': 'Panels appear in place. Colours still fade.'}},
+    {'name': 'outline', 'fixture': 'with-switch', 'with': {'title': 'Reduce motion', 'description': 'Panels appear in place. Colours still fade.', 'variant': 'outline'}},
+    {'name': 'muted', 'fixture': 'with-switch', 'with': {'title': 'Reduce motion', 'description': 'Panels appear in place. Colours still fade.', 'variant': 'muted'}},
+    {'name': 'text-only', 'with': {'title': 'Reduce motion', 'description': 'Panels appear in place. Colours still fade.'}},
+    {'name': 'horizontal', 'fixture': 'with-media-and-actions', 'with': {'title': 'Text size', 'description': 'Applies to the whole app.'}},
+    {'name': 'vertical', 'fixture': 'with-media-and-actions', 'with': {'title': 'Text size', 'description': 'Applies to the whole app.', 'orientation': 'vertical'}},
+    {'name': 'responsive', 'fixture': 'with-media-and-actions', 'with': {'title': 'Text size', 'description': 'Applies to the whole app.', 'orientation': 'responsive'}, 'window': {'width': 639, 'height': 400}},
+    {'name': 'long-text', 'fixture': 'with-media-and-actions', 'with': {'title': 'When the agent needs an answer before it can go on', 'description': 'With a sound, also while the app is hidden. The message stays until you have opened the session.', 'variant': 'outline'}, 'window': {'width': 390, 'height': 400}},
+    {'name': 'large-text', 'fixture': 'with-switch', 'with': {'title': 'Reduce motion', 'description': 'Panels appear in place. Colours still fade.', 'variant': 'outline'}, 'textScale': 2},
+  ],
   // end of Item
 
   // Label
-  // not built yet
+  'label': [
+    {'name': 'with-checkbox', 'fixture': 'with-checkbox', 'with': {'text': 'Accept terms'}},
+    {'name': 'with-radio-group', 'fixture': 'with-radio-group', 'with': {'text': 'Thinking'}},
+    {'name': 'disabled', 'fixture': 'with-checkbox', 'with': {'text': 'Accept terms', 'disabled': true}},
+    {'name': 'long-text', 'fixture': 'with-checkbox', 'with': {'text': 'Let the agent read every file of this project without asking you first'}, 'window': {'width': 240, 'height': 200}},
+    {'name': 'large-text', 'fixture': 'with-checkbox', 'with': {'text': 'Accept terms'}, 'textScale': 2},
+  ],
   // end of Label
 
   // Popover
@@ -97,7 +153,19 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Popover
 
   // Radio Group
-  // not built yet
+  'radio-group': [
+    {'name': 'chosen', 'with': {'label': 'Where', 'items': [{'value': 'project', 'label': 'This project', 'description': 'Only in D:\\work\\harbour-api.'}, {'value': 'everywhere', 'label': 'Everywhere', 'description': 'In every project on this device.'}], 'value': 'project'}},
+    {'name': 'none-chosen', 'with': {'label': 'Speed', 'items': [{'value': 'quick', 'label': 'Quick'}, {'value': 'balanced', 'label': 'Balanced'}, {'value': 'thorough', 'label': 'Thorough'}]}},
+    {'name': 'without-descriptions', 'with': {'label': 'Speed', 'items': [{'value': 'quick', 'label': 'Quick'}, {'value': 'balanced', 'label': 'Balanced'}, {'value': 'thorough', 'label': 'Thorough'}], 'value': 'balanced'}},
+    {'name': 'focus', 'with': {'label': 'Speed', 'items': [{'value': 'quick', 'label': 'Quick'}, {'value': 'balanced', 'label': 'Balanced'}, {'value': 'thorough', 'label': 'Thorough'}], 'value': 'balanced'}, 'do': [{'focus': 'ring/balanced'}]},
+    {'name': 'pressed', 'with': {'label': 'Speed', 'items': [{'value': 'quick', 'label': 'Quick'}, {'value': 'balanced', 'label': 'Balanced'}, {'value': 'thorough', 'label': 'Thorough'}], 'value': 'balanced'}, 'do': [{'hold': {'part': 'ring/quick', 'ms': 500}}]},
+    {'name': 'disabled', 'with': {'label': 'Where', 'items': [{'value': 'project', 'label': 'This project', 'description': 'Only in D:\\work\\harbour-api.'}, {'value': 'everywhere', 'label': 'Everywhere', 'description': 'In every project on this device.'}], 'value': 'project', 'disabled': true}},
+    {'name': 'disabled-item', 'with': {'label': 'Where', 'items': [{'value': 'project', 'label': 'This project', 'description': 'Only in D:\\work\\harbour-api.'}, {'value': 'everywhere', 'label': 'Everywhere', 'description': 'In every project on this device.', 'disabled': true}], 'value': 'project'}},
+    {'name': 'invalid', 'with': {'label': 'Speed', 'items': [{'value': 'quick', 'label': 'Quick'}, {'value': 'balanced', 'label': 'Balanced'}, {'value': 'thorough', 'label': 'Thorough'}], 'invalid': true}},
+    {'name': 'invalid-chosen', 'with': {'label': 'Speed', 'items': [{'value': 'quick', 'label': 'Quick'}, {'value': 'balanced', 'label': 'Balanced'}, {'value': 'thorough', 'label': 'Thorough'}], 'value': 'balanced', 'invalid': true}},
+    {'name': 'long-text', 'with': {'label': 'Thinking', 'items': [{'value': 'quick', 'label': 'Quick', 'description': 'Answers at once. Good for small edits.'}, {'value': 'deep', 'label': 'Deep, for work that takes the agent a while', 'description': 'Slow and thorough. Costs about four times as much.'}], 'value': 'deep'}, 'window': {'width': 320, 'height': 300}},
+    {'name': 'large-text', 'with': {'label': 'Where', 'items': [{'value': 'project', 'label': 'This project', 'description': 'Only in D:\\work\\harbour-api.'}, {'value': 'everywhere', 'label': 'Everywhere', 'description': 'In every project on this device.'}], 'value': 'project'}, 'textScale': 2},
+  ],
   // end of Radio Group
 
   // Select
@@ -105,7 +173,11 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Select
 
   // Separator
-  // not built yet
+  'separator': [
+    {'name': 'horizontal'},
+    {'name': 'vertical', 'fixture': 'in-a-row', 'with': {'orientation': 'vertical'}},
+    {'name': 'not-decorative', 'with': {'decorative': false}},
+  ],
   // end of Separator
 
   // Spinner
@@ -132,7 +204,24 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Switch
 
   // Tabs
-  // not built yet
+  'tabs': [
+    {'name': 'pill', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'permissions', 'label': 'Permissions'}], 'value': 'general'}},
+    {'name': 'line', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'permissions', 'label': 'Permissions'}], 'value': 'general', 'variant': 'line'}},
+    {'name': 'with-icons', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General', 'icon': 'eye'}, {'value': 'model', 'label': 'Model', 'icon': 'eye'}, {'value': 'permissions', 'label': 'Permissions', 'icon': 'eye'}], 'value': 'general'}},
+    {'name': 'line-with-icons', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General', 'icon': 'eye'}, {'value': 'model', 'label': 'Model', 'icon': 'eye'}, {'value': 'permissions', 'label': 'Permissions', 'icon': 'eye'}], 'value': 'general', 'variant': 'line'}},
+    {'name': 'stretch', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'permissions', 'label': 'Permissions'}], 'value': 'general', 'stretch': true}},
+    {'name': 'line-stretch', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'permissions', 'label': 'Permissions'}], 'value': 'general', 'variant': 'line', 'stretch': true}},
+    {'name': 'panel-with-a-button', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'permissions', 'label': 'Permissions'}], 'value': 'model'}},
+    {'name': 'pill-hover', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'permissions', 'label': 'Permissions'}], 'value': 'general'}, 'do': [{'hover': 'tab/model'}]},
+    {'name': 'line-hover', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'permissions', 'label': 'Permissions'}], 'value': 'general', 'variant': 'line'}, 'do': [{'hover': 'tab/model'}]},
+    {'name': 'focus', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'permissions', 'label': 'Permissions'}], 'value': 'general'}, 'do': [{'focus': 'tab/general'}]},
+    {'name': 'line-focus', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'permissions', 'label': 'Permissions'}], 'value': 'general', 'variant': 'line'}, 'do': [{'focus': 'tab/general'}]},
+    {'name': 'panel-focus', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'permissions', 'label': 'Permissions'}], 'value': 'general'}, 'do': [{'focus': 'panel/general'}]},
+    {'name': 'disabled-tab', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model', 'disabled': true}, {'value': 'permissions', 'label': 'Permissions'}], 'value': 'general'}},
+    {'name': 'long-list', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'permissions', 'label': 'Permissions'}, {'value': 'notifications', 'label': 'Notifications'}, {'value': 'shortcuts', 'label': 'Keyboard shortcuts'}], 'value': 'general'}, 'window': {'width': 320, 'height': 200}},
+    {'name': 'large-text', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'permissions', 'label': 'Permissions'}], 'value': 'general'}, 'textScale': 2},
+    {'name': 'large-text-line', 'fixture': 'settings', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'permissions', 'label': 'Permissions'}], 'value': 'general', 'variant': 'line'}, 'textScale': 2},
+  ],
   // end of Tabs
 
   // Textarea
@@ -144,11 +233,45 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Toast
 
   // Toggle
-  // not built yet
+  'toggle': [
+    {'name': 'ghost-off', 'with': {'label': 'Bold', 'icon': 'pencil'}},
+    {'name': 'ghost-on', 'with': {'label': 'Bold', 'icon': 'pencil', 'pressed': true}},
+    {'name': 'outline-off', 'with': {'label': 'Bold', 'icon': 'pencil', 'variant': 'outline'}},
+    {'name': 'outline-on', 'with': {'label': 'Bold', 'icon': 'pencil', 'variant': 'outline', 'pressed': true}},
+    {'name': 'small', 'with': {'label': 'Bold', 'icon': 'pencil', 'size': 'sm'}},
+    {'name': 'large', 'with': {'label': 'Bold', 'icon': 'pencil', 'size': 'lg'}},
+    {'name': 'icon-only', 'with': {'label': 'Bold', 'icon': 'pencil', 'labelHidden': true}},
+    {'name': 'icon-only-on', 'with': {'label': 'Bold', 'icon': 'pencil', 'labelHidden': true, 'pressed': true}},
+    {'name': 'without-icon', 'with': {'label': 'Bold'}},
+    {'name': 'ghost-hover', 'with': {'label': 'Bold', 'icon': 'pencil'}, 'do': [{'hover': 'control'}]},
+    {'name': 'outline-hover', 'with': {'label': 'Bold', 'icon': 'pencil', 'variant': 'outline'}, 'do': [{'hover': 'control'}]},
+    {'name': 'on-hover', 'with': {'label': 'Bold', 'icon': 'pencil', 'pressed': true}, 'do': [{'hover': 'control'}]},
+    {'name': 'pressed', 'with': {'label': 'Bold', 'icon': 'pencil'}, 'do': [{'hold': {'part': 'control', 'ms': 500}}]},
+    {'name': 'on-pressed', 'with': {'label': 'Bold', 'icon': 'pencil', 'pressed': true}, 'do': [{'hold': {'part': 'control', 'ms': 500}}]},
+    {'name': 'focus', 'with': {'label': 'Bold', 'icon': 'pencil'}, 'do': [{'focus': 'control'}]},
+    {'name': 'disabled', 'with': {'label': 'Bold', 'icon': 'pencil', 'disabled': true}},
+    {'name': 'disabled-on', 'with': {'label': 'Bold', 'icon': 'pencil', 'pressed': true, 'disabled': true}},
+    {'name': 'long-text', 'with': {'label': 'Show the hidden files of every project on this device', 'icon': 'eye', 'variant': 'outline'}, 'window': {'width': 320, 'height': 200}},
+    {'name': 'large-text', 'with': {'label': 'Bold', 'icon': 'pencil'}, 'textScale': 2},
+    {'name': 'large-text-icon-only', 'with': {'label': 'Bold', 'icon': 'pencil', 'labelHidden': true}, 'textScale': 2},
+  ],
   // end of Toggle
 
   // Toggle Group
-  // not built yet
+  'toggle-group': [
+    {'name': 'single', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light'}, {'value': 'dark', 'label': 'Dark'}], 'value': 'system'}},
+    {'name': 'nothing-chosen', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light'}, {'value': 'dark', 'label': 'Dark'}]}},
+    {'name': 'multiple', 'with': {'label': 'Format', 'items': [{'value': 'bold', 'label': 'Bold'}, {'value': 'italic', 'label': 'Italic'}, {'value': 'underline', 'label': 'Underline'}], 'multiple': true, 'value': ['bold', 'italic']}},
+    {'name': 'with-icons', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System', 'icon': 'eye'}, {'value': 'light', 'label': 'Light', 'icon': 'eye'}, {'value': 'dark', 'label': 'Dark', 'icon': 'eye'}], 'value': 'light'}},
+    {'name': 'icon-only', 'with': {'label': 'Format', 'items': [{'value': 'bold', 'label': 'Bold', 'icon': 'pencil', 'labelHidden': true}, {'value': 'italic', 'label': 'Italic', 'icon': 'pencil', 'labelHidden': true}, {'value': 'underline', 'label': 'Underline', 'icon': 'pencil', 'labelHidden': true}], 'value': 'bold'}},
+    {'name': 'stretch', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light'}, {'value': 'dark', 'label': 'Dark'}], 'value': 'light', 'stretch': true}},
+    {'name': 'hover', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light'}, {'value': 'dark', 'label': 'Dark'}], 'value': 'system'}, 'do': [{'hover': 'item/light'}]},
+    {'name': 'focus', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light'}, {'value': 'dark', 'label': 'Dark'}], 'value': 'system'}, 'do': [{'focus': 'item/system'}]},
+    {'name': 'disabled', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light'}, {'value': 'dark', 'label': 'Dark'}], 'value': 'system', 'disabled': true}},
+    {'name': 'disabled-item', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light', 'disabled': true}, {'value': 'dark', 'label': 'Dark'}], 'value': 'system'}},
+    {'name': 'long-list', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'Follow this device'}, {'value': 'light', 'label': 'Always light'}, {'value': 'dark', 'label': 'Always dark'}, {'value': 'contrast', 'label': 'High contrast'}], 'value': 'system'}, 'window': {'width': 320, 'height': 200}},
+    {'name': 'large-text', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light'}, {'value': 'dark', 'label': 'Dark'}], 'value': 'light'}, 'textScale': 2},
+  ],
   // end of Toggle Group
 
   // Tooltip
@@ -156,7 +279,27 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Tooltip
 
   // Typography
-  // not built yet
+  'typography': [
+    {'name': 'body', 'with': {'text': 'The quick brown fox jumps over the lazy dog.'}},
+    {'name': 'display', 'with': {'text': 'The quick brown fox', 'variant': 'display'}},
+    {'name': 'title', 'with': {'text': 'The quick brown fox', 'variant': 'title'}},
+    {'name': 'heading', 'with': {'text': 'The quick brown fox', 'variant': 'heading'}},
+    {'name': 'subheading', 'with': {'text': 'The quick brown fox', 'variant': 'subheading'}},
+    {'name': 'label', 'with': {'text': 'The quick brown fox', 'variant': 'label'}},
+    {'name': 'caption', 'with': {'text': 'The quick brown fox', 'variant': 'caption'}},
+    {'name': 'caption-strong', 'with': {'text': 'The quick brown fox', 'variant': 'captionStrong'}},
+    {'name': 'micro', 'with': {'text': 'The quick brown fox', 'variant': 'micro'}},
+    {'name': 'code', 'with': {'text': 'const x = 42', 'variant': 'code'}},
+    {'name': 'muted', 'with': {'text': 'Muted text', 'tone': 'muted'}},
+    {'name': 'primary', 'with': {'text': 'Primary text', 'tone': 'primary'}},
+    {'name': 'success', 'with': {'text': 'Success text', 'tone': 'success'}},
+    {'name': 'warning', 'with': {'text': 'Warning text', 'tone': 'warning'}},
+    {'name': 'destructive', 'with': {'text': 'Destructive text', 'tone': 'destructive'}},
+    {'name': 'with-level', 'with': {'text': 'Section heading', 'variant': 'heading', 'level': 1}},
+    {'name': 'max-lines', 'with': {'text': 'This is a long paragraph that should be truncated after two lines. It keeps going and going to make sure it overflows.', 'maxLines': 2}, 'window': {'width': 320, 'height': 200}},
+    {'name': 'long-text', 'with': {'text': 'Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.'}, 'window': {'width': 320, 'height': 200}},
+    {'name': 'large-text', 'with': {'text': 'The quick brown fox', 'variant': 'heading'}, 'textScale': 2},
+  ],
   // end of Typography
 };
 
@@ -167,7 +310,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Alert Dialog
 
   // Badge
-  // not built yet
+  'badge': {},
   // end of Badge
 
   // Button
@@ -175,11 +318,11 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Button
 
   // Card
-  // not built yet
+  'card': {},
   // end of Card
 
   // Checkbox
-  // not built yet
+  'checkbox': {'onCheckedChange': 'checked', 'onMixedChange': 'mixed'},
   // end of Checkbox
 
   // Combobox
@@ -207,11 +350,11 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Input Group
 
   // Item
-  // not built yet
+  'item': {},
   // end of Item
 
   // Label
-  // not built yet
+  'label': {},
   // end of Label
 
   // Popover
@@ -219,7 +362,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Popover
 
   // Radio Group
-  // not built yet
+  'radio-group': {'onValueChange': 'value'},
   // end of Radio Group
 
   // Select
@@ -227,7 +370,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Select
 
   // Separator
-  // not built yet
+  'separator': {},
   // end of Separator
 
   // Spinner
@@ -239,7 +382,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Switch
 
   // Tabs
-  // not built yet
+  'tabs': {'onValueChange': 'value'},
   // end of Tabs
 
   // Textarea
@@ -251,11 +394,11 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Toast
 
   // Toggle
-  // not built yet
+  'toggle': {'onPressedChange': 'pressed'},
   // end of Toggle
 
   // Toggle Group
-  // not built yet
+  'toggle-group': {'onValueChange': 'value'},
   // end of Toggle Group
 
   // Tooltip
@@ -263,6 +406,6 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Tooltip
 
   // Typography
-  // not built yet
+  'typography': {},
   // end of Typography
 };

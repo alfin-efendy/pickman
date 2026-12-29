@@ -1,0 +1,148 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Textarea",
+  "use": "Several lines of text.",
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "label": { "type": "string", "required": "outsideField", "about": "A Field around it draws it." },
+    "value": { "type": "string", "default": "", "event": "onValueChange" },
+    "placeholder": { "type": "string", "about": "An example, never the only label." },
+    "mono": { "type": "boolean", "default": false, "about": "Text style `code`." },
+    "minRows": { "type": "number", "default": 2, "about": "The number of visible rows at the start." },
+    "maxRows": { "type": "number", "default": 8, "about": "It grows with its text from `minRows` to `maxRows` rows, without motion, then it scrolls inside." },
+    "readOnly": { "type": "boolean", "default": false },
+    "invalid": { "type": "boolean", "default": false },
+    "disabled": { "type": "boolean", "default": false },
+    "name": { "type": "string", "only": ["web"], "about": "Name of the value in a form." }
+  },
+  "parts": {
+    "control": {
+      "paddingX": "{space.s16}",
+      "paddingY": "{space.s12}",
+      "radius": "{radius.container}",
+      "fill": "none",
+      "line": { "state": { "rest": "{color.border}", "hover": "{color.borderStrong}", "focus": "{color.ring}", "error": "{color.destructive.outline}" } },
+      "lineWidth": { "state": { "rest": 1, "focus": 2 } },
+      "ring": { "state": { "error": "{color.destructive.tintHover}" } },
+      "ringWidth": 2,
+      "ringGap": 0,
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } },
+      "about": "As high as its rows and the padding. The focus line shows whenever it has the focus. With an error and the focus, the line is 2 wide in `destructive.outline`, and the ring outside it stays."
+    },
+    "text": { "on": "control", "text": { "mono": { "true": "{text.code}", "false": "{text.body}" } }, "color": "{color.foreground}" },
+    "placeholder": { "on": "control", "text": { "mono": { "true": "{text.code}", "false": "{text.body}" } }, "color": "{color.mutedForeground}" },
+    "caret": { "on": "control", "color": "{color.foreground}" },
+    "selection": { "about": "Behind the selected text.", "fill": "{color.selection}" }
+  },
+  "numbers": {
+    "ownWidth": { "value": 208, "unit": "px", "about": "Its width where the parent sets no limit. Else it is as wide as its parent allows." },
+    "fingerTextSize": { "value": 16, "unit": "px", "only": ["web"], "about": "The text size on devices whose main pointer is a finger, also with `mono`." },
+    "fingerLineHeight": { "value": 24, "unit": "px", "only": ["web"], "about": "The line height that goes with `fingerTextSize`." }
+  },
+  "motion": [
+    { "what": "control.x", "when": "an error appears, and not when only its text changes", "values": [0, -6, 6, -4, 4, -2, 0], "duration": 450, "curve": "linear" },
+    { "what": "control.line", "when": "hover or focus changes, or an error appears or goes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "control.ring", "when": "an error appears or goes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
+  ],
+  "keys": [
+    { "key": "Enter", "does": "Adds a line." },
+    { "key": "Tab", "does": "Goes to the next control." }
+  ],
+  "access": { "role": "textbox", "name": "label", "states": ["invalid", "required", "disabled"] },
+  "cases": [
+    {
+      "it": "is announced as a multiline text field with its label",
+      "with": { "label": "Notes" },
+      "do": [],
+      "expect": { "access": { "role": "textbox", "name": "Notes" } }
+    },
+    {
+      "it": "adds a line on Enter",
+      "with": { "label": "Notes" },
+      "do": [{ "focus": "control" }, { "type": "one" }, { "key": "Enter" }, { "type": "two" }],
+      "expect": { "options": { "value": "one\ntwo" }, "focus": "control", "size": { "control": { "height": 64 } } }
+    },
+    {
+      "it": "is 20 higher with a third line",
+      "with": { "label": "Notes" },
+      "do": [{ "focus": "control" }, { "type": "1" }, { "key": "Enter" }, { "type": "2" }, { "key": "Enter" }, { "type": "3" }],
+      "expect": { "options": { "value": "1\n2\n3" }, "size": { "control": { "height": 84 } } }
+    },
+    {
+      "it": "grows up to maxRows",
+      "with": { "label": "Notes" },
+      "do": [
+        { "focus": "control" },
+        { "type": "1" },
+        { "key": "Enter" },
+        { "type": "2" },
+        { "key": "Enter" },
+        { "type": "3" },
+        { "key": "Enter" },
+        { "type": "4" },
+        { "key": "Enter" },
+        { "type": "5" },
+        { "key": "Enter" },
+        { "type": "6" },
+        { "key": "Enter" },
+        { "type": "7" },
+        { "key": "Enter" },
+        { "type": "8" }
+      ],
+      "expect": { "size": { "control": { "height": 184 } } }
+    },
+    {
+      "it": "is not higher with a ninth line",
+      "with": { "label": "Notes" },
+      "do": [
+        { "focus": "control" },
+        { "type": "1" },
+        { "key": "Enter" },
+        { "type": "2" },
+        { "key": "Enter" },
+        { "type": "3" },
+        { "key": "Enter" },
+        { "type": "4" },
+        { "key": "Enter" },
+        { "type": "5" },
+        { "key": "Enter" },
+        { "type": "6" },
+        { "key": "Enter" },
+        { "type": "7" },
+        { "key": "Enter" },
+        { "type": "8" },
+        { "key": "Enter" },
+        { "type": "9" }
+      ],
+      "expect": { "options": { "value": "1\n2\n3\n4\n5\n6\n7\n8\n9" }, "size": { "control": { "height": 184 } } }
+    },
+    {
+      "it": "does nothing while disabled",
+      "with": { "label": "Notes", "disabled": true },
+      "do": [{ "press": "control" }, { "type": "kes" }, { "key": "Enter" }],
+      "expect": { "options": { "value": "" }, "events": [], "focus": null, "access": { "role": "textbox", "name": "Notes", "disabled": true } }
+    },
+    { "it": "is skipped by Tab while disabled", "with": { "label": "Notes", "disabled": true }, "do": [{ "key": "Tab" }], "expect": { "focus": null } },
+    {
+      "it": "shows a value that the application sets and fires nothing",
+      "with": { "label": "Notes" },
+      "do": [{ "set": { "value": "hello" } }],
+      "expect": { "events": [], "access": { "role": "textbox", "name": "Notes", "value": "hello" } }
+    }
+  ],
+  "differences": {
+    "web": ["On devices whose main pointer is a finger, the text is 16 on a line of 24, also with `mono`, because Safari on iOS zooms the page for smaller text."],
+    "flutter": [
+      "Flutter has no text field outside Material and Cupertino, so the kit builds it on `EditableText`: tap, double tap and long press, two handles, and a toolbar with \"Cut\", \"Copy\", \"Paste\" and \"Select all\". A magnifier is left out.",
+      "The toolbar shows only what can act: \"Copy\" and \"Select all\" while `readOnly`, neither \"Cut\" nor \"Copy\" for a password, and no \"Paste\" with an empty clipboard.",
+      "On iOS the kit uses the system's own menu through `SystemContextMenu`. A read-only field gets the kit's toolbar there too, because the system has no menu for it.",
+      "The handles and the toolbar have the values of the parts `handle`, `toolbar` and `toolbarItem` of Input."
+    ]
+  }
+}

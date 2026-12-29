@@ -2,7 +2,7 @@
 id: ui-kit-foundation/53
 type: task
 title: "The components of step 2 are compared on three platforms"
-status: ready-for-agent
+status: done
 blocked_by: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52]
 covers: [R18, R26, SC1]
 areas: [review/step-2]
