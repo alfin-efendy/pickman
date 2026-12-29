@@ -14,39 +14,43 @@ class LabelName extends ChangeNotifier {
 
   static final _all = Expando<LabelName>();
 
-  Object? _label;
+  RenderExcludeSemantics? _label;
+  Object? _taker;
 
   /// Null while no Label names the control.
   String? get text => _text;
   String? _text;
 
-  /// How many controls take the text as their name.
-  var _takers = 0;
-
-  /// Whether a control says the text of [label], which then says nothing itself.
-  bool isSaidFor(Object label) => _takers > 0 && _label == label;
-
-  /// [label] stands for the Label itself. Where two name one control, the last one counts.
-  void give(Object label, String text) {
+  /// Where two name one control, the last one counts.
+  void give(RenderExcludeSemantics label, String text) {
     if (_label == label && _text == text) return;
+    _label?.excluding = false;
     _label = label;
     _text = text;
+    label.excluding = false;
     _tell();
   }
 
-  void takeBack(Object label) {
+  void takeBack(RenderExcludeSemantics label) {
     if (_label != label) return;
+    label.excluding = false;
     _label = null;
     _text = null;
     _tell();
   }
 
-  void _take() {
-    if (++_takers == 1) _tell();
+  // Update the semantics before Flutter assembles this frame's tree. A rebuild
+  // in the next frame would leave two names when a control comes and none when it goes.
+  String? _take(Object control) {
+    _taker = control;
+    _label?.excluding = true;
+    return text;
   }
 
-  void _leave() {
-    if (--_takers == 0) _tell();
+  void _leave(Object control) {
+    if (_taker != control) return;
+    _taker = null;
+    _label?.excluding = false;
   }
 
   /// A Label and its control tell this while they are built, so what depends on it waits for the next
@@ -89,30 +93,37 @@ class _LabelNameBuilderState extends State<LabelNameBuilder> {
   }
 
   @override
-  void dispose() {
+  void deactivate() {
     _stop();
-    super.dispose();
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _listen();
   }
 
   void _listen() {
     _stop();
     _name = switch (widget.control) {
-      final control? =>
-        LabelName.of(control)
-          ..addListener(_changed)
-          .._take(),
+      final control? => LabelName.of(control)..addListener(_changed),
       null => null,
     };
   }
 
-  void _stop() => _name
-    ?..removeListener(_changed)
-    .._leave();
+  void _stop() {
+    _name
+      ?..removeListener(_changed)
+      .._leave(this);
+    _name = null;
+  }
 
   void _changed() => setState(() {});
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _name?.text);
+  Widget build(BuildContext context) =>
+      widget.builder(context, _name?._take(this));
 }
 
 /// What a screen reader gets of a control: [properties], with the text of the Label that names

@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../shared/label_name.dart';
@@ -32,46 +33,54 @@ class PmLabel extends StatefulWidget {
   State<PmLabel> createState() => _PmLabelState();
 }
 
+/// The control can silence this text when it takes the name, even when
+/// it is built later than the Label in the same frame.
+class _LabelText extends SingleChildRenderObjectWidget {
+  const _LabelText({
+    required this.name,
+    required this.text,
+    required super.child,
+  });
+
+  final LabelName? name;
+  final String text;
+
+  @override
+  _RenderLabelText createRenderObject(BuildContext context) =>
+      _RenderLabelText(this);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderLabelText renderObject,
+  ) => renderObject.update(this);
+}
+
+class _RenderLabelText extends RenderExcludeSemantics {
+  _RenderLabelText(this._label) : super(excluding: false);
+
+  _LabelText _label;
+
+  void update(_LabelText label) {
+    if (attached && _label.name != label.name) _label.name?.takeBack(this);
+    _label = label;
+    if (attached) label.name?.give(this, label.text);
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _label.name?.give(this, _label.text);
+  }
+
+  @override
+  void detach() {
+    _label.name?.takeBack(this);
+    super.detach();
+  }
+}
+
 class _PmLabelState extends State<PmLabel> {
-  LabelName? _name;
-
-  @override
-  void initState() {
-    super.initState();
-    _give();
-  }
-
-  @override
-  void didUpdateWidget(PmLabel before) {
-    super.didUpdateWidget(before);
-    if (before.control != widget.control) {
-      _takeBack();
-      _give();
-    } else {
-      _name?.give(this, widget.text);
-    }
-  }
-
-  @override
-  void dispose() {
-    _takeBack();
-    super.dispose();
-  }
-
-  void _give() => _name = switch (widget.control) {
-    final control? =>
-      LabelName.of(control)
-        ..addListener(_changed)
-        ..give(this, widget.text),
-    null => null,
-  };
-
-  void _takeBack() => _name
-    ?..removeListener(_changed)
-    ..takeBack(this);
-
-  void _changed() => setState(() {});
-
   void _press() {
     final control = widget.control;
     if (control == null) return;
@@ -105,9 +114,9 @@ class _PmLabelState extends State<PmLabel> {
               opacity: look.textOpacity(
                 states: {if (disabled) LookState.disabled},
               ),
-              child: ExcludeSemantics(
-                // The control says it as its name.
-                excluding: _name?.isSaidFor(this) ?? false,
+              child: _LabelText(
+                name: control == null ? null : LabelName.of(control),
+                text: text,
                 child: Text(
                   text,
                   style: look.textText().style.copyWith(

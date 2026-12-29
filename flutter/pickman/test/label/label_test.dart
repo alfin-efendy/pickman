@@ -264,6 +264,40 @@ void main() {
     });
   });
 
+  for (final below in [false, true]) {
+    testWidgets(
+      'the name occurs once even in the frame a control comes or goes, label below: $below',
+      (tester) async {
+        final name = PmLabel(
+          text: 'Named',
+          control: node,
+          key: const ValueKey('label'),
+        );
+        final control = PmSwitch(label: 'Own', focusNode: node);
+        for (final present in [true, false, true]) {
+          await tester.pumpWidget(
+            app(
+              Column(
+                children: [
+                  if (present && below) control,
+                  name,
+                  if (present && !below) control,
+                ],
+              ),
+            ),
+          );
+          expect(allAnnouncedAs(tester, 'Named'), hasLength(1));
+          await tester.pumpAndSettle();
+          if (present) {
+            controlNamed(tester, 'Named');
+          } else {
+            expect(allAnnouncedAs(tester, 'Named'), hasLength(1));
+          }
+        }
+      },
+    );
+  }
+
   testWidgets('it is a plain text as long as no control says its text', (
     tester,
   ) async {
