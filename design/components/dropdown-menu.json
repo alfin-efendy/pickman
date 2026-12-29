@@ -1,0 +1,242 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "DropdownMenu",
+  "use": "A list of actions behind a button.",
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "open": { "type": "boolean", "default": false, "event": "onOpenChange" },
+    "trigger": { "type": "content", "required": true },
+    "label": { "type": "string", "required": true, "about": "Announced only." },
+    "items": {
+      "type": "list",
+      "required": true,
+      "entries": {
+        "action": {
+          "label": { "type": "string", "required": true },
+          "icon": { "type": "icon" },
+          "shortcut": { "type": "string", "about": "Shown beside the label. It does not bind the key." },
+          "destructive": { "type": "boolean", "default": false },
+          "disabled": { "type": "boolean", "default": false },
+          "onPress": { "type": "event" }
+        },
+        "check": {
+          "label": { "type": "string", "required": true },
+          "checked": { "type": "boolean", "default": false, "event": "onCheckedChange" },
+          "disabled": { "type": "boolean", "default": false }
+        },
+        "radio": {
+          "value": { "type": "string", "default": null, "event": "onValueChange" },
+          "options": {
+            "type": "list",
+            "entries": {
+              "item": {
+                "value": { "type": "string", "required": true },
+                "label": { "type": "string", "required": true },
+                "disabled": { "type": "boolean", "default": false }
+              }
+            }
+          }
+        },
+        "submenu": {
+          "label": { "type": "string", "required": true },
+          "icon": { "type": "icon" },
+          "disabled": { "type": "boolean", "default": false },
+          "items": { "type": "list", "entries": "items" }
+        },
+        "groupLabel": {
+          "label": { "type": "string", "required": true }
+        },
+        "separator": {}
+      }
+    },
+    "side": { "type": "enum", "values": ["top", "right", "bottom", "left"], "default": "bottom" },
+    "align": { "type": "enum", "values": ["start", "center", "end"], "default": "start" }
+  },
+  "parts": {
+    "panel": {
+      "offset": 8,
+      "paddingX": "{space.s8}",
+      "paddingY": "{space.s8}",
+      "minWidth": 192,
+      "maxWidth": 320,
+      "radius": "{radius.panel}",
+      "fill": "{color.background}",
+      "line": "{color.border}",
+      "shadow": "{shadow.panel}"
+    },
+    "highlight": {
+      "about": "A fill behind the active row. It glides on glide after the pointer and jumps after a key.",
+      "radius": "{radius.row}",
+      "fill": { "destructive": { "true": "{color.destructive.tint}", "false": "{color.hover}" } }
+    },
+    "row": {
+      "on": "panel",
+      "height": { "device": { "pointer": "{control.pointer.row}", "touch": "{control.touch.row}" } },
+      "paddingX": "{space.s12}",
+      "gap": "{space.s8}",
+      "radius": "{radius.row}",
+      "text": "{text.body}",
+      "color": { "destructive": { "true": "{color.destructive.text}", "false": "{color.foreground}" } }
+    },
+    "icon": {
+      "about": "Before the label of an action or a submenu.",
+      "on": "row",
+      "size": 16,
+      "color": { "destructive": { "true": "{color.destructive.text}", "false": "{color.mutedForeground}" } }
+    },
+    "shortcut": {
+      "about": "At the end of an action row.",
+      "on": "row",
+      "text": "{text.caption}",
+      "color": "{color.mutedForeground}"
+    },
+    "checkIcon": {
+      "about": "The icon check at the end of a check or radio row.",
+      "on": "row",
+      "size": 14
+    },
+    "chevronIcon": {
+      "about": "The icon chevron turned to the end, on a submenu row.",
+      "on": "row",
+      "size": 16
+    },
+    "groupLabel": {
+      "on": "panel",
+      "height": { "device": { "pointer": "{control.pointer.row}", "touch": "{control.touch.row}" } },
+      "paddingX": "{space.s12}",
+      "text": "{text.captionStrong}",
+      "color": "{color.mutedForeground}"
+    },
+    "separator": {
+      "about": "A Separator with 4 above and below."
+    }
+  },
+  "numbers": {
+    "submenuOffset": { "value": 8, "unit": "px", "about": "The submenu stands this far from the panel it came from." },
+    "submenuOpensAfter": { "value": 100, "unit": "ms", "about": "The pointer rests on the row of a submenu." },
+    "submenuStaysFor": { "value": 300, "unit": "ms", "about": "While the pointer moves towards the submenu over other rows." }
+  },
+  "motion": [
+    { "what": "panel.opacity", "when": "it opens", "from": 0, "to": 1, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "panel.scale", "when": "it opens", "from": 0.94, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
+    { "what": "panel.y", "when": "it opens, travel away from the trigger", "from": 6, "to": 0, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
+    { "what": "panel.opacity", "when": "it closes", "from": 1, "to": 0, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "panel.scale", "when": "it closes", "from": 1, "to": 0.97, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "panel.y", "when": "it closes, travel away from the trigger", "from": 0, "to": 3, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "highlight.y", "when": "the pointer moves to another row", "spring": "{motion.spring.glide}" }
+  ],
+  "keys": [
+    { "key": "Enter, Space", "does": "On the trigger: opens the menu with the first row active. On a row: presses it." },
+    { "key": "ArrowDown", "does": "On the trigger: opens with the first row active. In the menu: moves to the next row." },
+    { "key": "ArrowUp", "does": "On the trigger: opens with the last row active. In the menu: moves to the previous row." },
+    { "key": "ArrowRight", "does": "Opens a submenu." },
+    { "key": "ArrowLeft", "does": "Closes a submenu." },
+    { "key": "Escape", "does": "Closes the menu or the topmost submenu." },
+    { "key": "Tab", "does": "Closes the menu and moves on." }
+  ],
+  "access": {
+    "role": "menu",
+    "name": "label",
+    "parts": {
+      "row": {
+        "role": { "entry": { "action": "menuitem", "check": "menuitemcheckbox", "radio": "menuitemradio", "submenu": "menuitem", "groupLabel": "none", "separator": "separator" } },
+        "name": "label",
+        "states": ["checked", "expanded", "disabled"]
+      }
+    }
+  },
+  "fixtures": {
+    "file": {
+      "about": "A Button \"File\" as the trigger. Rows: Rename, Copy path (shortcut Ctrl+Shift+C), a submenu Share with Copy link, a separator, Remove (destructive), Archive (disabled).",
+      "uses": { "trigger": "Button" }
+    }
+  },
+  "cases": [
+    {
+      "it": "is announced as a menu with its label",
+      "fixture": "file",
+      "do": [{ "focus": "trigger.control" }, { "key": "ArrowDown" }],
+      "expect": { "access": { "role": "menu", "name": "File" }, "visible": { "panel": true } }
+    },
+    {
+      "it": "ArrowDown on the trigger opens on the first row",
+      "fixture": "file",
+      "do": [{ "focus": "trigger.control" }, { "key": "ArrowDown" }],
+      "expect": { "focus": "row/rename", "visible": { "panel": true } }
+    },
+    {
+      "it": "r moves to Remove",
+      "fixture": "file",
+      "do": [{ "focus": "trigger.control" }, { "key": "ArrowDown" }, { "key": "r" }],
+      "expect": { "focus": "row/remove" }
+    },
+    {
+      "it": "Enter fires onPress once, closes and returns the focus",
+      "fixture": "file",
+      "do": [{ "focus": "trigger.control" }, { "key": "ArrowDown" }, { "key": "Enter" }],
+      "expect": {
+        "events": [["onOpenChange", true], ["row/rename.onPress"], ["onOpenChange", false]],
+        "focus": "trigger.control",
+        "visible": { "panel": false }
+      }
+    },
+    {
+      "it": "Space on a check row changes it and leaves the menu open",
+      "fixture": "file",
+      "with": { "items": [{ "kind": "check", "label": "Show hidden", "checked": false }] },
+      "do": [{ "focus": "trigger.control" }, { "key": "ArrowDown" }, { "key": "Space" }],
+      "expect": {
+        "events": [["onOpenChange", true], ["row/show-hidden.onCheckedChange", true]],
+        "visible": { "panel": true }
+      }
+    },
+    {
+      "it": "ArrowRight opens a submenu and ArrowLeft closes it",
+      "fixture": "file",
+      "do": [
+        { "focus": "trigger.control" },
+        { "key": "ArrowDown" },
+        { "key": "ArrowDown" },
+        { "key": "ArrowDown" },
+        { "key": "ArrowRight" }
+      ],
+      "expect": { "focus": "row/copy-link" },
+      "only": ["web", "egui"]
+    },
+    {
+      "it": "ArrowLeft closes only the submenu",
+      "fixture": "file",
+      "do": [
+        { "focus": "trigger.control" },
+        { "key": "ArrowDown" },
+        { "key": "ArrowDown" },
+        { "key": "ArrowDown" },
+        { "key": "ArrowRight" },
+        { "key": "ArrowLeft" }
+      ],
+      "expect": { "focus": "row/share", "visible": { "panel": true } },
+      "only": ["web", "egui"]
+    },
+    {
+      "it": "a disabled row is skipped",
+      "fixture": "file",
+      "do": [{ "focus": "trigger.control" }, { "key": "ArrowUp" }],
+      "expect": { "focus": "row/remove", "accessOf": { "row/archive": { "disabled": true } } }
+    },
+    {
+      "it": "Escape closes it and returns the focus",
+      "fixture": "file",
+      "do": [{ "focus": "trigger.control" }, { "key": "ArrowDown" }, { "key": "Escape" }],
+      "expect": { "focus": "trigger.control", "visible": { "panel": false } }
+    }
+  ],
+  "differences": {
+    "flutter": ["A submenu takes the place of the list with a back row, instead of opening beside it."]
+  }
+}

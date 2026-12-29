@@ -1,0 +1,41 @@
+{
+  "examples": [
+    {
+      "name": "neutral",
+      "with": { "title": "Copied to clipboard" }
+    },
+    {
+      "name": "success",
+      "with": { "title": "Session saved", "variant": "success" }
+    },
+    {
+      "name": "info",
+      "with": { "title": "A new version is available", "variant": "info" }
+    },
+    {
+      "name": "warning",
+      "with": { "title": "Storage almost full", "variant": "warning" }
+    },
+    {
+      "name": "error",
+      "with": { "title": "Upload failed", "variant": "error" }
+    },
+    {
+      "name": "loading",
+      "with": { "title": "Uploading", "variant": "loading" },
+      "moves": true
+    },
+    {
+      "name": "with-description",
+      "with": { "title": "Session saved", "description": "Your session has been saved to the cloud.", "variant": "success" }
+    },
+    {
+      "name": "with-action",
+      "with": { "title": "Session deleted", "action": { "label": "Undo" } }
+    },
+    {
+      "name": "with-description-and-action",
+      "with": { "title": "Upload failed", "description": "The file could not be sent. Check your connection.", "variant": "error", "action": { "label": "Retry" } }
+    }
+  ]
+}

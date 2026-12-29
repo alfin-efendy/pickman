@@ -1,0 +1,139 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Toast",
+  "use": "Says that something happened, without a question.",
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "title": { "type": "string", "required": true },
+    "description": { "type": "string" },
+    "variant": { "type": "enum", "values": ["neutral", "success", "info", "warning", "error", "loading"], "default": "neutral" },
+    "action": {
+      "type": "group",
+      "fields": {
+        "label": { "type": "string", "required": true },
+        "onPress": { "type": "event" }
+      },
+      "about": "At most one. A press also closes the toast."
+    },
+    "duration": { "type": "number", "default": 4000, "about": "Milliseconds. A loading toast has none and stays until an update or dismiss." }
+  },
+  "parts": {
+    "toast": {
+      "height": { "device": { "pointer": "{control.pointer.md}", "touch": "{control.touch.md}" } },
+      "maxWidth": 360,
+      "paddingStart": "{space.s12}",
+      "paddingEnd": { "action": { "set": "{space.s8}", "unset": 14 } },
+      "gap": "{space.s8}",
+      "radius": { "description": { "set": "{radius.panel}", "unset": "{radius.full}" } },
+      "fill": "{color.background}",
+      "line": "{color.borderStrong}",
+      "shadow": "{shadow.panel}"
+    },
+    "icon": {
+      "about": "Check for success, info for info, warning for warning, error for error. Loading shows a Spinner. Neutral has none.",
+      "on": "toast",
+      "size": 16,
+      "color": {
+        "variant": {
+          "success": "{color.primary.text}",
+          "info": "{color.primary.text}",
+          "warning": "{color.destructive.text}",
+          "error": "{color.destructive.text}"
+        }
+      }
+    },
+    "spinner": {
+      "about": "A Spinner in place of the icon when loading.",
+      "on": "toast",
+      "size": 16
+    },
+    "title": {
+      "on": "toast",
+      "text": "{text.label}"
+    },
+    "description": {
+      "about": "Below the title.",
+      "on": "toast",
+      "text": "{text.caption}",
+      "color": "{color.mutedForeground}"
+    },
+    "action": {
+      "on": "toast",
+      "height": 24,
+      "paddingX": "{space.s8}",
+      "radius": "{radius.full}",
+      "fill": { "state": { "rest": "{color.hover}", "pressed": "{color.pressed}" } },
+      "text": "{text.captionStrong}",
+      "color": "{color.foreground}"
+    }
+  },
+  "numbers": {
+    "maxDrawn": { "value": 3, "about": "At most three toasts are drawn." },
+    "stackOffset": { "value": 6, "unit": "px", "about": "Each toast behind the front one sits this much higher." },
+    "stackScale": { "value": 0.05, "unit": "share", "about": "Each toast behind the front one is this much smaller, from its upper edge." },
+    "windowOffset": { "value": 24, "unit": "px", "about": "Distance from the side and the lower edge of the window." },
+    "windowOffsetCompact": { "value": 16, "unit": "px", "about": "Distance above the lower edge in Flutter and below compact.", "only": ["flutter"] },
+    "swipeCloses": { "value": 48, "unit": "px", "about": "Past this a swipe closes the toast." },
+    "swipeSpeed": { "value": 500, "unit": "px/s", "about": "Faster than this a swipe closes the toast." }
+  },
+  "motion": [
+    { "what": "toast.opacity", "when": "it enters", "from": 0, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
+    { "what": "toast.y", "when": "it enters", "from": 8, "to": 0, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
+    { "what": "toast.opacity", "when": "it leaves", "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "toast.y", "when": "it leaves", "from": 0, "to": 8, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "toast.height", "when": "it comes forward", "spring": "{motion.spring.glide}" }
+  ],
+  "keys": [
+    { "key": "F6", "does": "Moves the focus to the action of the front toast, or to the toast itself. A second F6 returns it." },
+    { "key": "Escape", "does": "Closes the focused toast and returns the focus. Does not close a loading toast." }
+  ],
+  "access": {
+    "role": { "variant": { "error": "alert", "neutral": "status", "success": "status", "info": "status", "warning": "status", "loading": "status" } },
+    "name": "title",
+    "parts": {
+      "action": {
+        "role": "button",
+        "name": "label"
+      }
+    }
+  },
+  "cases": [
+    {
+      "it": "is announced and gone after 4000 ms",
+      "with": { "title": "Copied to clipboard" },
+      "do": [{ "wait": 4000 }],
+      "expect": { "announced": ["Copied to clipboard"], "visible": { "toast": false } }
+    },
+    {
+      "it": "stays past 10000 ms with the pointer over it",
+      "with": { "title": "Copied to clipboard" },
+      "do": [{ "hover": "toast" }, { "wait": 10000 }],
+      "expect": { "visible": { "toast": true } },
+      "only": ["web", "egui"]
+    },
+    {
+      "it": "action fires onPress once and closes",
+      "with": { "title": "Session deleted", "action": { "label": "Undo" } },
+      "do": [{ "press": "action" }],
+      "expect": { "events": [["action.onPress"]], "visible": { "toast": false } }
+    },
+    {
+      "it": "a loading toast stays until it is updated",
+      "with": { "title": "Uploading", "variant": "loading" },
+      "do": [{ "wait": 10000 }],
+      "expect": { "visible": { "toast": true } }
+    },
+    {
+      "it": "F6 focuses the action",
+      "with": { "title": "Session deleted", "action": { "label": "Undo" } },
+      "do": [{ "key": "F6" }],
+      "expect": { "focus": "action" }
+    }
+  ]
+}

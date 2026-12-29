@@ -1,0 +1,87 @@
+{
+  "examples": [
+    {
+      "name": "actions",
+      "fixture": "file",
+      "with": {
+        "label": "File",
+        "items": [
+          { "kind": "action", "label": "Rename", "icon": "pencil" },
+          { "kind": "action", "label": "Copy path", "shortcut": "Ctrl+Shift+C", "icon": "copy" },
+          { "kind": "separator" },
+          { "kind": "action", "label": "Remove", "destructive": true, "icon": "trash" },
+          { "kind": "action", "label": "Archive", "disabled": true }
+        ]
+      },
+      "do": [{ "press": "trigger.control" }]
+    },
+    {
+      "name": "with-check",
+      "fixture": "file",
+      "with": {
+        "label": "View",
+        "items": [
+          { "kind": "check", "label": "Show hidden", "checked": true },
+          { "kind": "check", "label": "Show empty" }
+        ]
+      },
+      "do": [{ "press": "trigger.control" }]
+    },
+    {
+      "name": "with-radio",
+      "fixture": "file",
+      "with": {
+        "label": "Sort",
+        "items": [
+          { "kind": "radio", "value": "name", "options": [
+            { "kind": "item", "value": "name", "label": "Name" },
+            { "kind": "item", "value": "date", "label": "Date" },
+            { "kind": "item", "value": "size", "label": "Size" }
+          ] }
+        ]
+      },
+      "do": [{ "press": "trigger.control" }]
+    },
+    {
+      "name": "with-submenu",
+      "fixture": "file",
+      "with": {
+        "label": "File",
+        "items": [
+          { "kind": "action", "label": "Rename" },
+          { "kind": "submenu", "label": "Share", "items": [
+            { "kind": "action", "label": "Copy link" },
+            { "kind": "action", "label": "Email" }
+          ] }
+        ]
+      },
+      "do": [{ "press": "trigger.control" }]
+    },
+    {
+      "name": "with-group-label",
+      "fixture": "file",
+      "with": {
+        "label": "Options",
+        "items": [
+          { "kind": "groupLabel", "label": "Actions" },
+          { "kind": "action", "label": "Rename" },
+          { "kind": "action", "label": "Copy path" },
+          { "kind": "separator" },
+          { "kind": "groupLabel", "label": "Danger" },
+          { "kind": "action", "label": "Remove", "destructive": true }
+        ]
+      },
+      "do": [{ "press": "trigger.control" }]
+    },
+    {
+      "name": "closed",
+      "fixture": "file",
+      "with": {
+        "label": "File",
+        "items": [
+          { "kind": "action", "label": "Rename" }
+        ]
+      }
+    }
+  ]
+}

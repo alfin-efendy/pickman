@@ -1,0 +1,53 @@
+{
+  "examples": [
+    {
+      "name": "on-hover",
+      "fixture": "key",
+      "with": { "text": "Show key" },
+      "do": [{ "hover": "trigger.control" }, { "wait": 120 }],
+      "only": ["web", "egui"]
+    },
+    {
+      "name": "on-focus",
+      "fixture": "key",
+      "with": { "text": "Show key" },
+      "do": [{ "focus": "trigger.control" }],
+      "only": ["web", "egui"]
+    },
+    {
+      "name": "side-bottom",
+      "fixture": "key",
+      "with": { "text": "Show key", "side": "bottom" },
+      "do": [{ "focus": "trigger.control" }],
+      "only": ["web", "egui"]
+    },
+    {
+      "name": "side-left",
+      "fixture": "key",
+      "with": { "text": "Show key", "side": "left" },
+      "do": [{ "focus": "trigger.control" }],
+      "only": ["web", "egui"]
+    },
+    {
+      "name": "side-right",
+      "fixture": "key",
+      "with": { "text": "Show key", "side": "right" },
+      "do": [{ "focus": "trigger.control" }],
+      "only": ["web", "egui"]
+    },
+    {
+      "name": "long-text",
+      "fixture": "key",
+      "with": { "text": "Press this button to show the key that was generated for this device" },
+      "do": [{ "focus": "trigger.control" }],
+      "only": ["web", "egui"]
+    },
+    {
+      "name": "long-press",
+      "fixture": "key",
+      "with": { "text": "Show key" },
+      "do": [{ "hold": { "part": "trigger.control", "ms": 500 } }],
+      "only": ["flutter"]
+    }
+  ]
+}
