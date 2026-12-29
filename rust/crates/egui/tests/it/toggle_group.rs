@@ -1,17 +1,19 @@
-//! ToggleGroup: what a case of its contract cannot say.
+//! Toggle Group: what a case of its contract cannot say.
 
-use std::cell::Cell;
+use std::cell::RefCell;
 
-use egui::accesskit::Role;
-use egui::{Key, Ui};
+use egui::accesskit::{Invalid, Role, Toggled};
+use egui::{Color32, Key, Rect, Ui, vec2};
+use pickman_behavior::spring::{MotionStart, Spring, Transition, transition_at};
 use pickman_egui::shared::FieldScope;
 use pickman_egui::theme::color32;
-use pickman_egui::{MotionPreference, Theme, ToggleGroup, ToggleGroupEvent, ToggleGroupItem};
-use pickman_tokens::Colors;
+use pickman_egui::{Button, Icon, MotionPreference, Theme, ToggleGroup, ToggleGroupEvent, ToggleGroupItem};
+use pickman_tokens::{Colors, Motion, Opacity};
 
-use crate::stage::{Stage, light};
+use crate::stage::{SeenText, Stage, assert_near, assert_same_place, light};
 
 const LIGHT: Colors = Colors::LIGHT;
+const MOTION: Motion = Motion::BASE;
 
 fn items() -> Vec<ToggleGroupItem<'static>> {
     vec![
@@ -21,183 +23,531 @@ fn items() -> Vec<ToggleGroupItem<'static>> {
     ]
 }
 
-fn show_single(ui: &mut Ui, value: &Cell<Option<String>>) {
-    let mut v = value.take();
-    ToggleGroup::new(items(), &mut v).label("Theme").show(ui);
-    value.set(v);
+/// What an application holds for a group with one choice, or with several.
+struct Held<T> {
+    value: RefCell<T>,
+    events: RefCell<Vec<ToggleGroupEvent>>,
 }
 
-fn single(value: &Cell<Option<String>>) -> Stage<'_> {
-    Stage::open(move |ui| show_single(ui, value))
+impl<T: Clone> Held<T> {
+    fn new(value: T) -> Self {
+        Self {
+            value: RefCell::new(value),
+            events: RefCell::default(),
+        }
+    }
+
+    fn show(&self, ui: &mut Ui, draw: impl FnOnce(&mut Ui, &mut T) -> Vec<ToggleGroupEvent>) {
+        let mut value = self.value.borrow().clone();
+        let events = draw(ui, &mut value);
+        *self.value.borrow_mut() = value;
+        self.events.borrow_mut().extend(events);
+    }
+
+    fn set(&self, value: T) {
+        *self.value.borrow_mut() = value;
+    }
 }
 
-#[test]
-fn it_is_announced_as_a_radio_group() {
-    let value = Cell::new(Some("system".to_owned()));
-    let stage = single(&value);
-    // The list is announced as a radiogroup.
-    let node = stage.node(Role::RadioGroup);
-    assert_eq!(node.label(), Some("Theme"));
+fn one(value: Option<&str>) -> Held<Option<String>> {
+    Held::new(value.map(str::to_owned))
 }
 
-#[test]
-fn arrow_right_moves_and_chooses() {
-    let value = Cell::new(Some("system".to_owned()));
-    let mut stage = single(&value);
-    stage.key(Key::Tab);
-    stage.key(Key::ArrowRight);
-    assert_eq!(value.take(), Some("light".to_owned()));
+fn several(values: &[&str]) -> Held<Vec<String>> {
+    Held::new(values.iter().map(|value| (*value).to_owned()).collect())
 }
 
-#[test]
-fn arrow_wraps_from_last_to_first() {
-    let value = Cell::new(Some("dark".to_owned()));
-    let mut stage = single(&value);
-    // Tab focuses the first item. Navigate right to get to light, then dark, then wrap to system.
-    stage.key(Key::Tab);
-    // Tab -> system is focused, ArrowRight -> light
-    stage.key(Key::ArrowRight);
-    // light is chosen, ArrowRight -> dark
-    stage.key(Key::ArrowRight);
-    // dark is chosen, ArrowRight wraps -> system
-    stage.key(Key::ArrowRight);
-    assert_eq!(value.take(), Some("system".to_owned()));
-}
-
-#[test]
-fn pressing_the_chosen_item_fires_nothing() {
-    let events = Cell::new(Vec::<ToggleGroupEvent>::new());
-    let mut stage = Stage::open(|ui| {
-        let mut v = Some("light".to_owned());
-        let answer = ToggleGroup::new(items(), &mut v).label("Theme").show(ui);
-        events.set(answer.events);
+fn theme_of(held: &Held<Option<String>>, ui: &mut Ui) {
+    held.show(ui, |ui, value| {
+        ToggleGroup::new(items(), value).label("Theme").show(ui).events
     });
-    let middle = stage.part("item/light").center();
-    stage.click(middle);
-    assert!(events.take().is_empty());
 }
 
-#[test]
-fn multiple_moves_without_choosing() {
-    let values = Cell::new(Vec::<String>::new());
-    let mut stage = Stage::open(|ui| {
-        let mut v = values.take();
-        ToggleGroup::multiple(items(), &mut v).label("Format").show(ui);
-        values.set(v);
-    });
-    stage.key(Key::Tab);
-    stage.key(Key::ArrowRight);
-    // Should have moved focus but not chosen.
-    assert!(values.take().is_empty());
-}
-
-#[test]
-fn multiple_adds_with_space() {
-    let values = Cell::new(Vec::<String>::new());
-    let events = Cell::new(Vec::<ToggleGroupEvent>::new());
-    let mut stage = Stage::open(|ui| {
-        let mut v = values.take();
-        let answer = ToggleGroup::multiple(items(), &mut v).label("Format").show(ui);
-        events.set(answer.events);
-        values.set(v);
-    });
-    stage.key(Key::Tab);
-    stage.key(Key::Space);
-    assert_eq!(values.take(), vec!["system".to_owned()]);
-}
-
-#[test]
-fn disabled_does_nothing() {
-    let value = Cell::new(None);
-    let mut stage = Stage::open(|ui| {
-        let mut v = value.take();
-        ToggleGroup::new(items(), &mut v)
-            .label("Theme")
-            .disabled(true)
-            .show(ui);
-        value.set(v);
-    });
-    let middle = stage.part("item/system").center();
-    stage.click(middle);
-    stage.key(Key::Tab);
-    assert_eq!(value.take(), None);
-}
-
-#[test]
-fn the_pill_has_the_primary_fill() {
-    let value = Cell::new(Some("system".to_owned()));
-    let mut stage = single(&value);
-    stage.wait(200.0);
-    // There should be a fill with the primary color.
-    let fills: Vec<_> = stage
-        .rects()
-        .into_iter()
-        .filter(|seen| seen.fill == color32(LIGHT.primary_fill))
-        .collect();
-    assert!(!fills.is_empty(), "the pill should be drawn");
-}
-
-#[test]
-fn without_a_selection_no_pill_is_drawn() {
-    let value = Cell::new(None);
-    let mut stage = single(&value);
-    stage.wait(200.0);
-    let fills: Vec<_> = stage
-        .rects()
-        .into_iter()
-        .filter(|seen| seen.fill == color32(LIGHT.primary_fill))
-        .collect();
-    assert!(fills.is_empty(), "no pill when nothing is chosen");
-}
-
-#[test]
-fn in_a_field_it_announces_the_field_description() {
-    let scope = FieldScope {
-        label: Some("Appearance".into()),
-        description: Some("Choose a theme.".into()),
-        ..FieldScope::default()
+/// A part of a movement between two values, so many milliseconds after it began.
+fn on_its_way(transition: Transition, from: f32, to: f32, ms: f64) -> f32 {
+    let start = MotionStart {
+        position: f64::from(from),
+        target: f64::from(to),
+        speed: 0.0,
     };
-    let stage = Stage::open(|ui| {
-        scope.clone().show(ui, |ui| {
-            let mut v = Some("system".to_owned());
-            ToggleGroup::new(items(), &mut v).label("Theme").show(ui);
-        });
-    });
-    let node = stage.node(Role::RadioGroup);
-    assert_eq!(node.label(), Some("Theme"));
-    assert_eq!(node.description(), Some("Choose a theme."));
+    transition_at(transition, start, ms).position as f32
+}
+
+const PILL: Transition = Transition::Spring(Spring {
+    stiffness: MOTION.spring_pill_stiffness,
+    damping: MOTION.spring_pill_damping,
+    mass: MOTION.spring_pill_mass,
+});
+
+/// The pieces of a text that are seen in a colour.
+fn pieces(stage: &Stage<'_>, text: &str, color: Color32) -> Vec<Rect> {
+    let texts = stage.texts().into_iter();
+    let texts = texts.filter(|seen| seen.text == text && seen.color == color);
+    texts
+        .map(|seen| seen.shown)
+        .filter(|shown| shown.is_positive())
+        .collect()
+}
+
+fn text<'a>(texts: &'a [SeenText], wanted: &str) -> &'a SeenText {
+    let mut texts = texts.iter();
+    texts
+        .find(|seen| seen.text == wanted)
+        .unwrap_or_else(|| panic!("no text {wanted}"))
 }
 
 #[test]
-fn at_rest_it_asks_for_no_frame() {
-    let value = Cell::new(Some("system".to_owned()));
-    let mut stage = single(&value);
-    stage.wait(300.0);
+fn the_pill_travels_on_its_spring_and_the_text_changes_its_colour_at_its_edge() {
+    let held = one(Some("system"));
+    let mut stage = Stage::open(|ui| theme_of(&held, ui));
+    let (from, to) = (stage.part("item/system"), stage.part("item/dark"));
+    assert_same_place(stage.part("pill"), from);
+    held.set(Some("dark".into()));
+    stage.rest();
+    assert_same_place(stage.part("pill"), from);
+
+    let (on, off) = (color32(LIGHT.primary_on), color32(LIGHT.muted_foreground));
+    stage.wait(100.0);
+    let pill = stage.part("pill");
+    assert_near(pill.left(), on_its_way(PILL, from.left(), to.left(), 100.0), 0.05);
+    assert_near(
+        pill.width(),
+        on_its_way(PILL, from.width(), to.width(), 100.0),
+        0.05,
+    );
+    let mut cuts = 0;
+    for name in ["System", "Light", "Dark"] {
+        let texts = stage.texts();
+        let whole = text(&texts, name).rect;
+        // Below the pill lies the text in the colour of an item that is not chosen, and the pill hides it.
+        assert_eq!(pieces(&stage, name, off), [whole], "{name}");
+        let inside = pieces(&stage, name, on);
+        let wanted = whole.intersect(pill);
+        if wanted.is_positive() {
+            assert_same_place(inside[0], wanted);
+            cuts += u32::from(wanted.width() < whole.width());
+        } else {
+            assert!(inside.is_empty(), "{name}: {inside:?}");
+        }
+    }
+    assert!(cuts > 0, "the edge of the pill goes through a text: {pill}");
+
+    stage.wait(500.0);
+    // The last piece of the way of a spring is long and very short to see.
+    let left = stage.part("pill").left();
+    assert_near(left, on_its_way(PILL, from.left(), to.left(), 600.0), 0.05);
+    assert_near(left, to.left(), 1.0);
+    assert_eq!(pieces(&stage, "Dark", on).len(), 1);
+    assert!(pieces(&stage, "System", on).is_empty());
+}
+
+#[test]
+fn the_first_pill_fades_in_at_its_item() {
+    let held = one(None);
+    let mut stage = Stage::open(|ui| theme_of(&held, ui));
+    assert_eq!(stage.maybe("pill"), None);
+    held.set(Some("dark".into()));
+    stage.rest();
+    let fade = Transition::Timed {
+        duration: MOTION.duration_d160,
+        curve: MOTION.curve_out,
+    };
+    for ms in [40.0, 80.0, 160.0] {
+        stage.wait(40.0_f64.max(ms / 2.0));
+        assert_same_place(stage.part("pill"), stage.part("item/dark"));
+        let alpha = f32::from(stage.fill_of(stage.part("pill")).fill.a()) / 255.0;
+        assert_near(alpha, on_its_way(fade, 0.0, 1.0, ms), 0.01);
+    }
+    stage.wait(16.0);
     assert!(stage.is_at_rest());
 }
 
 #[test]
-fn under_reduced_motion_the_pill_jumps() {
+fn with_several_choices_each_pill_fades_in_and_out_at_its_own_item() {
+    let held = several(&["dark"]);
+    let mut stage = Stage::open(|ui| {
+        held.show(ui, |ui, value| {
+            ToggleGroup::multiple(items(), value)
+                .label("Format")
+                .show(ui)
+                .events
+        });
+    });
+    let pills = |stage: &Stage<'_>| -> Vec<(Rect, u8)> {
+        let rects = stage.rects().into_iter();
+        let is_pill = |fill: Color32| fill.a() > 0 && fill.r() < 40;
+        let pills = rects.filter(|seen| is_pill(seen.fill));
+        pills.map(|seen| (seen.rect, seen.fill.a())).collect()
+    };
+    let (system, dark) = (stage.part("item/system"), stage.part("item/dark"));
+    assert_eq!(pills(&stage), [(dark, 255)]);
+
+    stage.click(system.center());
+    stage.wait(16.0);
+    let now = pills(&stage);
+    assert_eq!(
+        now.iter().map(|(rect, _)| *rect).collect::<Vec<_>>(),
+        [system, dark]
+    );
+    assert!(now[0].1 < 255, "the new one fades in: {now:?}");
+    stage.wait(160.0);
+    assert_eq!(pills(&stage), [(system, 255), (dark, 255)]);
+    // In the order of the items, and not of the presses.
+    assert_eq!(*held.value.borrow(), ["system", "dark"]);
+    assert_eq!(
+        *held.events.borrow(),
+        [ToggleGroupEvent::ValuesChange(vec![
+            "system".into(),
+            "dark".into()
+        ])]
+    );
+
+    stage.click(dark.center());
+    stage.wait(16.0);
+    let now = pills(&stage);
+    assert_eq!(now.len(), 2, "the old one fades out: {now:?}");
+    assert!(now[1].1 < 255, "{now:?}");
+    stage.wait(160.0);
+    assert_eq!(pills(&stage), [(system, 255)]);
+    assert_eq!(*held.value.borrow(), ["system"]);
+}
+
+#[test]
+fn under_reduced_motion_the_pill_stands_at_the_new_item_at_once() {
     let theme = Theme {
         motion: MotionPreference::Reduced,
         ..light()
     };
-    let value = Cell::new(Some("system".to_owned()));
-    let mut stage = Stage::with(&theme, move |ui| {
-        let mut v = value.take();
-        ToggleGroup::new(items(), &mut v).label("Theme").show(ui);
-        value.set(v);
+    let held = one(Some("system"));
+    let mut stage = Stage::with(&theme, |ui| theme_of(&held, ui));
+    held.set(Some("dark".into()));
+    stage.frame(0.0, Vec::new());
+    assert_same_place(stage.part("pill"), stage.part("item/dark"));
+}
+
+/// Four items in a parent that is 200 wide, which are wider together.
+fn narrow(held: &Held<Option<String>>, ui: &mut Ui) {
+    ui.set_max_width(200.0);
+    let items = [
+        "Follow this device",
+        "Always light",
+        "Always dark",
+        "High contrast",
+    ];
+    let items = items.map(|label| ToggleGroupItem::new(label.to_lowercase(), label));
+    held.show(ui, |ui, value| {
+        let group = ToggleGroup::new(items.to_vec(), value).label("Theme");
+        group.show(ui).events
     });
-    // Change the value.
+}
+
+#[test]
+fn a_row_that_does_not_fit_scrolls_to_the_item_with_the_focus() {
+    let held = one(Some("follow this device"));
+    let mut stage = Stage::open(|ui| narrow(&held, ui));
+    let list = stage.part("list");
+    assert_eq!(list.width(), 200.0);
+    assert!(
+        stage.part("item/high contrast").left() > list.right(),
+        "the last item is out of sight at first"
+    );
     stage.key(Key::Tab);
-    stage.key(Key::ArrowRight);
-    // Under reduced motion the pill should be at its target immediately.
-    stage.frame(16.0, Vec::new());
-    // The pill fill should be there.
-    let fills: Vec<_> = stage
-        .rects()
-        .into_iter()
-        .filter(|seen| seen.fill == color32(LIGHT.primary_fill))
-        .collect();
-    assert!(!fills.is_empty(), "pill should be drawn");
+    for (key, name) in [
+        (Key::End, "high contrast"),
+        (Key::ArrowLeft, "always dark"),
+        (Key::Home, "follow this device"),
+        (Key::ArrowLeft, "high contrast"),
+    ] {
+        stage.key(key);
+        stage.wait(600.0);
+        assert_eq!(held.value.borrow().as_deref(), Some(name));
+        let item = stage.part(&format!("item/{name}"));
+        assert!(list.contains_rect(item), "{name} is in view: {item} in {list}");
+        // Its focus line lies outside of it, and at the ends outside of the list, and nothing cuts it.
+        let line = stage.line(color32(LIGHT.ring));
+        let line = line.unwrap_or_else(|| panic!("{name} shows no focus line"));
+        assert_same_place(line.rect, item.expand(4.0));
+        assert!(
+            line.clip.contains_rect(line.rect),
+            "{} cuts {}",
+            line.clip,
+            line.rect
+        );
+    }
+}
+
+#[test]
+fn a_longer_row_ends_at_its_list_and_shows_its_text_in_full() {
+    let held = one(Some("follow this device"));
+    let stage = Stage::open(|ui| narrow(&held, ui));
+    let list = stage.part("list");
+    for seen in stage.texts() {
+        assert!(!seen.is_cut, "{} has an ellipsis", seen.text);
+        let shown = seen.shown;
+        assert!(
+            !shown.is_positive() || list.contains_rect(shown),
+            "{}: {shown}",
+            seen.text
+        );
+    }
+}
+
+#[test]
+fn in_a_field_it_takes_the_label_and_what_else_is_said() {
+    let scope = FieldScope {
+        label: Some("Appearance".into()),
+        error: Some("Choose one.".into()),
+        disabled: true,
+        ..FieldScope::default()
+    };
+    let held = one(Some("system"));
+    let mut stage = Stage::open(|ui| scope.clone().show(ui, |ui| theme_of(&held, ui)));
+    let node = stage.node(Role::RadioGroup);
+    assert_eq!(node.label(), Some("Appearance"));
+    assert_eq!(node.description(), Some("Choose one."));
+    assert_eq!(node.invalid(), Some(Invalid::True));
+    assert!(node.is_disabled());
+    // It does not look different: the Field dims it, and an error shows elsewhere.
+    assert_eq!(stage.fill().fill, color32(LIGHT.card));
+    assert_eq!(stage.line(color32(LIGHT.destructive_outline)), None);
+    let light = stage.part("item/light").center();
+    stage.click(light);
+    assert_eq!(held.value.borrow().as_deref(), Some("system"));
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus(), None);
+}
+
+#[test]
+fn tab_goes_to_one_item_and_then_out_of_the_group() {
+    let held = one(Some("light"));
+    let mut stage = Stage::open(|ui| {
+        theme_of(&held, ui);
+        Button::new("Next").show(ui);
+    });
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("item/light"));
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("control"));
+    let back = egui::Event::Key {
+        key: Key::Tab,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::SHIFT,
+    };
+    stage.frame(0.0, vec![back]);
+    stage.rest();
+    assert_eq!(stage.focus().as_deref(), Some("item/light"));
+}
+
+#[test]
+fn with_several_choices_tab_goes_to_the_last_focus_then_to_the_first_choice_then_to_the_first() {
+    let held = several(&["light", "dark"]);
+    let draw = |ui: &mut Ui| {
+        held.show(ui, |ui, value| {
+            ToggleGroup::multiple(items(), value)
+                .label("Format")
+                .show(ui)
+                .events
+        });
+        Button::new("Next").show(ui);
+    };
+    let mut stage = Stage::open(draw);
+    stage.key(Key::Tab);
+    assert_eq!(
+        stage.focus().as_deref(),
+        Some("item/light"),
+        "the first chosen one"
+    );
+    stage.key(Key::ArrowLeft);
+    assert_eq!(stage.focus().as_deref(), Some("item/system"));
+    assert!(held.events.borrow().is_empty(), "moving chooses nothing");
+    // Out, and round to the group again.
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("control"));
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("item/system"), "the last focus");
+
+    held.set(Vec::new());
+    let mut stage = Stage::open(draw);
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("item/system"), "the first");
+}
+
+#[test]
+fn tab_skips_a_group_whose_items_are_all_disabled() {
+    let held = one(None);
+    let mut stage = Stage::open(|ui| {
+        held.show(ui, |ui, value| {
+            let items = items().into_iter().map(|item| item.disabled(true));
+            let group = ToggleGroup::new(items.collect(), value).label("Theme");
+            group.show(ui).events
+        });
+        Button::new("Next").show(ui);
+    });
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("control"));
+}
+
+#[test]
+fn the_pill_stays_with_its_item_when_the_room_changes() {
+    let held = one(Some("dark"));
+    let room = RefCell::new(600.0);
+    let mut stage = Stage::open(|ui| {
+        ui.set_max_width(*room.borrow());
+        held.show(ui, |ui, value| {
+            let group = ToggleGroup::new(items(), value).label("Theme").stretch(true);
+            group.show(ui).events
+        });
+    });
+    let before = stage.part("pill");
+    *room.borrow_mut() = 300.0;
+    stage.frame(0.0, Vec::new());
+    assert_same_place(stage.part("pill"), stage.part("item/dark"));
+    assert_ne!(stage.part("pill"), before);
+    assert!(stage.is_at_rest(), "nothing glides");
+}
+
+#[test]
+fn stretched_items_are_equally_wide_with_their_label_in_the_middle() {
+    let held = one(Some("a"));
+    let stage = Stage::open(|ui| {
+        held.show(ui, |ui, value| {
+            let items = vec![
+                ToggleGroupItem::new("a", "A").icon(Icon::Eye),
+                ToggleGroupItem::new("b", "Much longer than the first"),
+            ];
+            let group = ToggleGroup::new(items, value).label("Theme").stretch(true);
+            group.show(ui).events
+        });
+    });
+    assert_eq!(stage.part("list").width(), 600.0);
+    let (a, b) = (stage.part("item/a"), stage.part("item/b"));
+    assert_near(a.width(), 298.0, 0.01);
+    assert_near(b.width(), 298.0, 0.01);
+    let texts = stage.texts();
+    let label = text(&texts, "Much longer than the first").rect;
+    assert_near(label.center().x, b.center().x, 0.51);
+    // An icon with its label is centred as one: 16 and a gap of 6 before it.
+    let label = text(&texts, "A").rect;
+    let (icon, _) = stage.pictures()[0];
+    assert_near(label.left() - icon.right(), 6.0, 0.51);
+    assert_near((icon.left() + label.right()) / 2.0, a.center().x, 0.51);
+}
+
+#[test]
+fn it_has_the_measures_of_its_contract() {
+    let held = one(Some("system"));
+    let stage = Stage::open(|ui| theme_of(&held, ui));
+    let (list, item) = (stage.part("list"), stage.part("item/system"));
+    assert_eq!(item.height(), 32.0);
+    assert_eq!(item.min, list.min + vec2(2.0, 2.0));
+    assert_eq!(list.height(), 36.0);
+    assert_near(stage.part("item/light").left(), item.right(), 0.01);
+    let texts = stage.texts();
+    assert_near(text(&texts, "System").rect.left() - item.left(), 14.0, 0.01);
+    let ground = stage.fill();
+    assert_eq!((ground.rect, ground.fill), (list, color32(LIGHT.card)));
+}
+
+#[test]
+fn hover_is_the_colour_of_the_foreground() {
+    let held = one(Some("system"));
+    let mut stage = Stage::open(|ui| theme_of(&held, ui));
+    let light = stage.part("item/light").center();
+    stage.point(light);
+    stage.wait(160.0);
+    assert_eq!(pieces(&stage, "Light", color32(LIGHT.foreground)).len(), 1);
+    assert_eq!(pieces(&stage, "Dark", color32(LIGHT.muted_foreground)).len(), 1);
+}
+
+#[test]
+fn disabled_dims_the_group_once_or_one_item() {
+    let alpha = |color: Color32| f32::from(color.a()) / 255.0;
+    let held = one(Some("system"));
+    let stage = Stage::open(|ui| {
+        held.show(ui, |ui, value| {
+            let mut items = items();
+            items[1].disabled = true;
+            let group = ToggleGroup::new(items, value).label("Theme").disabled(true);
+            group.show(ui).events
+        });
+    });
+    let dimmed = Opacity::BASE.disabled;
+    assert_near(alpha(stage.fill().fill), dimmed, 0.01);
+    let pill = stage.fill_of(stage.part("pill")).fill;
+    assert_ne!(pill, color32(LIGHT.primary_fill), "the pill is dimmed too");
+    let texts = stage.texts();
+    // A disabled item in a disabled group is not dimmed a second time.
+    assert_eq!(text(&texts, "Light").color, text(&texts, "Dark").color);
+
+    let held = one(Some("system"));
+    let stage = Stage::open(|ui| {
+        held.show(ui, |ui, value| {
+            let mut items = items();
+            items[1].disabled = true;
+            ToggleGroup::new(items, value).label("Theme").show(ui).events
+        });
+    });
+    let texts = stage.texts();
+    assert_near(alpha(text(&texts, "Light").color), dimmed, 0.01);
+    assert_eq!(text(&texts, "Dark").color, color32(LIGHT.muted_foreground));
+    assert_eq!(
+        stage.fill_of(stage.part("pill")).fill,
+        color32(LIGHT.primary_fill)
+    );
+}
+
+#[test]
+fn of_two_items_with_one_value_the_first_is_chosen() {
+    let held = one(Some("light"));
+    let stage = Stage::open(|ui| {
+        held.show(ui, |ui, value| {
+            let items = vec![
+                ToggleGroupItem::new("light", "First"),
+                ToggleGroupItem::new("light", "Second"),
+            ];
+            ToggleGroup::new(items, value).label("Theme").show(ui).events
+        });
+    });
+    let radios = stage.nodes(Role::RadioButton);
+    let chosen = radios.iter().map(|node| (node.label(), node.toggled()));
+    assert_eq!(
+        chosen.collect::<Vec<_>>(),
+        [
+            (Some("First"), Some(Toggled::True)),
+            (Some("Second"), Some(Toggled::False)),
+        ]
+    );
+}
+
+#[test]
+fn several_choices_are_buttons_that_are_pressed_or_not() {
+    let held = several(&["light"]);
+    let stage = Stage::open(|ui| {
+        held.show(ui, |ui, value| {
+            ToggleGroup::multiple(items(), value)
+                .label("Format")
+                .show(ui)
+                .events
+        });
+    });
+    assert_eq!(stage.node(Role::Group).label(), Some("Format"));
+    let states = stage.nodes(Role::Button).into_iter().map(|node| node.toggled());
+    assert_eq!(
+        states.collect::<Vec<_>>(),
+        [Some(Toggled::False), Some(Toggled::True), Some(Toggled::False)]
+    );
+}
+
+#[test]
+fn at_rest_it_asks_for_no_frame() {
+    let held = one(Some("system"));
+    let mut stage = Stage::open(|ui| narrow(&held, ui));
+    assert!(stage.is_at_rest());
+    held.set(Some("always dark".into()));
+    stage.rest();
+    assert!(!stage.is_at_rest());
+    stage.wait(2500.0);
+    assert!(stage.is_at_rest());
 }

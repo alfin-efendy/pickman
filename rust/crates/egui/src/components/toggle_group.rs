@@ -1,30 +1,33 @@
 #[rustfmt::skip]
 pub(crate) mod look;
 
-use egui::style::ScrollAnimation;
-use egui::{
-    CornerRadius, Id, Key, Rect, Role, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
-};
-use pickman_behavior::group::{self, GroupKey, GroupOptions};
+use egui::accesskit::Role;
+use egui::{Id, Sense, Ui, UiBuilder, WidgetInfo, vec2};
+use pickman_behavior::group::GroupDirection;
 
-use crate::shared::look::{Choices, IconOption, States};
-use crate::shared::{FieldScope, PressOptions, cut_text, fading, part, pressable, take_room};
-use crate::theme::{Theme, color32, paint_icon};
+use crate::shared::look::States;
+use crate::shared::{
+    ActiveEntry, Entry, EntryInk, EntryLook, EntryRow, FieldScope, PillLook, PillTarget, PressOptions,
+    Surface, bring_into_view, faint, first_with_each_value, group_focus, needs_a_name, part, pill, pressable,
+    report_values, ring_in_row, scroll_row, take_room,
+};
+use crate::theme::{Theme, report};
 use look::{ToggleGroupAnswer, ToggleGroupEvent, ToggleGroupItem, ToggleGroupValue};
 
 /// A row of options that share one pill.
 ///
-/// For a single choice:
+/// For one choice:
 /// ```ignore
-/// let mut value = Some("light".to_string());
 /// ToggleGroup::new(items, &mut value).label("Theme").show(ui);
 /// ```
 ///
-/// For multiple choices:
+/// For several choices:
 /// ```ignore
-/// let mut values = vec!["bold".to_string()];
 /// ToggleGroup::multiple(items, &mut values).label("Format").show(ui);
 /// ```
+///
+/// When the items do not fit, the row scrolls sideways.
+#[derive(Debug)]
 pub struct ToggleGroup<'a> {
     label: Option<String>,
     items: Vec<ToggleGroupItem<'a>>,
@@ -38,30 +41,27 @@ impl<'a> ToggleGroup<'a> {
     /// One choice or none.
     #[must_use]
     pub fn new(items: Vec<ToggleGroupItem<'a>>, value: &'a mut Option<String>) -> Self {
-        Self {
-            label: None,
-            items,
-            value: ToggleGroupValue::One(value),
-            stretch: false,
-            disabled: false,
-            id: None,
-        }
+        Self::with(items, ToggleGroupValue::One(value))
     }
 
-    /// Several choices.
+    /// Several choices. The list holds them in the order of `items`.
     #[must_use]
     pub fn multiple(items: Vec<ToggleGroupItem<'a>>, value: &'a mut Vec<String>) -> Self {
+        Self::with(items, ToggleGroupValue::Several(value))
+    }
+
+    fn with(items: Vec<ToggleGroupItem<'a>>, value: ToggleGroupValue<'a>) -> Self {
         Self {
             label: None,
             items,
-            value: ToggleGroupValue::Several(value),
+            value,
             stretch: false,
             disabled: false,
             id: None,
         }
     }
 
-    /// The group's name, announced only.
+    /// The name of the group, announced only. In a Field, the label of that wins.
     #[must_use]
     pub fn label(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
@@ -81,7 +81,7 @@ impl<'a> ToggleGroup<'a> {
         self
     }
 
-    /// Its id in egui. Without one, its place in the window gives it.
+    /// Its id in egui, such as for a Label that names it. Without one, its place in the window gives it.
     #[must_use]
     pub fn id(mut self, id: Id) -> Self {
         self.id = Some(id);
@@ -92,363 +92,289 @@ impl<'a> ToggleGroup<'a> {
         let theme = Theme::of(ui.ctx());
         let field = FieldScope::of(ui);
         let id = self.id.unwrap_or_else(|| ui.next_auto_id());
+        self.report(ui);
+        let is_disabled = self.disabled || field.disabled;
         let is_multiple = matches!(self.value, ToggleGroupValue::Several(_));
-        let all_disabled = self.disabled || field.disabled;
-
-        // Snapshot which items are selected before we may mutate the value.
-        let selected: Vec<bool> = self
+        let ids: Vec<_> = (0..self.items.len())
+            .map(|index| id.with(("item", index)))
+            .collect();
+        let disabled: Vec<_> = self
             .items
             .iter()
-            .map(|item| match &self.value {
-                ToggleGroupValue::One(value) => value.as_deref() == Some(item.value.as_str()),
-                ToggleGroupValue::Several(values) => values.contains(&item.value),
-            })
+            .map(|item| is_disabled || item.disabled)
             .collect();
 
-        // Measure items.
-        let n = self.items.len();
-        let item_height = look::item_height();
-        let item_px = look::item_padding_x();
-        let item_gap = look::item_gap();
-        let icon_side = look::icon_size();
-        let style = look::item_text();
-
-        let pad_x = look::list_padding_x();
-        let pad_y = look::list_padding_y();
-        let list_gap = look::list_gap();
-
-        // Measure each item's natural width.
-        let item_widths: Vec<f32> = self
-            .items
-            .iter()
-            .map(|item| {
-                let text_width = if item.label_hidden {
-                    0.0
-                } else {
-                    let text = cut_text(ui, &item.label, style, f32::MAX);
-                    text.width()
-                };
-                let icon_width = if item.icon.is_some() {
-                    icon_side + if !item.label_hidden { item_gap } else { 0.0 }
-                } else {
-                    0.0
-                };
-                let min_w = look::item_min_width(item.label_hidden);
-                (2.0 * item_px + icon_width + text_width).max(min_w.unwrap_or(0.0))
-            })
-            .collect();
-
-        // Total width with stretch or natural.
-        let inner_width: f32 = if n > 0 {
-            item_widths.iter().sum::<f32>() + list_gap * (n as f32 - 1.0)
-        } else {
-            0.0
-        };
-        let natural_width = 2.0 * pad_x + inner_width;
-        let list_width = if self.stretch {
-            ui.available_width().max(natural_width)
-        } else {
-            natural_width
-        };
-        let list_height = 2.0 * pad_y + item_height;
-
-        // Stretch: all items get equal width.
-        let stretched_width = if self.stretch && n > 0 {
-            (list_width - 2.0 * pad_x - list_gap * (n as f32 - 1.0)) / n as f32
-        } else {
-            0.0
-        };
-
-        let item_w = |i: usize| {
-            if self.stretch {
-                stretched_width
-            } else {
-                item_widths[i]
-            }
-        };
-
-        let list_rect = take_room(ui, vec2(list_width, list_height));
-
-        // Draw list background.
-        let list_response = ui.interact(list_rect, id, Sense::empty());
-        part(ui, "list", &list_response);
+        // Where several can be chosen, Tab goes back to the item that had the focus last.
+        let last = id.with("last focus");
+        let last_focused = ui.data(|data| data.get_temp::<usize>(last));
+        let last_focused = last_focused.filter(|index| is_multiple && disabled.get(*index) == Some(&false));
+        let home = last_focused.or_else(|| self.chosen().iter().position(|chosen| *chosen));
+        let focus = group_focus(ui, id, &ids, &disabled, home, GroupDirection::Row);
+        if let Some(focused) = focus.focused {
+            ui.data_mut(|data| data.insert_temp(last, focused));
+        }
+        let mut events = Vec::new();
+        if let Some(moved_to) = focus.moved_to
+            && !is_multiple
         {
-            let fill = look::list_fill(&theme.colors);
-            let fill = fading(ui, id.with("list fill"), fill);
-            let radius = CornerRadius::from(look::list_radius());
-            ui.painter().rect_filled(list_rect, radius, color32(fill));
+            events.extend(self.press(moved_to));
         }
 
-        // Announce the group.
+        let measures = EntryLook {
+            padding: look::item_padding_x(),
+            gap: look::item_gap(),
+            icon: look::icon_size(),
+            text: look::item_text(),
+        };
+        let entries: Vec<_> = self.items.iter().map(entry).collect();
+        let around = [look::list_padding_x(), look::list_gap()];
+        let row = EntryRow::lay_out(ui, &entries, measures, around, ui.available_width(), self.stretch);
+        let height = look::item_height();
+        let size = vec2(row.width, height + 2.0 * look::list_padding_y());
+        let place = take_room(ui, size);
+
+        // The items stand in the list for a screen reader too.
         let role = if is_multiple {
             Role::Group
         } else {
             Role::RadioGroup
         };
-        list_response.widget_info(|| {
-            let mut info = WidgetInfo::new(role);
-            if let Some(label) = &self.label {
-                info.label = Some(label.clone());
-            }
-            if all_disabled {
-                info.enabled = false;
-            }
-            info
+        let list = UiBuilder::new()
+            .scope_id(id)
+            .max_rect(place)
+            .accessibility_role(role);
+        let mut list = ui.new_child(list);
+        list.expand_to_include_rect(place);
+        let response = list.interact(place, id, Sense::empty());
+        let name = field.label.as_ref().or(self.label.as_ref());
+        response.widget_info(|| WidgetInfo {
+            label: name.cloned(),
+            enabled: !is_disabled && ui.is_enabled(),
+            ..WidgetInfo::new(role)
         });
+        if name.is_none() {
+            needs_a_name(ui.ctx(), id, "ToggleGroup");
+        }
         field.announce(ui, id);
+        part(ui, "list", &response);
 
-        // Work out the positions of each item.
-        let mut item_lefts = Vec::with_capacity(n);
-        let mut left = list_rect.left() + pad_x;
-        for i in 0..n {
-            item_lefts.push(left);
-            left += item_w(i) + list_gap;
-        }
+        // A Field dims all that stands in it, and so does a piece of the window that egui disables.
+        let dims = |disabled: bool| States {
+            disabled: disabled && !field.disabled && ui.is_enabled(),
+            ..States::default()
+        };
+        let ground = Surface {
+            radius: look::list_radius(),
+            fill: Some(look::list_fill(&theme.colors)),
+            opacity: look::list_opacity(dims(self.disabled)),
+            ..Surface::default()
+        };
+        ground.paint(&list, id, place);
 
-        // Draw pills behind selected items.
-        if !is_multiple {
-            let selected_index = selected.iter().position(|s| *s);
-            if let Some(si) = selected_index {
-                let target_x = item_lefts[si];
-                let target_w = item_w(si);
-
-                let pill_x = look::PILL_X_MOTION.toward(ui.ctx(), id.with("pill x"), target_x);
-                let pill_w = look::PILL_X_MOTION.toward(ui.ctx(), id.with("pill w"), target_w);
-
-                let pill_rect =
-                    Rect::from_min_size(pos2(pill_x, list_rect.top() + pad_y), vec2(pill_w, item_height));
-                let pill_response = ui.interact(pill_rect, id.with("pill"), Sense::empty());
-                part(ui, "pill", &pill_response);
-
-                let fill = fading(ui, id.with("pill fill"), look::pill_fill(&theme.colors));
-                let line_color = fading(ui, id.with("pill line"), look::pill_line(&theme.colors));
-                let radius = CornerRadius::from(look::pill_radius());
-                ui.painter().rect_filled(pill_rect, radius, color32(fill));
-                let line = Stroke::new(look::pill_line_width(), color32(line_color));
-                ui.painter()
-                    .rect_stroke(pill_rect, radius, line, StrokeKind::Inside);
-            }
-        } else {
-            for (i, is_sel) in selected.iter().enumerate() {
-                let pill_opacity =
-                    look::PILL_OPACITY_MOTION.between(ui.ctx(), id.with(("pill opacity", i)), *is_sel);
-                if pill_opacity > 0.0 {
-                    let w = item_w(i);
-                    let pill_rect = Rect::from_min_size(
-                        pos2(item_lefts[i], list_rect.top() + pad_y),
-                        vec2(w, item_height),
-                    );
-                    let fill = fading(ui, id.with(("pill fill", i)), look::pill_fill(&theme.colors));
-                    let line_color = fading(ui, id.with(("pill line", i)), look::pill_line(&theme.colors));
-                    let radius = CornerRadius::from(look::pill_radius());
-                    ui.painter().rect_filled(
-                        pill_rect,
-                        radius,
-                        color32(pickman_tokens::Color {
-                            a: (f32::from(fill.a) * pill_opacity).round() as u8,
-                            ..fill
-                        }),
-                    );
-                    let line = Stroke::new(
-                        look::pill_line_width(),
-                        color32(pickman_tokens::Color {
-                            a: (f32::from(line_color.a) * pill_opacity).round() as u8,
-                            ..line_color
-                        }),
-                    );
-                    ui.painter()
-                        .rect_stroke(pill_rect, radius, line, StrokeKind::Inside);
-                }
-            }
-        }
-
-        // Find which item is focused, for keyboard navigation.
-        let focused_item = ui.memory(|memory| {
-            let focused = memory.focused()?;
-            (0..n).find(|i| focused == id.with(("item", *i)))
+        // The focus line reaches out of an item, and has to be seen with it.
+        let ring = look::item_ring_gap() + look::item_ring_width();
+        let chosen = self.chosen().iter().position(|chosen| *chosen);
+        let active = focus.focused.or(chosen).map(|index| ActiveEntry {
+            entry: ids[index],
+            place: row.shown(index, ring),
         });
+        let presses = scroll_row(&mut list, id, active, |ui| {
+            let content = take_room(ui, vec2(row.content, size.y));
+            let places = row.rects(content.min, look::list_padding_y(), height);
+            let presses: Vec<_> = places
+                .iter()
+                .enumerate()
+                .map(|(index, item)| {
+                    let options = PressOptions {
+                        disabled: disabled[index],
+                        focus: focus.of(index),
+                        ..PressOptions::new(look::press_area())
+                    };
+                    pressable(ui, ids[index], *item, options)
+                })
+                .collect();
+            if let Some(pressed) = presses.iter().position(|press| press.fires) {
+                events.extend(self.press(pressed));
+                // Also without a movement, the new choice is drawn once more when it is in view.
+                ui.ctx().request_repaint();
+            }
 
-        // Handle keyboard navigation.
-        let arrow_key = focused_item.and_then(|_| {
-            ui.ctx().input(|input| {
-                for event in &input.events {
-                    if let egui::Event::Key {
-                        key,
-                        pressed: true,
-                        repeat: false,
-                        modifiers,
-                        ..
-                    } = event
-                        && modifiers.is_none()
-                    {
-                        match key {
-                            Key::ArrowRight => return Some(GroupKey::Next),
-                            Key::ArrowLeft => return Some(GroupKey::Previous),
-                            Key::Home => return Some(GroupKey::First),
-                            Key::End => return Some(GroupKey::Last),
-                            _ => {}
-                        }
-                    }
-                }
-                None
-            })
-        });
-
-        let disabled_flags: Vec<bool> = self
-            .items
-            .iter()
-            .map(|item| item.disabled || all_disabled)
-            .collect();
-
-        // Draw items and collect presses.
-        let mut fired_index: Option<usize> = None;
-
-        for (i, item) in self.items.iter().enumerate() {
-            let item_id = id.with(("item", i));
-            let is_sel = selected[i];
-            let w = item_w(i);
-            let item_rect =
-                Rect::from_min_size(pos2(item_lefts[i], list_rect.top() + pad_y), vec2(w, item_height));
-
-            let item_disabled = item.disabled || all_disabled;
-            let options = PressOptions {
-                disabled: item_disabled,
-                ..PressOptions::new(look::press_area())
+            let chosen = self.chosen();
+            let entries: Vec<_> = self.items.iter().map(entry).collect();
+            // The whole group is dimmed once, with every item in it.
+            let opacity = |index: usize| {
+                let is_own = self.items[index].disabled && !self.disabled;
+                look::item_opacity(dims(is_own))
             };
-            let press = pressable(ui, item_id, item_rect, options);
-            let states = press.states;
-
-            let choices = Choices {
-                selected: is_sel,
-                ..Choices::default()
-            };
-
-            // Announce the item.
-            let item_role = if is_multiple {
-                Role::Button
-            } else {
-                Role::RadioButton
-            };
-            press.response.widget_info(|| {
-                let mut info = WidgetInfo::labeled(item_role, press.response.enabled(), &item.label);
-                if is_multiple {
-                    if is_sel {
-                        info.selected = Some(true);
-                    }
+            for (index, press) in presses.iter().enumerate() {
+                let item = &self.items[index];
+                let is_chosen = chosen[index];
+                let role = if is_multiple {
+                    Role::Button
                 } else {
-                    info.selected = Some(is_sel);
-                }
-                info
-            });
-
-            // Mark part.
-            let part_name = format!("item/{}", item.value);
-            part(ui, &part_name, &press.response);
-
-            // Opacity for disabled items.
-            let dims = item.disabled && !all_disabled;
-            let _item_opacity = look::item_opacity(States {
-                disabled: dims,
-                ..states
-            });
-
-            // Draw item content.
-            let own = look::item_color(&theme.colors, choices, states);
-            let own = fading(ui, item_id.with("color"), own);
-            let color = own;
-
-            let mut content_left = item_rect.left() + item_px;
-            if let Some(icon) = &item.icon {
-                let corner = pos2(content_left, item_rect.center().y - icon_side / 2.0);
-                let place = Rect::from_min_size(corner, Vec2::splat(icon_side));
-                let mut slot = ui.new_child(UiBuilder::new().max_rect(place));
-                if dims {
-                    slot.multiply_opacity(_item_opacity);
-                }
-                match icon {
-                    IconOption::Kit(icon) => paint_icon(&slot, *icon, place, color),
-                    IconOption::Own(draw) => draw(&mut slot, place, color32(own)),
-                }
-                content_left += icon_side + if !item.label_hidden { item_gap } else { 0.0 };
-            }
-            if !item.label_hidden {
-                let max_text_w = item_rect.right() - item_px - content_left;
-                let label = cut_text(ui, &item.label, style, max_text_w);
-                let mut slot = ui.new_child(UiBuilder::new().max_rect(item_rect));
-                if dims {
-                    slot.multiply_opacity(_item_opacity);
-                }
-                label.paint(&slot, &press.response, content_left, color);
+                    Role::RadioButton
+                };
+                press.response.widget_info(|| {
+                    WidgetInfo::selected(role, press.response.enabled(), is_chosen, &item.label)
+                });
+                part(ui, &format!("item/{}", item.value), &press.response);
+                let color = look::item_color(&theme.colors, press.states);
+                let color = look::ITEM_COLOR_MOTION.toward(ui.ctx(), ids[index].with("color"), color);
+                let ink = EntryInk {
+                    seen: faint(ground.over(ui, color), opacity(index)),
+                    own: (color, ground.opacity * opacity(index)),
+                };
+                entries[index].paint(ui, places[index], measures, ink);
             }
 
-            if press.fires {
-                fired_index = Some(i);
-            }
-        }
-
-        // Handle navigation key: move focus, and for single-select also choose.
-        if let Some(group_key) = arrow_key
-            && let Some(next) = group::next_in_group(
-                n,
-                focused_item,
-                group_key,
-                &disabled_flags,
-                GroupOptions::default(),
-            )
-        {
-            let next_id = id.with(("item", next));
-            ui.memory_mut(|memory| memory.request_focus(next_id));
-            // For single-select, arrow also chooses.
-            if !is_multiple {
-                fired_index = Some(next);
-            }
-        }
-
-        // Handle the fired item.
-        let mut answer = ToggleGroupAnswer::new(list_response);
-        if let Some(i) = fired_index {
-            let item_value = &self.items[i].value;
-            match &mut self.value {
-                ToggleGroupValue::One(value) => {
-                    if value.as_deref() != Some(item_value.as_str()) {
-                        **value = Some(item_value.clone());
-                        answer
-                            .events
-                            .push(ToggleGroupEvent::ValueChange(Some(item_value.clone())));
+            let pill_of = |ui: &Ui, index: usize| Surface {
+                radius: look::pill_radius(),
+                fill: Some(ground.over(ui, look::pill_fill(&theme.colors))),
+                line: Some(ground.over(ui, look::pill_line(&theme.colors))),
+                line_width: look::pill_line_width(),
+                opacity: opacity(index),
+                ..Surface::default()
+            };
+            let show = |ui: &mut Ui, id: Id, index: usize, presence: f32, inside: &[usize]| {
+                let surface = pill_of(ui, index);
+                let target = PillTarget {
+                    entry: ids[index],
+                    rect: places[index],
+                    origin: content.min,
+                    presence,
+                };
+                let look = PillLook {
+                    surface,
+                    x: &look::PILL_X_MOTION,
+                    width: &look::PILL_WIDTH_MOTION,
+                };
+                pill(ui, id, target, look, |ui| {
+                    let color = look::chosen_text_color(&theme.colors);
+                    let ink = EntryInk {
+                        seen: surface.over(ui, ground.over(ui, color)),
+                        own: (color, ground.opacity * surface.opacity),
+                    };
+                    for index in inside {
+                        entries[*index].paint(ui, places[*index], measures, ink);
+                    }
+                });
+            };
+            let there = &look::PILL_OPACITY_MOTION;
+            if is_multiple {
+                for (index, is_chosen) in chosen.iter().enumerate() {
+                    let id = ids[index].with("pill");
+                    let presence = there.between(ui.ctx(), id.with("presence"), *is_chosen);
+                    if presence > 0.0 {
+                        show(ui, id, index, presence, &[index]);
                     }
                 }
-                ToggleGroupValue::Several(values) => {
-                    if let Some(pos) = values.iter().position(|v| v == item_value) {
-                        values.remove(pos);
-                    } else {
-                        // Add in the order of items.
-                        let order: Vec<_> = self.items.iter().map(|it| &it.value).collect();
-                        let insert_at = values
-                            .iter()
-                            .position(|v| {
-                                let vi = order.iter().position(|o| *o == v).unwrap_or(usize::MAX);
-                                let ii = order.iter().position(|o| *o == item_value).unwrap_or(usize::MAX);
-                                vi > ii
-                            })
-                            .unwrap_or(values.len());
-                        values.insert(insert_at, item_value.clone());
-                    }
-                    answer.events.push(ToggleGroupEvent::ValuesChange(values.clone()));
+            } else {
+                let id = id.with("pill");
+                let chosen = chosen.iter().position(|chosen| *chosen);
+                let presence = there.between(ui.ctx(), id.with("presence"), chosen.is_some());
+                if let Some(chosen) = chosen {
+                    // It passes over the others on its way.
+                    let all: Vec<_> = (0..entries.len()).collect();
+                    show(ui, id, chosen, presence, &all);
                 }
             }
-        }
+            presses
+        });
 
-        // Scroll focused item into view.
-        if let Some(fi) = focused_item {
-            let w = item_w(fi);
-            let item_rect = Rect::from_min_size(
-                pos2(item_lefts[fi], list_rect.top() + pad_y),
-                vec2(w, item_height),
+        // Outside of the row that scrolls, which would cut it off.
+        for (index, press) in presses.iter().enumerate() {
+            let Some(color) = look::item_ring(&theme.colors, press.states) else {
+                continue;
+            };
+            let line = Surface {
+                radius: look::item_radius(),
+                ring: Some(color),
+                ring_width: look::item_ring_width(),
+                ring_gap: look::item_ring_gap(),
+                ..Surface::default()
+            };
+            ring_in_row(
+                ui,
+                ids[index].with("focus line"),
+                place,
+                press.response.rect,
+                line,
             );
-            let shown = item_rect.expand(theme.space.s4);
-            ui.scroll_to_rect_animation(shown, None, ScrollAnimation::none());
+            if press.response.gained_focus() {
+                bring_into_view(ui, place);
+            }
         }
 
+        let mut answer = ToggleGroupAnswer::new(response);
+        if !events.is_empty() {
+            answer.response.mark_changed();
+        }
+        answer.events = events;
         answer
+    }
+
+    /// Whether each item is chosen. Of two items with one value, the first is.
+    fn chosen(&self) -> Vec<bool> {
+        let values = self.values();
+        let first = first_with_each_value(&values);
+        let is_chosen = |value: &str| match &self.value {
+            ToggleGroupValue::One(chosen) => chosen.as_deref() == Some(value),
+            ToggleGroupValue::Several(chosen) => chosen.iter().any(|chosen| chosen == value),
+        };
+        let items = values.iter().zip(first);
+        items.map(|(value, first)| first && is_chosen(value)).collect()
+    }
+
+    fn values(&self) -> Vec<&str> {
+        self.items.iter().map(|item| item.value.as_str()).collect()
+    }
+
+    /// What a press on an item changes. A press on the only chosen one changes nothing.
+    fn press(&mut self, index: usize) -> Option<ToggleGroupEvent> {
+        let value = self.items[index].value.clone();
+        match &mut self.value {
+            ToggleGroupValue::One(chosen) => {
+                if chosen.as_ref() == Some(&value) {
+                    return None;
+                }
+                **chosen = Some(value.clone());
+                Some(ToggleGroupEvent::ValueChange(Some(value)))
+            }
+            ToggleGroupValue::Several(chosen) => {
+                if chosen.contains(&value) {
+                    chosen.retain(|other| *other != value);
+                } else {
+                    chosen.push(value);
+                }
+                // One that no item has stays, behind the others.
+                chosen.sort_by_key(|value| {
+                    let place = self.items.iter().position(|item| item.value == *value);
+                    place.unwrap_or(usize::MAX)
+                });
+                Some(ToggleGroupEvent::ValuesChange(chosen.clone()))
+            }
+        }
+    }
+
+    fn report(&self, ui: &Ui) {
+        let chosen: Vec<_> = match &self.value {
+            ToggleGroupValue::One(chosen) => chosen.iter().map(String::as_str).collect(),
+            ToggleGroupValue::Several(chosen) => chosen.iter().map(String::as_str).collect(),
+        };
+        report_values(ui, "ToggleGroup", &self.values(), &chosen);
+        for item in &self.items {
+            if item.label_hidden && item.icon.is_none() {
+                let place = format!("ToggleGroup \"{}\"", item.label);
+                report(ui.ctx(), &place, "labelHidden is true, and there is no icon.");
+            }
+        }
+    }
+}
+
+fn entry<'a>(item: &'a ToggleGroupItem<'a>) -> Entry<'a> {
+    Entry {
+        label: &item.label,
+        label_hidden: item.label_hidden,
+        icon: item.icon.as_ref(),
     }
 }
