@@ -1,0 +1,5 @@
+# The toolchain of this workspace. versions.json holds the exact version that every check
+# compares against; naming it here as well would make rustup fetch a second toolchain.
+[toolchain]
+channel = "stable"
+components = ["clippy", "rustfmt"]

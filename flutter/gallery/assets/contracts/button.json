@@ -1,0 +1,140 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Button",
+  "use": "Starts an action.",
+  "insteadOf": { "Toggle": "the button stays on or off", "Switch": "it turns a setting on or off" },
+  "wording": ["Name the action with a verb: \"Add command\".", "End with an ellipsis when a dialog asks before anything happens: \"Delete all…\"."],
+  "platforms": {
+    "web": true,
+
+    "flutter": true,
+
+    "egui": true
+  },
+  "options": {
+    "label": { "type": "string", "required": true, "about": "The visible text. In the icon sizes it is not drawn and gives the accessible name." },
+    "accessibleName": { "type": "string", "about": "Announced instead of the label. It contains the label: \"Accent colour: Black and white\"." },
+    "variant": { "type": "enum", "values": ["primary", "secondary", "outline", "ghost", "destructive", "link"], "default": "primary" },
+    "size": { "type": "enum", "values": ["sm", "md", "lg", "iconSm", "icon", "iconLg"], "default": "md" },
+    "icon": { "type": "icon", "about": "Before the label. Required in the icon sizes." },
+    "iconEnd": { "type": "icon", "about": "After the label." },
+    "loading": { "type": "boolean", "default": false },
+    "disabled": { "type": "boolean", "default": false },
+    "href": { "type": "string", "only": ["web"], "about": "Renders a link." },
+    "type": { "type": "enum", "values": ["button", "submit", "reset"], "default": "button", "only": ["web"] }
+  },
+  "events": { "onPress": "A click, a tap, Enter or Space, unless the button is disabled or loading." },
+  "parts": {
+    "control": {
+      "height": {
+        "size": {
+          "sm": { "device": { "pointer": "{control.pointer.sm}", "touch": "{control.touch.sm}" } },
+          "md": { "device": { "pointer": "{control.pointer.md}", "touch": "{control.touch.md}" } },
+          "lg": { "device": { "pointer": "{control.pointer.lg}", "touch": "{control.touch.lg}" } },
+          "iconSm": { "device": { "pointer": "{control.pointer.sm}", "touch": "{control.touch.sm}" } },
+          "icon": { "device": { "pointer": "{control.pointer.md}", "touch": "{control.touch.md}" } },
+          "iconLg": { "device": { "pointer": "{control.pointer.lg}", "touch": "{control.touch.lg}" } }
+        }
+      },
+      "paddingX": { "size": { "sm": "{space.s12}", "md": "{space.s20}", "lg": "{space.s24}", "iconSm": 0, "icon": 0, "iconLg": 0 } },
+      "gap": { "size": { "sm": "{space.s6}", "md": "{space.s8}", "lg": "{space.s8}", "iconSm": 0, "icon": 0, "iconLg": 0 } },
+      "radius": "{radius.full}",
+      "fill": {
+        "variant": {
+          "primary": { "state": { "rest": "{color.primary.fill}", "hover": "{color.primary.hover}", "pressed": "{color.primary.pressed}" } },
+          "secondary": { "state": { "rest": "{color.card}", "hover": "{color.hover}", "pressed": "{color.pressed}" } },
+          "outline": { "state": { "rest": "none", "hover": "{color.hover}", "pressed": "{color.pressed}" } },
+          "ghost": { "state": { "rest": "none", "hover": "{color.hover}", "pressed": "{color.pressed}" } },
+          "destructive": { "state": { "rest": "{color.destructive.tint}", "hover": "{color.destructive.tintHover}", "pressed": "{color.destructive.tintHover}" } },
+          "link": "none"
+        }
+      },
+      "line": {
+        "variant": { "primary": "{color.primary.outline}", "secondary": "{color.border}", "outline": "{color.borderStrong}", "ghost": "none", "destructive": "none", "link": "none" }
+      },
+      "lineWidth": 1,
+      "ring": { "state": { "focus": "{color.ring}" } },
+      "ringWidth": 2,
+      "ringGap": 2,
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } },
+      "scale": { "state": { "rest": 1, "pressed": 0.97 } }
+    },
+    "label": {
+      "on": "control",
+      "text": { "size": { "sm": "{text.captionStrong}", "md": "{text.label}", "lg": "{text.subheading}", "iconSm": "none", "icon": "none", "iconLg": "none" } },
+      "color": {
+        "variant": {
+          "primary": "{color.primary.on}",
+          "secondary": "{color.foreground}",
+          "outline": "{color.foreground}",
+          "ghost": { "state": { "rest": "{color.mutedForeground}", "hover": "{color.foreground}", "pressed": "{color.foreground}" } },
+          "destructive": "{color.destructive.text}",
+          "link": "{color.primary.text}"
+        }
+      },
+      "underline": { "variant": { "link": { "state": { "rest": false, "hover": true, "pressed": true } } } }
+    },
+    "icon": { "about": "Same colour as the label.", "on": "control", "size": { "size": { "sm": 14, "md": 16, "lg": 16, "iconSm": 16, "icon": 16, "iconLg": 16 } } },
+    "spinner": {
+      "about": "A Spinner in the label's colour, before the label. In the icon sizes it takes the icon's place.",
+      "on": "control",
+      "size": { "size": { "sm": 14, "md": 16, "lg": 16, "iconSm": 16, "icon": 16, "iconLg": 16 } }
+    }
+  },
+  "motion": [
+    { "what": "control.scale", "when": "pressed or released", "spring": "{motion.spring.press}" },
+    { "what": "control.fill", "when": "hover or press changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "spinner.width", "when": "loading changes", "unit": "share", "from": 0, "to": 1, "spring": "{motion.spring.swap}" },
+    { "what": "spinner.scale", "when": "loading changes", "from": 0.7, "to": 1, "spring": "{motion.spring.swap}" }
+  ],
+  "keys": [{ "key": "Enter, Space", "does": "Presses it." }],
+  "access": { "role": "button", "name": ["accessibleName", "label"], "states": ["disabled", "busy"], "press": { "device": { "pointer": 24, "touch": 48 } } },
+  "cases": [
+    { "it": "is announced as a button with its label", "with": { "label": "Add command" }, "do": [], "expect": { "access": { "role": "button", "name": "Add command" } } },
+    {
+      "it": "is announced by its accessible name when it has one",
+      "with": { "label": "Black and white", "accessibleName": "Accent colour: Black and white" },
+      "do": [],
+      "expect": { "access": { "role": "button", "name": "Accent colour: Black and white" } }
+    },
+    { "it": "presses with the pointer", "with": { "label": "Add command" }, "do": [{ "press": "control" }], "expect": { "events": [["onPress"]] } },
+    {
+      "it": "presses with Enter",
+      "with": { "label": "Add command" },
+      "do": [{ "focus": "control" }, { "key": "Enter" }],
+      "expect": { "events": [["onPress"]], "focus": "control" }
+    },
+    {
+      "it": "presses with Space",
+      "with": { "label": "Add command" },
+      "do": [{ "focus": "control" }, { "key": "Space" }],
+      "expect": { "events": [["onPress"]], "focus": "control" }
+    },
+    {
+      "it": "does nothing while disabled",
+      "with": { "label": "Add command", "disabled": true },
+      "do": [{ "press": "control" }],
+      "expect": { "events": [], "access": { "role": "button", "name": "Add command", "disabled": true } }
+    },
+    { "it": "is skipped by Tab while disabled", "with": { "label": "Add command", "disabled": true }, "do": [{ "key": "Tab" }], "expect": { "focus": null } },
+    {
+      "it": "keeps focus and does nothing while loading",
+      "with": { "label": "Add command" },
+      "do": [{ "focus": "control" }, { "set": { "loading": true } }, { "key": "Enter" }],
+      "expect": { "events": [], "focus": "control", "access": { "role": "button", "name": "Add command", "busy": true } }
+    },
+    {
+      "it": "is announced by its label when only the icon shows",
+      "with": { "label": "Show key", "size": "iconSm", "icon": "eye" },
+      "do": [],
+      "expect": { "access": { "role": "button", "name": "Show key" } }
+    }
+  ],
+  "differences": {
+    "web": [
+      "With href the role is link, because it leads to another page.",
+      "With href, Space does not press the Button, as with every link. Enter does."
+    ],
+    "flutter": ["Semantics has no busy state. While the button loads, its semantics value is the built-in word \"Loading\", and the runner reads that as busy."]
+  }
+}

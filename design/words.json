@@ -1,0 +1,13 @@
+{
+  "close": "Close",
+  "back": "Back",
+  "noResults": "No results",
+  "oneResult": "1 result",
+  "results": "{count} results",
+  "loading": "Loading",
+  "notifications": "Notifications",
+  "cut": "Cut",
+  "copy": "Copy",
+  "paste": "Paste",
+  "selectAll": "Select all"
+}

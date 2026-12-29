@@ -1,0 +1,205 @@
+{
+  "$description": "pickman, values that are the same in light and dark. Format: DTCG 2025.10. tracking is a share of the text size.",
+  "space": {
+    "$type": "dimension",
+    "s2": { "$value": { "value": 2, "unit": "px" } },
+    "s4": { "$value": { "value": 4, "unit": "px" } },
+    "s6": { "$value": { "value": 6, "unit": "px" } },
+    "s8": { "$value": { "value": 8, "unit": "px" } },
+    "s12": { "$value": { "value": 12, "unit": "px" } },
+    "s16": { "$value": { "value": 16, "unit": "px" } },
+    "s20": { "$value": { "value": 20, "unit": "px" } },
+    "s24": { "$value": { "value": 24, "unit": "px" } },
+    "s32": { "$value": { "value": 32, "unit": "px" } }
+  },
+  "radius": {
+    "$type": "dimension",
+    "mark": { "$value": { "value": 6, "unit": "px" } },
+    "row": { "$value": { "value": 8, "unit": "px" } },
+    "panel": { "$value": { "value": 16, "unit": "px" } },
+    "container": { "$value": { "value": 24, "unit": "px" } },
+    "full": { "$value": { "value": 999, "unit": "px" } }
+  },
+  "control": {
+    "$type": "dimension",
+    "$description": "Heights. pointer is for web and egui, touch is for Flutter.",
+    "pointer": {
+      "sm": { "$value": { "value": 32, "unit": "px" } },
+      "md": { "$value": { "value": 40, "unit": "px" } },
+      "lg": { "$value": { "value": 48, "unit": "px" } },
+      "row": { "$value": { "value": 32, "unit": "px" } },
+      "tab": { "$value": { "value": 32, "unit": "px" } }
+    },
+    "touch": {
+      "sm": { "$value": { "value": 40, "unit": "px" } },
+      "md": { "$value": { "value": 48, "unit": "px" } },
+      "lg": { "$value": { "value": 56, "unit": "px" } },
+      "row": { "$value": { "value": 48, "unit": "px" } },
+      "tab": { "$value": { "value": 40, "unit": "px" } }
+    }
+  },
+  "breakpoint": {
+    "$type": "dimension",
+    "compact": {
+      "$value": { "value": 640, "unit": "px" },
+      "$description": "Below this window width the web and egui use the compact page margins."
+    }
+  },
+  "opacity": { "$type": "number", "disabled": { "$value": 0.5 } },
+  "text": {
+    "family": {
+      "$type": "fontFamily",
+      "sans": { "$value": ["Inter", "system-ui", "sans-serif"] },
+      "mono": { "$value": ["JetBrains Mono", "ui-monospace", "monospace"] }
+    },
+    "display": {
+      "family": { "$type": "fontFamily", "$value": "{text.family.sans}" },
+      "size": { "$type": "dimension", "$value": { "value": 48, "unit": "px" } },
+      "line": { "$type": "dimension", "$value": { "value": 48, "unit": "px" } },
+      "weight": { "$type": "fontWeight", "$value": 600 },
+      "tracking": { "$type": "number", "$value": -0.025 }
+    },
+    "title": {
+      "family": { "$type": "fontFamily", "$value": "{text.family.sans}" },
+      "size": { "$type": "dimension", "$value": { "value": 30, "unit": "px" } },
+      "line": { "$type": "dimension", "$value": { "value": 36, "unit": "px" } },
+      "weight": { "$type": "fontWeight", "$value": 500 },
+      "tracking": { "$type": "number", "$value": -0.025 }
+    },
+    "heading": {
+      "family": { "$type": "fontFamily", "$value": "{text.family.sans}" },
+      "size": { "$type": "dimension", "$value": { "value": 20, "unit": "px" } },
+      "line": { "$type": "dimension", "$value": { "value": 28, "unit": "px" } },
+      "weight": { "$type": "fontWeight", "$value": 500 },
+      "tracking": { "$type": "number", "$value": -0.025 }
+    },
+    "subheading": {
+      "family": { "$type": "fontFamily", "$value": "{text.family.sans}" },
+      "size": { "$type": "dimension", "$value": { "value": 16, "unit": "px" } },
+      "line": { "$type": "dimension", "$value": { "value": 24, "unit": "px" } },
+      "weight": { "$type": "fontWeight", "$value": 500 },
+      "tracking": { "$type": "number", "$value": 0 }
+    },
+    "body": {
+      "family": { "$type": "fontFamily", "$value": "{text.family.sans}" },
+      "size": { "$type": "dimension", "$value": { "value": 14, "unit": "px" } },
+      "line": { "$type": "dimension", "$value": { "value": 20, "unit": "px" } },
+      "weight": { "$type": "fontWeight", "$value": 400 },
+      "tracking": { "$type": "number", "$value": 0 }
+    },
+    "label": {
+      "family": { "$type": "fontFamily", "$value": "{text.family.sans}" },
+      "size": { "$type": "dimension", "$value": { "value": 14, "unit": "px" } },
+      "line": { "$type": "dimension", "$value": { "value": 20, "unit": "px" } },
+      "weight": { "$type": "fontWeight", "$value": 500 },
+      "tracking": { "$type": "number", "$value": 0 }
+    },
+    "caption": {
+      "family": { "$type": "fontFamily", "$value": "{text.family.sans}" },
+      "size": { "$type": "dimension", "$value": { "value": 12, "unit": "px" } },
+      "line": { "$type": "dimension", "$value": { "value": 16, "unit": "px" } },
+      "weight": { "$type": "fontWeight", "$value": 400 },
+      "tracking": { "$type": "number", "$value": 0 }
+    },
+    "captionStrong": {
+      "family": { "$type": "fontFamily", "$value": "{text.family.sans}" },
+      "size": { "$type": "dimension", "$value": { "value": 12, "unit": "px" } },
+      "line": { "$type": "dimension", "$value": { "value": 16, "unit": "px" } },
+      "weight": { "$type": "fontWeight", "$value": 500 },
+      "tracking": { "$type": "number", "$value": 0 }
+    },
+    "micro": {
+      "family": { "$type": "fontFamily", "$value": "{text.family.sans}" },
+      "size": { "$type": "dimension", "$value": { "value": 11, "unit": "px" } },
+      "line": { "$type": "dimension", "$value": { "value": 16, "unit": "px" } },
+      "weight": { "$type": "fontWeight", "$value": 500 },
+      "tracking": { "$type": "number", "$value": 0 }
+    },
+    "code": {
+      "family": { "$type": "fontFamily", "$value": "{text.family.mono}" },
+      "size": { "$type": "dimension", "$value": { "value": 13, "unit": "px" } },
+      "line": { "$type": "dimension", "$value": { "value": 20, "unit": "px" } },
+      "weight": { "$type": "fontWeight", "$value": 400 },
+      "tracking": { "$type": "number", "$value": 0 }
+    }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "panel": {
+      "$description": "Menus, lists, popovers, tooltips, toasts",
+      "$value": {
+        "color": { "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.16, "hex": "#000000" },
+        "offsetX": { "value": 0, "unit": "px" },
+        "offsetY": { "value": 8, "unit": "px" },
+        "blur": { "value": 24, "unit": "px" },
+        "spread": { "value": -8, "unit": "px" }
+      }
+    },
+    "dialog": {
+      "$description": "Dialogs and cards from the bottom",
+      "$value": {
+        "color": { "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.25, "hex": "#000000" },
+        "offsetX": { "value": 0, "unit": "px" },
+        "offsetY": { "value": 25, "unit": "px" },
+        "blur": { "value": 50, "unit": "px" },
+        "spread": { "value": -12, "unit": "px" }
+      }
+    }
+  },
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "d120": { "$value": { "value": 120, "unit": "ms" } },
+      "d160": { "$value": { "value": 160, "unit": "ms" } },
+      "d200": { "$value": { "value": 200, "unit": "ms" } },
+      "d300": { "$value": { "value": 300, "unit": "ms" } }
+    },
+    "curve": {
+      "$type": "cubicBezier",
+      "out": { "$value": [0.16, 1, 0.3, 1], "$description": "Entering and leaving" },
+      "standard": { "$value": [0.4, 0, 0.2, 1], "$description": "Colour" },
+      "inOut": { "$value": [0.77, 0, 0.175, 1], "$description": "Loops" }
+    },
+    "spring": {
+      "$type": "number",
+      "$description": "damping is the coefficient, not the ratio",
+      "press": {
+        "$description": "Scale of a pressed control",
+        "stiffness": { "$value": 500 },
+        "damping": { "$value": 30 },
+        "mass": { "$value": 0.6 }
+      },
+      "swap": {
+        "$description": "Content that replaces other content in place",
+        "stiffness": { "$value": 460 },
+        "damping": { "$value": 30 },
+        "mass": { "$value": 0.55 }
+      },
+      "glide": {
+        "$description": "The highlight of a list and the dot of a radio group",
+        "stiffness": { "$value": 360 },
+        "damping": { "$value": 32 },
+        "mass": { "$value": 0.6 }
+      },
+      "pill": {
+        "$description": "The pill of Tabs and Toggle Group",
+        "stiffness": { "$value": 245 },
+        "damping": { "$value": 36 },
+        "mass": { "$value": 1.2 }
+      },
+      "unroll": {
+        "$description": "The list of Select and Combobox",
+        "stiffness": { "$value": 685.4 },
+        "damping": { "$value": 46.1 },
+        "mass": { "$value": 1 }
+      },
+      "panel": { "$description": "Dialogs", "stiffness": { "$value": 420 }, "damping": { "$value": 40 }, "mass": { "$value": 0.5 } },
+      "sheet": {
+        "$description": "Cards from the bottom on phones",
+        "stiffness": { "$value": 380 },
+        "damping": { "$value": 40 },
+        "mass": { "$value": 0.8 }
+      }
+    }
+  }
+}

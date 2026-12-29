@@ -1,0 +1,27 @@
+{
+  "about": "What a text becomes before it is compared: lower case, and without the accents of Latin letters.",
+  "cases": [
+    { "name": "nothing", "text": "", "folded": "" },
+    { "name": "plain letters, figures and signs", "text": "Read Files, 25.00 $", "folded": "read files, 25.00 $" },
+    { "name": "a small letter with an accent", "text": "é", "folded": "e" },
+    { "name": "a capital letter with an accent", "text": "É", "folded": "e" },
+    { "name": "a stroke is no accent", "text": "ø", "folded": "ø" },
+    { "name": "a capital with a stroke", "text": "Ø", "folded": "ø" },
+    { "name": "a stroke stays under an accent", "text": "Ǿ", "folded": "ø" },
+    { "name": "letters that nothing decomposes", "text": "ĐĦŁŊŒÆÞẞ", "folded": "đħłŋœæþß" },
+    { "name": "the first and the last letter of the first range", "text": "\u00C0\u024F", "folded": "a\u024F" },
+    { "name": "the first and the last letter of the second range", "text": "\u1E00\u1EFF", "folded": "a\u1EFF" },
+    { "name": "the last letters of each range that carry an accent", "text": "\u0233\u1EF9", "folded": "yy" },
+    { "name": "two accents on one letter", "text": "Ǖ Ấ ṩ", "folded": "u a s" },
+    { "name": "already decomposed, small", "text": "e\u0301", "folded": "e" },
+    { "name": "already decomposed, capital, two accents", "text": "A\u0302\u0301", "folded": "a" },
+    { "name": "a capital I with a dot", "text": "\u0130", "folded": "i" },
+    { "name": "a capital I with a dot, already decomposed", "text": "I\u0307", "folded": "i" },
+    { "name": "a small i without a dot", "text": "\u0131", "folded": "\u0131" },
+    { "name": "a double letter in its three cases", "text": "Ǆ ǅ ǆ", "folded": "ǆ ǆ ǆ" },
+    { "name": "words", "text": "Crème Brûlée, Đà Nẵng, ŻÓŁĆ", "folded": "creme brulee, đa nang, zołc" },
+    { "name": "other scripts keep their accents", "text": "Ά Й", "folded": "ά й" },
+    { "name": "a sigma at the end of a word is as any other", "text": "ΟΔΟΣ", "folded": "οδοσ" },
+    { "name": "a sign outside of the first plane", "text": "É\uD83D\uDD0D", "folded": "e\uD83D\uDD0D" }
+  ]
+}

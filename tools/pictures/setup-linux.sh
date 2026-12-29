@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# Installs the versions of versions.json in a Linux distribution: Bun, Flutter, and Chromium, Firefox
+# and WebKit for Playwright. From Windows, in the root of the repository:
+#
+#   wsl -d my-ubuntu -- bash tools/pictures/setup-linux.sh
+#
+# It asks for no password and writes below one folder, which linux-env.sh names. What is there already
+# stays as it is, so a second run changes nothing. With `--with-libraries`, as on a runner of GitHub, it
+# also installs the libraries of the system that the browsers need, with sudo and before it asks for the
+# first browser. Bun, Flutter and Playwright are unpacked beside
+# their place and moved there when they are whole, so a run that is broken off installs nothing by half.
+
+set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/linux-env.sh"
+
+with_libraries=false
+case "${1-}" in
+"") ;;
+--with-libraries) with_libraries=true ;;
+*)
+  echo "setup-linux.sh knows --with-libraries, and not $1." >&2
+  exit 2
+  ;;
+esac
+
+if [ "$(uname -m)" != x86_64 ]; then
+  echo "Flutter offers its Linux version for x86_64 alone, and this is $(uname -m)." >&2
+  exit 1
+fi
+
+lacking=()
+for tool in curl unzip tar xz git rsync flock sha256sum; do
+  command -v "$tool" >/dev/null || lacking+=("$tool")
+done
+if [ "${#lacking[@]}" -gt 0 ]; then
+  echo "This distribution lacks ${lacking[*]}. This installs them:" >&2
+  echo "  sudo apt-get install curl unzip tar xz-utils git rsync util-linux coreutils" >&2
+  exit 1
+fi
+
+take_turn "the set-up of $pictures_root"
+
+changed=()
+parts="$PICKMAN/parts"
+rm -rf "$parts"
+mkdir -p "$parts"
+trap 'rm -rf "$parts"' EXIT
+
+fetch() {
+  echo "downloads $1"
+  curl --fail --silent --show-error --location --retry 3 --output "$2" "$1"
+}
+
+# Whether a download is the file its maker names.
+is_whole() {
+  echo "$2  $1" | sha256sum --check --quiet --strict -
+}
+
+if [ ! -x "$bun_folder/bun" ]; then
+  releases="https://github.com/oven-sh/bun/releases/download/bun-v$(version bun)"
+  fetch "$releases/bun-linux-x64.zip" "$parts/bun.zip"
+  fetch "$releases/SHASUMS256.txt" "$parts/bun.sums"
+  is_whole "$parts/bun.zip" "$(sed -n 's/ .*bun-linux-x64\.zip$//p' "$parts/bun.sums")"
+  unzip -q "$parts/bun.zip" -d "$parts"
+  mv "$parts/bun-linux-x64" "$bun_folder"
+  changed+=("Bun $(version bun)")
+fi
+
+if [ ! -x "$flutter_folder/bin/flutter" ]; then
+  releases="https://storage.googleapis.com/flutter_infra_release/releases"
+  fetch "$releases/releases_linux.json" "$parts/flutter.json"
+  release="$(
+    FILE="$parts/flutter.json" VERSION="$(version flutter)" bun -e '
+      const { releases } = await Bun.file(process.env.FILE).json()
+      const { VERSION } = process.env
+      const release = releases.find((one) => one.version === VERSION && one.channel === "stable")
+      if (release === undefined) throw new Error("Flutter has no stable release " + VERSION)
+      console.log(release.archive, release.sha256)
+    '
+  )"
+  fetch "$releases/${release% *}" "$parts/flutter.tar.xz"
+  is_whole "$parts/flutter.tar.xz" "${release#* }"
+  tar -xJf "$parts/flutter.tar.xz" -C "$parts"
+  mv "$parts/flutter" "$flutter_folder"
+  changed+=("Flutter $(version flutter)")
+fi
+
+if [ ! -d "$playwright_folder" ]; then
+  mkdir "$parts/playwright"
+  echo '{ "private": true }' >"$parts/playwright/package.json"
+  (cd "$parts/playwright" && bun add --exact --silent "playwright@$(version playwright)" 9>&-)
+  mv "$parts/playwright" "$playwright_folder"
+  changed+=("Playwright $(version playwright)")
+fi
+
+if [ "$with_libraries" = true ]; then
+  echo "installs the libraries of the system that the browsers need"
+  (cd "$playwright_folder" && sudo env PATH="$bun_folder:/usr/bin:/bin" \
+    bun x playwright install-deps chromium firefox webkit 9>&-)
+fi
+
+missing="$(missing_browsers)"
+if [ -n "$missing" ]; then
+  echo "downloads the browsers of Playwright"
+  # Playwright would remove the browsers of its other versions, which another checkout may need.
+  if ! (cd "$playwright_folder" && PLAYWRIGHT_SKIP_BROWSER_GC=1 \
+    bun x playwright install chromium firefox webkit >"$parts/browsers.txt" 2>&1 9>&-); then
+    cat "$parts/browsers.txt" >&2
+    exit 1
+  fi
+  still="$(missing_browsers)"
+  if [ -n "$still" ]; then
+    echo "Playwright $(version playwright) brings other browsers than versions.json asks for. Missing:" >&2
+    echo "$still" >&2
+    exit 1
+  fi
+  while read -r folder; do changed+=("the browser $folder"); done <<<"$missing"
+fi
+
+# Each tool is started once, because a file that stands there proves little. Flutter reports its use
+# to Google unless it is told not to; telling it again changes nothing.
+flutter --disable-analytics >/dev/null 9>&-
+echo "Bun $(bun --version)"
+flutter --version 9>&-
+if ! (cd "$playwright_folder" && bun -e '
+    const playwright = await import("playwright")
+    for (const name of ["chromium", "firefox", "webkit"]) {
+      const browser = await playwright[name].launch()
+      const page = await browser.newPage()
+      await page.goto("about:blank")
+      console.log(name + " " + browser.version() + " starts")
+      await browser.close()
+    }
+  ' 9>&-); then
+  echo "A browser does not start. If it lacks libraries of the system, this installs them:" >&2
+  echo "  cd $playwright_folder && sudo env PATH=$bun_folder:/usr/bin:/bin bun x playwright install-deps" >&2
+  exit 1
+fi
+
+if [ "${#changed[@]}" -eq 0 ]; then
+  echo "Nothing changed: everything that versions.json asks for was installed already."
+else
+  printf 'Installed: %s\n' "${changed[@]}"
+fi
+echo "It stands in $PICKMAN. To use it: . tools/pictures/linux-env.sh"

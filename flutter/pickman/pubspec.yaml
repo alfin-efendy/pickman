@@ -1,0 +1,28 @@
+name: pickman
+description: >-
+  pickman for phones: 26 components in Flutter, with one look, one set of names and one motion.
+  All rights reserved.
+version: 0.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+# Cut by design/fonts/cut.py. An application names them with `package: 'pickman'`.
+flutter:
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: fonts/Inter.ttf
+    - family: JetBrains Mono
+      fonts:
+        - asset: fonts/JetBrainsMono.ttf

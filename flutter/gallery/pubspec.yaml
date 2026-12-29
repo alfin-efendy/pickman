@@ -1,0 +1,30 @@
+name: pickman_gallery
+description: >-
+  The pickman gallery for Flutter: every page of every component, with switches for mode,
+  accent and reduced motion. All rights reserved.
+version: 0.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  pickman:
+    path: ../pickman
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  # The cases of a contract run here, on a device as well (17, 20). No ticket after 02 adds a
+  # dependency, so it stands from the start.
+  integration_test:
+    sdk: flutter
+
+# The contracts, as `bun run generate` copies them. The cases read them here, because a device has no
+# folder design/.
+flutter:
+  assets:
+    - assets/contracts/

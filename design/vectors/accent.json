@@ -1,0 +1,312 @@
+{
+  "about": "The roles that accent-rule.md derives from one colour. Each channel may differ by 1 of 255. tint and tintHover are fill at alpha 0.10 and 0.16, selection is primary.fill at alpha 0.25; they need no case.",
+  "tolerance": 1,
+  "cases": [
+    {
+      "fill": "#171717",
+      "mode": "light",
+      "on": "#ffffff",
+      "hover": "#2e2e2e",
+      "pressed": "#454545",
+      "text": "#171717",
+      "outline": "#171717"
+    },
+    {
+      "fill": "#171717",
+      "mode": "dark",
+      "on": "#ffffff",
+      "hover": "#171717",
+      "pressed": "#171717",
+      "text": "#848383",
+      "outline": "#676766"
+    },
+    {
+      "fill": "#f5f5f5",
+      "mode": "light",
+      "on": "#000000",
+      "hover": "#f6f6f6",
+      "pressed": "#f6f6f6",
+      "text": "#717070",
+      "outline": "#8e8e8e"
+    },
+    {
+      "fill": "#f5f5f5",
+      "mode": "dark",
+      "on": "#000000",
+      "hover": "#dfdfdf",
+      "pressed": "#c8c8c8",
+      "text": "#f5f5f5",
+      "outline": "#f5f5f5"
+    },
+    {
+      "fill": "#ee343b",
+      "mode": "light",
+      "on": "#000000",
+      "hover": "#ef484e",
+      "pressed": "#f15c62",
+      "text": "#c60020",
+      "outline": "#ed333b"
+    },
+    {
+      "fill": "#ee343b",
+      "mode": "dark",
+      "on": "#000000",
+      "hover": "#f0484f",
+      "pressed": "#f15d62",
+      "text": "#ff4e4e",
+      "outline": "#ee343b"
+    },
+    {
+      "fill": "#00be6a",
+      "mode": "light",
+      "on": "#000000",
+      "hover": "#19c479",
+      "pressed": "#32ca87",
+      "text": "#007640",
+      "outline": "#009753"
+    },
+    {
+      "fill": "#00be6a",
+      "mode": "dark",
+      "on": "#000000",
+      "hover": "#02ad62",
+      "pressed": "#049c59",
+      "text": "#00be6a",
+      "outline": "#00be6a"
+    },
+    {
+      "fill": "#f9a300",
+      "mode": "light",
+      "on": "#000000",
+      "hover": "#f9ac19",
+      "pressed": "#fab532",
+      "text": "#935e00",
+      "outline": "#ba7800"
+    },
+    {
+      "fill": "#f9a300",
+      "mode": "dark",
+      "on": "#000000",
+      "hover": "#e29502",
+      "pressed": "#cb8704",
+      "text": "#f9a300",
+      "outline": "#f9a300"
+    },
+    {
+      "fill": "#0285f7",
+      "mode": "light",
+      "on": "#000000",
+      "hover": "#1b91f8",
+      "pressed": "#349df8",
+      "text": "#0063bc",
+      "outline": "#007fee"
+    },
+    {
+      "fill": "#0285f7",
+      "mode": "dark",
+      "on": "#000000",
+      "hover": "#1b91f8",
+      "pressed": "#359df9",
+      "text": "#2c93ff",
+      "outline": "#0285f7"
+    },
+    {
+      "fill": "#7c4dff",
+      "mode": "light",
+      "on": "#ffffff",
+      "hover": "#7045e6",
+      "pressed": "#633ecc",
+      "text": "#6e39ec",
+      "outline": "#7c4dff"
+    },
+    {
+      "fill": "#7c4dff",
+      "mode": "dark",
+      "on": "#ffffff",
+      "hover": "#7247e8",
+      "pressed": "#6742d0",
+      "text": "#917aff",
+      "outline": "#7c4dff"
+    },
+    {
+      "fill": "#001f5b",
+      "mode": "light",
+      "on": "#ffffff",
+      "hover": "#19356b",
+      "pressed": "#324b7b",
+      "text": "#001f5b",
+      "outline": "#001f5b"
+    },
+    {
+      "fill": "#001f5b",
+      "mode": "dark",
+      "on": "#ffffff",
+      "hover": "#021e54",
+      "pressed": "#041d4d",
+      "text": "#5c84c8",
+      "outline": "#4167a9"
+    },
+    {
+      "fill": "#ffeb3b",
+      "mode": "light",
+      "on": "#000000",
+      "hover": "#ffed4e",
+      "pressed": "#feee62",
+      "text": "#7b7000",
+      "outline": "#9b8d00"
+    },
+    {
+      "fill": "#ffeb3b",
+      "mode": "dark",
+      "on": "#000000",
+      "hover": "#e8d637",
+      "pressed": "#d0c033",
+      "text": "#ffeb3b",
+      "outline": "#ffeb3b"
+    },
+    {
+      "fill": "#00c5c7",
+      "mode": "light",
+      "on": "#000000",
+      "hover": "#19cbcc",
+      "pressed": "#32d0d2",
+      "text": "#007476",
+      "outline": "#009395"
+    },
+    {
+      "fill": "#00c5c7",
+      "mode": "dark",
+      "on": "#000000",
+      "hover": "#02b3b5",
+      "pressed": "#04a2a3",
+      "text": "#00c5c7",
+      "outline": "#00c5c7"
+    },
+    {
+      "fill": "#777777",
+      "mode": "light",
+      "on": "#000000",
+      "hover": "#848484",
+      "pressed": "#929292",
+      "text": "#656464",
+      "outline": "#777777"
+    },
+    {
+      "fill": "#777777",
+      "mode": "dark",
+      "on": "#000000",
+      "hover": "#858585",
+      "pressed": "#929292",
+      "text": "#929191",
+      "outline": "#777777"
+    },
+    {
+      "fill": "#ec4899",
+      "mode": "light",
+      "on": "#000000",
+      "hover": "#ee5aa3",
+      "pressed": "#ef6cad",
+      "text": "#bf0f74",
+      "outline": "#e23d90"
+    },
+    {
+      "fill": "#ec4899",
+      "mode": "dark",
+      "on": "#000000",
+      "hover": "#ee5aa3",
+      "pressed": "#f06dad",
+      "text": "#f752a2",
+      "outline": "#ec4899"
+    },
+    {
+      "fill": "#000000",
+      "mode": "light",
+      "on": "#ffffff",
+      "hover": "#191919",
+      "pressed": "#323232",
+      "text": "#000000",
+      "outline": "#000000"
+    },
+    {
+      "fill": "#000000",
+      "mode": "dark",
+      "on": "#ffffff",
+      "hover": "#020202",
+      "pressed": "#040404",
+      "text": "#848484",
+      "outline": "#676767"
+    },
+    {
+      "fill": "#ffffff",
+      "mode": "light",
+      "on": "#000000",
+      "hover": "#ffffff",
+      "pressed": "#fefefe",
+      "text": "#717070",
+      "outline": "#8e8e8e"
+    },
+    {
+      "fill": "#ffffff",
+      "mode": "dark",
+      "on": "#000000",
+      "hover": "#e8e8e8",
+      "pressed": "#d0d0d0",
+      "text": "#ffffff",
+      "outline": "#ffffff"
+    },
+    {
+      "fill": "#ff0000",
+      "mode": "light",
+      "on": "#000000",
+      "hover": "#ff1919",
+      "pressed": "#fe3232",
+      "text": "#c00000",
+      "outline": "#f50000"
+    },
+    {
+      "fill": "#ff0000",
+      "mode": "dark",
+      "on": "#000000",
+      "hover": "#ff1a1a",
+      "pressed": "#ff3333",
+      "text": "#ff4434",
+      "outline": "#ff0000"
+    },
+    {
+      "fill": "#00ff00",
+      "mode": "light",
+      "on": "#000000",
+      "hover": "#19ff19",
+      "pressed": "#32fe32",
+      "text": "#007d00",
+      "outline": "#009e00"
+    },
+    {
+      "fill": "#00ff00",
+      "mode": "dark",
+      "on": "#000000",
+      "hover": "#02e802",
+      "pressed": "#04d004",
+      "text": "#00ff00",
+      "outline": "#00ff00"
+    },
+    {
+      "fill": "#0000ff",
+      "mode": "light",
+      "on": "#ffffff",
+      "hover": "#1919ff",
+      "pressed": "#3232fe",
+      "text": "#0000ff",
+      "outline": "#0000ff"
+    },
+    {
+      "fill": "#0000ff",
+      "mode": "dark",
+      "on": "#ffffff",
+      "hover": "#0202e8",
+      "pressed": "#0404d0",
+      "text": "#457dff",
+      "outline": "#1754ff"
+    }
+  ]
+}

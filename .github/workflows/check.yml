@@ -1,0 +1,98 @@
+# Whether the repository is sound: `bun run check`, as a person runs it, for each pull request and for
+# main. The pictures of the web and of Flutter are compared here; the check says that it leaves out
+# those of egui, which pictures-egui.yml compares.
+#
+# No version of a tool stands in this folder. versions.json has them, and the check fails for another one.
+
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer run of a branch cancels the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    # The system on which the accepted pictures were made. Another one draws letters differently.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    # A build of Rust is made once here and never debugged. What only a debugger reads, and what makes the
+    # next build faster, is more than half of it.
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The image leaves too little of its disk for the build and the tools. These are the largest of the
+      # tools that no check uses, in the folders of https://github.com/actions/runner-images. One that is
+      # not there is no error.
+      - name: Take away the large tools of the image that no check uses
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /usr/share/swift \
+            "$RUNNER_TOOL_CACHE/CodeQL"
+          df -h /
+
+      - name: Install Bun, Flutter and the browsers of versions.json
+        run: bash tools/pictures/setup-linux.sh --with-libraries
+
+      - name: Install Rust of versions.json
+        run: |
+          rust="$(jq -r .rust versions.json)"
+          rustup toolchain install "$rust" --profile minimal --component clippy --component rustfmt --no-self-update
+          # Its own folder, because linux-env.sh sets another HOME, where rustup knows no toolchain.
+          echo "RUST_FOLDER=$(dirname "$(rustup which --toolchain "$rust" cargo)")" >> "$GITHUB_ENV"
+
+      - name: Take away the Node of the image
+        run: |
+          # Bun starts tsc, svelte-check, Prettier and Playwright with any Node it finds, and versions.json has none.
+          . tools/pictures/linux-env.sh
+          while read -r node; do
+            sudo rm -f "$node" || true
+          done < <(type -aP node)
+          if type -aP node; then
+            echo "Node is still on the PATH, so the check would not run with Bun alone." >&2
+            exit 1
+          fi
+
+      - name: Say how much of the disk the check begins with
+        run: df -h
+
+      - name: bun run check
+        run: |
+          . tools/pictures/linux-env.sh
+          export PATH="$RUST_FOLDER:$PATH"
+          # Else Bun writes the names of the test files for GitHub, and the check reads them wrongly.
+          unset GITHUB_ACTIONS
+          bun install --frozen-lockfile
+          bun run check
+
+      - name: Offer the pictures that are new or differ
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # For each platform: new/, accepted/ and difference/.
+          name: pictures
+          path: build/pictures/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # The build and the tools fill most of the disk that a runner has.
+      - name: Say how much of the disk is free
+        if: always()
+        run: df -h

@@ -1,0 +1,41 @@
+# One place for everything git leaves out. Generated files are committed, so they are not here.
+
+# Bun
+node_modules/
+dist/
+
+# What a command makes to be looked at: bun run pictures writes below build/pictures/
+/build/
+
+# What Playwright keeps of a browser test that failed
+web/gallery/test-results/
+
+# Rust. Two worktrees never share a target folder, so every one of them builds its own.
+target/
+
+# Dart and Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+flutter/*/build/
+flutter/*/windows/flutter/ephemeral/
+# A package carries no lock file; the gallery, being an application, does.
+flutter/pickman/pubspec.lock
+
+# Visual Studio, which builds the Flutter gallery on Windows
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+x64/
+x86/
+
+# Editors and systems
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# What an agent writes while it works
+.agent-work/

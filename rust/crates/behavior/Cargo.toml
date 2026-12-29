@@ -1,0 +1,15 @@
+[package]
+name = "pickman-behavior"
+description = "pickman: what decides, without drawing. All rights reserved."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+pickman-tokens.workspace = true

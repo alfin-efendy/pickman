@@ -1,0 +1,14 @@
+# Bun is the only JavaScript runtime of this repository.
+
+[run]
+# Run every tool with Bun, also on a machine that has Node on its PATH.
+bun = true
+
+[test]
+# The browser tests of the web gallery belong to Playwright, and Bun's runner cannot start them.
+# web/gallery/playwright.config.ts collects in this folder every name Bun would take for a test.
+pathIgnorePatterns = ["web/gallery/tests/**"]
+
+[install]
+# No npm version younger than two days, in seconds.
+minimumReleaseAge = 172800

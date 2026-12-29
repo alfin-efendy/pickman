@@ -1,0 +1,47 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Spinner",
+  "use": "Shows that something takes time and cannot say how long.",
+  "platforms": {
+    "web": true,
+
+    "flutter": true,
+
+    "egui": true
+  },
+  "options": {
+    "size": { "type": "enum", "values": ["sm", "md", "lg"], "default": "md" },
+    "label": { "type": "string", "about": "What is announced. Without it, the word loading of the kit: \"Loading\"." }
+  },
+  "parts": {
+    "spinner": {
+      "about": "The whole, which turns. It takes the colour of the text around it. Inside another component it is hidden from screen readers, because that component announces itself as busy.",
+      "size": { "size": { "sm": 14, "md": 16, "lg": 24 } }
+    },
+    "track": { "about": "A ring in the text colour.", "lineWidth": 2, "opacity": 0.2 },
+    "arc": { "about": "A quarter of the ring, in the text colour.", "lineWidth": 2, "opacity": 1 }
+  },
+  "motion": [
+    {
+      "what": "spinner.turn",
+      "when": "always, a full turn in degrees",
+      "from": 0,
+      "to": 360,
+      "duration": 1000,
+      "curve": "linear",
+      "loop": true,
+      "reduced": "pulse"
+    },
+    {
+      "what": "spinner.opacity",
+      "when": "under reduced motion, instead of the turn",
+      "values": [1, 0.4, 1],
+      "duration": 1400,
+      "curve": "{motion.curve.inOut}",
+      "loop": true,
+      "reduced": "keep"
+    }
+  ],
+  "access": { "role": "status", "name": "label" },
+  "cases": [{ "it": "is announced as Loading", "do": [], "expect": { "access": { "role": "status", "name": "Loading" } } }]
+}

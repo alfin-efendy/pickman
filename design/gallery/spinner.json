@@ -1,0 +1,9 @@
+{
+  "examples": [
+    { "name": "medium", "moves": true },
+    { "name": "small", "with": { "size": "sm" }, "moves": true },
+    { "name": "large", "with": { "size": "lg" }, "moves": true },
+    { "name": "own-label", "with": { "label": "Loading models" }, "moves": true },
+    { "name": "large-text", "textScale": 2, "moves": true }
+  ]
+}

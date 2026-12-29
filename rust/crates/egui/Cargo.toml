@@ -1,0 +1,17 @@
+[package]
+name = "pickman-egui"
+description = "pickman for the desktop: 26 components in egui. All rights reserved."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+egui.workspace = true
+pickman-behavior.workspace = true
+pickman-tokens.workspace = true
