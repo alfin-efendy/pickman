@@ -357,6 +357,97 @@ void main() {
     });
   });
 
+  group('a panel', () {
+    /// What a screen reader gets of the panel.
+    SemanticsFlags panel(WidgetTester tester) =>
+        allAnnounced(tester)
+            .map((node) => node.getSemanticsData())
+            .singleWhere((data) => data.role == SemanticsRole.tabPanel)
+            .flagsCollection;
+
+    const text = Text('A text');
+    const button = Align(heightFactor: 1, child: PmButton(label: 'Replace'));
+    Widget tabsWith(Widget content) => app(
+      PmTabs(
+        label: 'Settings',
+        items: [
+          PmTabsItem(value: 'model', label: 'Model', content: content),
+          const PmTabsItem(value: 'other', label: 'Other'),
+        ],
+      ),
+    );
+
+    testWidgets('without anything to focus says itself that it can have the '
+        'focus and has it', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(tabsWith(text));
+      await tester.pump();
+      expect(panel(tester).isFocused, Tristate.isFalse);
+      await tab(tester);
+      expect(panel(tester).isFocused, Tristate.isFalse);
+      await tab(tester);
+      expect(panel(tester).isFocused, Tristate.isTrue);
+      semantics.dispose();
+    });
+
+    testWidgets('with a Button says nothing of the focus, and the Button '
+        'does', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(tabsWith(button));
+      await tester.pump();
+      expect(panel(tester).isFocused, Tristate.none);
+      await tab(tester);
+      await tab(tester);
+      expect(panel(tester).isFocused, Tristate.none);
+      expect(focusedLabel(tester), 'Replace');
+      semantics.dispose();
+    });
+
+    testWidgets('whose content changes while a tab has the focus is reached '
+        'by the next Tab, or the Button in it', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(tabsWith(text));
+      await tab(tester);
+      expect(focusedLabel(tester), 'Model');
+      await tester.pumpWidget(tabsWith(button));
+      await tester.pump();
+      expect(focusedLabel(tester), 'Model');
+      expect(panel(tester).isFocused, Tristate.none);
+      await tab(tester);
+      expect(focusedLabel(tester), 'Replace');
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tab(tester);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      expect(focusedLabel(tester), 'Model');
+      await tester.pumpWidget(tabsWith(text));
+      await tester.pump();
+      expect(focusedLabel(tester), 'Model');
+      expect(panel(tester).isFocused, Tristate.isFalse);
+      await tab(tester);
+      expect(panel(tester).isFocused, Tristate.isTrue);
+      semantics.dispose();
+    });
+
+    testWidgets('whose content changes while it has the focus itself hands it '
+        'on and takes it back', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(tabsWith(text));
+      await tab(tester);
+      await tab(tester);
+      expect(panel(tester).isFocused, Tristate.isTrue);
+      await tester.pumpWidget(tabsWith(button));
+      await tester.pump();
+      await tester.pump();
+      expect(focusedLabel(tester), 'Replace');
+      await tester.pumpWidget(tabsWith(text));
+      await tester.pump();
+      await tester.pump();
+      expect(panel(tester).isFocused, Tristate.isTrue);
+      semantics.dispose();
+    });
+  });
+
   group('an icon of the application', () {
     for (final variant in PmTabsVariant.values) {
       testWidgets('may have a GlobalKey and a state of its own, in the variant '

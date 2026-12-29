@@ -413,9 +413,19 @@ class _PanelState extends State<_Panel>
   late final _focus = _PanelFocus()..addListener(_focusChanged);
   var _hasFocus = false;
 
+  /// Whether Tab reaches the panel itself, and nothing in it.
+  var _isStop = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _lookAfterFrame();
+  }
+
   @override
   void didUpdateWidget(_Panel before) {
     super.didUpdateWidget(before);
+    _lookAfterFrame();
     if (before.value == widget.value) return;
     _opacity
       ..jump(_fade.from!)
@@ -433,7 +443,30 @@ class _PanelState extends State<_Panel>
     super.dispose();
   }
 
+  /// Only a content that stands in the tree tells whether it takes the focus. When the new one no longer
+  /// holds what had it, the focus goes to the place that Tab reaches now.
+  void _lookAfterFrame() {
+    final hadFocus = _focus.hasFocus;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _look();
+      final isLost = switch (FocusManager.instance.primaryFocus) {
+        null || FocusScopeNode() => true,
+        final now => now == _focus && !_isStop,
+      };
+      if (!hadFocus || !isLost) return;
+      final next = _isStop ? _focus : _focus.traversalDescendants.firstOrNull;
+      next?.requestFocus();
+    });
+  }
+
+  void _look() {
+    final isStop = _focus.canRequestFocus;
+    if (isStop != _isStop) setState(() => _isStop = isStop);
+  }
+
   void _focusChanged() {
+    if (mounted) _look();
     // Of the panel itself, and not of something in it.
     final has = _focus.hasPrimaryFocus;
     if (has == _hasFocus || !mounted) return;
@@ -457,6 +490,8 @@ class _PanelState extends State<_Panel>
         explicitChildNodes: true,
         role: SemanticsRole.tabPanel,
         label: widget.label,
+        focusable: _isStop ? true : null,
+        focused: _isStop ? _hasFocus : null,
         child: Focus(
           focusNode: _focus,
           includeSemantics: false,
