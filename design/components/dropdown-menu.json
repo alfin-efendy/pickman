@@ -89,7 +89,8 @@
       }
     },
     "row": {
-      "about": "One for each entry, also a group label. A separator takes the part `separator` instead.",
+      "about": "One for each entry, also a group label. A separator takes the part `separator` instead. A disabled row is dimmed once as a whole, with everything in it.",
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } },
       "on": "highlight",
       "height": { "device": { "pointer": "{control.pointer.row}", "touch": "{control.touch.row}" } },
       "paddingX": "{space.s12}",
@@ -145,7 +146,8 @@
     { "what": "panel.opacity", "when": "it closes", "from": 1, "to": 0, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
     { "what": "panel.scale", "when": "it closes", "from": 1, "to": 0.97, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
     { "what": "panel.y", "when": "it closes", "from": 0, "to": 3, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
-    { "what": "highlight.y", "when": "the pointer goes to another row", "spring": "{motion.spring.glide}" }
+    { "what": "highlight.y", "when": "the pointer goes to another row", "spring": "{motion.spring.glide}" },
+    { "what": "highlight.fill", "when": "it goes to a destructive row or comes from one", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
   ],
   "keys": [
     { "key": "Enter, Space", "does": "On the trigger: opens the menu with the first row active. In the menu: presses the active row." },

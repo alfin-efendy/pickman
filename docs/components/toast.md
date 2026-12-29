@@ -30,7 +30,7 @@ The one place for toasts, `Toaster`, once at the root of the application. It is 
 
 ### `toast`
 
-The newest stands in front, and only that one can be read, pressed and swiped. With several lines, also without a description, its radius is `panel` and its padding 12 above and below.
+The newest stands in front, and only that one can be read, pressed and swiped. It announces its title and its description, not its action. With several lines it has the radius and the padding of `severalLines`. It shows the focus line when it has the focus itself.
 
 | Property | Value |
 |---|---|
@@ -40,6 +40,9 @@ The newest stands in front, and only that one can be read, pressed and swiped. W
 | Gap | `space.s8` |
 | Fill | `color.background` |
 | Line | `color.borderStrong` |
+| Ring | focus: `color.ring` |
+| Ring width | 2 |
+| Gap to the ring | 2 |
 | Shadow | `shadow.panel` |
 
 | `action` | Padding at the end |
@@ -51,6 +54,19 @@ The newest stands in front, and only that one can be read, pressed and swiped. W
 |---|---|---|
 | set | `space.s12` | `radius.panel` |
 | not set | not set | `radius.full` |
+
+### `severalLines`
+
+Nothing that is drawn by itself, but the values that take the place of those of `toast` while the content has more than one line. That is so with a description, and also with a title that wraps without one.
+
+| Property | Value |
+|---|---|
+| Padding above and below | `space.s12` |
+| Corner radius | `radius.panel` |
+
+### `content`
+
+The icon or the Spinner, the title, the description and the action together. A toast behind the front one does not show it. An update changes all of it as a Badge changes its label, and starts the time again.
 
 ### `icon`
 
@@ -77,7 +93,7 @@ A Spinner in place of the icon, for `loading`.
 
 ### `title`
 
-A long one wraps. An update changes it as a Badge changes its label.
+A long one wraps.
 
 | Property | Value |
 |---|---|
@@ -86,7 +102,7 @@ A long one wraps. An update changes it as a Badge changes its label.
 
 ### `description`
 
-Below the title.
+Below the title. It is announced with it.
 
 | Property | Value |
 |---|---|
@@ -103,6 +119,9 @@ Below the title.
 | Fill | `color.hover`<br>hover: `color.pressed` |
 | Text style | `text.captionStrong` |
 | Colour | `color.foreground` |
+| Ring | focus: `color.ring` |
+| Ring width | 2 |
+| Gap to the ring | 2 |
 
 ## Options
 
@@ -127,7 +146,7 @@ Below the title.
 ## States and keys
 
 - A screen reader announces it as `alert` (`variant` is `error`), `status` (`variant` is `neutral`), `status` (`variant` is `success`), `status` (`variant` is `info`), `status` (`variant` is `warning`) or `status` (`variant` is `loading`), by its `title`.
-- Its look changes in the state hover.
+- Its look changes in the states hover and focus.
 - Its press area is at least 24 by 24 (web and egui) and 48 by 48 (Flutter).
 
 | Part | Role | Name | States |
@@ -137,11 +156,12 @@ Below the title.
 | Key | What it does | Platforms |
 |---|---|---|
 | `F6` | Moves the focus to the action of the front toast, or to the toast itself when it has none. A second F6 returns it. Not while a modal panel is open. | all |
+| `Enter`, `Space` | Presses the action that has the focus. | all |
 | `Escape` | Closes the toast that has the focus, and the focus returns. Not one that is `loading`. | all |
 
 | Number | Value | Platforms | What it is |
 |---|---|---|---|
-| `staysFor` | 4000 ms | all | The default of `duration`. The time starts when the toast becomes the front one, and again at an update. It stops while the pointer is over it, while it has the focus, and while a modal panel is open. |
+| `staysFor` | 4000 ms | all | The default of `duration`. The time starts when the toast becomes the front one, and again at an update. When it comes forward again, it has its whole time again. It stops while the pointer is over it, while it has the focus, and while a modal panel is open. |
 | `maxDrawn` | 3 | all | At most this many toasts are drawn. |
 | `stackOffset` | 6 px | all | Each toast behind the front one sits this much higher, so that this much of it can be seen. It has the size of the front one and shows no content. |
 | `stackScale` | 0.05 of the whole | all | Each toast behind the front one is this much smaller, measured from its upper edge. |
@@ -158,15 +178,20 @@ Below the title.
 | `toast.y` | it enters | from 8 to 0 px | `motion.duration.d200` on `motion.curve.out` | jumps to its end | all |
 | `toast.opacity` | it leaves | from 1 to 0 | `motion.duration.d160` on `motion.curve.out` | keeps moving | all |
 | `toast.y` | it leaves | from 0 to 8 px | `motion.duration.d160` on `motion.curve.out` | jumps to its end | all |
-| `toast.width` | it comes forward | to its new value | spring `motion.spring.glide` | jumps to its end | all |
-| `toast.height` | it comes forward | to its new value | spring `motion.spring.glide` | jumps to its end | all |
+| `toast.width` | it comes forward, or an update changes its content | to its new value | spring `motion.spring.glide` | jumps to its end | all |
+| `toast.height` | it comes forward, or an update changes its content | to its new value | spring `motion.spring.glide` | jumps to its end | all |
 | `toast.y` | it comes forward | to its new value | spring `motion.spring.glide` | jumps to its end | all |
 | `toast.scale` | it comes forward | to its new value | spring `motion.spring.glide` | jumps to its end | all |
+| `content.y` | an update takes the old content away | from 0 to -8 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
+| `content.y` | an update brings the new content | from 8 to 0 px | spring `motion.spring.swap` | jumps to its end | all |
+| `content.blur` | an update takes the old content away | from 0 to 3 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | web |
+| `content.blur` | an update brings the new content | from 3 to 0 px | spring `motion.spring.swap` | jumps to its end | web |
+| `icon.color` | an update changes the variant | to its new value | `motion.duration.d300` on `motion.curve.standard` | keeps moving | all |
 | `action.fill` | hover changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
 
 ## Differences between platforms
 
-None, apart from what the tables above say about single platforms.
+- **web**: Both the old and the new content blur by 3 while they pass at an update.
 
 ## Wording
 

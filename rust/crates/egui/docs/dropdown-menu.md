@@ -55,10 +55,11 @@ Behind the active row. It glides after the pointer and jumps after a key. Opened
 
 ### `row`
 
-One for each entry, also a group label. A separator takes the part `separator` instead.
+One for each entry, also a group label. A separator takes the part `separator` instead. A disabled row is dimmed once as a whole, with everything in it.
 
 | Property | Value |
 |---|---|
+| Opacity | 1<br>disabled: `opacity.disabled` |
 | Minimum height | web and egui: `control.pointer.row`<br>Flutter: `control.touch.row` |
 | Padding at the sides | `space.s12` |
 | Gap | `space.s8` |
@@ -179,7 +180,7 @@ Only in Flutter: the row that leads back from a submenu. It has the look of a ro
 ## States and keys
 
 - A screen reader announces it as `menu`, by its `label`.
-- Its look changes in the state active.
+- Its look changes in the states active and disabled.
 
 | Part | Role | Name | States |
 |---|---|---|---|
@@ -217,6 +218,7 @@ Only in Flutter: the row that leads back from a submenu. It has the look of a ro
 | `panel.scale` | it closes | from 1 to 0.97 | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
 | `panel.y` | it closes | from 0 to 3 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
 | `highlight.y` | the pointer goes to another row | to its new value | spring `motion.spring.glide` | jumps to its end | all |
+| `highlight.fill` | it goes to a destructive row or comes from one | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
 
 ## Differences between platforms
 

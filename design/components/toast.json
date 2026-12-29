@@ -25,7 +25,7 @@
       "about": "The one place for toasts, `Toaster`, once at the root of the application. It is announced as \"Notifications\". `toast(…)` takes the options above and returns a handle with `update`, which takes the same options, and `dismiss`. An application calls `toast({ … })` in Svelte, `PmToaster.of(context).toast(…)` in Dart and `Toaster::toast(ctx, …)` in Rust."
     },
     "toast": {
-      "about": "The newest stands in front, and only that one can be read, pressed and swiped. With several lines, also without a description, its radius is `panel` and its padding 12 above and below.",
+      "about": "The newest stands in front, and only that one can be read, pressed and swiped. It announces its title and its description, not its action. With several lines it has the radius and the padding of `severalLines`. It shows the focus line when it has the focus itself.",
       "height": { "device": { "pointer": "{control.pointer.md}", "touch": "{control.touch.md}" } },
       "maxWidth": 360,
       "paddingStart": "{space.s12}",
@@ -35,7 +35,19 @@
       "radius": { "description": { "set": "{radius.panel}", "unset": "{radius.full}" } },
       "fill": "{color.background}",
       "line": "{color.borderStrong}",
+      "ring": { "state": { "focus": "{color.ring}" } },
+      "ringWidth": 2,
+      "ringGap": 2,
       "shadow": "{shadow.panel}"
+    },
+    "severalLines": {
+      "about": "Nothing that is drawn by itself, but the values that take the place of those of `toast` while the content has more than one line. That is so with a description, and also with a title that wraps without one.",
+      "paddingY": "{space.s12}",
+      "radius": "{radius.panel}"
+    },
+    "content": {
+      "about": "The icon or the Spinner, the title, the description and the action together. A toast behind the front one does not show it. An update changes all of it as a Badge changes its label, and starts the time again.",
+      "on": "toast"
     },
     "icon": {
       "about": "`check` for `success`, and `info`, `warning` and `error` for the variants of those names. `neutral` has none.",
@@ -46,8 +58,8 @@
       }
     },
     "spinner": { "about": "A Spinner in place of the icon, for `loading`.", "on": "toast", "size": 16 },
-    "title": { "about": "A long one wraps. An update changes it as a Badge changes its label.", "on": "toast", "text": "{text.label}", "color": "{color.foreground}" },
-    "description": { "about": "Below the title.", "on": "toast", "text": "{text.caption}", "color": "{color.mutedForeground}" },
+    "title": { "about": "A long one wraps.", "on": "toast", "text": "{text.label}", "color": "{color.foreground}" },
+    "description": { "about": "Below the title. It is announced with it.", "on": "toast", "text": "{text.caption}", "color": "{color.mutedForeground}" },
     "action": {
       "on": "toast",
       "height": 24,
@@ -55,14 +67,17 @@
       "radius": "{radius.full}",
       "fill": { "state": { "rest": "{color.hover}", "hover": "{color.pressed}" } },
       "text": "{text.captionStrong}",
-      "color": "{color.foreground}"
+      "color": "{color.foreground}",
+      "ring": { "state": { "focus": "{color.ring}" } },
+      "ringWidth": 2,
+      "ringGap": 2
     }
   },
   "numbers": {
     "staysFor": {
       "value": 4000,
       "unit": "ms",
-      "about": "The default of `duration`. The time starts when the toast becomes the front one, and again at an update. It stops while the pointer is over it, while it has the focus, and while a modal panel is open."
+      "about": "The default of `duration`. The time starts when the toast becomes the front one, and again at an update. When it comes forward again, it has its whole time again. It stops while the pointer is over it, while it has the focus, and while a modal panel is open."
     },
     "maxDrawn": { "value": 3, "about": "At most this many toasts are drawn." },
     "stackOffset": {
@@ -85,10 +100,15 @@
     { "what": "toast.y", "when": "it enters", "from": 8, "to": 0, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
     { "what": "toast.opacity", "when": "it leaves", "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
     { "what": "toast.y", "when": "it leaves", "from": 0, "to": 8, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
-    { "what": "toast.width", "when": "it comes forward", "spring": "{motion.spring.glide}" },
-    { "what": "toast.height", "when": "it comes forward", "spring": "{motion.spring.glide}" },
+    { "what": "toast.width", "when": "it comes forward, or an update changes its content", "spring": "{motion.spring.glide}" },
+    { "what": "toast.height", "when": "it comes forward, or an update changes its content", "spring": "{motion.spring.glide}" },
     { "what": "toast.y", "when": "it comes forward", "spring": "{motion.spring.glide}" },
     { "what": "toast.scale", "when": "it comes forward", "spring": "{motion.spring.glide}" },
+    { "what": "content.y", "when": "an update takes the old content away", "from": 0, "to": -8, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "content.y", "when": "an update brings the new content", "from": 8, "to": 0, "spring": "{motion.spring.swap}" },
+    { "what": "content.blur", "when": "an update takes the old content away", "only": ["web"], "from": 0, "to": 3, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "content.blur", "when": "an update brings the new content", "only": ["web"], "from": 3, "to": 0, "spring": "{motion.spring.swap}" },
+    { "what": "icon.color", "when": "an update changes the variant", "duration": "{motion.duration.d300}", "curve": "{motion.curve.standard}" },
     { "what": "action.fill", "when": "hover changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
   ],
   "keys": [
@@ -96,6 +116,7 @@
       "key": "F6",
       "does": "Moves the focus to the action of the front toast, or to the toast itself when it has none. A second F6 returns it. Not while a modal panel is open."
     },
+    { "key": "Enter, Space", "does": "Presses the action that has the focus." },
     { "key": "Escape", "does": "Closes the toast that has the focus, and the focus returns. Not one that is `loading`." }
   ],
   "access": {
@@ -154,11 +175,26 @@
       "expect": { "focus": "action", "accessOf": { "action": { "role": "button", "name": "Undo" } } }
     },
     {
+      "it": "takes the focus itself with F6 when it has no action",
+      "fixture": "toaster",
+      "with": { "title": "Command copied" },
+      "do": [{ "press": "notify.control" }, { "key": "F6" }],
+      "expect": { "focus": "toast", "visible": { "toast": true } }
+    },
+    {
+      "it": "announces its title and its description once, without its action",
+      "fixture": "toaster",
+      "with": { "title": "Command removed", "description": "The agent asks before it runs again.", "variant": "success", "action": { "label": "Undo" } },
+      "do": [{ "press": "notify.control" }],
+      "expect": { "announced": ["Command removed The agent asks before it runs again."], "accessOf": { "action": { "role": "button", "name": "Undo" } } }
+    },
+    {
       "it": "is a status, and an alert for an error",
       "fixture": "toaster",
       "with": { "title": "Could not copy the command.", "variant": "error" },
       "do": [{ "press": "notify.control" }],
       "expect": { "access": { "role": "alert", "name": "Could not copy the command." } }
     }
-  ]
+  ],
+  "differences": { "web": ["Both the old and the new content blur by 3 while they pass at an update."] }
 }

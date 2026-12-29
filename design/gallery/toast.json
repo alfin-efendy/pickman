@@ -88,6 +88,13 @@
       "do": [{ "press": "notify.control" }, { "key": "F6" }],
       "window": { "width": 390, "height": 300 }
     },
+    {
+      "name": "focus-without-action",
+      "fixture": "toaster",
+      "with": { "title": "Command copied" },
+      "do": [{ "press": "notify.control" }, { "key": "F6" }],
+      "window": { "width": 390, "height": 300 }
+    },
 
     {
       "name": "long-text",
