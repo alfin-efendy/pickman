@@ -24,7 +24,13 @@ Not built yet.
 
 A name with dots, such as `color.border`, is a token of the kit. Any other length is in px: CSS pixels on the web, logical pixels in Flutter and points in egui. It is the size at a text size of 100%: icons and Spinners grow with the text.
 
+### `trigger`
+
+The Button that opens it. It has the state expanded. A press on it while the menu is open closes the menu.
+
 ### `panel`
+
+It grows from the corner nearest to the trigger. Its movement counts away from the trigger: a panel above the trigger moves the other way, and one beside it sideways. A submenu stands beside the row it came from, in a panel of the same look.
 
 | Property | Value |
 |---|---|
@@ -40,18 +46,16 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `highlight`
 
-A fill behind the active row. It glides on glide after the pointer and jumps after a key.
+Behind the active row. It glides after the pointer and jumps after a key. Opened with the pointer, the menu has none until the pointer or a key reaches a row. When the pointer leaves the rows, it stays at the last one.
 
 | Property | Value |
 |---|---|
 | Corner radius | `radius.row` |
-
-| `destructive` | Fill |
-|---|---|
-| `true` | `color.destructive.tint` |
-| `false` | `color.hover` |
+| Fill | active, `action`, `destructive` is `true`: `color.destructive.tint`<br>active, `action`, `destructive` is `false`: `color.hover`<br>active, `check`: `color.hover`<br>active, `radio`: `color.hover`<br>active, `submenu`: `color.hover` |
 
 ### `row`
+
+One for each entry, also a group label. A separator takes the part `separator` instead.
 
 | Property | Value |
 |---|---|
@@ -59,29 +63,31 @@ A fill behind the active row. It glides on glide after the pointer and jumps aft
 | Padding at the sides | `space.s12` |
 | Gap | `space.s8` |
 | Corner radius | `radius.row` |
-| Text style | `text.body` |
 
-| `destructive` | Colour |
-|---|---|
-| `true` | `color.destructive.text` |
-| `false` | `color.foreground` |
+| Entry | Text style | Colour |
+|---|---|---|
+| `action` | `text.body` | `destructive` is `true`: `color.destructive.text`<br>`destructive` is `false`: `color.foreground` |
+| `check` | `text.body` | `color.foreground` |
+| `radio` | `text.body` | `color.foreground` |
+| `submenu` | `text.body` | `color.foreground` |
+| `groupLabel` | `text.captionStrong` | `color.mutedForeground` |
 
 ### `icon`
 
-Before the label of an action or a submenu.
+Before the label of an action or of a submenu.
 
 | Property | Value |
 |---|---|
 | Width and height | 16 |
 
-| `destructive` | Colour |
+| Entry | Colour |
 |---|---|
-| `true` | `color.destructive.text` |
-| `false` | `color.mutedForeground` |
+| `action` | `destructive` is `true`: `color.destructive.text`<br>`destructive` is `false`: `color.mutedForeground` |
+| `submenu` | `color.mutedForeground` |
 
 ### `shortcut`
 
-At the end of an action row.
+At the end of the row of an action.
 
 | Property | Value |
 |---|---|
@@ -90,7 +96,7 @@ At the end of an action row.
 
 ### `checkIcon`
 
-The icon check at the end of a check or radio row.
+The icon `check` at the end of a check row that is on, or of the chosen radio row, in the colour of its text.
 
 | Property | Value |
 |---|---|
@@ -98,31 +104,30 @@ The icon check at the end of a check or radio row.
 
 ### `chevronIcon`
 
-The icon chevron turned to the end, on a submenu row.
+The icon `chevron` at the end of the row of a submenu, turned to the end. In the row that leads back it stands before the name and is turned to the start.
 
 | Property | Value |
 |---|---|
 | Width and height | 16 |
 
-### `groupLabel`
-
-| Property | Value |
-|---|---|
-| Minimum height | web and egui: `control.pointer.row`<br>Flutter: `control.touch.row` |
-| Padding at the sides | `space.s12` |
-| Text style | `text.captionStrong` |
-| Colour | `color.mutedForeground` |
-
 ### `separator`
 
 A Separator with 4 above and below.
+
+| Property | Value |
+|---|---|
+| Padding above and below | `space.s4` |
+
+### `back`
+
+Only in Flutter: the row that leads back from a submenu. It has the look of a row, carries the name of the submenu, and is announced with the word `back` and that name: "Back, Share".
 
 ## Options
 
 | Option | Type | Default | Platforms | Notes |
 |---|---|---|---|---|
 | `open` | boolean | `false` | all | A change fires `onOpenChange`. |
-| `trigger` | content | required | all | |
+| `trigger` | content | required | all | A Button. |
 | `label` | string | required | all | Announced only. |
 | `items` | list of entries | required | all | |
 | `side` | `top`, `right`, `bottom` or `left` | `bottom` | all | |
@@ -147,19 +152,19 @@ A Separator with 4 above and below.
 |---|---|---|---|---|---|
 | `action` | `label` | string | required | all | |
 | `action` | `icon` | icon | none | all | |
-| `action` | `shortcut` | string | none | all | Shown beside the label. It does not bind the key. |
+| `action` | `shortcut` | string | none | all | Only shown. It does not bind the key. |
 | `action` | `destructive` | boolean | `false` | all | |
 | `action` | `disabled` | boolean | `false` | all | |
 | `action` | `onPress` | event | none | all | |
 | `check` | `label` | string | required | all | |
 | `check` | `checked` | boolean | `false` | all | A change fires `onCheckedChange`. |
 | `check` | `disabled` | boolean | `false` | all | |
-| `radio` | `value` | string | `null` | all | A change fires `onValueChange`. |
-| `radio` | `options` | list of entries | none | all | |
+| `radio` | `value` | string | none | all | The value of the chosen row. A change fires `onValueChange`. |
+| `radio` | `options` | list of entries | required | all | |
 | `submenu` | `label` | string | required | all | |
 | `submenu` | `icon` | icon | none | all | |
 | `submenu` | `disabled` | boolean | `false` | all | |
-| `submenu` | `items` | list, with the entries of `items` | none | all | |
+| `submenu` | `items` | list, with the entries of `items` | required | all | |
 | `groupLabel` | `label` | string | required | all | |
 | `separator` | no fields | | | | |
 
@@ -174,43 +179,48 @@ A Separator with 4 above and below.
 ## States and keys
 
 - A screen reader announces it as `menu`, by its `label`.
-- It has no states of its own. Those of its parts stand in the table below.
+- Its look changes in the state active.
 
 | Part | Role | Name | States |
 |---|---|---|---|
+| `trigger` | `button` | none | expanded |
 | `row` | `menuitem` (`action`)<br>`menuitemcheckbox` (`check`)<br>`menuitemradio` (`radio`)<br>`menuitem` (`submenu`)<br>no role (`groupLabel`)<br>`separator` (`separator`) | `label` | checked, expanded and disabled |
 
 | Key | What it does | Platforms |
 |---|---|---|
-| `Enter`, `Space` | On the trigger: opens the menu with the first row active. On a row: presses it. | all |
-| `ArrowDown` | On the trigger: opens with the first row active. In the menu: moves to the next row. | all |
-| `ArrowUp` | On the trigger: opens with the last row active. In the menu: moves to the previous row. | all |
-| `ArrowRight` | Opens a submenu. | all |
-| `ArrowLeft` | Closes a submenu. | all |
-| `Escape` | Closes the menu or the topmost submenu. | all |
+| `Enter`, `Space` | On the trigger: opens the menu with the first row active. In the menu: presses the active row. | all |
+| `ArrowDown` | On the trigger: opens the menu with the first row active. In the menu: goes to the next row, with loop. | all |
+| `ArrowUp` | On the trigger: opens the menu with the last row active. In the menu: goes to the row before, with loop. | all |
+| `Home`, `End` | Goes to the first or the last row. | all |
+| `A letter` | Goes to the next row that starts with it, or with the word that the letters form. | all |
+| `ArrowRight` | Opens the submenu of the active row, as Enter and Space do. | all |
+| `ArrowLeft` | Closes the submenu only. | all |
+| `Escape` | Closes the submenu, or the menu when none is open, and returns the focus. | all |
 | `Tab` | Closes the menu and moves on. | all |
 
 | Number | Value | Platforms | What it is |
 |---|---|---|---|
-| `submenuOffset` | 8 px | all | The submenu stands this far from the panel it came from. |
-| `submenuOpensAfter` | 100 ms | all | The pointer rests on the row of a submenu. |
-| `submenuStaysFor` | 300 ms | all | While the pointer moves towards the submenu over other rows. |
+| `edgeDistance` | 8 px | all | The panel keeps at least this distance to every edge of the window. |
+| `submenuOffset` | 8 px | web and egui | The submenu stands this far from the panel it came from. |
+| `submenuOpensAfter` | 100 ms | web and egui | A submenu opens when the pointer has rested on its row for this long. |
+| `submenuStaysFor` | 300 ms | web and egui | A submenu stays open for this long while the pointer moves towards it over other rows. |
+| `typeAhead` | 500 ms | all | Letters that follow each other within this time form a word. |
 
 ## Motion
 
 | What moves | When | Values | How | Under reduced motion | Platforms |
 |---|---|---|---|---|---|
-| `panel.opacity` | it opens | from 0 to 1 | `motion.duration.d120` on `motion.curve.out` | keeps moving | all |
-| `panel.scale` | it opens | from 0.94 to 1 | `motion.duration.d200` on `motion.curve.out` | jumps to its end | all |
-| `panel.y` | it opens, travel away from the trigger | from 6 to 0 px | `motion.duration.d200` on `motion.curve.out` | jumps to its end | all |
+| `panel.opacity` | it opens, and not from the keyboard | from 0 to 1 | `motion.duration.d120` on `motion.curve.out` | keeps moving | all |
+| `panel.scale` | it opens, and not from the keyboard | from 0.94 to 1 | `motion.duration.d200` on `motion.curve.out` | jumps to its end | all |
+| `panel.y` | it opens, and not from the keyboard | from -6 to 0 px | `motion.duration.d200` on `motion.curve.out` | jumps to its end | all |
 | `panel.opacity` | it closes | from 1 to 0 | `motion.duration.d120` on `motion.curve.out` | keeps moving | all |
 | `panel.scale` | it closes | from 1 to 0.97 | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
-| `panel.y` | it closes, travel away from the trigger | from 0 to 3 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
-| `highlight.y` | the pointer moves to another row | to its new value | spring `motion.spring.glide` | jumps to its end | all |
+| `panel.y` | it closes | from 0 to 3 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
+| `highlight.y` | the pointer goes to another row | to its new value | spring `motion.spring.glide` | jumps to its end | all |
 
 ## Differences between platforms
 
-- **Flutter**: A submenu takes the place of the list with a back row, instead of opening beside it.
+- **Flutter**: The menu stays at its trigger. A submenu takes the place of the list, with a row to go back that carries the name of the submenu and the icon `chevron`, turned to the start.
 
 ## Wording
 

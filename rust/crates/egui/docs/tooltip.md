@@ -26,6 +26,8 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `panel`
 
+It has no arrow. It stays while the pointer is on it.
+
 | Property | Value |
 |---|---|
 | Distance to its trigger or the edge of the window | 8 |
@@ -44,7 +46,7 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 | Option | Type | Default | Platforms | Notes |
 |---|---|---|---|---|
 | `text` | string | required | all | |
-| `trigger` | content | required | all | |
+| `trigger` | content | required | all | The control it names. When its text equals the label of the trigger, it is not announced twice. |
 | `side` | `top`, `right`, `bottom` or `left` | `top` | all | |
 | `align` | `start`, `center` or `end` | `center` | all | |
 
@@ -65,23 +67,25 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 | Key | What it does | Platforms |
 |---|---|---|
-| `Escape` | Hides the tooltip and leaves the focus on the trigger. | web and egui |
+| `Tab` | The trigger gets the focus, and the tooltip shows at once. It hides when the trigger loses the focus. | web and egui |
+| `Escape` | Hides it and leaves the focus. | web and egui |
 
 | Number | Value | Platforms | What it is |
 |---|---|---|---|
-| `showsAfter` | 120 ms | web and egui | The pointer rests on the trigger. |
-| `hidesAfter` | 120 ms | web and egui | The pointer has left both the trigger and the tooltip. |
-| `skipDelay` | 300 ms | web and egui | Another tooltip was there less than this long ago: show at once. |
-| `longPress` | 500 ms | Flutter | A long press shows it in Flutter. |
-| `hidesAfterLift` | 1500 ms | Flutter | Hides this long after the finger is lifted in Flutter. |
+| `edgeDistance` | 8 px | all | It keeps at least this distance to every edge of the window. |
+| `showsAfter` | 120 ms | web and egui | It shows this long after the pointer came to rest on the trigger. |
+| `skipDelay` | 300 ms | web and egui | It shows at once when another tooltip was there less than this long ago. |
+| `hidesAfter` | 120 ms | web and egui | It hides this long after the pointer has left both the trigger and the tooltip. |
+| `longPress` | 500 ms | Flutter | A press of this length shows it. |
+| `hidesAfterLift` | 1500 ms | Flutter | It hides this long after the finger was lifted. |
 
 ## Motion
 
 | What moves | When | Values | How | Under reduced motion | Platforms |
 |---|---|---|---|---|---|
-| `panel.opacity` | it opens | from 0 to 1 | `motion.duration.d160` on `motion.curve.out` | keeps moving | all |
-| `panel.scale` | it opens | from 0.97 to 1 | `motion.duration.d160` on `motion.curve.out` | jumps to its end | all |
-| `panel.opacity` | it closes | from 1 to 0 | `motion.duration.d120` on `motion.curve.out` | keeps moving | all |
+| `panel.opacity` | it shows | from 0 to 1 | `motion.duration.d160` on `motion.curve.out` | keeps moving | all |
+| `panel.scale` | it shows | from 0.97 to 1 | `motion.duration.d160` on `motion.curve.out` | jumps to its end | all |
+| `panel.opacity` | it hides | from 1 to 0 | `motion.duration.d120` on `motion.curve.out` | keeps moving | all |
 
 ## Differences between platforms
 
@@ -89,4 +93,4 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ## Wording
 
-It has no rules for its texts.
+- It never holds the only copy of something the user needs.

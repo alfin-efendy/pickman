@@ -24,7 +24,13 @@ Not built yet.
 
 A name with dots, such as `color.border`, is a token of the kit. Any other length is in px: CSS pixels on the web, logical pixels in Flutter and points in egui. It is the size at a text size of 100%: icons and Spinners grow with the text.
 
+### `toaster`
+
+The one place for toasts, `Toaster`, once at the root of the application. It is announced as "Notifications". `toast(…)` takes the options above and returns a handle with `update`, which takes the same options, and `dismiss`. An application calls `toast({ … })` in Svelte, `PmToaster.of(context).toast(…)` in Dart and `Toaster::toast(ctx, …)` in Rust.
+
 ### `toast`
+
+The newest stands in front, and only that one can be read, pressed and swiped. With several lines, also without a description, its radius is `panel` and its padding 12 above and below.
 
 | Property | Value |
 |---|---|
@@ -41,14 +47,14 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 | set | `space.s8` |
 | not set | 14 |
 
-| `description` | Corner radius |
-|---|---|
-| set | `radius.panel` |
-| not set | `radius.full` |
+| `description` | Padding above and below | Corner radius |
+|---|---|---|
+| set | `space.s12` | `radius.panel` |
+| not set | not set | `radius.full` |
 
 ### `icon`
 
-Check for success, info for info, warning for warning, error for error. Loading shows a Spinner. Neutral has none.
+`check` for `success`, and `info`, `warning` and `error` for the variants of those names. `neutral` has none.
 
 | Property | Value |
 |---|---|
@@ -56,14 +62,14 @@ Check for success, info for info, warning for warning, error for error. Loading 
 
 | `variant` | Colour |
 |---|---|
-| `success` | `color.primary.text` |
+| `success` | `color.success.text` |
 | `info` | `color.primary.text` |
-| `warning` | `color.destructive.text` |
+| `warning` | `color.warning.text` |
 | `error` | `color.destructive.text` |
 
 ### `spinner`
 
-A Spinner in place of the icon when loading.
+A Spinner in place of the icon, for `loading`.
 
 | Property | Value |
 |---|---|
@@ -71,9 +77,12 @@ A Spinner in place of the icon when loading.
 
 ### `title`
 
+A long one wraps. An update changes it as a Badge changes its label.
+
 | Property | Value |
 |---|---|
 | Text style | `text.label` |
+| Colour | `color.foreground` |
 
 ### `description`
 
@@ -91,7 +100,7 @@ Below the title.
 | Minimum height | 24 |
 | Padding at the sides | `space.s8` |
 | Corner radius | `radius.full` |
-| Fill | `color.hover`<br>pressed: `color.pressed` |
+| Fill | `color.hover`<br>hover: `color.pressed` |
 | Text style | `text.captionStrong` |
 | Colour | `color.foreground` |
 
@@ -102,8 +111,8 @@ Below the title.
 | `title` | string | required | all | |
 | `description` | string | none | all | |
 | `variant` | `neutral`, `success`, `info`, `warning`, `error` or `loading` | `neutral` | all | |
-| `action` | group of fields | none | all | At most one. A press also closes the toast. |
-| `duration` | number | `4000` | all | Milliseconds. A loading toast has none and stays until an update or dismiss. |
+| `action` | group of fields | none | all | At most one. A press on it also closes the toast. |
+| `duration` | number | `4000` | all | In ms. `loading` has none and stays until an update or `dismiss`. |
 
 - The value `success` of `variant` is `"success"` in Svelte, `PmToastVariant.success` in Dart and `ToastVariant::Success` in Rust.
 - In Rust, an event is a method of a `ToastAnswer`: `action_pressed()` for `onPress` of `action`. It is no field of `action` there.
@@ -118,7 +127,8 @@ Below the title.
 ## States and keys
 
 - A screen reader announces it as `alert` (`variant` is `error`), `status` (`variant` is `neutral`), `status` (`variant` is `success`), `status` (`variant` is `info`), `status` (`variant` is `warning`) or `status` (`variant` is `loading`), by its `title`.
-- Its look changes in the state pressed.
+- Its look changes in the state hover.
+- Its press area is at least 24 by 24 (web and egui) and 48 by 48 (Flutter).
 
 | Part | Role | Name | States |
 |---|---|---|---|
@@ -126,18 +136,19 @@ Below the title.
 
 | Key | What it does | Platforms |
 |---|---|---|
-| `F6` | Moves the focus to the action of the front toast, or to the toast itself. A second F6 returns it. | all |
-| `Escape` | Closes the focused toast and returns the focus. Does not close a loading toast. | all |
+| `F6` | Moves the focus to the action of the front toast, or to the toast itself when it has none. A second F6 returns it. Not while a modal panel is open. | all |
+| `Escape` | Closes the toast that has the focus, and the focus returns. Not one that is `loading`. | all |
 
 | Number | Value | Platforms | What it is |
 |---|---|---|---|
-| `maxDrawn` | 3 | all | At most three toasts are drawn. |
-| `stackOffset` | 6 px | all | Each toast behind the front one sits this much higher. |
-| `stackScale` | 0.05 of the whole | all | Each toast behind the front one is this much smaller, from its upper edge. |
-| `windowOffset` | 24 px | all | Distance from the side and the lower edge of the window. |
-| `windowOffsetCompact` | 16 px | Flutter | Distance above the lower edge in Flutter and below compact. |
-| `swipeCloses` | 48 px | all | Past this a swipe closes the toast. |
-| `swipeSpeed` | 500 px/s | all | Faster than this a swipe closes the toast. |
+| `staysFor` | 4000 ms | all | The default of `duration`. The time starts when the toast becomes the front one, and again at an update. It stops while the pointer is over it, while it has the focus, and while a modal panel is open. |
+| `maxDrawn` | 3 | all | At most this many toasts are drawn. |
+| `stackOffset` | 6 px | all | Each toast behind the front one sits this much higher, so that this much of it can be seen. It has the size of the front one and shows no content. |
+| `stackScale` | 0.05 of the whole | all | Each toast behind the front one is this much smaller, measured from its upper edge. |
+| `windowOffset` | 24 px | web and egui | Distance to the end and to the lower edge of the window. |
+| `windowOffsetCompact` | 16 px | all | In Flutter and below the breakpoint `compact`: distance to the lower edge or the safe area. The toast is centred there. |
+| `swipeCloses` | 48 px | all | A swipe sideways or down closes the toast past this. Not one that is `loading`. |
+| `swipeSpeed` | 500 px/s | all | It also closes the toast when it ends faster than this. The toast leaves in the direction of the swipe. |
 
 ## Motion
 
@@ -147,7 +158,11 @@ Below the title.
 | `toast.y` | it enters | from 8 to 0 px | `motion.duration.d200` on `motion.curve.out` | jumps to its end | all |
 | `toast.opacity` | it leaves | from 1 to 0 | `motion.duration.d160` on `motion.curve.out` | keeps moving | all |
 | `toast.y` | it leaves | from 0 to 8 px | `motion.duration.d160` on `motion.curve.out` | jumps to its end | all |
+| `toast.width` | it comes forward | to its new value | spring `motion.spring.glide` | jumps to its end | all |
 | `toast.height` | it comes forward | to its new value | spring `motion.spring.glide` | jumps to its end | all |
+| `toast.y` | it comes forward | to its new value | spring `motion.spring.glide` | jumps to its end | all |
+| `toast.scale` | it comes forward | to its new value | spring `motion.spring.glide` | jumps to its end | all |
+| `action.fill` | hover changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
 
 ## Differences between platforms
 

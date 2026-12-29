@@ -2,6 +2,7 @@
   "$schema": "../component.schema.json",
   "name": "Tooltip",
   "use": "Names a control that shows only an icon, or shows a text that was cut.",
+  "wording": ["It never holds the only copy of something the user needs."],
   "platforms": {
     "web": "Not built yet.",
 
@@ -11,12 +12,13 @@
   },
   "options": {
     "text": { "type": "string", "required": true },
-    "trigger": { "type": "content", "required": true },
+    "trigger": { "type": "content", "required": true, "about": "The control it names. When its text equals the label of the trigger, it is not announced twice." },
     "side": { "type": "enum", "values": ["top", "right", "bottom", "left"], "default": "top" },
     "align": { "type": "enum", "values": ["start", "center", "end"], "default": "center" }
   },
   "parts": {
     "panel": {
+      "about": "It has no arrow. It stays while the pointer is on it.",
       "offset": 8,
       "paddingX": "{space.s12}",
       "paddingY": "{space.s4}",
@@ -30,75 +32,78 @@
     }
   },
   "numbers": {
-    "showsAfter": { "value": 120, "unit": "ms", "about": "The pointer rests on the trigger.", "only": ["web", "egui"] },
-    "hidesAfter": { "value": 120, "unit": "ms", "about": "The pointer has left both the trigger and the tooltip.", "only": ["web", "egui"] },
-    "skipDelay": { "value": 300, "unit": "ms", "about": "Another tooltip was there less than this long ago: show at once.", "only": ["web", "egui"] },
-    "longPress": { "value": 500, "unit": "ms", "about": "A long press shows it in Flutter.", "only": ["flutter"] },
-    "hidesAfterLift": { "value": 1500, "unit": "ms", "about": "Hides this long after the finger is lifted in Flutter.", "only": ["flutter"] }
+    "edgeDistance": { "value": 8, "unit": "px", "about": "It keeps at least this distance to every edge of the window." },
+    "showsAfter": { "value": 120, "unit": "ms", "about": "It shows this long after the pointer came to rest on the trigger.", "only": ["web", "egui"] },
+    "skipDelay": { "value": 300, "unit": "ms", "about": "It shows at once when another tooltip was there less than this long ago.", "only": ["web", "egui"] },
+    "hidesAfter": { "value": 120, "unit": "ms", "about": "It hides this long after the pointer has left both the trigger and the tooltip.", "only": ["web", "egui"] },
+    "longPress": { "value": 500, "unit": "ms", "about": "A press of this length shows it.", "only": ["flutter"] },
+    "hidesAfterLift": { "value": 1500, "unit": "ms", "about": "It hides this long after the finger was lifted.", "only": ["flutter"] }
   },
   "motion": [
-    { "what": "panel.opacity", "when": "it opens", "from": 0, "to": 1, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
-    { "what": "panel.scale", "when": "it opens", "from": 0.97, "to": 1, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
-    { "what": "panel.opacity", "when": "it closes", "from": 1, "to": 0, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" }
+    { "what": "panel.opacity", "when": "it shows", "from": 0, "to": 1, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "panel.scale", "when": "it shows", "from": 0.97, "to": 1, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "panel.opacity", "when": "it hides", "from": 1, "to": 0, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" }
   ],
   "keys": [
-    { "key": "Escape", "does": "Hides the tooltip and leaves the focus on the trigger.", "only": ["web", "egui"] }
+    { "key": "Tab", "does": "The trigger gets the focus, and the tooltip shows at once. It hides when the trigger loses the focus.", "only": ["web", "egui"] },
+    { "key": "Escape", "does": "Hides it and leaves the focus.", "only": ["web", "egui"] }
   ],
-  "access": {
-    "role": "tooltip",
-    "name": "text"
-  },
+  "access": { "role": "tooltip", "name": "text" },
   "fixtures": {
     "key": {
-      "about": "A Button in iconSm with the icon eye and the label \"Show key\".",
+      "about": "An area as wide as its parent and 160 high. In its middle stands the Tooltip with the options of the case. Its `trigger` is a ghost Button \"Show key\" in `iconSm` with the icon `eye`, which does nothing.",
       "uses": { "trigger": "Button" }
     }
   },
   "cases": [
     {
-      "it": "focus by Tab shows it",
+      "it": "shows when Tab brings the focus to its trigger",
       "fixture": "key",
-      "only": ["web", "egui"],
+      "with": { "text": "Show key" },
       "do": [{ "focus": "trigger.control" }],
-      "expect": { "visible": { "panel": true }, "access": { "role": "tooltip", "name": "Show key" } }
+      "expect": { "visible": { "panel": true }, "access": { "role": "tooltip", "name": "Show key" } },
+      "only": ["web", "egui"]
     },
     {
-      "it": "Escape hides it and leaves the focus",
+      "it": "hides with Escape and leaves the focus",
       "fixture": "key",
-      "only": ["web", "egui"],
+      "with": { "text": "Show key" },
       "do": [{ "focus": "trigger.control" }, { "key": "Escape" }],
-      "expect": { "visible": { "panel": false }, "focus": "trigger.control" }
+      "expect": { "visible": { "panel": false }, "focus": "trigger.control" },
+      "only": ["web", "egui"]
     },
     {
-      "it": "hover shows it after 120 ms and not before",
+      "it": "does not show before the pointer has rested for 120 ms",
       "fixture": "key",
-      "only": ["web", "egui"],
-      "do": [{ "hover": "trigger.control" }, { "wait": 60 }],
-      "expect": { "visible": { "panel": false } }
+      "with": { "text": "Show key" },
+      "do": [{ "hover": "trigger.control" }, { "wait": 119 }],
+      "expect": { "visible": { "panel": false } },
+      "only": ["web", "egui"]
     },
     {
-      "it": "hover shows it after 120 ms",
+      "it": "shows after the pointer has rested for 120 ms",
       "fixture": "key",
-      "only": ["web", "egui"],
+      "with": { "text": "Show key" },
       "do": [{ "hover": "trigger.control" }, { "wait": 120 }],
-      "expect": { "visible": { "panel": true } }
+      "expect": { "visible": { "panel": true } },
+      "only": ["web", "egui"]
     },
     {
-      "it": "a long press shows it",
+      "it": "shows with a long press",
       "fixture": "key",
-      "only": ["flutter"],
+      "with": { "text": "Show key" },
       "do": [{ "hold": { "part": "trigger.control", "ms": 500 } }],
-      "expect": { "visible": { "panel": true } }
+      "expect": { "visible": { "panel": true } },
+      "only": ["flutter"]
     },
     {
-      "it": "is gone 1500 ms after the finger is lifted",
+      "it": "is gone 1500 ms after the finger was lifted",
       "fixture": "key",
-      "only": ["flutter"],
+      "with": { "text": "Show key" },
       "do": [{ "hold": { "part": "trigger.control", "ms": 500 } }, { "wait": 1500 }],
-      "expect": { "visible": { "panel": false } }
+      "expect": { "visible": { "panel": false } },
+      "only": ["flutter"]
     }
   ],
-  "differences": {
-    "flutter": ["Only a long press of 500 ms shows it. It hides 1.5 s after the finger is lifted. The long press does not press the trigger."]
-  }
+  "differences": { "flutter": ["Only a long press of 500 ms shows it. It hides 1.5 s after the finger is lifted. The long press does not press the trigger."] }
 }
