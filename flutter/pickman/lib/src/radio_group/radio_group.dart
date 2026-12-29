@@ -315,7 +315,7 @@ class _PmRadioGroupState extends State<PmRadioGroup>
     final labelStyle = look.labelText();
 
     return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: RadioGroupLook.itemMinHeight),
+      constraints: BoxConstraints(minHeight: look.itemHeight()),
       child: KeyedSubtree(
         key: _itemKeys[index],
         child: Focus(
@@ -385,7 +385,7 @@ class _PmRadioGroupState extends State<PmRadioGroup>
                       ),
                       child: ringWidget,
                     ),
-                    SizedBox(width: look.labelGap()),
+                    SizedBox(width: look.itemGap()),
                     Flexible(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -401,7 +401,7 @@ class _PmRadioGroupState extends State<PmRadioGroup>
                             ),
                           ),
                           if (item.description != null) ...[
-                            SizedBox(height: look.descriptionGap()),
+                            SizedBox(height: look.textsGap()),
                             Part(
                               'description',
                               child: Text(

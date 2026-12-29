@@ -599,8 +599,9 @@ class _ItemContentState extends State<_ItemContent>
   @override
   Widget build(BuildContext context) {
     final look = widget.look;
-    final choices = {if (widget.isSelected) LookChoice.selected};
-    final color = look.itemColor(choices: choices, states: const {});
+    final color = widget.isSelected
+        ? look.chosenTextColor()
+        : look.itemColor(states: const {});
     _color.to(
       color,
       ToggleGroupLook.itemColorMotion.transition!,

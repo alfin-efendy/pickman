@@ -306,8 +306,8 @@ class _PmTabsState extends State<PmTabs> with TickerProviderStateMixin {
 
   Widget _listWrap(TabsLook look, PmTabsVariant variant, Widget child) {
     final fill = look.listFill(variant: variant);
-    final line = look.listLine(variant: variant);
-    final lineWidth = look.listLineWidth(variant: variant);
+    final line = look.listLineFill(variant: variant);
+    final lineWidth = look.listLineHeight(variant: variant) ?? 0;
     final radius = look.listRadius(variant: variant);
 
     Widget content = Padding(
@@ -624,10 +624,12 @@ class _TabListState extends State<_TabList> with TickerProviderStateMixin {
                     child: Part(
                       'mark',
                       child: Surface(
-                        radius: look.markRadius(variant: variant),
-                        fill: look.markFill(variant: variant),
-                        line: look.markLine(variant: variant),
-                        lineWidth: look.markLineWidth(),
+                        radius: isLine ? 0 : look.pillRadius(),
+                        fill: isLine
+                            ? look.markFill(variant: variant)
+                            : look.pillFill(variant: variant),
+                        line: look.pillLine(variant: variant),
+                        lineWidth: look.pillLineWidth(),
                       ),
                     ),
                   ),

@@ -212,7 +212,7 @@ class _PmCheckboxState extends State<PmCheckbox> with TickerProviderStateMixin {
         ),
         builder: (context, states) {
           final squareWidget = Opacity(
-            opacity: look.squareOpacity(
+            opacity: look.rowOpacity(
               states: {
                 if (widget.disabled && !field.disabled) LookState.disabled,
               },
@@ -285,7 +285,7 @@ class _PmCheckboxState extends State<PmCheckbox> with TickerProviderStateMixin {
                   ),
                   child: squareWidget,
                 ),
-                SizedBox(width: look.labelGap()),
+                SizedBox(width: look.rowGap()),
                 Flexible(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -302,7 +302,7 @@ class _PmCheckboxState extends State<PmCheckbox> with TickerProviderStateMixin {
                           ),
                         ),
                       if (widget.description != null) ...[
-                        SizedBox(height: look.descriptionGap()),
+                        SizedBox(height: look.textsGap()),
                         Part(
                           'description',
                           child: Text(

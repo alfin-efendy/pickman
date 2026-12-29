@@ -130,9 +130,17 @@ class PmToggle extends StatelessWidget {
                             child: Part(
                               'icon',
                               child: IconTheme.merge(
-                                data: IconThemeData(size: look.iconSize()),
+                                data: IconThemeData(
+                                  size: look.iconSize(
+                                    labelHidden: labelHidden,
+                                    size: size,
+                                  ),
+                                ),
                                 child: SizedBox.square(
-                                  dimension: look.iconSize(),
+                                  dimension: look.iconSize(
+                                    labelHidden: labelHidden,
+                                    size: size,
+                                  ),
                                   child: FittedBox(child: icon),
                                 ),
                               ),
