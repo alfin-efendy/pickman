@@ -12,39 +12,37 @@
     maxLines,
     ...rest
   }: Props<TypographyOptions> = $props()
-
-  const tag = $derived(level !== undefined ? `h${level}` : "p")
-  const isClamped = $derived(maxLines !== undefined && maxLines > 0)
 </script>
 
 <svelte:element
-  this={tag}
+  this={level === undefined ? "p" : `h${level}`}
   data-part="text"
   {...rest satisfies Rest<TypographyOptions>}
   class={["pm-typography pm-typography-text", rest.class]}
   data-variant={variant}
   data-tone={tone}
-  data-max-lines={isClamped ? "set" : undefined}
-  role={level !== undefined ? "heading" : undefined}
-  aria-level={level}
-  aria-label={isClamped ? text : undefined}
-  style:--pm-typography-max-lines={isClamped ? maxLines : undefined}
+  data-level={level === undefined ? undefined : "set"}
+  data-max-lines={maxLines === undefined ? undefined : "set"}
+  style:--pm-typography-max-lines={maxLines}
 >
-  {#if isClamped}<span class="clamp">{text}</span>{:else}{text}{/if}
+  {text}
 </svelte:element>
 
 <style>
   @layer pickman {
     .pm-typography {
-      margin: 0;
       width: fit-content;
       max-width: 100%;
+      margin: 0;
+      overflow-wrap: break-word;
     }
 
-    .clamp {
+    /* All of the text stands on the page, so a screen reader gets the whole of it. */
+    .pm-typography[data-max-lines] {
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: var(--pm-typography-max-lines);
+      line-clamp: var(--pm-typography-max-lines);
       overflow: hidden;
     }
   }

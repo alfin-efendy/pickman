@@ -22,6 +22,10 @@
 
 <style>
   @layer pickman {
+    .pm-separator {
+      flex: none;
+    }
+
     .pm-separator[data-orientation="horizontal"] {
       width: 100%;
     }

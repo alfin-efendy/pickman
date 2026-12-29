@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { getContext, type Snippet } from "svelte"
+  import { untrack, type Snippet } from "svelte"
+
+  import { handOver } from "../shared/content-scope"
 
   let { children }: { children: Snippet } = $props()
 
-  const register = getContext<(snippet: Snippet | undefined) => void>("pm-item-actions")
-  $effect.pre(() => {
-    register(children)
-    return () => register(undefined)
-  })
+  handOver(
+    "Item",
+    "actions",
+    untrack(() => children),
+  )
 </script>

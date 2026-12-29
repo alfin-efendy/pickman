@@ -13,7 +13,11 @@ One row: a title with a description, media before it and actions after it.
 Write `import { Item, ItemMedia, ItemActions } from "@pickman/svelte/item"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
 
 ```svelte
-<Item title="Session" description="Active since 2 hours" />
+<Item title="Reduce motion" description="Panels appear in place. Colours still fade.">
+  <ItemActions>
+    <Switch label="Reduce motion" bind:checked={reduced} />
+  </ItemActions>
+</Item>
 ```
 
 ### Dart
