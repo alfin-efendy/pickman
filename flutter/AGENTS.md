@@ -126,5 +126,17 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
 - `FieldScope.of(context)` is what a Field around the control says, and is empty without one. A control
   announces its `hint`, `required` and `validation`. Whoever holds a second control beside the one of the
   Field, such as the Buttons of an Input Group, puts a scope of its own around that one.
+- A Label and its control were given the same focus node. `LabelName` brings the text of the Label to the control,
+  and `PressFromLabel` its press. A `Pressable` takes both by itself, once the component hands it `focusNode`.
+- A group of entries, such as Tabs, stands on `GroupFocus`: it gives each entry its focus node, Tab reaches one of
+  them, and the keys lead to the others. `EntryPlace` marks where an entry stands. `Pill` and the dot of a Radio Group
+  follow these places while they paint, so the application lays out nothing for them and a new size of the window
+  moves nothing. `Pill` draws the texts a second time in itself.
+- `ScrollRow` scrolls a row that does not fit, keeps one entry in view, and draws the focus line of its entries: it
+  lies over the neighbours, which an entry cannot do by itself.
+- `ChoiceRow` is the row of a Checkbox and of a Radio Group. `Exchange` lets one content give way to the next, as in
+  Badge, and `announce` says a text for which nothing stands on the screen.
+- What a parent stretches keeps its own width through an `Align` around it, as in Switch.
 - `test/shared/stage.dart` has the application, the pointers and the look at what is drawn for the tests of a
-  control. What a case cannot say stands in `test/<component>/`.
+  control. What a case cannot say stands in `test/<component>/`. `shownBy` gives the colours on the
+  screen point by point, with each letter as a box in the colour of the text.
