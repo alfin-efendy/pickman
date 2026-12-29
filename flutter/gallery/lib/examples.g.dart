@@ -11,7 +11,19 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Alert Dialog
 
   // Badge
-  // not built yet
+  'badge': [
+    {'name': 'primary', 'with': {'label': 'New', 'variant': 'primary'}},
+    {'name': 'secondary', 'with': {'label': 'Default'}},
+    {'name': 'outline', 'with': {'label': 'Outline', 'variant': 'outline'}},
+    {'name': 'success', 'with': {'label': 'Active', 'variant': 'success'}},
+    {'name': 'warning', 'with': {'label': 'Expiring', 'variant': 'warning'}},
+    {'name': 'destructive', 'with': {'label': 'Error', 'variant': 'destructive'}},
+    {'name': 'with-icon', 'with': {'label': 'Connected', 'variant': 'success', 'icon': 'check'}},
+    {'name': 'loading', 'with': {'label': 'Syncing', 'loading': true}, 'moves': true},
+    {'name': 'loading-with-icon', 'with': {'label': 'Syncing', 'loading': true, 'icon': 'info'}, 'moves': true},
+    {'name': 'large-text', 'with': {'label': 'New', 'variant': 'primary'}, 'textScale': 2},
+    {'name': 'large-text-with-icon', 'with': {'label': 'Connected', 'variant': 'success', 'icon': 'check'}, 'textScale': 2},
+  ],
   // end of Badge
 
   // Button
@@ -167,7 +179,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Alert Dialog
 
   // Badge
-  // not built yet
+  'badge': {},
   // end of Badge
 
   // Button

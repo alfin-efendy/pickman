@@ -8,7 +8,8 @@ library;
 // end of Alert Dialog
 
 // Badge
-// not built yet
+export 'badge/badge.dart' show PmBadge;
+export 'badge/look.g.dart' show PmBadgeVariant;
 // end of Badge
 
 // Button
