@@ -1,0 +1,18 @@
+{
+  "examples": [
+    { "name": "empty", "with": { "label": "Name" } },
+    { "name": "with-value", "with": { "label": "Name", "value": "Alice" } },
+    { "name": "with-placeholder", "with": { "label": "Email", "placeholder": "you@example.com" } },
+    { "name": "password", "with": { "label": "Password", "kind": "password", "value": "secret" } },
+    { "name": "mono", "with": { "label": "API key", "mono": true, "value": "sk-1234abcd" } },
+    { "name": "read-only", "with": { "label": "Key", "value": "pk-abcd", "readOnly": true } },
+
+    { "name": "hover", "with": { "label": "Name" }, "do": [{ "hover": "control" }] },
+    { "name": "focus", "with": { "label": "Name", "value": "Alice" }, "do": [{ "focus": "control" }] },
+    { "name": "invalid", "with": { "label": "Amount", "value": "-5", "invalid": true } },
+    { "name": "invalid-focus", "with": { "label": "Amount", "value": "-5", "invalid": true }, "do": [{ "focus": "control" }] },
+    { "name": "disabled", "with": { "label": "Name", "value": "Alice", "disabled": true } },
+
+    { "name": "large-text", "with": { "label": "Name", "value": "Alice" }, "textScale": 2 }
+  ]
+}
