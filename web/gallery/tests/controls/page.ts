@@ -23,6 +23,7 @@ import InRows from "./in-rows.svelte"
 import InShadowRoots from "./in-shadow-roots.svelte"
 import Labels from "./labels.svelte"
 import MovingEntries from "./moving-entries.svelte"
+import OtherContents from "./other-contents.svelte"
 import OwnIcons from "./own-icons.svelte"
 import PanelThatChanges from "./panel-that-changes.svelte"
 import Panels from "./panels.svelte"
@@ -48,6 +49,7 @@ const compositions: { [name: string]: Component<any> } = {
   "in-shadow-roots": InShadowRoots,
   labels: Labels,
   "moving-entries": MovingEntries,
+  "other-contents": OtherContents,
   "own-icons": OwnIcons,
   "panel-that-changes": PanelThatChanges,
   panels: Panels,

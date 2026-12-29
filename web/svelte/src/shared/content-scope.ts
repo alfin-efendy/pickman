@@ -16,7 +16,8 @@ export const setContentScope = (owner: string, take: Take): Take => setContext(k
 
 /**
  * Hands a content to the nearest owner around this component, such as `Card`. Call it while the component
- * starts, so that a server hands it on too.
+ * starts, so that a server hands it on too. `content` stays the same one: a snippet of the component itself,
+ * which renders the children that the application gives now.
  */
 export function handOver(owner: string, name: string, content: Snippet): void {
   const take = getContext<Take | undefined>(keyOf(owner))

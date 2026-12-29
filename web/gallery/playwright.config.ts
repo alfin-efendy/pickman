@@ -6,6 +6,7 @@ import { defineConfig } from "@playwright/test"
 /** The tests that run in the three browsers. */
 const IN_EACH = [
   "theme.spec.ts",
+  "contents.spec.ts",
   "controls.spec.ts",
   "choices.spec.ts",
   "focus.spec.ts",

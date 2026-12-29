@@ -1,13 +1,11 @@
 <script lang="ts">
-  import { untrack, type Snippet } from "svelte"
+  import type { Snippet } from "svelte"
 
   import { handOver } from "../shared/content-scope"
 
   let { children }: { children: Snippet } = $props()
 
-  handOver(
-    "Item",
-    "media",
-    untrack(() => children),
-  )
+  handOver("Item", "media", content)
 </script>
+
+{#snippet content()}{@render children()}{/snippet}
