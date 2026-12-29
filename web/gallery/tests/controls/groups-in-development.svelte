@@ -5,6 +5,7 @@
   import { Theme } from "@pickman/svelte/theme"
   import { ToggleGroup } from "@pickman/svelte/toggle-group"
   import { Label } from "@pickman/svelte/label"
+  import { Toggle } from "@pickman/svelte/toggle"
 
   const twice = [
     { value: "one", label: "One" },
@@ -23,10 +24,12 @@
   <RadioGroup label="Radios unknown" {items} value="three" />
   <Tabs label="Tabs unknown" {items} value="three" />
   <ToggleGroup label="Icons" items={[{ value: "one", label: "Only an icon", labelHidden: true }]} />
+  <Toggle label="Alone" labelHidden />
   <ToggleGroup {items} />
   <RadioGroup {items} />
   <!-- Nothing is wrong with these. -->
   <ToggleGroup label="Right" {items} value="two" />
+  <Toggle label="With an icon" labelHidden icon="eye" />
   <Label text="By a Label" control="named" />
   <RadioGroup id="named" {items} />
 </Theme>

@@ -1,12 +1,16 @@
 <script lang="ts">
-  // Two Checkboxes and a Radio Group in a form, which tells what it sends.
+  // Two Checkboxes and a Radio Group in a form, which tells what it sends and what the user changes.
   import { Button } from "@pickman/svelte/button"
   import { Checkbox } from "@pickman/svelte/checkbox"
   import { RadioGroup } from "@pickman/svelte/radio-group"
 
-  type Props = { onSubmit?: (sent: Record<string, unknown>) => void; disabled?: boolean }
+  type Props = {
+    onSubmit?: (sent: Record<string, unknown>) => void
+    onPress?: (value: unknown) => void
+    disabled?: boolean
+  }
 
-  let { onSubmit, disabled = false }: Props = $props()
+  let { onSubmit, onPress, disabled = false }: Props = $props()
 
   function send(event: SubmitEvent) {
     event.preventDefault()
@@ -15,8 +19,16 @@
 </script>
 
 <form onsubmit={send}>
-  <Checkbox label="Read files" name="read" value="files" {disabled} />
-  <Checkbox label="Write files" name="write" checked mixed {disabled} />
+  <Checkbox label="Read files" name="read" value="files" onCheckedChange={onPress} {disabled} />
+  <Checkbox
+    label="Write files"
+    name="write"
+    checked
+    mixed
+    onCheckedChange={onPress}
+    onMixedChange={onPress}
+    {disabled}
+  />
   <RadioGroup
     label="Where"
     name="where"
@@ -25,6 +37,7 @@
       { value: "everywhere", label: "Everywhere" },
     ]}
     value="project"
+    onValueChange={onPress}
     {disabled}
   />
   <Button type="submit" label="Save" />

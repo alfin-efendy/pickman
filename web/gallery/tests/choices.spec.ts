@@ -489,14 +489,23 @@ test.describe("choices in a form", () => {
       await page.getByRole("checkbox", { name: "Write files" }).click()
       await page.getByRole("radio", { name: "Everywhere" }).click()
       expect(await send(page)).toEqual(["onSubmit", { read: "files", where: "everywhere" }])
+      const before = await events(page)
+      expect(before.filter(([name]) => name === "onPress").map(([, value]) => value)).toEqual([
+        true,
+        false,
+        false,
+        "everywhere",
+      ])
+      // The user has changed none of them, so nobody is told.
       await press(page, "reset")
+      await settle(page)
+      expect(await events(page)).toEqual(before)
       expect(await send(page)).toEqual(start)
       await expect(page.getByRole("checkbox", { name: "Write files" })).toHaveAttribute(
         "aria-checked",
         "mixed",
       )
       await expect(page.getByRole("radio", { name: "This project" })).toBeChecked()
-      expect((await events(page)).every(([name]) => name === "onSubmit")).toBe(true)
     })
   })
 

@@ -851,6 +851,7 @@ onServer("what is wrong with the entries is told in development builds", async (
       `pickman: RadioGroup "Radios unknown": ${unknown}`,
       `pickman: Tabs "Tabs unknown": ${unknown}`,
       'pickman: ToggleGroup "Icons": "Only an icon" shows only its icon, and there is none.',
+      'pickman: Toggle "Alone": labelHidden is true, and there is no icon.',
       `pickman: ToggleGroup: ${unnamed}`,
       `pickman: RadioGroup: ${unnamed}`,
     ].sort(),
