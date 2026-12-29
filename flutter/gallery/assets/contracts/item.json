@@ -5,7 +5,7 @@
   "platforms": {
     "web": true,
 
-    "flutter": "Not built yet.",
+    "flutter": true,
 
     "egui": "Not built yet."
   },
@@ -51,6 +51,12 @@
   },
   "access": { "role": "none" },
   "cases": [
+    {
+      "it": "is not announced by itself",
+      "with": { "title": "Session" },
+      "do": [],
+      "expect": { "access": { "role": "none" } }
+    },
     {
       "it": "in responsive the actions stand below the text at 639",
       "with": { "title": "Session", "description": "Active since 2 hours", "orientation": "responsive" },

@@ -20,7 +20,15 @@ Write `import { Card, CardAction, CardFooter } from "@pickman/svelte/card"` and 
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmCard(
+  title: 'Account',
+  description: 'Manage your account settings.',
+  content: const SizedBox.shrink(),
+);
+```
 
 ### Rust
 

@@ -18,7 +18,11 @@ Write `import { Separator } from "@pickman/svelte/separator"` and use it inside 
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmSeparator();
+```
 
 ### Rust
 
