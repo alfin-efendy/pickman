@@ -1,11 +1,11 @@
 {
   "examples": [
     { "name": "outline", "with": { "title": "Account", "description": "Manage your account settings." } },
-    { "name": "muted", "with": { "title": "Account", "description": "Manage your account settings.", "variant": "muted" } },
-    { "name": "with-footer", "with": { "title": "Account", "description": "Manage your account settings." } },
-    { "name": "with-action", "with": { "title": "Notifications", "description": "You have 3 new messages." } },
-    { "name": "heading-level-3", "with": { "title": "Sessions", "level": 3 } },
+    { "name": "muted", "fixture": "with-content", "with": { "title": "Account", "description": "Manage your account settings.", "variant": "muted" } },
+    { "name": "with-footer", "fixture": "with-content", "with": { "title": "Account", "description": "Manage your account settings." } },
+    { "name": "with-action", "fixture": "with-content", "with": { "title": "Notifications", "description": "You have 3 new messages." } },
+    { "name": "heading-level-3", "fixture": "with-content", "with": { "title": "Sessions", "level": 3 } },
 
-    { "name": "large-text", "with": { "title": "Account", "description": "Manage your account settings." }, "textScale": 2 }
+    { "name": "large-text", "fixture": "with-content", "with": { "title": "Account", "description": "Manage your account settings." }, "textScale": 2 }
   ]
 }

@@ -18,7 +18,11 @@ Write `import { Item, ItemMedia, ItemActions } from "@pickman/svelte/item"` and 
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmItem(title: 'Session', description: 'Active since 2 hours');
+```
 
 ### Rust
 

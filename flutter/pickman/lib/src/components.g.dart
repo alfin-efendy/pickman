@@ -18,7 +18,8 @@ export 'button/look.g.dart' show PmButtonVariant, PmButtonSize;
 // end of Button
 
 // Card
-// not built yet
+export 'card/card.dart' show PmCard;
+export 'card/look.g.dart' show PmCardVariant;
 // end of Card
 
 // Checkbox
@@ -50,7 +51,8 @@ export 'button/look.g.dart' show PmButtonVariant, PmButtonSize;
 // end of Input Group
 
 // Item
-// not built yet
+export 'item/item.dart' show PmItem;
+export 'item/look.g.dart' show PmItemVariant, PmItemOrientation;
 // end of Item
 
 // Label
@@ -70,7 +72,8 @@ export 'button/look.g.dart' show PmButtonVariant, PmButtonSize;
 // end of Select
 
 // Separator
-// not built yet
+export 'separator/separator.dart' show PmSeparator;
+export 'separator/look.g.dart' show PmSeparatorOrientation;
 // end of Separator
 
 // Spinner
@@ -109,5 +112,6 @@ export 'toggle_group/look.g.dart' show PmToggleGroupItem;
 // end of Tooltip
 
 // Typography
-// not built yet
+export 'typography/typography.dart' show PmTypography;
+export 'typography/look.g.dart' show PmTypographyVariant, PmTypographyTone;
 // end of Typography
