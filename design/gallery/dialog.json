@@ -1,0 +1,26 @@
+{
+  "examples": [
+    {
+      "name": "open",
+      "fixture": "add-command",
+      "with": { "open": true, "title": "Add a command", "description": "The agent runs it without asking." }
+    },
+    {
+      "name": "closed",
+      "fixture": "add-command",
+      "with": { "title": "Add a command", "description": "The agent runs it without asking." }
+    },
+    {
+      "name": "without-description",
+      "fixture": "add-command",
+      "with": { "open": true, "title": "Add a command" }
+    },
+    {
+      "name": "large-text",
+      "fixture": "add-command",
+      "with": { "open": true, "title": "Add a command", "description": "The agent runs it without asking." },
+      "textScale": 2,
+      "window": { "width": 600, "height": 600 }
+    }
+  ]
+}
