@@ -76,10 +76,22 @@ pub fn scroll_row<R>(ui: &mut Ui, id: Id, active: ActiveEntries, draw: impl FnOn
         // As on the web, only a text that is cut shows that there is more.
         .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden);
     let shown = active.to_show(last);
-    let is_shown = last.is_some_and(|last| last.shown == shown && last.room == room);
-    if let Some(entry) = shown.filter(|_| active.by_key || !is_shown) {
+    let pixel = 1.0 / ctx.pixels_per_point();
+    let needs_scroll = |entry: &RowEntry| {
+        let Some((last, old)) = last.and_then(|last| Some((last, last.shown?))) else {
+            return true;
+        };
+        let gained_focus = active.focused.is_some_and(|it| Some(it.entry) != last.focused);
+        if active.by_key || old.entry != entry.entry || gained_focus {
+            return true;
+        }
+        // Follow a change of place only while the entry was in view. A user who scrolled it away
+        // should not be taken back when another label changes width.
+        let was_in_view = in_view(last.offset, old.place, last.room, pixel);
+        (old != *entry || last.room != room) && (last.offset - was_in_view).abs() < pixel
+    };
+    if let Some(entry) = shown.filter(needs_scroll) {
         let at = last.map_or(0.0, |last| last.offset);
-        let pixel = 1.0 / ctx.pixels_per_point();
         area = area.horizontal_scroll_offset(in_view(at, entry.place, room, pixel));
     }
     let drawn = ui.scope(|ui| {

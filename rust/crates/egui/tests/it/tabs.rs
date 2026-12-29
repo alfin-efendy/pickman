@@ -515,6 +515,46 @@ fn what_the_application_chooses_comes_into_view_also_while_a_tab_has_the_focus()
 }
 
 #[test]
+fn a_label_changing_beside_the_active_tab_does_not_undo_a_manual_scroll() {
+    use egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, TouchPhase};
+
+    for focused in [false, true] {
+        let label = Cell::new("Zero");
+        let held = Held::new("1");
+        let mut stage = Stage::open(|ui| {
+            ui.set_max_width(180.0);
+            let mut items = vec![TabsItem::new("0", label.get())];
+            items.extend((1..8).map(|i| TabsItem::new(i.to_string(), format!("Number {i}"))));
+            held.show_items(ui, items, |tabs| tabs);
+        });
+        if focused {
+            stage.key(Key::Tab);
+            assert_eq!(stage.focus().as_deref(), Some("tab/1"));
+        }
+        stage.point(stage.part("list").center());
+        let wheel = Event::MouseWheel {
+            unit: MouseWheelUnit::Point,
+            delta: vec2(-250.0, 0.0),
+            phase: TouchPhase::Move,
+            source: MouseWheelSource::Unknown,
+            modifiers: Modifiers::NONE,
+        };
+        stage.frame(16.0, vec![wheel]);
+        stage.wait(800.0);
+        let left = stage.part("tab/0").left();
+        assert!(stage.seen("tab/1").is_none());
+        label.set("A longer label");
+        stage.wait(800.0);
+        assert_eq!(stage.part("tab/0").left(), left, "focus: {focused}");
+        assert!(held.events.borrow().is_empty());
+        stage.key(if focused { Key::ArrowRight } else { Key::Tab });
+        let next = if focused { "tab/2" } else { "tab/1" };
+        assert_eq!(stage.focus().as_deref(), Some(next));
+        assert!(stage.part("list").contains_rect(stage.part(next)));
+    }
+}
+
+#[test]
 fn a_key_that_leaves_the_focus_where_it_is_brings_it_into_view() {
     let held = Held::new("0");
     let order: Vec<_> = (0..8).collect();
