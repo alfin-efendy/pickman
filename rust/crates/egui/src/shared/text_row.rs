@@ -74,8 +74,10 @@ impl TextRow<'_> {
         let height = media.y.max(texts.y).max(actions.y);
         let centred = |left: f32, height_of: f32| pos2(at.x + left, at.y + (height - height_of) / 2.0);
 
+        let mut measured_media = media;
         if let Some(draw) = self.media {
             let drawn = draw_content(ui, media_id, centred(0.0, media.y), width, draw);
+            measured_media = drawn.place.size();
             if drawn.is_shown {
                 mark(ui, "media", media_id, drawn.place);
             }
@@ -104,8 +106,20 @@ impl TextRow<'_> {
             }
         }
 
+        // A footer around this row also has to know its height before the second pass. Give it
+        // the new measures in the discarded pass, not those used to place the contents above.
+        let measured_height = |ui: &Ui, measured_actions: Vec2| {
+            if !ui.ctx().will_discard() || (media == measured_media && actions == measured_actions) {
+                return height;
+            }
+            let room = room + media.x - measured_media.x + actions.x - measured_actions.x;
+            let lines =
+                |text: Option<&str>, style| text.map_or(0.0, |text| wrapped(ui, text, style, room).size().y);
+            let texts = lines(self.title, title_style) + lines(self.description, description_style) + gaps;
+            texts.max(measured_media.y).max(measured_actions.y)
+        };
         let Some((name, draw)) = self.actions else {
-            return height;
+            return measured_height(ui, actions);
         };
         let gap = self.actions_gap;
         let draw: Content<'_> = Box::new(move |ui: &mut Ui| {
@@ -122,9 +136,10 @@ impl TextRow<'_> {
                 if drawn.is_shown {
                     mark(ui, name, actions_id, drawn.place);
                 }
-                height
+                measured_height(ui, drawn.place.size())
             }
             Some(gap) => {
+                let height = measured_height(ui, actions);
                 let corner = at + vec2(0.0, height + gap);
                 let drawn = draw_content(ui, actions_id, corner, width, draw);
                 let place = drawn.place.with_max_x(at.x + width);

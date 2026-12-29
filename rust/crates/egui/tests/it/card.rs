@@ -270,6 +270,50 @@ fn an_item_in_a_card_and_what_stands_around_it_settle_together() {
 }
 
 #[test]
+fn an_item_in_the_footer_keeps_its_action_visible_and_pressable_as_it_changes_size() {
+    use pickman_egui::{Badge, Tabs, TabsItem};
+
+    let height = Cell::new(48.0);
+    let label = Cell::new("Connected");
+    let presses = Cell::new(0);
+    let mut stage = Stage::open(|ui| {
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            let tab = TabsItem::new("model", "Model").content(|ui| {
+                Card::new()
+                    .footer(|ui| {
+                        Item::new("Connection")
+                            .actions(|ui| {
+                                Badge::new(label.get()).show(ui);
+                                ui.allocate_exact_size(vec2(32.0, height.get()), Sense::empty());
+                                let answer = Button::new("Replace").show(ui);
+                                presses.set(presses.get() + answer.events.len());
+                            })
+                            .show(ui);
+                    })
+                    .show(ui, |_| ());
+            });
+            Tabs::new("Settings", vec![tab], &mut None).show(ui);
+        });
+    });
+    label.set("Not connected");
+    for size in (49..64).chain((48..64).rev()) {
+        height.set(size as f32);
+        stage.frame(16.0, Vec::new());
+        let button = stage.part("control");
+        assert_eq!(stage.seen("control"), Some(button), "height: {size}");
+        assert!(stage.texts().iter().any(|text| text.text == "Replace"));
+        let footer = stage.part("footer");
+        assert_eq!(footer.height(), height.get());
+        assert_eq!(button.center().y, footer.center().y);
+        assert_eq!(button.right(), footer.right());
+    }
+    stage.click(stage.part("control").center());
+    assert_eq!(presses.get(), 1);
+    stage.wait(1600.0);
+    assert!(stage.is_at_rest());
+}
+
+#[test]
 fn a_title_ends_12_before_the_action() {
     let stage = Stage::open(|ui| {
         ui.spacing_mut().item_spacing = vec2(30.0, 30.0);
