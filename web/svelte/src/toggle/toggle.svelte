@@ -52,6 +52,7 @@
   {...rest satisfies Rest<ToggleOptions>}
   {...describedBy({ description: field.description, error: field.error }, rest)}
   type="button"
+  disabled={isOff}
   class={["pm-toggle pm-toggle-control", rest.class]}
   data-variant={variant}
   data-size={size}
