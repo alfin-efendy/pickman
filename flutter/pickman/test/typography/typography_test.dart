@@ -14,54 +14,64 @@ final typography = find.byType(PmTypography);
 
 void main() {
   group('variants and tones', () {
-    // The expected values for each variant: (size, line, weight).
-    final variants = <PmTypographyVariant, (double, double, int)>{
+    // The expected values for each variant: (family, size, line, weight).
+    final variants = <PmTypographyVariant, (String, double, double, int)>{
       PmTypographyVariant.display: (
+        'Inter',
         text_.displaySize,
         text_.displayLine,
         text_.displayWeight,
       ),
       PmTypographyVariant.title: (
+        'Inter',
         text_.titleSize,
         text_.titleLine,
         text_.titleWeight,
       ),
       PmTypographyVariant.heading: (
+        'Inter',
         text_.headingSize,
         text_.headingLine,
         text_.headingWeight,
       ),
       PmTypographyVariant.subheading: (
+        'Inter',
         text_.subheadingSize,
         text_.subheadingLine,
         text_.subheadingWeight,
       ),
       PmTypographyVariant.body: (
+        'Inter',
         text_.bodySize,
         text_.bodyLine,
         text_.bodyWeight,
       ),
       PmTypographyVariant.label: (
+        'Inter',
         text_.labelSize,
         text_.labelLine,
         text_.labelWeight,
       ),
       PmTypographyVariant.caption: (
+        'Inter',
         text_.captionSize,
         text_.captionLine,
         text_.captionWeight,
       ),
       PmTypographyVariant.captionStrong: (
+        'Inter',
         text_.captionStrongSize,
         text_.captionStrongLine,
         text_.captionStrongWeight,
       ),
       PmTypographyVariant.micro: (
+        'Inter',
         text_.microSize,
         text_.microLine,
         text_.microWeight,
       ),
       PmTypographyVariant.code: (
+        'JetBrains Mono',
         text_.codeSize,
         text_.codeLine,
         text_.codeWeight,
@@ -77,27 +87,14 @@ void main() {
         );
         final Text widget = tester.widget(find.text('Test'));
         final style = widget.style!;
-        final (size, line, weight) = entry.value;
+        final (family, size, line, weight) = entry.value;
+        // Those of the package.
+        expect(style.fontFamily, 'packages/pickman/$family');
         expect(style.fontSize, size);
         expect(style.height, closeTo(line / size, 0.001));
         expect(style.fontWeight, FontWeight(weight));
       });
     }
-
-    testWidgets('code uses the mono family', (tester) async {
-      await tester.pumpWidget(
-        app(PmTypography(text: 'code', variant: PmTypographyVariant.code)),
-      );
-      final Text widget = tester.widget(find.text('code'));
-      // In tests, fonts are prefixed with `packages/pickman/`.
-      expect(widget.style!.fontFamily, contains('JetBrains Mono'));
-    });
-
-    testWidgets('body uses the sans family', (tester) async {
-      await tester.pumpWidget(app(PmTypography(text: 'body')));
-      final Text widget = tester.widget(find.text('body'));
-      expect(widget.style!.fontFamily, contains('Inter'));
-    });
 
     final tones = <PmTypographyTone, Color>{
       PmTypographyTone.neutral: light.foreground,
