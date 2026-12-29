@@ -104,13 +104,15 @@ function madeWhen(): string {
   return `Made on ${SYSTEMS[process.platform] ?? process.platform}, ${text(now)}.`
 }
 
-/** The height of a control of medium size that a finger or a pointer presses, in px. */
-const heightOf = (device: "touch" | "pointer") => Number(readTokens().get(`control.${device}.md`)?.light)
+/** A length of the tokens, such as `control.touch.md`, in px. */
+const lengthOf = (token: string) => Number(readTokens().get(token)?.light)
 
 /**
- * What differs on purpose, so that nobody takes it for a fault. The windows are measured, not written down
- * again, and the heights are the tokens that a contract such as that of Button gives as a pair. A part with
- * one height, such as the track of Switch, has it on each platform, so it is not excused here.
+ * What differs on purpose, so that nobody takes it for a fault. The windows of most examples are measured, not
+ * written down again, and the heights are the tokens that a contract such as that of Button gives as a pair. A
+ * part with one height, such as the track of Switch, has it on each platform at 100%, so it is not excused
+ * here. The gaps and the end of a narrow window are tokens too. The test holds the 1200 and the 720 to the
+ * accepted pictures.
  */
 function meant(windows: Learned["windows"]): string {
   const most = (Object.keys(PLATFORMS) as Platform[]).flatMap((platform) => {
@@ -122,15 +124,19 @@ function meant(windows: Learned["windows"]): string {
     return first === undefined ? [] : [{ size: first[0], name: PLATFORMS[platform].name }]
   })
   const areAlike = new Set(most.map(({ size }) => size)).size < 2
-  const [touch, pointer] = [heightOf("touch"), heightOf("pointer")]
+  const [touch, pointer] = [lengthOf("control.touch.md"), lengthOf("control.pointer.md")]
+  const [narrow, wide] = [lengthOf("space.s16"), lengthOf("space.s24")]
   const list = most.map(({ size, name }) => `${size} for ${name}`).join(", ")
   return [
     "Some differences are on purpose and no faults.",
     ...(areAlike
       ? []
       : [`Most windows are ${list}, so whatever fills the width is narrower in a narrower window.`]),
-    `A control such as Button is higher in Flutter, because a finger needs more room: ${touch} px instead of ${pointer} at the medium size. Switch has one size on all three.`,
+    `With a text of 100%, Switch has one size on all three, and a control such as Button is higher in Flutter, because a finger needs more room: ${touch} px instead of ${pointer} at the medium size.`,
     `With a text of 200%, as in large-text, Button is lower in Flutter: the web and egui double its height to ${2 * pointer}, and Flutter keeps ${touch}, in which the larger text still fits. With a label it is also wider in egui, which doubles the gaps and lines too.`,
+    "For such a text, egui zooms in on everything, so a Switch, the box of a Checkbox and the ring of a Radio Group double too. The web and Flutter keep these three as large as at 100%.",
+    `Zoomed in, a window of 1200 counts as 600, and less than ${lengthOf("breakpoint.compact")} is narrow. So in egui the padding of a Card and the gap above the panel of Tabs are ${2 * narrow}, twice the ${narrow} of a narrow window, and the web keeps its ${wide}. At 200%, a Card and an Item are also wider in egui than the 720 of the web, because the column around them grows too.`,
+    "egui also counts the space behind a word, so a line can break one word earlier there, as in long-text of Checkbox and Item. Each platform decides by itself after which letter a cut text ends, as in max-lines of Typography and long-text of Badge.",
     "Each platform smooths the edges of letters in its own way, so they look a little bolder or thinner. Up to 1 px of a size comes from rounding and soft edges.",
   ].join(" ")
 }

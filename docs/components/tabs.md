@@ -231,6 +231,8 @@ Only that of the chosen tab is drawn. It is as wide as its parent allows. A pane
 
 ## Differences between platforms
 
+- **web**: The focus line around a tab of the variant `line` and around a panel has square corners, because a browser rounds an outline only around a part that is itself round. On the other two platforms, the corners have a radius of 4.
+- **Flutter**: The panel always stands 16 below the list. The other two platforms have 16 only in a window below `compact`, and 24 in a wider one.
 - **egui**: The text changes its colour at a straight line, not at the round end of the pill.
 
 ## Wording

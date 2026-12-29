@@ -154,6 +154,23 @@ test.describe("the picture of an example", () => {
     expect(await own(640)).toMatchObject({ size: [640, 300], middle: RED })
   })
 
+  test("shows it in a column of 720, 32 from the sides and 16 in a window of less than 640", async ({
+    browser,
+    trial,
+  }) => {
+    const html = sheet("position: static; height: 1px")
+    for (const [width, column] of [
+      [1200, 720],
+      [784, 720],
+      [700, 636],
+      [640, 576],
+      [639, 607],
+    ] as const) {
+      const { red } = await look(browser, trial({ html, window: { width, height: 100 } }))
+      expect(red, `in a window of ${width}`).toBe(column)
+    }
+  })
+
   test("is not made of what is larger than its window, also when only a step makes it so", async ({
     browser,
     trial,
