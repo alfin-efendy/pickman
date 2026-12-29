@@ -2,6 +2,7 @@
 
 use egui::accesskit::Role;
 use egui::{Event, Rect, Sense, Ui, Vec2, vec2};
+use pickman_egui::shared::part;
 use pickman_egui::theme::color32;
 use pickman_egui::{Item, ItemOrientation, ItemVariant, Switch, Typography};
 use pickman_tokens::Colors;
@@ -63,6 +64,27 @@ fn in_a_column_the_actions_stand_below_over_the_whole_width() {
         (item.left() + 16.0, item.right() - 16.0)
     );
     assert_eq!(item.bottom() - actions.bottom(), 16.0);
+}
+
+#[test]
+fn several_actions_are_8_apart_beside_the_text_and_below_it() {
+    for orientation in [ItemOrientation::Horizontal, ItemOrientation::Vertical] {
+        let stage = Stage::open(|ui| {
+            ui.spacing_mut().item_spacing = vec2(30.0, 30.0);
+            Item::new("git status")
+                .actions(|ui| {
+                    for name in ["one", "two"] {
+                        let (_, response) = ui.allocate_exact_size(vec2(40.0, 32.0), Sense::empty());
+                        part(ui, name, &response);
+                    }
+                })
+                .orientation(orientation)
+                .show(ui);
+        });
+        let [one, two] = parts(&stage, ["one", "two"]);
+        assert_eq!(two.left() - one.right(), 8.0, "{orientation:?}");
+        assert_eq!(two.top(), one.top());
+    }
 }
 
 #[test]

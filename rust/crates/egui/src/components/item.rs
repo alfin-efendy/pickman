@@ -106,6 +106,7 @@ impl<'a> Item<'a> {
             },
             media: self.media,
             actions: self.actions.map(|actions| ("actions", actions)),
+            actions_gap: Some(look::ACTIONS_GAP),
             gap: look::item_gap(self.orientation),
             below: is_vertical.then_some(look::ACTIONS_GAP),
         };

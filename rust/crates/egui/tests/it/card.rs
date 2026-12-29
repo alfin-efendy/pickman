@@ -69,7 +69,9 @@ fn its_parts_stand_where_the_contract_has_them() {
     assert_eq!(two.top() - one.bottom(), 16.0);
     assert_eq!((content.top(), content.bottom()), (one.top(), two.bottom()));
     assert_eq!(in_footer.top() - two.bottom(), 16.0);
-    assert_eq!(footer.left(), card.left() + 24.0);
+    // The footer stands at the start and keeps its own size.
+    assert_eq!(footer, in_footer);
+    assert_eq!((footer.left(), footer.width()), (card.left() + 24.0, 90.0));
     assert_eq!(card.bottom() - in_footer.bottom(), 24.0);
 }
 

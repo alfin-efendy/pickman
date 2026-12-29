@@ -30,6 +30,8 @@ pub struct TextRow<'a> {
     pub media: Option<Content<'a>>,
     /// After the texts, with the name of the part.
     pub actions: Option<(&'static str, Content<'a>)>,
+    /// Between several actions. None: that of the application.
+    pub actions_gap: Option<f32>,
     /// Between the media, the texts and the actions.
     pub gap: f32,
     /// How far below the media and the texts the actions stand, over the whole width. None: beside the texts, at
@@ -103,6 +105,13 @@ impl TextRow<'_> {
         let Some((name, draw)) = self.actions else {
             return height;
         };
+        let gap = self.actions_gap;
+        let draw: Content<'_> = Box::new(move |ui: &mut Ui| {
+            if let Some(gap) = gap {
+                ui.spacing_mut().item_spacing.x = gap;
+            }
+            draw(ui);
+        });
         match self.below {
             None => {
                 let corner = centred(width - actions.x, actions.y);

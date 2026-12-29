@@ -78,7 +78,7 @@ impl<'a> Card<'a> {
         self
     }
 
-    /// Below the content.
+    /// Below the content, at the start.
     #[must_use]
     pub fn footer(mut self, footer: impl FnOnce(&mut Ui) + 'a) -> Self {
         self.footer = Some(Box::new(footer));
@@ -117,6 +117,7 @@ impl<'a> Card<'a> {
                 },
                 media: None,
                 actions: self.action.map(|action| ("action", action)),
+                actions_gap: None,
                 gap: look::header_gap(),
                 below: None,
             };
@@ -142,7 +143,7 @@ impl<'a> Card<'a> {
         if let Some(footer) = self.footer {
             at.y += gap;
             let id = id.with("footer");
-            let place = draw_content(ui, id, at, inner, footer).with_max_x(at.x + inner);
+            let place = draw_content(ui, id, at, inner, footer);
             mark(ui, "footer", id, place);
             at.y += place.height();
         }
