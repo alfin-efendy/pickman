@@ -79,6 +79,22 @@ describe("a disabled control", () => {
       expect(parts.map(([part]) => part)).toEqual(dimmed)
     })
 
+  for (const name of ["Select", "Combobox", "DropdownMenu"])
+    test(`${name}: a row keeps its own opacity, also at the end of its entrance`, () => {
+      const one = contract(name)
+      expect(one.parts["row"]!.opacity).toEqual({ state: { rest: 1, disabled: "{opacity.disabled}" } })
+      if (name === "DropdownMenu") return // The panel fades, not the rows.
+      // Without `to` the movement ends at the natural value, which depends on the row.
+      expect(movement(one, "row.opacity", "it opens")).toEqual({
+        what: "row.opacity",
+        when: "it opens",
+        only: ["web", "egui"],
+        from: 0,
+        duration: "{motion.duration.d120}",
+        curve: "{motion.curve.out}",
+      })
+    })
+
   test("each kind of row of a Dropdown Menu that can be disabled is dimmed", () => {
     const { opacity } = contract("DropdownMenu").parts["row"]!
     for (const entry of ["action", "check", "radio", "submenu"])

@@ -262,7 +262,7 @@ Only in Flutter: the first row of the card, with the `label`.
 | `list.radius` | it opens | 0 px at 0%, 0 px at 40%, 16 px at 100% | follows `list.height` | jumps to its end | web and egui |
 | `trigger.radius` | it opens | 20 px at 0%, 0 px at 20%, 0 px at 40%, 20 px at 100% | follows `list.height` | jumps to its end | web and egui |
 | `chevron.turn` | it opens | 0, 180 | follows `list.height` | jumps to its end | web and egui |
-| `row.opacity` | it opens | from 0 to 1 | `motion.duration.d120` on `motion.curve.out` | keeps moving | web and egui |
+| `row.opacity` | it opens | from 0 | `motion.duration.d120` on `motion.curve.out` | keeps moving | web and egui |
 | `row.y` | it opens | from -4 to 0 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | web and egui |
 | `list.height` | it closes | to 8 px | `motion.duration.d160` on `motion.curve.out` | jumps to its end | web and egui |
 | `list.opacity` | it closes | 1 at 0%, 1 at 88%, 0 at 100% | follows `list.height` | keeps moving | web and egui |
