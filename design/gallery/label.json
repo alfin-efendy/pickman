@@ -1,0 +1,6 @@
+{
+  "examples": [
+    { "name": "with-checkbox", "with": { "text": "Accept terms" }, "fixture": "with-checkbox" },
+    { "name": "disabled", "with": { "text": "Accept terms", "disabled": true }, "fixture": "with-checkbox" }
+  ]
+}

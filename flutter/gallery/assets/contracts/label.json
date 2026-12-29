@@ -1,0 +1,40 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Label",
+  "use": "The visible name of a control.",
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "text": { "type": "string", "required": true },
+    "control": { "type": "target", "about": "The control it names. A Field sets it by itself." },
+    "disabled": { "type": "boolean", "default": false }
+  },
+  "parts": {
+    "text": {
+      "text": "{text.label}",
+      "color": "{color.foreground}",
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } }
+    }
+  },
+  "access": { "role": "none" },
+  "fixtures": {
+    "with-checkbox": {
+      "about": "A Label whose `control` points at a Checkbox with the label \"Accept terms\".",
+      "uses": { "checkbox": "Checkbox" }
+    }
+  },
+  "cases": [
+    {
+      "it": "checks the checkbox and gives it the focus on a press",
+      "fixture": "with-checkbox",
+      "with": { "text": "Accept terms" },
+      "do": [{ "press": "text" }],
+      "expect": { "focus": "checkbox.square", "accessOf": { "checkbox.square": { "role": "checkbox", "checked": true } } }
+    }
+  ]
+}

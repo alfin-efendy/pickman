@@ -1,0 +1,17 @@
+{
+  "examples": [
+    { "name": "checked", "with": { "label": "Send me updates", "checked": true } },
+    { "name": "unchecked", "with": { "label": "Send me updates" } },
+    { "name": "mixed", "with": { "label": "Select all", "mixed": true } },
+    { "name": "with-description", "with": { "label": "Send me updates", "description": "One email a week, no more." } },
+    { "name": "focus", "with": { "label": "Send me updates", "checked": true }, "do": [{ "focus": "square" }] },
+    { "name": "unchecked-focus", "with": { "label": "Send me updates" }, "do": [{ "focus": "square" }] },
+    { "name": "pressed", "with": { "label": "Send me updates", "checked": true }, "do": [{ "hold": { "part": "square", "ms": 500 } }] },
+    { "name": "unchecked-pressed", "with": { "label": "Send me updates" }, "do": [{ "hold": { "part": "square", "ms": 500 } }] },
+    { "name": "disabled", "with": { "label": "Send me updates", "checked": true, "disabled": true } },
+    { "name": "unchecked-disabled", "with": { "label": "Send me updates", "disabled": true } },
+    { "name": "invalid", "with": { "label": "Accept terms", "invalid": true } },
+    { "name": "invalid-checked", "with": { "label": "Accept terms", "checked": true, "invalid": true } },
+    { "name": "large-text", "with": { "label": "Send me updates", "checked": true }, "textScale": 2 }
+  ]
+}
