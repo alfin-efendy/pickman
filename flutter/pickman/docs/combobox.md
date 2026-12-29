@@ -79,7 +79,7 @@ A Spinner in place of the chevron, while `loading`.
 
 ### `list`
 
-As wide as the trigger. Its rows do not move while it opens. Opened with a key, it is there at once. The two corners of the list at the trigger go from 0 to 16, and those of the trigger at the list go to 0 and back to half the height of the trigger, which is 20 for a height of 40. The two corners of the list at the trigger go from 0 to 16, and those of the trigger at the list go to 0 and back to half the height of the trigger, which is 20 for a height of 40.
+As wide as the trigger. Its rows do not move while it opens. Opened with a key, it is there at once. The two corners of the list at the trigger go from 0 to 16, and those of the trigger at the list go to 0 and back to half the height of the trigger, which is 20 for a height of 40.
 
 | Property | Value |
 |---|---|

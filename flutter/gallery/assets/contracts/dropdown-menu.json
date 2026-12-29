@@ -117,7 +117,7 @@
     "shortcut": { "about": "At the end of the row of an action.", "on": "row", "text": "{text.caption}", "color": "{color.mutedForeground}" },
     "checkIcon": { "about": "The icon `check` at the end of a check row that is on, or of the chosen radio row, in the colour of its text.", "on": "row", "size": 14 },
     "chevronIcon": {
-      "about": "The icon `chevron` at the end of the row of a submenu, turned to the end. In the row that leads back it stands before the name and is turned to the start.",
+      "about": "The icon `chevron` at the end of the row of a submenu, turned to the end. The row that leads back carries it too, turned to the start.",
       "on": "row",
       "size": 16
     },

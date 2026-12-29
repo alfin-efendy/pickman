@@ -104,7 +104,7 @@ The icon `check` at the end of a check row that is on, or of the chosen radio ro
 
 ### `chevronIcon`
 
-The icon `chevron` at the end of the row of a submenu, turned to the end. In the row that leads back it stands before the name and is turned to the start.
+The icon `chevron` at the end of the row of a submenu, turned to the end. The row that leads back carries it too, turned to the start.
 
 | Property | Value |
 |---|---|
