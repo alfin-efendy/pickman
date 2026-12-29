@@ -1,0 +1,115 @@
+<script lang="ts">
+  // One tab in the list.
+  import type { Gliding } from "../shared/glide.svelte"
+  import IconAndLabel from "../shared/icon-and-label.svelte"
+  import Pill from "../shared/pill.svelte"
+  import { pressable } from "../shared/press.svelte"
+  import type { TabStop } from "../shared/tab-stop.svelte"
+  import type { TabsItem, TabsVariant } from "./look"
+
+  type Props = {
+    id: string
+    /** The id of its panel, while that is there. */
+    panel: string | undefined
+    item: TabsItem
+    variant: TabsVariant
+    isChosen: boolean
+    isOff: boolean
+    stop: TabStop
+    glide: Gliding
+    onChoose: () => void
+    onKey: (event: KeyboardEvent) => void
+  }
+
+  let { id, panel, item, variant, isChosen, isOff, stop, glide, onChoose, onKey }: Props = $props()
+
+  const value = $derived(item.value)
+  const isPassed = $derived(glide.glides)
+  /** Where the mark is while it glides here. */
+  const at = $derived(isChosen ? glide.from(value) : undefined)
+
+  const press = pressable({
+    get disabled() {
+      return isOff
+    },
+    onPress: () => onChoose(),
+  })
+</script>
+
+<button
+  {id}
+  data-part="tab/{value}"
+  data-entry="item"
+  {...press.control}
+  type="button"
+  role="tab"
+  disabled={isOff}
+  tabindex={stop.value === value ? 0 : -1}
+  class={["pm-tabs-tab tab", { passed: isPassed }]}
+  data-choice-selected={isChosen || undefined}
+  data-state-disabled={isOff || undefined}
+  aria-selected={isChosen}
+  aria-controls={panel}
+  onfocus={() => stop.enter(value)}
+  onblur={stop.leave}
+  onkeydown={onKey}
+  {@attach (element) => glide.entry(value, element)}
+>
+  <Pill
+    {value}
+    {isChosen}
+    {glide}
+    isDimmed={isOff}
+    pillClass={variant === "pill" ? "pm-tabs-pill" : undefined}
+    textClass="pm-tabs-chosen-text"
+  >
+    <IconAndLabel {value} icon={item.icon} iconClass="pm-tabs-icon" label={item.label} />
+  </Pill>
+  {#if variant === "line" && isChosen}
+    <span
+      data-part="mark"
+      class="pm-tabs-mark mark"
+      aria-hidden="true"
+      style:left={at ? `${at.left}px` : undefined}
+      style:width={at ? `${at.width}px` : undefined}
+    ></span>
+  {/if}
+</button>
+
+<style>
+  @layer pickman {
+    .tab {
+      display: flex;
+      max-width: 100%;
+      flex: none;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+      padding-block: 0;
+      border: 0;
+      background: none;
+      white-space: nowrap;
+      transition: color var(--pm-tabs-fade);
+      --pm-press-area: var(--pm-tabs-press-area);
+    }
+
+    /* Its focus line lies over the pill of its neighbour. */
+    .tab[data-state-focus]:not(.passed) {
+      z-index: 3;
+    }
+
+    /* The pill lies between the text of a tab and the copy of it, so for that long the tab is no layer of
+       its own. Both are dimmed then, and not the tab. */
+    .tab.passed {
+      opacity: 1;
+    }
+
+    .mark {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      pointer-events: none;
+    }
+  }
+</style>

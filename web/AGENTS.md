@@ -167,3 +167,45 @@ the component starts.
 - `test` from `web/gallery/tests/controls/controls.ts` opens a component, or a composition of that folder such as
   a form, also for a user with a touch screen. What every control owes is tried in `controls.spec.ts`, in three
   browsers.
+
+## The shared parts of a group, a choice and a content on the web
+
+They stand in `web/svelte/src/shared/` too. Toggle Group, Tabs, Checkbox, Radio Group, Badge and Card show
+how they go together.
+
+- `gliding({ … })` in `glide.svelte.ts` moves the pill, the mark or the dot from one entry to the next. At rest
+  it lies in the chosen entry and nobody measures it, so a server draws it and a new window size moves
+  nothing. `glide.from(value)` tells where it is in the box of an entry, on its way only. When the entries
+  change their places meanwhile, it goes on to where its own one is now.
+- `<Pill>` in `pill.svelte` holds the content of an entry and draws the pill behind it. At rest the content has the
+  colour `chosenText`. While the pill passes, it lies below the pill, and a copy of what is on the page shows as
+  much of it as lies inside the pill. An icon of the application is mounted once: the copy has no ids, no state
+  and no place in the tree for screen readers. An entry that is dimmed may be no layer of its own for that long:
+  it dims its two texts instead.
+- `<ScrollRow>` in `scroll-row.svelte` holds the entries. It brings one into view on a new focus, a key and a new
+  choice, the latest of them, and keeps it there when a size changes. Nothing else moves the row, so what the
+  user has scrolled away stays away. It reaches out of the list by as much as a focus line does, and the list
+  cuts it off again while no line is there. An entry is never wider than the room, and ends with an ellipsis.
+- `keepsFocus(instead)` in `keep-focus.ts` is an attachment for an area. When a change of the page takes the focus
+  from what has it in there, that element has it back, or `instead` gets it: the entry in the order of Tab, or the
+  first thing in a panel that `canHaveFocus`. It never takes the focus from where the application has put it.
+- `tabStop({ … })` in `tab-stop.svelte.ts` is the one entry of a group in the order of Tab: the one with the focus
+  while the focus is in the group, and else the chosen one or the first.
+- `fieldsetAround()` in `fieldset.svelte.ts` tells whether a `<fieldset disabled>` disables the control. Take it
+  together with `disabled`, so that the control is dimmed and shows neither hover nor press.
+- A Label looks after the `aria-labelledby` that it gives to its control, as long as both are there. A control does
+  nothing for it. While the control has that name, the Label itself is `aria-hidden`: each name and each
+  description is heard once.
+- An entry of a group is a component of its own, because each one calls `pressable`. `withoutRepeats` and
+  `reportEntries` in `entries.ts` treat two entries with one value.
+- `<ChoiceRow>` in `choice-row.svelte` is a square or a ring with its texts. The control inside is a small
+  button, whose press area is the whole row. So the states stand on the row as well, where `look.css` reads them.
+  The button announces the label and the description, so the two texts are `aria-hidden`.
+- `<Exchange>` in `exchange.svelte` lets one content give way to the next. The component that holds it measures
+  its own width in `$effect.pre`, before the page changes.
+- A content that is a component of its own, such as `<CardAction>`, calls `handOver` from `content-scope.ts`
+  while it starts, and its owner draws its children in `<Contents bind:found>`. The binding makes a server draw
+  the owner once more, now with that content. An effect would come too late for it. What is handed over is a
+  snippet of the component itself, so that another snippet of the application shows too.
+- A part of an entry carries the value of that entry, as in `icon/light`, `chosenText/light` and `label/light`. The
+  one pill of a row is `pill`, and with several choices each is `pill/light`.

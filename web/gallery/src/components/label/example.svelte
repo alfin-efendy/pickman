@@ -5,7 +5,18 @@
   let accepted = $state(false)
 </script>
 
-<!-- example -->
-<Label text="Accept terms" control="terms-checkbox" />
-<Checkbox id="terms-checkbox" label="Accept terms" labelHidden bind:checked={accepted} />
-<!-- end of example -->
+<div>
+  <!-- example -->
+  <Label text="Accept terms" control="terms" />
+  <Checkbox id="terms" label="Accept terms" labelHidden bind:checked={accepted} />
+  <!-- end of example -->
+</div>
+
+<style>
+  div {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: var(--pm-space-s6);
+  }
+</style>

@@ -13,8 +13,8 @@ Groups what belongs together.
 Write `import { Card, CardAction, CardFooter } from "@pickman/svelte/card"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
 
 ```svelte
-<Card title="Account" description="Manage your account settings.">
-  <p>Your account details go here.</p>
+<Card title="Notifications" description="Sounds and messages on this device.">
+  <NotificationRows />
 </Card>
 ```
 

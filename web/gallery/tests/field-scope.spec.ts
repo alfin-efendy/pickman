@@ -92,6 +92,99 @@ test("an error does not change the look of a Switch", async ({ open }) => {
   })
 })
 
+/** What a screen reader gets of a choice in a Field. */
+async function toldOf(page: Page, asked: string) {
+  const session = await page.context().newCDPSession(page)
+  const { nodes } = await session.send("Accessibility.getFullAXTree")
+  const node = nodes.find(({ role, ignored }) => !ignored && role?.value === asked)!
+  const state = (name: string) => node.properties?.find((one) => one.name === name)?.value.value
+  return {
+    name: node.name?.value,
+    description: node.description?.value || undefined,
+    invalid: state("invalid") === "true",
+    disabled: state("disabled") === true,
+  }
+}
+
+/** Those that stand in a Field like a Switch, with the part that is dimmed and the name they have there. */
+const CHOICES = [
+  { control: "toggle", role: "button", name: "Reduce motion", dimmed: "control", drawn: "control" },
+  { control: "toggle-group", role: "radiogroup", name: "Motion", dimmed: "list", drawn: "item/less" },
+  { control: "checkbox", role: "checkbox", name: "Reduce motion", dimmed: "row", drawn: "square" },
+  { control: "radio-group", role: "radiogroup", name: "Motion", dimmed: "list", drawn: "ring/less" },
+] as const
+
+for (const { control, role, name, dimmed, drawn } of CHOICES) {
+  const isNamedByTheField = name === "Motion"
+
+  test(`a ${control} ${isNamedByTheField ? "takes the label of the Field" : "keeps its own label"}, and is announced with the rest`, async ({
+    open,
+  }) => {
+    await open("in-a-field", { with: { control } }, async (page) => {
+      const plain = { name, description: undefined, invalid: false, disabled: false }
+      expect(await toldOf(page, role)).toEqual(plain)
+      await set(page, { description: true })
+      expect(await toldOf(page, role)).toEqual({ ...plain, description: "Nothing glides or grows." })
+      await set(page, everything)
+      expect(await toldOf(page, role)).toEqual({
+        name,
+        description: "Turn this on.",
+        invalid: true,
+        disabled: true,
+      })
+      // ARIA knows no button that is required.
+      expect(await page.locator("[aria-required=true]").count()).toBe(control === "toggle" ? 0 : 1)
+    })
+  })
+
+  test(`a ${control} that the Field disables answers nothing, and only the Field dims it`, async ({
+    open,
+  }) => {
+    await open("in-a-field", { with: { control, disabled: true, own: { disabled: true } } }, async (page) => {
+      const { x, y } = await middleOf(page, drawn)
+      await page.mouse.click(x, y)
+      await page.keyboard.press("Tab")
+      expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
+      expect(await styleOf(page, dimmed, "opacity")).toEqual(["1"])
+      await set(page, { disabled: false })
+      expect(await styleOf(page, dimmed, "opacity")).toEqual(["0.5"])
+    })
+  })
+}
+
+test("an error shows on a Checkbox and on every ring, and not on a Toggle or a Toggle Group", async ({
+  open,
+}) => {
+  const lines = (page: Page) =>
+    page
+      .locator(".pm-checkbox-square, .pm-radio-group-ring")
+      .evaluateAll((all) => all.map((one) => getComputedStyle(one).boxShadow))
+  for (const [control, count] of [
+    ["checkbox", 1],
+    ["radio-group", 2],
+  ] as const)
+    await open("in-a-field", { with: { control, error: true } }, async (page) => {
+      const line = `${await colorOf(page, "destructive-outline")} 0px 0px 0px 2px inset`
+      expect(await lines(page)).toEqual(Array(count).fill(line))
+    })
+  for (const [control, ...parts] of [
+    ["toggle", "control", "label"],
+    ["toggle-group", "list", "item/less", "item/more", "pill"],
+  ] as const)
+    await open("in-a-field", { with: { control } }, async (page) => {
+      const look = () =>
+        Promise.all(
+          parts.map((part) =>
+            styleOf(page, part, "background-color", "box-shadow", "color", "outline-style"),
+          ),
+        )
+      const before = await look()
+      await set(page, { error: true })
+      await settle(page)
+      expect(await look()).toEqual(before)
+    })
+})
+
 test("a control that the Field disables answers nothing, and leaves it to the Field to dim it", async ({
   open,
 }) => {

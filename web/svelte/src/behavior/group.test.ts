@@ -2,151 +2,77 @@ import { describe, expect, test } from "bun:test"
 
 import { nextInGroup } from "./group"
 
-const items = [{ value: "a" }, { value: "b" }, { value: "c" }]
-const withDisabled = [{ value: "a" }, { value: "b", disabled: true }, { value: "c" }]
-const allDisabled = [
-  { value: "a", disabled: true },
-  { value: "b", disabled: true },
-]
+type Name = "a" | "b" | "c" | "d"
 
-describe("row direction", () => {
-  const opts = { direction: "row" as const, loop: true }
+/** A group in which the entries of `off` are disabled. */
+function group(off = "") {
+  const entries = (["a", "b", "c", "d"] as Name[]).map((value) => ({ value, disabled: off.includes(value) }))
+  const of = (name: Name | undefined) => entries.find(({ value }) => value === name)
+  return (
+    from: Name | undefined,
+    key: string,
+    options: { direction: "row" | "column" | "both"; loop: boolean },
+  ) => nextInGroup(entries, of(from), key, options)?.value
+}
 
-  test("ArrowRight goes forward", () => {
-    expect(nextInGroup(items, 0, "ArrowRight", opts)).toBe(1)
+const WAYS = [
+  { direction: "row", back: "ArrowLeft", on: "ArrowRight", other: ["ArrowUp", "ArrowDown"] },
+  { direction: "column", back: "ArrowUp", on: "ArrowDown", other: ["ArrowLeft", "ArrowRight"] },
+] as const
+
+for (const { direction, back, on, other } of WAYS)
+  describe(`a group in a ${direction}`, () => {
+    for (const loop of [true, false]) {
+      const options = { direction, loop }
+
+      describe(loop ? "with loop" : "without loop", () => {
+        test("goes to the entry beside it", () => {
+          expect(group()("b", on, options)).toBe("c")
+          expect(group()("b", back, options)).toBe("a")
+        })
+
+        test(loop ? "goes round at both ends" : "stops at both ends", () => {
+          expect(group()("d", on, options)).toBe(loop ? "a" : undefined)
+          expect(group()("a", back, options)).toBe(loop ? "d" : undefined)
+        })
+
+        test("skips what is disabled, also at the ends", () => {
+          expect(group("bc")("a", on, options)).toBe("d")
+          expect(group("bc")("d", back, options)).toBe("a")
+          expect(group("ad")("c", on, options)).toBe(loop ? "b" : undefined)
+          expect(group("ad")("b", back, options)).toBe(loop ? "c" : undefined)
+        })
+
+        test("goes with Home and End to the first and the last that is not disabled", () => {
+          expect(group()("c", "Home", options)).toBe("a")
+          expect(group()("b", "End", options)).toBe("d")
+          expect(group("ad")("c", "Home", options)).toBe("b")
+          expect(group("ad")("b", "End", options)).toBe("c")
+        })
+
+        test("goes nowhere when all are disabled, and with any other key", () => {
+          for (const key of [on, back, "Home", "End"])
+            expect(group("abcd")("a", key, options)).toBeUndefined()
+          for (const key of [...other, "Tab", "a", " "]) expect(group()("b", key, options)).toBeUndefined()
+        })
+
+        test("begins at an end while no entry is active", () => {
+          expect(group("a")(undefined, on, options)).toBe("b")
+          expect(group("d")(undefined, back, options)).toBe("c")
+        })
+      })
+    }
   })
 
-  test("ArrowLeft goes backward", () => {
-    expect(nextInGroup(items, 1, "ArrowLeft", opts)).toBe(0)
-  })
-
-  test("ArrowDown does nothing in a row", () => {
-    expect(nextInGroup(items, 0, "ArrowDown", opts)).toBeUndefined()
-  })
-
-  test("ArrowUp does nothing in a row", () => {
-    expect(nextInGroup(items, 0, "ArrowUp", opts)).toBeUndefined()
-  })
+test("a group in both directions takes all four arrow keys", () => {
+  const options = { direction: "both", loop: true } as const
+  for (const key of ["ArrowRight", "ArrowDown"]) expect(group()("d", key, options)).toBe("a")
+  for (const key of ["ArrowLeft", "ArrowUp"]) expect(group()("a", key, options)).toBe("d")
 })
 
-describe("column direction", () => {
-  const opts = { direction: "column" as const, loop: true }
-
-  test("ArrowDown goes forward", () => {
-    expect(nextInGroup(items, 0, "ArrowDown", opts)).toBe(1)
-  })
-
-  test("ArrowUp goes backward", () => {
-    expect(nextInGroup(items, 1, "ArrowUp", opts)).toBe(0)
-  })
-
-  test("ArrowRight does nothing in a column", () => {
-    expect(nextInGroup(items, 0, "ArrowRight", opts)).toBeUndefined()
-  })
-})
-
-describe("both direction", () => {
-  const opts = { direction: "both" as const, loop: true }
-
-  test("ArrowRight goes forward", () => {
-    expect(nextInGroup(items, 0, "ArrowRight", opts)).toBe(1)
-  })
-
-  test("ArrowDown goes forward", () => {
-    expect(nextInGroup(items, 0, "ArrowDown", opts)).toBe(1)
-  })
-
-  test("ArrowLeft goes backward", () => {
-    expect(nextInGroup(items, 1, "ArrowLeft", opts)).toBe(0)
-  })
-
-  test("ArrowUp goes backward", () => {
-    expect(nextInGroup(items, 1, "ArrowUp", opts)).toBe(0)
-  })
-})
-
-describe("loop", () => {
-  test("wraps from the last to the first", () => {
-    expect(nextInGroup(items, 2, "ArrowRight", { direction: "row", loop: true })).toBe(0)
-  })
-
-  test("wraps from the first to the last", () => {
-    expect(nextInGroup(items, 0, "ArrowLeft", { direction: "row", loop: true })).toBe(2)
-  })
-
-  test("does not wrap without loop", () => {
-    expect(nextInGroup(items, 2, "ArrowRight", { direction: "row", loop: false })).toBeUndefined()
-  })
-
-  test("does not wrap backward without loop", () => {
-    expect(nextInGroup(items, 0, "ArrowLeft", { direction: "row", loop: false })).toBeUndefined()
-  })
-})
-
-describe("disabled entries", () => {
-  test("skips a disabled entry going forward", () => {
-    expect(nextInGroup(withDisabled, 0, "ArrowRight", { direction: "row", loop: true })).toBe(2)
-  })
-
-  test("skips a disabled entry going backward", () => {
-    expect(nextInGroup(withDisabled, 2, "ArrowLeft", { direction: "row", loop: true })).toBe(0)
-  })
-
-  test("returns undefined when all are disabled", () => {
-    expect(nextInGroup(allDisabled, 0, "ArrowRight", { direction: "row", loop: true })).toBeUndefined()
-  })
-
-  test("skips disabled at the boundary without loop", () => {
-    const list = [{ value: "a" }, { value: "b", disabled: true }]
-    expect(nextInGroup(list, 0, "ArrowRight", { direction: "row", loop: false })).toBeUndefined()
-  })
-})
-
-describe("Home and End", () => {
-  test("Home goes to the first enabled entry", () => {
-    expect(nextInGroup(items, 2, "Home", { direction: "row", loop: false })).toBe(0)
-  })
-
-  test("End goes to the last enabled entry", () => {
-    expect(nextInGroup(items, 0, "End", { direction: "row", loop: false })).toBe(2)
-  })
-
-  test("Home skips disabled first entry", () => {
-    const list = [{ value: "a", disabled: true }, { value: "b" }, { value: "c" }]
-    expect(nextInGroup(list, 2, "Home", { direction: "row", loop: false })).toBe(1)
-  })
-
-  test("End skips disabled last entry", () => {
-    const list = [{ value: "a" }, { value: "b" }, { value: "c", disabled: true }]
-    expect(nextInGroup(list, 0, "End", { direction: "row", loop: false })).toBe(1)
-  })
-
-  test("Home returns undefined when all disabled", () => {
-    expect(nextInGroup(allDisabled, 0, "Home", { direction: "row", loop: false })).toBeUndefined()
-  })
-})
-
-describe("edge cases", () => {
-  test("returns undefined for empty entries", () => {
-    expect(nextInGroup([], 0, "ArrowRight", { direction: "row", loop: true })).toBeUndefined()
-  })
-
-  test("returns undefined for out-of-range active", () => {
-    expect(nextInGroup(items, -1, "ArrowRight", { direction: "row", loop: true })).toBeUndefined()
-    expect(nextInGroup(items, 5, "ArrowRight", { direction: "row", loop: true })).toBeUndefined()
-  })
-
-  test("returns undefined for an unrelated key", () => {
-    expect(nextInGroup(items, 0, "Tab", { direction: "row", loop: true })).toBeUndefined()
-  })
-
-  test("single entry with loop returns itself when it is enabled", () => {
-    expect(nextInGroup([{ value: "a" }], 0, "ArrowRight", { direction: "row", loop: true })).toBe(0)
-  })
-
-  test("single disabled entry returns undefined", () => {
-    expect(
-      nextInGroup([{ value: "a", disabled: true }], 0, "ArrowRight", { direction: "row", loop: true }),
-    ).toBeUndefined()
-  })
+test("one entry alone leads to itself with loop, and an empty group to nothing", () => {
+  const [one] = [{ value: "a", disabled: false }]
+  expect(nextInGroup([one!], one, "ArrowRight", { direction: "row", loop: true })).toBe(one!)
+  expect(nextInGroup([one!], one, "ArrowRight", { direction: "row", loop: false })).toBeUndefined()
+  expect(nextInGroup([], undefined, "Home", { direction: "row", loop: true })).toBeUndefined()
 })

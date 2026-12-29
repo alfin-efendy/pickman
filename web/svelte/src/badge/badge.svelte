@@ -1,7 +1,10 @@
 <script lang="ts">
   import "./look.css"
 
-  import Exchange from "../shared/exchange.svelte"
+  import { untrack } from "svelte"
+
+  import { cutText } from "../shared/cut-text"
+  import Exchange, { widthOf } from "../shared/exchange.svelte"
   import { fade } from "../shared/fade"
   import type { Props, Rest } from "../shared/rest"
   import Spinner from "../spinner/spinner.svelte"
@@ -18,55 +21,49 @@
     ...rest
   }: Props<BadgeOptions> = $props()
 
-  const {
-    badgeFill,
-    badgeOpacity,
-    labelYWhenANewLabelLeaves: leaveMotion,
-    labelYWhenANewLabelEnters: enterMotion,
-    badgeWidth: widthMotion,
-    labelBlur: blurMotion,
-  } = badgeMotion
+  const { badgeFill, badgeOpacity, badgeWidth } = badgeMotion
+  const leave = {
+    y: badgeMotion.labelYWhenTheOldLabelOrVariantLeaves,
+    blur: badgeMotion.labelBlurWhenTheOldLabelOrVariantLeaves,
+  }
+  const enter = {
+    y: badgeMotion.labelYWhenTheNewLabelOrVariantEnters,
+    blur: badgeMotion.labelBlurWhenTheNewLabelOrVariantEnters,
+  }
 
   const pulse = looping(badgeOpacity.values, badgeOpacity.transition.duration, badgeOpacity.transition.curve)
+  const cut = cutText(() => label)
 
-  const exchangeLeave = {
-    from: leaveMotion.from,
-    to: leaveMotion.to,
-    transition: leaveMotion.transition,
-  }
-  const exchangeEnter = {
-    from: enterMotion.from,
-    transition: enterMotion.transition,
-  }
-  const exchangeWidth = {
-    transition: widthMotion.transition,
-  }
-  const exchangeBlur = {
-    from: blurMotion.from,
-    to: blurMotion.to,
-    transition: blurMotion.transition,
-  }
+  let badge = $state<HTMLElement>()
+  /** How wide it was with the label before. */
+  let before = 0
+  $effect.pre(() => {
+    void label
+    before = untrack(() => widthOf(badge))
+  })
 </script>
 
 <span
+  bind:this={badge}
   data-part="badge"
   {...rest satisfies Rest<BadgeOptions>}
   class={["pm-badge pm-badge-badge", rest.class]}
   data-variant={variant}
+  data-icon={icon === undefined ? undefined : "set"}
   data-loading={loading || undefined}
+  data-live={live || undefined}
   role={live ? "status" : undefined}
-  aria-live={live ? "polite" : undefined}
-  aria-label={live ? label : undefined}
-  aria-busy={(live && loading) || undefined}
+  aria-label={live ? label : rest["aria-label"]}
+  aria-busy={loading || undefined}
   style:--pm-badge-fade={fade(badgeFill.transition)}
   style:opacity={loading ? pulse.value : undefined}
 >
   {#if loading}
-    <span data-part="spinner" class="pm-badge-spinner">
+    <span data-part="spinner" class="pm-badge-spinner pm-badge-label drawing">
       <Spinner aria-hidden="true" style="width: 100%; height: 100%" />
     </span>
   {:else if icon !== undefined}
-    <span data-part="icon" class="pm-badge-icon">
+    <span data-part="icon" class="pm-badge-icon pm-badge-label drawing">
       {#if typeof icon === "string"}
         <Icon name={icon} width="100%" height="100%" />
       {:else}
@@ -74,16 +71,17 @@
       {/if}
     </span>
   {/if}
-  <span data-part="label" class="pm-badge-label">
+  <span data-part="label" class="pm-badge-label label">
     <Exchange
-      key={label}
-      leave={exchangeLeave}
-      enter={exchangeEnter}
-      width={exchangeWidth}
-      blur={exchangeBlur}
+      content={label}
+      {leave}
+      {enter}
+      width={badgeWidth.transition}
+      whole={() => badge}
+      before={() => before}
     >
-      {#snippet children(displayed)}
-        {displayed}
+      {#snippet children(text, isOld)}
+        <span {...isOld ? { "data-cut-text": "" } : cut.attributes}>{text}</span>
       {/snippet}
     </Exchange>
   </span>
@@ -96,6 +94,7 @@
       flex: none;
       align-items: center;
       width: fit-content;
+      max-width: 100%;
       height: fit-content;
       vertical-align: middle;
       transition:
@@ -104,15 +103,27 @@
     }
 
     .pm-badge-label {
-      font-variant-numeric: tabular-nums;
       transition: color var(--pm-badge-fade);
     }
 
-    .pm-badge-icon,
-    .pm-badge-spinner {
+    /* A block, so that no line of another height stands around the text. */
+    .label {
+      display: grid;
+      grid-template-columns: minmax(0, max-content);
+      min-width: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .drawing {
       display: grid;
       grid-template: 100% / 100%;
       flex: none;
+    }
+
+    .drawing > :global(:is(svg, img)) {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
     }
   }
 </style>

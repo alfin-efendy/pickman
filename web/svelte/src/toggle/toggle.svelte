@@ -4,6 +4,7 @@
   import { cutText } from "../shared/cut-text"
   import { fade } from "../shared/fade"
   import { describedBy, fieldScope } from "../shared/field-scope"
+  import { fieldsetAround } from "../shared/fieldset.svelte"
   import { pressable } from "../shared/press.svelte"
   import type { Props, Rest } from "../shared/rest"
   import Icon from "../theme/icon.svelte"
@@ -25,7 +26,10 @@
   const { controlScale, controlFill } = toggleMotion
 
   const field = fieldScope()
-  const isOff = $derived(disabled || field.disabled === true)
+  const fieldset = fieldsetAround()
+  /** Whether it dims itself. A Field dims all that stands in it. */
+  const isDimmed = $derived((disabled || fieldset.isDisabled) && !field.disabled)
+  const isOff = $derived(isDimmed || field.disabled === true)
 
   const press = pressable({
     get disabled() {
@@ -52,17 +56,19 @@
   {...rest satisfies Rest<ToggleOptions>}
   {...describedBy({ description: field.description, error: field.error }, rest)}
   type="button"
+  disabled={isOff}
   class={["pm-toggle pm-toggle-control", rest.class]}
   data-variant={variant}
   data-size={size}
   data-label-hidden={labelHidden || undefined}
   data-pressed={pressed || undefined}
-  data-state-disabled={(disabled && !field.disabled) || undefined}
+  data-state-disabled={isDimmed || undefined}
   aria-pressed={pressed}
   aria-label={labelHidden ? label : rest["aria-label"]}
   style:--pm-press-scale={press.scale}
   style:--pm-toggle-fade={fade(controlFill.transition)}
   {@attach press.shrinks}
+  {@attach fieldset.watches}
 >
   {#if icon !== undefined}
     <span data-part="icon" class="pm-toggle-icon pm-toggle-label">

@@ -4,7 +4,18 @@
 import { defineConfig } from "@playwright/test"
 
 /** The tests that run in the three browsers. */
-const IN_EACH = ["theme.spec.ts", "controls.spec.ts", "runner/steps.spec.ts"]
+const IN_EACH = [
+  "announce.spec.ts",
+  "theme.spec.ts",
+  "contents.spec.ts",
+  "controls.spec.ts",
+  "choices.spec.ts",
+  "focus.spec.ts",
+  "groups.spec.ts",
+  "label.spec.ts",
+  "row.spec.ts",
+  "runner/steps.spec.ts",
+]
 
 export default defineConfig({
   // This folder is Playwright's alone: bunfig.toml keeps Bun's own runner out of it. A browser test
@@ -21,8 +32,8 @@ export default defineConfig({
     viewport: { width: 1280, height: 800 },
     trace: "off",
   },
-  // The theme leans on what each engine says about its transitions, so it is tried in all three, and
-  // so are the steps of a case. The cases themselves run in Chromium, the only one that hands out its
+  // The theme leans on what each engine says about its transitions, so it is tried in all three. So are
+  // the steps of a case, and the controls: each engine has its own way with the focus and with scrolling. The cases themselves run in Chromium, the only one that hands out its
   // tree for screen readers.
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },

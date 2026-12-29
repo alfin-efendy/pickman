@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { getContext, type Snippet } from "svelte"
+  import type { Snippet } from "svelte"
+
+  import { handOver } from "../shared/content-scope"
 
   let { children }: { children: Snippet } = $props()
 
-  const register = getContext<(snippet: Snippet | undefined) => void>("pm-card-footer")
-  $effect.pre(() => {
-    register(children)
-    return () => register(undefined)
-  })
+  handOver("Card", "footer", content)
 </script>
+
+{#snippet content()}{@render children()}{/snippet}

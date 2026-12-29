@@ -16,7 +16,7 @@ One choice that is on, off or mixed.
 Write `import { Checkbox } from "@pickman/svelte/checkbox"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
 
 ```svelte
-<Checkbox label="Accept terms" bind:checked={accepted} />
+<Checkbox label="Read files" description="Only inside the project folder." bind:checked={mayRead} />
 ```
 
 ### Dart

@@ -1,11 +1,9 @@
 <script lang="ts">
-  import { Card } from "@pickman/svelte/card"
+  import { Card, type CardOptions } from "@pickman/svelte/card"
 
-  import type { Values } from "../../options"
+  import Rows from "./rows.svelte"
 
-  let { options = {}, emit }: Values = $props()
+  let options: Omit<CardOptions, "children"> = $props()
 </script>
 
-<Card {...options}>
-  <span></span>
-</Card>
+<Card {...options}><Rows /></Card>
