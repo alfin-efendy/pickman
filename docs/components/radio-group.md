@@ -12,7 +12,19 @@ One choice of a few, all visible.
 
 ### Svelte
 
-Not built yet.
+Write `import { RadioGroup } from "@pickman/svelte/radio-group"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<RadioGroup
+  label="Speed"
+  items={[
+    { value: "quick", label: "Quick" },
+    { value: "balanced", label: "Balanced" },
+    { value: "thorough", label: "Thorough" },
+  ]}
+  bind:value={speed}
+/>
+```
 
 ### Dart
 

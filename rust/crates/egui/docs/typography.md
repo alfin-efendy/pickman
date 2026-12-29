@@ -18,11 +18,24 @@ Write `import { Typography } from "@pickman/svelte/typography"` and use it insid
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmTypography(
+  text: 'The quick brown fox',
+  variant: PmTypographyVariant.display,
+);
+```
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Typography;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Typography::new("The quick brown fox")
+    .variant(TypographyVariant::Display)
+    .show(ui);
+```
 
 ## Parts
 

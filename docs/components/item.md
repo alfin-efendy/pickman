@@ -18,11 +18,19 @@ Write `import { Item, ItemMedia, ItemActions } from "@pickman/svelte/item"` and 
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmItem(title: 'Session', description: 'Active since 2 hours');
+```
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Item;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Item::new("Session").description("Active since 2 hours").show(ui);
+```
 
 ## Parts
 

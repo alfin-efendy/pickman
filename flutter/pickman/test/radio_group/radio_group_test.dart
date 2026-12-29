@@ -128,14 +128,12 @@ void main() {
   });
 
   // AC5: error colours in RadioGroup - every ring has destructive.outline.
-  testWidgets('every ring has destructive.outline when invalid', (tester) async {
+  testWidgets('every ring has destructive.outline when invalid', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       app(
-        const PmRadioGroup(
-          label: 'Speed',
-          items: _threeItems,
-          invalid: true,
-        ),
+        const PmRadioGroup(label: 'Speed', items: _threeItems, invalid: true),
       ),
     );
     final shapes = drawnBy(control);
@@ -147,7 +145,9 @@ void main() {
   });
 
   // AC7: announced as a radio group.
-  testWidgets('it is announced as a radio group with its label', (tester) async {
+  testWidgets('it is announced as a radio group with its label', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(
       app(
@@ -229,7 +229,11 @@ void main() {
           value: 'quick',
           items: [
             PmRadioGroupItem(value: 'quick', label: 'Quick'),
-            PmRadioGroupItem(value: 'balanced', label: 'Balanced', disabled: true),
+            PmRadioGroupItem(
+              value: 'balanced',
+              label: 'Balanced',
+              disabled: true,
+            ),
             PmRadioGroupItem(value: 'thorough', label: 'Thorough'),
           ],
         ),
@@ -244,11 +248,7 @@ void main() {
   testWidgets('disabled, it dims itself', (tester) async {
     await tester.pumpWidget(
       app(
-        const PmRadioGroup(
-          label: 'Speed',
-          items: _threeItems,
-          disabled: true,
-        ),
+        const PmRadioGroup(label: 'Speed', items: _threeItems, disabled: true),
       ),
     );
     expect(

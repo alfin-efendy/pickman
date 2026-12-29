@@ -5,7 +5,7 @@
   "insteadOf": { "Switch": "the choice takes effect at once and is alone", "Toggle": "it is a button in a toolbar" },
   "wording": ["The label names the choice: \"Send me updates\"."],
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": true,
 

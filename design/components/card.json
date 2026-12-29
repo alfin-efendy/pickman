@@ -5,9 +5,9 @@
   "platforms": {
     "web": true,
 
-    "flutter": "Not built yet.",
+    "flutter": true,
 
-    "egui": "Not built yet."
+    "egui": true
   },
   "options": {
     "title": { "type": "string" },
@@ -53,15 +53,23 @@
       "title": { "role": "heading" }
     }
   },
+  "fixtures": {
+    "with-content": {
+      "about": "A Card with its content. The content is empty.",
+      "uses": {}
+    }
+  },
   "cases": [
     {
       "it": "announces the title as a heading of its level",
+      "fixture": "with-content",
       "with": { "title": "Account", "level": 3 },
       "do": [],
       "expect": { "accessOf": { "title": { "role": "heading", "level": 3, "name": "Account" } } }
     },
     {
       "it": "announces the title as a heading of level 2 by default",
+      "fixture": "with-content",
       "with": { "title": "Account" },
       "do": [],
       "expect": { "accessOf": { "title": { "role": "heading", "level": 2, "name": "Account" } } }

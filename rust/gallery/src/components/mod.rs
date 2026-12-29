@@ -19,7 +19,10 @@ pub mod button {
 // end of Button
 
 // Card
-// not built yet
+pub mod card {
+    pub mod example;
+    pub mod with_content;
+}
 // end of Card
 
 // Checkbox
@@ -51,7 +54,9 @@ pub mod button {
 // end of Input Group
 
 // Item
-// not built yet
+pub mod item {
+    pub mod example;
+}
 // end of Item
 
 // Label
@@ -71,7 +76,9 @@ pub mod button {
 // end of Select
 
 // Separator
-// not built yet
+pub mod separator {
+    pub mod example;
+}
 // end of Separator
 
 // Spinner
@@ -87,7 +94,9 @@ pub mod switch {
 // end of Switch
 
 // Tabs
-// not built yet
+pub mod tabs {
+    pub mod example;
+}
 // end of Tabs
 
 // Textarea
@@ -115,5 +124,7 @@ pub mod toggle_group {
 // end of Tooltip
 
 // Typography
-// not built yet
+pub mod typography {
+    pub mod example;
+}
 // end of Typography

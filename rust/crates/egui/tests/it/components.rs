@@ -17,7 +17,8 @@ mod button;
 // end of Button
 
 // Card
-// not built yet
+#[path = "card.rs"]
+mod card;
 // end of Card
 
 // Checkbox
@@ -49,7 +50,8 @@ mod button;
 // end of Input Group
 
 // Item
-// not built yet
+#[path = "item.rs"]
+mod item;
 // end of Item
 
 // Label
@@ -69,7 +71,8 @@ mod button;
 // end of Select
 
 // Separator
-// not built yet
+#[path = "separator.rs"]
+mod separator;
 // end of Separator
 
 // Spinner
@@ -83,7 +86,8 @@ mod switch;
 // end of Switch
 
 // Tabs
-// not built yet
+#[path = "tabs.rs"]
+mod tabs;
 // end of Tabs
 
 // Textarea
@@ -109,5 +113,6 @@ mod toggle_group;
 // end of Tooltip
 
 // Typography
-// not built yet
+#[path = "typography.rs"]
+mod typography;
 // end of Typography

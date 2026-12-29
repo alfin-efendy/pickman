@@ -68,11 +68,23 @@ class _PmCheckboxState extends State<PmCheckbox> with TickerProviderStateMixin {
   bool get _showMark => widget.checked || widget.mixed;
 
   // Mark enter/leave animations.
-  late final _markOpacity = MovingValue(this, _showMark ? 1 : 0, MovingKind.look);
-  late final _markScale = MovingValue(this, _showMark ? 1 : 0, MovingKind.place);
+  late final _markOpacity = MovingValue(
+    this,
+    _showMark ? 1 : 0,
+    MovingKind.look,
+  );
+  late final _markScale = MovingValue(
+    this,
+    _showMark ? 1 : 0,
+    MovingKind.place,
+  );
 
   /// How much of the check path is drawn (0..1). The mixed line does not animate length.
-  late final _markLength = MovingValue(this, _showMark ? 1 : 0, MovingKind.place);
+  late final _markLength = MovingValue(
+    this,
+    _showMark ? 1 : 0,
+    MovingKind.place,
+  );
 
   bool _wasShowing = false;
 
@@ -201,7 +213,9 @@ class _PmCheckboxState extends State<PmCheckbox> with TickerProviderStateMixin {
         builder: (context, states) {
           final squareWidget = Opacity(
             opacity: look.squareOpacity(
-              states: {if (widget.disabled && !field.disabled) LookState.disabled},
+              states: {
+                if (widget.disabled && !field.disabled) LookState.disabled,
+              },
             ),
             child: PressScale(
               scale: look.squareScale(states: states),
@@ -221,7 +235,11 @@ class _PmCheckboxState extends State<PmCheckbox> with TickerProviderStateMixin {
                   width: look.squareWidth(),
                   height: look.squareHeight(),
                   child: AnimatedBuilder(
-                    animation: Listenable.merge([_markOpacity, _markScale, _markLength]),
+                    animation: Listenable.merge([
+                      _markOpacity,
+                      _markScale,
+                      _markLength,
+                    ]),
                     builder: (context, _) {
                       if (_markOpacity.value <= 0 && _markScale.value <= 0) {
                         return const SizedBox.shrink();
@@ -257,49 +275,49 @@ class _PmCheckboxState extends State<PmCheckbox> with TickerProviderStateMixin {
           return ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 32),
             child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Centre the square on the first line of the label.
-              Padding(
-                padding: EdgeInsets.only(
-                  top: (labelStyle.line - look.squareHeight()) / 2,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Centre the square on the first line of the label.
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: (labelStyle.line - look.squareHeight()) / 2,
+                  ),
+                  child: squareWidget,
                 ),
-                child: squareWidget,
-              ),
-              SizedBox(width: look.labelGap()),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (showLabel)
-                      Part(
-                        'label',
-                        child: Text(
-                          widget.label,
-                          style: labelStyle.style.copyWith(
-                            color: look.labelColor(),
+                SizedBox(width: look.labelGap()),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (showLabel)
+                        Part(
+                          'label',
+                          child: Text(
+                            widget.label,
+                            style: labelStyle.style.copyWith(
+                              color: look.labelColor(),
+                            ),
                           ),
                         ),
-                      ),
-                    if (widget.description != null) ...[
-                      SizedBox(height: look.descriptionGap()),
-                      Part(
-                        'description',
-                        child: Text(
-                          widget.description!,
-                          style: look.descriptionText().style.copyWith(
-                            color: look.descriptionColor(),
+                      if (widget.description != null) ...[
+                        SizedBox(height: look.descriptionGap()),
+                        Part(
+                          'description',
+                          child: Text(
+                            widget.description!,
+                            style: look.descriptionText().style.copyWith(
+                              color: look.descriptionColor(),
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           );
         },
       ),

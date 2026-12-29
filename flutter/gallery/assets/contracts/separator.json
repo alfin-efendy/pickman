@@ -5,9 +5,9 @@
   "platforms": {
     "web": true,
 
-    "flutter": "Not built yet.",
+    "flutter": true,
 
-    "egui": "Not built yet."
+    "egui": true
   },
   "options": {
     "orientation": { "type": "enum", "values": ["horizontal", "vertical"], "default": "horizontal" },

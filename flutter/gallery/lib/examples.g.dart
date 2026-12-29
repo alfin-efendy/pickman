@@ -65,7 +65,14 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Button
 
   // Card
-  // not built yet
+  'card': [
+    {'name': 'outline', 'with': {'title': 'Account', 'description': 'Manage your account settings.'}},
+    {'name': 'muted', 'fixture': 'with-content', 'with': {'title': 'Account', 'description': 'Manage your account settings.', 'variant': 'muted'}},
+    {'name': 'with-footer', 'fixture': 'with-content', 'with': {'title': 'Account', 'description': 'Manage your account settings.'}},
+    {'name': 'with-action', 'fixture': 'with-content', 'with': {'title': 'Notifications', 'description': 'You have 3 new messages.'}},
+    {'name': 'heading-level-3', 'fixture': 'with-content', 'with': {'title': 'Sessions', 'level': 3}},
+    {'name': 'large-text', 'fixture': 'with-content', 'with': {'title': 'Account', 'description': 'Manage your account settings.'}, 'textScale': 2},
+  ],
   // end of Card
 
   // Checkbox
@@ -111,7 +118,14 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Input Group
 
   // Item
-  // not built yet
+  'item': [
+    {'name': 'ghost', 'with': {'title': 'Session', 'description': 'Active since 2 hours'}},
+    {'name': 'outline', 'with': {'title': 'Session', 'description': 'Active since 2 hours', 'variant': 'outline'}},
+    {'name': 'muted', 'with': {'title': 'Session', 'description': 'Active since 2 hours', 'variant': 'muted'}},
+    {'name': 'vertical', 'with': {'title': 'Session', 'description': 'Active since 2 hours', 'orientation': 'vertical'}},
+    {'name': 'responsive', 'with': {'title': 'Session', 'description': 'Active since 2 hours', 'orientation': 'responsive'}},
+    {'name': 'large-text', 'with': {'title': 'Session', 'description': 'Active since 2 hours', 'variant': 'outline'}, 'textScale': 2},
+  ],
   // end of Item
 
   // Label
@@ -144,7 +158,11 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Select
 
   // Separator
-  // not built yet
+  'separator': [
+    {'name': 'horizontal'},
+    {'name': 'vertical', 'with': {'orientation': 'vertical'}},
+    {'name': 'not-decorative', 'with': {'decorative': false}},
+  ],
   // end of Separator
 
   // Spinner
@@ -171,7 +189,20 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Switch
 
   // Tabs
-  // not built yet
+  'tabs': [
+    {'name': 'pill', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general'}},
+    {'name': 'line', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general', 'variant': 'line'}},
+    {'name': 'with-icons', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General', 'icon': 'eye'}, {'value': 'model', 'label': 'Model', 'icon': 'eye'}, {'value': 'keys', 'label': 'Keys', 'icon': 'eye'}], 'value': 'general'}},
+    {'name': 'line-with-icons', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General', 'icon': 'eye'}, {'value': 'model', 'label': 'Model', 'icon': 'eye'}, {'value': 'keys', 'label': 'Keys', 'icon': 'eye'}], 'value': 'general', 'variant': 'line'}},
+    {'name': 'stretch', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general', 'stretch': true}},
+    {'name': 'line-stretch', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general', 'variant': 'line', 'stretch': true}},
+    {'name': 'pill-hover', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general'}, 'do': [{'hover': 'tab/model'}]},
+    {'name': 'line-hover', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general', 'variant': 'line'}, 'do': [{'hover': 'tab/model'}]},
+    {'name': 'focus', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general'}, 'do': [{'focus': 'tab/general'}]},
+    {'name': 'disabled-tab', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model', 'disabled': true}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general'}},
+    {'name': 'large-text', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general'}, 'textScale': 2},
+    {'name': 'large-text-line', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general', 'variant': 'line'}, 'textScale': 2},
+  ],
   // end of Tabs
 
   // Textarea
@@ -225,7 +256,26 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Tooltip
 
   // Typography
-  // not built yet
+  'typography': [
+    {'name': 'display', 'with': {'text': 'The quick brown fox', 'variant': 'display'}},
+    {'name': 'title', 'with': {'text': 'The quick brown fox', 'variant': 'title'}},
+    {'name': 'heading', 'with': {'text': 'The quick brown fox', 'variant': 'heading'}},
+    {'name': 'subheading', 'with': {'text': 'The quick brown fox', 'variant': 'subheading'}},
+    {'name': 'body', 'with': {'text': 'The quick brown fox jumps over the lazy dog.'}},
+    {'name': 'label', 'with': {'text': 'The quick brown fox', 'variant': 'label'}},
+    {'name': 'caption', 'with': {'text': 'The quick brown fox', 'variant': 'caption'}},
+    {'name': 'caption-strong', 'with': {'text': 'The quick brown fox', 'variant': 'captionStrong'}},
+    {'name': 'micro', 'with': {'text': 'The quick brown fox', 'variant': 'micro'}},
+    {'name': 'code', 'with': {'text': 'const x = 42', 'variant': 'code'}},
+    {'name': 'muted', 'with': {'text': 'Muted text', 'tone': 'muted'}},
+    {'name': 'primary', 'with': {'text': 'Primary text', 'tone': 'primary'}},
+    {'name': 'success', 'with': {'text': 'Success text', 'tone': 'success'}},
+    {'name': 'warning', 'with': {'text': 'Warning text', 'tone': 'warning'}},
+    {'name': 'destructive', 'with': {'text': 'Destructive text', 'tone': 'destructive'}},
+    {'name': 'with-level', 'with': {'text': 'Section heading', 'variant': 'heading', 'level': 1}},
+    {'name': 'max-lines', 'with': {'text': 'This is a long paragraph that should be truncated after two lines. It keeps going and going to make sure it overflows.', 'maxLines': 2}, 'window': {'width': 320, 'height': 200}},
+    {'name': 'large-text', 'with': {'text': 'The quick brown fox', 'variant': 'heading'}, 'textScale': 2},
+  ],
   // end of Typography
 };
 
@@ -244,7 +294,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Button
 
   // Card
-  // not built yet
+  'card': {},
   // end of Card
 
   // Checkbox
@@ -276,7 +326,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Input Group
 
   // Item
-  // not built yet
+  'item': {},
   // end of Item
 
   // Label
@@ -296,7 +346,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Select
 
   // Separator
-  // not built yet
+  'separator': {},
   // end of Separator
 
   // Spinner
@@ -308,7 +358,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Switch
 
   // Tabs
-  // not built yet
+  'tabs': {'onValueChange': 'value'},
   // end of Tabs
 
   // Textarea
@@ -332,6 +382,6 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Tooltip
 
   // Typography
-  // not built yet
+  'typography': {},
   // end of Typography
 };

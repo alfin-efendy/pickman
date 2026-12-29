@@ -3,11 +3,11 @@
   "name": "Tabs",
   "use": "Switches between parts of one page.",
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
-    "flutter": "Not built yet.",
+    "flutter": true,
 
-    "egui": "Not built yet."
+    "egui": true
   },
   "options": {
     "label": { "type": "string", "required": true, "about": "Name of the list, announced only." },

@@ -22,7 +22,7 @@
   // end of Card
 
   // Checkbox
-  // not built yet
+  import { Checkbox } from "@pickman/svelte/checkbox"
   // end of Checkbox
 
   // Combobox
@@ -54,7 +54,7 @@
   // end of Item
 
   // Label
-  // not built yet
+  import { Label } from "@pickman/svelte/label"
   // end of Label
 
   // Popover
@@ -62,7 +62,7 @@
   // end of Popover
 
   // Radio Group
-  // not built yet
+  import { RadioGroup } from "@pickman/svelte/radio-group"
   // end of Radio Group
 
   // Select
@@ -82,7 +82,7 @@
   // end of Switch
 
   // Tabs
-  // not built yet
+  import { Tabs } from "@pickman/svelte/tabs"
   // end of Tabs
 
   // Textarea
@@ -154,7 +154,19 @@
 <!-- end of Card -->
 
 <!-- Checkbox -->
-<!-- not built yet -->
+<Checkbox
+  label="label"
+  labelHidden={true}
+  description="description"
+  bind:checked={() => true, () => {}}
+  onCheckedChange={(value: boolean) => void value}
+  bind:mixed={() => true, () => {}}
+  onMixedChange={(value: boolean) => void value}
+  invalid={true}
+  disabled={true}
+  name="name"
+  value="value"
+/>
 <!-- end of Checkbox -->
 
 <!-- Combobox -->
@@ -194,7 +206,11 @@
 <!-- end of Item -->
 
 <!-- Label -->
-<!-- not built yet -->
+<Label
+  text="text"
+  control="control"
+  disabled={true}
+/>
 <!-- end of Label -->
 
 <!-- Popover -->
@@ -202,7 +218,15 @@
 <!-- end of Popover -->
 
 <!-- Radio Group -->
-<!-- not built yet -->
+<RadioGroup
+  label="label"
+  items={[{ value: "value", label: "label", description: "description", disabled: true }]}
+  bind:value={() => "one", () => {}}
+  onValueChange={(value: string) => void value}
+  invalid={true}
+  disabled={true}
+  name="name"
+/>
 <!-- end of Radio Group -->
 
 <!-- Select -->
@@ -234,7 +258,15 @@
 <!-- end of Switch -->
 
 <!-- Tabs -->
-<!-- not built yet -->
+{#snippet tabsInside()}inside{/snippet}
+<Tabs
+  label="label"
+  items={[{ value: "value", label: "label", icon: "check", disabled: true, content: tabsInside }]}
+  bind:value={() => "one", () => {}}
+  onValueChange={(value: string) => void value}
+  variant="line"
+  stretch={true}
+/>
 <!-- end of Tabs -->
 
 <!-- Textarea -->

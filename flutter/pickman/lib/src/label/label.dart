@@ -55,18 +55,18 @@ class PmLabel extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         excludeFromSemantics: true,
-        onTap: disabled ? null : () {
-          if (control case final node?) {
-            // Give the control the focus and invoke its tap, so a Checkbox checks and a
-            // Switch toggles. The tap goes through the semantics tree, as a screen reader would.
-            node.requestFocus();
-            _performTap(node);
-          }
-        },
+        onTap: disabled
+            ? null
+            : () {
+                if (control case final node?) {
+                  // Give the control the focus and invoke its tap, so a Checkbox checks and a
+                  // Switch toggles. The tap goes through the semantics tree, as a screen reader would.
+                  node.requestFocus();
+                  _performTap(node);
+                }
+              },
         child: Opacity(
-          opacity: look.textOpacity(
-            states: {if (disabled) LookState.disabled},
-          ),
+          opacity: look.textOpacity(states: {if (disabled) LookState.disabled}),
           child: Text(
             text,
             style: textStyle.style.copyWith(color: look.textColor()),

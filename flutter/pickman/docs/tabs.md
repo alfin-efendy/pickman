@@ -10,15 +10,71 @@ Switches between parts of one page.
 
 ### Svelte
 
-Not built yet.
+Write `import { Tabs } from "@pickman/svelte/tabs"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Tabs
+  label="Settings"
+  items={[
+    { value: "general", label: "General", content: generalPanel },
+    { value: "model", label: "Model", content: modelPanel },
+    { value: "keys", label: "Keys", content: keysPanel },
+  ]}
+  bind:value
+/>
+```
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmTabs(
+  label: 'Settings',
+  items: [
+    PmTabsItem(
+      value: 'general',
+      label: 'General',
+      content: const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('General settings'),
+      ),
+    ),
+    PmTabsItem(
+      value: 'model',
+      label: 'Model',
+      content: const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('Model settings'),
+      ),
+    ),
+    PmTabsItem(
+      value: 'keys',
+      label: 'Keys',
+      content: const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('Key bindings'),
+      ),
+    ),
+  ],
+  value: value,
+  onValueChange: (value) => setState(() => this.value = value),
+);
+```
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Tabs;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+let items = vec![
+    TabsItem::new("general", "General"),
+    TabsItem::new("model", "Model"),
+    TabsItem::new("keys", "Keys"),
+];
+let mut value = Some("general".to_owned());
+Tabs::new("Settings", items, &mut value).show(ui);
+```
 
 ## Parts
 

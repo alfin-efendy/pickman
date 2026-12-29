@@ -4,7 +4,7 @@
   "use": "One choice of a few, all visible.",
   "insteadOf": { "Select": "there are more than about five options" },
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": true,
 

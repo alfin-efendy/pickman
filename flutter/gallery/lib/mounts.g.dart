@@ -20,7 +20,8 @@ import 'components/button/example.dart' as buttonPage;
 // end of Button
 
 // Card
-// not built yet
+import 'components/card/example.dart' as cardPage;
+import 'components/card/with_content.dart' as cardPage;
 // end of Card
 
 // Checkbox
@@ -52,7 +53,7 @@ import 'components/checkbox/example.dart' as checkboxPage;
 // end of Input Group
 
 // Item
-// not built yet
+import 'components/item/example.dart' as itemPage;
 // end of Item
 
 // Label
@@ -73,7 +74,7 @@ import 'components/radio_group/example.dart' as radioGroupPage;
 // end of Select
 
 // Separator
-// not built yet
+import 'components/separator/example.dart' as separatorPage;
 // end of Separator
 
 // Spinner
@@ -85,7 +86,7 @@ import 'components/switch/example.dart' as switchPage;
 // end of Switch
 
 // Tabs
-// not built yet
+import 'components/tabs/example.dart' as tabsPage;
 // end of Tabs
 
 // Textarea
@@ -109,7 +110,7 @@ import 'components/toggle_group/example.dart' as toggleGroupPage;
 // end of Tooltip
 
 // Typography
-// not built yet
+import 'components/typography/example.dart' as typographyPage;
 // end of Typography
 
 /// Takes an event of the component under test, by its name in the contract and with its value, if it
@@ -231,7 +232,25 @@ Widget mountButton(Map<String, Object?> options, Emit emit) {
 // end of Button
 
 // Card
-// not built yet
+/// Card with the options of a case.
+Widget mountCard(
+  Map<String, Object?> options,
+  Emit emit, {
+  Widget? action,
+  required Widget content,
+  Widget? footer,
+}) {
+  final given = CaseOptions(options);
+  return PmCard(
+    title: given.text('title'),
+    description: given.text('description'),
+    level: given.number('level') ?? 2,
+    action: action,
+    content: content,
+    footer: footer,
+    variant: given.choice('variant', PmCardVariant.values) ?? PmCardVariant.outline,
+  );
+}
 // end of Card
 
 // Checkbox
@@ -277,7 +296,23 @@ Widget mountCheckbox(Map<String, Object?> options, Emit emit) {
 // end of Input Group
 
 // Item
-// not built yet
+/// Item with the options of a case.
+Widget mountItem(
+  Map<String, Object?> options,
+  Emit emit, {
+  Widget? media,
+  List<Widget>? actions,
+}) {
+  final given = CaseOptions(options);
+  return PmItem(
+    title: given.needed('title', given.text('title')),
+    description: given.text('description'),
+    media: media,
+    actions: actions,
+    variant: given.choice('variant', PmItemVariant.values) ?? PmItemVariant.ghost,
+    orientation: given.choice('orientation', PmItemOrientation.values) ?? PmItemOrientation.horizontal,
+  );
+}
 // end of Item
 
 // Label
@@ -328,7 +363,14 @@ PmRadioGroupItem _radioGroupItem(CaseOptions given, Emit emit) =>
 // end of Select
 
 // Separator
-// not built yet
+/// Separator with the options of a case.
+Widget mountSeparator(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmSeparator(
+    orientation: given.choice('orientation', PmSeparatorOrientation.values) ?? PmSeparatorOrientation.horizontal,
+    decorative: given.flag('decorative') ?? true,
+  );
+}
 // end of Separator
 
 // Spinner
@@ -356,7 +398,31 @@ Widget mountSwitch(Map<String, Object?> options, Emit emit) {
 // end of Switch
 
 // Tabs
-// not built yet
+/// Tabs with the options of a case.
+Widget mountTabs(
+  Map<String, Object?> options,
+  Emit emit, {
+  Widget Function(Map<String, Object?> entry)? itemContent,
+}) {
+  final given = CaseOptions(options);
+  return PmTabs(
+    label: given.needed('label', given.text('label')),
+    items: given.needed('items', given.entries('items', (entry) => _tabsItem(entry, emit, itemContent: itemContent))),
+    value: given.text('value'),
+    onValueChange: (String value) => emit('onValueChange', value),
+    variant: given.choice('variant', PmTabsVariant.values) ?? PmTabsVariant.pill,
+    stretch: given.flag('stretch') ?? false,
+  );
+}
+
+PmTabsItem _tabsItem(CaseOptions given, Emit emit, {required Widget Function(Map<String, Object?> entry)? itemContent}) =>
+    PmTabsItem(
+      value: given.needed('value', given.text('value')),
+      label: given.needed('label', given.text('label')),
+      icon: switch (given.icon('icon')) { final icon? => PmIcon(icon), null => null },
+      disabled: given.flag('disabled') ?? false,
+      content: itemContent?.call(given.json),
+    );
 // end of Tabs
 
 // Textarea
@@ -423,7 +489,17 @@ PmToggleGroupItem _toggleGroupItem(CaseOptions given, Emit emit) =>
 // end of Tooltip
 
 // Typography
-// not built yet
+/// Typography with the options of a case.
+Widget mountTypography(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmTypography(
+    text: given.needed('text', given.text('text')),
+    variant: given.choice('variant', PmTypographyVariant.values) ?? PmTypographyVariant.body,
+    tone: given.choice('tone', PmTypographyTone.values) ?? PmTypographyTone.neutral,
+    level: given.number('level'),
+    maxLines: given.number('maxLines'),
+  );
+}
 // end of Typography
 
 /// Every built component, by the name of its files.
@@ -447,7 +523,12 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Button
 
   // Card
-  // not built yet
+  'card': MountedComponent(
+    example: cardPage.example,
+    fixtures: {
+      'with-content': cardPage.withContentFixture,
+    },
+  ),
   // end of Card
 
   // Checkbox
@@ -482,7 +563,10 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Input Group
 
   // Item
-  // not built yet
+  'item': MountedComponent(
+    mount: mountItem,
+    example: itemPage.example,
+  ),
   // end of Item
 
   // Label
@@ -511,7 +595,10 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Select
 
   // Separator
-  // not built yet
+  'separator': MountedComponent(
+    mount: mountSeparator,
+    example: separatorPage.example,
+  ),
   // end of Separator
 
   // Spinner
@@ -529,7 +616,10 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Switch
 
   // Tabs
-  // not built yet
+  'tabs': MountedComponent(
+    mount: mountTabs,
+    example: tabsPage.example,
+  ),
   // end of Tabs
 
   // Textarea
@@ -559,6 +649,9 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Tooltip
 
   // Typography
-  // not built yet
+  'typography': MountedComponent(
+    mount: mountTypography,
+    example: typographyPage.example,
+  ),
   // end of Typography
 };

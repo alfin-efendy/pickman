@@ -219,7 +219,10 @@ class _PmRadioGroupState extends State<PmRadioGroup>
       _dotY.jump(ringCenter.dy);
       _dotScale
         ..jump(RadioGroupLook.dotScaleMotion.from!)
-        ..to(RadioGroupLook.dotScaleMotion.to!, RadioGroupLook.dotScaleMotion.transition!);
+        ..to(
+          RadioGroupLook.dotScaleMotion.to!,
+          RadioGroupLook.dotScaleMotion.transition!,
+        );
       _hadDot = true;
     } else {
       _dotX.to(ringCenter.dx, RadioGroupLook.dotXMotion.transition!);
@@ -261,7 +264,9 @@ class _PmRadioGroupState extends State<PmRadioGroup>
         'list',
         child: Opacity(
           opacity: look.listOpacity(
-            states: {if (widget.disabled && !field.disabled) LookState.disabled},
+            states: {
+              if (widget.disabled && !field.disabled) LookState.disabled,
+            },
           ),
           child: _RadioGroupLayout(
             look: look,
@@ -276,7 +281,12 @@ class _PmRadioGroupState extends State<PmRadioGroup>
                 for (var i = 0; i < widget.items.length; i++) ...[
                   if (i > 0) SizedBox(height: look.listGap()),
                   _buildItem(
-                    context, i, look, allDisabled, tabTarget, isInvalid,
+                    context,
+                    i,
+                    look,
+                    allDisabled,
+                    tabTarget,
+                    isInvalid,
                   ),
                 ],
               ],
@@ -332,11 +342,13 @@ class _PmRadioGroupState extends State<PmRadioGroup>
               disabled: isDisabled,
               focusNode: _itemFocuses[index],
               keys: const [LogicalKeyboardKey.space],
-              onPress: isDisabled ? null : () {
-                if (!isSelected) {
-                  _choose(index);
-                }
-              },
+              onPress: isDisabled
+                  ? null
+                  : () {
+                      if (!isSelected) {
+                        _choose(index);
+                      }
+                    },
               semantics: SemanticsProperties(
                 checked: isSelected,
                 inMutuallyExclusiveGroup: true,

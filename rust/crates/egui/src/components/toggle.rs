@@ -5,8 +5,7 @@ use egui::{Id, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, accesskit, po
 
 use crate::shared::look::{IconOption, States};
 use crate::shared::{
-    FieldScope, PressOptions, PressScale, Surface, cut_text, fading, moved, part, pressable,
-    take_room,
+    FieldScope, PressOptions, PressScale, Surface, cut_text, fading, moved, part, pressable, take_room,
 };
 use crate::theme::{Theme, color32, paint_icon, report};
 use look::{ToggleAnswer, ToggleEvent, ToggleSize, ToggleVariant};
@@ -86,7 +85,10 @@ impl<'a> Toggle<'a> {
 
     pub fn show(self, ui: &mut Ui) -> ToggleAnswer {
         let Self {
-            variant, size, label_hidden, ..
+            variant,
+            size,
+            label_hidden,
+            ..
         } = self;
         let theme = Theme::of(ui.ctx());
         let field = FieldScope::of(ui);

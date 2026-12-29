@@ -62,8 +62,7 @@ class ChoiceState extends State<Choice> {
 }
 
 void main() {
-  ChoiceState choice(WidgetTester tester) =>
-      tester.state(find.byType(Choice));
+  ChoiceState choice(WidgetTester tester) => tester.state(find.byType(Choice));
 
   // AC2: mark enter/leave animations.
   group('mark animations', () {
@@ -132,9 +131,7 @@ void main() {
   });
 
   // AC4: only the square shrinks to 0.92.
-  testWidgets('only the square shrinks to 0.92 while pressed', (
-    tester,
-  ) async {
+  testWidgets('only the square shrinks to 0.92 while pressed', (tester) async {
     await tester.pumpWidget(app(const Choice()));
     final finger = await tester.startGesture(tester.getCenter(control));
     await tester.pumpAndSettle();
@@ -167,7 +164,12 @@ void main() {
     final shapes = drawnBy(control);
     // Find shapes with ring color.
     final rings = shapes.where((s) => s.color == light.ring).toList();
-    expect(rings, isNotEmpty, reason: 'Expected to find a ring with color ${light.ring} among ${shapes.map((s) => "(color: ${s.color}, width: ${s.width}, rect: ${s.shape.outerRect})").join(", ")}');
+    expect(
+      rings,
+      isNotEmpty,
+      reason:
+          'Expected to find a ring with color ${light.ring} among ${shapes.map((s) => "(color: ${s.color}, width: ${s.width}, rect: ${s.shape.outerRect})").join(", ")}',
+    );
     final ring = rings.last;
     // The ring should be around the 20x20 square, not the full row.
     // Ring outer rect: 20 + 2*(ringGap + ringWidth/2) = 20 + 2*3 = 26.
@@ -176,60 +178,50 @@ void main() {
   });
 
   // AC5: error colours.
-  testWidgets('a checked box with an error has destructive.outline line and primary.fill fill', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      app(
-        const PmCheckbox(
-          label: 'Accept terms',
-          checked: true,
-          invalid: true,
+  testWidgets(
+    'a checked box with an error has destructive.outline line and primary.fill fill',
+    (tester) async {
+      await tester.pumpWidget(
+        app(
+          const PmCheckbox(label: 'Accept terms', checked: true, invalid: true),
         ),
-      ),
-    );
-    final shapes = drawnBy(control);
-    // With checked+invalid: fill is primaryFill, line is destructiveOutline.
-    // Surface draws: fill (no width), then line inside the edge (with width = squareLineWidth = 2).
-    // But the ring is also 2 wide. So lines with width 2: one is the border, another could be the ring.
-    // The fill is primaryFill.
-    expect(fillOf(control), light.primaryFill);
-    // The line (not the ring) should be destructiveOutline.
-    // Surface draws the line inside the edge first, and the ring outside.
-    // Both have width 2 in this case. But the line is drawn at -lineWidth offset, ring at +gap.
-    // Let's check that the destructiveOutline colour appears among the drawn shapes.
-    final colors = shapes.map((s) => s.color).toSet();
-    expect(colors, contains(light.destructiveOutline));
-  });
+      );
+      final shapes = drawnBy(control);
+      // With checked+invalid: fill is primaryFill, line is destructiveOutline.
+      // Surface draws: fill (no width), then line inside the edge (with width = squareLineWidth = 2).
+      // But the ring is also 2 wide. So lines with width 2: one is the border, another could be the ring.
+      // The fill is primaryFill.
+      expect(fillOf(control), light.primaryFill);
+      // The line (not the ring) should be destructiveOutline.
+      // Surface draws the line inside the edge first, and the ring outside.
+      // Both have width 2 in this case. But the line is drawn at -lineWidth offset, ring at +gap.
+      // Let's check that the destructiveOutline colour appears among the drawn shapes.
+      final colors = shapes.map((s) => s.color).toSet();
+      expect(colors, contains(light.destructiveOutline));
+    },
+  );
 
   // Edge case: a press on a mixed box that is already checked fires onMixedChange and not onCheckedChange.
   testWidgets(
     'a press on a mixed+checked box fires onMixedChange and not onCheckedChange',
     (tester) async {
-      await tester.pumpWidget(
-        app(const Choice(checked: true, mixed: true)),
-      );
+      await tester.pumpWidget(app(const Choice(checked: true, mixed: true)));
       await tester.tap(control);
       await tester.pump();
-      expect(
-        choice(tester).events,
-        [('onMixedChange', false)],
-      );
+      expect(choice(tester).events, [('onMixedChange', false)]);
     },
   );
 
   testWidgets(
     'a press on a mixed+unchecked box fires both onMixedChange and onCheckedChange',
     (tester) async {
-      await tester.pumpWidget(
-        app(const Choice(mixed: true)),
-      );
+      await tester.pumpWidget(app(const Choice(mixed: true)));
       await tester.tap(control);
       await tester.pump();
-      expect(
-        choice(tester).events,
-        [('onMixedChange', false), ('onCheckedChange', true)],
-      );
+      expect(choice(tester).events, [
+        ('onMixedChange', false),
+        ('onCheckedChange', true),
+      ]);
     },
   );
 
@@ -257,7 +249,8 @@ void main() {
         const SizedBox(
           width: 100,
           child: PmCheckbox(
-            label: 'This is a really long label that wraps onto the second line',
+            label:
+                'This is a really long label that wraps onto the second line',
           ),
         ),
       ),
@@ -270,10 +263,7 @@ void main() {
       ),
     );
     final labelRect = tester.getRect(
-      find.descendant(
-        of: control,
-        matching: find.byType(Text).first,
-      ),
+      find.descendant(of: control, matching: find.byType(Text).first),
     );
     // The square center should be close to the first line center.
     // The label's first line is roughly at the top of the label rect.
@@ -304,17 +294,20 @@ void main() {
 
   // AC8: in a field scope.
   group('in a field', () {
-    Widget inField({String? error, bool disabled = true, bool required = true}) =>
-        app(
-          FieldScope(
-            label: 'Terms',
-            description: 'You must accept.',
-            error: error,
-            required: required,
-            disabled: disabled,
-            child: const Choice(),
-          ),
-        );
+    Widget inField({
+      String? error,
+      bool disabled = true,
+      bool required = true,
+    }) => app(
+      FieldScope(
+        label: 'Terms',
+        description: 'You must accept.',
+        error: error,
+        required: required,
+        disabled: disabled,
+        child: const Choice(),
+      ),
+    );
 
     testWidgets('it keeps its own label and is announced with the rest', (
       tester,
@@ -342,25 +335,26 @@ void main() {
   });
 
   // AC9: two checkboxes 48 apart.
-  testWidgets('two checkboxes in a column with gap 16 stand at least 48 apart top-to-top', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      app(
-        const Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            PmCheckbox(label: 'First'),
-            SizedBox(height: 16),
-            PmCheckbox(label: 'Second'),
-          ],
+  testWidgets(
+    'two checkboxes in a column with gap 16 stand at least 48 apart top-to-top',
+    (tester) async {
+      await tester.pumpWidget(
+        app(
+          const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PmCheckbox(label: 'First'),
+              SizedBox(height: 16),
+              PmCheckbox(label: 'Second'),
+            ],
+          ),
         ),
-      ),
-    );
-    final first = tester.getRect(find.byType(PmCheckbox).first);
-    final second = tester.getRect(find.byType(PmCheckbox).last);
-    expect(second.top - first.top, greaterThanOrEqualTo(48));
-  });
+      );
+      final first = tester.getRect(find.byType(PmCheckbox).first);
+      final second = tester.getRect(find.byType(PmCheckbox).last);
+      expect(second.top - first.top, greaterThanOrEqualTo(48));
+    },
+  );
 
   testWidgets('disabled, it dims itself', (tester) async {
     await tester.pumpWidget(
@@ -389,7 +383,10 @@ void main() {
 /// Gets the _MarkPainter from the custom paint.
 _MarkValues _markPainter(WidgetTester tester) {
   final customPaints = tester.widgetList<CustomPaint>(
-    find.descendant(of: find.byType(PmCheckbox), matching: find.byType(CustomPaint)),
+    find.descendant(
+      of: find.byType(PmCheckbox),
+      matching: find.byType(CustomPaint),
+    ),
   );
   for (final paint in customPaints) {
     final painter = paint.painter;
@@ -407,7 +404,11 @@ _MarkValues _markPainter(WidgetTester tester) {
 }
 
 class _MarkValues {
-  _MarkValues({required this.opacity, required this.scale, required this.length});
+  _MarkValues({
+    required this.opacity,
+    required this.scale,
+    required this.length,
+  });
   final double opacity;
   final double scale;
   final double length;
