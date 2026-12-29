@@ -29,9 +29,10 @@ const seen = (page: Page, ...parts: string[]) =>
 
 test.describe("a Card", () => {
   test("has a padding of 24 in a window of 640, and of 16 in one of 639", async ({ open }) => {
-    for (const [width, padding] of [
-      [640, 24],
-      [639, 16],
+    // The page keeps `side` on each side of it, and the Card is as wide as that allows.
+    for (const [width, side, padding] of [
+      [640, 32, 24],
+      [639, 16, 16],
     ] as const)
       await open(
         "Card",
@@ -42,7 +43,7 @@ test.describe("a Card", () => {
             await boxOf(page, "header"),
             await boxOf(page, "content"),
           ]
-          expect(card.width).toBe(width - 32)
+          expect(card.width).toBe(width - 2 * side)
           expect([header.top - card.top, header.left - card.left]).toEqual([padding, padding])
           expect([card.bottom - content.bottom, card.right - content.right]).toEqual([padding, padding])
         },
