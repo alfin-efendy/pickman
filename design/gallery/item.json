@@ -1,0 +1,11 @@
+{
+  "examples": [
+    { "name": "ghost", "with": { "title": "Session", "description": "Active since 2 hours" } },
+    { "name": "outline", "with": { "title": "Session", "description": "Active since 2 hours", "variant": "outline" } },
+    { "name": "muted", "with": { "title": "Session", "description": "Active since 2 hours", "variant": "muted" } },
+    { "name": "vertical", "with": { "title": "Session", "description": "Active since 2 hours", "orientation": "vertical" } },
+    { "name": "responsive", "with": { "title": "Session", "description": "Active since 2 hours", "orientation": "responsive" } },
+
+    { "name": "large-text", "with": { "title": "Session", "description": "Active since 2 hours", "variant": "outline" }, "textScale": 2 }
+  ]
+}
