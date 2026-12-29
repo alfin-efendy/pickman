@@ -534,6 +534,25 @@ void main() {
       expect(itemOf(tester, 'Dark').right, closeTo(list.right - 2, 0.01));
     });
 
+    testWidgets('it does the same from right to left', (tester) async {
+      await tester.pumpWidget(
+        app(
+          const SizedBox(width: 140, child: Single(value: 'system')),
+          direction: TextDirection.rtl,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final list = tester.getRect(control);
+      expect(itemOf(tester, 'System').right, closeTo(list.right - 2, 0.01));
+      var shown = await shownBy(tester);
+      expect(shown.at(besideTextOf(tester, 'System')), light.primaryFill);
+      single(tester).set('dark');
+      await tester.pumpAndSettle();
+      expect(itemOf(tester, 'Dark').left, closeTo(list.left + 2, 0.01));
+      shown = await shownBy(tester);
+      expect(shown.at(besideTextOf(tester, 'Dark')), light.primaryFill);
+    });
+
     testWidgets('a finger scrolls it, and it stays there', (tester) async {
       await tester.pumpWidget(narrow(value: 'system'));
       await tester.pumpAndSettle();
