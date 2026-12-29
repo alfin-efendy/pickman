@@ -99,11 +99,15 @@ pub mod switch {
 // end of Toast
 
 // Toggle
-// not built yet
+pub mod toggle {
+    pub mod example;
+}
 // end of Toggle
 
 // Toggle Group
-// not built yet
+pub mod toggle_group {
+    pub mod example;
+}
 // end of Toggle Group
 
 // Tooltip

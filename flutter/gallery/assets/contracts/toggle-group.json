@@ -8,7 +8,7 @@
 
     "flutter": "Not built yet.",
 
-    "egui": "Not built yet."
+    "egui": true
   },
   "options": {
     "label": { "type": "string", "required": "outsideField", "about": "The group's name, announced only." },

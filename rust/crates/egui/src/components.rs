@@ -99,11 +99,15 @@ pub use switch::look::{SwitchAnswer, SwitchEvent};
 // end of Toast
 
 // Toggle
-// not built yet
+mod toggle;
+pub use toggle::Toggle;
+pub use toggle::look::{ToggleAnswer, ToggleEvent, ToggleSize, ToggleVariant};
 // end of Toggle
 
 // Toggle Group
-// not built yet
+mod toggle_group;
+pub use toggle_group::ToggleGroup;
+pub use toggle_group::look::{ToggleGroupAnswer, ToggleGroupEvent, ToggleGroupItem};
 // end of Toggle Group
 
 // Tooltip
