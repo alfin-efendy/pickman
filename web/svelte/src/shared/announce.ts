@@ -22,13 +22,14 @@ function regionOf(role: Role): HTMLElement {
   region.setAttribute("aria-live", role === "alert" ? "assertive" : "polite")
   // Each text that comes is said alone, and not all of them once more.
   region.setAttribute("aria-atomic", "false")
+  // Without any size, cut off, and fixed so that the page does not scroll to it. With `overflow: hidden`, WebKit
+  // would take the text in a box without a size for none.
   Object.assign(region.style, {
-    position: "absolute",
-    width: "1px",
-    height: "1px",
-    margin: "-1px",
-    overflow: "hidden",
-    clip: "rect(0, 0, 0, 0)",
+    position: "fixed",
+    inset: "0 auto auto 0",
+    width: "0",
+    height: "0",
+    clipPath: "inset(50%)",
     whiteSpace: "nowrap",
   })
   document.body.append(region)

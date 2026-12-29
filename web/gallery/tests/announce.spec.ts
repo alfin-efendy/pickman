@@ -3,6 +3,7 @@
 import type { Page } from "@playwright/test"
 
 import { expect, middleOf, settle, test, wait } from "./controls/controls"
+import { timesHeard } from "./controls/heard"
 import type { Stage } from "./runner/page"
 
 declare const stage: Stage
@@ -24,11 +25,25 @@ test("a text is said each time, also the first one and the same one again", asyn
     expect(await said(page)).toEqual(["One", "Two", "Two"])
     await press(page, "other")
     expect(await said(page)).toEqual(["One", "Two", "Two", "It failed"])
-    // It is heard and not seen.
-    const boxes = await page
-      .locator("[role=status], [role=alert]")
-      .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().width))
-    expect(Math.max(...boxes)).toBeLessThanOrEqual(1)
+    // It is heard and not seen, and takes no room on the page.
+    const regions = page.locator("[role=status], [role=alert]")
+    const boxes = await regions.evaluateAll((all) =>
+      all.map((one) => {
+        const { width, height } = one.getBoundingClientRect()
+        return { width, height, cut: getComputedStyle(one).clipPath }
+      }),
+    )
+    expect(boxes).toEqual(Array(2).fill({ width: 0, height: 0, cut: "inset(50%)" }))
+    expect(await timesHeard(page, "Two")).toBeGreaterThan(0)
+    expect(await timesHeard(page, "It failed")).toBe(1)
+    // What a browser takes for no text at all, no screen reader hears.
+    expect(await regions.last().innerText()).toBe("It failed")
+    expect(
+      await page.evaluate(() => {
+        const { scrollWidth, scrollHeight } = document.documentElement
+        return scrollWidth <= innerWidth && scrollHeight <= innerHeight
+      }),
+    ).toBe(true)
   })
 })
 
