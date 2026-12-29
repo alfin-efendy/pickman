@@ -10,7 +10,7 @@
   // end of Alert Dialog
 
   // Badge
-  // not built yet
+  import { Badge } from "@pickman/svelte/badge"
   // end of Badge
 
   // Button
@@ -115,7 +115,13 @@
 <!-- end of Alert Dialog -->
 
 <!-- Badge -->
-<!-- not built yet -->
+<Badge
+  label="label"
+  variant="destructive"
+  icon="check"
+  loading={true}
+  live={true}
+/>
 <!-- end of Badge -->
 
 <!-- Button -->

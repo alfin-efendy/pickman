@@ -10,7 +10,11 @@ A short status or a category.
 
 ### Svelte
 
-Not built yet.
+Write `import { Badge } from "@pickman/svelte/badge"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Badge label="New" variant="primary" />
+```
 
 ### Dart
 
