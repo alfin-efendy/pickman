@@ -159,7 +159,7 @@ class _GroupFocusState extends State<GroupFocus> {
     setState(() {
       _focused = focused;
       _last = focused ?? _last;
-      _show(focused ?? widget._single);
+      if (focused != null) _show(focused);
     });
   }
 
@@ -192,7 +192,10 @@ class _GroupFocusState extends State<GroupFocus> {
       GroupOptions(direction: widget.direction),
     );
     if (next == null) return KeyEventResult.ignored;
-    _nodes[widget.entries[next].id]!.requestFocus();
+    final id = widget.entries[next].id;
+    // Home or End can lead back to an entry the user has scrolled away.
+    if (id == _focused) setState(() => _show(id));
+    _nodes[id]!.requestFocus();
     widget.onMove(next);
     return KeyEventResult.handled;
   }

@@ -67,13 +67,23 @@ class ScrollRow extends StatefulWidget {
 class _ScrollRowState extends State<ScrollRow> {
   final _controller = ScrollController();
 
-  /// The room and what does not fit in it, when the entry was last brought into view.
-  (double, double)? _room;
+  /// A deliberate scroll wins over later changes of available room until a new request.
+  var _manual = false;
+
+  bool _scrolled(UserScrollNotification notification) {
+    if (notification.depth == 0 &&
+        notification.direction != ScrollDirection.idle) {
+      _manual = true;
+    }
+    return false;
+  }
 
   @override
   void didUpdateWidget(ScrollRow before) {
     super.didUpdateWidget(before);
-    if (before.inView != widget.inView) _showAfterLayout();
+    if (before.inView != widget.inView) _manual = false;
+    // Reordering can move the entry without changing the scroll metrics.
+    if (!_manual) _showAfterLayout();
   }
 
   @override
@@ -83,17 +93,11 @@ class _ScrollRowState extends State<ScrollRow> {
   }
 
   void _showAfterLayout() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (mounted) _show();
+    if (mounted && !_manual) _show();
   });
 
-  /// It is told of every new layout, also after the user has scrolled the entry away on purpose.
   bool _measured(ScrollMetricsNotification notification) {
-    final metrics = notification.metrics;
-    final room = (metrics.viewportDimension, metrics.maxScrollExtent);
-    if (room != _room) {
-      _room = room;
-      _showAfterLayout();
-    }
+    if (notification.depth == 0 && !_manual) _showAfterLayout();
     return true;
   }
 
@@ -125,18 +129,21 @@ class _ScrollRowState extends State<ScrollRow> {
     scroll: _controller,
     child: NotificationListener<ScrollMetricsNotification>(
       onNotification: _measured,
-      child: ScrollConfiguration(
-        behavior: ScrollConfiguration.of(context)
-            .copyWith(scrollbars: false, overscroll: false),
-        child: SingleChildScrollView(
-          controller: _controller,
-          scrollDirection: Axis.horizontal,
-          // The frame cuts off what does not fit.
-          clipBehavior: Clip.none,
-          padding: _padding,
-          child: widget.share
-              ? _Shared(child: IntrinsicWidth(child: widget.child))
-              : widget.child,
+      child: NotificationListener<UserScrollNotification>(
+        onNotification: _scrolled,
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context)
+              .copyWith(scrollbars: false, overscroll: false),
+          child: SingleChildScrollView(
+            controller: _controller,
+            scrollDirection: Axis.horizontal,
+            // The frame cuts off what does not fit.
+            clipBehavior: Clip.none,
+            padding: _padding,
+            child: widget.share
+                ? _Shared(child: IntrinsicWidth(child: widget.child))
+                : widget.child,
+          ),
         ),
       ),
     ),

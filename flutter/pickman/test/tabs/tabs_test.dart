@@ -545,6 +545,65 @@ void main() {
   });
 
   group('in a room that is too narrow', () {
+    Widget narrow({String last = 'Charlie', double width = 150}) => app(
+      SizedBox(
+        width: width,
+        child: PmTabs(
+          label: 'Test',
+          items: [
+            const PmTabsItem(value: 'a', label: 'Alpha'),
+            const PmTabsItem(value: 'b', label: 'Bravo'),
+            PmTabsItem(value: 'c', label: last),
+          ],
+        ),
+      ),
+    );
+
+    for (final focus in [false, true]) {
+      testWidgets(
+        'a manual scroll survives a change of label and width, focus: $focus',
+        (tester) async {
+          await tester.pumpWidget(narrow());
+          if (focus) await tab(tester);
+          await tester.pumpAndSettle();
+          await tester.drag(find.byType(Scrollable), const Offset(-100, 0));
+          await tester.pumpAndSettle();
+          final position = tester
+              .state<ScrollableState>(find.byType(Scrollable))
+              .position;
+          final scrolled = position.pixels;
+          expect(scrolled, greaterThan(0));
+          await tester.pumpWidget(narrow(last: 'Charlie again', width: 140));
+          await tester.pumpAndSettle();
+          expect(position.pixels, scrolled);
+          if (focus) {
+            await tester.sendKeyEvent(LogicalKeyboardKey.home);
+          } else {
+            await tab(tester);
+          }
+          await tester.pumpAndSettle();
+          expect(position.pixels, 0);
+        },
+      );
+    }
+
+    testWidgets('Home brings the first tab back even when it still has focus', (
+      tester,
+    ) async {
+      await tester.pumpWidget(narrow());
+      await tab(tester);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(Scrollable), const Offset(-100, 0));
+      await tester.pumpAndSettle();
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      expect(position.pixels, greaterThan(0));
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+      await tester.pumpAndSettle();
+      expect(position.pixels, 0);
+    });
+
     for (final variant in PmTabsVariant.values) {
       testWidgets('a tab that the application chooses comes into view while '
           'the list has the focus, in the variant ${variant.name}', (
