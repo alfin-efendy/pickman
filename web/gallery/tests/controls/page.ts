@@ -7,29 +7,37 @@ import { kit } from "../../src/components"
 import { openStage } from "../runner/page"
 import Beside from "./beside.svelte"
 import ByHand from "./by-hand.svelte"
+import ChoicesInAForm from "./choices-in-a-form.svelte"
 import Cut from "./cut.svelte"
 import DropZone from "./drop-zone.svelte"
 import InAField from "./in-a-field.svelte"
 import InAForm from "./in-a-form.svelte"
 import InAFrame from "./in-a-frame.svelte"
 import InAList from "./in-a-list.svelte"
+import InANarrowRoom from "./in-a-narrow-room.svelte"
 import InRows from "./in-rows.svelte"
 import InShadowRoots from "./in-shadow-roots.svelte"
+import Labels from "./labels.svelte"
 import OwnIcons from "./own-icons.svelte"
+import StretchedItem from "./stretched-item.svelte"
 import WithALabel from "./with-a-label.svelte"
 
 const compositions: { [name: string]: Component<any> } = {
   beside: Beside,
   "by-hand": ByHand,
+  "choices-in-a-form": ChoicesInAForm,
   cut: Cut,
   "drop-zone": DropZone,
   "in-a-field": InAField,
   "in-a-form": InAForm,
   "in-a-frame": InAFrame,
   "in-a-list": InAList,
+  "in-a-narrow-room": InANarrowRoom,
   "in-rows": InRows,
   "in-shadow-roots": InShadowRoots,
+  labels: Labels,
   "own-icons": OwnIcons,
+  "stretched-item": StretchedItem,
   "with-a-label": WithALabel,
 }
 

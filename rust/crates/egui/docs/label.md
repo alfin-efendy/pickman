@@ -13,8 +13,8 @@ The visible name of a control.
 Write `import { Label } from "@pickman/svelte/label"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
 
 ```svelte
-<Label text="Accept terms" control="terms-checkbox" />
-<Checkbox id="terms-checkbox" label="Accept terms" labelHidden bind:checked={accepted} />
+<Label text="Accept terms" control="terms" />
+<Checkbox id="terms" label="Accept terms" labelHidden bind:checked={accepted} />
 ```
 
 ### Dart

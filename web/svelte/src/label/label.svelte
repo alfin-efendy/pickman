@@ -1,21 +1,61 @@
 <script lang="ts">
   import "./look.css"
 
+  import type { Attachment } from "svelte/attachments"
+
   import type { Props, Rest } from "../shared/rest"
   import { labelDefaults, type LabelOptions } from "./look"
 
-  let { text, control, disabled = labelDefaults.disabled, ...rest }: Props<LabelOptions> = $props()
+  let { id, text, control, disabled = labelDefaults.disabled, ...rest }: Props<LabelOptions> = $props()
+
+  const uid = $props.id()
+  const own = $derived(id ?? uid)
+
+  /** Nobody has used a key, so the entry shows no focus line. */
+  const BY_PRESS = { focusVisible: false } as FocusOptions
+
+  let label: HTMLLabelElement
+
+  function named(): HTMLElement | null {
+    if (control === undefined) return null
+    return (label.getRootNode() as Document | ShadowRoot).querySelector(`#${CSS.escape(control)}`)
+  }
+
+  /** The text of the Label is the name of its control, also of one with a label of its own. */
+  const names: Attachment = () => {
+    const [target, name] = [named(), own]
+    if (!target || target.hasAttribute("aria-labelledby")) return
+    target.setAttribute("aria-labelledby", name)
+    return () => {
+      if (target.getAttribute("aria-labelledby") === name) target.removeAttribute("aria-labelledby")
+    }
+  }
+
+  /**
+   * The browser presses a single control by itself. Of a group it knows nothing: that gives the focus to
+   * its entry in the order of Tab, which is the chosen one, and nothing changes.
+   */
+  const leads: Attachment<HTMLElement> = (element) => {
+    const press = () => {
+      const group = named()
+      if (group?.matches("[role=radiogroup], [role=group]"))
+        group.querySelector<HTMLElement>("[tabindex='0']:enabled")?.focus(BY_PRESS)
+    }
+    element.addEventListener("click", press)
+    return () => element.removeEventListener("click", press)
+  }
 </script>
 
-<!-- A <label> sends its click to its `for` control. That gives it the focus, and a Checkbox or Switch
-     also changes: the browser fires click on the control. A Radio Group gets the focus on whatever the
-     browser picks (the first or the chosen one). -->
 <label
+  bind:this={label}
   data-part="text"
   {...rest satisfies Rest<LabelOptions>}
+  id={own}
   class={["pm-label pm-label-text", rest.class]}
   for={control}
   data-state-disabled={disabled || undefined}
+  {@attach names}
+  {@attach leads}
 >
   {text}
 </label>
@@ -23,12 +63,9 @@
 <style>
   @layer pickman {
     .pm-label {
-      display: inline;
-      cursor: pointer;
-    }
-
-    .pm-label[data-state-disabled] {
-      cursor: default;
+      display: inline-block;
+      max-width: 100%;
+      overflow-wrap: break-word;
     }
   }
 </style>

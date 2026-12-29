@@ -1,16 +1,29 @@
 <script lang="ts">
   import { Checkbox } from "@pickman/svelte/checkbox"
-  import { Label } from "@pickman/svelte/label"
-  import type { LabelOptions } from "@pickman/svelte/label"
+  import { Label, type LabelOptions } from "@pickman/svelte/label"
 
-  let { text, control: _control, disabled }: LabelOptions = $props()
+  let options: LabelOptions = $props()
 
+  const id = $props.id()
   let checked = $state(false)
 </script>
 
-<div>
-  <Label {text} control="label-checkbox" {disabled} />
+<div class="column">
+  <Label {...options} control={id} />
   <div data-use="checkbox">
-    <Checkbox id="label-checkbox" label={text} labelHidden bind:checked />
+    <Checkbox {id} label={options.text} labelHidden disabled={options.disabled} bind:checked />
   </div>
 </div>
+
+<style>
+  .column {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: var(--pm-space-s6);
+  }
+
+  [data-use] {
+    display: flex;
+  }
+</style>

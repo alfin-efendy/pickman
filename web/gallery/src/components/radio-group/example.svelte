@@ -1,17 +1,16 @@
 <script lang="ts">
   import { RadioGroup } from "@pickman/svelte/radio-group"
 
-  let speed = $state<string | null>("balanced")
+  let where = $state<string | null>("project")
 </script>
 
 <!-- example -->
 <RadioGroup
-  label="Speed"
+  label="Where"
   items={[
-    { value: "quick", label: "Quick" },
-    { value: "balanced", label: "Balanced" },
-    { value: "thorough", label: "Thorough" },
+    { value: "project", label: "This project", description: "Only in D:\\work\\harbour-api." },
+    { value: "everywhere", label: "Everywhere", description: "In every project on this device." },
   ]}
-  bind:value={speed}
+  bind:value={where}
 />
 <!-- end of example -->
