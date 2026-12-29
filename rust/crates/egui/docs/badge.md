@@ -14,7 +14,11 @@ Not built yet.
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmBadge(label: 'New', variant: PmBadgeVariant.primary);
+```
 
 ### Rust
 

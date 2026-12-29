@@ -12,7 +12,7 @@ import 'package:pickman/pickman.dart';
 // end of Alert Dialog
 
 // Badge
-// not built yet
+import 'components/badge/example.dart' as badgePage;
 // end of Badge
 
 // Button
@@ -198,7 +198,17 @@ extension type const CaseOptions(Map<String, Object?> json) {
 // end of Alert Dialog
 
 // Badge
-// not built yet
+/// Badge with the options of a case.
+Widget mountBadge(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmBadge(
+    label: given.needed('label', given.text('label')),
+    variant: given.choice('variant', PmBadgeVariant.values) ?? PmBadgeVariant.secondary,
+    icon: switch (given.icon('icon')) { final icon? => PmIcon(icon), null => null },
+    loading: given.flag('loading') ?? false,
+    live: given.flag('live') ?? false,
+  );
+}
 // end of Badge
 
 // Button
@@ -334,7 +344,10 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Alert Dialog
 
   // Badge
-  // not built yet
+  'badge': MountedComponent(
+    mount: mountBadge,
+    example: badgePage.example,
+  ),
   // end of Badge
 
   // Button
