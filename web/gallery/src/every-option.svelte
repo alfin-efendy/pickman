@@ -82,7 +82,7 @@
   // end of Switch
 
   // Tabs
-  // not built yet
+  import { Tabs } from "@pickman/svelte/tabs"
   // end of Tabs
 
   // Textarea
@@ -234,7 +234,15 @@
 <!-- end of Switch -->
 
 <!-- Tabs -->
-<!-- not built yet -->
+{#snippet tabsInside()}inside{/snippet}
+<Tabs
+  label="label"
+  items={[{ value: "value", label: "label", icon: "check", disabled: true, content: tabsInside }]}
+  bind:value={() => "one", () => {}}
+  onValueChange={(value: string) => void value}
+  variant="line"
+  stretch={true}
+/>
 <!-- end of Tabs -->
 
 <!-- Textarea -->

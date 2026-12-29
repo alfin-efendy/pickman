@@ -3,7 +3,7 @@
   "name": "Tabs",
   "use": "Switches between parts of one page.",
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": true,
 
