@@ -34,11 +34,11 @@ Over the whole window. A press on it does nothing.
 
 ### `card`
 
-In the middle of the window and at most 416 wide, as a Dialog. When it is higher than the window, the content scrolls, and the title and the actions stay. In Flutter a card from the bottom.
+In the middle of the window, as wide as `maxWidth`, which is the default of a Dialog. When it is higher than the window, the content scrolls, and the title and the actions stay. In Flutter a card from the bottom.
 
 | Property | Value |
 |---|---|
-| Maximum width | Flutter: 416 |
+| Maximum width | 416 |
 | Padding at the sides | `space.s24` |
 | Padding above and below | `space.s24` |
 | Gap | `space.s20` |

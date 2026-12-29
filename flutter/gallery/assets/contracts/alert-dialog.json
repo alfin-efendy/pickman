@@ -27,9 +27,9 @@
   "parts": {
     "scrim": { "about": "Over the whole window. A press on it does nothing.", "fill": "{color.scrim}" },
     "card": {
-      "about": "In the middle of the window and at most 416 wide, as a Dialog. When it is higher than the window, the content scrolls, and the title and the actions stay. In Flutter a card from the bottom.",
+      "about": "In the middle of the window, as wide as `maxWidth`, which is the default of a Dialog. When it is higher than the window, the content scrolls, and the title and the actions stay. In Flutter a card from the bottom.",
       "on": "page",
-      "maxWidth": { "device": { "touch": 416 } },
+      "maxWidth": 416,
       "paddingX": "{space.s24}",
       "paddingY": "{space.s24}",
       "gap": "{space.s20}",

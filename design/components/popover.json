@@ -55,8 +55,12 @@
       "uses": { "trigger": "Button", "reset": "Button", "apply": "Button", "outside": "Button" }
     },
     "text": {
-      "about": "The same area and the same `trigger` as in `settings`, without the other Buttons. The `content` is a column with 12 between its entries: eight Typographies with their defaults and the texts \"Rule 1 of this project.\" to \"Rule 8 of this project.\".",
+      "about": "An area as wide as its parent and 160 high. In its middle stands the `trigger`, a Button \"Settings\" with its defaults. The `content` is one plain text in `body` and `foreground`, which wraps and which the gallery draws itself: \"The agent reads these rules before each session, and it follows them in every project on this device.\".",
       "uses": { "trigger": "Button" }
+    },
+    "rules": {
+      "about": "An area as wide as its parent and 160 high. In its middle stands the `trigger`, a Button \"Settings\" with its defaults. The `content` is a column with 8 between its entries, which stand at the start: eight ghost Buttons in `sm`, called \"Rule 1\" to \"Rule 8\". None of them does anything.",
+      "uses": { "trigger": "Button", "rule1": "Button", "rule2": "Button", "rule3": "Button", "rule4": "Button", "rule5": "Button", "rule6": "Button", "rule7": "Button", "rule8": "Button" }
     }
   },
   "cases": [
