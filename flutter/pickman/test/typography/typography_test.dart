@@ -124,10 +124,14 @@ void main() {
   group('heading level', () {
     testWidgets('with level it is a heading of that level', (tester) async {
       final semantics = tester.ensureSemantics();
-      await tester.pumpWidget(app(PmTypography(text: 'Welcome', level: 1)));
-      final node = tester.getSemantics(find.text('Welcome'));
-      // ignore: deprecated_member_use
-      expect(node.hasFlag(SemanticsFlag.isHeader), isTrue);
+      for (var level = 1; level <= 6; level++) {
+        await tester.pumpWidget(
+          app(PmTypography(text: 'Welcome', level: level)),
+        );
+        final data = announcedAs(tester, 'Welcome');
+        expect(data.headingLevel, level);
+        expect(data.flagsCollection.isHeader, isTrue);
+      }
       semantics.dispose();
     });
 
@@ -157,9 +161,10 @@ void main() {
             SizedBox(width: 180, child: PmTypography(text: long, maxLines: 2)),
           ),
         );
-        final Text widget = tester.widget(find.text(long));
-        expect(widget.maxLines, 2);
-        expect(widget.overflow, TextOverflow.ellipsis);
+        final text = tester.renderObject<RenderParagraph>(find.text(long));
+        expect(text.didExceedMaxLines, isTrue);
+        expect(text.overflow, TextOverflow.ellipsis);
+        expect(text.size.height, 2 * text_.bodyLine);
       },
     );
 

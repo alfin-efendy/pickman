@@ -240,6 +240,40 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets(
+    'a press on it beside a control that it does not name goes to its '
+    'own',
+    (tester) async {
+      final told = <String>[];
+      await tester.pumpWidget(
+        app(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 6,
+            children: [
+              PmSwitch(
+                label: 'Own',
+                focusNode: node,
+                onCheckedChange: (_) => told.add('own'),
+              ),
+              PmLabel(text: 'Named', control: node),
+              PmCheckbox(
+                label: 'Other',
+                labelHidden: true,
+                onCheckedChange: (_) => told.add('other'),
+              ),
+            ],
+          ),
+        ),
+      );
+      final text = tester.getRect(label);
+      await tester.tapAt(Offset(text.left + 5, text.bottom - 1));
+      expect(told, ['own']);
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets('disabled, it is dimmed', (tester) async {
     await tester.pumpWidget(app(const PmLabel(text: 'Speed', disabled: true)));
     final text = tester.getRect(find.text('Speed'));

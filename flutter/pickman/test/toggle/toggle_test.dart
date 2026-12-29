@@ -120,6 +120,75 @@ void main() {
     expect(scale(), 1);
   });
 
+  testWidgets('its icon is 14 in sm and 16 in every other size, and 16 alone', (
+    tester,
+  ) async {
+    const icon = PmIcon(PmIcons.pencil);
+    for (final (size, labelHidden, expected) in [
+      (PmToggleSize.sm, false, 14.0),
+      (PmToggleSize.md, false, 16.0),
+      (PmToggleSize.lg, false, 16.0),
+      (PmToggleSize.sm, true, 16.0),
+    ]) {
+      await tester.pumpWidget(
+        app(
+          PmToggle(
+            label: 'Bold',
+            icon: icon,
+            size: size,
+            labelHidden: labelHidden,
+          ),
+        ),
+      );
+      expect(
+        tester.getRect(find.byWidget(icon)).width,
+        closeTo(expected, 0.001),
+        reason: '${size.name}, $labelHidden',
+      );
+      final Size(:width, :height) = tester.getSize(control);
+      if (labelHidden) expect(width, height);
+    }
+  });
+
+  testWidgets('its line and its label fade in 160 ms when it is pressed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(const ToggleHolder(variant: PmToggleVariant.outline)),
+    );
+    Color line() => drawnBy(control).firstWhere((one) => one.width == 1).color;
+    Color label() =>
+        DefaultTextStyle.of(tester.element(find.text('Bold'))).style.color!;
+    expect(line(), light.borderStrong);
+    expect(label(), light.foreground);
+    await tester.tap(control);
+    await tester.pump();
+    await tester.pump(ms80);
+    for (final (now, ends) in [
+      (line(), [light.borderStrong, light.primaryOutline]),
+      (label(), [light.foreground, light.primaryOn]),
+    ]) {
+      expect(ends, isNot(contains(now)));
+    }
+    await tester.pump(ms80);
+    expect(line(), light.primaryOutline);
+    expect(label(), light.primaryOn);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('without an icon and without a visible label it is reported', (
+    tester,
+  ) async {
+    final reports = await reportsOf(
+      () => tester.pumpWidget(
+        app(const PmToggle(label: 'Bold', labelHidden: true)),
+      ),
+    );
+    expect(reports, [
+      'pickman: PmToggle "Bold": labelHidden is true and there is no icon.',
+    ]);
+  });
+
   group('in a field', () {
     testWidgets('it keeps its own label and takes the field semantics', (
       tester,

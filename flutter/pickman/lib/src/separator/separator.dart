@@ -4,7 +4,8 @@ import '../shared/part.dart';
 import '../theme/theme.dart';
 import 'look.g.dart';
 
-/// A line between two things.
+/// A line between two things. One that stands is as high as the row around it, when that row stretches what
+/// stands in it, as with `CrossAxisAlignment.stretch` in an [IntrinsicHeight].
 class PmSeparator extends StatelessWidget {
   const PmSeparator({
     super.key,

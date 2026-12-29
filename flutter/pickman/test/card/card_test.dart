@@ -28,7 +28,10 @@ void main() {
       final place = tester.getRect(card);
       expect(place.width, width);
       // Without title, description and action there is no header and no gap for it.
-      expect(of(tester, 'content').topLeft, place.topLeft + const Offset(16, 16));
+      expect(
+        of(tester, 'content').topLeft,
+        place.topLeft + const Offset(16, 16),
+      );
       expect(place.height, 16 + 40 + 16);
     });
   }
@@ -82,10 +85,7 @@ void main() {
           .maxWidth,
       300 - 32 - 40 - 12,
     );
-    expect(
-      own.center.dy,
-      (title.top + text(tester, 'Description').bottom) / 2,
-    );
+    expect(own.center.dy, (title.top + text(tester, 'Description').bottom) / 2);
   });
 
   testWidgets('a Button in its footer is as wide as its label', (tester) async {
@@ -109,10 +109,7 @@ void main() {
       await tester.pumpAndSettle();
       final drawn = drawnBy(card);
       expect(drawn.first.color, fill);
-      expect(
-        drawn.where((one) => one.width == 1).firstOrNull?.color,
-        line,
-      );
+      expect(drawn.where((one) => one.width == 1).firstOrNull?.color, line);
       expect(drawn.first.shape.tlRadiusX, PmRadius.base.panel);
     }
   });
