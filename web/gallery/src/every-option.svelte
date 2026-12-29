@@ -94,11 +94,11 @@
   // end of Toast
 
   // Toggle
-  // not built yet
+  import { Toggle } from "@pickman/svelte/toggle"
   // end of Toggle
 
   // Toggle Group
-  // not built yet
+  import { ToggleGroup } from "@pickman/svelte/toggle-group"
   // end of Toggle Group
 
   // Tooltip
@@ -220,11 +220,33 @@
 <!-- end of Toast -->
 
 <!-- Toggle -->
-<!-- not built yet -->
+<Toggle
+  label="label"
+  labelHidden={true}
+  bind:pressed={() => true, () => {}}
+  onPressedChange={(value: boolean) => void value}
+  variant="outline"
+  size="lg"
+  icon="check"
+  disabled={true}
+/>
 <!-- end of Toggle -->
 
 <!-- Toggle Group -->
-<!-- not built yet -->
+<ToggleGroup
+  label="label"
+  items={[{ value: "value", label: "label", icon: "check", labelHidden: true, disabled: true }]}
+  multiple={true}
+  bind:value={() => ["one"], () => {}}
+  onValueChange={(value: string[]) => void value}
+  stretch={true}
+  disabled={true}
+/>
+<ToggleGroup
+  items={[{ value: "value", label: "label", icon: "check", labelHidden: true, disabled: true }]}
+  bind:value={() => "one", () => {}}
+  onValueChange={(value: string) => void value}
+/>
 <!-- end of Toggle Group -->
 
 <!-- Tooltip -->

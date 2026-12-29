@@ -4,7 +4,7 @@
   "use": "A row of options that share one pill.",
   "insteadOf": { "RadioGroup": "the choices need more room or a description" },
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": "Not built yet.",
 
