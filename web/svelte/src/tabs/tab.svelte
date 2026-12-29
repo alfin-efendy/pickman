@@ -14,23 +14,23 @@
     item: TabsItem
     variant: TabsVariant
     isChosen: boolean
+    isOff: boolean
     stop: TabStop
     glide: Gliding
     onChoose: () => void
     onKey: (event: KeyboardEvent) => void
   }
 
-  let { id, panel, item, variant, isChosen, stop, glide, onChoose, onKey }: Props = $props()
+  let { id, panel, item, variant, isChosen, isOff, stop, glide, onChoose, onKey }: Props = $props()
 
   const value = $derived(item.value)
-  const isDimmed = $derived(item.disabled === true)
   const isPassed = $derived(glide.glides)
   /** Where the mark is while it glides here. */
   const at = $derived(isChosen ? glide.from(value) : undefined)
 
   const press = pressable({
     get disabled() {
-      return isDimmed
+      return isOff
     },
     onPress: () => onChoose(),
   })
@@ -43,11 +43,11 @@
   {...press.control}
   type="button"
   role="tab"
-  disabled={isDimmed}
+  disabled={isOff}
   tabindex={stop.value === value ? 0 : -1}
   class={["pm-tabs-tab tab", { passed: isPassed }]}
   data-choice-selected={isChosen || undefined}
-  data-state-disabled={isDimmed || undefined}
+  data-state-disabled={isOff || undefined}
   aria-selected={isChosen}
   aria-controls={panel}
   onfocus={() => stop.enter(value)}
@@ -59,7 +59,7 @@
     {value}
     {isChosen}
     {glide}
-    {isDimmed}
+    isDimmed={isOff}
     pillClass={variant === "pill" ? "pm-tabs-pill" : undefined}
     textClass="pm-tabs-chosen-text"
   >

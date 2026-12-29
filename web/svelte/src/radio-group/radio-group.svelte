@@ -6,6 +6,7 @@
   import { nextInGroup } from "../behavior/group"
   import { isForGroup, reportEntries, withoutRepeats } from "../shared/entries"
   import { describedBy, fieldScope } from "../shared/field-scope"
+  import { fieldsetAround } from "../shared/fieldset.svelte"
   import { gliding } from "../shared/glide.svelte"
   import { keepsFocus } from "../shared/keep-focus"
   import { reportUnnamed } from "../shared/named"
@@ -28,7 +29,10 @@
   }: Props<RadioGroupOptions> = $props()
 
   const field = fieldScope()
-  const isOff = $derived(disabled || field.disabled === true)
+  const fieldset = fieldsetAround()
+  /** Whether it dims itself. A Field dims all that stands in it. */
+  const isDimmed = $derived((disabled || fieldset.isDisabled) && !field.disabled)
+  const isOff = $derived(isDimmed || field.disabled === true)
   const isInvalid = $derived(invalid || field.error !== undefined)
   const entries = $derived(withoutRepeats(items))
   const chosen = $derived(entries.find((item) => item.value === value))
@@ -75,12 +79,13 @@
   role="radiogroup"
   class={["pm-radio-group", rest.class]}
   data-invalid={invalid || undefined}
-  data-state-disabled={(disabled && !field.disabled) || undefined}
+  data-state-disabled={isDimmed || undefined}
   data-state-error={isInvalid || undefined}
   aria-label={label}
   aria-labelledby={field.label ?? rest["aria-labelledby"]}
   aria-disabled={isOff || undefined}
   {@attach onReset(() => (value = start))}
+  {@attach fieldset.watches}
   {@attach reportUnnamed("RadioGroup", () => ({ label, field: field.label }))}
 >
   <div

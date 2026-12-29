@@ -6,6 +6,7 @@
   import { nextInGroup } from "../behavior/group"
   import { isForGroup, reportEntries, withoutRepeats } from "../shared/entries"
   import { fade } from "../shared/fade"
+  import { fieldsetAround } from "../shared/fieldset.svelte"
   import { gliding } from "../shared/glide.svelte"
   import { keepsFocus } from "../shared/keep-focus"
   import type { Props, Rest } from "../shared/rest"
@@ -29,6 +30,7 @@
   const { pillX, tabColor, panelOpacity, panelY } = tabsMotion
 
   const uid = $props.id()
+  const fieldset = fieldsetAround()
   const entries = $derived(withoutRepeats(items))
   const values = $derived(entries.map((item) => item.value))
   const chosen = $derived(value == null ? entries[0] : entries.find((item) => item.value === value))
@@ -80,6 +82,7 @@
   data-variant={variant}
   data-stretch={stretch || undefined}
   style:--pm-tabs-fade={fade(tabColor.transition)}
+  {@attach fieldset.watches}
   {@attach keepsFocus(() => (stop.value === undefined ? undefined : glide.elementOf(stop.value)))}
 >
   <div data-part="list" class="pm-tabs-list list" role="tablist" aria-label={label}>
@@ -101,6 +104,7 @@
           {item}
           {variant}
           isChosen={item === chosen}
+          isOff={item.disabled === true || fieldset.isDisabled}
           {stop}
           {glide}
           onChoose={() => choose(item.value)}

@@ -6,6 +6,7 @@
   import ChoiceRow from "../shared/choice-row.svelte"
   import { fade } from "../shared/fade"
   import { describedBy, fieldScope } from "../shared/field-scope"
+  import { fieldsetAround } from "../shared/fieldset.svelte"
   import { pressable } from "../shared/press.svelte"
   import { onReset } from "../shared/reset"
   import type { Props, Rest } from "../shared/rest"
@@ -31,7 +32,10 @@
   const { squareScale, squareFill } = checkboxMotion
 
   const field = fieldScope()
-  const isOff = $derived(disabled || field.disabled === true)
+  const fieldset = fieldsetAround()
+  /** Whether it dims itself. A Field dims all that stands in it. */
+  const isDimmed = $derived((disabled || fieldset.isDisabled) && !field.disabled)
+  const isOff = $derived(isDimmed || field.disabled === true)
 
   const press = pressable({
     get disabled() {
@@ -80,7 +84,7 @@
     "data-choice-checked": checked || undefined,
     "data-choice-mixed": mixed || undefined,
     "data-state-error": invalid || field.error !== undefined || undefined,
-    "data-state-disabled": (disabled && !field.disabled) || undefined,
+    "data-state-disabled": isDimmed || undefined,
   }}
   control={{
     "data-part": "square",
@@ -91,5 +95,8 @@
     disabled: isOff,
     "aria-checked": mixed ? "mixed" : checked,
   }}
-  attach={onReset(() => ({ checked, mixed } = start))}
+  attach={(element) => {
+    const ends = [onReset(() => ({ checked, mixed } = start))(element), fieldset.watches(element)]
+    return () => ends.forEach((end) => end?.())
+  }}
 />

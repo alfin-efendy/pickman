@@ -21,6 +21,7 @@ import {
   test,
   wait,
 } from "./controls/controls"
+import { timesHeard } from "./controls/heard"
 
 const label = "Read files"
 const items = [
@@ -214,6 +215,43 @@ test.describe("the row of a choice", () => {
         })
   })
 
+  test("hides only the label with `labelHidden`, and not the description", async ({ open }) => {
+    for (const textScale of [1, 2])
+      await open("Checkbox", { with: { label, description, labelHidden: true }, textScale }, async (page) => {
+        await expect(page.getByText(description, { exact: true })).toBeVisible()
+        expect(await page.locator("[data-part=label]").count()).toBe(0)
+        const checkbox = page.getByRole("checkbox", { name: label, exact: true })
+        await expect(checkbox).toHaveAccessibleDescription(description)
+        expect([await timesHeard(page, label), await timesHeard(page, description)]).toEqual([1, 1])
+        // Its first line stands in the middle of the square, 12 beside it.
+        const [square, below] = [await boxOf(page, "square"), await boxOf(page, "description")]
+        expect(below.top + below.height / 2).toBeCloseTo(square.top + 10, 1)
+        expect(below.left - square.right).toBeCloseTo(12, 1)
+        expect((await boxOf(page, "row")).height).toBeCloseTo(Math.max(20, below.height), 1)
+        const { x, y } = await middleOf(page, "description")
+        await page.mouse.click(x, y)
+        expect(await events(page)).toEqual([["onCheckedChange", true]])
+      })
+  })
+
+  test("is read once, each label and each description", async ({ open }) => {
+    await open("Checkbox", { with: { label, description } }, async (page) => {
+      await expect(page.getByRole("checkbox", { name: label, exact: true })).toHaveAccessibleDescription(
+        description,
+      )
+      expect([await timesHeard(page, label), await timesHeard(page, description)]).toEqual([1, 1])
+    })
+    const described = items.map((item) => ({ ...item, description: `This is ${item.value}.` }))
+    await open("RadioGroup", { with: { ...speed, items: described } }, async (page) => {
+      for (const { label, description } of described) {
+        await expect(page.getByRole("radio", { name: label, exact: true })).toHaveAccessibleDescription(
+          description,
+        )
+        expect([await timesHeard(page, label), await timesHeard(page, description)], label).toEqual([1, 1])
+      }
+    })
+  })
+
   test("is no larger than its texts, or than the square where the label is hidden", async ({ open }) => {
     await open("Checkbox", { with: { label, description } }, async (page) => {
       const [label, below] = [await boxOf(page, "label"), await boxOf(page, "description")]
@@ -364,6 +402,74 @@ test.describe("a disabled choice is dimmed once", () => {
         expect(await opacities(page), `${name} ${dimmed}`).toEqual([[dimmed, "0.5"]])
       })
   })
+})
+
+test("a fieldset that is disabled leaves no hover and no press, and each control in it is dimmed once", async ({
+  open,
+}) => {
+  /** What is dimmed. A tab is so for itself, because Tabs have no state of their own for it. */
+  const DIMMED = {
+    "toggle-group": ["list"],
+    tabs: ["tab/one", "tab/two"],
+    "radio-group": ["list"],
+    checkbox: ["row"],
+    toggle: ["control"],
+  }
+  for (const [kind, dimmed] of Object.entries(DIMMED))
+    await open("in-a-fieldset", { with: { kind } }, async (page) => {
+      const look = () =>
+        page.evaluate(() => {
+          const parts = [...document.querySelectorAll<HTMLElement>("fieldset [data-part]")]
+          const nameOf = (part: HTMLElement) => part.dataset["part"]
+          return {
+            dimmed: parts.filter((part) => getComputedStyle(part).opacity === "0.5").map(nameOf),
+            active: parts
+              .filter((part) => part.matches("[data-state-hover], [data-state-pressed]"))
+              .map(nameOf),
+            shrunk: [...document.querySelectorAll("fieldset *")].filter(
+              (one) => !["none", "1"].includes(getComputedStyle(one).scale),
+            ).length,
+          }
+        })
+      const control = page.locator("fieldset [data-pressable]").last()
+      const box = (await control.boundingBox())!
+      await mouseTo(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 })
+      await page.mouse.down()
+      await settle(page)
+      expect((await look()).active.length, kind).toBeGreaterThan(0)
+      expect((await look()).dimmed, kind).toEqual([])
+      // Under the finger, and for a pointer that comes later.
+      await set(page, { fieldset: true })
+      await settle(page)
+      expect(await look(), `${kind}, held`).toEqual({ dimmed, active: [], shrunk: 0 })
+      await page.mouse.up()
+      await mouseTo(page, { x: 1, y: 1 })
+      await mouseTo(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 })
+      await page.mouse.down()
+      await settle(page)
+      expect(await look(), kind).toEqual({ dimmed, active: [], shrunk: 0 })
+      await page.mouse.up()
+      expect(await events(page)).toEqual([])
+      await set(page, { fieldset: false })
+      await settle(page)
+      expect((await look()).dimmed, kind).toEqual([])
+      // Disabled by itself too, it is not dimmed twice.
+      await set(page, { fieldset: true, disabled: true })
+      await settle(page)
+      expect((await look()).dimmed, kind).toEqual(dimmed)
+    })
+})
+
+test("what stands in the legend of a disabled fieldset is not disabled", async ({ open }) => {
+  await open(
+    "in-a-fieldset",
+    { with: { kind: "checkbox", fieldset: true, isInLegend: true } },
+    async (page) => {
+      expect(await styleOf(page, "row", "opacity")).toEqual(["1"])
+      await press(page, "square")
+      expect(await events(page)).toEqual([["onPress", true]])
+    },
+  )
 })
 
 test.describe("choices in a form", () => {

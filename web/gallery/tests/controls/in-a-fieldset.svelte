@@ -9,12 +9,20 @@
   type Props = {
     kind?: "toggle-group" | "tabs" | "radio-group" | "checkbox" | "toggle"
     fieldset?: boolean
+    /** It stands in the legend, which a disabled fieldset leaves alone. */
+    isInLegend?: boolean
     /** The control itself is disabled. Of Tabs, every tab is. */
     disabled?: boolean
     onPress?: (value: unknown) => void
   }
 
-  let { kind = "toggle-group", fieldset = false, disabled = false, onPress }: Props = $props()
+  let {
+    kind = "toggle-group",
+    fieldset = false,
+    isInLegend = false,
+    disabled = false,
+    onPress,
+  }: Props = $props()
 
   const items = [
     { value: "one", label: "One" },
@@ -22,7 +30,7 @@
   ]
 </script>
 
-<fieldset disabled={fieldset}>
+{#snippet control()}
   {#if kind === "tabs"}
     <Tabs
       label="Group"
@@ -39,4 +47,8 @@
   {:else}
     <ToggleGroup label="Group" {items} value="one" {disabled} onValueChange={onPress} />
   {/if}
+{/snippet}
+
+<fieldset disabled={fieldset}>
+  {#if isInLegend}<legend>{@render control()}</legend>{:else}{@render control()}{/if}
 </fieldset>

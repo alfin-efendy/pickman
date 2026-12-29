@@ -62,14 +62,16 @@
   })
   /** Its own description first, then what the Field and the application say. */
   const described = $derived(
-    [description && !labelHidden && `${uid}-description`, control["aria-describedby"]]
-      .filter(Boolean)
-      .join(" "),
+    [description && `${uid}-description`, control["aria-describedby"]].filter(Boolean).join(" "),
   )
 </script>
 
-<div {...row} {...states} class={["row", row.class]} style:--pm-choice-fade={fades}>
+<div {...row} {...states} class={["row", { alone: labelHidden }, row.class]} style:--pm-choice-fade={fades}>
   <span class={["place", { line: !labelHidden }]}>
+    {#if labelHidden && description}
+      <!-- A line of the description, in whose middle the square stands. -->
+      <span class={["strut", `${name}-description`]} aria-hidden="true">&#8203;</span>
+    {/if}
     <button
       {...press.control}
       type="button"
@@ -86,11 +88,19 @@
       {@render over?.()}
     </button>
   </span>
-  {#if !labelHidden}
+  {#if !labelHidden || description}
     <span data-part={partOf("texts")} class={["texts", `${name}-texts`]}>
-      <span data-part={partOf("label")} class="{name}-label">{label}</span>
+      <!-- The control says both, and nobody hears them a second time. -->
+      {#if !labelHidden}
+        <span data-part={partOf("label")} class="{name}-label" aria-hidden="true">{label}</span>
+      {/if}
       {#if description}
-        <span id="{uid}-description" data-part={partOf("description")} class="{name}-description">
+        <span
+          id="{uid}-description"
+          data-part={partOf("description")}
+          class="{name}-description"
+          aria-hidden="true"
+        >
           {description}
         </span>
       {/if}
@@ -111,6 +121,15 @@
       text-align: start;
     }
 
+    /* Without a label, the first line of the description meets the middle. */
+    .row.alone {
+      align-items: baseline;
+    }
+
+    .strut {
+      grid-area: 1 / 1;
+    }
+
     .place {
       display: grid;
       flex: none;
@@ -125,6 +144,7 @@
     /* Its press area is that of the row, which is the next positioned element around it. */
     .control {
       display: grid;
+      grid-area: 1 / 1;
       place-items: center;
       position: static;
       margin: 0;

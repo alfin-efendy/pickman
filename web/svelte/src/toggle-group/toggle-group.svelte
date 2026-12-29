@@ -5,6 +5,7 @@
   import { isForGroup, reportEntries, withoutRepeats } from "../shared/entries"
   import { fade } from "../shared/fade"
   import { describedBy, fieldScope } from "../shared/field-scope"
+  import { fieldsetAround } from "../shared/fieldset.svelte"
   import { gliding } from "../shared/glide.svelte"
   import { keepsFocus } from "../shared/keep-focus"
   import { reportUnnamed } from "../shared/named"
@@ -30,7 +31,10 @@
   const { pillX, pillOpacity, itemColor } = toggleGroupMotion
 
   const field = fieldScope()
-  const isOff = $derived(disabled || field.disabled === true)
+  const fieldset = fieldsetAround()
+  /** Whether it dims itself. A Field dims all that stands in it. */
+  const isDimmed = $derived((disabled || fieldset.isDisabled) && !field.disabled)
+  const isOff = $derived(isDimmed || field.disabled === true)
   const entries = $derived(withoutRepeats(items))
   const all = $derived(entries.map((item) => item.value))
   const values = $derived(Array.isArray(value) ? value : value == null ? [] : [value])
@@ -88,11 +92,12 @@
   class={["pm-toggle-group", rest.class]}
   data-multiple={multiple || undefined}
   data-stretch={stretch || undefined}
-  data-state-disabled={(disabled && !field.disabled) || undefined}
+  data-state-disabled={isDimmed || undefined}
   aria-label={label}
   aria-labelledby={field.label ?? rest["aria-labelledby"]}
   aria-disabled={isOff || undefined}
   style:--pm-toggle-group-fade={fade(itemColor.transition)}
+  {@attach fieldset.watches}
   {@attach reportUnnamed("ToggleGroup", () => ({ label, field: field.label }))}
 >
   <div
