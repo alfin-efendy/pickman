@@ -1,0 +1,158 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Badge",
+  "use": "A short status or a category.",
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "label": { "type": "string", "required": true },
+    "variant": { "type": "enum", "values": ["primary", "secondary", "outline", "success", "warning", "destructive"], "default": "secondary" },
+    "icon": { "type": "icon" },
+    "loading": { "type": "boolean", "default": false },
+    "live": { "type": "boolean", "default": false, "about": "With live the badge has the role status, so a new label is announced by itself." }
+  },
+  "parts": {
+    "badge": {
+      "height": 24,
+      "paddingX": "{space.s8}",
+      "gap": 6,
+      "radius": "{radius.full}",
+      "fill": {
+        "variant": {
+          "primary": "{color.primary.fill}",
+          "secondary": "{color.card}",
+          "outline": "none",
+          "success": "{color.success.tint}",
+          "warning": "{color.warning.tint}",
+          "destructive": "{color.destructive.tint}"
+        }
+      },
+      "line": {
+        "variant": {
+          "primary": "{color.primary.outline}",
+          "secondary": "{color.border}",
+          "outline": "{color.borderStrong}",
+          "success": "{color.success.tintHover}",
+          "warning": "{color.warning.tintHover}",
+          "destructive": "{color.destructive.tintHover}"
+        }
+      },
+      "lineWidth": 1,
+      "opacity": { "loading": { "true": 1, "false": 1 } }
+    },
+    "label": {
+      "on": "badge",
+      "text": "{text.micro}",
+      "color": {
+        "variant": {
+          "primary": "{color.primary.on}",
+          "secondary": "{color.mutedForeground}",
+          "outline": "{color.foreground}",
+          "success": "{color.success.text}",
+          "warning": "{color.warning.text}",
+          "destructive": "{color.destructive.text}"
+        }
+      }
+    },
+    "icon": {
+      "on": "badge",
+      "size": 12
+    },
+    "spinner": {
+      "about": "A Spinner of 12 in place of the icon while loading.",
+      "on": "badge",
+      "size": 12
+    }
+  },
+  "motion": [
+    {
+      "what": "label.y",
+      "when": "a new label leaves",
+      "from": 0,
+      "to": -8,
+      "duration": "{motion.duration.d120}",
+      "curve": "{motion.curve.out}"
+    },
+    {
+      "what": "label.y",
+      "when": "a new label enters",
+      "from": 8,
+      "spring": "{motion.spring.swap}"
+    },
+    {
+      "what": "badge.width",
+      "when": "a new label changes the width",
+      "spring": "{motion.spring.glide}"
+    },
+    {
+      "what": "badge.fill",
+      "when": "variant changes",
+      "duration": "{motion.duration.d300}",
+      "curve": "{motion.curve.standard}"
+    },
+    {
+      "what": "label.color",
+      "when": "variant changes",
+      "duration": "{motion.duration.d300}",
+      "curve": "{motion.curve.standard}"
+    },
+    {
+      "what": "badge.line",
+      "when": "variant changes",
+      "duration": "{motion.duration.d300}",
+      "curve": "{motion.curve.standard}"
+    },
+    {
+      "what": "badge.opacity",
+      "when": "loading is on",
+      "values": [1, 0.6, 1],
+      "duration": 1600,
+      "curve": "{motion.curve.inOut}",
+      "loop": true,
+      "reduced": "jump"
+    },
+    {
+      "what": "label.blur",
+      "when": "a new label passes",
+      "only": ["web"],
+      "from": 0,
+      "to": 3,
+      "duration": "{motion.duration.d120}",
+      "curve": "{motion.curve.out}"
+    }
+  ],
+  "access": {
+    "role": { "live": { "true": "status", "false": "none" } },
+    "name": "label",
+    "states": ["busy"]
+  },
+  "cases": [
+    {
+      "it": "is not announced when it is not live",
+      "with": { "label": "New" },
+      "do": [],
+      "expect": { "access": { "role": "none" } }
+    },
+    {
+      "it": "announces a new label when live",
+      "with": { "label": "Connected", "live": true },
+      "do": [{ "set": { "label": "Disconnected" } }],
+      "expect": { "announced": ["Disconnected"], "access": { "role": "status", "name": "Disconnected" } }
+    },
+    {
+      "it": "is announced as busy while loading",
+      "with": { "label": "Syncing", "live": true, "loading": true },
+      "do": [],
+      "expect": { "access": { "role": "status", "name": "Syncing", "busy": true } }
+    }
+  ],
+  "differences": {
+    "web": ["Both the old and the new label blur by 3 while they pass."],
+    "flutter": ["Semantics has no busy state. While loading, its semantics value is the built-in word \"Loading\", and the runner reads that as busy."]
+  }
+}

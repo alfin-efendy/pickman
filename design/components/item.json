@@ -1,0 +1,71 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Item",
+  "use": "One row: a title with a description, media before it and actions after it.",
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "title": { "type": "string", "required": true },
+    "description": { "type": "string" },
+    "media": { "type": "content", "about": "Before the text." },
+    "actions": { "type": "content", "about": "After the text, or below it in the vertical orientation." },
+    "variant": { "type": "enum", "values": ["ghost", "outline", "muted"], "default": "ghost" },
+    "orientation": { "type": "enum", "values": ["horizontal", "vertical", "responsive"], "default": "horizontal", "about": "`responsive` is vertical in Flutter and below `compact`." }
+  },
+  "parts": {
+    "item": {
+      "gap": { "orientation": { "horizontal": "{space.s16}", "vertical": "{space.s16}", "responsive": "{space.s16}" } },
+      "paddingX": { "variant": { "ghost": 0, "outline": "{space.s16}", "muted": "{space.s16}" } },
+      "paddingY": { "variant": { "ghost": 0, "outline": "{space.s16}", "muted": "{space.s16}" } },
+      "radius": { "variant": { "ghost": 0, "outline": "{radius.panel}", "muted": "{radius.panel}" } },
+      "fill": { "variant": { "ghost": "none", "outline": "none", "muted": "{color.card}" } },
+      "line": { "variant": { "ghost": "none", "outline": "{color.border}", "muted": "none" } },
+      "lineWidth": 1
+    },
+    "title": {
+      "on": "item",
+      "text": "{text.label}",
+      "color": "{color.foreground}"
+    },
+    "description": {
+      "on": "item",
+      "text": "{text.caption}",
+      "color": "{color.mutedForeground}"
+    },
+    "actions": {
+      "about": "The content area for actions, after the text or below it.",
+      "on": "item"
+    },
+    "media": {
+      "about": "The content area for media, before the text.",
+      "on": "item"
+    }
+  },
+  "numbers": {
+    "actionsGap": { "value": 8, "unit": "px", "about": "Gap between the text block and the actions in the vertical orientation." }
+  },
+  "access": { "role": "none" },
+  "cases": [
+    {
+      "it": "in responsive the actions stand below the text at 639",
+      "with": { "title": "Session", "description": "Active since 2 hours", "orientation": "responsive" },
+      "only": ["web", "egui"],
+      "window": { "width": 639, "height": 400 },
+      "do": [],
+      "expect": { "place": [["actions", "below", "title"]] }
+    },
+    {
+      "it": "in responsive the actions stand beside the text at 640",
+      "with": { "title": "Session", "description": "Active since 2 hours", "orientation": "responsive" },
+      "only": ["web", "egui"],
+      "window": { "width": 640, "height": 400 },
+      "do": [],
+      "expect": { "place": [["actions", "after", "title"]] }
+    }
+  ]
+}

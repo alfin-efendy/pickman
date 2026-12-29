@@ -1,0 +1,70 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Card",
+  "use": "Groups what belongs together.",
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+    "level": { "type": "number", "default": 2, "about": "The heading level of the title, 1 to 6." },
+    "action": { "type": "content", "about": "At the end of the header, for example a Badge or a Button." },
+    "content": { "type": "content", "required": true },
+    "footer": { "type": "content" },
+    "variant": { "type": "enum", "values": ["outline", "muted"], "default": "outline" }
+  },
+  "parts": {
+    "card": {
+      "radius": "{radius.panel}",
+      "paddingX": { "device": { "pointer": "{space.s24}", "touch": "{space.s16}" } },
+      "paddingY": { "device": { "pointer": "{space.s24}", "touch": "{space.s16}" } },
+      "gap": "{space.s16}",
+      "fill": { "variant": { "outline": "{color.background}", "muted": "{color.card}" } },
+      "line": { "variant": { "outline": "{color.border}", "muted": "none" } },
+      "lineWidth": 1
+    },
+    "header": {
+      "about": "Title, description and action side by side.",
+      "on": "card",
+      "gap": "{space.s12}"
+    },
+    "title": {
+      "on": "card",
+      "text": "{text.subheading}",
+      "color": "{color.foreground}"
+    },
+    "description": {
+      "on": "card",
+      "text": "{text.caption}",
+      "color": "{color.mutedForeground}"
+    },
+    "footer": {
+      "on": "card"
+    }
+  },
+  "access": {
+    "role": "none",
+    "parts": {
+      "title": { "role": "heading" }
+    }
+  },
+  "cases": [
+    {
+      "it": "announces the title as a heading of its level",
+      "with": { "title": "Account", "level": 3 },
+      "do": [],
+      "expect": { "accessOf": { "title": { "role": "heading", "level": 3, "name": "Account" } } }
+    },
+    {
+      "it": "announces the title as a heading of level 2 by default",
+      "with": { "title": "Account" },
+      "do": [],
+      "expect": { "accessOf": { "title": { "role": "heading", "level": 2, "name": "Account" } } }
+    }
+  ]
+}

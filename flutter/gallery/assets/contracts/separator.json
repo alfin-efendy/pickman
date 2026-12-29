@@ -1,0 +1,43 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Separator",
+  "use": "A line between two things.",
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "orientation": { "type": "enum", "values": ["horizontal", "vertical"], "default": "horizontal" },
+    "decorative": { "type": "boolean", "default": true }
+  },
+  "parts": {
+    "line": {
+      "fill": "{color.border}",
+      "height": { "orientation": { "horizontal": 1 } },
+      "width": { "orientation": { "vertical": 1 } }
+    }
+  },
+  "access": {
+    "role": { "decorative": { "true": "none", "false": "separator" } }
+  },
+  "cases": [
+    {
+      "it": "a decorative one is not announced",
+      "do": [],
+      "expect": { "access": { "role": "none" } }
+    },
+    {
+      "it": "one that is not decorative is announced as a separator",
+      "with": { "decorative": false },
+      "only": ["web", "egui"],
+      "do": [],
+      "expect": { "access": { "role": "separator" } }
+    }
+  ],
+  "differences": {
+    "flutter": ["Never announced: Flutter has no role for a separator."]
+  }
+}

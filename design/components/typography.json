@@ -1,0 +1,65 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Typography",
+  "use": "Text in one of the kit's styles.",
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "text": { "type": "string", "required": true },
+    "variant": { "type": "enum", "values": ["display", "title", "heading", "subheading", "body", "label", "caption", "captionStrong", "micro", "code"], "default": "body" },
+    "tone": { "type": "enum", "values": ["neutral", "muted", "primary", "success", "warning", "destructive"], "default": "neutral" },
+    "level": { "type": "number", "about": "1 to 6. Makes it a heading for screen readers." },
+    "maxLines": { "type": "number", "about": "The text ends with an ellipsis after this many lines." }
+  },
+  "parts": {
+    "text": {
+      "text": {
+        "variant": {
+          "display": "{text.display}",
+          "title": "{text.title}",
+          "heading": "{text.heading}",
+          "subheading": "{text.subheading}",
+          "body": "{text.body}",
+          "label": "{text.label}",
+          "caption": "{text.caption}",
+          "captionStrong": "{text.captionStrong}",
+          "micro": "{text.micro}",
+          "code": "{text.code}"
+        }
+      },
+      "color": {
+        "tone": {
+          "neutral": "{color.foreground}",
+          "muted": "{color.mutedForeground}",
+          "primary": "{color.primary.text}",
+          "success": "{color.success.text}",
+          "warning": "{color.warning.text}",
+          "destructive": "{color.destructive.text}"
+        }
+      }
+    }
+  },
+  "access": {
+    "role": "none",
+    "name": "text"
+  },
+  "cases": [
+    {
+      "it": "with level 1 it is announced as a heading of level 1",
+      "with": { "text": "Welcome", "level": 1 },
+      "do": [],
+      "expect": { "access": { "role": "heading", "level": 1, "name": "Welcome" } }
+    },
+    {
+      "it": "without level it is announced as plain text",
+      "with": { "text": "Hello world" },
+      "do": [],
+      "expect": { "access": { "role": "none", "name": "Hello world" } }
+    }
+  ]
+}
