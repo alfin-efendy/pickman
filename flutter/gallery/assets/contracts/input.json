@@ -77,7 +77,9 @@
   },
   "motion": [
     { "what": "control.x", "when": "an error appears, and not when only its text changes", "values": [0, -6, 6, -4, 4, -2, 0], "duration": 450, "curve": "linear" },
-    { "what": "control.line", "when": "hover or focus changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
+    { "what": "control.line", "when": "hover or focus changes, or an error appears or goes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "control.ring", "when": "an error appears or goes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "toolbarItem.fill", "when": "it becomes active or no longer is", "only": ["flutter"], "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
   ],
   "keys": [
     { "key": "Enter", "does": "Fires `onSubmit`, unless the Input is `readOnly`." }
@@ -118,8 +120,8 @@
     {
       "it": "does nothing while disabled",
       "with": { "label": "Name", "disabled": true },
-      "do": [{ "press": "control" }],
-      "expect": { "events": [], "access": { "role": "textbox", "name": "Name", "disabled": true } }
+      "do": [{ "press": "control" }, { "type": "kes" }, { "key": "Enter" }],
+      "expect": { "options": { "value": "" }, "events": [], "focus": null, "access": { "role": "textbox", "name": "Name", "disabled": true } }
     },
     { "it": "is skipped by Tab while disabled", "with": { "label": "Name", "disabled": true }, "do": [{ "key": "Tab" }], "expect": { "focus": null } },
     {

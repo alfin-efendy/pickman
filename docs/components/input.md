@@ -162,7 +162,9 @@ Only in Flutter: "Cut", "Copy", "Paste" or "Select all". It has the values of a 
 | What moves | When | Values | How | Under reduced motion | Platforms |
 |---|---|---|---|---|---|
 | `control.x` | an error appears, and not when only its text changes | 0, -6, 6, -4, 4, -2, 0 px | 450 ms, linear | jumps to its end | all |
-| `control.line` | hover or focus changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `control.line` | hover or focus changes, or an error appears or goes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `control.ring` | an error appears or goes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `toolbarItem.fill` | it becomes active or no longer is | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | Flutter |
 
 ## Differences between platforms
 

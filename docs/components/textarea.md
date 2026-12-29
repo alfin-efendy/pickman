@@ -118,7 +118,8 @@ Behind the selected text.
 | What moves | When | Values | How | Under reduced motion | Platforms |
 |---|---|---|---|---|---|
 | `control.x` | an error appears, and not when only its text changes | 0, -6, 6, -4, 4, -2, 0 px | 450 ms, linear | jumps to its end | all |
-| `control.line` | hover or focus changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `control.line` | hover or focus changes, or an error appears or goes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `control.ring` | an error appears or goes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
 
 ## Differences between platforms
 

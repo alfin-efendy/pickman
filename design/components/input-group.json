@@ -54,7 +54,8 @@
   },
   "motion": [
     { "what": "frame.x", "when": "an error appears, and not when only its text changes", "values": [0, -6, 6, -4, 4, -2, 0], "duration": 450, "curve": "linear" },
-    { "what": "frame.line", "when": "hover or focus changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
+    { "what": "frame.line", "when": "hover or focus changes, or an error appears or goes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "frame.ring", "when": "an error appears or goes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
   ],
   "keys": [
     { "key": "Tab", "does": "Goes from the Input to the Buttons behind it." }
@@ -77,6 +78,14 @@
     "with-button-disabled": {
       "about": "As `with-button`, but the Input is `disabled`. The Button does not say so itself.",
       "uses": { "input": "Input", "reset": "Button" }
+    },
+    "counted": {
+      "about": "As `with-button`, and 12 below the Input Group stands a Badge with its defaults that counts the events of the Input. Its label is the number of them and the word \"events\", at the start \"0 events\". Each `onValueChange` and each `onSubmit` of the Input adds one.",
+      "uses": { "input": "Input", "reset": "Button", "count": "Badge" }
+    },
+    "counted-disabled": {
+      "about": "As `counted`, but the Input is `disabled`. The Button does not say so itself.",
+      "uses": { "input": "Input", "reset": "Button", "count": "Badge" }
     },
     "key": {
       "about": "The Input Group with the options of the case. Its `input` is an Input \"API key\" that is `mono` and `readOnly`, with the value \"hk-•••••••••7f2c\". `endButtons` hold a ghost Button \"Show key\" in `iconSm` with the icon `eye`, and behind it a secondary Button \"Replace\" in `sm`. Neither does anything.",
@@ -121,13 +130,15 @@
     },
     {
       "it": "does nothing while its Input is disabled, and neither does its Button",
-      "fixture": "with-button-disabled",
+      "fixture": "counted-disabled",
       "with": { "start": "$", "end": "per day" },
-      "do": [{ "press": "input.control" }, { "press": "reset.control" }],
+      "do": [{ "press": "input.control" }, { "type": "7" }, { "key": "Enter" }, { "press": "reset.control" }, { "key": "Enter" }],
       "expect": {
+        "focus": null,
         "accessOf": {
           "input.control": { "role": "textbox", "name": "Daily limit", "value": "40.00", "disabled": true },
-          "reset.control": { "role": "button", "name": "Reset", "disabled": true }
+          "reset.control": { "role": "button", "name": "Reset", "disabled": true },
+          "count.badge": { "role": "none", "name": "0 events" }
         }
       }
     },
@@ -139,11 +150,16 @@
       "expect": { "focus": null }
     },
     {
-      "it": "shows a value that the application sets in its Input",
-      "fixture": "with-button",
+      "it": "shows a value that the application sets in its Input, which fires nothing",
+      "fixture": "counted",
       "with": { "start": "$", "end": "per day" },
       "do": [{ "press": "reset.control" }],
-      "expect": { "accessOf": { "input.control": { "role": "textbox", "name": "Daily limit", "value": "25.00" } } }
+      "expect": {
+        "accessOf": {
+          "input.control": { "role": "textbox", "name": "Daily limit", "value": "25.00" },
+          "count.badge": { "role": "none", "name": "0 events" }
+        }
+      }
     }
   ]
 }
