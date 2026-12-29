@@ -44,10 +44,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        app(
-          const PmBadge(label: 'Syncing', loading: true),
-          reduced: true,
-        ),
+        app(const PmBadge(label: 'Syncing', loading: true), reduced: true),
       );
       expect(find.byType(SpinnerRing), findsOneWidget);
     });
@@ -95,10 +92,7 @@ void main() {
     ) async {
       final semantics = tester.ensureSemantics();
       await tester.pumpWidget(
-        app(
-          const PmBadge(label: 'Syncing', loading: true),
-          words: german,
-        ),
+        app(const PmBadge(label: 'Syncing', loading: true), words: german),
       );
       expect(announced(tester, badge).value, 'Lädt');
       semantics.dispose();
@@ -161,11 +155,7 @@ void main() {
       );
       await tester.pumpWidget(
         app(
-          PmBadge(
-            label: 'Active',
-            variant: PmBadgeVariant.success,
-            icon: own,
-          ),
+          PmBadge(label: 'Active', variant: PmBadgeVariant.success, icon: own),
         ),
       );
       expect(color, light.successText);
@@ -239,9 +229,7 @@ void main() {
   });
 
   testWidgets('a change of the mode shows at once', (tester) async {
-    await tester.pumpWidget(
-      app(const PmBadge(label: 'Default')),
-    );
+    await tester.pumpWidget(app(const PmBadge(label: 'Default')));
     expect(fillOf(badge), light.card);
     await tester.pumpWidget(
       app(const PmBadge(label: 'Default'), mode: PmMode.dark),

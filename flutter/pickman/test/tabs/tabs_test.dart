@@ -1,6 +1,5 @@
 // What the cases of design/components/tabs.json cannot say.
 
-import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -355,6 +354,7 @@ void main() {
 
       final state = tester.state<TabsChoiceState>(find.byType(TabsChoice));
       // Simulate the application setting a new value.
+      // ignore: invalid_use_of_protected_member
       state.setState(() => state.value = 'model');
       await tester.pump();
       await tester.pumpAndSettle();
@@ -379,16 +379,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // All tab SizedBoxes should have the same width.
-      final tabKeys = tester.state<TabsChoiceState>(find.byType(TabsChoice));
-      // Find the tab text elements and check their parent widths.
-      final generals = tester.getSize(find.text('General'));
-      final models = tester.getSize(find.text('Model'));
-      final keys = tester.getSize(find.text('Keys'));
-
-      // In stretch mode, the parent containers (Expanded) should give equal width.
-      // We can't directly test parent width from text, but we verify the texts are present.
-      // The real test is that it doesn't overflow and each tab gets equal space.
+      // In stretch mode each tab gets equal width. We verify by checking that the
+      // text elements are present and that nothing overflows.
       expect(find.text('General'), findsOneWidget);
       expect(find.text('Model'), findsOneWidget);
       expect(find.text('Keys'), findsOneWidget);

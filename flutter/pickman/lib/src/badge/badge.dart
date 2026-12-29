@@ -46,7 +46,11 @@ class _PmBadgeState extends State<PmBadge> with TickerProviderStateMixin {
   static final _spinnerMotion = BadgeLook.badgeWidthMotion;
 
   /// How much of the Spinner is there, from none to all of it.
-  late final _spinner = MovingValue(this, widget.loading ? 1 : 0, MovingKind.place);
+  late final _spinner = MovingValue(
+    this,
+    widget.loading ? 1 : 0,
+    MovingKind.place,
+  );
 
   /// The pulse of the opacity while loading.
   LoopingValue? _pulse;
@@ -69,12 +73,8 @@ class _PmBadgeState extends State<PmBadge> with TickerProviderStateMixin {
     if (loading) {
       final motion = BadgeLook.badgeOpacityMotion;
       final PmTimed(:duration, :curve) = motion.transition! as PmTimed;
-      _pulse = LoopingValue(
-        this,
-        motion.values!,
-        duration,
-        curve,
-      )..reduced = reduced;
+      _pulse = LoopingValue(this, motion.values!, duration, curve)
+        ..reduced = reduced;
     } else {
       _pulse = null;
     }
@@ -120,10 +120,8 @@ class _PmBadgeState extends State<PmBadge> with TickerProviderStateMixin {
     if (_pulse != null) {
       badge = ListenableBuilder(
         listenable: _pulse!,
-        builder: (context, child) => Opacity(
-          opacity: _pulse?.value ?? 1,
-          child: child,
-        ),
+        builder: (context, child) =>
+            Opacity(opacity: _pulse?.value ?? 1, child: child),
         child: badge,
       );
     }
