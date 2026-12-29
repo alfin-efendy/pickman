@@ -472,6 +472,24 @@ test("what stands in the legend of a disabled fieldset is not disabled", async (
   )
 })
 
+test("a disabled fieldset leaves only its current first legend alone", async ({ open }) => {
+  await open(
+    "in-a-fieldset",
+    { with: { kind: "checkbox", fieldset: true, isInLegend: true } },
+    async (page) => {
+      const fieldset = page.locator("fieldset")
+      await fieldset.evaluate((one) => one.prepend(document.createElement("legend")))
+      await settle(page)
+      expect(await styleOf(page, "row", "opacity")).toEqual(["0.5"])
+      await fieldset.evaluate((one) => one.firstElementChild!.remove())
+      await settle(page)
+      expect(await styleOf(page, "row", "opacity")).toEqual(["1"])
+      await press(page, "square")
+      expect(await events(page)).toEqual([["onPress", true]])
+    },
+  )
+})
+
 test.describe("choices in a form", () => {
   const send = async (page: Page) => {
     await page.getByRole("button", { name: "Save" }).click()

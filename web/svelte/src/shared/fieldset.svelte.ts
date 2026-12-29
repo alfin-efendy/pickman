@@ -31,7 +31,8 @@ export function fieldsetAround(): FieldsetAround {
       const look = () => void (isDisabled = all.some((fieldset) => disables(fieldset, element)))
       look()
       const changes = new MutationObserver(look)
-      for (const fieldset of all) changes.observe(fieldset, { attributeFilter: ["disabled"] })
+      for (const fieldset of all)
+        changes.observe(fieldset, { attributeFilter: ["disabled"], childList: true })
       return () => changes.disconnect()
     },
     get isDisabled() {
