@@ -21,19 +21,27 @@
 </Theme>
 
 <style>
-  /* A column of 720 in the middle of the window, with 16 at its sides in a narrow one. There is room
-     around the component for what it opens. */
+  /* A column of 720 in the middle of the window, 32 from its sides and 16 in a narrow one, as in the
+     gallery. There is room around the component for what it opens. */
   :global(body) {
+    --side: var(--pm-space-s32);
     box-sizing: border-box;
-    max-width: 752px;
+    max-width: calc(720px + 2 * var(--side));
     min-height: 100vh;
     margin: 0 auto;
-    padding: 0 16px;
+    padding: 0 var(--side);
     align-content: center;
     background: var(--pm-color-background);
     color: var(--pm-color-foreground);
     font: var(--pm-text-body-weight) var(--pm-text-body-size) / var(--pm-text-body-line)
       var(--pm-text-body-family);
     letter-spacing: calc(var(--pm-text-body-tracking) * 1em);
+  }
+
+  /* A query cannot read a variable: this is --pm-breakpoint-compact. */
+  @media (width < 640px) {
+    :global(body) {
+      --side: var(--pm-space-s16);
+    }
   }
 </style>
