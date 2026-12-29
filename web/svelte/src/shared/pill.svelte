@@ -53,10 +53,31 @@
    * own, so nobody mounts it a second time. An id stands once on a page: what refers to one in here finds it in
    * the content itself.
    */
+  function drawing(node: Node): Node {
+    if (!(node instanceof Element)) return node.cloneNode()
+    // Cloning even a detached custom element runs its constructor. Take only its drawing instead.
+    const custom = node instanceof HTMLElement && (node.localName.includes("-") || node.hasAttribute("is"))
+    const drawn = custom || node.shadowRoot ? document.createElement("span") : (node.cloneNode() as Element)
+    if (node.shadowRoot) {
+      const root = drawn.attachShadow({ mode: "open" })
+      root.append(...[...node.shadowRoot.childNodes].map(drawing))
+    }
+    // Within a shadow root the ids belong to that root alone, as do the references to them.
+    if (node.getRootNode() === content.getRootNode()) drawn.removeAttribute("id")
+    for (const name of drawn.getAttributeNames())
+      if (name === "data-part" || name === "name" || name.startsWith("on")) drawn.removeAttribute(name)
+    if (node instanceof HTMLCanvasElement && node.width && node.height)
+      (drawn as HTMLCanvasElement).getContext("2d")?.drawImage(node, 0, 0)
+    drawn.append(...[...node.childNodes].map(drawing))
+    return drawn
+  }
+
   const draws: Attachment = (copy) => {
-    copy.replaceChildren(...[...content.childNodes].map((node) => node.cloneNode(true)))
-    for (const name of ["id", "data-part"])
-      for (const one of copy.querySelectorAll(`[${name}]`)) one.removeAttribute(name)
+    const refresh = () => copy.replaceChildren(...[...content.childNodes].map(drawing))
+    refresh()
+    const changes = new MutationObserver(refresh)
+    changes.observe(content, { subtree: true, childList: true, characterData: true, attributes: true })
+    return () => changes.disconnect()
   }
 </script>
 

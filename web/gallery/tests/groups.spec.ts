@@ -466,6 +466,83 @@ test.describe("an icon of the application in a pill", () => {
       })
     })
 
+  test("keeps a changing icon and text current while the pill passes", async ({ open }) => {
+    await open("icon-in-a-pill", { with: { kind: "multiple", value: "two" } }, async (page) => {
+      await set(page, { value: "three" })
+      await wait(page, 40)
+      const copy = page.locator("[data-part='chosenText/two'][aria-hidden]")
+      await page.locator("[data-part='icon/two']").evaluate((icon) => {
+        icon.querySelector("use")!.setAttribute("transform", "rotate(90)")
+        icon.nextElementSibling!.textContent = "TWO"
+      })
+      await draw(page)
+      expect(await copy.locator("use").getAttribute("transform")).toBe("rotate(90)")
+      expect(await copy.textContent()).toContain("TWO")
+      expect((await seen(page)).mounts).toBe(2)
+    })
+  })
+
+  test("does not start an application's custom element again on the way", async ({ open }) => {
+    await open("icon-in-a-pill", { with: { kind: "tabs", value: "two" } }, async (page) => {
+      await page.locator("[data-part='icon/two']").evaluate((icon) => {
+        customElements.define(
+          "own-icon",
+          class extends HTMLElement {
+            connectedCallback() {
+              const body = document.body
+              body.dataset["starts"] = String(Number(body.dataset["starts"] ?? 0) + 1)
+            }
+          },
+        )
+        const drawing = document.createElement("own-icon")
+        drawing.append(...icon.childNodes)
+        icon.append(drawing)
+      })
+      await set(page, { value: "three" })
+      await wait(page, 40)
+      const copy = page.locator("[data-part='chosenText/two'][aria-hidden]")
+      expect(await copy.locator("svg").count()).toBe(1)
+      expect(await page.locator("body").getAttribute("data-starts")).toBe("1")
+    })
+  })
+
+  test("the styles of a custom icon stay inside its shadow root", async ({ open }) => {
+    await open("icon-in-a-pill", { with: { kind: "tabs", value: "two" } }, async (page) => {
+      await page.locator("[data-part='icon/two']").evaluate((icon) => {
+        const drawing = document.createElement("own-icon")
+        const root = drawing.attachShadow({ mode: "open" })
+        const style = document.createElement("style")
+        style.textContent = "body { --leaked: yes }"
+        root.append(style, ...icon.childNodes)
+        icon.append(drawing)
+      })
+      await set(page, { value: "three" })
+      await wait(page, 40)
+      const copy = page.locator("[data-part='chosenText/two'][aria-hidden]")
+      expect(await copy.locator("svg").count()).toBe(1)
+      expect(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue("--leaked"))).toBe("")
+    })
+  })
+
+  test("keeps a canvas drawing visible while the pill passes", async ({ open }) => {
+    await open("icon-in-a-pill", { with: { kind: "tabs", value: "two" } }, async (page) => {
+      await page.locator("[data-part='icon/two']").evaluate((icon) => {
+        const canvas = document.createElement("canvas")
+        canvas.width = canvas.height = 16
+        canvas.getContext("2d")!.fillRect(0, 0, 16, 16)
+        icon.replaceChildren(canvas)
+      })
+      await set(page, { value: "three" })
+      await wait(page, 40)
+      const ink = await page
+        .locator("canvas")
+        .evaluateAll((all) =>
+          all.map((one) => (one as HTMLCanvasElement).getContext("2d")!.getImageData(8, 8, 1, 1).data[3]),
+        )
+      expect(ink).toEqual([255, 255])
+    })
+  })
+
   test("takes no press, no focus and no name in its second drawing", async ({ open }) => {
     for (const kind of ["toggle-group", "tabs"] as const)
       await open("icon-in-a-pill", { with: { kind, value: "two" } }, async (page) => {
