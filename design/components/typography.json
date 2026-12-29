@@ -3,7 +3,7 @@
   "name": "Typography",
   "use": "Text in one of the kit's styles.",
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": "Not built yet.",
 
