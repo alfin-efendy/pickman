@@ -67,7 +67,13 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Card
 
     // Checkbox
-    // not built yet
+    Mounted {
+        name: "checkbox",
+        mount: Some(mount_checkbox),
+        example: ("checked", crate::components::checkbox::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Checkbox
 
     // Combobox
@@ -105,7 +111,14 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Item
 
     // Label
-    // not built yet
+    Mounted {
+        name: "label",
+        mount: Some(mount_label),
+        example: ("with-checkbox", crate::components::label::example::example),
+        fixtures: &[
+            ("with-checkbox", crate::components::label::with_checkbox::with_checkbox),
+        ],
+    },
     // end of Label
 
     // Popover
@@ -113,7 +126,13 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Popover
 
     // Radio Group
-    // not built yet
+    Mounted {
+        name: "radio-group",
+        mount: Some(mount_radio_group),
+        example: ("chosen", crate::components::radio_group::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Radio Group
 
     // Select
@@ -299,7 +318,45 @@ pub fn mount_card(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>, ac
 // end of Card
 
 // Checkbox
-// not built yet
+use pickman_egui::{Checkbox, CheckboxEvent};
+
+/// Checkbox with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_checkbox(ui: &mut egui::Ui, options: &mut Options, emit: &mut Emit<'_>) {
+    let mut mixed_value = options.flag("mixed");
+    let mut value = options.flag("checked").unwrap_or(false);
+    let mut component = Checkbox::new(options.needed("label", options.text("label")), &mut value);
+    if let Some(label_hidden) = options.flag("labelHidden") {
+        component = component.label_hidden(label_hidden);
+    }
+    if let Some(description) = options.text("description") {
+        component = component.description(description);
+    }
+    if let Some(invalid) = options.flag("invalid") {
+        component = component.invalid(invalid);
+    }
+    if let Some(disabled) = options.flag("disabled") {
+        component = component.disabled(disabled);
+    }
+    if let Some(mixed) = &mut mixed_value {
+        component = component.mixed(mixed);
+    }
+    let answer = component.show(ui);
+    options.set("checked", value);
+    if let Some(mixed) = mixed_value {
+        options.set("mixed", mixed);
+    }
+    emit_checkbox(&answer.events, emit);
+}
+
+/// Tells `emit` each event of a Checkbox, in the words of its contract.
+pub fn emit_checkbox(events: &[CheckboxEvent], emit: &mut Emit<'_>) {
+    for event in events {
+        match event {
+            CheckboxEvent::CheckedChange(value) => emit("onCheckedChange", Some((*value).into())),
+            CheckboxEvent::MixedChange(value) => emit("onMixedChange", Some((*value).into())),
+        }
+    }
+}
 // end of Checkbox
 
 // Combobox
@@ -352,7 +409,19 @@ pub fn mount_item(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>, me
 // end of Item
 
 // Label
-// not built yet
+use pickman_egui::Label;
+
+/// Label with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_label(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>) {
+    let mut component = Label::new(options.needed("text", options.text("text")));
+    if let Some(control) = options.target("control") {
+        component = component.control(control);
+    }
+    if let Some(disabled) = options.flag("disabled") {
+        component = component.disabled(disabled);
+    }
+    component.show(ui);
+}
 // end of Label
 
 // Popover
@@ -360,7 +429,45 @@ pub fn mount_item(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>, me
 // end of Popover
 
 // Radio Group
-// not built yet
+use pickman_egui::{RadioGroup, RadioGroupEvent, RadioGroupItem};
+
+/// RadioGroup with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_radio_group(ui: &mut egui::Ui, options: &mut Options, emit: &mut Emit<'_>) {
+    let mut value = options.text("value").map(str::to_owned);
+    let mut component = RadioGroup::new(options.needed("items", options.entries("items").map(|entries| entries.map(read_radio_group_item).collect())), &mut value);
+    if let Some(label) = options.text("label") {
+        component = component.label(label);
+    }
+    if let Some(invalid) = options.flag("invalid") {
+        component = component.invalid(invalid);
+    }
+    if let Some(disabled) = options.flag("disabled") {
+        component = component.disabled(disabled);
+    }
+    let answer = component.show(ui);
+    options.set("value", value);
+    emit_radio_group(&answer.events, emit);
+}
+
+/// Tells `emit` each event of a RadioGroup, in the words of its contract.
+pub fn emit_radio_group(events: &[RadioGroupEvent], emit: &mut Emit<'_>) {
+    for event in events {
+        match event {
+            RadioGroupEvent::ValueChange(value) => emit("onValueChange", Some(value.clone().into())),
+        }
+    }
+}
+
+fn read_radio_group_item(fields: &Options) -> RadioGroupItem {
+    let mut read = RadioGroupItem::new(fields.needed("value", fields.text("value")), fields.needed("label", fields.text("label")));
+    if let Some(description) = fields.text("description") {
+        read = read.description(description);
+    }
+    if let Some(disabled) = fields.flag("disabled") {
+        read = read.disabled(disabled);
+    }
+    read
+}
 // end of Radio Group
 
 // Select

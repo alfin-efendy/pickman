@@ -41,7 +41,7 @@ Column(
 
 ### Rust
 
-Not built yet.
+Its example is missing: `rust/gallery/src/components/label/example.rs`.
 
 ## Parts
 

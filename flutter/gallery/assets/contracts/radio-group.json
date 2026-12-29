@@ -8,7 +8,7 @@
 
     "flutter": true,
 
-    "egui": "Not built yet."
+    "egui": true
   },
   "options": {
     "label": { "type": "string", "required": "outsideField", "about": "Drawn by a Field around it, else announced only." },

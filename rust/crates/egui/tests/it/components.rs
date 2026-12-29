@@ -22,7 +22,8 @@ mod card;
 // end of Card
 
 // Checkbox
-// not built yet
+#[path = "checkbox.rs"]
+mod checkbox;
 // end of Checkbox
 
 // Combobox
@@ -55,7 +56,8 @@ mod item;
 // end of Item
 
 // Label
-// not built yet
+#[path = "label.rs"]
+mod label;
 // end of Label
 
 // Popover
@@ -63,7 +65,8 @@ mod item;
 // end of Popover
 
 // Radio Group
-// not built yet
+#[path = "radio_group.rs"]
+mod radio_group;
 // end of Radio Group
 
 // Select

@@ -45,7 +45,7 @@ PmRadioGroup(
 
 ### Rust
 
-Not built yet.
+Its example is missing: `rust/gallery/src/components/radio_group/example.rs`.
 
 ## Parts
 

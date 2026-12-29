@@ -28,7 +28,10 @@ fn card() {
 // end of Card
 
 // Checkbox
-// not built yet
+#[test]
+fn checkbox() {
+    crate::run_cases("checkbox");
+}
 // end of Checkbox
 
 // Combobox
@@ -63,7 +66,10 @@ fn item() {
 // end of Item
 
 // Label
-// not built yet
+#[test]
+fn label() {
+    crate::run_cases("label");
+}
 // end of Label
 
 // Popover
@@ -71,7 +77,10 @@ fn item() {
 // end of Popover
 
 // Radio Group
-// not built yet
+#[test]
+fn radio_group() {
+    crate::run_cases("radio-group");
+}
 // end of Radio Group
 
 // Select

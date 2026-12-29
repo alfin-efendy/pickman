@@ -26,7 +26,9 @@ pub mod card {
 // end of Card
 
 // Checkbox
-// not built yet
+pub mod checkbox {
+    pub mod example;
+}
 // end of Checkbox
 
 // Combobox
@@ -60,7 +62,10 @@ pub mod item {
 // end of Item
 
 // Label
-// not built yet
+pub mod label {
+    pub mod example;
+    pub mod with_checkbox;
+}
 // end of Label
 
 // Popover
@@ -68,7 +73,9 @@ pub mod item {
 // end of Popover
 
 // Radio Group
-// not built yet
+pub mod radio_group {
+    pub mod example;
+}
 // end of Radio Group
 
 // Select

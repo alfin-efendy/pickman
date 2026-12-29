@@ -33,7 +33,7 @@ PmCheckbox(
 
 ### Rust
 
-Not built yet.
+Its example is missing: `rust/gallery/src/components/checkbox/example.rs`.
 
 ## Parts
 

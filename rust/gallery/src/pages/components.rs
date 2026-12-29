@@ -89,7 +89,24 @@ pub static PAGES: &[Page] = &[
     // end of Card
 
     // Checkbox
-    // not built yet
+    Page {
+        name: "checkbox",
+        examples: &[
+            Example { name: "checked", moves: false, draw: crate::components::checkbox::example::example },
+            Example { name: "unchecked", moves: false, draw: |ui| mounted(ui, "checkbox", "unchecked", None, Options::default().with("label", "Send me updates")) },
+            Example { name: "mixed", moves: false, draw: |ui| mounted(ui, "checkbox", "mixed", None, Options::default().with("label", "Select all").with("mixed", true)) },
+            Example { name: "with-description", moves: false, draw: |ui| mounted(ui, "checkbox", "with-description", None, Options::default().with("label", "Send me updates").with("description", "One email a week, no more.")) },
+            Example { name: "focus", moves: false, draw: |ui| mounted(ui, "checkbox", "focus", None, Options::default().with("label", "Send me updates").with("checked", true)) },
+            Example { name: "unchecked-focus", moves: false, draw: |ui| mounted(ui, "checkbox", "unchecked-focus", None, Options::default().with("label", "Send me updates")) },
+            Example { name: "pressed", moves: false, draw: |ui| mounted(ui, "checkbox", "pressed", None, Options::default().with("label", "Send me updates").with("checked", true)) },
+            Example { name: "unchecked-pressed", moves: false, draw: |ui| mounted(ui, "checkbox", "unchecked-pressed", None, Options::default().with("label", "Send me updates")) },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "checkbox", "disabled", None, Options::default().with("label", "Send me updates").with("checked", true).with("disabled", true)) },
+            Example { name: "unchecked-disabled", moves: false, draw: |ui| mounted(ui, "checkbox", "unchecked-disabled", None, Options::default().with("label", "Send me updates").with("disabled", true)) },
+            Example { name: "invalid", moves: false, draw: |ui| mounted(ui, "checkbox", "invalid", None, Options::default().with("label", "Accept terms").with("invalid", true)) },
+            Example { name: "invalid-checked", moves: false, draw: |ui| mounted(ui, "checkbox", "invalid-checked", None, Options::default().with("label", "Accept terms").with("checked", true).with("invalid", true)) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "checkbox", "large-text", None, Options::default().with("label", "Send me updates").with("checked", true)) },
+        ],
+    },
     // end of Checkbox
 
     // Combobox
@@ -131,7 +148,13 @@ pub static PAGES: &[Page] = &[
     // end of Item
 
     // Label
-    // not built yet
+    Page {
+        name: "label",
+        examples: &[
+            Example { name: "with-checkbox", moves: false, draw: crate::components::label::example::example },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "label", "disabled", Some("with-checkbox"), Options::default().with("text", "Accept terms").with("disabled", true)) },
+        ],
+    },
     // end of Label
 
     // Popover
@@ -139,7 +162,20 @@ pub static PAGES: &[Page] = &[
     // end of Popover
 
     // Radio Group
-    // not built yet
+    Page {
+        name: "radio-group",
+        examples: &[
+            Example { name: "chosen", moves: false, draw: crate::components::radio_group::example::example },
+            Example { name: "none-chosen", moves: false, draw: |ui| mounted(ui, "radio-group", "none-chosen", None, Options::default().with("label", "Speed").with("items", Value::List(vec![Options::default().with("value", "quick").with("label", "Quick").into(), Options::default().with("value", "balanced").with("label", "Balanced").into(), Options::default().with("value", "thorough").with("label", "Thorough").into()]))) },
+            Example { name: "with-description", moves: false, draw: |ui| mounted(ui, "radio-group", "with-description", None, Options::default().with("label", "Speed").with("items", Value::List(vec![Options::default().with("value", "quick").with("label", "Quick").with("description", "Fastest results, less detail.").into(), Options::default().with("value", "balanced").with("label", "Balanced").with("description", "A good mix of speed and detail.").into(), Options::default().with("value", "thorough").with("label", "Thorough").with("description", "Every detail, takes longer.").into()])).with("value", "balanced")) },
+            Example { name: "focus", moves: false, draw: |ui| mounted(ui, "radio-group", "focus", None, Options::default().with("label", "Speed").with("items", Value::List(vec![Options::default().with("value", "quick").with("label", "Quick").into(), Options::default().with("value", "balanced").with("label", "Balanced").into(), Options::default().with("value", "thorough").with("label", "Thorough").into()])).with("value", "balanced")) },
+            Example { name: "pressed", moves: false, draw: |ui| mounted(ui, "radio-group", "pressed", None, Options::default().with("label", "Speed").with("items", Value::List(vec![Options::default().with("value", "quick").with("label", "Quick").into(), Options::default().with("value", "balanced").with("label", "Balanced").into(), Options::default().with("value", "thorough").with("label", "Thorough").into()])).with("value", "balanced")) },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "radio-group", "disabled", None, Options::default().with("label", "Speed").with("items", Value::List(vec![Options::default().with("value", "quick").with("label", "Quick").into(), Options::default().with("value", "balanced").with("label", "Balanced").into(), Options::default().with("value", "thorough").with("label", "Thorough").into()])).with("value", "balanced").with("disabled", true)) },
+            Example { name: "disabled-item", moves: false, draw: |ui| mounted(ui, "radio-group", "disabled-item", None, Options::default().with("label", "Speed").with("items", Value::List(vec![Options::default().with("value", "quick").with("label", "Quick").into(), Options::default().with("value", "balanced").with("label", "Balanced").with("disabled", true).into(), Options::default().with("value", "thorough").with("label", "Thorough").into()])).with("value", "quick")) },
+            Example { name: "invalid", moves: false, draw: |ui| mounted(ui, "radio-group", "invalid", None, Options::default().with("label", "Speed").with("items", Value::List(vec![Options::default().with("value", "quick").with("label", "Quick").into(), Options::default().with("value", "balanced").with("label", "Balanced").into(), Options::default().with("value", "thorough").with("label", "Thorough").into()])).with("invalid", true)) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "radio-group", "large-text", None, Options::default().with("label", "Speed").with("items", Value::List(vec![Options::default().with("value", "quick").with("label", "Quick").into(), Options::default().with("value", "balanced").with("label", "Balanced").into(), Options::default().with("value", "thorough").with("label", "Thorough").into()])).with("value", "balanced")) },
+        ],
+    },
     // end of Radio Group
 
     // Select
