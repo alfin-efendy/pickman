@@ -1,12 +1,12 @@
 //! A title with a description, and what an application puts before and after them, as Item and the header of a
 //! Card have it.
 
-use egui::{Id, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2};
+use egui::{Id, Pos2, Rect, Ui, Vec2, pos2, vec2};
 use pickman_tokens::Color;
 
 use super::content::{draw_content, known_size};
 use super::look::Content;
-use super::part::part;
+use super::part::{mark, part};
 use super::texts::{plain_text, wrapped};
 use crate::theme::TextStyle;
 
@@ -75,8 +75,10 @@ impl TextRow<'_> {
         let centred = |left: f32, height_of: f32| pos2(at.x + left, at.y + (height - height_of) / 2.0);
 
         if let Some(draw) = self.media {
-            let place = draw_content(ui, media_id, centred(0.0, media.y), width, draw);
-            mark(ui, "media", media_id, place);
+            let drawn = draw_content(ui, media_id, centred(0.0, media.y), width, draw);
+            if drawn.is_shown {
+                mark(ui, "media", media_id, drawn.place);
+            }
         }
 
         if !sizes.is_empty() {
@@ -116,22 +118,21 @@ impl TextRow<'_> {
             None => {
                 let corner = centred(width - actions.x, actions.y);
                 let most = width - start;
-                let place = draw_content(ui, actions_id, corner, most, draw);
-                mark(ui, name, actions_id, place);
+                let drawn = draw_content(ui, actions_id, corner, most, draw);
+                if drawn.is_shown {
+                    mark(ui, name, actions_id, drawn.place);
+                }
                 height
             }
             Some(gap) => {
                 let corner = at + vec2(0.0, height + gap);
-                let place = draw_content(ui, actions_id, corner, width, draw);
-                let place = place.with_max_x(at.x + width);
-                mark(ui, name, actions_id, place);
+                let drawn = draw_content(ui, actions_id, corner, width, draw);
+                let place = drawn.place.with_max_x(at.x + width);
+                if drawn.is_shown {
+                    mark(ui, name, actions_id, place);
+                }
                 height + gap + place.height()
             }
         }
     }
-}
-
-/// Marks a part that is no more than a place.
-fn mark(ui: &Ui, name: &str, id: Id, place: Rect) {
-    part(ui, name, &ui.interact(place, id, Sense::empty()));
 }

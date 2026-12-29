@@ -5,7 +5,7 @@ use std::cell::Cell;
 use egui::accesskit::Role;
 use egui::{Rect, Sense, Ui, Vec2, vec2};
 use pickman_egui::theme::color32;
-use pickman_egui::{Button, ButtonSize, Card, CardVariant};
+use pickman_egui::{Button, ButtonSize, Card, CardVariant, Item};
 use pickman_tokens::Colors;
 
 use crate::stage::Stage;
@@ -102,7 +102,7 @@ fn a_long_title_wraps_beside_the_action_which_keeps_its_size() {
         title.width().max(description.width()) > room - 60.0,
         "they take it"
     );
-    assert!(stage.texts().iter().all(|text| !text.is_cut));
+    assert!(stage.some_texts().iter().all(|text| !text.is_cut));
 }
 
 #[test]
@@ -185,4 +185,86 @@ fn what_comes_after_it_stands_behind_it() {
     let [card, next] = parts(&stage, ["card", "next"]);
     assert_eq!(next.min, card.left_bottom() + vec2(0.0, 10.0));
     assert!(stage.is_at_rest());
+}
+
+#[test]
+fn an_action_and_a_footer_that_get_lower_make_the_card_lower_again() {
+    let [action, footer] = [Cell::new(40.0), Cell::new(40.0)];
+    let mut stage = Stage::open(|ui| {
+        Card::new()
+            .title("Notifications")
+            .action(|ui| block(ui, "in the action", vec2(50.0, action.get())))
+            .footer(|ui| block(ui, "in the footer", vec2(50.0, footer.get())))
+            .show(ui, |ui| block(ui, "block", vec2(40.0, 20.0)));
+    });
+    for [in_action, in_footer] in [[60.0, 30.0], [30.0, 60.0], [30.0, 20.0], [24.0, 20.0]] {
+        action.set(in_action);
+        footer.set(in_footer);
+        stage.frame(0.0, Vec::new());
+        let [card, header, title] = parts(&stage, ["card", "header", "title"]);
+        let [inside, below] = parts(&stage, ["in the action", "in the footer"]);
+        assert_eq!(header.height(), in_action, "{in_footer}");
+        assert_eq!([inside.center().y, title.center().y], [header.center().y; 2]);
+        assert_eq!((stage.part("footer"), below.height()), (below, in_footer));
+        assert_eq!(card.height(), 48.0 + in_action + 16.0 + 20.0 + 16.0 + in_footer);
+    }
+}
+
+/// Filled in red, so that a test finds what is painted.
+fn painted_block(ui: &mut Ui, name: &str, size: Vec2) {
+    let (rect, response) = ui.allocate_exact_size(size, Sense::empty());
+    ui.painter().rect_filled(rect, 0.0, egui::Color32::RED);
+    pickman_egui::shared::part(ui, name, &response);
+}
+
+#[test]
+fn an_item_in_a_card_and_what_stands_around_it_settle_together() {
+    for passes in [1, 2] {
+        let size = Cell::new(vec2(40.0, 30.0));
+        let draw = |ui: &mut Ui| {
+            let item = |ui: &mut Ui, name: &str| {
+                Item::new("In a row")
+                    .actions(|ui| painted_block(ui, name, size.get()))
+                    .show(ui);
+            };
+            Card::new()
+                .title("Notifications")
+                .action(|ui| painted_block(ui, "in the action", size.get()))
+                .footer(|ui| item(ui, "in the footer"))
+                .show(ui, |ui| item(ui, "in the content"));
+        };
+        let mut settled = Stage::open(draw);
+        let mut stage = Stage::open(draw);
+        stage.draws_at_most(passes);
+        let names = ["in the action", "in the content", "in the footer"];
+        for now in [
+            vec2(120.0, 60.0),
+            vec2(20.0, 24.0),
+            vec2(60.0, 24.0),
+            vec2(60.0, 50.0),
+        ] {
+            size.set(now);
+            settled.rest();
+            for frame in 0..4 {
+                stage.frame(0.0, Vec::new());
+                let seen = stage
+                    .rects()
+                    .into_iter()
+                    .filter(|seen| seen.fill == egui::Color32::RED);
+                for seen in seen {
+                    let is_right = names.iter().any(|name| settled.part(name) == seen.rect);
+                    assert!(is_right, "{} in frame {frame}, {passes} passes, {now}", seen.rect);
+                }
+            }
+            for name in names {
+                assert_eq!(
+                    stage.seen(name),
+                    Some(settled.part(name)),
+                    "{name}, {passes} passes"
+                );
+            }
+        }
+        stage.rest();
+        assert!(stage.is_at_rest());
+    }
 }

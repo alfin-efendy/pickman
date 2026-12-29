@@ -26,7 +26,7 @@ mod texts;
 
 pub use announce::{Announcement, announce};
 pub use choice_row::{ChoiceLook, ChoiceRow};
-pub use content::{draw_content, known_size};
+pub use content::{DrawnContent, draw_content, known_size};
 pub use cut_text::{CutText, cut_job, cut_text};
 pub use digits::digits;
 pub use entries::{Entry, EntryInk, EntryLook, EntryRow, first_with_each_value, report_values};
@@ -38,6 +38,7 @@ pub use group::{GroupFocus, group_focus};
 pub(crate) use kept::{keep, kept};
 pub use names::{name_control, needs_a_name, press_control};
 pub use part::{Drawn, Part, drawn, part, record_parts, use_as};
+pub(crate) use part::mark;
 pub use pill::{PillLook, PillTarget, pill};
 pub use press::{Press, PressOptions, PressScale, TakesFocus, moved, pressable, take_room};
 pub(crate) use press::{bring_into_view, keep_focus};

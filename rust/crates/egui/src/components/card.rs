@@ -3,10 +3,10 @@ pub(crate) mod look;
 
 use core::fmt;
 
-use egui::{Align, Id, Layout, Rect, Sense, Ui, UiBuilder, vec2};
+use egui::{Align, Layout, Rect, Sense, Ui, UiBuilder, vec2};
 
 use crate::shared::look::Content;
-use crate::shared::{Surface, TextRow, TextStyles, draw_content, part};
+use crate::shared::{Surface, TextRow, TextStyles, draw_content, mark};
 use crate::theme::Theme;
 use look::CardVariant;
 
@@ -143,9 +143,11 @@ impl<'a> Card<'a> {
         if let Some(footer) = self.footer {
             at.y += gap;
             let id = id.with("footer");
-            let place = draw_content(ui, id, at, inner, footer);
-            mark(ui, "footer", id, place);
-            at.y += place.height();
+            let drawn = draw_content(ui, id, at, inner, footer);
+            if drawn.is_shown {
+                mark(ui, "footer", id, drawn.place);
+            }
+            at.y += drawn.place.height();
         }
 
         let place = Rect::from_min_max(start, egui::pos2(start.x + width, at.y + padding.y));
@@ -160,9 +162,4 @@ impl<'a> Card<'a> {
         ui.allocate_rect(place, Sense::empty());
         mark(ui, "card", id, place);
     }
-}
-
-/// Marks a part that is no more than a place.
-fn mark(ui: &Ui, name: &str, id: Id, place: Rect) {
-    part(ui, name, &ui.interact(place, id, Sense::empty()));
 }

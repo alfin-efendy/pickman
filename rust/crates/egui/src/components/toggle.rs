@@ -1,11 +1,11 @@
 #[rustfmt::skip]
 pub(crate) mod look;
 
-use egui::{Id, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, accesskit, pos2, vec2};
+use egui::{Id, Rect, Role, Ui, UiBuilder, Vec2, WidgetInfo, accesskit, pos2, vec2};
 
 use crate::shared::look::{IconOption, States};
 use crate::shared::{
-    FieldScope, PressOptions, PressScale, Surface, cut_text, moved, part, pressable, take_room,
+    FieldScope, PressOptions, PressScale, Surface, cut_text, mark, moved, part, pressable, take_room,
 };
 use crate::theme::{Theme, color32, paint_icon, report};
 use look::{ToggleAnswer, ToggleEvent, ToggleSize, ToggleVariant};
@@ -203,9 +203,4 @@ impl<'a> Toggle<'a> {
         }
         answer
     }
-}
-
-/// Marks a part that is only drawn.
-fn mark(ui: &Ui, name: &str, id: Id, place: Rect) {
-    part(ui, name, &ui.interact(place, id, Sense::empty()));
 }

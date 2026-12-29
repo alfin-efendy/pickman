@@ -1,10 +1,14 @@
 //! Item: what a case of its contract cannot say.
 
+use std::cell::Cell;
+
 use egui::accesskit::Role;
-use egui::{Event, Rect, Sense, Ui, Vec2, vec2};
+use egui::{Color32, Event, Key, Rect, Sense, Ui, Vec2, vec2};
 use pickman_egui::shared::part;
 use pickman_egui::theme::color32;
-use pickman_egui::{Item, ItemOrientation, ItemVariant, Switch, Typography};
+use pickman_egui::{
+    Button, Checkbox, Item, ItemOrientation, ItemVariant, Separator, SeparatorOrientation, Switch, Typography,
+};
 use pickman_tokens::Colors;
 
 use crate::stage::{Stage, button};
@@ -104,7 +108,7 @@ fn the_text_takes_the_room_that_is_left_and_wraps() {
         assert!(text.right() <= actions.left() - 16.0);
     }
     assert!(title.height() >= 40.0);
-    assert!(stage.texts().iter().all(|text| !text.is_cut));
+    assert!(stage.some_texts().iter().all(|text| !text.is_cut));
     assert_eq!(item.height(), title.height() + 2.0 + description.height());
 }
 
@@ -176,4 +180,231 @@ fn a_plain_text_can_be_selected_and_copied() {
     });
     let title = stage.part("title");
     assert_eq!(select_and_copy(&mut stage, title), None);
+}
+
+/// A content whose place is a part, such as a control that gets another size.
+fn sized(ui: &mut Ui, name: &str, size: Vec2) {
+    let (_, response) = ui.allocate_exact_size(size, Sense::empty());
+    part(ui, name, &response);
+}
+
+#[test]
+fn what_gets_lower_makes_the_row_lower_again() {
+    for is_media in [false, true] {
+        let size = Cell::new(vec2(50.0, 20.0));
+        let mut stage = Stage::open(|ui| {
+            let item = Item::new("test");
+            let item = if is_media {
+                item.media(|ui| sized(ui, "inside", size.get()))
+            } else {
+                item.actions(|ui| sized(ui, "inside", size.get()))
+            };
+            item.show(ui);
+        });
+        let name = if is_media { "media" } else { "actions" };
+        for height in [60.0, 20.0, 30.0, 20.0, 60.0, 8.0] {
+            size.set(vec2(50.0, height));
+            stage.frame(0.0, Vec::new());
+            let [item, part, inside] = parts(&stage, ["item", name, "inside"]);
+            // The title is 20 high.
+            assert_eq!(item.height(), height.max(20.0), "{name}");
+            assert_eq!((part, inside.size()), (inside, vec2(50.0, height)), "{name}");
+            assert_eq!(inside.center().y, item.center().y, "{name}");
+        }
+        stage.rest();
+        assert!(stage.is_at_rest());
+    }
+}
+
+#[test]
+fn entries_of_another_height_are_centred_whatever_holds_them() {
+    // Each is measured in a piece of its own too, as a fixture of the gallery has it.
+    for is_nested in [false, true] {
+        let heights = Cell::new([20.0, 60.0]);
+        let mut stage = Stage::open(|ui| {
+            Item::new("test")
+                .actions(|ui| {
+                    let draw = |ui: &mut Ui| {
+                        for (name, height) in ["one", "two"].into_iter().zip(heights.get()) {
+                            sized(ui, name, vec2(30.0, height));
+                        }
+                    };
+                    if is_nested {
+                        ui.scope(draw);
+                    } else {
+                        draw(ui);
+                    }
+                })
+                .show(ui);
+        });
+        for now in [
+            [20.0, 60.0],
+            [20.0, 30.0],
+            [40.0, 24.0],
+            [24.0, 24.0],
+            [10.0, 22.0],
+        ] {
+            heights.set(now);
+            stage.frame(0.0, Vec::new());
+            let [item, one, two] = parts(&stage, ["item", "one", "two"]);
+            assert_eq!(item.height(), now[0].max(now[1]).max(20.0), "{now:?}");
+            assert_eq!([one.center().y, two.center().y], [item.center().y; 2], "{now:?}");
+        }
+    }
+}
+
+#[test]
+fn a_content_without_any_widget_makes_the_row_lower_too() {
+    let height = Cell::new(60.0);
+    let mut stage = Stage::open(|ui| {
+        Item::new("test")
+            .actions(|ui| {
+                ui.allocate_space(vec2(50.0, height.get()));
+            })
+            .show(ui);
+    });
+    assert_eq!(stage.part("item").height(), 60.0);
+    height.set(24.0);
+    stage.rest();
+    assert_eq!(stage.part("item").height(), 24.0);
+    assert!(stage.is_at_rest());
+}
+
+/// An action that is painted and can be pressed.
+fn action(ui: &mut Ui, size: Vec2, presses: &Cell<u32>) {
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    ui.painter().rect_filled(rect, 0.0, Color32::RED);
+    part(ui, "inside", &response);
+    presses.set(presses.get() + u32::from(response.clicked()));
+}
+
+fn painted(stage: &Stage<'_>) -> Option<Rect> {
+    let mut rects = stage.rects().into_iter();
+    rects.find(|seen| seen.fill == Color32::RED).map(|seen| seen.rect)
+}
+
+#[test]
+fn where_egui_draws_once_an_action_in_a_wrong_place_is_neither_seen_nor_pressed() {
+    let (width, size, presses) = (Cell::new(600.0), Cell::new(vec2(48.0, 40.0)), Cell::new(0));
+    let mut stage = Stage::open(|ui| {
+        ui.set_max_width(600.0);
+        Item::new("test")
+            .actions(|ui| action(ui, size.get(), &presses))
+            .show(ui);
+        width.set(ui.min_rect().width());
+    });
+    stage.draws_at_most(1);
+    stage.rest();
+    let item = stage.part("item");
+    assert_eq!(painted(&stage).map(|rect| rect.right()), Some(item.right()));
+
+    size.set(vec2(120.0, 40.0));
+    stage.frame(0.0, Vec::new());
+    assert_eq!(painted(&stage), None, "its place would be wrong");
+    assert_eq!(stage.seen("inside"), None);
+    // A press in the next frame, where it would have stood.
+    let wrong = stage.part("inside");
+    let outside = wrong.right_center() - vec2(4.0, 0.0);
+    assert!(!item.contains(outside), "{wrong} in {item}");
+    stage.frame(0.0, vec![Event::PointerMoved(outside), button(outside, true)]);
+    let right = Rect::from_min_size(item.right_top() - vec2(120.0, 0.0), vec2(120.0, 40.0));
+    assert_eq!(painted(&stage), Some(right), "it comes in the next frame");
+    assert_eq!(stage.seen("inside"), Some(right));
+    stage.frame(0.0, vec![button(outside, false)]);
+    stage.rest();
+    assert_eq!(presses.get(), 0);
+    stage.click(right.center());
+    assert_eq!(presses.get(), 1);
+    assert!(stage.is_at_rest());
+}
+
+#[test]
+fn where_egui_draws_once_the_first_frame_shows_no_action_in_a_wrong_place() {
+    let (is_there, presses) = (Cell::new(false), Cell::new(0));
+    let mut stage = Stage::open(|ui| {
+        if is_there.get() {
+            Item::new("test")
+                .actions(|ui| action(ui, vec2(48.0, 40.0), &presses))
+                .show(ui);
+        }
+    });
+    stage.draws_at_most(1);
+    is_there.set(true);
+    stage.frame(0.0, Vec::new());
+    assert_eq!(painted(&stage), None);
+    stage.frame(0.0, Vec::new());
+    let item = stage.part("item");
+    let right = Rect::from_min_size(item.right_top() - vec2(48.0, 0.0), vec2(48.0, 40.0));
+    assert_eq!(painted(&stage), Some(right));
+    stage.rest();
+    assert!(stage.is_at_rest());
+}
+
+#[test]
+fn a_line_between_two_actions_is_as_high_as_they_are_now() {
+    let height = Cell::new(60.0);
+    let mut stage = Stage::open(|ui| {
+        Item::new("test")
+            .actions(|ui| {
+                sized(ui, "one", vec2(30.0, height.get()));
+                Separator::new()
+                    .orientation(SeparatorOrientation::Vertical)
+                    .show(ui);
+                sized(ui, "two", vec2(30.0, 20.0));
+            })
+            .show(ui);
+    });
+    for now in [60.0, 24.0, 40.0, 20.0] {
+        height.set(now);
+        stage.rest();
+        let [item, line] = parts(&stage, ["item", "line"]);
+        assert_eq!((item.height(), line.y_range()), (now, item.y_range()));
+        assert!(stage.is_at_rest());
+    }
+}
+
+#[test]
+fn a_control_that_is_lower_than_its_press_area_keeps_the_row_as_low_as_itself() {
+    let is_tall = Cell::new(true);
+    let mut stage = Stage::open(|ui| {
+        Item::new("test")
+            .actions(|ui| {
+                if is_tall.get() {
+                    Button::new("Replace").show(ui);
+                } else {
+                    Checkbox::new("Own", &mut false).label_hidden(true).show(ui);
+                }
+            })
+            .show(ui);
+    });
+    assert!(stage.part("item").height() > 30.0);
+    is_tall.set(false);
+    stage.frame(0.0, Vec::new());
+    assert_eq!(stage.part("item").height(), 20.0);
+    assert_eq!(stage.part("square"), stage.part("actions"));
+}
+
+#[test]
+fn an_action_keeps_the_focus_through_the_frame_in_which_it_is_not_seen() {
+    let label = Cell::new("Add");
+    let mut stage = Stage::open(|ui| {
+        Item::new("test")
+            .actions(|ui| {
+                Button::new(label.get()).show(ui);
+            })
+            .show(ui);
+    });
+    stage.draws_at_most(1);
+    stage.key(Key::Tab);
+    label.set("Add another command");
+    stage.frame(0.0, Vec::new());
+    assert_eq!(stage.seen("control"), None);
+    assert_eq!(stage.focus().as_deref(), Some("control"));
+    stage.frame(0.0, Vec::new());
+    let (button, item) = (stage.part("control"), stage.part("item"));
+    assert_eq!(
+        (stage.seen("control"), button.right()),
+        (Some(button), item.right())
+    );
+    assert_eq!(stage.focus().as_deref(), Some("control"));
 }
