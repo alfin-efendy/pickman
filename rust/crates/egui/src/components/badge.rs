@@ -6,16 +6,10 @@ use egui::{Id, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2};
 
 use crate::shared::look::{IconOption, Movement, Reduced, Timing};
 use crate::shared::{
-    ExchangeLook, Surface, cut_job, digits, exchange, following, part, spinner_ring, take_room,
+    ExchangeKey, Surface, cut_job, digits, exchange, following, mark, part, spinner_ring, take_room,
 };
 use crate::theme::{Loop, Theme, Transition, color32, looping, paint_icon};
 use look::BadgeVariant;
-
-/// How a new label takes the place of the old one.
-const LABELS: ExchangeLook = ExchangeLook {
-    leaves: &look::LABEL_Y_WHEN_THE_OLD_LABEL_OR_VARIANT_LEAVES_MOTION,
-    enters: &look::LABEL_Y_WHEN_THE_NEW_LABEL_OR_VARIANT_ENTERS_MOTION,
-};
 
 /// A short status or a category, as in `Badge::new("New").variant(BadgeVariant::Primary).show(ui)`.
 ///
@@ -84,8 +78,8 @@ impl<'a> Badge<'a> {
         let around = before + look::badge_padding_x();
         let label = digits(ui, &self.label, look::label_text());
         let label = cut_job(ui, label, (ui.available_width() - around).max(0.0));
-        let key = id.with(self.label.as_str());
-        let cause = key.with(side.is_some());
+        let content = id.with(self.label.as_str());
+        let cause = content.with(side.is_some());
         let width = around + label.width();
         let width = following(ui, id.with("width"), cause, width, &look::BADGE_WIDTH_MOTION);
         let height = look::badge_height().max(label.height());
@@ -147,16 +141,17 @@ impl<'a> Badge<'a> {
                 None => {}
             }
         }
-        exchange(&mut inside, id, key, place.min, LABELS, |ui| {
+        let key = ExchangeKey {
+            content,
+            origin: place.min,
+            leaves: &look::LABEL_Y_WHEN_THE_OLD_LABEL_OR_VARIANT_LEAVES_MOTION,
+            enters: &look::LABEL_Y_WHEN_THE_NEW_LABEL_OR_VARIANT_ENTERS_MOTION,
+        };
+        exchange(&mut inside, id, key, |ui| {
             let place = label.paint(ui, &response, place.left() + before, color);
             mark(ui, "label", id.with("label"), place);
         });
     }
-}
-
-/// Marks a part that is only drawn.
-fn mark(ui: &Ui, name: &str, id: Id, place: Rect) {
-    part(ui, name, &ui.interact(place, id, Sense::empty()));
 }
 
 /// The opacity of a Badge that is loading, in this frame.

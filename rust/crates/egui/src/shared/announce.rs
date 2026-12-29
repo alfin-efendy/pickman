@@ -14,19 +14,37 @@ pub enum Announcement {
     Alert,
 }
 
-/// Has a screen reader say a text by itself, once. It is called once, and not in every frame.
+/// Has a screen reader say a text by itself, once. It is called once, and not in every frame. Several of one role
+/// in one frame are all said, in their order.
 pub fn announce(ctx: &Context, text: impl Into<String>, role: Announcement) {
     let said = ctx.plugin_or_default::<Said>();
-    let key = (role, ctx.viewport_id());
-    said.lock().texts.insert(key, text.into());
+    let (window, frame) = (ctx.viewport_id(), ctx.cumulative_frame_nr());
+    let mut said = said.lock();
+    said.count += 1;
+    let new = (said.count, text.into());
+    let last = said.texts.entry((role, window)).or_default();
+    if last.frame != frame {
+        last.texts.clear();
+        last.frame = frame;
+    }
+    last.texts.push(new);
+    drop(said);
     ctx.request_repaint();
 }
 
-/// The last text of each kind in each window. Its node stays, as a live region of the web does: a screen reader
-/// speaks when the text in it changes.
+/// The last texts of each kind in each window. A screen reader speaks when a live region comes, so each text has
+/// a node of its own, with a number that no other one gets. The nodes stay until the next text of that kind.
 #[derive(Default)]
 struct Said {
-    texts: BTreeMap<(Announcement, ViewportId), String>,
+    count: u64,
+    texts: BTreeMap<(Announcement, ViewportId), OfFrame>,
+}
+
+/// What was said in one frame.
+#[derive(Default)]
+struct OfFrame {
+    frame: u64,
+    texts: Vec<(u64, String)>,
 }
 
 impl Plugin for Said {
@@ -40,7 +58,7 @@ impl Plugin for Said {
             self.texts
                 .retain(|(_, window), _| input.raw.viewports.contains_key(window));
         });
-        for ((kind, window), text) in &self.texts {
+        for ((kind, window), last) in &self.texts {
             if *window != ctx.viewport_id() {
                 continue;
             }
@@ -48,11 +66,13 @@ impl Plugin for Said {
                 Announcement::Status => (Role::Status, Live::Polite),
                 Announcement::Alert => (Role::Alert, Live::Assertive),
             };
-            ctx.accesskit_node_builder(Id::unique(("pickman announcement", *kind)), |node| {
-                node.set_role(role);
-                node.set_live(live);
-                node.set_label(text.as_str());
-            });
+            for (number, text) in &last.texts {
+                ctx.accesskit_node_builder(Id::unique(("pickman announcement", number)), |node| {
+                    node.set_role(role);
+                    node.set_live(live);
+                    node.set_label(text.as_str());
+                });
+            }
         }
     }
 }

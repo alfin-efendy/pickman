@@ -3,13 +3,21 @@
 use egui::epaint::ClippedShape;
 use egui::layers::ShapeIdx;
 use egui::{Id, LayerId, Pos2, Shape, Ui, vec2};
+use pickman_tokens::Colors;
 
+use super::kept::{keep, kept};
 use super::look::Movement;
 use super::press::next_shape;
+use crate::theme::Theme;
 
-/// How the two contents move, from the look of the component.
+/// Which content is shown, where it stands, and how it gives way to the next one.
 #[derive(Clone, Copy, Debug)]
-pub struct ExchangeLook {
+pub struct ExchangeKey {
+    /// When this is another one, the content has changed.
+    pub content: Id,
+    /// From where on it stands. What moves the component takes both contents along.
+    pub origin: Pos2,
+    /// From the look of the component.
     pub leaves: &'static Movement,
     pub enters: &'static Movement,
 }
@@ -24,6 +32,8 @@ struct Shown {
     origin: Pos2,
     y: f32,
     shapes: Vec<Shape>,
+    /// Those in which it was painted.
+    colors: Colors,
     leaving: Option<Leaving>,
 }
 
@@ -34,38 +44,40 @@ struct Leaving {
     shapes: Vec<Shape>,
 }
 
-/// Draws a content that stands from `origin` on. When `key` is another one than in the last frame, the old one
-/// leaves and this one enters. When it changes again before that has ended, the newest one enters and the one
-/// before it leaves: nothing piles up. Neither is seen outside of what `ui` clips.
-pub fn exchange<R>(
-    ui: &mut Ui,
-    id: Id,
-    key: Id,
-    origin: Pos2,
-    look: ExchangeLook,
-    draw: impl FnOnce(&mut Ui) -> R,
-) -> R {
+/// Draws a content. When `key` names another one than in the last frame, the old one leaves and this one enters.
+/// When it changes again before that has ended, the newest one enters and the one before it leaves: nothing piles
+/// up. Neither is seen outside of what `ui` clips.
+///
+/// The old one is no more than its picture, so nobody can give it other colours. When the theme changes, it is
+/// gone at once, and the new one goes on.
+pub fn exchange<R>(ui: &mut Ui, id: Id, key: ExchangeKey, draw: impl FnOnce(&mut Ui) -> R) -> R {
     let ctx = ui.ctx().clone();
     let layer = ui.layer_id();
-    let known = id.with(("exchange", ctx.viewport_id()));
-    let last = ctx.data(|data| data.get_temp::<Shown>(known));
+    let colors = Theme::of(&ctx).colors;
+    let ExchangeKey {
+        content,
+        origin,
+        leaves,
+        enters,
+    } = key;
     let (mut turn, mut leaving) = (0, None);
-    if let Some(last) = last {
+    if let Some(last) = kept::<Shown>(&ctx, id) {
         turn = last.turn;
         leaving = last.leaving;
-        if last.key != key {
+        if last.key != content {
             turn += 1;
-            look.leaves.begin(&ctx, id.with(("leaves", turn)), Some(last.y));
-            look.enters.begin(&ctx, id.with(("enters", turn)), None);
+            leaves.begin(&ctx, id.with(("leaves", turn)), Some(last.y));
+            enters.begin(&ctx, id.with(("enters", turn)), None);
             leaving = Some(Leaving {
                 origin: last.origin,
                 shapes: last.shapes,
             });
         }
+        leaving = leaving.filter(|_| last.colors == colors);
     }
 
-    let leaves = look.leaves.between(&ctx, id.with(("leaves", turn)), true);
-    if leaves == look.leaves.end(true) {
+    let away = leaves.between(&ctx, id.with(("leaves", turn)), true);
+    if away == leaves.end(true) {
         leaving = None;
     }
     if let Some(leaving) = &leaving {
@@ -76,10 +88,10 @@ pub fn exchange<R>(
             shape.translate(way);
             ui.painter().add(shape);
         }
-        shift(ui, layer, from, leaves);
+        shift(ui, layer, from, away);
     }
 
-    let y = look.enters.between(&ctx, id.with(("enters", turn)), true);
+    let y = enters.between(&ctx, id.with(("enters", turn)), true);
     let from = next_shape(&ctx, layer);
     let drawn = draw(ui);
     let shapes = ctx.graphics(|graphics| {
@@ -89,14 +101,15 @@ pub fn exchange<R>(
     });
     shift(ui, layer, from, y);
     let shown = Shown {
-        key,
+        key: content,
         turn,
         origin,
         y,
         shapes,
+        colors,
         leaving,
     };
-    ctx.data_mut(|data| data.insert_temp(known, shown));
+    keep(&ctx, id, shown);
     drawn
 }
 

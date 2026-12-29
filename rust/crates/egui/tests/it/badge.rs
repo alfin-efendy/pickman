@@ -2,13 +2,13 @@
 
 use std::cell::{Cell, RefCell};
 
-use egui::accesskit::{Live, Role};
+use egui::accesskit::{Live, NodeId, Role};
 use egui::{Color32, Ui, vec2};
 use pickman_behavior::curve::curve_at;
 use pickman_behavior::spring::{MotionStart, Spring, Transition, transition_at};
 use pickman_egui::shared::{Announcement, announce};
 use pickman_egui::theme::{Moves as _, color32};
-use pickman_egui::{Badge, BadgeVariant, Color, Icon, MotionPreference, Theme};
+use pickman_egui::{Badge, BadgeVariant, Color, Icon, Mode, MotionPreference, Primary, Theme};
 use pickman_tokens::{Colors, Motion};
 
 use crate::stage::{SeenText, Stage, assert_near, light};
@@ -333,4 +333,74 @@ fn a_label_that_does_not_fit_ends_with_an_ellipsis() {
     assert_eq!(stage.part("badge").width(), 200.0);
     assert!(stage.text().is_cut);
     assert_eq!(stage.node_of("badge").value(), Some(label));
+}
+
+#[test]
+fn no_ink_of_the_old_theme_is_left_while_the_labels_change() {
+    let dark = Theme {
+        mode: Mode::Dark,
+        ..Theme::default()
+    };
+    let yellow = Theme {
+        primary: Primary::from(Color::new(250, 204, 21, 255)),
+        ..light()
+    };
+    // The theme changes while the old label leaves, or in the very frame of the new label.
+    for wait in [16.0, 0.0] {
+        for (theme, variant) in [(&dark, BadgeVariant::Secondary), (&yellow, BadgeVariant::Primary)] {
+            let held = Held::new("One", variant);
+            let mut stage = Stage::open(|ui| held.show(ui));
+            let old = stage.text().color;
+            held.set("Two", variant);
+            if wait > 0.0 {
+                stage.rest();
+                stage.wait(wait);
+                assert!(find(&stage.texts(), "One").is_some(), "it is still leaving");
+            }
+            stage.apply(theme);
+            for _ in 0..3 {
+                stage.frame(16.0, Vec::new());
+                let colors = Theme::of(&stage.ctx).colors;
+                let ink = if variant == BadgeVariant::Primary {
+                    colors.primary_on
+                } else {
+                    colors.muted_foreground
+                };
+                assert_ne!(color32(ink), old, "the themes differ in it");
+                for text in stage.some_texts() {
+                    assert_eq!(text.color, color32(ink), "{} after {wait} ms", text.text);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn two_announcements_of_one_kind_in_one_frame_are_both_said_in_their_order_and_once() {
+    let says = RefCell::new(Vec::new());
+    let mut stage = Stage::open(|ui| {
+        for (text, role) in says.borrow_mut().drain(..) {
+            announce(ui.ctx(), text, role);
+        }
+    });
+    // What a screen reader says: each live region that comes, or that gets another text.
+    let mut said = Vec::new();
+    let mut known: Vec<(NodeId, String)> = Vec::new();
+    for texts in [vec!["a", "b"], Vec::new(), vec!["c"], vec!["c"], vec!["d", "d"]] {
+        *says.borrow_mut() = texts
+            .into_iter()
+            .map(|text| (text, Announcement::Status))
+            .collect();
+        for _ in 0..4 {
+            stage.frame(16.0, Vec::new());
+            let now = stage.live(Role::Status);
+            said.extend(
+                now.iter()
+                    .filter(|one| !known.contains(one))
+                    .map(|(_, text)| text.clone()),
+            );
+            known = now;
+        }
+    }
+    assert_eq!(said, ["a", "b", "c", "c", "d", "d"]);
 }
