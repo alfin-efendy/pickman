@@ -659,6 +659,8 @@ test.describe("in a room that is too narrow", () => {
         expect((await boxOf(page, `${part}/system`)).left).toBeGreaterThanOrEqual(room.left)
         // Also while the focus is on another entry in the list, where it stays.
         await page.keyboard.press("Tab")
+        // WebKit scrolls to what gets the focus only with its next frame.
+        await settle(page)
         await set(page, { value: "contrast" })
         await settle(page)
         expect((await boxOf(page, `${part}/contrast`)).right).toBeLessThanOrEqual(room.right + 1)
