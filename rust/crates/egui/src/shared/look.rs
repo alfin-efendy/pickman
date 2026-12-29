@@ -6,7 +6,9 @@ use core::time::Duration;
 use std::rc::Rc;
 
 use egui::{Context, Id};
+use pickman_behavior::curve::curve_at;
 use pickman_behavior::spring::Transition;
+use pickman_tokens::Cubic;
 use pickman_tokens::icons::Icon;
 
 use crate::theme::{Kind, Moves, moving};
@@ -129,6 +131,34 @@ impl Movement {
     /// The value on its way to `to` while something is there, and back to `from` when it is not.
     pub fn between(&self, ctx: &Context, id: Id, is_there: bool) -> f32 {
         self.toward(ctx, id, self.end(is_there))
+    }
+
+    /// Starts it at `now`, or without one at `from`, on its way to `to`. The `id` is a new one each time.
+    pub fn begin(&self, ctx: &Context, id: Id, now: Option<f32>) {
+        self.toward(ctx, id, now.unwrap_or_else(|| self.end(false)));
+        self.between(ctx, id, true);
+    }
+
+    /// The same as `between` for a movement that waits for its delay first. It has a duration, not a spring.
+    pub fn after_its_delay(&self, ctx: &Context, id: Id, is_there: bool) -> f32 {
+        let Transition::Timed { duration, curve } = self.transition() else {
+            return self.between(ctx, id, is_there);
+        };
+        // One movement goes over the delay and the duration, so that no frame has to come between them.
+        let clock = Self {
+            from: Some(0.0),
+            to: Some(1.0),
+            timing: Timing::Own(Transition::Timed {
+                duration: self.delay + duration,
+                curve: Cubic::new(0.0, 0.0, 1.0, 1.0),
+            }),
+            ..*self
+        };
+        let passed = clock.between(ctx, id, is_there) * (self.delay + duration).as_secs_f32();
+        let share = (passed - self.delay.as_secs_f32()) / duration.as_secs_f32();
+        let share = curve_at(curve, f64::from(share.clamp(0.0, 1.0))) as f32;
+        let (from, to) = (self.end(false), self.end(true));
+        from + (to - from) * share
     }
 
     /// Where `between` comes to rest.

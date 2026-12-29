@@ -172,6 +172,7 @@ impl<'a> Button<'a> {
                 fill: look::control_fill(&theme.colors, variant, states),
                 fill_motion: Some(&look::CONTROL_FILL_MOTION),
                 line: look::control_line(&theme.colors, variant),
+                line_motion: None,
                 line_width: look::control_line_width(),
                 ring: look::control_ring(&theme.colors, states),
                 ring_width: look::control_ring_width(),

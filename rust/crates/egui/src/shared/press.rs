@@ -25,6 +25,18 @@ pub struct PressOptions {
     /// It keeps the focus and takes no press.
     pub busy: bool,
     pub scale: Option<PressScale>,
+    pub focus: TakesFocus,
+}
+
+/// How a control comes to the focus.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TakesFocus {
+    /// With Tab and with a press.
+    InOrder,
+    /// Not with Tab: another entry of its group stands in the order of Tab for all of them.
+    BesideOrder,
+    /// Never, such as a Label, whose press is meant for another control.
+    Never,
 }
 
 /// How a part shrinks while it is pressed.
@@ -45,6 +57,7 @@ impl PressOptions {
             disabled: false,
             busy: false,
             scale: None,
+            focus: TakesFocus::InOrder,
         }
     }
 }
@@ -77,19 +90,28 @@ pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Pres
     // what stands behind the control has to keep its ids.
     let mut piece = UiBuilder::new().max_rect(area);
     piece.disabled = options.disabled;
-    let mut response = ui.new_child(piece).interact(area, id, Sense::click());
+    let sense = match options.focus {
+        TakesFocus::InOrder => Sense::click(),
+        TakesFocus::BesideOrder | TakesFocus::Never => Sense::CLICK,
+    };
+    let mut response = ui.new_child(piece).interact(area, id, sense);
     response.rect = rect;
     let ctx = ui.ctx();
+    let may_focus = options.focus != TakesFocus::Never;
+    if options.focus == TakesFocus::BesideOrder && response.enabled() {
+        // A screen reader may still give it the focus.
+        ctx.accesskit_node_builder(id, |node| node.add_action(accesskit::Action::Focus));
+    }
     let takes_press = response.enabled() && !options.busy;
 
     let pointer = Pointer::of(ctx, &response);
-    if pointer.goes_down {
+    if pointer.goes_down && may_focus {
         focus_by_pointer(ctx, id);
     }
     let by_key = goes_down(ctx, id, options.keys)
         || ctx.input(|input| input.has_accesskit_action_request(id, accesskit::Action::Click));
     let fires = takes_press && (pointer.lets_go_inside || by_key);
-    if fires && by_key {
+    if fires && by_key && may_focus {
         // A panel that opens now gives the focus back to this control.
         response.request_focus();
     }
@@ -104,9 +126,7 @@ pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Pres
         ..States::default()
     };
     if states.focus && response.gained_focus() {
-        // With its focus line, which takes 4 on each side.
-        let shown = rect.expand(Theme::of(ctx).space.s4);
-        ui.scroll_to_rect_animation(shown, None, ScrollAnimation::none());
+        bring_into_view(ui, rect);
     }
     let scale = options.scale.map_or(1.0, |scale| {
         let target = (scale.of)(states);
@@ -325,7 +345,7 @@ fn goes_down(ctx: &Context, id: Id, keys: &[Key]) -> bool {
 }
 
 /// Leaves the focus here when an arrow key or Escape is pressed.
-fn keep_focus(ctx: &Context, id: Id) {
+pub(crate) fn keep_focus(ctx: &Context, id: Id) {
     ctx.memory_mut(|memory| {
         if memory.has_focus(id) {
             // egui drops the focus with Escape before the next frame is drawn, unless it knows this.
@@ -338,6 +358,13 @@ fn keep_focus(ctx: &Context, id: Id) {
             memory.move_focus(FocusDirection::None);
         }
     });
+}
+
+/// Scrolls what `ui` stands in, so that a part is seen with the focus line around it.
+pub(crate) fn bring_into_view(ui: &Ui, rect: Rect) {
+    // The line takes 4 on each side.
+    let shown = rect.expand(Theme::of(ui.ctx()).space.s4);
+    ui.scroll_to_rect_animation(shown, None, ScrollAnimation::none());
 }
 
 /// Takes room of exactly this size in the layout.
@@ -366,7 +393,7 @@ pub fn moved<R>(ui: &mut Ui, rect: Rect, way: Vec2, scale: f32, draw: impl FnOnc
     drawn
 }
 
-fn next_shape(ctx: &Context, layer: LayerId) -> ShapeIdx {
+pub(super) fn next_shape(ctx: &Context, layer: LayerId) -> ShapeIdx {
     ctx.graphics(|graphics| {
         graphics
             .get(layer)

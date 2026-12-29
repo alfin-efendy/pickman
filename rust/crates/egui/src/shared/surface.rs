@@ -1,6 +1,7 @@
 //! The ground of a part: its fill, its line inside the edge, and its focus line outside of it.
 
-use egui::{CornerRadius, Id, Rect, Stroke, StrokeKind, Ui};
+use egui::layers::ShapeIdx;
+use egui::{CornerRadius, Id, Rect, Shape, Stroke, StrokeKind, Ui};
 use pickman_behavior::spring::Transition;
 use pickman_tokens::{Color, Motion};
 
@@ -26,6 +27,8 @@ pub struct Surface {
     /// How the fill fades, where the contract gives it a movement of its own.
     pub fill_motion: Option<&'static Movement>,
     pub line: Option<Color>,
+    /// The same for the line.
+    pub line_motion: Option<&'static Movement>,
     pub line_width: f32,
     /// The focus line. It is there at once.
     pub ring: Option<Color>,
@@ -43,6 +46,7 @@ impl Default for Surface {
             fill: None,
             fill_motion: None,
             line: None,
+            line_motion: None,
             line_width: 0.0,
             ring: None,
             ring_width: 0.0,
@@ -56,12 +60,15 @@ impl Surface {
     /// Paints it. `id` is that of the part, and stays the same from frame to frame.
     pub fn paint(self, ui: &Ui, id: Id, rect: Rect) {
         let nothing = Color::new(0, 0, 0, 0);
-        let fill = self.fill.unwrap_or(nothing);
-        let fill = match self.fill_motion {
-            Some(movement) => movement.toward(ui.ctx(), id.with("fill"), fill),
-            None => fading(ui, id.with("fill"), fill),
+        let on_its_way = |name: &str, color: Option<Color>, movement: Option<&Movement>| {
+            let (id, color) = (id.with(name), color.unwrap_or(nothing));
+            match movement {
+                Some(movement) => movement.toward(ui.ctx(), id, color),
+                None => fading(ui, id, color),
+            }
         };
-        let line = fading(ui, id.with("line"), self.line.unwrap_or(nothing));
+        let fill = on_its_way("fill", self.fill, self.fill_motion);
+        let line = on_its_way("line", self.line, self.line_motion);
 
         // They are two shapes. In one, the page would show through a line that is see-through.
         if fill.a > 0 {
@@ -77,6 +84,21 @@ impl Surface {
             let outside = self.ring_gap + self.ring_width;
             let line = Stroke::new(self.ring_width, color32(ring));
             stroke(ui, rect.expand(outside), self.radius + outside, line);
+        }
+    }
+
+    /// Paints the fill and the line where two shapes were kept free for them, below everything that has been
+    /// drawn since. For a part whose size is known only behind its content, and whose colours do not fade.
+    pub fn paint_at(self, ui: &Ui, rect: Rect, [below, above]: [ShapeIdx; 2]) {
+        let radius = CornerRadius::from(self.radius);
+        if let Some(fill) = self.fill {
+            let fill = Shape::rect_filled(rect, radius, color32(fill));
+            ui.painter().set(below, fill);
+        }
+        if let Some(line) = self.line {
+            let line = Stroke::new(self.line_width, color32(line));
+            let line = Shape::rect_stroke(rect, radius, line, StrokeKind::Inside);
+            ui.painter().set(above, line);
         }
     }
 
@@ -104,7 +126,8 @@ impl Surface {
     }
 }
 
-fn faint(color: Color, opacity: f32) -> Color {
+/// A colour of which only a share is there.
+pub(crate) fn faint(color: Color, opacity: f32) -> Color {
     Color {
         a: (f32::from(color.a) * opacity).round() as u8,
         ..color

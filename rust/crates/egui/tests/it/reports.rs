@@ -3,9 +3,13 @@
 
 use std::process::Command;
 
-use egui::Context;
+use egui::{Context, Id, Ui};
+use pickman_egui::shared::FieldScope;
 use pickman_egui::theme::report;
-use pickman_egui::{Button, ButtonSize, Color, Fonts, Icon, Theme};
+use pickman_egui::{
+    Button, ButtonSize, Color, Fonts, Icon, Label, RadioGroup, RadioGroupItem, Tabs, TabsItem, Theme, Toggle,
+    ToggleGroup, ToggleGroupItem,
+};
 
 use crate::frames::{frame, rested};
 
@@ -114,5 +118,109 @@ fn a_button_that_shows_only_an_icon_and_has_none_is_one_line() {
     assert_eq!(
         lines,
         ["pickman: Button \"Show key\": the size iconSm shows only an icon, and there is none."]
+    );
+}
+
+#[test]
+fn a_group_without_a_name_is_one_line_unless_a_field_or_a_label_names_it() {
+    let test = "a_group_without_a_name_is_one_line_unless_a_field_or_a_label_names_it";
+    let lines = reported(test, || {
+        let ctx = rested();
+        let radio = |ui: &mut Ui, id: &str| {
+            let items = vec![RadioGroupItem::new("a", "A")];
+            RadioGroup::new(items, &mut None).id(Id::unique(id)).show(ui);
+        };
+        let toggle = |ui: &mut Ui, id: &str| {
+            let items = vec![ToggleGroupItem::new("a", "A")];
+            ToggleGroup::new(items, &mut None).id(Id::unique(id)).show(ui);
+        };
+        // These are named: by a Field, by a Label before them and by one after them.
+        for ms in [16.0, 32.0] {
+            frame(&ctx, ms, |ui| {
+                let field = FieldScope {
+                    label: Some("Speed".into()),
+                    ..FieldScope::default()
+                };
+                field.clone().show(ui, |ui| radio(ui, "in a field"));
+                field.show(ui, |ui| toggle(ui, "in a field too"));
+                Label::new("Speed").control(Id::unique("behind")).show(ui);
+                radio(ui, "behind");
+                toggle(ui, "before");
+                Label::new("Theme").control(Id::unique("before")).show(ui);
+            });
+        }
+        eprintln!("pickman: up to here nothing was wrong");
+        for ms in [48.0, 64.0] {
+            frame(&ctx, ms, |ui| {
+                radio(ui, "alone");
+                toggle(ui, "alone too");
+            });
+        }
+    });
+    let Some(lines) = lines else { return };
+    assert_eq!(
+        lines,
+        [
+            "pickman: up to here nothing was wrong",
+            "pickman: RadioGroup: it has no `label`, and neither a Field nor a Label names it.",
+            "pickman: ToggleGroup: it has no `label`, and neither a Field nor a Label names it.",
+        ]
+    );
+}
+
+#[test]
+fn a_value_that_no_item_has_or_two_have_is_one_line() {
+    let lines = reported("a_value_that_no_item_has_or_two_have_is_one_line", || {
+        let ctx = rested();
+        for ms in [16.0, 32.0] {
+            frame(&ctx, ms, |ui| {
+                let items = ["light", "light", "dark"].map(|value| ToggleGroupItem::new(value, value));
+                let mut value = Some("sepia".to_owned());
+                ToggleGroup::new(items.into(), &mut value).label("Theme").show(ui);
+                let items = ["quick", "deep"].map(|value| RadioGroupItem::new(value, value));
+                RadioGroup::new(items.into(), &mut Some("slow".to_owned()))
+                    .label("Speed")
+                    .show(ui);
+                let items = vec![TabsItem::new("general", "General")];
+                Tabs::new("Settings", items, &mut Some("keys".to_owned())).show(ui);
+            });
+        }
+    });
+    let Some(lines) = lines else { return };
+    assert_eq!(
+        lines,
+        [
+            "pickman: ToggleGroup \"light\": two items have this value, and the first one counts.",
+            "pickman: ToggleGroup: \"sepia\" is the value of no item.",
+            "pickman: RadioGroup: \"slow\" is the value of no item.",
+            "pickman: Tabs: \"keys\" is the value of no item.",
+        ]
+    );
+}
+
+#[test]
+fn a_hidden_label_without_an_icon_is_one_line() {
+    let lines = reported("a_hidden_label_without_an_icon_is_one_line", || {
+        let ctx = rested();
+        for ms in [16.0, 32.0] {
+            frame(&ctx, ms, |ui| {
+                Toggle::new("Bold", &mut false).label_hidden(true).show(ui);
+                let items = vec![
+                    ToggleGroupItem::new("italic", "Italic").label_hidden(true),
+                    ToggleGroupItem::new("wide", "Wide")
+                        .label_hidden(true)
+                        .icon(Icon::Eye),
+                ];
+                ToggleGroup::new(items, &mut None).label("Format").show(ui);
+            });
+        }
+    });
+    let Some(lines) = lines else { return };
+    assert_eq!(
+        lines,
+        [
+            "pickman: Toggle \"Bold\": labelHidden is true, and there is no icon.",
+            "pickman: ToggleGroup \"Italic\": labelHidden is true, and there is no icon.",
+        ]
     );
 }
