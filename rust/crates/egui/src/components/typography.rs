@@ -1,17 +1,15 @@
 #[rustfmt::skip]
 pub(crate) mod look;
 
-use egui::text::LayoutJob;
-use egui::{Color32, Role, Sense, Ui, WidgetInfo, vec2};
+use egui::Ui;
 
-use crate::shared::{part, take_room};
-use crate::theme::{Theme, color32};
+use crate::shared::{part, plain_text, take_room, text_job};
+use crate::theme::Theme;
 use look::{TypographyTone, TypographyVariant};
 
 /// Text in one of the kit's styles, as in `Typography::new("Hello").show(ui)`.
 ///
-/// It is as wide as its text. With `level` it is a heading for screen readers, without it a plain
-/// text. With `max_lines` the text ends with an ellipsis after that many lines.
+/// It is as wide as its text and at most as wide as its parent, and it wraps. The user can select and copy it.
 #[derive(Clone, Debug)]
 pub struct Typography {
     text: String,
@@ -52,7 +50,7 @@ impl Typography {
         self
     }
 
-    /// The text ends with an ellipsis after this many lines.
+    /// The text ends with an ellipsis after this many lines. A screen reader still gets all of it.
     #[must_use]
     pub fn max_lines(mut self, max_lines: f32) -> Self {
         self.max_lines = Some(max_lines as u32);
@@ -62,53 +60,15 @@ impl Typography {
     pub fn show(self, ui: &mut Ui) {
         let theme = Theme::of(ui.ctx());
         let id = ui.next_auto_id();
-        let style = look::text_text(self.variant);
-        let color = look::text_color(&theme.colors, self.tone);
-
-        let mut format = theme.format(style, color);
-        // Will paint in the right colour below.
-        format.color = Color32::PLACEHOLDER;
-
-        let available = ui.available_width();
-        let mut job = LayoutJob::single_section(self.text.clone(), format);
-        job.wrap.max_width = available;
-
-        // Clamp to max_lines if set.
-        let is_clamped = self.max_lines.is_some_and(|n| n > 0);
-        if let Some(max_lines) = self.max_lines
-            && max_lines > 0
-        {
+        let mut job = text_job(ui, &self.text, look::text_text(self.variant));
+        job.wrap.max_width = ui.available_width();
+        if let Some(max_lines) = self.max_lines.filter(|lines| *lines > 0) {
             job.wrap.max_rows = max_lines as usize;
-            job.wrap.break_anywhere = false;
         }
-
         let galley = ui.painter().layout_job(job);
-        let text_size = galley.size();
-
-        // Typography is as wide as its text, not the full width.
-        let size = vec2(text_size.x.min(available), text_size.y);
-        let rect = take_room(ui, size);
-
-        let response = ui.interact(rect, id, Sense::empty());
-
-        // AccessKit: heading or plain text.
-        if let Some(level) = self.level {
-            response.widget_info(|| WidgetInfo::labeled(Role::Heading, true, &self.text));
-            ui.ctx().accesskit_node_builder(id, |node| {
-                node.set_level(level.into());
-            });
-        } else {
-            response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &self.text));
-        }
-
-        // If clamped, give the full text to the screen reader.
-        if is_clamped && galley.elided {
-            ui.ctx().accesskit_node_builder(id, |node| {
-                node.set_label(self.text.clone());
-            });
-        }
-
+        let place = take_room(ui, galley.size());
+        let color = look::text_color(&theme.colors, self.tone);
+        let response = plain_text(ui, id, place.min, galley, color, self.level);
         part(ui, "text", &response);
-        ui.painter().galley(rect.min, galley, color32(color));
     }
 }

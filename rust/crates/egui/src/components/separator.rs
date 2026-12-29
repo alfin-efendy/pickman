@@ -1,13 +1,17 @@
 #[rustfmt::skip]
 pub(crate) mod look;
 
-use egui::{Role, Sense, Ui, WidgetInfo, vec2};
+use egui::accesskit::Orientation;
+use egui::{CornerRadius, Rect, Role, Sense, Ui, WidgetInfo, vec2};
 
-use crate::shared::{part, take_room};
+use crate::shared::{part, row_height, take_room};
 use crate::theme::{Theme, color32};
 use look::SeparatorOrientation;
 
 /// A line between two things, as in `Separator::new().show(ui)`.
+///
+/// A horizontal one is as wide as its parent. A vertical one stands in a row, such as `ui.horizontal(…)`, and is
+/// as high as that.
 #[derive(Clone, Debug)]
 pub struct Separator {
     orientation: SeparatorOrientation,
@@ -35,6 +39,7 @@ impl Separator {
         self
     }
 
+    /// A decorative one is hidden from screen readers.
     #[must_use]
     pub fn decorative(mut self, decorative: bool) -> Self {
         self.decorative = decorative;
@@ -44,35 +49,34 @@ impl Separator {
     pub fn show(self, ui: &mut Ui) {
         let theme = Theme::of(ui.ctx());
         let id = ui.next_auto_id();
-        let color = look::line_fill(&theme.colors);
-
-        let rect = match self.orientation {
-            SeparatorOrientation::Horizontal => {
-                let height = look::line_height(self.orientation).unwrap_or(1.0);
-                let width = ui.available_width();
-                take_room(ui, vec2(width, height))
+        let width = look::line_width(self.orientation);
+        let height = look::line_height(self.orientation);
+        let place = match (width, height) {
+            // It takes no height, or it would hold open the row that it is as high as.
+            (Some(width), _) if ui.layout().is_horizontal() => {
+                let taken = take_room(ui, vec2(width, 0.0));
+                Rect::from_x_y_ranges(taken.x_range(), row_height(ui))
             }
-            SeparatorOrientation::Vertical => {
-                let width = look::line_width(self.orientation).unwrap_or(1.0);
-                // A vertical separator takes the height that its parent gives.
-                let height = ui.available_height();
-                take_room(ui, vec2(width, height))
+            (width, height) => {
+                let room = ui.available_size_before_wrap();
+                take_room(ui, vec2(width.unwrap_or(room.x), height.unwrap_or(room.y)))
             }
         };
 
-        let response = ui.interact(rect, id, Sense::empty());
-        if self.decorative {
-            response.widget_info(|| WidgetInfo::new(Role::GenericContainer));
-        } else {
-            // Splitter is an input in egui, so it needs a label for accessibility.
-            response.widget_info(|| WidgetInfo::labeled(Role::Splitter, true, "separator"));
-            // Mark read-only: a separator is not interactive.
+        let response = ui.interact(place, id, Sense::empty());
+        if !self.decorative {
+            response.widget_info(|| WidgetInfo::new(Role::Splitter));
             ui.ctx().accesskit_node_builder(id, |node| {
+                // Else it would be a control that the user can move, and needs a name.
                 node.set_read_only();
+                node.set_orientation(match self.orientation {
+                    SeparatorOrientation::Horizontal => Orientation::Horizontal,
+                    SeparatorOrientation::Vertical => Orientation::Vertical,
+                });
             });
         }
-
         part(ui, "line", &response);
-        ui.painter().rect_filled(rect, 0.0, color32(color));
+        let color = color32(look::line_fill(&theme.colors));
+        ui.painter().rect_filled(place, CornerRadius::ZERO, color);
     }
 }

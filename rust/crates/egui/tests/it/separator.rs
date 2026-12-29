@@ -1,82 +1,76 @@
-//! Separator: a line between two things.
+//! Separator: what a case of its contract cannot say.
 
-use egui::RawInput;
-use egui::accesskit::Role;
+use std::cell::Cell;
+
+use egui::accesskit::{Orientation, Role};
+use egui::{Sense, Ui, vec2};
+use pickman_egui::theme::color32;
 use pickman_egui::{Separator, SeparatorOrientation};
+use pickman_tokens::Colors;
 
 use crate::stage::Stage;
 
-// --- Decorative is not announced ---
+fn vertical() -> Separator {
+    Separator::new().orientation(SeparatorOrientation::Vertical)
+}
 
 #[test]
-fn decorative_separator_is_not_announced() {
+fn a_horizontal_one_is_as_wide_as_its_parent() {
     let stage = Stage::open(|ui| {
+        ui.set_max_width(320.0);
         Separator::new().show(ui);
     });
-    // A decorative separator has role GenericContainer, never Splitter.
-    // Check that no Splitter node exists.
-    let mut has_splitter = false;
-    stage.ctx.enable_accesskit();
-    let mut output = stage.ctx.run_ui(RawInput::default(), |ui| {
-        Separator::new().show(ui);
+    assert_eq!(stage.part("line").size(), vec2(320.0, 1.0));
+    let line = stage.fill_of(stage.part("line"));
+    assert_eq!(line.fill, color32(Colors::LIGHT.border));
+}
+
+/// A row in which a Separator stands between something low and something of another height.
+fn row(ui: &mut Ui, height: f32) {
+    ui.spacing_mut().interact_size.y = 0.0;
+    ui.horizontal(|ui| {
+        ui.allocate_exact_size(vec2(20.0, 10.0), Sense::empty());
+        vertical().show(ui);
+        ui.allocate_exact_size(vec2(20.0, height), Sense::empty());
     });
-    let update = output.platform_output.accesskit_update.take();
-    output.drop_without_applying_deltas();
-    if let Some(tree) = update {
-        for (_, node) in &tree.nodes {
-            if node.role() == Role::Splitter {
-                has_splitter = true;
-            }
-        }
+}
+
+#[test]
+fn a_vertical_one_is_as_high_as_the_row_around_it_in_every_frame() {
+    let height = Cell::new(20.0);
+    let mut stage = Stage::open(|ui| row(ui, height.get()));
+    for wanted in [20.0, 50.0, 30.0] {
+        height.set(wanted);
+        // Also in the first frame, and also when the row gets lower.
+        stage.frame(0.0, Vec::new());
+        assert_eq!(stage.part("line").size(), vec2(1.0, wanted));
+        assert_eq!(stage.fill().rect, stage.part("line"));
     }
-    assert!(
-        !has_splitter,
-        "decorative separator should not have Splitter role"
-    );
+    stage.rest();
+    assert!(stage.is_at_rest());
 }
 
 #[test]
-fn not_decorative_is_announced_as_separator() {
-    let stage = Stage::open(|ui| {
-        Separator::new().decorative(false).show(ui);
-    });
-    let node = stage.node(Role::Splitter);
-    assert_eq!(node.role(), Role::Splitter);
-}
+fn a_screen_reader_gets_it_only_when_it_is_not_decorative() {
+    let stage = Stage::open(|ui| Separator::new().show(ui));
+    let id = stage.id_of("line").accesskit_id();
+    assert!(stage.nodes(Role::Splitter).is_empty());
+    assert!(!stage.has_node(id));
 
-// --- Horizontal fills width ---
-
-#[test]
-fn horizontal_separator_fills_width() {
-    let stage = Stage::open(|ui| {
-        Separator::new().show(ui);
-    });
-    let line = stage.part("line");
-    assert!(
-        line.width() > 100.0,
-        "horizontal separator should fill width, got {}",
-        line.width()
-    );
-    assert!(
-        (line.height() - 1.0).abs() < 0.5,
-        "horizontal separator should be 1px high, got {}",
-        line.height()
-    );
-}
-
-// --- Vertical has 1px width ---
-
-#[test]
-fn vertical_separator_has_1px_width() {
-    let stage = Stage::open(|ui| {
-        Separator::new()
-            .orientation(SeparatorOrientation::Vertical)
-            .show(ui);
-    });
-    let line = stage.part("line");
-    assert!(
-        (line.width() - 1.0).abs() < 0.5,
-        "vertical separator should be 1px wide, got {}",
-        line.width()
-    );
+    for (orientation, wanted) in [
+        (SeparatorOrientation::Horizontal, Orientation::Horizontal),
+        (SeparatorOrientation::Vertical, Orientation::Vertical),
+    ] {
+        let stage = Stage::open(|ui| {
+            ui.set_max_height(40.0);
+            Separator::new()
+                .orientation(orientation)
+                .decorative(false)
+                .show(ui);
+        });
+        let node = stage.node(Role::Splitter);
+        assert_eq!(node.orientation(), Some(wanted));
+        // It has no word that nobody could translate.
+        assert_eq!(node.label(), None);
+    }
 }
