@@ -1,0 +1,148 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "RadioGroup",
+  "use": "One choice of a few, all visible.",
+  "insteadOf": { "Select": "there are more than about five options" },
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "label": { "type": "string", "required": "outsideField", "about": "Drawn by a Field around it, else announced only." },
+    "items": {
+      "type": "list",
+      "required": true,
+      "entries": {
+        "item": {
+          "value": { "type": "string", "required": true },
+          "label": { "type": "string", "required": true },
+          "description": { "type": "string" },
+          "disabled": { "type": "boolean", "default": false }
+        }
+      }
+    },
+    "value": { "type": "entry", "default": null, "event": "onValueChange" },
+    "invalid": { "type": "boolean", "default": false },
+    "disabled": { "type": "boolean", "default": false },
+    "name": { "type": "string", "only": ["web"], "about": "Name of the value in a form." }
+  },
+  "parts": {
+    "list": {
+      "gap": "{space.s12}",
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } }
+    },
+    "ring": {
+      "on": "page",
+      "width": 20,
+      "height": 20,
+      "radius": "{radius.full}",
+      "lineWidth": 2,
+      "line": {
+        "state": {
+          "rest": {
+            "choice": {
+              "rest": "{color.outline}",
+              "selected": "{color.primary.outline}"
+            }
+          },
+          "error": "{color.destructive.outline}"
+        }
+      },
+      "ring": { "state": { "focus": "{color.ring}" } },
+      "ringWidth": 2,
+      "ringGap": 2,
+      "scale": { "state": { "rest": 1, "pressed": 0.92 } }
+    },
+    "dot": {
+      "on": "ring",
+      "size": 8,
+      "fill": "{color.primary.outline}"
+    },
+    "label": {
+      "on": "ring",
+      "text": "{text.label}",
+      "color": "{color.foreground}",
+      "gap": "{space.s12}"
+    },
+    "description": {
+      "text": "{text.caption}",
+      "color": "{color.mutedForeground}",
+      "gap": 2
+    }
+  },
+  "numbers": {
+    "itemMinHeight": { "value": 36, "unit": "px", "about": "In Flutter an item is at least this high, so that two rows stand 48 apart from top to top with the gap.", "only": ["flutter"] }
+  },
+  "motion": [
+    { "what": "ring.scale", "when": "pressed or released", "spring": "{motion.spring.press}" },
+    { "what": "dot.x", "when": "value changes", "spring": "{motion.spring.glide}" },
+    { "what": "dot.y", "when": "value changes", "spring": "{motion.spring.glide}" },
+    { "what": "dot.scale", "when": "first dot appears", "from": 0.5, "to": 1, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" }
+  ],
+  "keys": [
+    { "key": "ArrowUp, ArrowDown, ArrowLeft, ArrowRight", "does": "Moves and chooses." },
+    { "key": "Space", "does": "Chooses the item that has the focus." }
+  ],
+  "access": {
+    "role": "radiogroup",
+    "name": "label",
+    "states": ["invalid", "disabled"],
+    "press": { "device": { "pointer": 24, "touch": 48 } },
+    "parts": {
+      "ring": { "role": "radio", "name": "label", "states": ["checked", "disabled"] }
+    }
+  },
+  "cases": [
+    {
+      "it": "is announced as a radio group with its label",
+      "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }] },
+      "do": [],
+      "expect": { "access": { "role": "radiogroup", "name": "Speed" } }
+    },
+    {
+      "it": "chooses the next item with ArrowDown",
+      "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }], "value": "quick" },
+      "do": [{ "focus": "ring/quick" }, { "key": "ArrowDown" }],
+      "expect": { "options": { "value": "balanced" }, "events": [["onValueChange", "balanced"]], "focus": "ring/balanced" }
+    },
+    {
+      "it": "wraps from the last item to the first with ArrowDown",
+      "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }], "value": "thorough" },
+      "do": [{ "focus": "ring/thorough" }, { "key": "ArrowDown" }],
+      "expect": { "options": { "value": "quick" }, "events": [["onValueChange", "quick"]], "focus": "ring/quick" }
+    },
+    {
+      "it": "skips a disabled item with ArrowDown",
+      "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced", "disabled": true }, { "value": "thorough", "label": "Thorough" }], "value": "quick" },
+      "do": [{ "focus": "ring/quick" }, { "key": "ArrowDown" }],
+      "expect": { "options": { "value": "thorough" }, "events": [["onValueChange", "thorough"]], "focus": "ring/thorough" }
+    },
+    {
+      "it": "chooses the first item with Space when nothing is chosen",
+      "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }] },
+      "do": [{ "key": "Tab" }, { "key": "Space" }],
+      "expect": { "options": { "value": "quick" }, "events": [["onValueChange", "quick"]], "focus": "ring/quick" }
+    },
+    {
+      "it": "does nothing while disabled",
+      "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }], "disabled": true },
+      "do": [{ "press": "ring/quick" }],
+      "expect": { "events": [], "access": { "role": "radiogroup", "name": "Speed", "disabled": true } }
+    },
+    {
+      "it": "is skipped by Tab while disabled",
+      "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }], "disabled": true },
+      "do": [{ "key": "Tab" }],
+      "expect": { "focus": null }
+    },
+    {
+      "it": "shows a value that the application sets and fires nothing",
+      "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }] },
+      "do": [{ "set": { "value": "balanced" } }],
+      "expect": { "events": [], "accessOf": { "ring/balanced": { "role": "radio", "name": "Balanced", "checked": true } } }
+    }
+  ]
+}

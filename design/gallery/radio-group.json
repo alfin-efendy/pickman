@@ -1,0 +1,13 @@
+{
+  "examples": [
+    { "name": "chosen", "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }], "value": "balanced" } },
+    { "name": "none-chosen", "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }] } },
+    { "name": "with-description", "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick", "description": "Fastest results, less detail." }, { "value": "balanced", "label": "Balanced", "description": "A good mix of speed and detail." }, { "value": "thorough", "label": "Thorough", "description": "Every detail, takes longer." }], "value": "balanced" } },
+    { "name": "focus", "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }], "value": "balanced" }, "do": [{ "focus": "ring/balanced" }] },
+    { "name": "pressed", "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }], "value": "balanced" }, "do": [{ "hold": { "part": "ring/quick", "ms": 500 } }] },
+    { "name": "disabled", "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }], "value": "balanced", "disabled": true } },
+    { "name": "disabled-item", "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced", "disabled": true }, { "value": "thorough", "label": "Thorough" }], "value": "quick" } },
+    { "name": "invalid", "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }], "invalid": true } },
+    { "name": "large-text", "with": { "label": "Speed", "items": [{ "value": "quick", "label": "Quick" }, { "value": "balanced", "label": "Balanced" }, { "value": "thorough", "label": "Thorough" }], "value": "balanced" }, "textScale": 2 }
+  ]
+}
