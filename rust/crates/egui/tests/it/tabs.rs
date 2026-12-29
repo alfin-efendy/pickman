@@ -729,6 +729,38 @@ fn the_focus_stays_in_a_panel_whose_content_changes() {
 }
 
 #[test]
+fn a_panel_replaces_its_lost_stop_but_never_takes_the_focus_from_outside() {
+    let held = Held::new("general");
+    let disabled = Cell::new(false);
+    let mut stage = Stage::open(|ui| {
+        let text = TabsItem::new("general", "General").content(|ui| {
+            Typography::new("General settings").show(ui);
+        });
+        let controls = TabsItem::new("model", "Model").content(|ui| {
+            Button::new("Replace").disabled(disabled.get()).show(ui);
+            use_as(ui, "next", |ui| Button::new("Disconnect").show(ui));
+        });
+        held.show_items(ui, vec![text, controls], |tabs| tabs);
+        use_as(ui, "after", |ui| Button::new("After").show(ui));
+    });
+    stage.key(Key::Tab);
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("panel/general"));
+    held.set("model");
+    stage.wait(300.0);
+    assert_eq!(stage.focus().as_deref(), Some("control"));
+    disabled.set(true);
+    stage.rest();
+    assert_eq!(stage.focus().as_deref(), Some("next.control"));
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("after.control"));
+    held.set("general");
+    stage.wait(300.0);
+    assert_eq!(stage.focus().as_deref(), Some("after.control"));
+    assert!(held.events.borrow().is_empty());
+}
+
+#[test]
 fn a_panel_that_is_gone_leaves_nothing_behind() {
     let value = Cell::new(0_u32);
     let mut stage = Stage::open(|ui| {

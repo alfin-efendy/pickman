@@ -452,7 +452,7 @@ impl PanelFocus {
         };
         Self {
             on_panel: focused == Some(panel),
-            inside: focused.filter(stood_inside),
+            inside: focused.filter(|id| *id == before || stood_inside(id)),
             from_behind: is_new && via == Some(FocusDirection::Previous),
         }
     }
@@ -474,7 +474,12 @@ impl PanelFocus {
         let ctx = ui.ctx();
         let focused = ctx.memory(|memory| memory.focused());
         let is_gone = |id: &Id| {
-            focused == Some(*id) && !ctx.viewport(|viewport| viewport.this_pass.widgets.contains(*id))
+            ctx.viewport(|viewport| match viewport.this_pass.widgets.get(*id) {
+                None => focused == Some(*id),
+                // egui has already surrendered the focus of a newly disabled child. Do not
+                // reclaim a focus that went elsewhere, or one that Tab is still moving.
+                Some(widget) => !widget.enabled && focused.is_none(),
+            })
         };
         let is_free = self.on_panel && focused == Some(panel) || self.inside.as_ref().is_some_and(is_gone);
         if !is_free || !ui.is_enabled() {
