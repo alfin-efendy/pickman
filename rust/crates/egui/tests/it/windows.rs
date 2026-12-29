@@ -3,10 +3,11 @@
 use std::cell::Cell;
 
 use egui::{
-    Context, Event, Id, Pos2, RawInput, Rect, Sense, Ui, UiBuilder, Vec2, ViewportId, ViewportInfo, pos2,
-    vec2,
+    Context, Event, Id, Pos2, RawInput, Rect, Sense, Shape, Ui, UiBuilder, Vec2, ViewportId, ViewportInfo,
+    pos2, vec2,
 };
 use pickman_egui::shared::{PressOptions, pressable};
+use pickman_egui::{Checkbox, Label, Separator, SeparatorOrientation};
 
 use crate::stage::{button, light};
 
@@ -111,5 +112,62 @@ fn two_small_controls_meet_half_way_wherever_they_stand_in_the_other_window() {
             wanted,
             "{away} from the left one"
         );
+    }
+}
+#[test]
+fn a_window_that_opens_in_the_middle_of_another_takes_nothing_from_it() {
+    let second = ViewportId::from_hash_of("second");
+    let input = |window: ViewportId, now: f64| {
+        let mut input = RawInput {
+            viewport_id: window,
+            time: Some(now),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))),
+            ..RawInput::default()
+        };
+        for window in [ViewportId::ROOT, second] {
+            input.viewports.insert(window, ViewportInfo::default());
+        }
+        input
+    };
+    let ctx = Context::default();
+    ctx.enable_accesskit();
+    light().apply(&ctx);
+    let id = Id::unique("accept");
+    let vertical = || Separator::new().orientation(SeparatorOrientation::Vertical);
+    // The name of the Checkbox, and how high the line in the row is.
+    let frame = |now: f64, height: f32| {
+        let mut output = ctx.run_ui(input(ViewportId::ROOT, now), |ui| {
+            Label::new("Accept terms").control(id).show(ui);
+            ui.horizontal_top(|ui| {
+                vertical().show(ui);
+                ui.allocate_exact_size(vec2(20.0, height), Sense::empty());
+            });
+            // As egui draws a window that the code of another one shows.
+            let ctx = ui.ctx().clone();
+            let inner = ctx.run_ui(input(second, now), |ui| {
+                Label::new("Other").control(Id::unique("other")).show(ui);
+                ui.horizontal(|ui| vertical().show(ui));
+            });
+            inner.drop_without_applying_deltas();
+            Checkbox::new("Own", &mut false).id(id).show(ui);
+        });
+        let shapes = core::mem::take(&mut output.shapes).into_iter();
+        let line = shapes.filter_map(|clipped| match clipped.shape {
+            Shape::Rect(shape) if shape.rect.width() == 1.0 => Some(shape.rect.height()),
+            _ => None,
+        });
+        let line = line.collect::<Vec<_>>().pop();
+        let update = output.platform_output.accesskit_update.take();
+        output.drop_without_applying_deltas();
+        let mut nodes = update.map(|update| update.nodes).unwrap_or_default().into_iter();
+        let node = nodes.find(|(node, _)| *node == id.accesskit_id());
+        (node.and_then(|(_, node)| node.label().map(str::to_owned)), line)
+    };
+    for now in [0.0, 1.0, 2.0] {
+        frame(now, 30.0);
+    }
+    for (now, height) in [(3.0, 30.0), (4.0, 50.0), (5.0, 40.0)] {
+        let wanted = (Some("Accept terms".to_owned()), Some(height));
+        assert_eq!(frame(now, height), wanted);
     }
 }

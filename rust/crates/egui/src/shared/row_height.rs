@@ -1,6 +1,6 @@
 //! How high a row is in which something stands that is as high as all of it.
 
-use egui::{Id, Plugin, Rangef, Ui};
+use egui::{Id, Plugin, Rangef, Ui, ViewportId};
 
 /// From where to where the row goes that `ui` lays out, with what comes only later in it.
 ///
@@ -13,14 +13,14 @@ pub fn row_height(ui: &Ui) -> Rangef {
     let last = ctx.viewport(|viewport| viewport.prev_pass.widgets.get(row).map(|row| row.rect));
     let place = last.unwrap_or_else(|| ui.min_rect()).y_range();
     let rows = ctx.plugin_or_default::<Rows>();
-    rows.lock().taken.push((row, place));
+    rows.lock().taken.push((ctx.viewport_id(), row, place));
     place
 }
 
-/// What was taken for the places of rows in this pass.
+/// What was taken for the places of rows in this pass of each window. One can be drawn in the middle of another.
 #[derive(Default)]
 struct Rows {
-    taken: Vec<(Id, Rangef)>,
+    taken: Vec<(ViewportId, Id, Rangef)>,
 }
 
 impl Plugin for Rows {
@@ -28,13 +28,15 @@ impl Plugin for Rows {
         "pickman rows"
     }
 
-    fn on_begin_pass(&mut self, _: &mut Ui) {
-        self.taken.clear();
+    fn on_begin_pass(&mut self, ui: &mut Ui) {
+        let window = ui.ctx().viewport_id();
+        self.taken.retain(|(of, ..)| *of != window);
     }
 
     fn on_end_pass(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx();
-        for (row, taken) in self.taken.drain(..) {
+        let window = ctx.viewport_id();
+        for (_, row, taken) in self.taken.extract_if(.., |(of, ..)| *of == window) {
             let is = ctx.viewport(|viewport| viewport.this_pass.widgets.get(row).map(|row| row.rect));
             if is.is_some_and(|is| is.is_finite() && is.y_range() != taken) {
                 ctx.request_discard("a row is higher or lower than before");
