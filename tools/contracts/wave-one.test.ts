@@ -386,7 +386,9 @@ test("an empty Select shows the words of an empty Combobox", () => {
 })
 
 test("a Combobox says what is active, what the chevron does and what is announced", () => {
-  const { input, chevron, highlight } = contract("Combobox").parts
+  const { input, chevron, highlight, list } = contract("Combobox").parts
+  expect(list!.about).toContain("With `filter` off it shows all the options the application gives it")
+  expect(list!.about).toContain("without regard to case or accents")
   expect(highlight!.about).toContain("the chosen row is active, and without a choice none is")
   expect(highlight!.about).toContain("The first match becomes active as soon as something is typed")
   expect(chevron!.about).toContain("closes the list")
@@ -834,6 +836,20 @@ describe("the cases that components.md and the tickets ask for", () => {
           events: [],
           focus: null,
           access: DISABLED,
+        },
+      },
+    ],
+    [
+      "Combobox",
+      "with filter off, a row need not contain the query and loading keeps the text and list",
+      {
+        with: { filter: false, options: [{ value: "swift", label: "Swift" }] },
+        do: [{ press: "trigger" }, { type: "bird" }, { set: { loading: true } }],
+        expect: {
+          options: { open: true, query: "bird" },
+          events: [["onOpenChange", true], ...typed("bird")],
+          visible: { "row/swift": true, spinner: true },
+          focus: "input",
         },
       },
     ],

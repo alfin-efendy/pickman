@@ -79,7 +79,7 @@ A Spinner in place of the chevron, while `loading`.
 
 ### `list`
 
-As wide as the trigger. It holds the options whose label contains what was typed, in their given order, and all of them before the user types. Its rows do not move while it opens. Opened with a key, it is there at once. The two corners of the list at the trigger go from 0 to 16, and those of the trigger at the list go to 0 and back to half the height of the trigger, which is 20 for a height of 40.
+As wide as the trigger. It shows all the options before the user types. With `filter` on it then shows those whose label contains what was typed, without regard to case or accents. With `filter` off it shows all the options the application gives it. In both cases it keeps their order. Its rows do not move while it opens. Opened with a key, it is there at once. The two corners of the list at the trigger go from 0 to 16, and those of the trigger at the list go to 0 and back to half the height of the trigger, which is 20 for a height of 40.
 
 | Property | Value |
 |---|---|
@@ -238,7 +238,7 @@ Only in Flutter: the first row of the card, with the `label`.
 | `ArrowUp` | Goes to the row before. | all |
 | `Enter` | Chooses the active row and closes. Without one it does nothing. | all |
 | `Home`, `End` | Stay with the text. | all |
-| `A letter` | Opens the list, and leaves the options whose label contains the text. | all |
+| `A letter` | Opens the list. With `filter` on, leaves the options whose label contains the text. With it off, the application chooses which options to show. | all |
 | `Escape` | Closes and brings back the label of the chosen option. | all |
 | `Tab` | Leaves the field, which does the same as Escape. | all |
 

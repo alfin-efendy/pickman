@@ -70,7 +70,7 @@
     "chevron": { "about": "The icon `chevron` at the end of the trigger. A press on it while the list is open closes the list and does not open it again.", "on": "trigger", "size": 16, "color": "{color.mutedForeground}" },
     "spinner": { "about": "A Spinner in place of the chevron, while `loading`.", "on": "trigger", "size": 16 },
     "list": {
-      "about": "As wide as the trigger. It holds the options whose label contains what was typed, in their given order, and all of them before the user types. Its rows do not move while it opens. Opened with a key, it is there at once. The two corners of the list at the trigger go from 0 to 16, and those of the trigger at the list go to 0 and back to half the height of the trigger, which is 20 for a height of 40.",
+      "about": "As wide as the trigger. It shows all the options before the user types. With `filter` on it then shows those whose label contains what was typed, without regard to case or accents. With `filter` off it shows all the options the application gives it. In both cases it keeps their order. Its rows do not move while it opens. Opened with a key, it is there at once. The two corners of the list at the trigger go from 0 to 16, and those of the trigger at the list go to 0 and back to half the height of the trigger, which is 20 for a height of 40.",
       "on": "page",
       "offset": 8,
       "paddingX": "{space.s8}",
@@ -177,7 +177,7 @@
     { "key": "ArrowUp", "does": "Goes to the row before." },
     { "key": "Enter", "does": "Chooses the active row and closes. Without one it does nothing." },
     { "key": "Home, End", "does": "Stay with the text." },
-    { "key": "A letter", "does": "Opens the list, and leaves the options whose label contains the text." },
+    { "key": "A letter", "does": "Opens the list. With `filter` on, leaves the options whose label contains the text. With it off, the application chooses which options to show." },
     { "key": "Escape", "does": "Closes and brings back the label of the chosen option." },
     { "key": "Tab", "does": "Leaves the field, which does the same as Escape." }
   ],
@@ -219,6 +219,17 @@
         "events": [["onOpenChange", true], ["onQueryChange", "k"], ["onQueryChange", "ke"], ["onQueryChange", "kes"]],
         "focus": "input",
         "visible": { "row/kestrel-3-large-2026-11-preview": true, "row/merlin-1-code": false, "row/merlin-1-code-mini": false }
+      }
+    },
+    {
+      "it": "shows the options of the application with filter off, and keeps the list and the query while loading",
+      "with": { "label": "Species", "filter": false, "options": [{ "kind": "option", "value": "swift", "label": "Swift" }] },
+      "do": [{ "press": "trigger" }, { "type": "bird" }, { "set": { "loading": true } }],
+      "expect": {
+        "options": { "open": true, "query": "bird" },
+        "events": [["onOpenChange", true], ["onQueryChange", "b"], ["onQueryChange", "bi"], ["onQueryChange", "bir"], ["onQueryChange", "bird"]],
+        "visible": { "row/swift": true, "spinner": true },
+        "focus": "input"
       }
     },
     {
