@@ -35,7 +35,7 @@ jobs:
           curl --fail --silent --show-error --location --retry 3 --remote-name-all \
             "$releases/bun-windows-x64.zip" "$releases/SHASUMS256.txt"
           grep ' bun-windows-x64.zip$' SHASUMS256.txt | sha256sum --check --strict -
-          unzip -q bun-windows-x64.zip
+          /c/Windows/System32/tar.exe -xf bun-windows-x64.zip
           cygpath -w "$PWD/bun-windows-x64" >> "$GITHUB_PATH"
 
       - name: Install Rust of versions.json
