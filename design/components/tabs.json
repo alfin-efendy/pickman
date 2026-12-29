@@ -7,7 +7,7 @@
 
     "flutter": "Not built yet.",
 
-    "egui": "Not built yet."
+    "egui": true
   },
   "options": {
     "label": { "type": "string", "required": true, "about": "Name of the list, announced only." },

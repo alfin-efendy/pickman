@@ -387,6 +387,7 @@ export function listedOf(model: Model, gallery: Gallery | undefined): string {
 /** What every mount needs. It stands in the file from the start, so that no component adds to it. */
 export const SHARED = `#![allow(
     clippy::too_many_arguments,
+    clippy::type_complexity,
     reason = "a component with several contents takes each of them"
 )]
 
