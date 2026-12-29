@@ -86,7 +86,8 @@ export 'switch/switch.dart' show PmSwitch;
 // end of Switch
 
 // Tabs
-// not built yet
+export 'tabs/tabs.dart' show PmTabs;
+export 'tabs/look.g.dart' show PmTabsItem, PmTabsVariant;
 // end of Tabs
 
 // Textarea
