@@ -56,6 +56,7 @@ impl<'a> Switch<'a> {
                 of: look::thumb_scale,
                 motion: &look::THUMB_SCALE_MOTION,
             }),
+            by_label: true,
             ..PressOptions::new(look::press_area())
         };
         let press = pressable(ui, id, rect, options);

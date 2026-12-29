@@ -9,7 +9,9 @@ use egui::{
 };
 
 use super::focus::{focus_by_pointer, focused_by_key};
+use super::kept::{keep, kept};
 use super::look::{Movement, States};
+use super::names::pressed_by_label;
 use crate::theme::Theme;
 
 /// How a control takes a press.
@@ -26,6 +28,8 @@ pub struct PressOptions {
     pub busy: bool,
     pub scale: Option<PressScale>,
     pub focus: TakesFocus,
+    /// A press on its Label presses it too, as a Checkbox and a Switch. Every other control only gets the focus.
+    pub by_label: bool,
 }
 
 /// How a control comes to the focus.
@@ -58,6 +62,7 @@ impl PressOptions {
             busy: false,
             scale: None,
             focus: TakesFocus::InOrder,
+            by_label: false,
         }
     }
 }
@@ -69,8 +74,8 @@ pub struct Press {
     pub response: Response,
     /// Whether hover, pressed and focus hold. The other states are for the component to set.
     pub states: States,
-    /// Whether it was pressed: with a pointer that lets go inside, with a key that goes down, or by a
-    /// screen reader.
+    /// Whether it was pressed: with a pointer that lets go inside, with a key that goes down, by a screen
+    /// reader, or on its Label when it takes that.
     pub fires: bool,
     /// The scale of this frame, for `moved`.
     pub scale: f32,
@@ -110,7 +115,8 @@ pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Pres
     }
     let by_key = goes_down(ctx, id, options.keys)
         || ctx.input(|input| input.has_accesskit_action_request(id, accesskit::Action::Click));
-    let fires = takes_press && (pointer.lets_go_inside || by_key);
+    let by_label = options.by_label && pressed_by_label(ctx, id);
+    let fires = takes_press && (pointer.lets_go_inside || by_key || by_label);
     if fires && by_key && may_focus {
         // A panel that opens now gives the focus back to this control.
         response.request_focus();
@@ -147,9 +153,7 @@ fn press_area(ui: &Ui, id: Id, rect: Rect, least: f32) -> Rect {
     if full == rect {
         return rect;
     }
-    let window = ui.ctx().viewport_id();
-    let place = |id: Id| id.with(("place", window));
-    ui.data_mut(|data| data.insert_temp(place(id), rect));
+    keep(ui.ctx(), id, OwnPlace(rect));
     // Those of the last frame, because some come only after this one.
     let others: Vec<_> = ui.ctx().viewport(|viewport| {
         let widgets = viewport.prev_pass.widgets.get_layer(ui.layer_id());
@@ -162,7 +166,7 @@ fn press_area(ui: &Ui, id: Id, rect: Rect, least: f32) -> Rect {
     let mut area = full;
     for (other, taken) in others {
         // Another control that reaches out of its place meets this one half-way.
-        let own = ui.data(|data| data.get_temp::<Rect>(place(other)));
+        let own = own_place(ui.ctx(), other);
         let share = if own.is_some() { 0.5 } else { 1.0 };
         let taken = own.unwrap_or(taken);
         // How far it is away on each side, and how far the area reaches there. What holds the control, such
@@ -186,6 +190,15 @@ fn press_area(ui: &Ui, id: Id, rect: Rect, least: f32) -> Rect {
         }
     }
     area
+}
+
+/// The place of a control that is smaller than its press area.
+#[derive(Clone, Copy)]
+struct OwnPlace(Rect);
+
+/// The place of such a control, and nothing for any other widget.
+pub(super) fn own_place(ctx: &Context, id: Id) -> Option<Rect> {
+    kept::<OwnPlace>(ctx, id).map(|OwnPlace(place)| place)
 }
 
 /// The pointer went down on a control, and has not let go yet.

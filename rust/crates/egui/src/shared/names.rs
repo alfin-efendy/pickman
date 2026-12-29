@@ -1,8 +1,8 @@
 //! What a Label gives to its control: its name and its press.
 
-use egui::accesskit::{Action, ActionRequest, TreeId};
-use egui::{Context, Event, Id, Plugin, Ui, ViewportId};
+use egui::{Context, Id, Plugin, Ui, ViewportId};
 
+use super::focus::focus_by_pointer;
 use crate::theme::report;
 
 /// Gives a control the text of its Label as its name, which wins over its own `label`. It does not matter
@@ -20,12 +20,19 @@ pub fn needs_a_name(ctx: &Context, control: Id, component: &'static str) {
     names.lock().missing.push(missing);
 }
 
-/// Presses a control for its Label. It gets the press in the next frame, wherever it stands, and takes it as
-/// that of a screen reader.
+/// Tells a control that its Label was pressed. It has the focus in the next frame, wherever it stands. It
+/// changes only when it asks for that with `by_label` of its `PressOptions`, as a Checkbox and a Switch do.
 pub fn press_control(ctx: &Context, control: Id) {
     let names = ctx.plugin_or_default::<Names>();
     names.lock().presses.push((ctx.viewport_id(), control));
     ctx.request_repaint();
+}
+
+/// Whether the Label of this control was pressed.
+pub(super) fn pressed_by_label(ctx: &Context, control: Id) -> bool {
+    let window = ctx.viewport_id();
+    let names = ctx.plugin_opt::<Names>();
+    names.is_some_and(|names| names.lock().arrived.contains(&(window, control)))
 }
 
 #[derive(Default)]
@@ -35,6 +42,8 @@ struct Names {
     missing: Vec<(ViewportId, Id, &'static str)>,
     /// For the next frame.
     presses: Vec<(ViewportId, Id)>,
+    /// For this one.
+    arrived: Vec<(ViewportId, Id)>,
 }
 
 impl Plugin for Names {
@@ -46,19 +55,12 @@ impl Plugin for Names {
         let window = ui.ctx().viewport_id();
         self.given.retain(|(of, ..)| *of != window);
         self.missing.retain(|(of, ..)| *of != window);
-        self.presses.retain(|(of, control)| {
-            if *of != window {
-                return true;
-            }
-            let request = ActionRequest {
-                action: Action::Click,
-                target_tree: TreeId::ROOT,
-                target_node: control.accesskit_id(),
-                data: None,
-            };
-            ui.input_mut(|input| input.events.push(Event::AccessKitActionRequest(request)));
-            false
-        });
+        self.arrived.retain(|(of, _)| *of != window);
+        for press in self.presses.extract_if(.., |(of, _)| *of == window) {
+            // Not before now: egui takes the focus from what lies beside the click.
+            focus_by_pointer(ui.ctx(), press.1);
+            self.arrived.push(press);
+        }
     }
 
     fn on_end_pass(&mut self, ui: &mut Ui) {

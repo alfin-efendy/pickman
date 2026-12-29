@@ -35,6 +35,7 @@ pub use field_scope::FieldScope;
 pub use focus::{focus_by_pointer, focused_by_key};
 pub use follow::following;
 pub use group::{GroupFocus, group_focus};
+pub(crate) use kept::{keep, kept};
 pub use names::{name_control, needs_a_name, press_control};
 pub use part::{Drawn, Part, drawn, part, record_parts, use_as};
 pub use pill::{PillLook, PillTarget, pill};

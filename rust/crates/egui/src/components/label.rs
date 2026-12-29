@@ -5,8 +5,8 @@ use egui::{Id, Ui};
 
 use crate::shared::look::States;
 use crate::shared::{
-    PressOptions, TakesFocus, faint, focus_by_pointer, name_control, part, plain_text, press_control,
-    pressable, take_room, wrapped,
+    PressOptions, TakesFocus, faint, name_control, part, plain_text, press_control, pressable, take_room,
+    wrapped,
 };
 use crate::theme::{Theme, color32};
 
@@ -14,7 +14,7 @@ use crate::theme::{Theme, color32};
 /// has the same `id`.
 ///
 /// The control is announced with this text. A press on it gives the control the focus: a Checkbox or a Switch
-/// also changes, and a Radio Group gets the focus on its chosen item. Without a `control` it is only text. It is
+/// also changes, and a Radio Group gets the focus on its chosen item. A Button is not pressed by it. Without a `control` it is only text. It is
 /// as wide as its text and at most as wide as its parent, and it wraps.
 #[derive(Clone, Debug)]
 pub struct Label {
@@ -75,7 +75,6 @@ impl Label {
         part(ui, "text", &press.response);
         ui.painter().galley(place.min, galley, color32(color));
         if press.fires {
-            focus_by_pointer(ui.ctx(), control);
             press_control(ui.ctx(), control);
         }
     }

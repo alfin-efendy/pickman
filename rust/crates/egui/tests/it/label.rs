@@ -2,10 +2,12 @@
 
 use std::cell::{Cell, RefCell};
 
-use egui::accesskit::Role;
-use egui::{Id, Key, Ui, vec2};
+use egui::accesskit::{Action, ActionRequest, Role, TreeId};
+use egui::{Event, Id, Key, Ui, vec2};
 use pickman_egui::theme::color32;
-use pickman_egui::{Checkbox, Label, RadioGroup, RadioGroupItem, Switch, ToggleGroup, ToggleGroupItem};
+use pickman_egui::{
+    Button, Checkbox, Label, RadioGroup, RadioGroupItem, Switch, Toggle, ToggleGroup, ToggleGroupItem,
+};
 use pickman_tokens::{Colors, Opacity};
 
 use crate::stage::{Stage, assert_near};
@@ -187,4 +189,79 @@ fn it_wraps_and_tab_goes_past_it() {
     );
     stage.key(Key::Tab);
     assert_eq!(stage.focus().as_deref(), Some("square"));
+}
+
+/// A Button or a Toggle with this id, which counts what it tells.
+fn pressed(ui: &mut Ui, is_button: bool, id: Id, events: &Cell<usize>) {
+    let fired = if is_button {
+        Button::new("Delete").id(id).show(ui).events.len()
+    } else {
+        Toggle::new("Bold", &mut false).id(id).show(ui).events.len()
+    };
+    events.set(events.get() + fired);
+}
+
+#[test]
+fn a_press_gives_a_button_or_a_toggle_the_focus_and_does_not_press_it() {
+    let id = Id::unique("control");
+    for is_first in [true, false] {
+        for is_button in [true, false] {
+            let events = Cell::new(0);
+            let mut stage = Stage::open(|ui| {
+                beside(ui, is_first, Label::new("Name").control(id), |ui| {
+                    pressed(ui, is_button, id, &events);
+                });
+            });
+            let text = stage.part("text").center();
+            stage.click(text);
+            let what = format!("first: {is_first}, a Button: {is_button}");
+            assert_eq!(stage.focus().as_deref(), Some("control"), "{what}");
+            assert_eq!(events.get(), 0, "{what}");
+            assert_eq!(stage.line(color32(LIGHT.ring)), None, "{what}");
+            stage.key(Key::Space);
+            assert_eq!(events.get(), 1, "from there on, the keys work: {what}");
+        }
+    }
+}
+
+#[test]
+fn the_press_of_a_screen_reader_still_presses_them() {
+    let id = Id::unique("control");
+    for is_button in [true, false] {
+        let events = Cell::new(0);
+        let mut stage = Stage::open(|ui| {
+            Label::new("Name").control(id).show(ui);
+            pressed(ui, is_button, id, &events);
+        });
+        let request = ActionRequest {
+            action: Action::Click,
+            target_tree: TreeId::ROOT,
+            target_node: id.accesskit_id(),
+            data: None,
+        };
+        stage.frame(0.0, vec![Event::AccessKitActionRequest(request)]);
+        stage.rest();
+        assert_eq!(events.get(), 1, "a Button: {is_button}");
+    }
+}
+
+#[test]
+fn without_a_control_it_is_only_text() {
+    let mut stage = Stage::open(|ui| {
+        Label::new("Shown to the agent").show(ui);
+        Button::new("Next").show(ui);
+    });
+    let texts = stage.some_texts();
+    let text = texts.iter().find(|text| text.text == "Shown to the agent");
+    assert_eq!(text.map(|text| text.color), Some(color32(LIGHT.foreground)));
+    let node = stage.node_of("text");
+    assert_eq!(
+        (node.role(), node.value()),
+        (Role::Label, Some("Shown to the agent"))
+    );
+    let text = stage.part("text").center();
+    stage.click(text);
+    assert_eq!(stage.focus(), None, "a press on it does nothing");
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("control"), "Tab goes past it");
 }

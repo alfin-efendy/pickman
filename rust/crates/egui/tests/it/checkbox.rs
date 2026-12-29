@@ -308,7 +308,7 @@ fn disabled_dims_all_of_it_once() {
     let dimmed = Opacity::BASE.disabled;
     let stage = Stage::open(draw);
     assert_near(alpha(stage.fill().fill), dimmed, 0.01);
-    for text in stage.texts() {
+    for text in stage.some_texts() {
         assert_near(alpha(text.color), dimmed, 0.01);
     }
     let mark = mark(&stage).unwrap_or_else(|| panic!("there is no mark"));
@@ -370,4 +370,29 @@ fn space_changes_it_once_and_does_not_scroll_the_page() {
     assert_eq!(stage.part("square"), before);
     stage.key(Key::Enter);
     assert!(checked.get(), "Enter does nothing");
+}
+
+#[test]
+fn in_a_field_that_is_required_disabled_and_wrong_it_says_and_shows_all_of_it() {
+    let scope = FieldScope {
+        label: Some("Permissions".into()),
+        description: Some("What the agent may do.".into()),
+        error: Some("Accept them first.".into()),
+        required: true,
+        disabled: true,
+    };
+    let checked = Cell::new(true);
+    let mut stage = Stage::open(|ui| scope.clone().show(ui, |ui| show(ui, &checked)));
+    let node = stage.node(Role::CheckBox);
+    assert_eq!(node.label(), Some("Read files"));
+    assert_eq!(node.description(), Some("Accept them first."));
+    assert_eq!(node.invalid(), Some(Invalid::True));
+    assert!(node.is_required() && node.is_disabled());
+    let line = stage.line(color32(LIGHT.destructive_outline));
+    assert_eq!(line.map(|line| line.rect), Some(stage.part("square")));
+    assert_eq!(stage.fill().fill, color32(LIGHT.primary_fill), "and not dimmed");
+    let square = stage.part("square").center();
+    stage.click(square);
+    stage.key(Key::Tab);
+    assert_eq!((checked.get(), stage.focus()), (true, None));
 }

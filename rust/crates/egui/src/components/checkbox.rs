@@ -7,8 +7,8 @@ use pickman_tokens::Color;
 
 use crate::shared::look::{Choices, States};
 use crate::shared::{
-    ChoiceLook, ChoiceRow, FieldScope, PressOptions, PressScale, Surface, faint, moved, part, pressable,
-    take_room,
+    ChoiceLook, ChoiceRow, FieldScope, PressOptions, PressScale, Surface, faint, keep, kept, moved, part,
+    pressable, take_room,
 };
 use crate::theme::{Theme, color32};
 use look::{CheckboxAnswer, CheckboxEvent};
@@ -120,6 +120,7 @@ impl<'a> Checkbox<'a> {
                 of: look::square_scale,
                 motion: &look::SQUARE_SCALE_MOTION,
             }),
+            by_label: true,
             ..PressOptions::new(look::press_area())
         };
         let press = pressable(ui, id, place, options);
@@ -211,12 +212,18 @@ impl<'a> Checkbox<'a> {
     }
 }
 
+/// What was drawn last.
+#[derive(Clone, Copy)]
+struct Last {
+    /// How often a mark has entered. Each one moves under an id of its own.
+    turn: u64,
+    mark: Option<Mark>,
+}
+
 /// The mark as it was drawn last.
 #[derive(Clone, Copy)]
 struct Mark {
     choices: Choices,
-    /// How often a mark has entered. Each one moves under an id of its own.
-    turn: u64,
     /// Whether it is on its way out.
     leaves: bool,
 }
@@ -225,17 +232,14 @@ struct Mark {
 /// before it has left, it turns round where it is.
 fn mark(ui: &Ui, id: Id, square: Rect, choices: Choices, color: impl Fn(Choices) -> Option<Color>) {
     let ctx = ui.ctx();
-    let key = id.with(("mark", ctx.viewport_id()));
     let is_there = choices.checked || choices.mixed;
-    let last = ctx.data(|data| data.get_temp::<Option<Mark>>(key));
-    let mut turn = last.flatten().map_or(0, |last| last.turn);
+    let last = kept::<Last>(ctx, id);
+    let mut turn = last.map_or(0, |last| last.turn);
+    let was = last.and_then(|last| last.mark);
     // What is chosen from the start is there at once.
-    let enters =
-        is_there && last.is_some_and(|last| last.is_none_or(|last| last.choices.mixed != choices.mixed));
+    let enters = is_there && last.is_some() && was.is_none_or(|was| was.choices.mixed != choices.mixed);
     if enters {
-        let known = id.with("turns");
-        turn = ctx.data(|data| data.get_temp::<u64>(known).unwrap_or(0)) + 1;
-        ctx.data_mut(|data| data.insert_temp(known, turn));
+        turn += 1;
         look::MARK_OPACITY_WHEN_IT_ENTERS_MOTION.begin(ctx, id.with(("opacity", turn)), None);
         look::MARK_SCALE_WHEN_IT_ENTERS_MOTION.begin(ctx, id.with(("scale", turn)), None);
         look::MARK_LENGTH_MOTION.after_its_delay(ctx, id.with(("length", turn)), false);
@@ -243,14 +247,13 @@ fn mark(ui: &Ui, id: Id, square: Rect, choices: Choices, color: impl Fn(Choices)
     let shown = if is_there {
         Some(Mark {
             choices,
-            turn,
             leaves: false,
         })
     } else {
-        last.flatten().map(|last| Mark { leaves: true, ..last })
+        was.map(|was| Mark { leaves: true, ..was })
     };
     let Some(shown) = shown else {
-        ctx.data_mut(|data| data.insert_temp(key, None::<Mark>));
+        keep(ctx, id, Last { turn, mark: None });
         return;
     };
 
@@ -269,7 +272,8 @@ fn mark(ui: &Ui, id: Id, square: Rect, choices: Choices, color: impl Fn(Choices)
     let scale = scale.between(ctx, id.with(("scale", turn)), true);
     let length = look::MARK_LENGTH_MOTION.after_its_delay(ctx, id.with(("length", turn)), true);
     let is_gone = shown.leaves && opacity <= 0.0;
-    ctx.data_mut(|data| data.insert_temp(key, (!is_gone).then_some(shown)));
+    let mark = (!is_gone).then_some(shown);
+    keep(ctx, id, Last { turn, mark });
     let Some(color) = color(shown.choices).filter(|_| !is_gone) else {
         return;
     };
