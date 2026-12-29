@@ -7,12 +7,11 @@
       box-shadow: inset 0 0 0 var(--pm-badge-badge-line-width) var(--pm-badge-badge-line);
       min-height: 24px;
       padding-inline: var(--pm-space-s8);
-      gap: 6px;
+      gap: var(--pm-space-s6);
       border-radius: var(--pm-radius-full);
       background-color: unset;
       --pm-badge-badge-line: transparent;
       --pm-badge-badge-line-width: 1px;
-      opacity: unset;
     }
     .pm-badge-badge:where(:scope[data-variant="primary"], :scope[data-variant="primary"] *) {
       background-color: var(--pm-color-primary-fill);
@@ -37,12 +36,6 @@
     .pm-badge-badge:where(:scope[data-variant="destructive"], :scope[data-variant="destructive"] *) {
       background-color: var(--pm-color-destructive-tint);
       --pm-badge-badge-line: var(--pm-color-destructive-tint-hover);
-    }
-    .pm-badge-badge:where(:scope[data-loading="true"], :scope[data-loading="true"] *) {
-      opacity: 1;
-    }
-    .pm-badge-badge:where(:not(:scope[data-loading="true"], :scope[data-loading="true"] *)) {
-      opacity: 1;
     }
 
     .pm-badge-label:where(:scope, :scope *) {

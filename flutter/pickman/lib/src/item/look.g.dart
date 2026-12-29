@@ -11,7 +11,7 @@ enum PmItemVariant {
   muted,
 }
 
-/// `responsive` is vertical in Flutter and below `compact`.
+/// `responsive` is vertical in Flutter and below the breakpoint `compact`.
 enum PmItemOrientation {
   horizontal,
   vertical,
@@ -75,6 +75,8 @@ class ItemLook {
 
   double itemLineWidth() => 1.0;
 
+  double textsGap() => PmSpace.base.s2;
+
   LookText titleText() => _labelText;
 
   Color titleColor() => colors.foreground;
@@ -83,7 +85,7 @@ class ItemLook {
 
   Color descriptionColor() => colors.mutedForeground;
 
-  /// Gap between the text block and the actions in the vertical orientation.
+  /// Above the actions in the vertical orientation.
   static const double actionsGap = 8.0;
 
   LookText get _labelText => LookText(

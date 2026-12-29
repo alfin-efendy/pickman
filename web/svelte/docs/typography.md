@@ -80,7 +80,7 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ## States and keys
 
-- A screen reader gets no role for it. Its name is its `text`.
+- A screen reader announces it as `heading` (with `level`), by its `text`. It has no role without `level`.
 - It has no states.
 
 It reacts to no key.
@@ -91,7 +91,7 @@ Nothing in it moves.
 
 ## Differences between platforms
 
-None, apart from what the tables above say about single platforms.
+- **Flutter**: The text cannot be selected. Plain text can on the web and in egui, because those platforms offer it by themselves.
 
 ## Wording
 

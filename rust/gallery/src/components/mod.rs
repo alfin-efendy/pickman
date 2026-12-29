@@ -9,6 +9,7 @@
 // Badge
 pub mod badge {
     pub mod example;
+    pub mod connection;
 }
 // end of Badge
 
@@ -22,6 +23,8 @@ pub mod button {
 pub mod card {
     pub mod example;
     pub mod with_content;
+    pub mod with_footer;
+    pub mod with_action;
 }
 // end of Card
 
@@ -58,6 +61,8 @@ pub mod checkbox {
 // Item
 pub mod item {
     pub mod example;
+    pub mod with_switch;
+    pub mod with_media_and_actions;
 }
 // end of Item
 
@@ -65,6 +70,7 @@ pub mod item {
 pub mod label {
     pub mod example;
     pub mod with_checkbox;
+    pub mod with_radio_group;
 }
 // end of Label
 
@@ -85,6 +91,7 @@ pub mod radio_group {
 // Separator
 pub mod separator {
     pub mod example;
+    pub mod in_a_row;
 }
 // end of Separator
 
@@ -103,6 +110,7 @@ pub mod switch {
 // Tabs
 pub mod tabs {
     pub mod example;
+    pub mod settings;
 }
 // end of Tabs
 

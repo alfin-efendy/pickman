@@ -39,7 +39,7 @@ class BadgeLook {
 
   double badgePaddingX() => PmSpace.base.s8;
 
-  double badgeGap() => 6.0;
+  double badgeGap() => PmSpace.base.s6;
 
   double badgeRadius() => PmRadius.base.full;
 
@@ -63,11 +63,6 @@ class BadgeLook {
 
   double badgeLineWidth() => 1.0;
 
-  double badgeOpacity({required bool loading}) => switch (loading) {
-    true => 1.0,
-    false => 1.0,
-  };
-
   LookText labelText() => _microText;
 
   Color labelColor({required PmBadgeVariant variant}) => switch (variant) {
@@ -83,8 +78,8 @@ class BadgeLook {
 
   double spinnerSize() => 12.0 * iconScale;
 
-  /// `label.y`. When a new label leaves.
-  static final LookMotion labelYWhenANewLabelLeavesMotion = LookMotion(
+  /// `label.y`. When the old label or variant leaves.
+  static final LookMotion labelYWhenTheOldLabelOrVariantLeavesMotion = LookMotion(
     unit: LookUnit.px,
     reduced: LookReduced.jump,
     transition: PmTimed(duration: PmMotion.base.durationD120, curve: PmMotion.base.curveOut),
@@ -92,15 +87,16 @@ class BadgeLook {
     to: -8.0,
   );
 
-  /// `label.y`. When a new label enters.
-  static final LookMotion labelYWhenANewLabelEntersMotion = LookMotion(
+  /// `label.y`. When the new label or variant enters.
+  static final LookMotion labelYWhenTheNewLabelOrVariantEntersMotion = LookMotion(
     unit: LookUnit.px,
     reduced: LookReduced.jump,
     transition: PmSpring(stiffness: PmMotion.base.springSwapStiffness, damping: PmMotion.base.springSwapDamping, mass: PmMotion.base.springSwapMass),
     from: 8.0,
+    to: 0.0,
   );
 
-  /// `badge.width`. When a new label changes the width.
+  /// `badge.width`. When the label changes.
   static final LookMotion badgeWidthMotion = LookMotion(
     unit: LookUnit.px,
     reduced: LookReduced.jump,
@@ -114,15 +110,15 @@ class BadgeLook {
     transition: PmTimed(duration: PmMotion.base.durationD300, curve: PmMotion.base.curveStandard),
   );
 
-  /// `label.color`. When variant changes.
-  static final LookMotion labelColorMotion = LookMotion(
+  /// `badge.line`. When variant changes.
+  static final LookMotion badgeLineMotion = LookMotion(
     unit: LookUnit.none,
     reduced: LookReduced.keep,
     transition: PmTimed(duration: PmMotion.base.durationD300, curve: PmMotion.base.curveStandard),
   );
 
-  /// `badge.line`. When variant changes.
-  static final LookMotion badgeLineMotion = LookMotion(
+  /// `label.color`. When variant changes.
+  static final LookMotion labelColorMotion = LookMotion(
     unit: LookUnit.none,
     reduced: LookReduced.keep,
     transition: PmTimed(duration: PmMotion.base.durationD300, curve: PmMotion.base.curveStandard),

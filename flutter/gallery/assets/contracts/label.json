@@ -15,17 +15,17 @@
     "disabled": { "type": "boolean", "default": false }
   },
   "parts": {
-    "text": {
-      "text": "{text.label}",
-      "color": "{color.foreground}",
-      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } }
-    }
+    "text": { "text": "{text.label}", "color": "{color.foreground}", "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } } }
   },
   "access": { "role": "none" },
   "fixtures": {
     "with-checkbox": {
-      "about": "A Label whose `control` points at a Checkbox with the label \"Accept terms\".",
+      "about": "The Label stands above a Checkbox, with 6 between them, and its `control` names that Checkbox. The Checkbox has the text of the Label as its own label, with `labelHidden`. It starts unchecked, and it is disabled while the Label is.",
       "uses": { "checkbox": "Checkbox" }
+    },
+    "with-radio-group": {
+      "about": "The Label stands above a Radio Group, with 12 between them, and its `control` names that Radio Group. The Radio Group has the text of the Label as its own label and the items \"Quick\", \"Balanced\" and \"Deep\", with the values `quick`, `balanced` and `deep`. `balanced` is chosen at the start, and the group is disabled while the Label is.",
+      "uses": { "group": "RadioGroup" }
     }
   },
   "cases": [
@@ -34,7 +34,14 @@
       "fixture": "with-checkbox",
       "with": { "text": "Accept terms" },
       "do": [{ "press": "text" }],
-      "expect": { "focus": "checkbox.square", "accessOf": { "checkbox.square": { "role": "checkbox", "checked": true } } }
+      "expect": { "focus": "checkbox.square", "accessOf": { "checkbox.square": { "role": "checkbox", "name": "Accept terms", "checked": true } } }
+    },
+    {
+      "it": "gives the chosen item of a Radio Group the focus on a press and changes nothing",
+      "fixture": "with-radio-group",
+      "with": { "text": "Thinking" },
+      "do": [{ "press": "text" }],
+      "expect": { "focus": "group.ring/balanced", "accessOf": { "group.ring/balanced": { "role": "radio", "name": "Balanced", "checked": true } } }
     }
   ]
 }

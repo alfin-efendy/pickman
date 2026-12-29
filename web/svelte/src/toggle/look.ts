@@ -48,7 +48,7 @@ export const toggleMotion = {
     transition: { stiffness: 500, damping: 30, mass: 0.6 },
     reduced: "jump",
   },
-  /** `control.fill`, when hover or press changes. */
+  /** `control.fill`, when hover, press or `pressed` changes. */
   controlFill: {
     transition: { duration: 160, curve: [0.4, 0, 0.2, 1] },
     reduced: "keep",

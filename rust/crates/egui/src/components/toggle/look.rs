@@ -244,8 +244,17 @@ pub fn label_color(colors: &Colors, pressed: bool, variant: ToggleVariant, state
     }
 }
 
-pub fn icon_size() -> f32 {
-    16.0
+/// Icon: Same colour as the label.
+pub fn icon_size(label_hidden: bool, size: ToggleSize) -> f32 {
+    if label_hidden {
+        16.0
+    } else {
+        match size {
+            ToggleSize::Sm => 14.0,
+            ToggleSize::Md => 16.0,
+            ToggleSize::Lg => 16.0,
+        }
+    }
 }
 
 /// How wide and how high the area that takes a press is at least.
@@ -270,7 +279,7 @@ pub const CONTROL_SCALE_MOTION: Movement = Movement {
     reduced: Reduced::Jump,
 };
 
-/// `control.fill`, when: hover or press changes.
+/// `control.fill`, when: hover, press or `pressed` changes.
 pub const CONTROL_FILL_MOTION: Movement = Movement {
     unit: MovementUnit::None,
     from: None,

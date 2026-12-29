@@ -77,6 +77,7 @@ impl ItemOrientation {
     }
 }
 
+/// Item: Horizontal: everything is centred, and the text takes the room that is left. Vertical: the media stay beside the text, and the actions stand below both.
 pub fn item_gap(orientation: ItemOrientation) -> f32 {
     match orientation {
         ItemOrientation::Horizontal => Space::BASE.s16,
@@ -129,6 +130,11 @@ pub fn item_line_width() -> f32 {
     1.0
 }
 
+/// Texts: The title, and the description below it.
+pub fn texts_gap() -> f32 {
+    Space::BASE.s2
+}
+
 pub fn title_text() -> TextStyle {
     TextStyle::Label
 }
@@ -145,5 +151,5 @@ pub fn description_color(colors: &Colors) -> Color {
     colors.muted_foreground
 }
 
-/// Gap between the text block and the actions in the vertical orientation.
+/// Above the actions in the vertical orientation.
 pub const ACTIONS_GAP: f32 = 8.0;

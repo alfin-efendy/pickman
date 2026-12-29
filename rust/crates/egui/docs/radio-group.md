@@ -62,12 +62,26 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `list`
 
+While the whole group is disabled, it is dimmed once, with everything in it.
+
 | Property | Value |
 |---|---|
 | Gap | `space.s12` |
 | Opacity | 1<br>disabled: `opacity.disabled` |
 
+### `item`
+
+A ring, and the label with its description beside it. The first line of the label is centred on the ring. A disabled item is dimmed as a whole, but not a second time while the whole group is disabled.
+
+| Property | Value |
+|---|---|
+| Minimum height | Flutter: 36 |
+| Gap | `space.s12` |
+| Opacity | 1<br>disabled: `opacity.disabled` |
+
 ### `ring`
+
+The press scale and the focus line are on it alone.
 
 | Property | Value |
 |---|---|
@@ -83,10 +97,20 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `dot`
 
+In the middle of the chosen ring.
+
 | Property | Value |
 |---|---|
 | Width and height | 8 |
 | Fill | `color.primary.outline` |
+
+### `texts`
+
+The label, and the description below it.
+
+| Property | Value |
+|---|---|
+| Gap | `space.s2` |
 
 ### `label`
 
@@ -94,7 +118,6 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 |---|---|
 | Text style | `text.label` |
 | Colour | `color.foreground` |
-| Gap | `space.s12` |
 
 ### `description`
 
@@ -102,7 +125,6 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 |---|---|
 | Text style | `text.caption` |
 | Colour | `color.mutedForeground` |
-| Gap | 2 |
 
 ## Options
 
@@ -141,21 +163,18 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 | Key | What it does | Platforms |
 |---|---|---|
-| `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight` | Moves and chooses. | all |
-| `Space` | Chooses the item that has the focus. | all |
-
-| Number | Value | Platforms | What it is |
-|---|---|---|---|
-| `itemMinHeight` | 36 px | Flutter | In Flutter an item is at least this high, so that two rows stand 48 apart from top to top with the gap. |
+| `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight` | Moves and chooses, with loop. | all |
+| `Space` | Chooses the item that has the focus. Enter does nothing. | all |
 
 ## Motion
 
 | What moves | When | Values | How | Under reduced motion | Platforms |
 |---|---|---|---|---|---|
 | `ring.scale` | pressed or released | to its new value | spring `motion.spring.press` | jumps to its end | all |
+| `ring.line` | the choice or `invalid` changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
 | `dot.x` | value changes | to its new value | spring `motion.spring.glide` | jumps to its end | all |
 | `dot.y` | value changes | to its new value | spring `motion.spring.glide` | jumps to its end | all |
-| `dot.scale` | first dot appears | from 0.5 to 1 | `motion.duration.d160` on `motion.curve.out` | jumps to its end | all |
+| `dot.scale` | the first dot appears | from 0.5 to 1 | `motion.duration.d160` on `motion.curve.out` | jumps to its end | all |
 
 ## Differences between platforms
 

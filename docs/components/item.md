@@ -38,6 +38,8 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `item`
 
+Horizontal: everything is centred, and the text takes the room that is left. Vertical: the media stay beside the text, and the actions stand below both.
+
 | `orientation` | Gap |
 |---|---|
 | `horizontal` | `space.s16` |
@@ -53,6 +55,18 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 | Property | Value |
 |---|---|
 | Line width | 1 |
+
+### `media`
+
+Before the text, also in the vertical orientation.
+
+### `texts`
+
+The title, and the description below it.
+
+| Property | Value |
+|---|---|
+| Gap | `space.s2` |
 
 ### `title`
 
@@ -70,11 +84,7 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `actions`
 
-The content area for actions, after the text or below it.
-
-### `media`
-
-The content area for media, before the text.
+After the text. In the vertical orientation below the media and the text, over the whole width.
 
 ## Options
 
@@ -85,7 +95,7 @@ The content area for media, before the text.
 | `media` | content | none | all | Before the text. |
 | `actions` | content | none | all | After the text, or below it in the vertical orientation. |
 | `variant` | `ghost`, `outline` or `muted` | `ghost` | all | |
-| `orientation` | `horizontal`, `vertical` or `responsive` | `horizontal` | all | `responsive` is vertical in Flutter and below `compact`. |
+| `orientation` | `horizontal`, `vertical` or `responsive` | `horizontal` | all | `responsive` is vertical in Flutter and below the breakpoint `compact`. |
 
 - The value `outline` of `variant` is `"outline"` in Svelte, `PmItemVariant.outline` in Dart and `ItemVariant::Outline` in Rust.
 - Content is what the application draws.
@@ -107,7 +117,7 @@ It reacts to no key.
 
 | Number | Value | Platforms | What it is |
 |---|---|---|---|
-| `actionsGap` | 8 px | all | Gap between the text block and the actions in the vertical orientation. |
+| `actionsGap` | 8 px | all | Above the actions in the vertical orientation. |
 
 ## Motion
 
@@ -115,7 +125,8 @@ Nothing in it moves.
 
 ## Differences between platforms
 
-None, apart from what the tables above say about single platforms.
+- **Flutter**: Its texts cannot be selected. Plain text can on the web and in egui, because those platforms offer it by themselves.
+- **Flutter**: `responsive` is always vertical.
 
 ## Wording
 

@@ -15,7 +15,7 @@ export type BadgeOptions = {
   /** @default false */
   loading?: boolean | undefined
   /**
-   * With live the badge has the role status, so a new label is announced by itself.
+   * Gives it the role status, so that a new label is announced by itself. A Badge that shows the state of a connection is `live`, one that names a category is not.
    * @default false
    */
   live?: boolean | undefined
@@ -33,22 +33,39 @@ export const badgeDefaults = {
  * `reduced` says what stays of a movement under reduced motion.
  */
 export const badgeMotion = {
-  /** `label.y`, when a new label leaves. */
-  labelYWhenANewLabelLeaves: {
+  /** `label.y`, when the old label or variant leaves. */
+  labelYWhenTheOldLabelOrVariantLeaves: {
     unit: "px",
     from: 0,
     to: -8,
     transition: { duration: 120, curve: [0.16, 1, 0.3, 1] },
     reduced: "jump",
   },
-  /** `label.y`, when a new label enters. */
-  labelYWhenANewLabelEnters: {
+  /** `label.y`, when the new label or variant enters. */
+  labelYWhenTheNewLabelOrVariantEnters: {
     unit: "px",
     from: 8,
+    to: 0,
     transition: { stiffness: 460, damping: 30, mass: 0.55 },
     reduced: "jump",
   },
-  /** `badge.width`, when a new label changes the width. */
+  /** `label.blur`, when the old label or variant leaves. */
+  labelBlurWhenTheOldLabelOrVariantLeaves: {
+    unit: "px",
+    from: 0,
+    to: 3,
+    transition: { duration: 120, curve: [0.16, 1, 0.3, 1] },
+    reduced: "jump",
+  },
+  /** `label.blur`, when the new label or variant enters. */
+  labelBlurWhenTheNewLabelOrVariantEnters: {
+    unit: "px",
+    from: 3,
+    to: 0,
+    transition: { stiffness: 460, damping: 30, mass: 0.55 },
+    reduced: "jump",
+  },
+  /** `badge.width`, when the label changes. */
   badgeWidth: {
     unit: "px",
     transition: { stiffness: 360, damping: 32, mass: 0.6 },
@@ -59,13 +76,13 @@ export const badgeMotion = {
     transition: { duration: 300, curve: [0.4, 0, 0.2, 1] },
     reduced: "keep",
   },
-  /** `label.color`, when variant changes. */
-  labelColor: {
+  /** `badge.line`, when variant changes. */
+  badgeLine: {
     transition: { duration: 300, curve: [0.4, 0, 0.2, 1] },
     reduced: "keep",
   },
-  /** `badge.line`, when variant changes. */
-  badgeLine: {
+  /** `label.color`, when variant changes. */
+  labelColor: {
     transition: { duration: 300, curve: [0.4, 0, 0.2, 1] },
     reduced: "keep",
   },
@@ -74,14 +91,6 @@ export const badgeMotion = {
     values: [1, 0.6, 1],
     transition: { duration: 1600, curve: [0.77, 0, 0.175, 1] },
     loop: true,
-    reduced: "jump",
-  },
-  /** `label.blur`, when a new label passes. */
-  labelBlur: {
-    unit: "px",
-    from: 0,
-    to: 3,
-    transition: { duration: 120, curve: [0.16, 1, 0.3, 1] },
     reduced: "jump",
   },
 } as const

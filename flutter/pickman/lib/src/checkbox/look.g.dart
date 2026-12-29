@@ -28,6 +28,15 @@ class CheckboxLook {
   /// How much larger icons and Spinners are with the text of the user, from the theme.
   final double iconScale;
 
+  double rowHeight() => 32.0;
+
+  double rowGap() => PmSpace.base.s12;
+
+  double rowOpacity({required Set<LookState> states}) => switch (states) {
+    _ when states.contains(LookState.disabled) => PmOpacity.base.disabled,
+    _ => 1.0,
+  };
+
   double squareWidth() => 20.0;
 
   double squareHeight() => 20.0;
@@ -60,11 +69,6 @@ class CheckboxLook {
 
   double squareRingGap() => 2.0;
 
-  double squareOpacity({required Set<LookState> states}) => switch (states) {
-    _ when states.contains(LookState.disabled) => PmOpacity.base.disabled,
-    _ => 1.0,
-  };
-
   double squareScale({required Set<LookState> states}) => switch (states) {
     _ when states.contains(LookState.pressed) => 0.92,
     _ => 1.0,
@@ -72,23 +76,23 @@ class CheckboxLook {
 
   double markSize() => 12.0;
 
+  double markLineWidth() => 1.75;
+
   Color? markColor({required Set<LookChoice> choices}) => switch (choices) {
     _ when choices.contains(LookChoice.mixed) => colors.primaryOn,
     _ when choices.contains(LookChoice.checked) => colors.primaryOn,
     _ => null,
   };
 
+  double textsGap() => PmSpace.base.s2;
+
   LookText labelText() => _labelText;
 
   Color labelColor() => colors.foreground;
 
-  double labelGap() => PmSpace.base.s12;
-
   LookText descriptionText() => _captionText;
 
   Color descriptionColor() => colors.mutedForeground;
-
-  double descriptionGap() => 2.0;
 
   /// The smallest press area, in both directions.
   double pressArea() => 48.0;
@@ -100,12 +104,26 @@ class CheckboxLook {
     transition: PmSpring(stiffness: PmMotion.base.springPressStiffness, damping: PmMotion.base.springPressDamping, mass: PmMotion.base.springPressMass),
   );
 
+  /// `square.fill`. When `checked` or `mixed` changes.
+  static final LookMotion squareFillMotion = LookMotion(
+    unit: LookUnit.none,
+    reduced: LookReduced.keep,
+    transition: PmTimed(duration: PmMotion.base.durationD160, curve: PmMotion.base.curveStandard),
+  );
+
+  /// `square.line`. When `checked`, `mixed` or `invalid` changes.
+  static final LookMotion squareLineMotion = LookMotion(
+    unit: LookUnit.none,
+    reduced: LookReduced.keep,
+    transition: PmTimed(duration: PmMotion.base.durationD160, curve: PmMotion.base.curveStandard),
+  );
+
   /// `mark.opacity`. When it enters.
   static final LookMotion markOpacityWhenItEntersMotion = LookMotion(
     unit: LookUnit.none,
     reduced: LookReduced.keep,
     transition: PmTimed(duration: PmMotion.base.durationD160, curve: PmMotion.base.curveOut),
-    from: 0.5,
+    from: 0.0,
     to: 1.0,
   );
 
@@ -134,7 +152,7 @@ class CheckboxLook {
     reduced: LookReduced.keep,
     transition: PmTimed(duration: PmMotion.base.durationD160, curve: PmMotion.base.curveOut),
     from: 1.0,
-    to: 0.5,
+    to: 0.0,
   );
 
   /// `mark.scale`. When it leaves.

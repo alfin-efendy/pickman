@@ -46,6 +46,7 @@ impl SeparatorOrientation {
     }
 }
 
+/// Line: Horizontal, it is as wide as its parent. Vertical, it is as high as the row around it.
 pub fn line_fill(colors: &Colors) -> Color {
     colors.border
 }

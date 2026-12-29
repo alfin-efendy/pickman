@@ -12,7 +12,11 @@
   },
   "options": {
     "label": { "type": "string", "required": true },
-    "labelHidden": { "type": "boolean", "default": false, "about": "Shows only the icon, 16 in every size; the control is then as wide as it is high. Without an `icon`, development builds report it." },
+    "labelHidden": {
+      "type": "boolean",
+      "default": false,
+      "about": "Shows only the icon, 16 in every size; the control is then as wide as it is high. Without an `icon`, development builds report it."
+    },
     "pressed": { "type": "boolean", "default": false, "event": "onPressedChange" },
     "variant": { "type": "enum", "values": ["ghost", "outline"], "default": "ghost" },
     "size": { "type": "enum", "values": ["sm", "md", "lg"], "default": "md" },
@@ -42,12 +46,7 @@
           }
         }
       },
-      "line": {
-        "pressed": {
-          "true": "{color.primary.outline}",
-          "false": { "variant": { "outline": "{color.borderStrong}", "ghost": "none" } }
-        }
-      },
+      "line": { "pressed": { "true": "{color.primary.outline}", "false": { "variant": { "outline": "{color.borderStrong}", "ghost": "none" } } } },
       "lineWidth": 1,
       "ring": { "state": { "focus": "{color.ring}" } },
       "ringWidth": 2,
@@ -70,13 +69,15 @@
         }
       }
     },
-    "icon": { "on": "control", "size": 16 }
+    "icon": { "about": "Same colour as the label.", "on": "control", "size": { "labelHidden": { "true": 16, "false": { "size": { "sm": 14, "md": 16, "lg": 16 } } } } }
   },
   "motion": [
     { "what": "control.scale", "when": "pressed or released", "spring": "{motion.spring.press}" },
-    { "what": "control.fill", "when": "hover or press changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
+    { "what": "control.fill", "when": "hover, press or `pressed` changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
   ],
-  "keys": [{ "key": "Enter, Space", "does": "Turns it on or off." }],
+  "keys": [
+    { "key": "Enter, Space", "does": "Turns it on or off." }
+  ],
   "access": { "role": "button", "name": "label", "states": ["pressed", "disabled"], "press": { "device": { "pointer": 24, "touch": 48 } } },
   "cases": [
     {
@@ -92,10 +93,10 @@
       "expect": { "options": { "pressed": true }, "events": [["onPressedChange", true]], "focus": "control" }
     },
     {
-      "it": "turns off again",
-      "with": { "label": "Bold", "pressed": true },
-      "do": [{ "focus": "control" }, { "key": "Space" }],
-      "expect": { "options": { "pressed": false }, "events": [["onPressedChange", false]], "focus": "control" }
+      "it": "turns off again with a second press",
+      "with": { "label": "Bold" },
+      "do": [{ "focus": "control" }, { "key": "Space" }, { "key": "Space" }],
+      "expect": { "options": { "pressed": false }, "events": [["onPressedChange", true], ["onPressedChange", false]], "focus": "control" }
     },
     {
       "it": "turns on with Enter",

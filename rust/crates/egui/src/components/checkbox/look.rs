@@ -59,6 +59,24 @@ impl CheckboxAnswer {
     }
 }
 
+/// Row: The square, and the label with its description beside it. All of it is the press area, and the first line of the label is centred on the square. Disabled, it is dimmed once as a whole.
+pub fn row_height() -> Option<f32> {
+    None
+}
+
+pub fn row_gap() -> f32 {
+    Space::BASE.s12
+}
+
+pub fn row_opacity(state: States) -> f32 {
+    if state.disabled {
+        Opacity::BASE.disabled
+    } else {
+        1.0
+    }
+}
+
+/// Square: Called so because `box` is a reserved word in Rust. The press scale and the focus line are on it alone.
 pub fn square_width() -> f32 {
     20.0
 }
@@ -115,14 +133,6 @@ pub fn square_ring_gap() -> f32 {
     2.0
 }
 
-pub fn square_opacity(state: States) -> f32 {
-    if state.disabled {
-        Opacity::BASE.disabled
-    } else {
-        1.0
-    }
-}
-
 pub fn square_scale(state: States) -> f32 {
     if state.pressed {
         0.92
@@ -131,9 +141,13 @@ pub fn square_scale(state: States) -> f32 {
     }
 }
 
-/// Mark: Line 1.75 wide, round ends; mixed: a line 8 long.
+/// Mark: The check, with round ends. While `mixed` holds, a line 8 long takes its place, also when `checked` is yes.
 pub fn mark_size() -> f32 {
     12.0
+}
+
+pub fn mark_line_width() -> f32 {
+    1.75
 }
 
 pub fn mark_color(colors: &Colors, choice: Choices) -> Option<Color> {
@@ -146,6 +160,11 @@ pub fn mark_color(colors: &Colors, choice: Choices) -> Option<Color> {
     }
 }
 
+/// Texts: The label, and the description below it.
+pub fn texts_gap() -> f32 {
+    Space::BASE.s2
+}
+
 pub fn label_text() -> TextStyle {
     TextStyle::Label
 }
@@ -154,20 +173,12 @@ pub fn label_color(colors: &Colors) -> Color {
     colors.foreground
 }
 
-pub fn label_gap() -> f32 {
-    Space::BASE.s12
-}
-
 pub fn description_text() -> TextStyle {
     TextStyle::Caption
 }
 
 pub fn description_color(colors: &Colors) -> Color {
     colors.muted_foreground
-}
-
-pub fn description_gap() -> f32 {
-    2.0
 }
 
 /// How wide and how high the area that takes a press is at least.
@@ -192,10 +203,42 @@ pub const SQUARE_SCALE_MOTION: Movement = Movement {
     reduced: Reduced::Jump,
 };
 
+/// `square.fill`, when: `checked` or `mixed` changes.
+pub const SQUARE_FILL_MOTION: Movement = Movement {
+    unit: MovementUnit::None,
+    from: None,
+    to: None,
+    values: &[],
+    at: &[],
+    timing: Timing::Own(Transition::Timed {
+        duration: Motion::BASE.duration_d160,
+        curve: Motion::BASE.curve_standard,
+    }),
+    delay: Duration::ZERO,
+    repeats: false,
+    reduced: Reduced::Keep,
+};
+
+/// `square.line`, when: `checked`, `mixed` or `invalid` changes.
+pub const SQUARE_LINE_MOTION: Movement = Movement {
+    unit: MovementUnit::None,
+    from: None,
+    to: None,
+    values: &[],
+    at: &[],
+    timing: Timing::Own(Transition::Timed {
+        duration: Motion::BASE.duration_d160,
+        curve: Motion::BASE.curve_standard,
+    }),
+    delay: Duration::ZERO,
+    repeats: false,
+    reduced: Reduced::Keep,
+};
+
 /// `mark.opacity`, when: it enters.
 pub const MARK_OPACITY_WHEN_IT_ENTERS_MOTION: Movement = Movement {
     unit: MovementUnit::None,
-    from: Some(0.5),
+    from: Some(0.0),
     to: Some(1.0),
     values: &[],
     at: &[],
@@ -244,7 +287,7 @@ pub const MARK_LENGTH_MOTION: Movement = Movement {
 pub const MARK_OPACITY_WHEN_IT_LEAVES_MOTION: Movement = Movement {
     unit: MovementUnit::None,
     from: Some(1.0),
-    to: Some(0.5),
+    to: Some(0.0),
     values: &[],
     at: &[],
     timing: Timing::Own(Transition::Timed {

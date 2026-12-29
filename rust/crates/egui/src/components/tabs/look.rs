@@ -20,7 +20,7 @@
 
 use core::time::Duration;
 use pickman_behavior::spring::{Spring, Transition};
-use pickman_tokens::{Color, Colors, Control, Motion, Radius, Space};
+use pickman_tokens::{Color, Colors, Control, Motion, Opacity, Radius, Space};
 use crate::shared::look::{Choices, Content, IconOption, Movement, MovementUnit, Reduced, States, Timing};
 use crate::theme::TextStyle;
 
@@ -55,7 +55,7 @@ pub struct TabsItem<'a> {
     pub label: String,
     pub icon: Option<IconOption<'a>>,
     pub disabled: bool,
-    /// The inside of the panel for this tab.
+    /// The inside of its panel.
     pub content: Option<Content<'a>>,
 }
 
@@ -83,7 +83,7 @@ impl<'a> TabsItem<'a> {
         self
     }
 
-    /// The inside of the panel for this tab.
+    /// The inside of its panel.
     #[must_use]
     pub fn content(mut self, content: impl FnOnce(&mut egui::Ui) + 'a) -> Self {
         self.content = Some(Box::new(content));
@@ -118,6 +118,7 @@ impl TabsAnswer {
     }
 }
 
+/// List: When the tabs do not fit, it scrolls sideways and keeps the chosen tab in view.
 pub fn list_fill(colors: &Colors, variant: TabsVariant) -> Option<Color> {
     match variant {
         TabsVariant::Pill => Some(colors.card),
@@ -153,20 +154,22 @@ pub fn list_radius(variant: TabsVariant) -> f32 {
     }
 }
 
-pub fn list_line(colors: &Colors, variant: TabsVariant) -> Option<Color> {
+/// ListLine: Only in the variant `line`: a line along the lower edge of the list.
+pub fn list_line_fill(colors: &Colors, variant: TabsVariant) -> Option<Color> {
     match variant {
-        TabsVariant::Pill => None,
         TabsVariant::Line => Some(colors.border),
+        _ => None,
     }
 }
 
-pub fn list_line_width(variant: TabsVariant) -> f32 {
+pub fn list_line_height(variant: TabsVariant) -> Option<f32> {
     match variant {
-        TabsVariant::Pill => 0.0,
-        TabsVariant::Line => 1.0,
+        TabsVariant::Line => Some(1.0),
+        _ => None,
     }
 }
 
+/// Tab: Its text and its icon, in the variant `pill` where the pill does not cover them. A disabled tab is dimmed.
 pub fn tab_height(variant: TabsVariant) -> f32 {
     match variant {
         TabsVariant::Pill => Control::BASE.pointer_tab,
@@ -192,17 +195,20 @@ pub fn tab_radius(variant: TabsVariant) -> f32 {
     }
 }
 
-pub fn tab_fill(colors: &Colors, variant: TabsVariant, choice: Choices) -> Option<Color> {
-    match variant {
-        TabsVariant::Pill => {
-            if choice.selected {
-                Some(colors.primary_fill)
-            } else {
-                None
-            }
-        }
-        _ => None,
+pub fn tab_ring(colors: &Colors, state: States) -> Option<Color> {
+    if state.focus {
+        Some(colors.ring)
+    } else {
+        None
     }
+}
+
+pub fn tab_ring_width() -> f32 {
+    2.0
+}
+
+pub fn tab_ring_gap() -> f32 {
+    2.0
 }
 
 pub fn tab_text() -> TextStyle {
@@ -210,47 +216,81 @@ pub fn tab_text() -> TextStyle {
 }
 
 pub fn tab_color(colors: &Colors, variant: TabsVariant, choice: Choices, state: States) -> Color {
-    if choice.selected {
-        match variant {
-            TabsVariant::Pill => colors.primary_on,
-            TabsVariant::Line => colors.foreground,
+    match variant {
+        TabsVariant::Pill => {
+            if state.hover {
+                colors.foreground
+            } else {
+                colors.muted_foreground
+            }
         }
-    } else {
-        if state.hover {
-            colors.foreground
-        } else {
-            colors.muted_foreground
+        TabsVariant::Line => {
+            if choice.selected {
+                colors.foreground
+            } else {
+                if state.hover {
+                    colors.foreground
+                } else {
+                    colors.muted_foreground
+                }
+            }
         }
     }
 }
 
+pub fn tab_opacity(state: States) -> f32 {
+    if state.disabled {
+        Opacity::BASE.disabled
+    } else {
+        1.0
+    }
+}
+
+/// Icon: Same colour as the text beside it.
 pub fn icon_size() -> f32 {
     16.0
 }
 
-/// Mark: The pill or line behind the chosen tab.
-pub fn mark_fill(colors: &Colors, variant: TabsVariant) -> Option<Color> {
+/// Pill: Only in the variant `pill`: behind the chosen tab.
+pub fn pill_fill(colors: &Colors, variant: TabsVariant) -> Option<Color> {
     match variant {
         TabsVariant::Pill => Some(colors.primary_fill),
-        TabsVariant::Line => None,
+        _ => None,
     }
 }
 
-pub fn mark_line(colors: &Colors, variant: TabsVariant) -> Color {
+pub fn pill_line(colors: &Colors, variant: TabsVariant) -> Option<Color> {
     match variant {
-        TabsVariant::Pill => colors.primary_outline,
-        TabsVariant::Line => colors.primary_outline,
+        TabsVariant::Pill => Some(colors.primary_outline),
+        _ => None,
     }
 }
 
-pub fn mark_line_width() -> f32 {
+pub fn pill_line_width() -> f32 {
     1.0
 }
 
-pub fn mark_radius(variant: TabsVariant) -> f32 {
+pub fn pill_radius() -> f32 {
+    Radius::BASE.full
+}
+
+/// ChosenText: Only in the variant `pill`: the text and the icon of a tab inside the pill. They change their colour exactly at the edge of the pill while it passes.
+pub fn chosen_text_text() -> TextStyle {
+    TextStyle::Label
+}
+
+pub fn chosen_text_color(colors: &Colors, variant: TabsVariant) -> Option<Color> {
     match variant {
-        TabsVariant::Pill => Radius::BASE.full,
-        TabsVariant::Line => 0.0,
+        TabsVariant::Pill => Some(colors.primary_on),
+        _ => None,
+    }
+}
+
+/// Mark: Only in the variant `line`: a line on the lower edge of the list, as wide as the chosen tab.
+pub fn mark_fill(colors: &Colors, variant: TabsVariant) -> Option<Color> {
+    match variant {
+        TabsVariant::Line => Some(colors.primary_outline),
+        _ => None,
     }
 }
 
@@ -261,7 +301,7 @@ pub fn mark_height(variant: TabsVariant) -> Option<f32> {
     }
 }
 
-/// Panel: A panel without anything to focus takes the focus itself.
+/// Panel: Only that of the chosen tab is drawn. It is as wide as its parent allows. A panel without anything to focus takes the focus itself.
 pub fn panel_ring(colors: &Colors, state: States) -> Option<Color> {
     if state.focus {
         Some(colors.ring)
@@ -278,7 +318,42 @@ pub fn panel_ring_gap() -> f32 {
     2.0
 }
 
-/// `mark.x`, when: the choice changes.
+/// How wide and how high the area that takes a press is at least.
+pub fn press_area() -> f32 {
+    24.0
+}
+
+/// `pill.x`, when: the choice changes. Only while variant is pill.
+pub const PILL_X_MOTION: Movement = Movement {
+    unit: MovementUnit::Px,
+    from: None,
+    to: None,
+    values: &[],
+    at: &[],
+    timing: Timing::Own(Transition::Spring(Spring {
+        stiffness: Motion::BASE.spring_pill_stiffness,
+        damping: Motion::BASE.spring_pill_damping,
+        mass: Motion::BASE.spring_pill_mass,
+    })),
+    delay: Duration::ZERO,
+    repeats: false,
+    reduced: Reduced::Jump,
+};
+
+/// `pill.width`, when: the choice changes. Only while variant is pill.
+pub const PILL_WIDTH_MOTION: Movement = Movement {
+    unit: MovementUnit::Px,
+    from: None,
+    to: None,
+    values: &[0.0, 1.0],
+    at: &[0.0, 1.0],
+    timing: Timing::Follows(&PILL_X_MOTION),
+    delay: Duration::ZERO,
+    repeats: false,
+    reduced: Reduced::Jump,
+};
+
+/// `mark.x`, when: the choice changes. Only while variant is line.
 pub const MARK_X_MOTION: Movement = Movement {
     unit: MovementUnit::Px,
     from: None,
@@ -295,7 +370,7 @@ pub const MARK_X_MOTION: Movement = Movement {
     reduced: Reduced::Jump,
 };
 
-/// `mark.width`, when: the choice changes.
+/// `mark.width`, when: the choice changes. Only while variant is line.
 pub const MARK_WIDTH_MOTION: Movement = Movement {
     unit: MovementUnit::Px,
     from: None,
@@ -308,7 +383,7 @@ pub const MARK_WIDTH_MOTION: Movement = Movement {
     reduced: Reduced::Jump,
 };
 
-/// `tab.color`, when: the choice or hover changes.
+/// `tab.color`, when: hover changes, and in the variant `line` the choice.
 pub const TAB_COLOR_MOTION: Movement = Movement {
     unit: MovementUnit::None,
     from: None,
@@ -324,7 +399,7 @@ pub const TAB_COLOR_MOTION: Movement = Movement {
     reduced: Reduced::Keep,
 };
 
-/// `panel.opacity`, when: a new panel enters.
+/// `panel.opacity`, when: a new panel enters, and the old one goes at once.
 pub const PANEL_OPACITY_MOTION: Movement = Movement {
     unit: MovementUnit::None,
     from: Some(0.0),
@@ -340,7 +415,7 @@ pub const PANEL_OPACITY_MOTION: Movement = Movement {
     reduced: Reduced::Keep,
 };
 
-/// `panel.y`, when: a new panel enters.
+/// `panel.y`, when: a new panel enters, and the old one goes at once.
 pub const PANEL_Y_MOTION: Movement = Movement {
     unit: MovementUnit::Px,
     from: Some(4.0),

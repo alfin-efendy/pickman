@@ -20,43 +20,36 @@
   },
   "parts": {
     "card": {
+      "about": "Header, content and footer below each other. One that is not there leaves no gap.",
       "radius": "{radius.panel}",
-      "paddingX": { "device": { "pointer": "{space.s24}", "touch": "{space.s16}" } },
-      "paddingY": { "device": { "pointer": "{space.s24}", "touch": "{space.s16}" } },
+      "paddingX": { "device": { "pointer": { "window": { "compact": "{space.s16}", "wide": "{space.s24}" } }, "touch": "{space.s16}" } },
+      "paddingY": { "device": { "pointer": { "window": { "compact": "{space.s16}", "wide": "{space.s24}" } }, "touch": "{space.s16}" } },
       "gap": "{space.s16}",
       "fill": { "variant": { "outline": "{color.background}", "muted": "{color.card}" } },
       "line": { "variant": { "outline": "{color.border}", "muted": "none" } },
       "lineWidth": 1
     },
-    "header": {
-      "about": "Title, description and action side by side.",
-      "on": "card",
-      "gap": "{space.s12}"
-    },
-    "title": {
-      "on": "card",
-      "text": "{text.subheading}",
-      "color": "{color.foreground}"
-    },
-    "description": {
-      "on": "card",
-      "text": "{text.caption}",
-      "color": "{color.mutedForeground}"
-    },
-    "footer": {
-      "on": "card"
-    }
+    "header": { "about": "Title and description, and the action at the end, centred beside them.", "on": "card", "gap": "{space.s12}" },
+    "texts": { "about": "The title, and the description below it.", "on": "card", "gap": "{space.s2}" },
+    "title": { "on": "card", "text": "{text.subheading}", "color": "{color.foreground}" },
+    "description": { "on": "card", "text": "{text.caption}", "color": "{color.mutedForeground}" },
+    "action": { "about": "At the end of the header, centred beside title and description.", "on": "card" },
+    "content": { "about": "The entries of the content below each other.", "on": "card", "gap": "{space.s16}" },
+    "footer": { "about": "Below the content.", "on": "card" }
   },
-  "access": {
-    "role": "none",
-    "parts": {
-      "title": { "role": "heading" }
-    }
-  },
+  "access": { "role": "none", "parts": { "title": { "role": "heading", "name": "title" } } },
   "fixtures": {
     "with-content": {
-      "about": "A Card with its content. The content is empty.",
-      "uses": {}
+      "about": "The Card with the options of the case, and three entries as its content. First an Item \"When the agent needs an answer\" with the description \"With a sound, also while the app is hidden.\". Its `actions` hold a Switch with the same label, which is on. Then a Separator with its defaults. Then an Item \"When a session ends\" with the description \"Only if it ran longer than 5 minutes.\" and a Switch with the same label, which is off. A press on a Switch changes it.",
+      "uses": { "answer": "Item", "line": "Separator", "ends": "Item" }
+    },
+    "with-footer": {
+      "about": "As `with-content`. The `footer` of the Card holds one Button \"Save changes\" with its defaults, which does nothing.",
+      "uses": { "answer": "Item", "line": "Separator", "ends": "Item", "save": "Button" }
+    },
+    "with-action": {
+      "about": "The Card with the options of the case. Its `action` holds an outline Button \"Add command\" in `sm`, which does nothing. Its content is one Typography in the tone `muted` with the text \"None yet. The agent asks before every command.\".",
+      "uses": { "add": "Button", "empty": "Typography" }
     }
   },
   "cases": [
@@ -73,6 +66,16 @@
       "with": { "title": "Account" },
       "do": [],
       "expect": { "accessOf": { "title": { "role": "heading", "level": 2, "name": "Account" } } }
+    },
+    {
+      "it": "places the action behind the title, and the content below both",
+      "fixture": "with-action",
+      "with": { "title": "Allowed commands", "description": "These run without asking." },
+      "do": [],
+      "expect": { "place": [["action", "after", "title"], ["content", "below", "description"]] }
     }
-  ]
+  ],
+  "differences": {
+    "flutter": ["Its texts cannot be selected. Plain text can on the web and in egui, because those platforms offer it by themselves.", "The padding is always 16."]
+  }
 }

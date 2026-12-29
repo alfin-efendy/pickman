@@ -48,6 +48,11 @@ export const radioGroupMotion = {
     transition: { stiffness: 500, damping: 30, mass: 0.6 },
     reduced: "jump",
   },
+  /** `ring.line`, when the choice or `invalid` changes. */
+  ringLine: {
+    transition: { duration: 160, curve: [0.4, 0, 0.2, 1] },
+    reduced: "keep",
+  },
   /** `dot.x`, when value changes. */
   dotX: {
     unit: "px",
@@ -60,7 +65,7 @@ export const radioGroupMotion = {
     transition: { stiffness: 360, damping: 32, mass: 0.6 },
     reduced: "jump",
   },
-  /** `dot.scale`, when first dot appears. */
+  /** `dot.scale`, when the first dot appears. */
   dotScale: {
     from: 0.5,
     to: 1,

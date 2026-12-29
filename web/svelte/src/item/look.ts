@@ -4,7 +4,7 @@ import type { Snippet } from "svelte"
 
 export type ItemVariant = "ghost" | "outline" | "muted"
 
-/** `responsive` is vertical in Flutter and below `compact`. */
+/** `responsive` is vertical in Flutter and below the breakpoint `compact`. */
 export type ItemOrientation = "horizontal" | "vertical" | "responsive"
 
 /** The options of Item. One row: a title with a description, media before it and actions after it. */
@@ -24,7 +24,7 @@ export type ItemOptions = {
   /** @default "ghost" */
   variant?: ItemVariant | undefined
   /**
-   * `responsive` is vertical in Flutter and below `compact`.
+   * `responsive` is vertical in Flutter and below the breakpoint `compact`.
    * @default "horizontal"
    */
   orientation?: ItemOrientation | undefined
@@ -40,6 +40,6 @@ export const itemDefaults = {
 
 /** The numbers of Item. */
 export const itemNumbers = {
-  /** Gap between the text block and the actions in the vertical orientation. In px. */
+  /** Above the actions in the vertical orientation. In px. */
   actionsGap: 8,
 } as const

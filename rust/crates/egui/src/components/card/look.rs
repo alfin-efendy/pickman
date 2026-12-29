@@ -18,7 +18,7 @@
     reason = "it says what the contract says, whether the component needs it yet or not"
 )]
 
-use pickman_tokens::{Color, Colors, Radius, Space};
+use pickman_tokens::{Breakpoint, Color, Colors, Radius, Space};
 use crate::theme::TextStyle;
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
@@ -47,16 +47,25 @@ impl CardVariant {
     }
 }
 
+/// Card: Header, content and footer below each other. One that is not there leaves no gap.
 pub fn card_radius() -> f32 {
     Radius::BASE.panel
 }
 
-pub fn card_padding_x() -> f32 {
-    Space::BASE.s24
+pub fn card_padding_x(window_width: f32) -> f32 {
+    if window_width < Breakpoint::BASE.compact {
+        Space::BASE.s16
+    } else {
+        Space::BASE.s24
+    }
 }
 
-pub fn card_padding_y() -> f32 {
-    Space::BASE.s24
+pub fn card_padding_y(window_width: f32) -> f32 {
+    if window_width < Breakpoint::BASE.compact {
+        Space::BASE.s16
+    } else {
+        Space::BASE.s24
+    }
 }
 
 pub fn card_gap() -> f32 {
@@ -81,9 +90,14 @@ pub fn card_line_width() -> f32 {
     1.0
 }
 
-/// Header: Title, description and action side by side.
+/// Header: Title and description, and the action at the end, centred beside them.
 pub fn header_gap() -> f32 {
     Space::BASE.s12
+}
+
+/// Texts: The title, and the description below it.
+pub fn texts_gap() -> f32 {
+    Space::BASE.s2
 }
 
 pub fn title_text() -> TextStyle {
@@ -100,4 +114,9 @@ pub fn description_text() -> TextStyle {
 
 pub fn description_color(colors: &Colors) -> Color {
     colors.muted_foreground
+}
+
+/// Content: The entries of the content below each other.
+pub fn content_gap() -> f32 {
+    Space::BASE.s16
 }

@@ -88,9 +88,12 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `icon`
 
-| Property | Value |
+Same colour as the label.
+
+| `labelHidden` | Width and height |
 |---|---|
-| Width and height | 16 |
+| `true` | 16 |
+| `false` | `size` is `sm`: 14<br>`size` is `md`: 16<br>`size` is `lg`: 16 |
 
 ## Options
 
@@ -126,7 +129,7 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 | What moves | When | Values | How | Under reduced motion | Platforms |
 |---|---|---|---|---|---|
 | `control.scale` | pressed or released | to its new value | spring `motion.spring.press` | jumps to its end | all |
-| `control.fill` | hover or press changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `control.fill` | hover, press or `pressed` changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
 
 ## Differences between platforms
 

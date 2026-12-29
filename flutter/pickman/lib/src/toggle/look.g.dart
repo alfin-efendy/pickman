@@ -129,7 +129,14 @@ class ToggleLook {
     },
   };
 
-  double iconSize() => 16.0 * iconScale;
+  double iconSize({required bool labelHidden, required PmToggleSize size}) => switch (labelHidden) {
+    true => 16.0 * iconScale,
+    false => switch (size) {
+      PmToggleSize.sm => 14.0 * iconScale,
+      PmToggleSize.md => 16.0 * iconScale,
+      PmToggleSize.lg => 16.0 * iconScale,
+    },
+  };
 
   /// The smallest press area, in both directions.
   double pressArea() => 48.0;
@@ -141,7 +148,7 @@ class ToggleLook {
     transition: PmSpring(stiffness: PmMotion.base.springPressStiffness, damping: PmMotion.base.springPressDamping, mass: PmMotion.base.springPressMass),
   );
 
-  /// `control.fill`. When hover or press changes.
+  /// `control.fill`. When hover, press or `pressed` changes.
   static final LookMotion controlFillMotion = LookMotion(
     unit: LookUnit.none,
     reduced: LookReduced.keep,

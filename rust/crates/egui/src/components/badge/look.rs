@@ -67,7 +67,7 @@ pub fn badge_padding_x() -> f32 {
 }
 
 pub fn badge_gap() -> f32 {
-    6.0
+    Space::BASE.s6
 }
 
 pub fn badge_radius() -> f32 {
@@ -100,14 +100,7 @@ pub fn badge_line_width() -> f32 {
     1.0
 }
 
-pub fn badge_opacity(loading: bool) -> f32 {
-    if loading {
-        1.0
-    } else {
-        1.0
-    }
-}
-
+/// Label: Its digits have equal width.
 pub fn label_text() -> TextStyle {
     TextStyle::Micro
 }
@@ -123,17 +116,18 @@ pub fn label_color(colors: &Colors, variant: BadgeVariant) -> Color {
     }
 }
 
+/// Icon: Same colour as the label.
 pub fn icon_size() -> f32 {
     12.0
 }
 
-/// Spinner: A Spinner of 12 in place of the icon while loading.
+/// Spinner: A Spinner in the label's colour, in place of the icon while `loading`.
 pub fn spinner_size() -> f32 {
     12.0
 }
 
-/// `label.y`, when: a new label leaves.
-pub const LABEL_Y_WHEN_A_NEW_LABEL_LEAVES_MOTION: Movement = Movement {
+/// `label.y`, when: the old label or variant leaves.
+pub const LABEL_Y_WHEN_THE_OLD_LABEL_OR_VARIANT_LEAVES_MOTION: Movement = Movement {
     unit: MovementUnit::Px,
     from: Some(0.0),
     to: Some(-8.0),
@@ -148,11 +142,11 @@ pub const LABEL_Y_WHEN_A_NEW_LABEL_LEAVES_MOTION: Movement = Movement {
     reduced: Reduced::Jump,
 };
 
-/// `label.y`, when: a new label enters.
-pub const LABEL_Y_WHEN_A_NEW_LABEL_ENTERS_MOTION: Movement = Movement {
+/// `label.y`, when: the new label or variant enters.
+pub const LABEL_Y_WHEN_THE_NEW_LABEL_OR_VARIANT_ENTERS_MOTION: Movement = Movement {
     unit: MovementUnit::Px,
     from: Some(8.0),
-    to: None,
+    to: Some(0.0),
     values: &[],
     at: &[],
     timing: Timing::Own(Transition::Spring(Spring {
@@ -165,7 +159,7 @@ pub const LABEL_Y_WHEN_A_NEW_LABEL_ENTERS_MOTION: Movement = Movement {
     reduced: Reduced::Jump,
 };
 
-/// `badge.width`, when: a new label changes the width.
+/// `badge.width`, when: the label changes.
 pub const BADGE_WIDTH_MOTION: Movement = Movement {
     unit: MovementUnit::Px,
     from: None,
@@ -198,8 +192,8 @@ pub const BADGE_FILL_MOTION: Movement = Movement {
     reduced: Reduced::Keep,
 };
 
-/// `label.color`, when: variant changes.
-pub const LABEL_COLOR_MOTION: Movement = Movement {
+/// `badge.line`, when: variant changes.
+pub const BADGE_LINE_MOTION: Movement = Movement {
     unit: MovementUnit::None,
     from: None,
     to: None,
@@ -214,8 +208,8 @@ pub const LABEL_COLOR_MOTION: Movement = Movement {
     reduced: Reduced::Keep,
 };
 
-/// `badge.line`, when: variant changes.
-pub const BADGE_LINE_MOTION: Movement = Movement {
+/// `label.color`, when: variant changes.
+pub const LABEL_COLOR_MOTION: Movement = Movement {
     unit: MovementUnit::None,
     from: None,
     to: None,

@@ -15,29 +15,35 @@
   },
   "parts": {
     "line": {
+      "about": "Horizontal, it is as wide as its parent. Vertical, it is as high as the row around it.",
       "fill": "{color.border}",
       "height": { "orientation": { "horizontal": 1 } },
       "width": { "orientation": { "vertical": 1 } }
     }
   },
-  "access": {
-    "role": { "decorative": { "true": "none", "false": "separator" } }
+  "access": { "role": { "decorative": { "true": "none", "false": "separator" } } },
+  "fixtures": {
+    "in-a-row": {
+      "about": "A row that is as high as its texts, with 12 between its entries: a Typography \"General\", the Separator with the options of the case, and a Typography \"Model\". Both Typographies have their defaults.",
+      "uses": { "before": "Typography", "after": "Typography" }
+    }
   },
   "cases": [
-    {
-      "it": "a decorative one is not announced",
-      "do": [],
-      "expect": { "access": { "role": "none" } }
-    },
+    { "it": "a decorative one is not announced", "do": [], "expect": { "access": { "role": "none" } } },
     {
       "it": "one that is not decorative is announced as a separator",
       "with": { "decorative": false },
       "only": ["web", "egui"],
       "do": [],
       "expect": { "access": { "role": "separator" } }
+    },
+    {
+      "it": "is as high as the row around it when it is vertical",
+      "fixture": "in-a-row",
+      "with": { "orientation": "vertical" },
+      "do": [],
+      "expect": { "size": { "line": { "width": 1, "height": 20 } }, "place": [["line", "after", "before.text"], ["line", "before", "after.text"]] }
     }
   ],
-  "differences": {
-    "flutter": ["Never announced: Flutter has no role for a separator."]
-  }
+  "differences": { "flutter": ["Never announced: Flutter has no role for a separator."] }
 }

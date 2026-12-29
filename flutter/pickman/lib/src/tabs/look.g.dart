@@ -24,7 +24,7 @@ class PmTabsItem {
 
   final bool disabled;
 
-  /// The inside of the panel for this tab.
+  /// The inside of its panel.
   final Widget? content;
 }
 
@@ -77,14 +77,14 @@ class TabsLook {
     PmTabsVariant.line => 0.0,
   };
 
-  Color? listLine({required PmTabsVariant variant}) => switch (variant) {
-    PmTabsVariant.pill => null,
+  Color? listLineFill({required PmTabsVariant variant}) => switch (variant) {
     PmTabsVariant.line => colors.border,
+    _ => null,
   };
 
-  double listLineWidth({required PmTabsVariant variant}) => switch (variant) {
-    PmTabsVariant.pill => 0.0,
+  double? listLineHeight({required PmTabsVariant variant}) => switch (variant) {
     PmTabsVariant.line => 1.0,
+    _ => null,
   };
 
   double tabHeight({required PmTabsVariant variant}) => switch (variant) {
@@ -104,44 +104,62 @@ class TabsLook {
     PmTabsVariant.line => 0.0,
   };
 
-  Color? tabFill({required PmTabsVariant variant, required Set<LookChoice> choices}) => switch (variant) {
-    PmTabsVariant.pill => switch (choices) {
-      _ when choices.contains(LookChoice.selected) => colors.primaryFill,
-      _ => null,
-    },
+  Color? tabRing({required Set<LookState> states}) => switch (states) {
+    _ when states.contains(LookState.focus) => colors.ring,
     _ => null,
   };
 
+  double tabRingWidth() => 2.0;
+
+  double tabRingGap() => 2.0;
+
   LookText tabText() => _labelText;
 
-  Color tabColor({required Set<LookChoice> choices, required Set<LookState> states, required PmTabsVariant variant}) => switch (choices) {
-    _ when choices.contains(LookChoice.selected) => switch (variant) {
-      PmTabsVariant.pill => colors.primaryOn,
-      PmTabsVariant.line => colors.foreground,
-    },
-    _ => switch (states) {
+  Color tabColor({required PmTabsVariant variant, required Set<LookState> states, required Set<LookChoice> choices}) => switch (variant) {
+    PmTabsVariant.pill => switch (states) {
       _ when states.contains(LookState.hover) => colors.foreground,
       _ => colors.mutedForeground,
     },
+    PmTabsVariant.line => switch (choices) {
+      _ when choices.contains(LookChoice.selected) => colors.foreground,
+      _ => switch (states) {
+        _ when states.contains(LookState.hover) => colors.foreground,
+        _ => colors.mutedForeground,
+      },
+    },
+  };
+
+  double tabOpacity({required Set<LookState> states}) => switch (states) {
+    _ when states.contains(LookState.disabled) => PmOpacity.base.disabled,
+    _ => 1.0,
   };
 
   double iconSize() => 16.0 * iconScale;
 
-  Color? markFill({required PmTabsVariant variant}) => switch (variant) {
+  Color? pillFill({required PmTabsVariant variant}) => switch (variant) {
     PmTabsVariant.pill => colors.primaryFill,
-    PmTabsVariant.line => null,
+    _ => null,
   };
 
-  Color markLine({required PmTabsVariant variant}) => switch (variant) {
+  Color? pillLine({required PmTabsVariant variant}) => switch (variant) {
     PmTabsVariant.pill => colors.primaryOutline,
-    PmTabsVariant.line => colors.primaryOutline,
+    _ => null,
   };
 
-  double markLineWidth() => 1.0;
+  double pillLineWidth() => 1.0;
 
-  double markRadius({required PmTabsVariant variant}) => switch (variant) {
-    PmTabsVariant.pill => PmRadius.base.full,
-    PmTabsVariant.line => 0.0,
+  double pillRadius() => PmRadius.base.full;
+
+  LookText chosenTextText() => _labelText;
+
+  Color? chosenTextColor({required PmTabsVariant variant}) => switch (variant) {
+    PmTabsVariant.pill => colors.primaryOn,
+    _ => null,
+  };
+
+  Color? markFill({required PmTabsVariant variant}) => switch (variant) {
+    PmTabsVariant.line => colors.primaryOutline,
+    _ => null,
   };
 
   double? markHeight({required PmTabsVariant variant}) => switch (variant) {
@@ -158,14 +176,32 @@ class TabsLook {
 
   double panelRingGap() => 2.0;
 
-  /// `mark.x`. When the choice changes.
+  /// The smallest press area, in both directions.
+  double pressArea() => 48.0;
+
+  /// `pill.x`. When the choice changes. Only while variant is pill.
+  static final LookMotion pillXMotion = LookMotion(
+    unit: LookUnit.px,
+    reduced: LookReduced.jump,
+    transition: PmSpring(stiffness: PmMotion.base.springPillStiffness, damping: PmMotion.base.springPillDamping, mass: PmMotion.base.springPillMass),
+  );
+
+  /// `pill.width`. When the choice changes. Only while variant is pill.
+  static final LookMotion pillWidthMotion = LookMotion(
+    unit: LookUnit.px,
+    reduced: LookReduced.jump,
+    follows: pillXMotion,
+    values: const [0.0, 1.0],
+  );
+
+  /// `mark.x`. When the choice changes. Only while variant is line.
   static final LookMotion markXMotion = LookMotion(
     unit: LookUnit.px,
     reduced: LookReduced.jump,
     transition: PmSpring(stiffness: PmMotion.base.springPillStiffness, damping: PmMotion.base.springPillDamping, mass: PmMotion.base.springPillMass),
   );
 
-  /// `mark.width`. When the choice changes.
+  /// `mark.width`. When the choice changes. Only while variant is line.
   static final LookMotion markWidthMotion = LookMotion(
     unit: LookUnit.px,
     reduced: LookReduced.jump,
@@ -173,14 +209,14 @@ class TabsLook {
     values: const [0.0, 1.0],
   );
 
-  /// `tab.color`. When the choice or hover changes.
+  /// `tab.color`. When hover changes, and in the variant `line` the choice.
   static final LookMotion tabColorMotion = LookMotion(
     unit: LookUnit.none,
     reduced: LookReduced.keep,
     transition: PmTimed(duration: PmMotion.base.durationD160, curve: PmMotion.base.curveStandard),
   );
 
-  /// `panel.opacity`. When a new panel enters.
+  /// `panel.opacity`. When a new panel enters, and the old one goes at once.
   static final LookMotion panelOpacityMotion = LookMotion(
     unit: LookUnit.none,
     reduced: LookReduced.keep,
@@ -189,7 +225,7 @@ class TabsLook {
     to: 1.0,
   );
 
-  /// `panel.y`. When a new panel enters.
+  /// `panel.y`. When a new panel enters, and the old one goes at once.
   static final LookMotion panelYMotion = LookMotion(
     unit: LookUnit.px,
     reduced: LookReduced.jump,

@@ -81,14 +81,14 @@ export const toggleGroupMotion = {
     follows: "pillX",
     reduced: "jump",
   },
-  /** `pill.opacity`, when a pill appears or leaves with multiple. */
+  /** `pill.opacity`, when the first pill appears, or a pill comes or goes with `multiple`. */
   pillOpacity: {
     from: 0,
     to: 1,
-    transition: { duration: 160, curve: [0.4, 0, 0.2, 1] },
+    transition: { duration: 160, curve: [0.16, 1, 0.3, 1] },
     reduced: "keep",
   },
-  /** `item.color`, when the choice or hover changes. */
+  /** `item.color`, when hover changes. */
   itemColor: {
     transition: { duration: 160, curve: [0.4, 0, 0.2, 1] },
     reduced: "keep",

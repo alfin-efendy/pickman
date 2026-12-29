@@ -82,46 +82,83 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `list`
 
-| `variant` | Fill | Padding at the sides | Padding above and below | Gap | Corner radius | Line | Line width |
-|---|---|---|---|---|---|---|---|
-| `pill` | `color.card` | `space.s4` | `space.s4` | `space.s4` | `radius.full` | none | 0 |
-| `line` | none | 0 | 0 | `space.s4` | 0 | `color.border` | 1 |
+When the tabs do not fit, it scrolls sideways and keeps the chosen tab in view.
+
+| `variant` | Fill | Padding at the sides | Padding above and below | Gap | Corner radius |
+|---|---|---|---|---|---|
+| `pill` | `color.card` | `space.s4` | `space.s4` | `space.s4` | `radius.full` |
+| `line` | none | 0 | 0 | `space.s4` | 0 |
+
+### `listLine`
+
+Only in the variant `line`: a line along the lower edge of the list.
+
+| `variant` | Fill | Minimum height |
+|---|---|---|
+| `line` | `color.border` | 1 |
 
 ### `tab`
 
-| `variant` | Minimum height | Padding at the sides | Corner radius | Fill |
+Its text and its icon, in the variant `pill` where the pill does not cover them. A disabled tab is dimmed.
+
+| `variant` | Minimum height | Padding at the sides | Corner radius | Colour |
 |---|---|---|---|---|
-| `pill` | web and egui: `control.pointer.tab`<br>Flutter: `control.touch.tab` | 14 | `radius.full` | selected: `color.primary.fill` |
-| `line` | web and egui: 44<br>Flutter: 48 | `space.s12` | 0 | not set |
+| `pill` | web and egui: `control.pointer.tab`<br>Flutter: `control.touch.tab` | 14 | `radius.full` | `color.mutedForeground`<br>hover: `color.foreground` |
+| `line` | web and egui: 44<br>Flutter: 48 | `space.s12` | 0 | `color.mutedForeground`<br>hover: `color.foreground`<br>selected: `color.foreground` |
 
 | Property | Value |
 |---|---|
 | Gap | `space.s6` |
+| Ring | focus: `color.ring` |
+| Ring width | 2 |
+| Gap to the ring | 2 |
 | Text style | `text.label` |
-| Colour | `color.mutedForeground`<br>hover: `color.foreground`<br>selected, `variant` is `pill`: `color.primary.on`<br>selected, `variant` is `line`: `color.foreground` |
+| Opacity | 1<br>disabled: `opacity.disabled` |
 
 ### `icon`
+
+Same colour as the text beside it.
 
 | Property | Value |
 |---|---|
 | Width and height | 16 |
 
-### `mark`
+### `pill`
 
-The pill or line behind the chosen tab.
+Only in the variant `pill`: behind the chosen tab.
 
-| `variant` | Fill | Line | Corner radius | Minimum height |
-|---|---|---|---|---|
-| `pill` | `color.primary.fill` | `color.primary.outline` | `radius.full` | not set |
-| `line` | none | `color.primary.outline` | 0 | 1 |
+| `variant` | Fill | Line |
+|---|---|---|
+| `pill` | `color.primary.fill` | `color.primary.outline` |
 
 | Property | Value |
 |---|---|
 | Line width | 1 |
+| Corner radius | `radius.full` |
+
+### `chosenText`
+
+Only in the variant `pill`: the text and the icon of a tab inside the pill. They change their colour exactly at the edge of the pill while it passes.
+
+| Property | Value |
+|---|---|
+| Text style | `text.label` |
+
+| `variant` | Colour |
+|---|---|
+| `pill` | `color.primary.on` |
+
+### `mark`
+
+Only in the variant `line`: a line on the lower edge of the list, as wide as the chosen tab.
+
+| `variant` | Fill | Minimum height |
+|---|---|---|
+| `line` | `color.primary.outline` | 1 |
 
 ### `panel`
 
-A panel without anything to focus takes the focus itself.
+Only that of the chosen tab is drawn. It is as wide as its parent allows. A panel without anything to focus takes the focus itself.
 
 | Property | Value |
 |---|---|
@@ -135,7 +172,7 @@ A panel without anything to focus takes the focus itself.
 |---|---|---|---|---|
 | `label` | string | required | all | Name of the list, announced only. |
 | `items` | list of entries | required | all | |
-| `value` | entry | none | all | The value of the chosen tab. Defaults to the first item. A change fires `onValueChange`. |
+| `value` | entry | none | all | The value of the chosen tab. Without one the first item is chosen, and no event fires. A change fires `onValueChange`. |
 | `variant` | `pill` or `line` | `pill` | all | |
 | `stretch` | boolean | `false` | all | All tabs equally wide. |
 
@@ -155,17 +192,18 @@ A panel without anything to focus takes the focus itself.
 | `label` | string | required | all | |
 | `icon` | icon | none | all | |
 | `disabled` | boolean | `false` | all | |
-| `content` | content | none | all | The inside of the panel for this tab. |
+| `content` | content | none | all | The inside of its panel. |
 
 ## States and keys
 
 - A screen reader announces it as `tablist`, by its `label`.
-- Its look changes in the states selected, hover and focus.
+- Its look changes in the states selected, hover, focus and disabled.
+- Its press area is at least 24 by 24 (web and egui) and 48 by 48 (Flutter).
 
 | Part | Role | Name | States |
 |---|---|---|---|
 | `tab` | `tab` | `label` | selected and disabled |
-| `panel` | `tabpanel` | none | none |
+| `panel` | `tabpanel` | `label` | none |
 
 | Key | What it does | Platforms |
 |---|---|---|
@@ -178,15 +216,17 @@ A panel without anything to focus takes the focus itself.
 
 | What moves | When | Values | How | Under reduced motion | Platforms |
 |---|---|---|---|---|---|
-| `mark.x` | the choice changes | to its new value | spring `motion.spring.pill` | jumps to its end | all |
-| `mark.width` | the choice changes | 0, 1 px | follows `mark.x` | jumps to its end | all |
-| `tab.color` | the choice or hover changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
-| `panel.opacity` | a new panel enters | from 0 to 1 | `motion.duration.d200` on `motion.curve.out` | keeps moving | all |
-| `panel.y` | a new panel enters | from 4 to 0 px | `motion.duration.d200` on `motion.curve.out` | jumps to its end | all |
+| `pill.x` | the choice changes, while `variant` is `pill` | to its new value | spring `motion.spring.pill` | jumps to its end | all |
+| `pill.width` | the choice changes, while `variant` is `pill` | 0, 1 px | follows `pill.x` | jumps to its end | all |
+| `mark.x` | the choice changes, while `variant` is `line` | to its new value | spring `motion.spring.pill` | jumps to its end | all |
+| `mark.width` | the choice changes, while `variant` is `line` | 0, 1 px | follows `mark.x` | jumps to its end | all |
+| `tab.color` | hover changes, and in the variant `line` the choice | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `panel.opacity` | a new panel enters, and the old one goes at once | from 0 to 1 | `motion.duration.d200` on `motion.curve.out` | keeps moving | all |
+| `panel.y` | a new panel enters, and the old one goes at once | from 4 to 0 px | `motion.duration.d200` on `motion.curve.out` | jumps to its end | all |
 
 ## Differences between platforms
 
-None, apart from what the tables above say about single platforms.
+- **egui**: The text changes its colour at a straight line, not at the round end of the pill.
 
 ## Wording
 

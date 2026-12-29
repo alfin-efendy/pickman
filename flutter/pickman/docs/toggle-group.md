@@ -63,6 +63,8 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `list`
 
+When the items do not fit, it scrolls sideways and keeps the item with the focus in view, as in Tabs. While the whole group is disabled, it is dimmed once, with everything in it.
+
 | Property | Value |
 |---|---|
 | Fill | `color.card` |
@@ -70,8 +72,11 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 | Padding above and below | `space.s2` |
 | Gap | 0 |
 | Corner radius | `radius.full` |
+| Opacity | 1<br>disabled: `opacity.disabled` |
 
 ### `item`
+
+Its text and its icon where the pill does not cover them. A disabled item is dimmed, but not a second time while the whole group is disabled. One that shows only its icon keeps its padding.
 
 | Property | Value |
 |---|---|
@@ -79,9 +84,11 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 | Padding at the sides | 14 |
 | Gap | `space.s6` |
 | Corner radius | `radius.full` |
-| Fill | selected: `color.primary.fill` |
+| Ring | focus: `color.ring` |
+| Ring width | 2 |
+| Gap to the ring | 2 |
 | Text style | `text.label` |
-| Colour | `color.mutedForeground`<br>hover: `color.foreground`<br>selected: `color.primary.on` |
+| Colour | `color.mutedForeground`<br>hover: `color.foreground` |
 | Opacity | 1<br>disabled: `opacity.disabled` |
 
 | `labelHidden` | Minimum width |
@@ -90,13 +97,15 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `icon`
 
+Same colour as the text beside it.
+
 | Property | Value |
 |---|---|
 | Width and height | 16 |
 
 ### `pill`
 
-Behind the chosen item.
+Behind the chosen item. With `multiple`, every chosen item has its own.
 
 | Property | Value |
 |---|---|
@@ -104,6 +113,15 @@ Behind the chosen item.
 | Line | `color.primary.outline` |
 | Line width | 1 |
 | Corner radius | `radius.full` |
+
+### `chosenText`
+
+The text and the icon of an item inside the pill. They change their colour exactly at the edge of the pill while it passes.
+
+| Property | Value |
+|---|---|
+| Text style | `text.label` |
+| Colour | `color.primary.on` |
 
 ## Options
 
@@ -137,7 +155,7 @@ Behind the chosen item.
 
 - A screen reader announces it as `group` (`multiple` is `true`) or `radiogroup` (`multiple` is `false`), by its `label`.
 - A screen reader announces the state disabled.
-- Its look changes in the states selected, hover and disabled.
+- Its look changes in the states hover, focus and disabled.
 - Its press area is at least 24 by 24 (web and egui) and 48 by 48 (Flutter).
 
 | Part | Role | Name | States |
@@ -146,10 +164,10 @@ Behind the chosen item.
 
 | Key | What it does | Platforms |
 |---|---|---|
-| `ArrowLeft`, `ArrowRight` | Moves in the group, with loop. With one choice, also chooses. | all |
+| `ArrowLeft`, `ArrowRight` | Moves in the group, with loop. With one choice, it also chooses. | all |
 | `Home` | Goes to the first item. | all |
 | `End` | Goes to the last item. | all |
-| `Space`, `Enter` | Chooses the item that has the focus. With `multiple`, adds or removes it. | all |
+| `Space`, `Enter` | Chooses the item that has the focus. With `multiple`, adds it to the list or takes it out. | all |
 
 ## Motion
 
@@ -157,12 +175,12 @@ Behind the chosen item.
 |---|---|---|---|---|---|
 | `pill.x` | the choice changes | to its new value | spring `motion.spring.pill` | jumps to its end | all |
 | `pill.width` | the choice changes | 0, 1 px | follows `pill.x` | jumps to its end | all |
-| `pill.opacity` | a pill appears or leaves with multiple | from 0 to 1 | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
-| `item.color` | the choice or hover changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `pill.opacity` | the first pill appears, or a pill comes or goes with `multiple` | from 0 to 1 | `motion.duration.d160` on `motion.curve.out` | keeps moving | all |
+| `item.color` | hover changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
 
 ## Differences between platforms
 
-None, apart from what the tables above say about single platforms.
+- **egui**: The text changes its colour at a straight line, not at the round end of the pill.
 
 ## Wording
 

@@ -49,11 +49,13 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `card`
 
+Header, content and footer below each other. One that is not there leaves no gap.
+
 | Property | Value |
 |---|---|
 | Corner radius | `radius.panel` |
-| Padding at the sides | web and egui: `space.s24`<br>Flutter: `space.s16` |
-| Padding above and below | web and egui: `space.s24`<br>Flutter: `space.s16` |
+| Padding at the sides | web and egui, compact window: `space.s16`<br>web and egui, wide window: `space.s24`<br>Flutter: `space.s16` |
+| Padding above and below | web and egui, compact window: `space.s16`<br>web and egui, wide window: `space.s24`<br>Flutter: `space.s16` |
 | Gap | `space.s16` |
 | Line width | 1 |
 
@@ -64,11 +66,19 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `header`
 
-Title, description and action side by side.
+Title and description, and the action at the end, centred beside them.
 
 | Property | Value |
 |---|---|
 | Gap | `space.s12` |
+
+### `texts`
+
+The title, and the description below it.
+
+| Property | Value |
+|---|---|
+| Gap | `space.s2` |
 
 ### `title`
 
@@ -84,9 +94,21 @@ Title, description and action side by side.
 | Text style | `text.caption` |
 | Colour | `color.mutedForeground` |
 
+### `action`
+
+At the end of the header, centred beside title and description.
+
+### `content`
+
+The entries of the content below each other.
+
+| Property | Value |
+|---|---|
+| Gap | `space.s16` |
+
 ### `footer`
 
-It has no look of its own.
+Below the content.
 
 ## Options
 
@@ -119,7 +141,7 @@ It has no look of its own.
 
 | Part | Role | Name | States |
 |---|---|---|---|
-| `title` | `heading` | none | none |
+| `title` | `heading` | `title` | none |
 
 It reacts to no key.
 
@@ -129,7 +151,8 @@ Nothing in it moves.
 
 ## Differences between platforms
 
-None, apart from what the tables above say about single platforms.
+- **Flutter**: Its texts cannot be selected. Plain text can on the web and in egui, because those platforms offer it by themselves.
+- **Flutter**: The padding is always 16.
 
 ## Wording
 

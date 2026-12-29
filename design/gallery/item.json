@@ -1,11 +1,45 @@
 {
   "examples": [
-    { "name": "ghost", "with": { "title": "Session", "description": "Active since 2 hours" } },
-    { "name": "outline", "with": { "title": "Session", "description": "Active since 2 hours", "variant": "outline" } },
-    { "name": "muted", "with": { "title": "Session", "description": "Active since 2 hours", "variant": "muted" } },
-    { "name": "vertical", "with": { "title": "Session", "description": "Active since 2 hours", "orientation": "vertical" } },
-    { "name": "responsive", "with": { "title": "Session", "description": "Active since 2 hours", "orientation": "responsive" } },
+    { "name": "ghost", "fixture": "with-switch", "with": { "title": "Reduce motion", "description": "Panels appear in place. Colours still fade." } },
+    {
+      "name": "outline",
+      "fixture": "with-switch",
+      "with": { "title": "Reduce motion", "description": "Panels appear in place. Colours still fade.", "variant": "outline" }
+    },
+    { "name": "muted", "fixture": "with-switch", "with": { "title": "Reduce motion", "description": "Panels appear in place. Colours still fade.", "variant": "muted" } },
+    { "name": "text-only", "with": { "title": "Reduce motion", "description": "Panels appear in place. Colours still fade." } },
 
-    { "name": "large-text", "with": { "title": "Session", "description": "Active since 2 hours", "variant": "outline" }, "textScale": 2 }
+    { "name": "horizontal", "fixture": "with-media-and-actions", "with": { "title": "Text size", "description": "Applies to the whole app." } },
+    { "name": "vertical", "fixture": "with-media-and-actions", "with": { "title": "Text size", "description": "Applies to the whole app.", "orientation": "vertical" } },
+    {
+      "name": "responsive",
+      "fixture": "with-media-and-actions",
+      "with": { "title": "Text size", "description": "Applies to the whole app.", "orientation": "responsive" },
+      "window": { "width": 639, "height": 400 }
+    },
+    {
+      "name": "responsive-wide",
+      "fixture": "with-media-and-actions",
+      "with": { "title": "Text size", "description": "Applies to the whole app.", "orientation": "responsive" },
+      "window": { "width": 640, "height": 400 },
+      "only": ["web", "egui"]
+    },
+
+    {
+      "name": "long-text",
+      "fixture": "with-media-and-actions",
+      "with": {
+        "title": "When the agent needs an answer before it can go on",
+        "description": "With a sound, also while the app is hidden. The message stays until you have opened the session.",
+        "variant": "outline"
+      },
+      "window": { "width": 390, "height": 400 }
+    },
+    {
+      "name": "large-text",
+      "fixture": "with-switch",
+      "with": { "title": "Reduce motion", "description": "Panels appear in place. Colours still fade.", "variant": "outline" },
+      "textScale": 2
+    }
   ]
 }

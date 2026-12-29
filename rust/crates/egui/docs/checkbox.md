@@ -43,7 +43,19 @@ Checkbox::new("Send me updates", &mut checked).show(ui);
 
 A name with dots, such as `color.border`, is a token of the kit. Any other length is in px: CSS pixels on the web, logical pixels in Flutter and points in egui. It is the size at a text size of 100%: icons and Spinners grow with the text.
 
+### `row`
+
+The square, and the label with its description beside it. All of it is the press area, and the first line of the label is centred on the square. Disabled, it is dimmed once as a whole.
+
+| Property | Value |
+|---|---|
+| Minimum height | Flutter: 32 |
+| Gap | `space.s12` |
+| Opacity | 1<br>disabled: `opacity.disabled` |
+
 ### `square`
+
+Called so because `box` is a reserved word in Rust. The press scale and the focus line are on it alone.
 
 | Property | Value |
 |---|---|
@@ -56,17 +68,25 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 | Ring | focus: `color.ring` |
 | Ring width | 2 |
 | Gap to the ring | 2 |
-| Opacity | 1<br>disabled: `opacity.disabled` |
 | Scale | 1<br>pressed: 0.92 |
 
 ### `mark`
 
-Line 1.75 wide, round ends; mixed: a line 8 long.
+The check, with round ends. While `mixed` holds, a line 8 long takes its place, also when `checked` is yes.
 
 | Property | Value |
 |---|---|
 | Width and height | 12 |
+| Line width | 1.75 |
 | Colour | checked: `color.primary.on`<br>mixed: `color.primary.on` |
+
+### `texts`
+
+The label, and the description below it.
+
+| Property | Value |
+|---|---|
+| Gap | `space.s2` |
 
 ### `label`
 
@@ -74,7 +94,6 @@ Line 1.75 wide, round ends; mixed: a line 8 long.
 |---|---|
 | Text style | `text.label` |
 | Colour | `color.foreground` |
-| Gap | `space.s12` |
 
 ### `description`
 
@@ -82,7 +101,6 @@ Line 1.75 wide, round ends; mixed: a line 8 long.
 |---|---|
 | Text style | `text.caption` |
 | Colour | `color.mutedForeground` |
-| Gap | 2 |
 
 ## Options
 
@@ -111,17 +129,19 @@ Line 1.75 wide, round ends; mixed: a line 8 long.
 
 | Key | What it does | Platforms |
 |---|---|---|
-| `Space` | Changes it. | all |
+| `Space` | Changes it. Enter does nothing. | all |
 
 ## Motion
 
 | What moves | When | Values | How | Under reduced motion | Platforms |
 |---|---|---|---|---|---|
 | `square.scale` | pressed or released | to its new value | spring `motion.spring.press` | jumps to its end | all |
-| `mark.opacity` | it enters | from 0.5 to 1 | `motion.duration.d160` on `motion.curve.out` | keeps moving | all |
+| `square.fill` | `checked` or `mixed` changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `square.line` | `checked`, `mixed` or `invalid` changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `mark.opacity` | it enters | from 0 to 1 | `motion.duration.d160` on `motion.curve.out` | keeps moving | all |
 | `mark.scale` | it enters | from 0.5 to 1 | `motion.duration.d160` on `motion.curve.out` | jumps to its end | all |
 | `mark.length` | it enters | from 0 to 1 of its natural size | `motion.duration.d300` on `motion.curve.out`, after 40 ms | jumps to its end | all |
-| `mark.opacity` | it leaves | from 1 to 0.5 | `motion.duration.d160` on `motion.curve.out` | keeps moving | all |
+| `mark.opacity` | it leaves | from 1 to 0 | `motion.duration.d160` on `motion.curve.out` | keeps moving | all |
 | `mark.scale` | it leaves | from 1 to 0.5 | `motion.duration.d160` on `motion.curve.out` | jumps to its end | all |
 
 ## Differences between platforms
@@ -130,4 +150,4 @@ None, apart from what the tables above say about single platforms.
 
 ## Wording
 
-- The label names the choice: "Send me updates".
+It has no rules for its texts.

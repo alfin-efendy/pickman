@@ -38,6 +38,8 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `line`
 
+Horizontal, it is as wide as its parent. Vertical, it is as high as the row around it.
+
 | Property | Value |
 |---|---|
 | Fill | `color.border` |

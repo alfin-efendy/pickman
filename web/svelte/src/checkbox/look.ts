@@ -50,9 +50,19 @@ export const checkboxMotion = {
     transition: { stiffness: 500, damping: 30, mass: 0.6 },
     reduced: "jump",
   },
+  /** `square.fill`, when `checked` or `mixed` changes. */
+  squareFill: {
+    transition: { duration: 160, curve: [0.4, 0, 0.2, 1] },
+    reduced: "keep",
+  },
+  /** `square.line`, when `checked`, `mixed` or `invalid` changes. */
+  squareLine: {
+    transition: { duration: 160, curve: [0.4, 0, 0.2, 1] },
+    reduced: "keep",
+  },
   /** `mark.opacity`, when it enters. */
   markOpacityWhenItEnters: {
-    from: 0.5,
+    from: 0,
     to: 1,
     transition: { duration: 160, curve: [0.16, 1, 0.3, 1] },
     reduced: "keep",
@@ -76,7 +86,7 @@ export const checkboxMotion = {
   /** `mark.opacity`, when it leaves. */
   markOpacityWhenItLeaves: {
     from: 1,
-    to: 0.5,
+    to: 0,
     transition: { duration: 160, curve: [0.16, 1, 0.3, 1] },
     reduced: "keep",
   },

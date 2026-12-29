@@ -1,18 +1,184 @@
 {
   "examples": [
-    { "name": "pill", "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "keys", "label": "Keys" }], "value": "general" } },
-    { "name": "line", "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "keys", "label": "Keys" }], "value": "general", "variant": "line" } },
-    { "name": "with-icons", "with": { "label": "Settings", "items": [{ "value": "general", "label": "General", "icon": "eye" }, { "value": "model", "label": "Model", "icon": "eye" }, { "value": "keys", "label": "Keys", "icon": "eye" }], "value": "general" } },
-    { "name": "line-with-icons", "with": { "label": "Settings", "items": [{ "value": "general", "label": "General", "icon": "eye" }, { "value": "model", "label": "Model", "icon": "eye" }, { "value": "keys", "label": "Keys", "icon": "eye" }], "value": "general", "variant": "line" } },
-    { "name": "stretch", "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "keys", "label": "Keys" }], "value": "general", "stretch": true } },
-    { "name": "line-stretch", "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "keys", "label": "Keys" }], "value": "general", "variant": "line", "stretch": true } },
+    {
+      "name": "pill",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general"
+      }
+    },
+    {
+      "name": "line",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general",
+        "variant": "line"
+      }
+    },
+    {
+      "name": "with-icons",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [
+          { "value": "general", "label": "General", "icon": "eye" },
+          { "value": "model", "label": "Model", "icon": "eye" },
+          { "value": "permissions", "label": "Permissions", "icon": "eye" }
+        ],
+        "value": "general"
+      }
+    },
+    {
+      "name": "line-with-icons",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [
+          { "value": "general", "label": "General", "icon": "eye" },
+          { "value": "model", "label": "Model", "icon": "eye" },
+          { "value": "permissions", "label": "Permissions", "icon": "eye" }
+        ],
+        "value": "general",
+        "variant": "line"
+      }
+    },
+    {
+      "name": "stretch",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general",
+        "stretch": true
+      }
+    },
+    {
+      "name": "line-stretch",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general",
+        "variant": "line",
+        "stretch": true
+      }
+    },
+    {
+      "name": "panel-with-a-button",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "model"
+      }
+    },
 
-    { "name": "pill-hover", "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "keys", "label": "Keys" }], "value": "general" }, "do": [{ "hover": "tab/model" }] },
-    { "name": "line-hover", "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "keys", "label": "Keys" }], "value": "general", "variant": "line" }, "do": [{ "hover": "tab/model" }] },
-    { "name": "focus", "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "keys", "label": "Keys" }], "value": "general" }, "do": [{ "focus": "tab/general" }] },
-    { "name": "disabled-tab", "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model", "disabled": true }, { "value": "keys", "label": "Keys" }], "value": "general" } },
+    {
+      "name": "pill-hover",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general"
+      },
+      "do": [{ "hover": "tab/model" }]
+    },
+    {
+      "name": "line-hover",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general",
+        "variant": "line"
+      },
+      "do": [{ "hover": "tab/model" }]
+    },
+    {
+      "name": "focus",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general"
+      },
+      "do": [{ "focus": "tab/general" }]
+    },
+    {
+      "name": "line-focus",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general",
+        "variant": "line"
+      },
+      "do": [{ "focus": "tab/general" }]
+    },
+    {
+      "name": "panel-focus",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general"
+      },
+      "do": [{ "focus": "panel/general" }]
+    },
+    {
+      "name": "disabled-tab",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [
+          { "value": "general", "label": "General" },
+          { "value": "model", "label": "Model", "disabled": true },
+          { "value": "permissions", "label": "Permissions" }
+        ],
+        "value": "general"
+      }
+    },
 
-    { "name": "large-text", "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "keys", "label": "Keys" }], "value": "general" }, "textScale": 2 },
-    { "name": "large-text-line", "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "keys", "label": "Keys" }], "value": "general", "variant": "line" }, "textScale": 2 }
+    {
+      "name": "long-list",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [
+          { "value": "general", "label": "General" },
+          { "value": "model", "label": "Model" },
+          { "value": "permissions", "label": "Permissions" },
+          { "value": "notifications", "label": "Notifications" },
+          { "value": "shortcuts", "label": "Keyboard shortcuts" }
+        ],
+        "value": "general"
+      },
+      "window": { "width": 320, "height": 200 }
+    },
+    {
+      "name": "large-text",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general"
+      },
+      "textScale": 2
+    },
+    {
+      "name": "large-text-line",
+      "fixture": "settings",
+      "with": {
+        "label": "Settings",
+        "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "permissions", "label": "Permissions" }],
+        "value": "general",
+        "variant": "line"
+      },
+      "textScale": 2
+    }
   ]
 }

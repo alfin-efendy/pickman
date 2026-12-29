@@ -50,6 +50,15 @@ class RadioGroupLook {
     _ => 1.0,
   };
 
+  double itemHeight() => 36.0;
+
+  double itemGap() => PmSpace.base.s12;
+
+  double itemOpacity({required Set<LookState> states}) => switch (states) {
+    _ when states.contains(LookState.disabled) => PmOpacity.base.disabled,
+    _ => 1.0,
+  };
+
   double ringWidth() => 20.0;
 
   double ringHeight() => 20.0;
@@ -84,17 +93,15 @@ class RadioGroupLook {
 
   Color dotFill() => colors.primaryOutline;
 
+  double textsGap() => PmSpace.base.s2;
+
   LookText labelText() => _labelText;
 
   Color labelColor() => colors.foreground;
 
-  double labelGap() => PmSpace.base.s12;
-
   LookText descriptionText() => _captionText;
 
   Color descriptionColor() => colors.mutedForeground;
-
-  double descriptionGap() => 2.0;
 
   /// The smallest press area, in both directions.
   double pressArea() => 48.0;
@@ -104,6 +111,13 @@ class RadioGroupLook {
     unit: LookUnit.none,
     reduced: LookReduced.jump,
     transition: PmSpring(stiffness: PmMotion.base.springPressStiffness, damping: PmMotion.base.springPressDamping, mass: PmMotion.base.springPressMass),
+  );
+
+  /// `ring.line`. When the choice or `invalid` changes.
+  static final LookMotion ringLineMotion = LookMotion(
+    unit: LookUnit.none,
+    reduced: LookReduced.keep,
+    transition: PmTimed(duration: PmMotion.base.durationD160, curve: PmMotion.base.curveStandard),
   );
 
   /// `dot.x`. When value changes.
@@ -120,7 +134,7 @@ class RadioGroupLook {
     transition: PmSpring(stiffness: PmMotion.base.springGlideStiffness, damping: PmMotion.base.springGlideDamping, mass: PmMotion.base.springGlideMass),
   );
 
-  /// `dot.scale`. When first dot appears.
+  /// `dot.scale`. When the first dot appears.
   static final LookMotion dotScaleMotion = LookMotion(
     unit: LookUnit.none,
     reduced: LookReduced.jump,
@@ -128,9 +142,6 @@ class RadioGroupLook {
     from: 0.5,
     to: 1.0,
   );
-
-  /// In Flutter an item is at least this high, so that two rows stand 48 apart from top to top with the gap.
-  static const double itemMinHeight = 36.0;
 
   LookText get _labelText => LookText(
     family: text.labelFamily,

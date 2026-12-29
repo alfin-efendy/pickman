@@ -57,6 +57,11 @@ class ToggleGroupLook {
 
   double listRadius() => PmRadius.base.full;
 
+  double listOpacity({required Set<LookState> states}) => switch (states) {
+    _ when states.contains(LookState.disabled) => PmOpacity.base.disabled,
+    _ => 1.0,
+  };
+
   double itemHeight() => PmControl.base.touchTab;
 
   double? itemMinWidth({bool labelHidden = false}) => switch (labelHidden) {
@@ -70,19 +75,20 @@ class ToggleGroupLook {
 
   double itemRadius() => PmRadius.base.full;
 
-  Color? itemFill({required Set<LookChoice> choices}) => switch (choices) {
-    _ when choices.contains(LookChoice.selected) => colors.primaryFill,
+  Color? itemRing({required Set<LookState> states}) => switch (states) {
+    _ when states.contains(LookState.focus) => colors.ring,
     _ => null,
   };
 
+  double itemRingWidth() => 2.0;
+
+  double itemRingGap() => 2.0;
+
   LookText itemText() => _labelText;
 
-  Color itemColor({required Set<LookChoice> choices, required Set<LookState> states}) => switch (choices) {
-    _ when choices.contains(LookChoice.selected) => colors.primaryOn,
-    _ => switch (states) {
-      _ when states.contains(LookState.hover) => colors.foreground,
-      _ => colors.mutedForeground,
-    },
+  Color itemColor({required Set<LookState> states}) => switch (states) {
+    _ when states.contains(LookState.hover) => colors.foreground,
+    _ => colors.mutedForeground,
   };
 
   double itemOpacity({required Set<LookState> states}) => switch (states) {
@@ -99,6 +105,10 @@ class ToggleGroupLook {
   double pillLineWidth() => 1.0;
 
   double pillRadius() => PmRadius.base.full;
+
+  LookText chosenTextText() => _labelText;
+
+  Color chosenTextColor() => colors.primaryOn;
 
   /// The smallest press area, in both directions.
   double pressArea() => 48.0;
@@ -118,16 +128,16 @@ class ToggleGroupLook {
     values: const [0.0, 1.0],
   );
 
-  /// `pill.opacity`. When a pill appears or leaves with multiple.
+  /// `pill.opacity`. When the first pill appears, or a pill comes or goes with `multiple`.
   static final LookMotion pillOpacityMotion = LookMotion(
     unit: LookUnit.none,
     reduced: LookReduced.keep,
-    transition: PmTimed(duration: PmMotion.base.durationD160, curve: PmMotion.base.curveStandard),
+    transition: PmTimed(duration: PmMotion.base.durationD160, curve: PmMotion.base.curveOut),
     from: 0.0,
     to: 1.0,
   );
 
-  /// `item.color`. When the choice or hover changes.
+  /// `item.color`. When hover changes.
   static final LookMotion itemColorMotion = LookMotion(
     unit: LookUnit.none,
     reduced: LookReduced.keep,

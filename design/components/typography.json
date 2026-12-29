@@ -11,7 +11,11 @@
   },
   "options": {
     "text": { "type": "string", "required": true },
-    "variant": { "type": "enum", "values": ["display", "title", "heading", "subheading", "body", "label", "caption", "captionStrong", "micro", "code"], "default": "body" },
+    "variant": {
+      "type": "enum",
+      "values": ["display", "title", "heading", "subheading", "body", "label", "caption", "captionStrong", "micro", "code"],
+      "default": "body"
+    },
     "tone": { "type": "enum", "values": ["neutral", "muted", "primary", "success", "warning", "destructive"], "default": "neutral" },
     "level": { "type": "number", "about": "1 to 6. Makes it a heading for screen readers." },
     "maxLines": { "type": "number", "about": "The text ends with an ellipsis after this many lines." }
@@ -44,10 +48,7 @@
       }
     }
   },
-  "access": {
-    "role": "none",
-    "name": "text"
-  },
+  "access": { "role": { "level": { "set": "heading", "unset": "none" } }, "name": "text" },
   "cases": [
     {
       "it": "with level 1 it is announced as a heading of level 1",
@@ -61,5 +62,6 @@
       "do": [],
       "expect": { "access": { "role": "none", "name": "Hello world" } }
     }
-  ]
+  ],
+  "differences": { "flutter": ["The text cannot be selected. Plain text can on the web and in egui, because those platforms offer it by themselves."] }
 }

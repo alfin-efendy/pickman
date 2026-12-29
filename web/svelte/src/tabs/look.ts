@@ -11,7 +11,7 @@ export type TabsItem = {
   icon?: IconName | Snippet | undefined
   /** @default false */
   disabled?: boolean | undefined
-  /** The inside of the panel for this tab. */
+  /** The inside of its panel. */
   content?: Snippet | undefined
 }
 
@@ -27,7 +27,7 @@ export type TabsOptions = {
   /** Name of the list, announced only. */
   label: string
   items: TabsItem[]
-  /** The value of the chosen tab. Defaults to the first item. */
+  /** The value of the chosen tab. Without one the first item is chosen, and no event fires. */
   value?: string | null | undefined
   /** Fires with the new value when the user changes it. */
   onValueChange?: ((value: string) => void) | undefined
@@ -51,32 +51,49 @@ export const tabsDefaults = {
  * `reduced` says what stays of a movement under reduced motion.
  */
 export const tabsMotion = {
-  /** `mark.x`, when the choice changes. */
-  markX: {
+  /** `pill.x`, when the choice changes. Only while variant is pill. */
+  pillX: {
+    if: { variant: "pill" },
     unit: "px",
     transition: { stiffness: 245, damping: 36, mass: 1.2 },
     reduced: "jump",
   },
-  /** `mark.width`, when the choice changes. */
+  /** `pill.width`, when the choice changes. Only while variant is pill. */
+  pillWidth: {
+    if: { variant: "pill" },
+    unit: "px",
+    values: [0, 1],
+    follows: "pillX",
+    reduced: "jump",
+  },
+  /** `mark.x`, when the choice changes. Only while variant is line. */
+  markX: {
+    if: { variant: "line" },
+    unit: "px",
+    transition: { stiffness: 245, damping: 36, mass: 1.2 },
+    reduced: "jump",
+  },
+  /** `mark.width`, when the choice changes. Only while variant is line. */
   markWidth: {
+    if: { variant: "line" },
     unit: "px",
     values: [0, 1],
     follows: "markX",
     reduced: "jump",
   },
-  /** `tab.color`, when the choice or hover changes. */
+  /** `tab.color`, when hover changes, and in the variant `line` the choice. */
   tabColor: {
     transition: { duration: 160, curve: [0.4, 0, 0.2, 1] },
     reduced: "keep",
   },
-  /** `panel.opacity`, when a new panel enters. */
+  /** `panel.opacity`, when a new panel enters, and the old one goes at once. */
   panelOpacity: {
     from: 0,
     to: 1,
     transition: { duration: 200, curve: [0.16, 1, 0.3, 1] },
     reduced: "keep",
   },
-  /** `panel.y`, when a new panel enters. */
+  /** `panel.y`, when a new panel enters, and the old one goes at once. */
   panelY: {
     unit: "px",
     from: 4,

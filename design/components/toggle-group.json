@@ -26,69 +26,81 @@
       }
     },
     "multiple": { "type": "boolean", "default": false, "about": "In Dart and Rust a form of its own: `PmToggleGroup.multiple` and `ToggleGroup::multiple`." },
-    "value": { "type": "entry", "default": null, "event": "onValueChange", "about": "The value of the chosen item, or null. With `multiple` a list, in the order of `items`." },
+    "value": {
+      "type": "entry",
+      "default": null,
+      "event": "onValueChange",
+      "about": "The value of the chosen item, or null. With `multiple` a list, in the order of `items`."
+    },
     "stretch": { "type": "boolean", "default": false, "about": "Takes the whole width, all items equally wide." },
     "disabled": { "type": "boolean", "default": false }
   },
   "parts": {
     "list": {
+      "about": "When the items do not fit, it scrolls sideways and keeps the item with the focus in view, as in Tabs. While the whole group is disabled, it is dimmed once, with everything in it.",
       "fill": "{color.card}",
       "paddingX": "{space.s2}",
       "paddingY": "{space.s2}",
       "gap": 0,
-      "radius": "{radius.full}"
+      "radius": "{radius.full}",
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } }
     },
     "item": {
+      "about": "Its text and its icon where the pill does not cover them. A disabled item is dimmed, but not a second time while the whole group is disabled. One that shows only its icon keeps its padding.",
       "on": "list",
       "height": { "device": { "pointer": "{control.pointer.tab}", "touch": "{control.touch.tab}" } },
       "minWidth": { "labelHidden": { "true": { "device": { "touch": 48 } } } },
       "paddingX": 14,
       "gap": "{space.s6}",
       "radius": "{radius.full}",
-      "fill": { "choice": { "selected": "{color.primary.fill}" } },
+      "ring": { "state": { "focus": "{color.ring}" } },
+      "ringWidth": 2,
+      "ringGap": 2,
       "text": "{text.label}",
-      "color": {
-        "choice": {
-          "rest": { "state": { "rest": "{color.mutedForeground}", "hover": "{color.foreground}" } },
-          "selected": "{color.primary.on}"
-        }
-      },
+      "color": { "state": { "rest": "{color.mutedForeground}", "hover": "{color.foreground}" } },
       "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } }
     },
-    "icon": { "on": "item", "size": 16 },
+    "icon": { "about": "Same colour as the text beside it.", "on": "item", "size": 16 },
     "pill": {
-      "about": "Behind the chosen item.",
+      "about": "Behind the chosen item. With `multiple`, every chosen item has its own.",
       "on": "list",
       "fill": "{color.primary.fill}",
       "line": "{color.primary.outline}",
       "lineWidth": 1,
       "radius": "{radius.full}"
+    },
+    "chosenText": {
+      "about": "The text and the icon of an item inside the pill. They change their colour exactly at the edge of the pill while it passes.",
+      "on": "pill",
+      "text": "{text.label}",
+      "color": "{color.primary.on}"
     }
   },
   "motion": [
     { "what": "pill.x", "when": "the choice changes", "spring": "{motion.spring.pill}" },
     { "what": "pill.width", "when": "the choice changes", "follows": "pill.x", "values": [0, 1] },
-    { "what": "pill.opacity", "when": "a pill appears or leaves with multiple", "from": 0, "to": 1, "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
-    { "what": "item.color", "when": "the choice or hover changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
+    {
+      "what": "pill.opacity",
+      "when": "the first pill appears, or a pill comes or goes with `multiple`",
+      "from": 0,
+      "to": 1,
+      "duration": "{motion.duration.d160}",
+      "curve": "{motion.curve.out}"
+    },
+    { "what": "item.color", "when": "hover changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
   ],
   "keys": [
-    { "key": "ArrowLeft, ArrowRight", "does": "Moves in the group, with loop. With one choice, also chooses." },
+    { "key": "ArrowLeft, ArrowRight", "does": "Moves in the group, with loop. With one choice, it also chooses." },
     { "key": "Home", "does": "Goes to the first item." },
     { "key": "End", "does": "Goes to the last item." },
-    { "key": "Space, Enter", "does": "Chooses the item that has the focus. With `multiple`, adds or removes it." }
+    { "key": "Space, Enter", "does": "Chooses the item that has the focus. With `multiple`, adds it to the list or takes it out." }
   ],
   "access": {
     "role": { "multiple": { "true": "group", "false": "radiogroup" } },
     "name": "label",
     "states": ["disabled"],
     "press": { "device": { "pointer": 24, "touch": 48 } },
-    "parts": {
-      "item": {
-        "role": { "multiple": { "true": "button", "false": "radio" } },
-        "name": "label",
-        "states": ["pressed", "checked", "disabled"]
-      }
-    }
+    "parts": { "item": { "role": { "multiple": { "true": "button", "false": "radio" } }, "name": "label", "states": ["pressed", "checked", "disabled"] } }
   },
   "cases": [
     {
@@ -99,33 +111,61 @@
     },
     {
       "it": "chooses Light with ArrowRight on System",
-      "with": { "label": "Theme", "items": [{ "value": "system", "label": "System" }, { "value": "light", "label": "Light" }, { "value": "dark", "label": "Dark" }], "value": "system" },
+      "with": {
+        "label": "Theme",
+        "items": [{ "value": "system", "label": "System" }, { "value": "light", "label": "Light" }, { "value": "dark", "label": "Dark" }],
+        "value": "system"
+      },
       "do": [{ "focus": "item/system" }, { "key": "ArrowRight" }],
       "expect": { "options": { "value": "light" }, "events": [["onValueChange", "light"]], "focus": "item/light" }
     },
     {
       "it": "wraps from the last item to the first",
-      "with": { "label": "Theme", "items": [{ "value": "system", "label": "System" }, { "value": "light", "label": "Light" }, { "value": "dark", "label": "Dark" }], "value": "dark" },
+      "with": {
+        "label": "Theme",
+        "items": [{ "value": "system", "label": "System" }, { "value": "light", "label": "Light" }, { "value": "dark", "label": "Dark" }],
+        "value": "dark"
+      },
       "do": [{ "focus": "item/dark" }, { "key": "ArrowRight" }],
       "expect": { "options": { "value": "system" }, "events": [["onValueChange", "system"]], "focus": "item/system" }
     },
     {
       "it": "fires nothing on a press on the chosen item",
-      "with": { "label": "Theme", "items": [{ "value": "system", "label": "System" }, { "value": "light", "label": "Light" }, { "value": "dark", "label": "Dark" }], "value": "light" },
+      "with": {
+        "label": "Theme",
+        "items": [{ "value": "system", "label": "System" }, { "value": "light", "label": "Light" }, { "value": "dark", "label": "Dark" }],
+        "value": "light"
+      },
       "do": [{ "press": "item/light" }],
       "expect": { "events": [] }
     },
     {
-      "it": "moves without choosing when multiple",
-      "with": { "label": "Format", "items": [{ "value": "bold", "label": "Bold" }, { "value": "italic", "label": "Italic" }, { "value": "underline", "label": "Underline" }], "multiple": true },
+      "it": "moves the focus without choosing when multiple",
+      "with": {
+        "label": "Format",
+        "items": [{ "value": "bold", "label": "Bold" }, { "value": "italic", "label": "Italic" }, { "value": "underline", "label": "Underline" }],
+        "multiple": true,
+        "value": ["bold"]
+      },
       "do": [{ "focus": "item/bold" }, { "key": "ArrowRight" }],
-      "expect": { "events": [], "focus": "item/italic" }
+      "expect": { "options": { "value": ["bold"] }, "events": [], "focus": "item/italic" }
     },
     {
-      "it": "adds an item with Space when multiple",
-      "with": { "label": "Format", "items": [{ "value": "bold", "label": "Bold" }, { "value": "italic", "label": "Italic" }, { "value": "underline", "label": "Underline" }], "multiple": true },
-      "do": [{ "focus": "item/bold" }, { "key": "Space" }],
-      "expect": { "options": { "value": ["bold"] }, "events": [["onValueChange", ["bold"]]] }
+      "it": "adds an item to the list with Space when multiple",
+      "with": {
+        "label": "Format",
+        "items": [{ "value": "bold", "label": "Bold" }, { "value": "italic", "label": "Italic" }, { "value": "underline", "label": "Underline" }],
+        "multiple": true,
+        "value": ["bold"]
+      },
+      "do": [{ "focus": "item/bold" }, { "key": "ArrowRight" }, { "key": "Space" }],
+      "expect": { "options": { "value": ["bold", "italic"] }, "events": [["onValueChange", ["bold", "italic"]]], "focus": "item/italic" }
+    },
+    {
+      "it": "fires nothing when Tab goes into a group without a choice, and Space then chooses the first item",
+      "with": { "label": "Theme", "items": [{ "value": "system", "label": "System" }, { "value": "light", "label": "Light" }, { "value": "dark", "label": "Dark" }] },
+      "do": [{ "key": "Tab" }, { "key": "Space" }],
+      "expect": { "options": { "value": "system" }, "events": [["onValueChange", "system"]], "focus": "item/system" }
     },
     {
       "it": "does nothing while disabled",
@@ -133,12 +173,18 @@
       "do": [{ "press": "item/system" }],
       "expect": { "events": [], "access": { "role": "radiogroup", "name": "Theme", "disabled": true } }
     },
-    { "it": "is skipped by Tab while disabled", "with": { "label": "Theme", "items": [{ "value": "system", "label": "System" }, { "value": "light", "label": "Light" }], "disabled": true }, "do": [{ "key": "Tab" }], "expect": { "focus": null } },
+    {
+      "it": "is skipped by Tab while disabled",
+      "with": { "label": "Theme", "items": [{ "value": "system", "label": "System" }, { "value": "light", "label": "Light" }], "disabled": true },
+      "do": [{ "key": "Tab" }],
+      "expect": { "focus": null }
+    },
     {
       "it": "shows a value that the application sets and fires nothing",
       "with": { "label": "Theme", "items": [{ "value": "system", "label": "System" }, { "value": "light", "label": "Light" }, { "value": "dark", "label": "Dark" }] },
       "do": [{ "set": { "value": "light" } }],
-      "expect": { "events": [] }
+      "expect": { "events": [], "accessOf": { "item/light": { "role": "radio", "name": "Light", "checked": true } } }
     }
-  ]
+  ],
+  "differences": { "egui": ["The text changes its colour at a straight line, not at the round end of the pill."] }
 }

@@ -1,17 +1,19 @@
 {
   "examples": [
+    { "name": "secondary", "with": { "label": "This project" } },
+    { "name": "success", "with": { "label": "Connected", "variant": "success" } },
+    { "name": "warning", "with": { "label": "Deletes files", "variant": "warning" } },
+    { "name": "destructive", "with": { "label": "Not connected", "variant": "destructive" } },
     { "name": "primary", "with": { "label": "New", "variant": "primary" } },
-    { "name": "secondary", "with": { "label": "Default" } },
-    { "name": "outline", "with": { "label": "Outline", "variant": "outline" } },
-    { "name": "success", "with": { "label": "Active", "variant": "success" } },
-    { "name": "warning", "with": { "label": "Expiring", "variant": "warning" } },
-    { "name": "destructive", "with": { "label": "Error", "variant": "destructive" } },
+    { "name": "outline", "with": { "label": "Everywhere", "variant": "outline" } },
 
     { "name": "with-icon", "with": { "label": "Connected", "variant": "success", "icon": "check" } },
-    { "name": "loading", "with": { "label": "Syncing", "loading": true }, "moves": true },
-    { "name": "loading-with-icon", "with": { "label": "Syncing", "loading": true, "icon": "info" }, "moves": true },
+    { "name": "loading", "with": { "label": "Connecting…", "loading": true }, "moves": true },
+    { "name": "loading-with-icon", "with": { "label": "Connecting…", "loading": true, "icon": "info" }, "moves": true },
+    { "name": "connection", "fixture": "connection", "with": { "label": "Not connected", "variant": "destructive", "live": true } },
 
-    { "name": "large-text", "with": { "label": "New", "variant": "primary" }, "textScale": 2 },
+    { "name": "long-text", "with": { "label": "Only in the project harbour-api, and only until the end of this session" }, "window": { "width": 320, "height": 200 } },
+    { "name": "large-text", "with": { "label": "This project" }, "textScale": 2 },
     { "name": "large-text-with-icon", "with": { "label": "Connected", "variant": "success", "icon": "check" }, "textScale": 2 }
   ]
 }

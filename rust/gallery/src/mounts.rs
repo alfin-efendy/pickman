@@ -39,8 +39,9 @@ pub static COMPONENTS: &[Mounted] = &[
     Mounted {
         name: "badge",
         mount: Some(mount_badge),
-        example: ("primary", crate::components::badge::example::example),
+        example: ("secondary", crate::components::badge::example::example),
         fixtures: &[
+            ("connection", crate::components::badge::connection::connection),
         ],
     },
     // end of Badge
@@ -62,6 +63,8 @@ pub static COMPONENTS: &[Mounted] = &[
         example: ("outline", crate::components::card::example::example),
         fixtures: &[
             ("with-content", crate::components::card::with_content::with_content),
+            ("with-footer", crate::components::card::with_footer::with_footer),
+            ("with-action", crate::components::card::with_action::with_action),
         ],
     },
     // end of Card
@@ -106,6 +109,8 @@ pub static COMPONENTS: &[Mounted] = &[
         mount: Some(|ui, options, emit| mount_item(ui, options, emit, None, None)),
         example: ("ghost", crate::components::item::example::example),
         fixtures: &[
+            ("with-switch", crate::components::item::with_switch::with_switch),
+            ("with-media-and-actions", crate::components::item::with_media_and_actions::with_media_and_actions),
         ],
     },
     // end of Item
@@ -117,6 +122,7 @@ pub static COMPONENTS: &[Mounted] = &[
         example: ("with-checkbox", crate::components::label::example::example),
         fixtures: &[
             ("with-checkbox", crate::components::label::with_checkbox::with_checkbox),
+            ("with-radio-group", crate::components::label::with_radio_group::with_radio_group),
         ],
     },
     // end of Label
@@ -145,6 +151,7 @@ pub static COMPONENTS: &[Mounted] = &[
         mount: Some(mount_separator),
         example: ("horizontal", crate::components::separator::example::example),
         fixtures: &[
+            ("in-a-row", crate::components::separator::in_a_row::in_a_row),
         ],
     },
     // end of Separator
@@ -175,6 +182,7 @@ pub static COMPONENTS: &[Mounted] = &[
         mount: Some(|ui, options, emit| mount_tabs(ui, options, emit, None)),
         example: ("pill", crate::components::tabs::example::example),
         fixtures: &[
+            ("settings", crate::components::tabs::settings::settings),
         ],
     },
     // end of Tabs
@@ -215,7 +223,7 @@ pub static COMPONENTS: &[Mounted] = &[
     Mounted {
         name: "typography",
         mount: Some(mount_typography),
-        example: ("display", crate::components::typography::example::example),
+        example: ("body", crate::components::typography::example::example),
         fixtures: &[
         ],
     },

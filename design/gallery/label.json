@@ -1,6 +1,8 @@
 {
   "examples": [
-    { "name": "with-checkbox", "with": { "text": "Accept terms" }, "fixture": "with-checkbox" },
-    { "name": "disabled", "with": { "text": "Accept terms", "disabled": true }, "fixture": "with-checkbox" }
+    { "name": "with-checkbox", "fixture": "with-checkbox", "with": { "text": "Accept terms" } },
+    { "name": "with-radio-group", "fixture": "with-radio-group", "with": { "text": "Thinking" } },
+    { "name": "disabled", "fixture": "with-checkbox", "with": { "text": "Accept terms", "disabled": true } },
+    { "name": "large-text", "fixture": "with-checkbox", "with": { "text": "Accept terms" }, "textScale": 2 }
   ]
 }

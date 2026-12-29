@@ -21,7 +21,7 @@
 use core::time::Duration;
 use pickman_behavior::spring::{Spring, Transition};
 use pickman_tokens::{Color, Colors, Control, Motion, Opacity, Radius, Space};
-use crate::shared::look::{Choices, IconOption, Movement, MovementUnit, Reduced, States, Timing};
+use crate::shared::look::{IconOption, Movement, MovementUnit, Reduced, States, Timing};
 use crate::theme::TextStyle;
 
 #[derive(Clone, Debug)]
@@ -100,6 +100,7 @@ impl ToggleGroupAnswer {
     }
 }
 
+/// List: When the items do not fit, it scrolls sideways and keeps the item with the focus in view, as in Tabs. While the whole group is disabled, it is dimmed once, with everything in it.
 pub fn list_fill(colors: &Colors) -> Color {
     colors.card
 }
@@ -120,6 +121,15 @@ pub fn list_radius() -> f32 {
     Radius::BASE.full
 }
 
+pub fn list_opacity(state: States) -> f32 {
+    if state.disabled {
+        Opacity::BASE.disabled
+    } else {
+        1.0
+    }
+}
+
+/// Item: Its text and its icon where the pill does not cover them. A disabled item is dimmed, but not a second time while the whole group is disabled. One that shows only its icon keeps its padding.
 pub fn item_height() -> f32 {
     Control::BASE.pointer_tab
 }
@@ -144,27 +154,31 @@ pub fn item_radius() -> f32 {
     Radius::BASE.full
 }
 
-pub fn item_fill(colors: &Colors, choice: Choices) -> Option<Color> {
-    if choice.selected {
-        Some(colors.primary_fill)
+pub fn item_ring(colors: &Colors, state: States) -> Option<Color> {
+    if state.focus {
+        Some(colors.ring)
     } else {
         None
     }
+}
+
+pub fn item_ring_width() -> f32 {
+    2.0
+}
+
+pub fn item_ring_gap() -> f32 {
+    2.0
 }
 
 pub fn item_text() -> TextStyle {
     TextStyle::Label
 }
 
-pub fn item_color(colors: &Colors, choice: Choices, state: States) -> Color {
-    if choice.selected {
-        colors.primary_on
+pub fn item_color(colors: &Colors, state: States) -> Color {
+    if state.hover {
+        colors.foreground
     } else {
-        if state.hover {
-            colors.foreground
-        } else {
-            colors.muted_foreground
-        }
+        colors.muted_foreground
     }
 }
 
@@ -176,11 +190,12 @@ pub fn item_opacity(state: States) -> f32 {
     }
 }
 
+/// Icon: Same colour as the text beside it.
 pub fn icon_size() -> f32 {
     16.0
 }
 
-/// Pill: Behind the chosen item.
+/// Pill: Behind the chosen item. With `multiple`, every chosen item has its own.
 pub fn pill_fill(colors: &Colors) -> Color {
     colors.primary_fill
 }
@@ -195,6 +210,15 @@ pub fn pill_line_width() -> f32 {
 
 pub fn pill_radius() -> f32 {
     Radius::BASE.full
+}
+
+/// ChosenText: The text and the icon of an item inside the pill. They change their colour exactly at the edge of the pill while it passes.
+pub fn chosen_text_text() -> TextStyle {
+    TextStyle::Label
+}
+
+pub fn chosen_text_color(colors: &Colors) -> Color {
+    colors.primary_on
 }
 
 /// How wide and how high the area that takes a press is at least.
@@ -232,7 +256,7 @@ pub const PILL_WIDTH_MOTION: Movement = Movement {
     reduced: Reduced::Jump,
 };
 
-/// `pill.opacity`, when: a pill appears or leaves with multiple.
+/// `pill.opacity`, when: the first pill appears, or a pill comes or goes with `multiple`.
 pub const PILL_OPACITY_MOTION: Movement = Movement {
     unit: MovementUnit::None,
     from: Some(0.0),
@@ -241,14 +265,14 @@ pub const PILL_OPACITY_MOTION: Movement = Movement {
     at: &[],
     timing: Timing::Own(Transition::Timed {
         duration: Motion::BASE.duration_d160,
-        curve: Motion::BASE.curve_standard,
+        curve: Motion::BASE.curve_out,
     }),
     delay: Duration::ZERO,
     repeats: false,
     reduced: Reduced::Keep,
 };
 
-/// `item.color`, when: the choice or hover changes.
+/// `item.color`, when: hover changes.
 pub const ITEM_COLOR_MOTION: Movement = Movement {
     unit: MovementUnit::None,
     from: None,

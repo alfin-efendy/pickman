@@ -3,7 +3,6 @@
   "name": "Checkbox",
   "use": "One choice that is on, off or mixed.",
   "insteadOf": { "Switch": "the choice takes effect at once and is alone", "Toggle": "it is a button in a toolbar" },
-  "wording": ["The label names the choice: \"Send me updates\"."],
   "platforms": {
     "web": true,
 
@@ -16,76 +15,68 @@
     "labelHidden": { "type": "boolean", "default": false, "about": "The label is announced only, not drawn." },
     "description": { "type": "string", "about": "Under the label." },
     "checked": { "type": "boolean", "default": false, "event": "onCheckedChange" },
-    "mixed": { "type": "boolean", "default": false, "event": "onMixedChange", "about": "Shows a line instead of the check. A press ends it and sets `checked` to yes: `onMixedChange` fires with no, then `onCheckedChange` with yes, unless `checked` was yes already." },
+    "mixed": {
+      "type": "boolean",
+      "default": false,
+      "event": "onMixedChange",
+      "about": "Shows a line instead of the check. A press ends it and sets `checked` to yes: `onMixedChange` fires with no, then `onCheckedChange` with yes, unless `checked` was yes already."
+    },
     "invalid": { "type": "boolean", "default": false },
     "disabled": { "type": "boolean", "default": false },
     "name": { "type": "string", "only": ["web"], "about": "Name of the value in a form." },
     "value": { "type": "string", "only": ["web"], "about": "Value sent with the form." }
   },
   "parts": {
+    "row": {
+      "about": "The square, and the label with its description beside it. All of it is the press area, and the first line of the label is centred on the square. Disabled, it is dimmed once as a whole.",
+      "height": { "device": { "touch": 32 } },
+      "gap": "{space.s12}",
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } }
+    },
     "square": {
+      "about": "Called so because `box` is a reserved word in Rust. The press scale and the focus line are on it alone.",
       "on": "page",
       "width": 20,
       "height": 20,
       "radius": "{radius.mark}",
       "lineWidth": 2,
-      "fill": {
-        "choice": {
-          "rest": "none",
-          "checked": "{color.primary.fill}",
-          "mixed": "{color.primary.fill}"
-        }
-      },
+      "fill": { "choice": { "rest": "none", "checked": "{color.primary.fill}", "mixed": "{color.primary.fill}" } },
       "line": {
         "state": {
-          "rest": {
-            "choice": {
-              "rest": "{color.outline}",
-              "checked": "{color.primary.outline}",
-              "mixed": "{color.primary.outline}"
-            }
-          },
+          "rest": { "choice": { "rest": "{color.outline}", "checked": "{color.primary.outline}", "mixed": "{color.primary.outline}" } },
           "error": "{color.destructive.outline}"
         }
       },
       "ring": { "state": { "focus": "{color.ring}" } },
       "ringWidth": 2,
       "ringGap": 2,
-      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } },
       "scale": { "state": { "rest": 1, "pressed": 0.92 } }
     },
     "mark": {
-      "about": "Line 1.75 wide, round ends; mixed: a line 8 long.",
+      "about": "The check, with round ends. While `mixed` holds, a line 8 long takes its place, also when `checked` is yes.",
       "on": "square",
       "size": 12,
+      "lineWidth": 1.75,
       "color": { "choice": { "checked": "{color.primary.on}", "mixed": "{color.primary.on}" } }
     },
-    "label": {
-      "text": "{text.label}",
-      "color": "{color.foreground}",
-      "gap": "{space.s12}"
-    },
-    "description": {
-      "text": "{text.caption}",
-      "color": "{color.mutedForeground}",
-      "gap": 2
-    }
+    "texts": { "about": "The label, and the description below it.", "gap": "{space.s2}" },
+    "label": { "text": "{text.label}", "color": "{color.foreground}" },
+    "description": { "text": "{text.caption}", "color": "{color.mutedForeground}" }
   },
   "motion": [
     { "what": "square.scale", "when": "pressed or released", "spring": "{motion.spring.press}" },
-    { "what": "mark.opacity", "when": "it enters", "from": 0.5, "to": 1, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "square.fill", "when": "`checked` or `mixed` changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "square.line", "when": "`checked`, `mixed` or `invalid` changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "mark.opacity", "when": "it enters", "from": 0, "to": 1, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
     { "what": "mark.scale", "when": "it enters", "from": 0.5, "to": 1, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
     { "what": "mark.length", "when": "it enters", "unit": "share", "from": 0, "to": 1, "duration": "{motion.duration.d300}", "curve": "{motion.curve.out}", "delay": 40 },
-    { "what": "mark.opacity", "when": "it leaves", "from": 1, "to": 0.5, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "mark.opacity", "when": "it leaves", "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
     { "what": "mark.scale", "when": "it leaves", "from": 1, "to": 0.5, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" }
   ],
-  "keys": [{ "key": "Space", "does": "Changes it." }],
-  "access": {
-    "role": "checkbox",
-    "name": "label",
-    "states": ["checked", "mixed", "invalid", "disabled"],
-    "press": { "device": { "pointer": 24, "touch": 48 } }
-  },
+  "keys": [
+    { "key": "Space", "does": "Changes it. Enter does nothing." }
+  ],
+  "access": { "role": "checkbox", "name": "label", "states": ["checked", "mixed", "invalid", "disabled"], "press": { "device": { "pointer": 24, "touch": 48 } } },
   "cases": [
     {
       "it": "is announced as a checkbox with its label",
@@ -115,10 +106,19 @@
       "it": "ends mixed and checks on a press",
       "with": { "label": "Select all", "mixed": true },
       "do": [{ "press": "square" }],
-      "expect": {
-        "options": { "checked": true, "mixed": false },
-        "events": [["onMixedChange", false], ["onCheckedChange", true]]
-      }
+      "expect": { "options": { "checked": true, "mixed": false }, "events": [["onMixedChange", false], ["onCheckedChange", true]] }
+    },
+    {
+      "it": "only ends mixed on a press when it is checked already",
+      "with": { "label": "Select all", "mixed": true, "checked": true },
+      "do": [{ "press": "square" }],
+      "expect": { "options": { "checked": true, "mixed": false }, "events": [["onMixedChange", false]] }
+    },
+    {
+      "it": "is announced with its description and as invalid",
+      "with": { "label": "Read files", "description": "Only inside the project folder.", "invalid": true },
+      "do": [],
+      "expect": { "access": { "role": "checkbox", "name": "Read files", "description": "Only inside the project folder.", "invalid": true } }
     },
     {
       "it": "does nothing while disabled",
@@ -126,12 +126,7 @@
       "do": [{ "press": "square" }],
       "expect": { "events": [], "access": { "role": "checkbox", "name": "Send me updates", "checked": false, "disabled": true } }
     },
-    {
-      "it": "is skipped by Tab while disabled",
-      "with": { "label": "Send me updates", "disabled": true },
-      "do": [{ "key": "Tab" }],
-      "expect": { "focus": null }
-    },
+    { "it": "is skipped by Tab while disabled", "with": { "label": "Send me updates", "disabled": true }, "do": [{ "key": "Tab" }], "expect": { "focus": null } },
     {
       "it": "shows a value that the application sets and fires nothing",
       "with": { "label": "Send me updates" },

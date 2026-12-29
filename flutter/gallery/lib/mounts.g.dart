@@ -13,6 +13,7 @@ import 'package:pickman/pickman.dart';
 
 // Badge
 import 'components/badge/example.dart' as badgePage;
+import 'components/badge/connection.dart' as badgePage;
 // end of Badge
 
 // Button
@@ -22,6 +23,8 @@ import 'components/button/example.dart' as buttonPage;
 // Card
 import 'components/card/example.dart' as cardPage;
 import 'components/card/with_content.dart' as cardPage;
+import 'components/card/with_footer.dart' as cardPage;
+import 'components/card/with_action.dart' as cardPage;
 // end of Card
 
 // Checkbox
@@ -54,11 +57,14 @@ import 'components/checkbox/example.dart' as checkboxPage;
 
 // Item
 import 'components/item/example.dart' as itemPage;
+import 'components/item/with_switch.dart' as itemPage;
+import 'components/item/with_media_and_actions.dart' as itemPage;
 // end of Item
 
 // Label
 import 'components/label/example.dart' as labelPage;
 import 'components/label/with_checkbox.dart' as labelPage;
+import 'components/label/with_radio_group.dart' as labelPage;
 // end of Label
 
 // Popover
@@ -75,6 +81,7 @@ import 'components/radio_group/example.dart' as radioGroupPage;
 
 // Separator
 import 'components/separator/example.dart' as separatorPage;
+import 'components/separator/in_a_row.dart' as separatorPage;
 // end of Separator
 
 // Spinner
@@ -87,6 +94,7 @@ import 'components/switch/example.dart' as switchPage;
 
 // Tabs
 import 'components/tabs/example.dart' as tabsPage;
+import 'components/tabs/settings.dart' as tabsPage;
 // end of Tabs
 
 // Textarea
@@ -512,6 +520,9 @@ const Map<String, MountedComponent> mountedComponents = {
   'badge': MountedComponent(
     mount: mountBadge,
     example: badgePage.example,
+    fixtures: {
+      'connection': badgePage.connectionFixture,
+    },
   ),
   // end of Badge
 
@@ -527,6 +538,8 @@ const Map<String, MountedComponent> mountedComponents = {
     example: cardPage.example,
     fixtures: {
       'with-content': cardPage.withContentFixture,
+      'with-footer': cardPage.withFooterFixture,
+      'with-action': cardPage.withActionFixture,
     },
   ),
   // end of Card
@@ -566,6 +579,10 @@ const Map<String, MountedComponent> mountedComponents = {
   'item': MountedComponent(
     mount: mountItem,
     example: itemPage.example,
+    fixtures: {
+      'with-switch': itemPage.withSwitchFixture,
+      'with-media-and-actions': itemPage.withMediaAndActionsFixture,
+    },
   ),
   // end of Item
 
@@ -575,6 +592,7 @@ const Map<String, MountedComponent> mountedComponents = {
     example: labelPage.example,
     fixtures: {
       'with-checkbox': labelPage.withCheckboxFixture,
+      'with-radio-group': labelPage.withRadioGroupFixture,
     },
   ),
   // end of Label
@@ -598,6 +616,9 @@ const Map<String, MountedComponent> mountedComponents = {
   'separator': MountedComponent(
     mount: mountSeparator,
     example: separatorPage.example,
+    fixtures: {
+      'in-a-row': separatorPage.inARowFixture,
+    },
   ),
   // end of Separator
 
@@ -619,6 +640,9 @@ const Map<String, MountedComponent> mountedComponents = {
   'tabs': MountedComponent(
     mount: mountTabs,
     example: tabsPage.example,
+    fixtures: {
+      'settings': tabsPage.settingsFixture,
+    },
   ),
   // end of Tabs
 

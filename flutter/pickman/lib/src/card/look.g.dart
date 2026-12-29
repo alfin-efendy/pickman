@@ -51,6 +51,8 @@ class CardLook {
 
   double headerGap() => PmSpace.base.s12;
 
+  double textsGap() => PmSpace.base.s2;
+
   LookText titleText() => _subheadingText;
 
   Color titleColor() => colors.foreground;
@@ -58,6 +60,8 @@ class CardLook {
   LookText descriptionText() => _captionText;
 
   Color descriptionColor() => colors.mutedForeground;
+
+  double contentGap() => PmSpace.base.s16;
 
   LookText get _subheadingText => LookText(
     family: text.subheadingFamily,

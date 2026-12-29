@@ -83,6 +83,7 @@ impl RadioGroupAnswer {
     }
 }
 
+/// List: While the whole group is disabled, it is dimmed once, with everything in it.
 pub fn list_gap() -> f32 {
     Space::BASE.s12
 }
@@ -95,6 +96,24 @@ pub fn list_opacity(state: States) -> f32 {
     }
 }
 
+/// Item: A ring, and the label with its description beside it. The first line of the label is centred on the ring. A disabled item is dimmed as a whole, but not a second time while the whole group is disabled.
+pub fn item_height() -> Option<f32> {
+    None
+}
+
+pub fn item_gap() -> f32 {
+    Space::BASE.s12
+}
+
+pub fn item_opacity(state: States) -> f32 {
+    if state.disabled {
+        Opacity::BASE.disabled
+    } else {
+        1.0
+    }
+}
+
+/// Ring: The press scale and the focus line are on it alone.
 pub fn ring_width() -> f32 {
     20.0
 }
@@ -147,12 +166,18 @@ pub fn ring_scale(state: States) -> f32 {
     }
 }
 
+/// Dot: In the middle of the chosen ring.
 pub fn dot_size() -> f32 {
     8.0
 }
 
 pub fn dot_fill(colors: &Colors) -> Color {
     colors.primary_outline
+}
+
+/// Texts: The label, and the description below it.
+pub fn texts_gap() -> f32 {
+    Space::BASE.s2
 }
 
 pub fn label_text() -> TextStyle {
@@ -163,20 +188,12 @@ pub fn label_color(colors: &Colors) -> Color {
     colors.foreground
 }
 
-pub fn label_gap() -> f32 {
-    Space::BASE.s12
-}
-
 pub fn description_text() -> TextStyle {
     TextStyle::Caption
 }
 
 pub fn description_color(colors: &Colors) -> Color {
     colors.muted_foreground
-}
-
-pub fn description_gap() -> f32 {
-    2.0
 }
 
 /// How wide and how high the area that takes a press is at least.
@@ -199,6 +216,22 @@ pub const RING_SCALE_MOTION: Movement = Movement {
     delay: Duration::ZERO,
     repeats: false,
     reduced: Reduced::Jump,
+};
+
+/// `ring.line`, when: the choice or `invalid` changes.
+pub const RING_LINE_MOTION: Movement = Movement {
+    unit: MovementUnit::None,
+    from: None,
+    to: None,
+    values: &[],
+    at: &[],
+    timing: Timing::Own(Transition::Timed {
+        duration: Motion::BASE.duration_d160,
+        curve: Motion::BASE.curve_standard,
+    }),
+    delay: Duration::ZERO,
+    repeats: false,
+    reduced: Reduced::Keep,
 };
 
 /// `dot.x`, when: value changes.
@@ -235,7 +268,7 @@ pub const DOT_Y_MOTION: Movement = Movement {
     reduced: Reduced::Jump,
 };
 
-/// `dot.scale`, when: first dot appears.
+/// `dot.scale`, when: the first dot appears.
 pub const DOT_SCALE_MOTION: Movement = Movement {
     unit: MovementUnit::None,
     from: Some(0.5),

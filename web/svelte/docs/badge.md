@@ -42,7 +42,7 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 |---|---|
 | Minimum height | 24 |
 | Padding at the sides | `space.s8` |
-| Gap | 6 |
+| Gap | `space.s6` |
 | Corner radius | `radius.full` |
 | Line width | 1 |
 
@@ -55,12 +55,9 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 | `warning` | `color.warning.tint` | `color.warning.tintHover` |
 | `destructive` | `color.destructive.tint` | `color.destructive.tintHover` |
 
-| `loading` | Opacity |
-|---|---|
-| `true` | 1 |
-| `false` | 1 |
-
 ### `label`
+
+Its digits have equal width.
 
 | Property | Value |
 |---|---|
@@ -77,13 +74,15 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `icon`
 
+Same colour as the label.
+
 | Property | Value |
 |---|---|
 | Width and height | 12 |
 
 ### `spinner`
 
-A Spinner of 12 in place of the icon while loading.
+A Spinner in the label's colour, in place of the icon while `loading`.
 
 | Property | Value |
 |---|---|
@@ -97,7 +96,7 @@ A Spinner of 12 in place of the icon while loading.
 | `variant` | `primary`, `secondary`, `outline`, `success`, `warning` or `destructive` | `secondary` | all | |
 | `icon` | icon | none | all | |
 | `loading` | boolean | `false` | all | |
-| `live` | boolean | `false` | all | With live the badge has the role status, so a new label is announced by itself. |
+| `live` | boolean | `false` | all | Gives it the role status, so that a new label is announced by itself. A Badge that shows the state of a connection is `live`, one that names a category is not. |
 
 - The value `primary` of `variant` is `"primary"` in Svelte, `PmBadgeVariant.primary` in Dart and `BadgeVariant::Primary` in Rust.
 - An icon of the kit is `"eye"` in Svelte, `PmIcon(PmIcons.eye)` in Dart and `Icon::Eye` in Rust. An icon of the application is a snippet, a widget or a closure that draws.
@@ -113,14 +112,15 @@ It reacts to no key.
 
 | What moves | When | Values | How | Under reduced motion | Platforms |
 |---|---|---|---|---|---|
-| `label.y` | a new label leaves | from 0 to -8 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
-| `label.y` | a new label enters | from 8 px | spring `motion.spring.swap` | jumps to its end | all |
-| `badge.width` | a new label changes the width | to its new value | spring `motion.spring.glide` | jumps to its end | all |
+| `label.y` | the old label or variant leaves | from 0 to -8 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
+| `label.y` | the new label or variant enters | from 8 to 0 px | spring `motion.spring.swap` | jumps to its end | all |
+| `label.blur` | the old label or variant leaves | from 0 to 3 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | web |
+| `label.blur` | the new label or variant enters | from 3 to 0 px | spring `motion.spring.swap` | jumps to its end | web |
+| `badge.width` | the label changes | to its new value | spring `motion.spring.glide` | jumps to its end | all |
 | `badge.fill` | variant changes | to its new value | `motion.duration.d300` on `motion.curve.standard` | keeps moving | all |
-| `label.color` | variant changes | to its new value | `motion.duration.d300` on `motion.curve.standard` | keeps moving | all |
 | `badge.line` | variant changes | to its new value | `motion.duration.d300` on `motion.curve.standard` | keeps moving | all |
+| `label.color` | variant changes | to its new value | `motion.duration.d300` on `motion.curve.standard` | keeps moving | all |
 | `badge.opacity` | loading is on | 1, 0.6, 1 | 1600 ms on `motion.curve.inOut`, in a loop | jumps to its end | all |
-| `label.blur` | a new label passes | from 0 to 3 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | web |
 
 ## Differences between platforms
 
