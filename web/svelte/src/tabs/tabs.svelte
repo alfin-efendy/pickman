@@ -7,9 +7,10 @@
   import { isForGroup, reportEntries, withoutRepeats } from "../shared/entries"
   import { fade } from "../shared/fade"
   import { gliding } from "../shared/glide.svelte"
-  import { keepFocus } from "../shared/keep-focus.svelte"
+  import { keepsFocus } from "../shared/keep-focus"
   import type { Props, Rest } from "../shared/rest"
   import ScrollRow from "../shared/scroll-row.svelte"
+  import { tabStop } from "../shared/tab-stop.svelte"
   import { moving } from "../theme/moving"
   import { tabsDefaults, tabsMotion, type TabsOptions } from "./look"
   import Panel from "./panel.svelte"
@@ -30,7 +31,7 @@
   const uid = $props.id()
   const entries = $derived(withoutRepeats(items))
   const chosen = $derived(value == null ? entries[0] : entries.find((item) => item.value === value))
-  const inOrder = $derived(chosen && !chosen.disabled ? chosen : entries.find((item) => !item.disabled))
+  const stop = tabStop({ entries: () => entries, chosen: () => (chosen ? [chosen.value] : []) })
 
   // The mark of the variant `line` glides as the pill does.
   const glide = gliding({ chosen: () => chosen?.value, transition: pillX.transition })
@@ -47,12 +48,6 @@
     y.jump(panelY.from)
     y.to(panelY.to, panelY.transition)
   })
-
-  let list = $state<HTMLElement>()
-  keepFocus(
-    () => entries,
-    () => list,
-  )
 
   function choose(it: string) {
     if (it === chosen?.value) return
@@ -78,8 +73,9 @@
   data-variant={variant}
   data-stretch={stretch || undefined}
   style:--pm-tabs-fade={fade(tabColor.transition)}
+  {@attach keepsFocus(() => (stop.value === undefined ? undefined : glide.elementOf(stop.value)))}
 >
-  <div bind:this={list} data-part="list" class="pm-tabs-list list" role="tablist" aria-label={label}>
+  <div data-part="list" class="pm-tabs-list list" role="tablist" aria-label={label}>
     {#if variant === "line"}
       <span data-part="listLine" class="pm-tabs-list-line line" aria-hidden="true"></span>
     {/if}
@@ -91,7 +87,7 @@
           {item}
           {variant}
           isChosen={item === chosen}
-          isInOrder={item === inOrder}
+          {stop}
           {glide}
           onChoose={() => choose(item.value)}
           onKey={(event) => key(event, item)}
@@ -100,16 +96,14 @@
     </ScrollRow>
   </div>
   {#if chosen}
-    {#key chosen.value}
-      <Panel
-        id="{uid}-panel"
-        tab="{uid}-tab-{entries.indexOf(chosen)}"
-        value={chosen.value}
-        {opacity}
-        {y}
-        children={chosen.content}
-      />
-    {/key}
+    <Panel
+      id="{uid}-panel"
+      tab="{uid}-tab-{entries.indexOf(chosen)}"
+      value={chosen.value}
+      {opacity}
+      {y}
+      children={chosen.content}
+    />
   {/if}
 </div>
 

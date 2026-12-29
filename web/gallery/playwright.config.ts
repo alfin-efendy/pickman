@@ -8,6 +8,7 @@ const IN_EACH = [
   "theme.spec.ts",
   "controls.spec.ts",
   "choices.spec.ts",
+  "focus.spec.ts",
   "groups.spec.ts",
   "runner/steps.spec.ts",
 ]

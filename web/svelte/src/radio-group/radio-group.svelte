@@ -7,10 +7,11 @@
   import { isForGroup, reportEntries, withoutRepeats } from "../shared/entries"
   import { describedBy, fieldScope } from "../shared/field-scope"
   import { gliding } from "../shared/glide.svelte"
-  import { keepFocus } from "../shared/keep-focus.svelte"
+  import { keepsFocus } from "../shared/keep-focus"
   import { reportUnnamed } from "../shared/named"
   import { onReset } from "../shared/reset"
   import type { Props, Rest } from "../shared/rest"
+  import { tabStop } from "../shared/tab-stop.svelte"
   import Item from "./item.svelte"
   import { radioGroupDefaults, radioGroupMotion, type RadioGroupOptions } from "./look"
 
@@ -31,7 +32,7 @@
   const isInvalid = $derived(invalid || field.error !== undefined)
   const entries = $derived(withoutRepeats(items))
   const chosen = $derived(entries.find((item) => item.value === value))
-  const inOrder = $derived(chosen && !chosen.disabled ? chosen : entries.find((item) => !item.disabled))
+  const stop = tabStop({ entries: () => entries, chosen: () => (chosen ? [chosen.value] : []) })
 
   // It goes sideways as it goes down.
   const glide = gliding({
@@ -40,12 +41,6 @@
     first: radioGroupMotion.dotScale,
     kind: "place",
   })
-
-  let list = $state<HTMLElement>()
-  keepFocus(
-    () => entries,
-    () => list,
-  )
 
   function choose(it: string) {
     if (it === chosen?.value) return
@@ -85,14 +80,18 @@
   {@attach onReset(() => (value = start))}
   {@attach reportUnnamed("RadioGroup", () => ({ label, field: field.label }))}
 >
-  <div bind:this={list} data-part="list" class="pm-radio-group-list list">
+  <div
+    data-part="list"
+    class="pm-radio-group-list list"
+    {@attach keepsFocus(() => (stop.value === undefined ? undefined : glide.elementOf(stop.value)))}
+  >
     {#each entries as item (item.value)}
       <Item
         {item}
         isChosen={item === chosen}
         {isInvalid}
         {isOff}
-        isInOrder={item === inOrder}
+        {stop}
         {glide}
         onChoose={() => choose(item.value)}
         onKey={(event) => key(event, item)}

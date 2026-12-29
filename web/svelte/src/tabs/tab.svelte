@@ -4,6 +4,7 @@
   import IconAndLabel from "../shared/icon-and-label.svelte"
   import Pill from "../shared/pill.svelte"
   import { pressable } from "../shared/press.svelte"
+  import type { TabStop } from "../shared/tab-stop.svelte"
   import type { TabsItem, TabsVariant } from "./look"
 
   type Props = {
@@ -13,14 +14,13 @@
     item: TabsItem
     variant: TabsVariant
     isChosen: boolean
-    /** Whether Tab goes to it. */
-    isInOrder: boolean
+    stop: TabStop
     glide: Gliding
     onChoose: () => void
     onKey: (event: KeyboardEvent) => void
   }
 
-  let { id, panel, item, variant, isChosen, isInOrder, glide, onChoose, onKey }: Props = $props()
+  let { id, panel, item, variant, isChosen, stop, glide, onChoose, onKey }: Props = $props()
 
   const value = $derived(item.value)
   const isDimmed = $derived(item.disabled === true)
@@ -48,12 +48,14 @@
   type="button"
   role="tab"
   disabled={isDimmed}
-  tabindex={isInOrder ? 0 : -1}
+  tabindex={stop.value === value ? 0 : -1}
   class={["pm-tabs-tab tab", { passed: isPassed }]}
   data-choice-selected={isChosen || undefined}
   data-state-disabled={isDimmed || undefined}
   aria-selected={isChosen}
   aria-controls={panel}
+  onfocus={() => stop.enter(value)}
+  onblur={stop.leave}
   onkeydown={onKey}
   {@attach (element) => glide.entry(value, element)}
 >

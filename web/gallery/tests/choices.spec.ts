@@ -329,10 +329,13 @@ test("Home and End choose the first and the last radio, and Tab comes back to th
       ["onValueChange", "thorough"],
     ])
     await set(page, { value: "balanced" })
-    const order = await page
-      .getByRole("radio")
-      .evaluateAll((all) => all.map((one) => (one as HTMLElement).tabIndex))
-    expect(order).toEqual([-1, 0, -1])
+    const order = () =>
+      page.getByRole("radio").evaluateAll((all) => all.map((one) => (one as HTMLElement).tabIndex))
+    // While the focus is inside, Tab leaves from there.
+    expect(await order()).toEqual([-1, -1, 0])
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+    await draw(page)
+    expect(await order()).toEqual([-1, 0, -1])
   })
 })
 

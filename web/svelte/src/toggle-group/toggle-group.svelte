@@ -6,10 +6,11 @@
   import { fade } from "../shared/fade"
   import { describedBy, fieldScope } from "../shared/field-scope"
   import { gliding } from "../shared/glide.svelte"
-  import { keepFocus } from "../shared/keep-focus.svelte"
+  import { keepsFocus } from "../shared/keep-focus"
   import { reportUnnamed } from "../shared/named"
   import type { Props, Rest } from "../shared/rest"
   import ScrollRow from "../shared/scroll-row.svelte"
+  import { tabStop } from "../shared/tab-stop.svelte"
   import { report } from "../theme/report"
   import Item from "./item.svelte"
   import { toggleGroupDefaults, toggleGroupMotion, type ToggleGroupOptions } from "./look"
@@ -42,20 +43,7 @@
     kind: "look",
   })
 
-  /** With several choices, Tab comes back to the item that had the focus last. */
-  let last = $state<string>()
-  /** The item that stands in the order of Tab. */
-  const inOrder = $derived.by(() => {
-    const open = entries.filter((item) => !item.disabled)
-    const had = multiple ? open.find((item) => item.value === last) : undefined
-    return (had ?? open.find((item) => values.includes(item.value)) ?? open[0])?.value
-  })
-
-  let list = $state<HTMLElement>()
-  keepFocus(
-    () => entries,
-    () => list,
-  )
+  const stop = tabStop({ entries: () => entries, chosen: () => values, remembers: () => multiple })
 
   function choose(it: string) {
     if (!multiple) {
@@ -103,7 +91,11 @@
   style:--pm-toggle-group-fade={fade(itemColor.transition)}
   {@attach reportUnnamed("ToggleGroup", () => ({ label, field: field.label }))}
 >
-  <div bind:this={list} data-part="list" class="pm-toggle-group-list list">
+  <div
+    data-part="list"
+    class="pm-toggle-group-list list"
+    {@attach keepsFocus(() => (stop.value === undefined ? undefined : glide.elementOf(stop.value)))}
+  >
     <ScrollRow {stretch} kept={() => (chosen === undefined ? undefined : glide.elementOf(chosen))}>
       {#each entries as item (item.value)}
         <Item
@@ -111,10 +103,9 @@
           isChosen={values.includes(item.value)}
           isOneOfMany={multiple}
           {isOff}
-          isInOrder={item.value === inOrder}
+          {stop}
           {glide}
           onChoose={() => choose(item.value)}
-          onFocus={() => (last = item.value)}
           onKey={(event) => key(event, item)}
         />
       {/each}

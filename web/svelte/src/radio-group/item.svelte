@@ -4,6 +4,7 @@
   import { fade } from "../shared/fade"
   import type { Gliding } from "../shared/glide.svelte"
   import { pressable } from "../shared/press.svelte"
+  import type { TabStop } from "../shared/tab-stop.svelte"
   import { radioGroupMotion, type RadioGroupItem } from "./look"
 
   type Props = {
@@ -12,14 +13,13 @@
     isInvalid: boolean
     /** The whole group is disabled. */
     isOff: boolean
-    /** Whether Tab goes to it. */
-    isInOrder: boolean
+    stop: TabStop
     glide: Gliding
     onChoose: () => void
     onKey: (event: KeyboardEvent) => void
   }
 
-  let { item, isChosen, isInvalid, isOff, isInOrder, glide, onChoose, onKey }: Props = $props()
+  let { item, isChosen, isInvalid, isOff, stop, glide, onChoose, onKey }: Props = $props()
 
   const { ringScale, ringLine } = radioGroupMotion
 
@@ -69,8 +69,10 @@
     "data-part": `ring/${value}`,
     role: "radio",
     disabled: isOff || item.disabled === true,
-    tabindex: isInOrder ? 0 : -1,
+    tabindex: stop.value === value ? 0 : -1,
     "aria-checked": isChosen,
+    onfocus: () => stop.enter(value),
+    onblur: stop.leave,
     onkeydown: onKey,
   }}
   attach={(element) => glide.entry(value, element)}

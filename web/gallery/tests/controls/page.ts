@@ -5,6 +5,7 @@ import type { Component } from "svelte"
 
 import { kit } from "../../src/components"
 import { openStage } from "../runner/page"
+import AGroup from "./a-group.svelte"
 import Announces from "./announces.svelte"
 import Beside from "./beside.svelte"
 import ByHand from "./by-hand.svelte"
@@ -24,10 +25,12 @@ import Labels from "./labels.svelte"
 import MovingEntries from "./moving-entries.svelte"
 import OwnIcons from "./own-icons.svelte"
 import PanelThatChanges from "./panel-that-changes.svelte"
+import Panels from "./panels.svelte"
 import StretchedItem from "./stretched-item.svelte"
 import WithALabel from "./with-a-label.svelte"
 
 const compositions: { [name: string]: Component<any> } = {
+  "a-group": AGroup,
   announces: Announces,
   beside: Beside,
   "by-hand": ByHand,
@@ -47,6 +50,7 @@ const compositions: { [name: string]: Component<any> } = {
   "moving-entries": MovingEntries,
   "own-icons": OwnIcons,
   "panel-that-changes": PanelThatChanges,
+  panels: Panels,
   "stretched-item": StretchedItem,
   "with-a-label": WithALabel,
 }

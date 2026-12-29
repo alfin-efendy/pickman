@@ -4,6 +4,7 @@
   import IconAndLabel from "../shared/icon-and-label.svelte"
   import Pill from "../shared/pill.svelte"
   import { pressable } from "../shared/press.svelte"
+  import type { TabStop } from "../shared/tab-stop.svelte"
   import { toggleGroupMotion, type ToggleGroupItem } from "./look"
 
   type Props = {
@@ -13,15 +14,13 @@
     isOneOfMany: boolean
     /** The whole group is disabled. */
     isOff: boolean
-    /** Whether Tab goes to it. */
-    isInOrder: boolean
+    stop: TabStop
     glide: Gliding
     onChoose: () => void
-    onFocus: () => void
     onKey: (event: KeyboardEvent) => void
   }
 
-  let { item, isChosen, isOneOfMany, isOff, isInOrder, glide, onChoose, onFocus, onKey }: Props = $props()
+  let { item, isChosen, isOneOfMany, isOff, stop, glide, onChoose, onKey }: Props = $props()
 
   const isItemOff = $derived(isOff || item.disabled === true)
   /** It is dimmed itself, and not with the whole group. */
@@ -54,7 +53,7 @@
   type="button"
   role={isOneOfMany ? undefined : "radio"}
   disabled={isItemOff}
-  tabindex={isInOrder ? 0 : -1}
+  tabindex={stop.value === value ? 0 : -1}
   class={["pm-toggle-group-item item", { passed: isPassed }]}
   data-label-hidden={item.labelHidden || undefined}
   data-choice-selected={isChosen || undefined}
@@ -62,7 +61,8 @@
   aria-checked={isOneOfMany ? undefined : isChosen}
   aria-pressed={isOneOfMany ? isChosen : undefined}
   aria-label={item.labelHidden ? item.label : undefined}
-  onfocus={onFocus}
+  onfocus={() => stop.enter(value)}
+  onblur={stop.leave}
   onkeydown={onKey}
   {@attach (element) => glide.entry(value, element)}
 >
