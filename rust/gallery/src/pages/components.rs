@@ -75,7 +75,17 @@ pub static PAGES: &[Page] = &[
     // end of Button
 
     // Card
-    // not built yet
+    Page {
+        name: "card",
+        examples: &[
+            Example { name: "outline", moves: false, draw: crate::components::card::example::example },
+            Example { name: "muted", moves: false, draw: |ui| mounted(ui, "card", "muted", None, Options::default().with("title", "Account").with("description", "Manage your account settings.").with("variant", "muted")) },
+            Example { name: "with-footer", moves: false, draw: |ui| mounted(ui, "card", "with-footer", None, Options::default().with("title", "Account").with("description", "Manage your account settings.")) },
+            Example { name: "with-action", moves: false, draw: |ui| mounted(ui, "card", "with-action", None, Options::default().with("title", "Notifications").with("description", "You have 3 new messages.")) },
+            Example { name: "heading-level-3", moves: false, draw: |ui| mounted(ui, "card", "heading-level-3", None, Options::default().with("title", "Sessions").with("level", Value::Number(3.0))) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "card", "large-text", None, Options::default().with("title", "Account").with("description", "Manage your account settings.")) },
+        ],
+    },
     // end of Card
 
     // Checkbox
@@ -107,7 +117,17 @@ pub static PAGES: &[Page] = &[
     // end of Input Group
 
     // Item
-    // not built yet
+    Page {
+        name: "item",
+        examples: &[
+            Example { name: "ghost", moves: false, draw: crate::components::item::example::example },
+            Example { name: "outline", moves: false, draw: |ui| mounted(ui, "item", "outline", None, Options::default().with("title", "Session").with("description", "Active since 2 hours").with("variant", "outline")) },
+            Example { name: "muted", moves: false, draw: |ui| mounted(ui, "item", "muted", None, Options::default().with("title", "Session").with("description", "Active since 2 hours").with("variant", "muted")) },
+            Example { name: "vertical", moves: false, draw: |ui| mounted(ui, "item", "vertical", None, Options::default().with("title", "Session").with("description", "Active since 2 hours").with("orientation", "vertical")) },
+            Example { name: "responsive", moves: false, draw: |ui| mounted(ui, "item", "responsive", None, Options::default().with("title", "Session").with("description", "Active since 2 hours").with("orientation", "responsive")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "item", "large-text", None, Options::default().with("title", "Session").with("description", "Active since 2 hours").with("variant", "outline")) },
+        ],
+    },
     // end of Item
 
     // Label
@@ -127,7 +147,14 @@ pub static PAGES: &[Page] = &[
     // end of Select
 
     // Separator
-    // not built yet
+    Page {
+        name: "separator",
+        examples: &[
+            Example { name: "horizontal", moves: false, draw: crate::components::separator::example::example },
+            Example { name: "vertical", moves: false, draw: |ui| mounted(ui, "separator", "vertical", None, Options::default().with("orientation", "vertical")) },
+            Example { name: "not-decorative", moves: false, draw: |ui| mounted(ui, "separator", "not-decorative", None, Options::default().with("decorative", false)) },
+        ],
+    },
     // end of Separator
 
     // Spinner
@@ -220,6 +247,28 @@ pub static PAGES: &[Page] = &[
     // end of Tooltip
 
     // Typography
-    // not built yet
+    Page {
+        name: "typography",
+        examples: &[
+            Example { name: "display", moves: false, draw: crate::components::typography::example::example },
+            Example { name: "title", moves: false, draw: |ui| mounted(ui, "typography", "title", None, Options::default().with("text", "The quick brown fox").with("variant", "title")) },
+            Example { name: "heading", moves: false, draw: |ui| mounted(ui, "typography", "heading", None, Options::default().with("text", "The quick brown fox").with("variant", "heading")) },
+            Example { name: "subheading", moves: false, draw: |ui| mounted(ui, "typography", "subheading", None, Options::default().with("text", "The quick brown fox").with("variant", "subheading")) },
+            Example { name: "body", moves: false, draw: |ui| mounted(ui, "typography", "body", None, Options::default().with("text", "The quick brown fox jumps over the lazy dog.")) },
+            Example { name: "label", moves: false, draw: |ui| mounted(ui, "typography", "label", None, Options::default().with("text", "The quick brown fox").with("variant", "label")) },
+            Example { name: "caption", moves: false, draw: |ui| mounted(ui, "typography", "caption", None, Options::default().with("text", "The quick brown fox").with("variant", "caption")) },
+            Example { name: "caption-strong", moves: false, draw: |ui| mounted(ui, "typography", "caption-strong", None, Options::default().with("text", "The quick brown fox").with("variant", "captionStrong")) },
+            Example { name: "micro", moves: false, draw: |ui| mounted(ui, "typography", "micro", None, Options::default().with("text", "The quick brown fox").with("variant", "micro")) },
+            Example { name: "code", moves: false, draw: |ui| mounted(ui, "typography", "code", None, Options::default().with("text", "const x = 42").with("variant", "code")) },
+            Example { name: "muted", moves: false, draw: |ui| mounted(ui, "typography", "muted", None, Options::default().with("text", "Muted text").with("tone", "muted")) },
+            Example { name: "primary", moves: false, draw: |ui| mounted(ui, "typography", "primary", None, Options::default().with("text", "Primary text").with("tone", "primary")) },
+            Example { name: "success", moves: false, draw: |ui| mounted(ui, "typography", "success", None, Options::default().with("text", "Success text").with("tone", "success")) },
+            Example { name: "warning", moves: false, draw: |ui| mounted(ui, "typography", "warning", None, Options::default().with("text", "Warning text").with("tone", "warning")) },
+            Example { name: "destructive", moves: false, draw: |ui| mounted(ui, "typography", "destructive", None, Options::default().with("text", "Destructive text").with("tone", "destructive")) },
+            Example { name: "with-level", moves: false, draw: |ui| mounted(ui, "typography", "with-level", None, Options::default().with("text", "Section heading").with("variant", "heading").with("level", Value::Number(1.0))) },
+            Example { name: "max-lines", moves: false, draw: |ui| mounted(ui, "typography", "max-lines", None, Options::default().with("text", "This is a long paragraph that should be truncated after two lines. It keeps going and going to make sure it overflows.").with("maxLines", Value::Number(2.0))) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "typography", "large-text", None, Options::default().with("text", "The quick brown fox").with("variant", "heading")) },
+        ],
+    },
     // end of Typography
 ];

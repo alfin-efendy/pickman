@@ -82,9 +82,7 @@ fn multiple_moves_without_choosing() {
     let values = Cell::new(Vec::<String>::new());
     let mut stage = Stage::open(|ui| {
         let mut v = values.take();
-        ToggleGroup::multiple(items(), &mut v)
-            .label("Format")
-            .show(ui);
+        ToggleGroup::multiple(items(), &mut v).label("Format").show(ui);
         values.set(v);
     });
     stage.key(Key::Tab);
@@ -99,9 +97,7 @@ fn multiple_adds_with_space() {
     let events = Cell::new(Vec::<ToggleGroupEvent>::new());
     let mut stage = Stage::open(|ui| {
         let mut v = values.take();
-        let answer = ToggleGroup::multiple(items(), &mut v)
-            .label("Format")
-            .show(ui);
+        let answer = ToggleGroup::multiple(items(), &mut v).label("Format").show(ui);
         events.set(answer.events);
         values.set(v);
     });

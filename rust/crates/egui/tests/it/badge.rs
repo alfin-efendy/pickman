@@ -1,7 +1,7 @@
 //! Badge: loading shows a Spinner, live announces when the label changes.
 
-use egui::accesskit::{Live, Role};
 use egui::RawInput;
+use egui::accesskit::{Live, Role};
 use pickman_egui::theme::color32;
 use pickman_egui::{Badge, BadgeVariant, Icon};
 use pickman_tokens::Colors;

@@ -7,7 +7,7 @@
 
     "flutter": "Not built yet.",
 
-    "egui": "Not built yet."
+    "egui": true
   },
   "options": {
     "orientation": { "type": "enum", "values": ["horizontal", "vertical"], "default": "horizontal" },

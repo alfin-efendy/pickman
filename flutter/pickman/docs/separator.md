@@ -22,7 +22,11 @@ Not built yet.
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Separator;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Separator::new().show(ui);
+```
 
 ## Parts
 

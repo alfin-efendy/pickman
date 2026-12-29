@@ -55,7 +55,13 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Button
 
     // Card
-    // not built yet
+    Mounted {
+        name: "card",
+        mount: Some(|ui, options, emit| mount_card(ui, options, emit, None, Box::new(|_: &mut egui::Ui| {}), None)),
+        example: ("outline", crate::components::card::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Card
 
     // Checkbox
@@ -87,7 +93,13 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Input Group
 
     // Item
-    // not built yet
+    Mounted {
+        name: "item",
+        mount: Some(|ui, options, emit| mount_item(ui, options, emit, None, None)),
+        example: ("ghost", crate::components::item::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Item
 
     // Label
@@ -107,7 +119,13 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Select
 
     // Separator
-    // not built yet
+    Mounted {
+        name: "separator",
+        mount: Some(mount_separator),
+        example: ("horizontal", crate::components::separator::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Separator
 
     // Spinner
@@ -167,7 +185,13 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Tooltip
 
     // Typography
-    // not built yet
+    Mounted {
+        name: "typography",
+        mount: Some(mount_typography),
+        example: ("display", crate::components::typography::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Typography
 ];
 
@@ -239,7 +263,31 @@ pub fn emit_button(events: &[ButtonEvent], emit: &mut Emit<'_>) {
 // end of Button
 
 // Card
-// not built yet
+use pickman_egui::{Card, CardVariant};
+
+/// Card with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_card(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>, action: Option<pickman_egui::shared::look::Content<'_>>, content: pickman_egui::shared::look::Content<'_>, footer: Option<pickman_egui::shared::look::Content<'_>>) {
+    let mut component = Card::new();
+    if let Some(title) = options.text("title") {
+        component = component.title(title);
+    }
+    if let Some(description) = options.text("description") {
+        component = component.description(description);
+    }
+    if let Some(level) = options.number("level") {
+        component = component.level(level);
+    }
+    if let Some(action) = action {
+        component = component.action(action);
+    }
+    if let Some(footer) = footer {
+        component = component.footer(footer);
+    }
+    if let Some(variant) = options.text("variant").and_then(CardVariant::named) {
+        component = component.variant(variant);
+    }
+    component.show(ui, content);
+}
 // end of Card
 
 // Checkbox
@@ -271,7 +319,28 @@ pub fn emit_button(events: &[ButtonEvent], emit: &mut Emit<'_>) {
 // end of Input Group
 
 // Item
-// not built yet
+use pickman_egui::{Item, ItemOrientation, ItemVariant};
+
+/// Item with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_item(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>, media: Option<pickman_egui::shared::look::Content<'_>>, actions: Option<pickman_egui::shared::look::Content<'_>>) {
+    let mut component = Item::new(options.needed("title", options.text("title")));
+    if let Some(description) = options.text("description") {
+        component = component.description(description);
+    }
+    if let Some(media) = media {
+        component = component.media(media);
+    }
+    if let Some(actions) = actions {
+        component = component.actions(actions);
+    }
+    if let Some(variant) = options.text("variant").and_then(ItemVariant::named) {
+        component = component.variant(variant);
+    }
+    if let Some(orientation) = options.text("orientation").and_then(ItemOrientation::named) {
+        component = component.orientation(orientation);
+    }
+    component.show(ui);
+}
 // end of Item
 
 // Label
@@ -291,7 +360,19 @@ pub fn emit_button(events: &[ButtonEvent], emit: &mut Emit<'_>) {
 // end of Select
 
 // Separator
-// not built yet
+use pickman_egui::{Separator, SeparatorOrientation};
+
+/// Separator with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_separator(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>) {
+    let mut component = Separator::new();
+    if let Some(orientation) = options.text("orientation").and_then(SeparatorOrientation::named) {
+        component = component.orientation(orientation);
+    }
+    if let Some(decorative) = options.flag("decorative") {
+        component = component.decorative(decorative);
+    }
+    component.show(ui);
+}
 // end of Separator
 
 // Spinner
@@ -446,5 +527,23 @@ fn read_toggle_group_item(fields: &Options) -> ToggleGroupItem<'static> {
 // end of Tooltip
 
 // Typography
-// not built yet
+use pickman_egui::{Typography, TypographyTone, TypographyVariant};
+
+/// Typography with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_typography(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>) {
+    let mut component = Typography::new(options.needed("text", options.text("text")));
+    if let Some(variant) = options.text("variant").and_then(TypographyVariant::named) {
+        component = component.variant(variant);
+    }
+    if let Some(tone) = options.text("tone").and_then(TypographyTone::named) {
+        component = component.tone(tone);
+    }
+    if let Some(level) = options.number("level") {
+        component = component.level(level);
+    }
+    if let Some(max_lines) = options.number("maxLines") {
+        component = component.max_lines(max_lines);
+    }
+    component.show(ui);
+}
 // end of Typography

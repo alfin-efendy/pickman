@@ -7,7 +7,7 @@
 
     "flutter": "Not built yet.",
 
-    "egui": "Not built yet."
+    "egui": true
   },
   "options": {
     "text": { "type": "string", "required": true },

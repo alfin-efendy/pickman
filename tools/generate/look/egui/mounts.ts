@@ -356,7 +356,13 @@ export function listedOf(model: Model, gallery: Gallery | undefined): string {
   const own = ownContents(model)
   const insides = insideOf(model)
   const alone = !isCalled(model) && !own.some(isRequired) && !insides.some(({ required }) => required)
-  const nothing = [...own, ...insides].map(() => "None")
+  // For components with required own contents but no inside contents, generate empty closures
+  // so that the cases of Card and similar containers can run without a fixture.
+  const nothing = [
+    ...own.map((field) => (isRequired(field) ? "Box::new(|_: &mut egui::Ui| {})" : "None")),
+    ...insides.map(({ required }) => (required ? "Box::new(|_: &mut egui::Ui| {})" : "None")),
+  ]
+  const canMount = !isCalled(model) && !insides.some(({ required }) => required)
   const mount =
     nothing.length === 0
       ? [`Some(mount_${model.module})`]
@@ -367,7 +373,7 @@ export function listedOf(model: Model, gallery: Gallery | undefined): string {
   return indent([
     "Mounted {",
     `    name: ${quoted(file)},`,
-    ...indent(behind("mount: ", alone ? mount : ["None"], ",")),
+    ...indent(behind("mount: ", canMount ? mount : ["None"], ",")),
     `    example: (${quoted(first.name)}, ${page}::example::example),`,
     "    fixtures: &[",
     ...fixturesOf(model.contract, gallery).map(

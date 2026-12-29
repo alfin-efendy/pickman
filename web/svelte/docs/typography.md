@@ -22,7 +22,13 @@ Not built yet.
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Typography;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Typography::new("The quick brown fox")
+    .variant(TypographyVariant::Display)
+    .show(ui);
+```
 
 ## Parts
 

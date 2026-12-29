@@ -21,7 +21,10 @@ fn button() {
 // end of Button
 
 // Card
-// not built yet
+#[test]
+fn card() {
+    crate::run_cases("card");
+}
 // end of Card
 
 // Checkbox
@@ -53,7 +56,10 @@ fn button() {
 // end of Input Group
 
 // Item
-// not built yet
+#[test]
+fn item() {
+    crate::run_cases("item");
+}
 // end of Item
 
 // Label
@@ -73,7 +79,10 @@ fn button() {
 // end of Select
 
 // Separator
-// not built yet
+#[test]
+fn separator() {
+    crate::run_cases("separator");
+}
 // end of Separator
 
 // Spinner
@@ -121,5 +130,8 @@ fn toggle_group() {
 // end of Tooltip
 
 // Typography
-// not built yet
+#[test]
+fn typography() {
+    crate::run_cases("typography");
+}
 // end of Typography

@@ -1,11 +1,10 @@
 #[rustfmt::skip]
 pub(crate) mod look;
 
-use egui::{
-    CornerRadius, Id, Key, Rect, Role, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo,
-    pos2, vec2,
-};
 use egui::style::ScrollAnimation;
+use egui::{
+    CornerRadius, Id, Key, Rect, Role, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+};
 use pickman_behavior::group::{self, GroupKey, GroupOptions};
 
 use crate::shared::look::{Choices, IconOption, States};
@@ -216,10 +215,8 @@ impl<'a> ToggleGroup<'a> {
                 let pill_x = look::PILL_X_MOTION.toward(ui.ctx(), id.with("pill x"), target_x);
                 let pill_w = look::PILL_X_MOTION.toward(ui.ctx(), id.with("pill w"), target_w);
 
-                let pill_rect = Rect::from_min_size(
-                    pos2(pill_x, list_rect.top() + pad_y),
-                    vec2(pill_w, item_height),
-                );
+                let pill_rect =
+                    Rect::from_min_size(pos2(pill_x, list_rect.top() + pad_y), vec2(pill_w, item_height));
                 let pill_response = ui.interact(pill_rect, id.with("pill"), Sense::empty());
                 part(ui, "pill", &pill_response);
 
@@ -391,8 +388,13 @@ impl<'a> ToggleGroup<'a> {
 
         // Handle navigation key: move focus, and for single-select also choose.
         if let Some(group_key) = arrow_key
-            && let Some(next) =
-                group::next_in_group(n, focused_item, group_key, &disabled_flags, GroupOptions::default())
+            && let Some(next) = group::next_in_group(
+                n,
+                focused_item,
+                group_key,
+                &disabled_flags,
+                GroupOptions::default(),
+            )
         {
             let next_id = id.with(("item", next));
             ui.memory_mut(|memory| memory.request_focus(next_id));
@@ -431,9 +433,7 @@ impl<'a> ToggleGroup<'a> {
                             .unwrap_or(values.len());
                         values.insert(insert_at, item_value.clone());
                     }
-                    answer
-                        .events
-                        .push(ToggleGroupEvent::ValuesChange(values.clone()));
+                    answer.events.push(ToggleGroupEvent::ValuesChange(values.clone()));
                 }
             }
         }

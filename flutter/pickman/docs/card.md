@@ -24,7 +24,16 @@ Not built yet.
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Card;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Card::new()
+    .title("Account")
+    .description("Manage your account settings.")
+    .show(ui, |ui| {
+        ui.label("Your account details go here.");
+    });
+```
 
 ## Parts
 

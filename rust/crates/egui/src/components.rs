@@ -19,7 +19,9 @@ pub use button::look::{ButtonAnswer, ButtonEvent, ButtonSize, ButtonVariant};
 // end of Button
 
 // Card
-// not built yet
+mod card;
+pub use card::Card;
+pub use card::look::CardVariant;
 // end of Card
 
 // Checkbox
@@ -51,7 +53,9 @@ pub use button::look::{ButtonAnswer, ButtonEvent, ButtonSize, ButtonVariant};
 // end of Input Group
 
 // Item
-// not built yet
+mod item;
+pub use item::Item;
+pub use item::look::{ItemOrientation, ItemVariant};
 // end of Item
 
 // Label
@@ -71,7 +75,9 @@ pub use button::look::{ButtonAnswer, ButtonEvent, ButtonSize, ButtonVariant};
 // end of Select
 
 // Separator
-// not built yet
+mod separator;
+pub use separator::Separator;
+pub use separator::look::SeparatorOrientation;
 // end of Separator
 
 // Spinner
@@ -115,5 +121,7 @@ pub use toggle_group::look::{ToggleGroupAnswer, ToggleGroupEvent, ToggleGroupIte
 // end of Tooltip
 
 // Typography
-// not built yet
+mod typography;
+pub use typography::Typography;
+pub use typography::look::{TypographyTone, TypographyVariant};
 // end of Typography
