@@ -26,6 +26,8 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `control`
 
+As high as its rows and the padding. The focus line shows whenever it has the focus. With an error and the focus, the line is 2 wide in `destructive.outline`, and the ring outside it stays.
+
 | Property | Value |
 |---|---|
 | Padding at the sides | `space.s16` |
@@ -33,7 +35,7 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 | Corner radius | `radius.container` |
 | Fill | none |
 | Line | `color.border`<br>hover: `color.borderStrong`<br>focus: `color.ring`<br>error: `color.destructive.outline` |
-| Line width | 1<br>focus: 2<br>error: 1 |
+| Line width | 1<br>focus: 2 |
 | Ring | error: `color.destructive.tintHover` |
 | Ring width | 2 |
 | Gap to the ring | 0 |
@@ -67,6 +69,14 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 |---|---|
 | Colour | `color.foreground` |
 
+### `selection`
+
+Behind the selected text.
+
+| Property | Value |
+|---|---|
+| Fill | `color.selection` |
+
 ## Options
 
 | Option | Type | Default | Platforms | Notes |
@@ -76,7 +86,7 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 | `placeholder` | string | none | all | An example, never the only label. |
 | `mono` | boolean | `false` | all | Text style `code`. |
 | `minRows` | number | `2` | all | The number of visible rows at the start. |
-| `maxRows` | number | `8` | all | It grows from `minRows` to `maxRows` without motion, then scrolls inside. |
+| `maxRows` | number | `8` | all | It grows with its text from `minRows` to `maxRows` rows, without motion, then it scrolls inside. |
 | `readOnly` | boolean | `false` | all | |
 | `invalid` | boolean | `false` | all | |
 | `disabled` | boolean | `false` | all | |
@@ -97,17 +107,26 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 | `Enter` | Adds a line. | all |
 | `Tab` | Goes to the next control. | all |
 
+| Number | Value | Platforms | What it is |
+|---|---|---|---|
+| `ownWidth` | 208 px | all | Its width where the parent sets no limit. Else it is as wide as its parent allows. |
+| `fingerTextSize` | 16 px | web | The text size on devices whose main pointer is a finger, also with `mono`. |
+| `fingerLineHeight` | 24 px | web | The line height that goes with `fingerTextSize`. |
+
 ## Motion
 
 | What moves | When | Values | How | Under reduced motion | Platforms |
 |---|---|---|---|---|---|
-| `control.x` | an error appears | 0, -6, 6, -4, 4, -2, 0 px | 450 ms, linear | jumps to its end | all |
+| `control.x` | an error appears, and not when only its text changes | 0, -6, 6, -4, 4, -2, 0 px | 450 ms, linear | jumps to its end | all |
 | `control.line` | hover or focus changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
 
 ## Differences between platforms
 
 - **web**: On devices whose main pointer is a finger, the text is 16 on a line of 24, also with `mono`, because Safari on iOS zooms the page for smaller text.
-- **Flutter**: Built on `EditableText`: tap, double tap and long press, two handles and a toolbar with Cut, Copy, Paste and Select all. On iOS the system menu is used through `SystemContextMenu`. A magnifier is left out.
+- **Flutter**: Flutter has no text field outside Material and Cupertino, so the kit builds it on `EditableText`: tap, double tap and long press, two handles, and a toolbar with "Cut", "Copy", "Paste" and "Select all". A magnifier is left out.
+- **Flutter**: The toolbar shows only what can act: "Copy" and "Select all" while `readOnly`, neither "Cut" nor "Copy" for a password, and no "Paste" with an empty clipboard.
+- **Flutter**: On iOS the kit uses the system's own menu through `SystemContextMenu`. A read-only field gets the kit's toolbar there too, because the system has no menu for it.
+- **Flutter**: The handles and the toolbar have the values of the parts `handle`, `toolbar` and `toolbarItem` of Input.
 
 ## Wording
 

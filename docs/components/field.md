@@ -26,6 +26,8 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `root`
 
+The label, the control, and the description or the error below each other. Around a Radio Group the gap is `radioGroupGap`. Disabled, it is dimmed once as a whole, and the control in it is not dimmed again. Several fields stand 20 apart; the application stacks them.
+
 | Property | Value |
 |---|---|
 | Gap | `space.s6` |
@@ -40,6 +42,8 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `description`
 
+Announced with the control. Its digits have equal width.
+
 | Property | Value |
 |---|---|
 | Text style | `text.caption` |
@@ -47,7 +51,7 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `error`
 
-Takes the place of the description when it appears. It has the role status and is announced.
+In place of the description. It has the role status and is announced when it appears, or only with the control when the focus goes there in the same moment. It leaves at once, and the description is back in the same moment. Its digits have equal width.
 
 | Property | Value |
 |---|---|
@@ -79,7 +83,15 @@ Takes the place of the description when it appears. It has the role status and i
 - A screen reader gets no role and no name for it.
 - Its look changes in the state disabled.
 
+| Part | Role | Name | States |
+|---|---|---|---|
+| `error` | `status` | none | none |
+
 It reacts to no key.
+
+| Number | Value | Platforms | What it is |
+|---|---|---|---|
+| `radioGroupGap` | 12 px | all | The gap between the parts around a Radio Group. |
 
 ## Motion
 
@@ -95,4 +107,4 @@ None, apart from what the tables above say about single platforms.
 ## Wording
 
 - Mark the few optional fields with "(optional)" in their label, not the required ones with a star.
-- An error says what to do: "Enter an amount of 0 or more.".
+- An error says what to do: "Enter an amount of 0 or more."

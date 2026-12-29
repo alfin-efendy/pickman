@@ -1,13 +1,22 @@
 {
   "examples": [
-    { "name": "with-start-text", "with": { "start": "$" } },
-    { "name": "with-end-text", "with": { "end": "per day" } },
-    { "name": "with-both-texts", "with": { "start": "$", "end": "per day" } },
-    { "name": "with-start-icon", "with": { "startIcon": "search" } },
-    { "name": "with-end-icon", "with": { "endIcon": "eye" } },
+    { "name": "with-both-texts", "fixture": "limit", "with": { "start": "$", "end": "per day" } },
+    { "name": "with-buttons", "fixture": "key" },
+    { "name": "with-start-text", "fixture": "limit", "with": { "start": "$" } },
+    { "name": "with-end-text", "fixture": "limit", "with": { "end": "per day" } },
+    { "name": "with-start-icon", "fixture": "limit", "with": { "startIcon": "search" } },
+    { "name": "with-end-icon", "fixture": "limit", "with": { "endIcon": "info" } },
+    { "name": "with-text-icon-and-button", "fixture": "with-button", "with": { "end": "per day", "endIcon": "info" } },
 
-    { "name": "disabled", "with": { "start": "$" } },
+    { "name": "hover", "fixture": "limit", "with": { "start": "$", "end": "per day" }, "do": [{ "hover": "input.control" }] },
+    { "name": "focus", "fixture": "limit", "with": { "start": "$", "end": "per day" }, "do": [{ "focus": "input.control" }] },
+    { "name": "button-focus", "fixture": "with-button", "with": { "start": "$", "end": "per day" }, "do": [{ "focus": "reset.control" }] },
+    { "name": "invalid", "fixture": "limit-invalid", "with": { "start": "$", "end": "per day" } },
+    { "name": "invalid-focus", "fixture": "limit-invalid", "with": { "start": "$", "end": "per day" }, "do": [{ "focus": "input.control" }] },
+    { "name": "disabled", "fixture": "with-button-disabled", "with": { "start": "$", "end": "per day" } },
 
-    { "name": "large-text", "with": { "start": "$", "end": "per day" }, "textScale": 2 }
+    { "name": "long-text", "fixture": "limit", "with": { "start": "$", "end": "per day, for this project only" }, "window": { "width": 320, "height": 200 } },
+    { "name": "large-text", "fixture": "limit", "with": { "start": "$", "end": "per day" }, "textScale": 2 },
+    { "name": "large-text-with-buttons", "fixture": "key", "textScale": 2 }
   ]
 }

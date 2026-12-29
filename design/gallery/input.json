@@ -1,18 +1,30 @@
 {
   "examples": [
+    { "name": "with-value", "with": { "label": "Name", "value": "Alfina" } },
     { "name": "empty", "with": { "label": "Name" } },
-    { "name": "with-value", "with": { "label": "Name", "value": "Alice" } },
-    { "name": "with-placeholder", "with": { "label": "Email", "placeholder": "you@example.com" } },
+    { "name": "with-placeholder", "with": { "label": "Your own colour", "placeholder": "#0285f7" } },
     { "name": "password", "with": { "label": "Password", "kind": "password", "value": "secret" } },
-    { "name": "mono", "with": { "label": "API key", "mono": true, "value": "sk-1234abcd" } },
-    { "name": "read-only", "with": { "label": "Key", "value": "pk-abcd", "readOnly": true } },
+    { "name": "mono", "with": { "label": "Command", "mono": true, "value": "bun run check" } },
+    { "name": "read-only", "with": { "label": "API key", "mono": true, "value": "hk-•••••••••7f2c", "readOnly": true } },
 
-    { "name": "hover", "with": { "label": "Name" }, "do": [{ "hover": "control" }] },
-    { "name": "focus", "with": { "label": "Name", "value": "Alice" }, "do": [{ "focus": "control" }] },
-    { "name": "invalid", "with": { "label": "Amount", "value": "-5", "invalid": true } },
-    { "name": "invalid-focus", "with": { "label": "Amount", "value": "-5", "invalid": true }, "do": [{ "focus": "control" }] },
-    { "name": "disabled", "with": { "label": "Name", "value": "Alice", "disabled": true } },
+    { "name": "hover", "with": { "label": "Name", "value": "Alfina" }, "do": [{ "hover": "control" }] },
+    { "name": "focus", "with": { "label": "Name", "value": "Alfina" }, "do": [{ "focus": "control" }] },
+    { "name": "invalid", "with": { "label": "Daily limit", "kind": "decimal", "value": "-5", "invalid": true } },
+    { "name": "invalid-focus", "with": { "label": "Daily limit", "kind": "decimal", "value": "-5", "invalid": true }, "do": [{ "focus": "control" }] },
+    { "name": "disabled", "with": { "label": "Name", "value": "Alfina", "disabled": true } },
+    {
+      "name": "selection",
+      "with": { "label": "Name", "value": "Alfina Kusumawardhani" },
+      "do": [{ "hold": { "part": "text", "ms": 500 } }, { "wait": 100 }],
+      "window": { "width": 390, "height": 300 },
+      "only": ["flutter"]
+    },
 
-    { "name": "large-text", "with": { "label": "Name", "value": "Alice" }, "textScale": 2 }
+    {
+      "name": "long-text",
+      "with": { "label": "Command", "mono": true, "value": "cargo test --workspace --all-features -- --include-ignored --test-threads=1" },
+      "window": { "width": 320, "height": 200 }
+    },
+    { "name": "large-text", "with": { "label": "Name", "value": "Alfina" }, "textScale": 2 }
   ]
 }

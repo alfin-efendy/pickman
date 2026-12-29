@@ -2,7 +2,10 @@
   "$schema": "../component.schema.json",
   "name": "Field",
   "use": "Ties a label, a control, a help text and an error together.",
-  "wording": ["Mark the few optional fields with \"(optional)\" in their label, not the required ones with a star.", "An error says what to do: \"Enter an amount of 0 or more.\"."],
+  "wording": [
+    "Mark the few optional fields with \"(optional)\" in their label, not the required ones with a star.",
+    "An error says what to do: \"Enter an amount of 0 or more.\""
+  ],
   "platforms": {
     "web": "Not built yet.",
 
@@ -20,55 +23,86 @@
   },
   "parts": {
     "root": {
+      "about": "The label, the control, and the description or the error below each other. Around a Radio Group the gap is `radioGroupGap`. Disabled, it is dimmed once as a whole, and the control in it is not dimmed again. Several fields stand 20 apart; the application stacks them.",
       "gap": "{space.s6}",
       "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } }
     },
-    "label": {
-      "text": "{text.label}",
-      "color": "{color.foreground}"
-    },
-    "description": {
-      "text": "{text.caption}",
-      "color": "{color.mutedForeground}"
-    },
+    "label": { "text": "{text.label}", "color": "{color.foreground}" },
+    "description": { "about": "Announced with the control. Its digits have equal width.", "text": "{text.caption}", "color": "{color.mutedForeground}" },
     "error": {
-      "about": "Takes the place of the description when it appears. It has the role status and is announced.",
+      "about": "In place of the description. It has the role status and is announced when it appears, or only with the control when the focus goes there in the same moment. It leaves at once, and the description is back in the same moment. Its digits have equal width.",
       "text": "{text.caption}",
       "color": "{color.destructive.text}"
     }
+  },
+  "numbers": {
+    "radioGroupGap": { "value": 12, "unit": "px", "about": "The gap between the parts around a Radio Group." }
   },
   "motion": [
     { "what": "error.opacity", "when": "an error appears", "from": 0, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
     { "what": "error.y", "when": "an error appears", "from": -4, "to": 0, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" }
   ],
-  "access": { "role": "none" },
+  "access": { "role": "none", "parts": { "error": { "role": "status" } } },
   "fixtures": {
-    "with-input": {
-      "about": "A Field \"Amount\" with an Input, description \"In whole dollars.\".",
-      "uses": { "input": "Input" }
+    "with-input": { "about": "The Field with the options of the case. Its `control` is an Input with the value \"Alfina\".", "uses": { "input": "Input" } },
+    "limit": {
+      "about": "The Field with the options of the case. Its `control` is an Input Group with \"$\" in `start` and \"per day\" in `end`, around an Input of the kind `decimal` with the value \"25.00\". When the Input loses the focus and holds no amount, the Field gets the error \"Enter an amount of 0 or more.\". The error goes as soon as the amount is right. An amount is one or more digits, and after a point or a comma one or two more.",
+      "uses": { "group": "InputGroup", "input": "Input" }
+    },
+    "with-radio-group": {
+      "about": "The Field with the options of the case. Its `control` is a Radio Group with the items \"This project\" and \"Everywhere\", with the values `project` and `everywhere` and the descriptions \"Only in D:\\work\\harbour-api.\" and \"In every project on this device.\". `project` is chosen at the start.",
+      "uses": { "group": "RadioGroup" }
     }
   },
   "cases": [
     {
       "it": "announces the control with the field's label and description",
       "fixture": "with-input",
+      "with": { "label": "Name", "description": "Shown to the agent and in shared sessions." },
       "do": [],
-      "expect": { "accessOf": { "input.control": { "role": "textbox", "name": "Amount", "description": "In whole dollars." } } }
+      "expect": { "accessOf": { "input.control": { "role": "textbox", "name": "Name", "description": "Shown to the agent and in shared sessions." } } }
     },
     {
-      "it": "announces an error and makes the control invalid",
+      "it": "announces an error, which takes the place of the description and makes the control invalid",
       "fixture": "with-input",
+      "with": { "label": "Name", "description": "Shown to the agent and in shared sessions." },
       "do": [{ "set": { "error": "Enter an amount of 0 or more." } }],
       "expect": {
         "announced": ["Enter an amount of 0 or more."],
-        "accessOf": { "input.control": { "role": "textbox", "name": "Amount", "invalid": true, "description": "Enter an amount of 0 or more." } }
+        "visible": { "error": true, "description": false },
+        "accessOf": { "input.control": { "role": "textbox", "name": "Name", "description": "Enter an amount of 0 or more.", "invalid": true } }
       }
     },
     {
       "it": "returns the description when the error goes away",
       "fixture": "with-input",
+      "with": { "label": "Name", "description": "Shown to the agent and in shared sessions." },
       "do": [{ "set": { "error": "Enter an amount of 0 or more." } }, { "set": { "error": null } }],
-      "expect": { "accessOf": { "input.control": { "role": "textbox", "name": "Amount", "description": "In whole dollars." } } }
+      "expect": {
+        "visible": { "error": false, "description": true },
+        "accessOf": { "input.control": { "role": "textbox", "name": "Name", "description": "Shown to the agent and in shared sessions.", "invalid": false } }
+      }
+    },
+    {
+      "it": "announces the control as required",
+      "fixture": "with-input",
+      "with": { "label": "Name", "description": "Shown to the agent and in shared sessions.", "required": true },
+      "do": [],
+      "expect": { "accessOf": { "input.control": { "role": "textbox", "name": "Name", "required": true } } }
+    },
+    {
+      "it": "puts the caret into its Input on a press on the label",
+      "fixture": "with-input",
+      "with": { "label": "Name", "description": "Shown to the agent and in shared sessions." },
+      "do": [{ "press": "label" }],
+      "expect": { "focus": "input.control" }
+    },
+    {
+      "it": "shows an error when the Input loses the focus without an amount",
+      "fixture": "limit",
+      "with": { "label": "Daily limit", "description": "Sessions stop at this amount." },
+      "do": [{ "focus": "input.control" }, { "key": "End" }, { "key": "Shift+Home" }, { "type": "-5" }, { "key": "Tab" }],
+      "expect": { "announced": ["Enter an amount of 0 or more."], "visible": { "error": true, "description": false } }
     }
   ]
 }

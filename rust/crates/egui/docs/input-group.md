@@ -26,7 +26,7 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `frame`
 
-The frame has the look and the states of an Input. The focus line shows when the Input inside has the focus, not when a button does.
+It has the look and the states of an Input. The focus line shows when the Input inside has the focus, not when a Button does. A press on a text or an icon puts the caret into the Input. Disabled, it is dimmed once with everything in it.
 
 | Property | Value |
 |---|---|
@@ -35,7 +35,7 @@ The frame has the look and the states of an Input. The focus line shows when the
 | Corner radius | `radius.full` |
 | Fill | none |
 | Line | `color.border`<br>hover: `color.borderStrong`<br>focus: `color.ring`<br>error: `color.destructive.outline` |
-| Line width | 1<br>focus: 2<br>error: 1 |
+| Line width | 1<br>focus: 2 |
 | Ring | error: `color.destructive.tintHover` |
 | Ring width | 2 |
 | Gap to the ring | 0 |
@@ -43,13 +43,31 @@ The frame has the look and the states of an Input. The focus line shows when the
 
 | `startButtons` | Padding at the start |
 |---|---|
-| set | 4 |
+| set | `space.s4` |
 | not set | `space.s16` |
 
 | `endButtons` | Padding at the end |
 |---|---|
-| set | 4 |
+| set | `space.s4` |
 | not set | `space.s16` |
+
+### `startEntries`
+
+What stands before the text of the Input: the Buttons outermost, then the icon, then the text.
+
+| `startButtons` | Gap |
+|---|---|
+| set | `space.s4` |
+| not set | `space.s8` |
+
+### `endEntries`
+
+What stands behind the text of the Input: the text, then the icon, then the Buttons outermost.
+
+| `endButtons` | Gap |
+|---|---|
+| set | `space.s4` |
+| not set | `space.s8` |
 
 ### `startText`
 
@@ -70,24 +88,26 @@ The frame has the look and the states of an Input. The focus line shows when the
 | Property | Value |
 |---|---|
 | Width and height | 16 |
+| Colour | `color.mutedForeground` |
 
 ### `endIcon`
 
 | Property | Value |
 |---|---|
 | Width and height | 16 |
+| Colour | `color.mutedForeground` |
 
 ## Options
 
 | Option | Type | Default | Platforms | Notes |
 |---|---|---|---|---|
 | `input` | content | required | all | An Input. It is drawn without its own frame. |
-| `start` | string | none | all | A text before the text of the Input. |
-| `end` | string | none | all | A text behind the text of the Input. |
+| `start` | string | none | all | A text before the text of the Input. It is announced with the Input. |
+| `end` | string | none | all | A text behind the text of the Input. It is announced with the Input. |
 | `startIcon` | icon | none | all | |
 | `endIcon` | icon | none | all | |
-| `startButtons` | content | none | all | Buttons of the size `sm` or `iconSm`, also inside a Tooltip. |
-| `endButtons` | content | none | all | Buttons of the size `sm` or `iconSm`, also inside a Tooltip. |
+| `startButtons` | content | none | all | Buttons of the size `sm` or `iconSm`, also inside a Tooltip. They are disabled when the Input is. |
+| `endButtons` | content | none | all | Buttons of the size `sm` or `iconSm`, also inside a Tooltip. They are disabled when the Input is. |
 
 - Rust writes the names in snake case, such as `start_icon`.
 - An icon of the kit is `"eye"` in Svelte, `PmIcon(PmIcons.eye)` in Dart and `Icon::Eye` in Rust. An icon of the application is a snippet, a widget or a closure that draws.
@@ -107,13 +127,19 @@ The frame has the look and the states of an Input. The focus line shows when the
 - A screen reader gets no role and no name for it.
 - Its look changes in the states hover, focus, error and disabled.
 
-It reacts to no key.
+| Key | What it does | Platforms |
+|---|---|---|
+| `Tab` | Goes from the Input to the Buttons behind it. | all |
+
+| Number | Value | Platforms | What it is |
+|---|---|---|---|
+| `ownWidth` | 208 px | all | Its width where the parent sets no limit. Else it is as wide as its parent allows. |
 
 ## Motion
 
 | What moves | When | Values | How | Under reduced motion | Platforms |
 |---|---|---|---|---|---|
-| `frame.x` | an error appears | 0, -6, 6, -4, 4, -2, 0 px | 450 ms, linear | jumps to its end | all |
+| `frame.x` | an error appears, and not when only its text changes | 0, -6, 6, -4, 4, -2, 0 px | 450 ms, linear | jumps to its end | all |
 | `frame.line` | hover or focus changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
 
 ## Differences between platforms

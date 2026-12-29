@@ -11,88 +11,139 @@
   },
   "options": {
     "input": { "type": "content", "required": true, "about": "An Input. It is drawn without its own frame." },
-    "start": { "type": "string", "about": "A text before the text of the Input." },
-    "end": { "type": "string", "about": "A text behind the text of the Input." },
+    "start": { "type": "string", "about": "A text before the text of the Input. It is announced with the Input." },
+    "end": { "type": "string", "about": "A text behind the text of the Input. It is announced with the Input." },
     "startIcon": { "type": "icon" },
     "endIcon": { "type": "icon" },
-    "startButtons": { "type": "content", "about": "Buttons of the size `sm` or `iconSm`, also inside a Tooltip." },
-    "endButtons": { "type": "content", "about": "Buttons of the size `sm` or `iconSm`, also inside a Tooltip." }
+    "startButtons": { "type": "content", "about": "Buttons of the size `sm` or `iconSm`, also inside a Tooltip. They are disabled when the Input is." },
+    "endButtons": { "type": "content", "about": "Buttons of the size `sm` or `iconSm`, also inside a Tooltip. They are disabled when the Input is." }
   },
   "parts": {
     "frame": {
-      "about": "The frame has the look and the states of an Input. The focus line shows when the Input inside has the focus, not when a button does.",
+      "about": "It has the look and the states of an Input. The focus line shows when the Input inside has the focus, not when a Button does. A press on a text or an icon puts the caret into the Input. Disabled, it is dimmed once with everything in it.",
       "height": { "device": { "pointer": "{control.pointer.md}", "touch": "{control.touch.md}" } },
-      "paddingStart": { "startButtons": { "set": 4, "unset": "{space.s16}" } },
-      "paddingEnd": { "endButtons": { "set": 4, "unset": "{space.s16}" } },
+      "paddingStart": { "startButtons": { "set": "{space.s4}", "unset": "{space.s16}" } },
+      "paddingEnd": { "endButtons": { "set": "{space.s4}", "unset": "{space.s16}" } },
       "gap": "{space.s8}",
       "radius": "{radius.full}",
       "fill": "none",
-      "line": {
-        "state": {
-          "rest": "{color.border}",
-          "hover": "{color.borderStrong}",
-          "focus": "{color.ring}",
-          "error": "{color.destructive.outline}"
-        }
-      },
-      "lineWidth": { "state": { "rest": 1, "focus": 2, "error": 1 } },
+      "line": { "state": { "rest": "{color.border}", "hover": "{color.borderStrong}", "focus": "{color.ring}", "error": "{color.destructive.outline}" } },
+      "lineWidth": { "state": { "rest": 1, "focus": 2 } },
       "ring": { "state": { "error": "{color.destructive.tintHover}" } },
       "ringWidth": 2,
       "ringGap": 0,
       "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } }
     },
-    "startText": {
+    "startEntries": {
+      "about": "What stands before the text of the Input: the Buttons outermost, then the icon, then the text.",
       "on": "frame",
-      "text": "{text.body}",
-      "color": "{color.mutedForeground}"
+      "gap": { "startButtons": { "set": "{space.s4}", "unset": "{space.s8}" } }
     },
-    "endText": {
+    "endEntries": {
+      "about": "What stands behind the text of the Input: the text, then the icon, then the Buttons outermost.",
       "on": "frame",
-      "text": "{text.body}",
-      "color": "{color.mutedForeground}"
+      "gap": { "endButtons": { "set": "{space.s4}", "unset": "{space.s8}" } }
     },
-    "startIcon": {
-      "on": "frame",
-      "size": 16
-    },
-    "endIcon": {
-      "on": "frame",
-      "size": 16
-    }
+    "startText": { "on": "frame", "text": "{text.body}", "color": "{color.mutedForeground}" },
+    "endText": { "on": "frame", "text": "{text.body}", "color": "{color.mutedForeground}" },
+    "startIcon": { "on": "frame", "size": 16, "color": "{color.mutedForeground}" },
+    "endIcon": { "on": "frame", "size": 16, "color": "{color.mutedForeground}" }
+  },
+  "numbers": {
+    "ownWidth": { "value": 208, "unit": "px", "about": "Its width where the parent sets no limit. Else it is as wide as its parent allows." }
   },
   "motion": [
-    {
-      "what": "frame.x",
-      "when": "an error appears",
-      "values": [0, -6, 6, -4, 4, -2, 0],
-      "duration": 450,
-      "curve": "linear"
-    },
+    { "what": "frame.x", "when": "an error appears, and not when only its text changes", "values": [0, -6, 6, -4, 4, -2, 0], "duration": 450, "curve": "linear" },
     { "what": "frame.line", "when": "hover or focus changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
+  ],
+  "keys": [
+    { "key": "Tab", "does": "Goes from the Input to the Buttons behind it." }
   ],
   "access": { "role": "none" },
   "fixtures": {
     "limit": {
-      "about": "An Input \"Daily limit\" with \"25.00\", \"$\" in `start` and \"per day\" in `end`.",
+      "about": "The Input Group with the options of the case. Its `input` is an Input \"Daily limit\" of the kind `decimal` with the value \"25.00\".",
       "uses": { "input": "Input" }
     },
+    "limit-invalid": { "about": "As `limit`, but the Input has the value \"-5\" and is `invalid`.", "uses": { "input": "Input" } },
+    "limit-in-a-field": {
+      "about": "As `limit`, but the Input Group is the `control` of a Field with the label \"Daily limit\" and the description \"Sessions stop at this amount.\".",
+      "uses": { "field": "Field", "input": "Input" }
+    },
     "with-button": {
-      "about": "An Input \"Search\" with a Button \"Go\" of size `iconSm` and icon `search` in `endButtons`.",
-      "uses": { "input": "Input", "go": "Button" }
+      "about": "As `limit`, but the Input has the value \"40.00\", and `endButtons` hold a secondary Button \"Reset\" in `sm`. A press on it sets the value of the Input to \"25.00\", as an application does.",
+      "uses": { "input": "Input", "reset": "Button" }
+    },
+    "with-button-disabled": {
+      "about": "As `with-button`, but the Input is `disabled`. The Button does not say so itself.",
+      "uses": { "input": "Input", "reset": "Button" }
+    },
+    "key": {
+      "about": "The Input Group with the options of the case. Its `input` is an Input \"API key\" that is `mono` and `readOnly`, with the value \"hk-•••••••••7f2c\". `endButtons` hold a ghost Button \"Show key\" in `iconSm` with the icon `eye`, and behind it a secondary Button \"Replace\" in `sm`. Neither does anything.",
+      "uses": { "input": "Input", "show": "Button", "replace": "Button" }
     }
   },
   "cases": [
     {
+      "it": "announces its Input as a text field with its label",
+      "fixture": "limit",
+      "with": { "start": "$", "end": "per day" },
+      "do": [],
+      "expect": { "accessOf": { "input.control": { "role": "textbox", "name": "Daily limit", "value": "25.00" } } }
+    },
+    {
       "it": "focuses the Input when per day is pressed",
       "fixture": "limit",
+      "with": { "start": "$", "end": "per day" },
       "do": [{ "press": "endText" }],
       "expect": { "focus": "input.control" }
     },
     {
-      "it": "Tab goes from the Input to the button behind it",
+      "it": "goes with Tab from the Input to the Button behind it",
       "fixture": "with-button",
+      "with": { "start": "$", "end": "per day" },
       "do": [{ "focus": "input.control" }, { "key": "Tab" }],
-      "expect": { "focus": "go.control" }
+      "expect": { "focus": "reset.control" }
+    },
+    {
+      "it": "places the text before the icon and the icon before the Buttons at the end",
+      "fixture": "with-button",
+      "with": { "end": "per day", "endIcon": "info" },
+      "do": [],
+      "expect": { "place": [["endText", "before", "endIcon"], ["endIcon", "before", "reset.control"]] }
+    },
+    {
+      "it": "announces both texts and the description of the Field with the Input",
+      "fixture": "limit-in-a-field",
+      "with": { "start": "$", "end": "per day" },
+      "do": [],
+      "expect": { "accessOf": { "input.control": { "role": "textbox", "name": "Daily limit", "description": "$ per day Sessions stop at this amount." } } }
+    },
+    {
+      "it": "does nothing while its Input is disabled, and neither does its Button",
+      "fixture": "with-button-disabled",
+      "with": { "start": "$", "end": "per day" },
+      "do": [{ "press": "input.control" }, { "press": "reset.control" }],
+      "expect": {
+        "accessOf": {
+          "input.control": { "role": "textbox", "name": "Daily limit", "value": "40.00", "disabled": true },
+          "reset.control": { "role": "button", "name": "Reset", "disabled": true }
+        }
+      }
+    },
+    {
+      "it": "is skipped by Tab while its Input is disabled",
+      "fixture": "with-button-disabled",
+      "with": { "start": "$", "end": "per day" },
+      "do": [{ "key": "Tab" }],
+      "expect": { "focus": null }
+    },
+    {
+      "it": "shows a value that the application sets in its Input",
+      "fixture": "with-button",
+      "with": { "start": "$", "end": "per day" },
+      "do": [{ "press": "reset.control" }],
+      "expect": { "accessOf": { "input.control": { "role": "textbox", "name": "Daily limit", "value": "25.00" } } }
     }
   ]
 }

@@ -26,6 +26,8 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `control`
 
+The focus line shows whenever it has the focus. With an error and the focus, the line is 2 wide in `destructive.outline`, and the ring outside it stays.
+
 | Property | Value |
 |---|---|
 | Minimum height | web and egui: `control.pointer.md`<br>Flutter: `control.touch.md` |
@@ -33,7 +35,7 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 | Corner radius | `radius.full` |
 | Fill | none |
 | Line | `color.border`<br>hover: `color.borderStrong`<br>focus: `color.ring`<br>error: `color.destructive.outline` |
-| Line width | 1<br>focus: 2<br>error: 1 |
+| Line width | 1<br>focus: 2 |
 | Ring | error: `color.destructive.tintHover` |
 | Ring width | 2 |
 | Gap to the ring | 0 |
@@ -67,6 +69,53 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 |---|---|
 | Colour | `color.foreground` |
 
+### `selection`
+
+Behind the selected text.
+
+| Property | Value |
+|---|---|
+| Fill | `color.selection` |
+
+### `handle`
+
+Only in Flutter: the two handles of a selection, drops of 20.
+
+| Property | Value |
+|---|---|
+| Width and height | 20 |
+| Fill | `color.primary.outline` |
+
+### `toolbar`
+
+Only in Flutter: a panel like that of a Dropdown Menu, with its buttons in one row.
+
+| Property | Value |
+|---|---|
+| Distance to its trigger or the edge of the window | 8 |
+| Padding at the sides | `space.s8` |
+| Padding above and below | `space.s8` |
+| Minimum width | 192 |
+| Maximum width | 320 |
+| Corner radius | `radius.panel` |
+| Fill | `color.background` |
+| Line | `color.border` |
+| Shadow | `shadow.panel` |
+
+### `toolbarItem`
+
+Only in Flutter: "Cut", "Copy", "Paste" or "Select all". It has the values of a row of a Dropdown Menu, but the text `label`.
+
+| Property | Value |
+|---|---|
+| Minimum height | `control.touch.row` |
+| Padding at the sides | `space.s12` |
+| Gap | `space.s8` |
+| Corner radius | `radius.row` |
+| Fill | none<br>active: `color.hover` |
+| Text style | `text.label` |
+| Colour | `color.foreground` |
+
 ## Options
 
 | Option | Type | Default | Platforms | Notes |
@@ -96,24 +145,32 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 - A screen reader announces it as `textbox`, by its `label`.
 - A screen reader announces the states invalid, required and disabled.
-- Its look changes in the states hover, focus, error and disabled.
+- Its look changes in the states hover, active, focus, error and disabled.
 
 | Key | What it does | Platforms |
 |---|---|---|
-| `Enter` | Fires `onSubmit`. | all |
+| `Enter` | Fires `onSubmit`, unless the Input is `readOnly`. | all |
+
+| Number | Value | Platforms | What it is |
+|---|---|---|---|
+| `ownWidth` | 208 px | all | Its width where the parent sets no limit. Else it is as wide as its parent allows. |
+| `fingerTextSize` | 16 px | web | The text size on devices whose main pointer is a finger, also with `mono`. |
+| `fingerLineHeight` | 24 px | web | The line height that goes with `fingerTextSize`. |
 
 ## Motion
 
 | What moves | When | Values | How | Under reduced motion | Platforms |
 |---|---|---|---|---|---|
-| `control.x` | an error appears | 0, -6, 6, -4, 4, -2, 0 px | 450 ms, linear | jumps to its end | all |
+| `control.x` | an error appears, and not when only its text changes | 0, -6, 6, -4, 4, -2, 0 px | 450 ms, linear | jumps to its end | all |
 | `control.line` | hover or focus changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
 
 ## Differences between platforms
 
 - **web**: On devices whose main pointer is a finger, the text is 16 on a line of 24, also with `mono`, because Safari on iOS zooms the page for smaller text.
-- **Flutter**: Built on `EditableText`: tap, double tap and long press, two handles and a toolbar with Cut, Copy, Paste and Select all. On iOS the system menu is used through `SystemContextMenu`. A magnifier is left out.
+- **Flutter**: Flutter has no text field outside Material and Cupertino, so the kit builds it on `EditableText`: tap, double tap and long press, two handles, and a toolbar with "Cut", "Copy", "Paste" and "Select all". A magnifier is left out.
+- **Flutter**: The toolbar shows only what can act: "Copy" and "Select all" while `readOnly`, neither "Cut" nor "Copy" for a password, and no "Paste" with an empty clipboard.
+- **Flutter**: On iOS the kit uses the system's own menu through `SystemContextMenu`. A read-only field gets the kit's toolbar there too, because the system has no menu for it.
 
 ## Wording
 
-- An example, never the only label.
+- A placeholder is an example, never the only label.
