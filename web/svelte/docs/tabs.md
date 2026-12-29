@@ -13,12 +13,16 @@ Switches between parts of one page.
 Write `import { Tabs } from "@pickman/svelte/tabs"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
 
 ```svelte
+{#snippet general()}Shown to the agent and in shared sessions.{/snippet}
+{#snippet model()}<Button label="Replace" variant="outline" size="sm" />{/snippet}
+{#snippet permissions()}These run without asking.{/snippet}
+
 <Tabs
   label="Settings"
   items={[
-    { value: "general", label: "General", content: generalPanel },
-    { value: "model", label: "Model", content: modelPanel },
-    { value: "keys", label: "Keys", content: keysPanel },
+    { value: "general", label: "General", content: general },
+    { value: "model", label: "Model", content: model },
+    { value: "permissions", label: "Permissions", content: permissions },
   ]}
   bind:value
 />
