@@ -13,6 +13,7 @@ import Cut from "./cut.svelte"
 import DropZone from "./drop-zone.svelte"
 import IconInAPill from "./icon-in-a-pill.svelte"
 import InAField from "./in-a-field.svelte"
+import InAFieldset from "./in-a-fieldset.svelte"
 import InAForm from "./in-a-form.svelte"
 import InAFrame from "./in-a-frame.svelte"
 import InAList from "./in-a-list.svelte"
@@ -22,6 +23,7 @@ import InShadowRoots from "./in-shadow-roots.svelte"
 import Labels from "./labels.svelte"
 import MovingEntries from "./moving-entries.svelte"
 import OwnIcons from "./own-icons.svelte"
+import PanelThatChanges from "./panel-that-changes.svelte"
 import StretchedItem from "./stretched-item.svelte"
 import WithALabel from "./with-a-label.svelte"
 
@@ -34,6 +36,7 @@ const compositions: { [name: string]: Component<any> } = {
   "drop-zone": DropZone,
   "icon-in-a-pill": IconInAPill,
   "in-a-field": InAField,
+  "in-a-fieldset": InAFieldset,
   "in-a-form": InAForm,
   "in-a-frame": InAFrame,
   "in-a-list": InAList,
@@ -43,6 +46,7 @@ const compositions: { [name: string]: Component<any> } = {
   labels: Labels,
   "moving-entries": MovingEntries,
   "own-icons": OwnIcons,
+  "panel-that-changes": PanelThatChanges,
   "stretched-item": StretchedItem,
   "with-a-label": WithALabel,
 }

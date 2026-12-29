@@ -2,7 +2,7 @@
   import "./look.css"
 
   import { nextInGroup } from "../behavior/group"
-  import { reportEntries, withoutRepeats } from "../shared/entries"
+  import { isForGroup, reportEntries, withoutRepeats } from "../shared/entries"
   import { fade } from "../shared/fade"
   import { describedBy, fieldScope } from "../shared/field-scope"
   import { gliding } from "../shared/glide.svelte"
@@ -71,7 +71,7 @@
   }
 
   function key(event: KeyboardEvent, item: (typeof entries)[number]) {
-    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
+    if (!isForGroup(event)) return
     const next = nextInGroup(entries, item, event.key, { direction: "row", loop: true })
     if (next === undefined) return
     event.preventDefault()

@@ -180,7 +180,8 @@ how they go together.
   the colour `chosenText`. On its way each entry shows as much of the copy as lies inside the pill. An entry
   that is dimmed may be no layer of its own for that long: it dims its two texts instead.
 - `<ScrollRow>` in `scroll-row.svelte` holds the entries. It reaches out of the list by as much as a focus line
-  does, and the list cuts it off again while no line is there.
+  does, and the list cuts it off again while no line is there. An entry that is longer than all of the list
+  ends with an ellipsis.
 - `<IconAndLabel>` in `icon-and-label.svelte` is what stands in an entry and once more in the pill. An icon of the
   application loses its ids in the copy and is `inert` there.
 - `keepFocus(…)` in `keep-focus.svelte.ts` gives the focus back to the entry that had it when the application sorts the

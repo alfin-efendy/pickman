@@ -114,6 +114,28 @@ test.describe("a new label", () => {
   })
 })
 
+test("a new mode gives both labels their new colours at once, also while one leaves", async ({ open }) => {
+  await open(
+    "Badge",
+    { with: { label: "One", variant: "success" }, theme: { mode: "system" } },
+    async (page) => {
+      const colors = () =>
+        page
+          .locator("[data-part=label] [data-cut-text]")
+          .evaluateAll((all) => all.map((one) => getComputedStyle(one).color))
+      const light = await colorOf(page, "success-text")
+      await set(page, { label: "Two" })
+      await wait(page, 40)
+      expect(await colors()).toEqual([light, light])
+      await page.emulateMedia({ colorScheme: "dark" })
+      await draw(page)
+      const dark = await colorOf(page, "success-text")
+      expect(dark).not.toBe(light)
+      expect(await colors()).toEqual([dark, dark])
+    },
+  )
+})
+
 test("a new variant changes the colours in 300 ms and moves nothing, as does the same label", async ({
   open,
 }) => {

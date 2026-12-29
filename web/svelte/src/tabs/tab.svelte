@@ -84,6 +84,7 @@
   @layer pickman {
     .tab {
       display: flex;
+      max-width: 100%;
       flex: none;
       align-items: center;
       justify-content: center;
@@ -113,6 +114,7 @@
 
     .own {
       display: flex;
+      min-width: 0;
       align-items: center;
       gap: inherit;
     }

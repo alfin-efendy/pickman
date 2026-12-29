@@ -362,10 +362,65 @@ test("the focus stays with its entry when the application sorts the entries or a
       })
 })
 
+test("no key changes anything in a group that is disabled while it has the focus, or by a fieldset", async ({
+  open,
+}) => {
+  for (const kind of ["toggle-group", "tabs", "radio-group", "checkbox", "toggle"])
+    for (const how of ["disabled", "fieldset"]) {
+      await open("in-a-fieldset", { with: { kind } }, async (page) => {
+        await page.keyboard.press("Tab")
+        await draw(page)
+        // A key is on its way while the control becomes disabled.
+        await page.keyboard.down("Space")
+        await set(page, { [how]: true })
+        await page.keyboard.up("Space")
+        for (const key of ["ArrowRight", "ArrowDown", "End", "Space", "Enter"]) await page.keyboard.press(key)
+        // The browser may leave the focus there, and tells the element of a key.
+        await page.evaluate(() => {
+          const entry = document.querySelector("[data-pressable]")!
+          for (const key of ["ArrowRight", "End"])
+            entry.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }))
+        })
+        await settle(page)
+        expect(await events(page), `${kind}, ${how}`).toEqual([])
+      })
+      await open("in-a-fieldset", { with: { kind, [how]: true } }, async (page) => {
+        await page.keyboard.press("Tab")
+        expect(await page.locator("fieldset [data-pressable]:focus").count()).toBe(0)
+      })
+    }
+})
+
 test("nobody gets the focus who did not have it when the entries are sorted", async ({ open }) => {
   await open("moving-entries", {}, async (page) => {
     await set(page, { order: "cba" })
     expect(await focusedPart(page)).toBe(null)
+  })
+})
+
+test("Tab goes from the list to what is in the panel now, and the focus is never nowhere", async ({
+  open,
+}) => {
+  await open("panel-that-changes", {}, async (page) => {
+    await page.keyboard.press("Tab")
+    await set(page, { button: true })
+    await page.keyboard.press("Tab")
+    expect(await focusedPart(page)).toBe("other")
+    await page.keyboard.press("Shift+Tab")
+    expect(await focusedPart(page)).toBe("tab/one")
+    await set(page, { button: false })
+    await page.keyboard.press("Tab")
+    expect(await focusedPart(page)).toBe("panel/one")
+    // The panel has the focus while a Button comes, and keeps it until the next Tab.
+    await set(page, { button: true })
+    await settle(page)
+    expect(await focusedPart(page)).toBe("panel/one")
+    await page.keyboard.press("Tab")
+    expect(await focusedPart(page)).toBe("other")
+    // And back: what had the focus is gone, and the panel takes its place.
+    await set(page, { button: false })
+    await settle(page)
+    expect(await focusedPart(page)).toBe("panel/one")
   })
 })
 
@@ -550,6 +605,47 @@ test.describe("in a room that is too narrow", () => {
       })
     })
 
+  for (const [kind, part, own] of [
+    ["toggle-group", "item", {}],
+    ["tabs", "tab", {}],
+    ["tabs", "tab", { variant: "line" }],
+  ] as const)
+    test(`an entry that is longer than the row fills it, with its whole line, ${kind} ${JSON.stringify(own)}`, async ({
+      open,
+    }) => {
+      const long = [
+        { value: "first", label: "First" },
+        { value: "long", label: "Follow this device in its mode and in its contrast", icon: "eye" },
+        { value: "last", label: "Last" },
+      ]
+      for (const width of [200, 233.5])
+        await open(
+          "in-a-narrow-room",
+          { with: { kind, width, value: null, own: { ...own, items: long } } },
+          async (page) => {
+            await page.keyboard.press("Tab")
+            await page.keyboard.press("ArrowRight")
+            await settle(page)
+            const [list, entry] = [await boxOf(page, "list"), await boxOf(page, `${part}/long`)]
+            const padding = kind === "toggle-group" ? 2 : "variant" in own ? 0 : 4
+            expect(entry.width).toBeCloseTo(list.width - 2 * padding, 1)
+            expect(await lineAround(page, entry)).toEqual(whole)
+            // Its text ends with an ellipsis, and so does the copy in the pill, in the same place.
+            const texts = await page
+              .locator(`[data-part="${part}/long"] [data-cut-text]`)
+              .evaluateAll((all) =>
+                all.map((one) => {
+                  const { left, right } = one.getBoundingClientRect()
+                  return { left, right, isCut: one.scrollWidth > one.clientWidth }
+                }),
+              )
+            expect(texts).toHaveLength("variant" in own ? 1 : 2)
+            for (const text of texts) expect(text).toEqual({ ...texts[0]!, isCut: true })
+            expect(entry.right - texts[0]!.right).toBeCloseTo("variant" in own ? 12 : 14, 1)
+          },
+        )
+    })
+
   test("the chosen one is in view from the start, and when the application chooses", async ({ open }) => {
     for (const [kind, part] of [
       ["toggle-group", "item"],
@@ -567,6 +663,13 @@ test.describe("in a room that is too narrow", () => {
         await settle(page)
         expect((await boxOf(page, `${part}/contrast`)).right).toBeLessThanOrEqual(room.right + 1)
         expect(await focusedPart(page)).toBe(`${part}/system`)
+        // The next key goes on from there, and brings that entry back into view.
+        await page.keyboard.press("ArrowRight")
+        await settle(page)
+        expect(await focusedPart(page)).toBe(`${part}/light`)
+        const light = await boxOf(page, `${part}/light`)
+        expect(light.left).toBeGreaterThanOrEqual(room.left - 1)
+        expect(light.right).toBeLessThanOrEqual(room.right + 1)
       })
   })
 

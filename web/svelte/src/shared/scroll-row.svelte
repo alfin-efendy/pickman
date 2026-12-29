@@ -15,12 +15,11 @@
   let { kept, stretch, children }: Props = $props()
 
   let area: HTMLElement
-  let row: HTMLElement
 
   function show(entry: HTMLElement) {
     const [seen, box] = [area.getBoundingClientRect(), entry.getBoundingClientRect()]
     /** For the focus line. */
-    const room = parseFloat(getComputedStyle(row).paddingLeft)
+    const room = parseFloat(getComputedStyle(area).paddingLeft)
     const before = box.left - room - seen.left
     const behind = box.right + room - seen.right
     if (before < 0) area.scrollLeft += before
@@ -42,17 +41,25 @@
 <!-- Without a `tabindex`, a browser may take an area that scrolls into the order of Tab. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div bind:this={area} class="area" tabindex="-1" onfocusin={focus}>
-  <div bind:this={row} class={["row", { stretch }]}>{@render children()}</div>
+  {#if stretch}
+    <div class="shares">{@render children()}</div>
+  {:else}
+    {@render children()}
+  {/if}
 </div>
 
 <style>
   @layer pickman {
+    /* An entry that is longer than the list may take all of it with `max-width: 100%`. */
     .area {
       /* The focus line of an entry: a gap of 2 and a line of 2. */
       --pm-scroll-row-out: var(--pm-space-s4);
+      display: flex;
       flex: 1;
+      box-sizing: border-box;
       min-width: 0;
       margin: calc(-1 * var(--pm-scroll-row-out));
+      padding: var(--pm-scroll-row-out);
       border-radius: inherit;
       gap: inherit;
       overflow: auto hidden;
@@ -69,20 +76,15 @@
       outline: none;
     }
 
-    .row {
-      display: flex;
-      box-sizing: border-box;
-      width: max-content;
-      padding: var(--pm-scroll-row-out);
-      gap: inherit;
-    }
-
     /* Each entry is as wide as the widest one, or gets an equal share of more. */
-    .row.stretch {
+    .shares {
       display: grid;
+      flex: none;
       grid-auto-columns: 1fr;
       grid-auto-flow: column;
+      width: max-content;
       min-width: 100%;
+      gap: inherit;
     }
   }
 </style>

@@ -4,10 +4,14 @@
 
   import { announce } from "../../../svelte/src/shared/announce"
 
-  let { texts = ["Command removed"] }: { texts?: string[] } = $props()
+  /** What each press says, one right after the other. */
+  let { texts = [["Command removed"]] }: { texts?: string[][] } = $props()
 
   let next = 0
 </script>
 
-<Button label="Say it" onPress={() => announce(texts[next++ % texts.length]!, "status")} />
+<Button
+  label="Say it"
+  onPress={() => texts[next++ % texts.length]!.forEach((text) => announce(text, "status"))}
+/>
 <Button label="Warn" data-part="other" onPress={() => announce("It failed", "alert")} />

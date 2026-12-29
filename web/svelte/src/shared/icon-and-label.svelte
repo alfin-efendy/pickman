@@ -3,6 +3,7 @@
   import type { Snippet } from "svelte"
   import type { Attachment } from "svelte/attachments"
 
+  import { cutText } from "./cut-text"
   import Icon from "../theme/icon.svelte"
   import type { IconName } from "../tokens/icons"
 
@@ -17,6 +18,8 @@
   }
 
   let { icon, iconClass, label, isCopy }: Props = $props()
+
+  const cut = cutText(() => label ?? "")
 
   /** An id stands once on a page. What a drawing refers to is found in the first one. */
   const withoutIds: Attachment = (copy) => {
@@ -37,7 +40,9 @@
     {/if}
   </span>
 {/if}
-{#if label !== undefined}<span>{label}</span>{/if}
+{#if label !== undefined}
+  <span {...isCopy ? { "data-cut-text": "" } : cut.attributes}>{label}</span>
+{/if}
 
 <style>
   @layer pickman {
