@@ -3,7 +3,7 @@
   "name": "Label",
   "use": "The visible name of a control.",
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": "Not built yet.",
 

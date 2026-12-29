@@ -13,7 +13,11 @@ One choice that is on, off or mixed.
 
 ### Svelte
 
-Not built yet.
+Write `import { Checkbox } from "@pickman/svelte/checkbox"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Checkbox label="Accept terms" bind:checked={accepted} />
+```
 
 ### Dart
 
