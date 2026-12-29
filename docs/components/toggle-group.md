@@ -12,7 +12,19 @@ A row of options that share one pill.
 
 ### Svelte
 
-Not built yet.
+Write `import { ToggleGroup } from "@pickman/svelte/toggle-group"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<ToggleGroup
+  label="Theme"
+  items={[
+    { value: "system", label: "System" },
+    { value: "light", label: "Light" },
+    { value: "dark", label: "Dark" },
+  ]}
+  bind:value
+/>
+```
 
 ### Dart
 

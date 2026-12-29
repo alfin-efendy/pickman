@@ -13,7 +13,11 @@ A button that stays on or off.
 
 ### Svelte
 
-Not built yet.
+Write `import { Toggle } from "@pickman/svelte/toggle"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Toggle label="Bold" icon="pencil" bind:pressed />
+```
 
 ### Dart
 
