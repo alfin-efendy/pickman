@@ -36,7 +36,9 @@ PmCheckbox(
 Write `use pickman_egui::Checkbox;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
 
 ```rust
-Checkbox::new("Send me updates", &mut checked).show(ui);
+Checkbox::new("Read files", &mut checked)
+    .description("Only inside the project folder.")
+    .show(ui);
 ```
 
 ## Parts

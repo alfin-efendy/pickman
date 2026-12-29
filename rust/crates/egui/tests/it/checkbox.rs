@@ -1,315 +1,373 @@
 //! Checkbox: what a case of its contract cannot say.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
-use egui::accesskit::{Invalid, Node, Role, Toggled};
-use egui::{Id, Key};
+use egui::accesskit::{Invalid, Role, Toggled};
+use egui::{Color32, Event, Key, Ui, vec2};
+use pickman_behavior::curve::curve_at;
 use pickman_egui::shared::FieldScope;
 use pickman_egui::theme::color32;
-use pickman_egui::{Checkbox, CheckboxEvent};
-use pickman_tokens::Colors;
+use pickman_egui::{Checkbox, CheckboxEvent, MotionPreference, Theme};
+use pickman_tokens::{Colors, Motion, Opacity};
 
-use crate::stage::{Stage, assert_same_place};
+use crate::stage::{SeenLine, Stage, assert_near, assert_same_place, key_event, light};
 
 const LIGHT: Colors = Colors::LIGHT;
+const MOTION: Motion = Motion::BASE;
 
-/// Draws a Checkbox with the given checked and mixed values.
-fn show(ui: &mut egui::Ui, checked: &Cell<bool>, mixed: Option<&Cell<bool>>) {
-    let mut c = checked.get();
-    let mut checkbox = Checkbox::new("Send me updates", &mut c);
-    let mut m = mixed.map(|m| m.get()).unwrap_or(false);
-    if mixed.is_some() {
-        checkbox = checkbox.mixed(&mut m);
-    }
-    checkbox.show(ui);
-    checked.set(c);
-    if let Some(mixed_cell) = mixed {
-        mixed_cell.set(m);
-    }
+fn show(ui: &mut Ui, checked: &Cell<bool>) {
+    let mut value = checked.get();
+    Checkbox::new("Read files", &mut value).show(ui);
+    checked.set(value);
 }
 
-fn one(checked: &Cell<bool>) -> Stage<'_> {
-    Stage::open(move |ui| show(ui, checked, None))
+/// The mark, when there is one.
+fn mark(stage: &Stage<'_>) -> Option<SeenLine> {
+    let lines = stage.lines();
+    assert!(lines.len() <= 1, "one mark: {lines:?}");
+    lines.into_iter().next()
+}
+
+fn alpha(color: Color32) -> f32 {
+    f32::from(color.a()) / 255.0
+}
+
+/// How far the curve `out` has come after `ms` of a duration.
+fn out(ms: f64, duration: f64) -> f32 {
+    curve_at(MOTION.curve_out, ms / duration) as f32
+}
+
+/// How long the whole check is on its grid of 12.
+fn whole() -> f32 {
+    2.5_f32.hypot(2.5) + 4.5_f32.hypot(5.5)
 }
 
 #[test]
-fn it_is_announced_as_a_checkbox_with_its_label() {
-    let checked = Cell::new(false);
-    let stage = one(&checked);
-    let node = stage.node(Role::CheckBox);
-    assert_eq!(node.label(), Some("Send me updates"));
-    assert_eq!(node.toggled(), Some(Toggled::False));
+fn a_checked_box_shows_its_mark_from_the_start() {
+    let checked = Cell::new(true);
+    let stage = Stage::open(|ui| show(ui, &checked));
+    let mark = mark(&stage).unwrap_or_else(|| panic!("there is no mark"));
+    assert_eq!(mark.color, color32(LIGHT.primary_on));
+    assert_eq!(mark.width, 1.75);
+    assert_near(mark.length(), whole(), 0.01);
+    let place = stage.part("mark");
+    assert_eq!(place.size(), vec2(12.0, 12.0));
+    assert_eq!(place.center(), stage.part("square").center());
+    assert!(mark.points.iter().all(|point| place.contains(*point)));
+    assert!(stage.is_at_rest());
 }
 
 #[test]
-fn space_checks_it() {
+fn the_mark_enters_and_draws_itself_and_leaves_again() {
     let checked = Cell::new(false);
-    let id = Id::unique("checkbox");
-    let mut stage = Stage::open(|ui| {
-        let mut c = checked.get();
-        Checkbox::new("Send me updates", &mut c).id(id).show(ui);
-        checked.set(c);
-    });
-    stage.ctx.memory_mut(|memory| memory.request_focus(id));
+    let mut stage = Stage::open(|ui| show(ui, &checked));
+    assert!(mark(&stage).is_none());
+    checked.set(true);
     stage.rest();
-    stage.key(Key::Space);
-    assert!(checked.get());
-}
+    // After 0 ms nothing of it is there, and its place has half of its size.
+    assert!(mark(&stage).is_none_or(|mark| mark.color.a() == 0));
+    assert_near(stage.part("mark").width(), 6.0, 0.01);
 
-#[test]
-fn enter_does_nothing() {
-    let checked = Cell::new(false);
-    let id = Id::unique("checkbox enter");
-    let mut stage = Stage::open(|ui| {
-        let mut c = checked.get();
-        Checkbox::new("Send me updates", &mut c).id(id).show(ui);
-        checked.set(c);
-    });
-    stage.ctx.memory_mut(|memory| memory.request_focus(id));
-    stage.rest();
-    stage.key(Key::Enter);
-    assert!(!checked.get());
-}
-
-#[test]
-fn a_press_on_the_label_checks_it() {
-    let checked = Cell::new(false);
-    let mut stage = one(&checked);
-    let label = stage.part("label");
-    stage.click(label.center());
-    assert!(checked.get());
-}
-
-#[test]
-fn mixed_ends_and_checks_on_a_press() {
-    let checked = Cell::new(false);
-    let mixed = Cell::new(true);
-    let events: Cell<Vec<CheckboxEvent>> = Cell::new(Vec::new());
-    let mut stage = Stage::open(|ui| {
-        let mut c = checked.get();
-        let mut m = mixed.get();
-        let answer = Checkbox::new("Select all", &mut c).mixed(&mut m).show(ui);
-        if !answer.events.is_empty() {
-            events.set(answer.events);
+    let mut now = 0.0;
+    for ms in [40.0, 100.0, 160.0, 340.0] {
+        stage.wait(ms - now);
+        now = ms;
+        let share = out(ms, 160.0);
+        let scale = 0.5 + 0.5 * share;
+        assert_near(stage.part("mark").width(), 12.0 * scale, 0.02);
+        let length = out(ms - 40.0, 300.0) * whole() * scale;
+        match mark(&stage) {
+            // It begins to draw itself after 40 ms.
+            None => assert_near(length, 0.0, 0.05),
+            Some(mark) => {
+                assert_near(alpha(mark.color), share, 0.01);
+                assert_near(mark.length(), length, 0.05);
+                assert_near(mark.width, 1.75 * scale, 0.01);
+            }
         }
-        checked.set(c);
-        mixed.set(m);
-    });
-    let square = stage.part("square");
-    stage.click(square.center());
-    assert!(checked.get());
-    assert!(!mixed.get());
-    let ev = events.take();
+    }
+
+    checked.set(false);
+    stage.rest();
+    let mut now = 0.0;
+    for ms in [0.0, 40.0, 100.0] {
+        stage.wait(ms - now);
+        now = ms;
+        let share = 1.0 - out(ms, 160.0);
+        let scale = 0.5 + 0.5 * share;
+        let mark = mark(&stage).unwrap_or_else(|| panic!("it is gone after {ms} ms"));
+        assert_near(alpha(mark.color), share, 0.01);
+        assert_near(mark.length(), whole() * scale, 0.05);
+    }
+    stage.wait(76.0);
+    assert!(mark(&stage).is_none());
+    assert_eq!(stage.maybe("mark"), None);
+    stage.wait(300.0);
+    assert!(stage.is_at_rest());
+}
+
+#[test]
+fn a_mark_that_comes_back_turns_round_where_it_is() {
+    let checked = Cell::new(true);
+    let mut stage = Stage::open(|ui| show(ui, &checked));
+    checked.set(false);
+    stage.rest();
+    stage.wait(20.0);
+    let before = mark(&stage).map(|mark| mark.color.a());
+    checked.set(true);
+    stage.rest();
+    assert_eq!(mark(&stage).map(|mark| mark.color.a()), before);
+    stage.wait(176.0);
+    let mark = mark(&stage).unwrap_or_else(|| panic!("there is no mark"));
+    assert_eq!(mark.color, color32(LIGHT.primary_on));
+    assert_near(mark.length(), whole(), 0.01);
+}
+
+#[test]
+fn under_reduced_motion_the_mark_only_fades() {
+    let theme = Theme {
+        motion: MotionPreference::Reduced,
+        ..light()
+    };
+    let checked = Cell::new(false);
+    let mut stage = Stage::with(&theme, |ui| show(ui, &checked));
+    checked.set(true);
+    stage.rest();
+    assert_eq!(stage.part("mark").size(), vec2(12.0, 12.0));
+    stage.wait(80.0);
+    let mark = mark(&stage).unwrap_or_else(|| panic!("there is no mark"));
+    assert_near(mark.length(), whole(), 0.01);
+    assert_near(alpha(mark.color), out(80.0, 160.0), 0.01);
+}
+
+#[test]
+fn while_mixed_a_line_of_8_takes_the_place_of_the_check() {
+    for is_checked in [false, true] {
+        let stage = Stage::open(|ui| {
+            let (mut checked, mut mixed) = (is_checked, true);
+            Checkbox::new("Select all", &mut checked)
+                .mixed(&mut mixed)
+                .show(ui);
+        });
+        let mark = mark(&stage).unwrap_or_else(|| panic!("there is no line"));
+        assert_eq!(mark.points.len(), 2);
+        assert_near(mark.length(), 8.0, 0.01);
+        assert_eq!(mark.points[0].y, stage.part("square").center().y);
+        assert_eq!(mark.color, color32(LIGHT.primary_on));
+        assert_eq!(stage.fill().fill, color32(LIGHT.primary_fill));
+        assert_eq!(stage.node(Role::CheckBox).toggled(), Some(Toggled::Mixed));
+    }
+}
+
+#[test]
+fn a_press_on_a_mixed_box_tells_only_what_changes() {
+    for (is_checked, wanted) in [
+        (
+            false,
+            vec![
+                CheckboxEvent::MixedChange(false),
+                CheckboxEvent::CheckedChange(true),
+            ],
+        ),
+        (true, vec![CheckboxEvent::MixedChange(false)]),
+    ] {
+        let (checked, mixed) = (Cell::new(is_checked), Cell::new(true));
+        let events = RefCell::new(Vec::new());
+        let changes = RefCell::new(Vec::new());
+        let mut stage = Stage::open(|ui| {
+            let (mut is_checked, mut is_mixed) = (checked.get(), mixed.get());
+            let answer = Checkbox::new("Select all", &mut is_checked)
+                .mixed(&mut is_mixed)
+                .show(ui);
+            if !answer.events.is_empty() {
+                changes
+                    .borrow_mut()
+                    .push((answer.changed(), answer.mixed_changed()));
+            }
+            events.borrow_mut().extend(answer.events);
+            checked.set(is_checked);
+            mixed.set(is_mixed);
+        });
+        let square = stage.part("square").center();
+        stage.click(square);
+        assert_eq!((checked.get(), mixed.get()), (true, false));
+        assert_eq!(*events.borrow(), wanted);
+        assert_eq!(*changes.borrow(), [(!is_checked, true)]);
+    }
+}
+
+#[test]
+fn only_the_square_shrinks_and_has_the_focus_line() {
+    let checked = Cell::new(true);
+    let mut stage = Stage::open(|ui| show(ui, &checked));
+    let (square, label) = (stage.part("square"), stage.part("label"));
+    let texts = |stage: &Stage<'_>| stage.text().rect;
+    let text = texts(&stage);
+    // Also when the label is pressed.
+    stage.press_down(label.center());
+    stage.wait(500.0);
+    let small = egui::Rect::from_center_size(square.center(), square.size() * 0.92);
+    assert_same_place(stage.fill().rect, small);
+    assert_same_place(texts(&stage), text);
     assert_eq!(
-        ev,
-        vec![
-            CheckboxEvent::MixedChange(false),
-            CheckboxEvent::CheckedChange(true)
-        ]
+        stage.line(color32(LIGHT.ring)),
+        None,
+        "a press shows no focus line"
     );
-}
-
-#[test]
-fn a_press_on_a_mixed_checked_box_fires_only_mixed_change() {
-    let checked = Cell::new(true);
-    let mixed = Cell::new(true);
-    let events: Cell<Vec<CheckboxEvent>> = Cell::new(Vec::new());
-    let mut stage = Stage::open(|ui| {
-        let mut c = checked.get();
-        let mut m = mixed.get();
-        let answer = Checkbox::new("Select all", &mut c).mixed(&mut m).show(ui);
-        if !answer.events.is_empty() {
-            events.set(answer.events);
-        }
-        checked.set(c);
-        mixed.set(m);
-    });
-    let square = stage.part("square");
-    stage.click(square.center());
-    assert!(checked.get()); // stays checked
-    assert!(!mixed.get());
-    let ev = events.take();
-    // Only MixedChange, not CheckedChange, because it was already checked.
-    assert_eq!(ev, vec![CheckboxEvent::MixedChange(false)]);
-}
-
-#[test]
-fn only_the_square_shrinks_when_pressed() {
-    let checked = Cell::new(true);
-    let mut stage = one(&checked);
-    let square = stage.part("square");
-    let label = stage.part("label");
-    stage.press_down(square.center());
+    stage.let_go(label.center());
     stage.wait(500.0);
-    // The square should be smaller.
-    let rects = stage.rects();
-    // Find the first filled rect (the square fill).
-    let square_now = rects.iter().find(|s| s.fill != egui::Color32::TRANSPARENT);
-    if let Some(sq) = square_now {
-        assert!(sq.rect.width() < square.width(), "square should shrink");
-    }
-    // The label should stay the same position.
-    let label_now = stage.part("label");
-    assert_same_place(label_now, label);
-}
+    assert!(!checked.get());
 
-#[test]
-fn the_focus_line_is_on_the_square_not_the_row() {
-    let checked = Cell::new(true);
-    let id = Id::unique("checkbox focus");
-    let mut stage = Stage::open(|ui| {
-        let mut c = checked.get();
-        Checkbox::new("Send me updates", &mut c).id(id).show(ui);
-        checked.set(c);
-    });
-    stage.ctx.memory_mut(|memory| memory.request_focus(id));
-    stage.rest();
+    let mut stage = Stage::open(|ui| show(ui, &checked));
     stage.key(Key::Tab);
-    let ring = stage.line(color32(LIGHT.ring));
-    if let Some(ring) = ring {
-        let square = stage.part("square");
-        // The ring should be around the square, not the whole row.
-        assert!(ring.rect.width() < square.width() + 20.0, "ring too wide");
+    let ring = stage
+        .line(color32(LIGHT.ring))
+        .map(|ring| (ring.rect, ring.line.width));
+    assert_eq!(ring, Some((square.expand(4.0), 2.0)));
+}
+
+#[test]
+fn an_error_shows_on_the_line_and_leaves_the_fill() {
+    let own = Stage::open(|ui| {
+        Checkbox::new("Accept terms", &mut true).invalid(true).show(ui);
+    });
+    let scope = FieldScope {
+        error: Some("Accept them first.".into()),
+        ..FieldScope::default()
+    };
+    let of_field = Stage::open(|ui| {
+        scope
+            .clone()
+            .show(ui, |ui| Checkbox::new("Accept terms", &mut true).show(ui));
+    });
+    for stage in [own, of_field] {
+        assert_eq!(stage.fill().fill, color32(LIGHT.primary_fill));
+        let line = stage.line(color32(LIGHT.destructive_outline));
+        assert_eq!(line.map(|line| line.rect), Some(stage.part("square")));
+        assert_eq!(stage.node(Role::CheckBox).invalid(), Some(Invalid::True));
     }
 }
 
 #[test]
-fn an_error_shows_destructive_outline_but_keeps_primary_fill() {
-    let checked = Cell::new(true);
+fn it_has_the_measures_of_its_contract() {
     let stage = Stage::open(|ui| {
-        let mut c = checked.get();
-        Checkbox::new("Accept terms", &mut c).invalid(true).show(ui);
-        checked.set(c);
-    });
-    // The line should be destructive.outline.
-    let _square = stage.part("square");
-    let line = stage.line(color32(LIGHT.destructive_outline));
-    assert!(line.is_some(), "should have destructive outline line");
-    // The fill should be primary.fill.
-    let rects = stage.rects();
-    let fills: Vec<_> = rects
-        .iter()
-        .filter(|s| s.fill != egui::Color32::TRANSPARENT)
-        .collect();
-    assert!(
-        fills.iter().any(|f| f.fill == color32(LIGHT.primary_fill)),
-        "should have primary fill"
-    );
-}
-
-#[test]
-fn the_mark_enters_with_opacity_and_scale() {
-    let checked = Cell::new(false);
-    let mut stage = one(&checked);
-    let square = stage.part("square");
-    stage.click(square.center());
-    // At 0 ms after checking: mark should be at start values (opacity 0.5, scale 0.5).
-    // At 160 ms: should be near end values.
-    // At 340 ms (40ms delay + 300ms duration): length should be nearly done.
-    // We just verify the mark appears and the animation progresses.
-    assert!(checked.get());
-    // After some time, the mark should be fully there.
-    stage.wait(500.0);
-    // Find drawn line segments (the check mark).
-    // The check mark is drawn as line segments.
-}
-
-#[test]
-fn a_disabled_checkbox_is_dimmed() {
-    let stage = Stage::open(|ui| {
-        Checkbox::new("Send me updates", &mut true)
-            .disabled(true)
+        // The spacing of the application stands between its own widgets only.
+        ui.spacing_mut().item_spacing = vec2(30.0, 30.0);
+        Checkbox::new("Read files", &mut true)
+            .description("Only inside the project folder.")
             .show(ui);
     });
-    let rects = stage.rects();
-    // The first rect with a line should have opacity applied.
-    let fills: Vec<_> = rects
-        .iter()
-        .filter(|s| s.fill != egui::Color32::TRANSPARENT)
-        .collect();
-    if let Some(f) = fills.first() {
-        // Opacity is applied, so the alpha should not be full 255.
-        assert!(f.fill.a() < 255 || true, "disabled checkbox should be dimmed");
-    }
+    let [row, square, label, description] =
+        ["row", "square", "label", "description"].map(|name| stage.part(name));
+    assert_eq!(square.size(), vec2(20.0, 20.0));
+    assert_eq!(square.min, row.min);
+    assert_eq!(label.left() - square.right(), 12.0);
+    assert_eq!(description.left(), label.left());
+    assert_eq!(description.top() - label.bottom(), 2.0);
+    assert_eq!((label.height(), description.height()), (20.0, 16.0));
+    assert_eq!(row.height(), 38.0);
+    assert_eq!(row.right(), label.right().max(description.right()));
+    let texts = stage.texts();
+    assert_eq!(texts[0].color, color32(LIGHT.foreground));
+    assert_eq!(texts[1].color, color32(LIGHT.muted_foreground));
+    let line = stage.line(color32(LIGHT.primary_outline));
+    assert_eq!(line.map(|line| line.line.width), Some(2.0));
 }
 
-/// A Checkbox in a Field, and what a screen reader gets of it.
-fn in_field(scope: &FieldScope) -> Node {
+#[test]
+fn the_square_is_centred_on_the_first_line_of_a_long_label() {
     let stage = Stage::open(|ui| {
-        scope.clone().show(ui, |ui| {
-            show(ui, &Cell::new(true), None);
-        });
+        ui.set_max_width(160.0);
+        let label = "Run commands without asking first, in every project";
+        Checkbox::new(label, &mut false).show(ui);
     });
-    stage.node(Role::CheckBox).clone()
+    let (square, label) = (stage.part("square"), stage.part("label"));
+    assert!(label.height() >= 60.0, "it wraps: {label}");
+    assert!(stage.part("row").width() <= 160.0);
+    assert_eq!(square.center().y, label.top() + 10.0);
 }
 
 #[test]
-fn in_a_field_it_keeps_its_own_label_and_is_announced_with_the_rest() {
-    let described = FieldScope {
-        label: Some("Agree".into()),
-        description: Some("Please agree to the terms.".into()),
-        required: true,
-        ..FieldScope::default()
+fn without_its_label_it_is_the_square_alone() {
+    let stage = Stage::open(|ui| {
+        Checkbox::new("Read files", &mut true).label_hidden(true).show(ui);
+    });
+    assert_eq!(stage.part("row"), stage.part("square"));
+    assert!(stage.texts().is_empty());
+    assert_eq!(stage.node(Role::CheckBox).label(), Some("Read files"));
+}
+
+#[test]
+fn disabled_dims_all_of_it_once() {
+    let draw = |ui: &mut Ui| {
+        Checkbox::new("Read files", &mut true)
+            .description("Only inside the project folder.")
+            .disabled(true)
+            .show(ui);
     };
-    let node = in_field(&described);
-    // Checkbox keeps its own label, not the field's label.
-    assert_eq!(node.label(), Some("Send me updates"));
-    assert_eq!(node.description(), Some("Please agree to the terms."));
-    assert!(node.is_required());
-}
+    let dimmed = Opacity::BASE.disabled;
+    let stage = Stage::open(draw);
+    assert_near(alpha(stage.fill().fill), dimmed, 0.01);
+    for text in stage.texts() {
+        assert_near(alpha(text.color), dimmed, 0.01);
+    }
+    let mark = mark(&stage).unwrap_or_else(|| panic!("there is no mark"));
+    assert_ne!(mark.color, stage.fill().fill, "the mark can be seen");
 
-#[test]
-fn in_a_field_with_an_error_it_is_invalid() {
-    let wrong = FieldScope {
-        error: Some("You must accept.".into()),
-        ..FieldScope::default()
-    };
-    let node = in_field(&wrong);
-    assert_eq!(node.invalid(), Some(Invalid::True));
-    assert_eq!(node.description(), Some("You must accept."));
-}
-
-#[test]
-fn a_disabled_field_turns_it_off() {
-    let checked = Cell::new(false);
+    // A Field dims all that stands in it.
     let scope = FieldScope {
         disabled: true,
         ..FieldScope::default()
     };
-    let mut stage = Stage::open(|ui| scope.clone().show(ui, |ui| show(ui, &checked, None)));
-    let square = stage.part("square");
-    stage.click(square.center());
-    assert!(!checked.get());
+    let checked = Cell::new(true);
+    let mut stage = Stage::open(|ui| scope.clone().show(ui, |ui| show(ui, &checked)));
+    assert_eq!(stage.fill().fill, color32(LIGHT.primary_fill));
+    let square = stage.part("square").center();
+    stage.click(square);
+    assert!(checked.get(), "it is off");
 }
 
 #[test]
-fn the_square_centres_on_the_first_line_of_a_two_line_label() {
+fn in_a_field_it_keeps_its_label_and_is_announced_with_the_rest() {
+    let scope = FieldScope {
+        label: Some("Permissions".into()),
+        description: Some("What the agent may do.".into()),
+        required: true,
+        ..FieldScope::default()
+    };
     let stage = Stage::open(|ui| {
-        // Set a narrow width so the label wraps.
-        ui.set_max_width(120.0);
-        let mut checked = false;
-        Checkbox::new(
-            "This label is long enough to wrap to a second line in a narrow column",
-            &mut checked,
-        )
-        .show(ui);
+        scope.clone().show(ui, |ui| {
+            Checkbox::new("Read files", &mut true)
+                .description("Only inside the project folder.")
+                .show(ui)
+        });
     });
-    let square = stage.part("square");
-    let label = stage.part("label");
-    // With a multi-line label, the square should be centred on the first line,
-    // so its vertical centre should be above the label's overall vertical centre.
-    assert!(
-        label.height() > 25.0, // ensure it actually wrapped
-        "label should be taller than one line: height={} width={} square={:?}",
-        label.height(),
-        label.width(),
-        square,
+    let node = stage.node(Role::CheckBox);
+    assert_eq!(node.label(), Some("Read files"));
+    assert_eq!(
+        node.description(),
+        Some("Only inside the project folder. What the agent may do.")
     );
-    assert!(
-        square.center().y < label.center().y - 1.0,
-        "square should be centred on first line, not label centre: square.center().y={} label.center().y={} label.height={}",
-        square.center().y,
-        label.center().y,
-        label.height(),
-    );
+    assert!(node.is_required());
+}
+
+#[test]
+fn space_changes_it_once_and_does_not_scroll_the_page() {
+    let checked = Cell::new(false);
+    let mut stage = Stage::open(|ui| {
+        egui::ScrollArea::vertical().max_height(100.0).show(ui, |ui| {
+            show(ui, &checked);
+            ui.add_space(1000.0);
+        });
+    });
+    let before = stage.part("square");
+    stage.key(Key::Tab);
+    let space = |repeat| vec![key_event(Key::Space, true, repeat), Event::Text(" ".into())];
+    stage.frame(0.0, space(false));
+    stage.frame(0.0, space(true));
+    stage.wait(500.0);
+    assert!(checked.get(), "a key that is held changes it once");
+    assert_eq!(stage.part("square"), before);
+    stage.key(Key::Enter);
+    assert!(checked.get(), "Enter does nothing");
 }
