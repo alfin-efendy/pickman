@@ -16,7 +16,7 @@
 
   /** What takes the name in the control with this id. That of Tabs stands around both the list and the panel. */
   function controlIn(root: Document | ShadowRoot, id: string): HTMLElement | null {
-    const element = root.querySelector<HTMLElement>(`#${CSS.escape(id)}`)
+    const element = root.getElementById(id)
     return element?.matches(".pm-tabs") ? element.querySelector("[role=tablist]") : element
   }
 
@@ -38,17 +38,39 @@
     function takeBack() {
       if (isGivenTo(target)) target!.removeAttribute("aria-labelledby")
     }
+    const changes = new MutationObserver(give)
     function give() {
+      changes.disconnect()
       const now = controlIn(root, id!)
       if (now !== target) takeBack()
       target = now
-      if (!target?.hasAttribute("aria-labelledby")) target?.setAttribute("aria-labelledby", name)
-      isHeardThere = isGivenTo(target)
+      if (!target) {
+        isHeardThere = false
+        // Only a missing control can come from anywhere on the page.
+        changes.observe(root, { subtree: true, childList: true, attributeFilter: ["id"] })
+        return
+      }
+      // A hidden control, or plain text standing in its place, cannot speak for the Label.
+      const canBeNamed =
+        target.matches("button, input, textarea, select, a[href], [role]") &&
+        !target.matches('[role="none"], [role="presentation"], [role="generic"]')
+      if (!canBeNamed) takeBack()
+      else if (!target.hasAttribute("aria-labelledby")) target.setAttribute("aria-labelledby", name)
+      isHeardThere =
+        isGivenTo(target) &&
+        !target.closest('[inert], [aria-hidden="true"]') &&
+        target.checkVisibility({ visibilityProperty: true })
+
+      // Watch the control and the chain that holds it, not the contents of other controls.
+      const attributeFilter = ["id", "hidden", "inert", "aria-hidden", "style", "class", "open"]
+      changes.observe(target, {
+        attributeFilter: [...attributeFilter, "aria-labelledby", "role", "type", "href"],
+      })
+      for (let at = target.parentNode; at; at = at.parentNode)
+        changes.observe(at, { childList: true, attributeFilter })
     }
 
     give()
-    const changes = new MutationObserver(give)
-    changes.observe(root, { subtree: true, childList: true, attributeFilter: ["id", "aria-labelledby"] })
     return () => {
       changes.disconnect()
       takeBack()

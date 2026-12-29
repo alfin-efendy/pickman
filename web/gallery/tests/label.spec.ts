@@ -119,6 +119,36 @@ for (const { kind, role } of KINDS) {
   })
 }
 
+test("stays readable when its control cannot announce it", async ({ open, browserName }) => {
+  await open("labels", { with: { kind: "button" } }, async (page) => {
+    const control = page.locator("#it")
+    for (const [attribute, value] of [
+      ["style", "display: none"],
+      ["inert", ""],
+      ["aria-hidden", "true"],
+      ["style", "visibility: hidden"],
+    ] as const) {
+      await control.evaluate((it, [key, value]) => it.setAttribute(key, value), [attribute, value] as const)
+      await draw(page)
+      // Playwright's snapshot includes inert elements. Only Chromium exposes the actual tree.
+      expect(await page.locator(".pm-label").ariaSnapshot(), attribute).toContain(NAME)
+      if (attribute !== "inert" || browserName === "chromium")
+        expect(await timesHeard(page, NAME), attribute).toBe(1)
+      await control.evaluate((it, key) => it.removeAttribute(key), attribute)
+      await draw(page)
+      expect(await timesHeard(page, NAME), `without ${attribute}`).toBe(1)
+      await expect(page.getByRole("button", { name: NAME })).toHaveCount(1)
+    }
+    await control.evaluate((it) => {
+      const other = document.createElement("span")
+      other.id = it.id
+      it.replaceWith(other)
+    })
+    await draw(page)
+    expect(await timesHeard(page, NAME), "not a control").toBe(1)
+  })
+})
+
 test("gives the focus of a group to its entry in the order of Tab, and changes nothing", async ({ open }) => {
   for (const kind of GROUPS)
     await open("labels", { with: { kind } }, async (page) => {
