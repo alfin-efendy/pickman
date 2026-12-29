@@ -4,6 +4,9 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../behavior/spring.dart';
+import '../shared/cut_text.dart';
+import '../shared/exchange.dart';
+import '../shared/icon_slot.dart';
 import '../shared/part.dart';
 import '../shared/surface.dart';
 import '../shared/text_style.dart';
@@ -43,18 +46,36 @@ class PmBadge extends StatefulWidget {
 }
 
 class _PmBadgeState extends State<PmBadge> with TickerProviderStateMixin {
-  static final _spinnerMotion = BadgeLook.badgeWidthMotion;
-
-  /// How much of the Spinner is there, from none to all of it.
+  /// How much of the Spinner is there, from none to all of it. The width of the badge follows it.
   late final _spinner = MovingValue(
     this,
     widget.loading ? 1 : 0,
     MovingKind.place,
   );
 
-  /// The pulse of the opacity while loading.
+  /// The opacity while it loads.
   LoopingValue? _pulse;
-  bool? _pulsing;
+
+  @override
+  void initState() {
+    super.initState();
+    _startOrStop();
+  }
+
+  @override
+  void didUpdateWidget(PmBadge before) {
+    super.didUpdateWidget(before);
+    if (before.loading != widget.loading) _startOrStop();
+  }
+
+  void _startOrStop() {
+    _pulse?.dispose();
+    _pulse = null;
+    if (!widget.loading) return;
+    final motion = BadgeLook.badgeOpacityMotion;
+    final PmTimed(:duration, :curve) = motion.transition! as PmTimed;
+    _pulse = LoopingValue(this, motion.values!, duration, curve);
+  }
 
   @override
   void dispose() {
@@ -63,85 +84,76 @@ class _PmBadgeState extends State<PmBadge> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  void _syncPulse(bool loading, bool reduced) {
-    if (loading == _pulsing) {
-      _pulse?.reduced = reduced;
-      return;
-    }
-    _pulsing = loading;
-    _pulse?.dispose();
-    if (loading) {
-      final motion = BadgeLook.badgeOpacityMotion;
-      final PmTimed(:duration, :curve) = motion.transition! as PmTimed;
-      _pulse = LoopingValue(this, motion.values!, duration, curve)
-        ..reduced = reduced;
-    } else {
-      _pulse = null;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final PmBadge(:label, :variant, :icon, :loading, :live) = widget;
+    final PmBadge(:label, :variant, :loading, :live) = widget;
     final theme = PmTheme.of(context);
     final look = BadgeLook(theme.colors, theme.text, theme.iconScale);
-    final text = look.labelText();
-
-    final spinnerEnd = loading ? 1.0 : 0.0;
+    _pulse?.reduced = theme.reduced;
     _spinner
       ..reduced = theme.reduced
-      ..to(spinnerEnd, _spinnerMotion.transition!);
-    _syncPulse(loading, theme.reduced);
+      ..to(loading ? 1 : 0, BadgeLook.badgeWidthMotion.transition!);
 
-    Widget badge = Surface(
-      radius: look.badgeRadius(),
-      fill: look.badgeFill(variant: variant),
-      fillMotion: BadgeLook.badgeFillMotion.transition,
-      line: look.badgeLine(variant: variant),
-      lineWidth: look.badgeLineWidth(),
-      child: Container(
-        constraints: BoxConstraints(minHeight: look.badgeHeight()),
-        padding: EdgeInsets.symmetric(horizontal: look.badgePaddingX()),
-        child: Center(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: ContentColor(
-            color: look.labelColor(variant: variant),
-            style: text.style,
+    // Where a parent stretches the badge, it is as wide as its content.
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Part(
+        'badge',
+        child: Semantics(
+          container: true,
+          role: live ? SemanticsRole.status : null,
+          label: label,
+          value: loading ? theme.words.loading : null,
+          child: ExcludeSemantics(
             child: ListenableBuilder(
-              listenable: _spinner,
-              builder: (context, _) => _content(theme, look),
+              listenable: Listenable.merge([_pulse]),
+              builder: (context, child) =>
+                  Opacity(opacity: _pulse?.value ?? 1, child: child),
+              child: Surface(
+                radius: look.badgeRadius(),
+                fill: look.badgeFill(variant: variant),
+                fillMotion: BadgeLook.badgeFillMotion.transition,
+                line: look.badgeLine(variant: variant),
+                lineMotion: BadgeLook.badgeLineMotion.transition,
+                lineWidth: look.badgeLineWidth(),
+                child: Container(
+                  constraints: BoxConstraints(minHeight: look.badgeHeight()),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: look.badgePaddingX(),
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: ContentColor(
+                      color: look.labelColor(variant: variant),
+                      motion: BadgeLook.labelColorMotion.transition,
+                      style: look.labelText().style.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                      child: ListenableBuilder(
+                        listenable: _spinner,
+                        builder: (context, _) => _content(theme, look),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
       ),
     );
-
-    if (_pulse != null) {
-      badge = ListenableBuilder(
-        listenable: _pulse!,
-        builder: (context, child) =>
-            Opacity(opacity: _pulse?.value ?? 1, child: child),
-        child: badge,
-      );
-    }
-
-    return Part(
-      'badge',
-      child: Semantics(
-        container: true,
-        role: live ? SemanticsRole.status : null,
-        label: label,
-        value: loading ? theme.words.loading : null,
-        child: ExcludeSemantics(child: badge),
-      ),
-    );
   }
 
+  /// The Spinner or the icon, and the label.
   Widget _content(PmThemeData theme, BadgeLook look) {
     final PmBadge(:label, :icon) = widget;
     final gap = look.badgeGap();
+    // On its way back the spring goes a little further than its end.
     final share = math.max(0.0, _spinner.value);
+    final line = look.labelText().lineAt(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -151,36 +163,27 @@ class _PmBadgeState extends State<PmBadge> with TickerProviderStateMixin {
             gap: gap,
             child: Part(
               'spinner',
-              child: Transform.scale(
-                scale: share,
-                child: spinnerRing(theme, look.spinnerSize()),
-              ),
+              child: spinnerRing(theme, look.spinnerSize()),
             ),
           ),
-        // With an icon, the Spinner replaces the icon while loading.
+        // The Spinner takes the place of the icon and pushes it out.
         if (icon != null && share < 1)
           _Slot(
             share: 1 - share,
             gap: gap,
-            child: Part(
-              'icon',
-              child: IconTheme.merge(
-                data: IconThemeData(size: look.iconSize()),
-                child: SizedBox.square(
-                  dimension: look.iconSize(),
-                  child: FittedBox(child: icon),
-                ),
-              ),
-            ),
+            child: Part('icon', child: IconSlot(icon, size: look.iconSize())),
           ),
         Flexible(
           child: Part(
             'label',
-            child: Text(
-              label,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
+            child: Exchange(
+              id: label,
+              leave: BadgeLook.labelYWhenTheOldLabelOrVariantLeavesMotion,
+              enter: BadgeLook.labelYWhenTheNewLabelOrVariantEntersMotion,
+              width: BadgeLook.badgeWidthMotion,
+              // Up to the edges of the badge.
+              room: math.max(0, look.badgeHeight() - line) / 2,
+              child: CutText(label),
             ),
           ),
         ),

@@ -6,107 +6,141 @@ import 'package:pickman/pickman.dart';
 
 import '../shared/stage.dart';
 
+const light = PmColors.light;
+
 final item = find.byType(PmItem);
 
+const media = SizedBox(key: ValueKey('media'), width: 40, height: 60);
+const action = SizedBox(key: ValueKey('action'), width: 60, height: 32);
+const other = SizedBox(key: ValueKey('other'), width: 30, height: 32);
+
 void main() {
-  group('responsive', () {
-    testWidgets('responsive stands in a column in a window of 390', (
-      tester,
-    ) async {
-      tester.view
-        ..physicalSize = const Size(390, 812)
-        ..devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      const control = SizedBox(width: 60, height: 32, key: Key('control'));
-      await tester.pumpWidget(
-        app(
-          PmItem(
-            title: 'Session',
-            description: 'Active since 2 hours',
-            orientation: PmItemOrientation.responsive,
-            actions: const [control],
-          ),
-        ),
-      );
-      final titleRect = tester.getRect(find.text('Session'));
-      final controlRect = tester.getRect(find.byKey(const Key('control')));
-      // The control should stand below the title.
-      expect(controlRect.top, greaterThan(titleRect.bottom - 1));
-    });
+  Rect of(WidgetTester tester, String key) =>
+      tester.getRect(find.byKey(ValueKey(key)));
+  Rect text(WidgetTester tester, String text) =>
+      tester.getRect(find.text(text));
 
-    testWidgets('responsive stands in a column in a window of 1200', (
-      tester,
-    ) async {
-      tester.view
-        ..physicalSize = const Size(1200, 800)
-        ..devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      const control = SizedBox(width: 60, height: 32, key: Key('control'));
-      await tester.pumpWidget(
-        app(
-          PmItem(
-            title: 'Session',
-            description: 'Active since 2 hours',
-            orientation: PmItemOrientation.responsive,
-            actions: const [control],
-          ),
-        ),
-      );
-      final titleRect = tester.getRect(find.text('Session'));
-      final controlRect = tester.getRect(find.byKey(const Key('control')));
-      // In Flutter, responsive always stands in a column.
-      expect(controlRect.top, greaterThan(titleRect.bottom - 1));
-    });
-  });
+  Widget show(
+    PmItemOrientation orientation, {
+    PmItemVariant variant = PmItemVariant.ghost,
+    List<Widget> actions = const [action],
+  }) => app(
+    PmItem(
+      title: 'Title',
+      description: 'Description',
+      orientation: orientation,
+      variant: variant,
+      media: media,
+      actions: actions,
+    ),
+  );
 
-  group('vertical with media and actions', () {
-    testWidgets(
-      'the media stay beside the text, and actions below both over the whole width',
-      (tester) async {
-        tester.view
-          ..physicalSize = const Size(400, 800)
-          ..devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        const media = SizedBox(width: 40, height: 40, key: Key('media'));
-        const action = SizedBox(width: 60, height: 32, key: Key('action'));
-        await tester.pumpWidget(
-          app(
-            SizedBox(
-              width: 300,
-              child: PmItem(
-                title: 'Session',
-                description: 'Active since 2 hours',
-                orientation: PmItemOrientation.vertical,
-                media: media,
-                actions: const [action],
-              ),
-            ),
-          ),
-        );
-        final mediaRect = tester.getRect(find.byKey(const Key('media')));
-        final titleRect = tester.getRect(find.text('Session'));
-        final actionRect = tester.getRect(find.byKey(const Key('action')));
-
-        // Media is beside the text (same vertical range, media to the left).
-        expect(mediaRect.right, lessThanOrEqualTo(titleRect.left + 1));
-        // Actions are below both media and title.
-        expect(actionRect.top, greaterThan(mediaRect.bottom - 1));
-        expect(actionRect.top, greaterThan(titleRect.bottom - 1));
-      },
+  testWidgets('in a row everything is centred with 16 between, and the texts '
+      'take the room that is left', (tester) async {
+    await tester.pumpWidget(show(PmItemOrientation.horizontal));
+    final place = tester.getRect(item);
+    expect(place.size, const Size(800, 60));
+    expect(of(tester, 'media').left, place.left);
+    expect(text(tester, 'Title').left, of(tester, 'media').right + 16);
+    expect(of(tester, 'action').right, place.right);
+    expect(of(tester, 'action').center.dy, place.center.dy);
+    expect(of(tester, 'media').center.dy, place.center.dy);
+    final (title, description) = (
+      text(tester, 'Title'),
+      text(tester, 'Description'),
+    );
+    expect((title.top + description.bottom) / 2, place.center.dy);
+    expect(description.top - title.bottom, 2);
+    expect(
+      tester.renderObject<RenderBox>(find.text('Title')).constraints.maxWidth,
+      800 - 40 - 16 - 16 - 60,
     );
   });
 
-  group('fills width', () {
-    testWidgets('Item fills the width of its parent', (tester) async {
-      tester.view
-        ..physicalSize = const Size(400, 600)
-        ..devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        app(SizedBox(width: 280, child: PmItem(title: 'Session'))),
-      );
-      final itemRect = tester.getRect(item);
-      expect(itemRect.width, closeTo(280, 0.5));
+  for (final (orientation, width) in [
+    (PmItemOrientation.vertical, 390.0),
+    (PmItemOrientation.vertical, 1200.0),
+    (PmItemOrientation.responsive, 390.0),
+    (PmItemOrientation.responsive, 1200.0),
+  ]) {
+    testWidgets('${orientation.name} stands in a column in a window of '
+        '$width', (tester) async {
+      sizeWindow(tester, Size(width, 800));
+      await tester.pumpWidget(show(orientation));
+      final place = tester.getRect(item);
+      // The media stay beside the texts, and the actions stand 8 below both.
+      expect(of(tester, 'media').topLeft, place.topLeft);
+      expect(text(tester, 'Title').left, of(tester, 'media').right + 16);
+      expect(of(tester, 'action').top, of(tester, 'media').bottom + 8);
+      expect(of(tester, 'action').left, place.left);
+      expect(place.width, width);
+      expect(place.height, 60 + 8 + 32);
     });
+  }
+
+  testWidgets('in a column a control that takes all the width has it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      show(
+        PmItemOrientation.responsive,
+        actions: const [
+          PmToggleGroup(
+            label: 'Theme',
+            stretch: true,
+            items: [
+              PmToggleGroupItem(value: 'light', label: 'Light'),
+              PmToggleGroupItem(value: 'dark', label: 'Dark'),
+            ],
+          ),
+        ],
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(PmToggleGroup)).width, 800);
+  });
+
+  testWidgets('two actions stand beside each other and do not touch', (
+    tester,
+  ) async {
+    for (final orientation in [
+      PmItemOrientation.horizontal,
+      PmItemOrientation.vertical,
+    ]) {
+      await tester.pumpWidget(
+        show(orientation, actions: const [action, other]),
+      );
+      final (one, two) = (of(tester, 'action'), of(tester, 'other'));
+      expect(two.left - one.right, 8);
+      expect(two.center.dy, one.center.dy);
+    }
+  });
+
+  testWidgets('it looks like its variant', (tester) async {
+    for (final (variant, padding, fill, line) in [
+      (PmItemVariant.ghost, 0, null, null),
+      (PmItemVariant.outline, 16, null, light.border),
+      (PmItemVariant.muted, 16, light.card, null),
+    ]) {
+      await tester.pumpWidget(
+        show(PmItemOrientation.horizontal, variant: variant),
+      );
+      await tester.pumpAndSettle();
+      expect(of(tester, 'media').left, padding);
+      expect(tester.getSize(item).height, 60 + 2 * padding);
+      expect(fillOf(item), fill);
+      expect(
+        drawnBy(item).where((one) => one.width == 1).firstOrNull?.color,
+        line,
+      );
+    }
+  });
+
+  testWidgets('without media and actions there is only the text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(const PmItem(title: 'Title')));
+    expect(tester.getSize(item), Size(800, text(tester, 'Title').height));
+    expect(text(tester, 'Title').left, 0);
   });
 }

@@ -48,11 +48,7 @@ class ChoiceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final first = label ?? description;
     // As high as the first line is with the text size of the user.
-    final line = first == null
-        ? markHeight
-        : MediaQuery.textScalerOf(context).scale(first.style.size) *
-              first.style.line /
-              first.style.size;
+    final line = first?.style.lineAt(context) ?? markHeight;
     final middle = math.max(line, markHeight) / 2;
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: height),

@@ -1,165 +1,132 @@
 // What the cases of design/components/card.json cannot say.
 
-import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
 
 import '../shared/stage.dart';
 
+const light = PmColors.light;
+
 final card = find.byType(PmCard);
 
+const content = SizedBox(key: ValueKey('content'), height: 40, width: 60);
+const action = SizedBox(key: ValueKey('action'), height: 24, width: 40);
+const footer = SizedBox(key: ValueKey('footer'), height: 20, width: 50);
+
 void main() {
-  group('layout', () {
-    testWidgets('padding is 16 in a window of 390', (tester) async {
-      tester.view
-        ..physicalSize = const Size(390, 812)
-        ..devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        app(PmCard(title: 'Account', content: const SizedBox(height: 50))),
-      );
-      final cardRect = tester.getRect(card);
-      // The card fills the available width in the centre.
-      // Inside, the padding is 16 from the look (touch device).
-      final inner = tester.getRect(find.text('Account'));
-      expect(inner.left - cardRect.left, closeTo(16, 0.5));
+  Rect of(WidgetTester tester, String key) =>
+      tester.getRect(find.byKey(ValueKey(key)));
+  Rect text(WidgetTester tester, String text) =>
+      tester.getRect(find.text(text));
+
+  for (final width in [390.0, 1200.0]) {
+    testWidgets('its padding is 16 in a window of $width, and it is as wide as '
+        'its parent', (tester) async {
+      sizeWindow(tester, Size(width, 800));
+      await tester.pumpWidget(app(const PmCard(content: content)));
+      final place = tester.getRect(card);
+      expect(place.width, width);
+      // Without title, description and action there is no header and no gap for it.
+      expect(of(tester, 'content').topLeft, place.topLeft + const Offset(16, 16));
+      expect(place.height, 16 + 40 + 16);
     });
+  }
 
-    testWidgets('padding is 16 in a window of 1200', (tester) async {
-      tester.view
-        ..physicalSize = const Size(1200, 800)
-        ..devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        app(PmCard(title: 'Account', content: const SizedBox(height: 50))),
-      );
-      final cardRect = tester.getRect(card);
-      final inner = tester.getRect(find.text('Account'));
-      // In Flutter, the contract says touch padding, which is 16.
-      expect(inner.left - cardRect.left, closeTo(16, 0.5));
-    });
-
-    testWidgets('no header and no gap without title, description and action', (
-      tester,
-    ) async {
-      const content = SizedBox(height: 50, key: Key('c'));
-      await tester.pumpWidget(app(PmCard(content: content)));
-      final cardRect = tester.getRect(card);
-      final contentRect = tester.getRect(find.byKey(const Key('c')));
-      // The content sits at the top padding with no gap above it.
-      expect(contentRect.top - cardRect.top, closeTo(16, 0.5));
-    });
-
-    testWidgets(
-      'the action stands at the end of the header, centred beside texts, 12 away',
-      (tester) async {
-        const action = SizedBox(width: 40, height: 24, key: Key('action'));
-        await tester.pumpWidget(
-          app(
-            PmCard(
-              title: 'Notifications',
-              description: 'You have 3 new messages.',
-              action: action,
-              content: const SizedBox(height: 50),
-            ),
-          ),
-        );
-        final titleRect = tester.getRect(find.text('Notifications'));
-        final descRect = tester.getRect(find.text('You have 3 new messages.'));
-        final actionRect = tester.getRect(find.byKey(const Key('action')));
-
-        // The action is 12 away from the texts (headerGap).
-        expect(actionRect.left - titleRect.right, greaterThanOrEqualTo(11.5));
-
-        // The action is vertically centred beside the texts.
-        final textsTop = titleRect.top;
-        final textsBottom = descRect.bottom;
-        final textsCenter = (textsTop + textsBottom) / 2;
-        expect(actionRect.center.dy, closeTo(textsCenter, 1));
-      },
+  testWidgets('its parts stand below each other with 16 between them, and the '
+      'description 2 below the title', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const PmCard(
+          title: 'Title',
+          description: 'Description',
+          content: content,
+          footer: footer,
+        ),
+      ),
     );
+    final description = text(tester, 'Description');
+    expect(description.top - text(tester, 'Title').bottom, 2);
+    expect(of(tester, 'content').top - description.bottom, 16);
+    expect(of(tester, 'footer').top - of(tester, 'content').bottom, 16);
+    expect(tester.getRect(card).bottom - of(tester, 'footer').bottom, 16);
+  });
 
-    testWidgets('between header, contents and footer are 16', (tester) async {
-      const content = SizedBox(height: 40, key: Key('c'));
-      const footer = SizedBox(height: 20, key: Key('f'));
-      await tester.pumpWidget(
-        app(
-          PmCard(
-            title: 'Account',
-            description: 'Settings',
-            action: const SizedBox(width: 24, height: 24),
+  testWidgets('its action stands at the end of the header, centred beside the '
+      'texts and 12 behind them', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const SizedBox(
+          width: 300,
+          child: PmCard(
+            title: 'A title that is so long that it wraps beside the action',
+            description: 'Description',
+            action: action,
             content: content,
-            footer: footer,
           ),
         ),
-      );
-      final descRect = tester.getRect(find.text('Settings'));
-      final contentRect = tester.getRect(find.byKey(const Key('c')));
-      final footerRect = tester.getRect(find.byKey(const Key('f')));
-
-      // Header bottom to content top is 16 (cardGap).
-      // The header includes the description; then a 16 gap, then the content.
-      expect(contentRect.top - descRect.bottom, closeTo(16, 0.5));
-      // Content bottom to footer top is 16.
-      expect(footerRect.top - contentRect.bottom, closeTo(16, 0.5));
-    });
-
-    testWidgets(
-      'a long title beside an action wraps, and the action keeps its size',
-      (tester) async {
-        tester.view
-          ..physicalSize = const Size(300, 600)
-          ..devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        const action = SizedBox(width: 40, height: 24, key: Key('action'));
-        await tester.pumpWidget(
-          app(
-            PmCard(
-              title: 'A very long title that should certainly wrap onto several lines',
-              action: action,
-              content: const SizedBox(height: 20),
-            ),
-          ),
-        );
-        final actionRect = tester.getRect(find.byKey(const Key('action')));
-        expect(actionRect.width, closeTo(40, 0.5));
-        expect(actionRect.height, closeTo(24, 0.5));
-      },
+      ),
+    );
+    final place = tester.getRect(card);
+    final own = of(tester, 'action');
+    final title = tester.getRect(find.textContaining('A title'));
+    expect(own.size, const Size(40, 24));
+    expect(own.right, place.right - 16);
+    expect(title.height, greaterThan(24), reason: 'it wraps');
+    expect(title.right, lessThanOrEqualTo(own.left - 12));
+    // All the room that the action leaves is there for the texts.
+    expect(
+      tester
+          .renderObject<RenderBox>(find.textContaining('A title'))
+          .constraints
+          .maxWidth,
+      300 - 32 - 40 - 12,
+    );
+    expect(
+      own.center.dy,
+      (title.top + text(tester, 'Description').bottom) / 2,
     );
   });
 
-  group('fills width', () {
-    testWidgets('Card fills the width of its parent', (tester) async {
-      tester.view
-        ..physicalSize = const Size(400, 600)
-        ..devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        app(
-          SizedBox(
-            width: 300,
-            child: PmCard(content: const SizedBox(height: 50)),
-          ),
-        ),
-      );
-      final cardRect = tester.getRect(card);
-      expect(cardRect.width, closeTo(300, 0.5));
-    });
+  testWidgets('a Button in its footer is as wide as its label', (tester) async {
+    Future<double> width(Widget child) async {
+      await tester.pumpWidget(app(child));
+      return tester.getSize(find.byType(PmButton)).width;
+    }
+
+    const button = PmButton(label: 'Save');
+    final own = await width(button);
+    expect(await width(const PmCard(content: content, footer: button)), own);
+    expect(await width(const PmCard(content: button)), own);
   });
 
-  group('accessibility', () {
-    testWidgets('the title is announced as a heading of its level', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      await tester.pumpWidget(
-        app(PmCard(title: 'Account', level: 3, content: const SizedBox())),
+  testWidgets('it looks like its variant', (tester) async {
+    for (final (variant, fill, line) in [
+      (PmCardVariant.outline, light.background, light.border),
+      (PmCardVariant.muted, light.card, null),
+    ]) {
+      await tester.pumpWidget(app(PmCard(variant: variant, content: content)));
+      await tester.pumpAndSettle();
+      final drawn = drawnBy(card);
+      expect(drawn.first.color, fill);
+      expect(
+        drawn.where((one) => one.width == 1).firstOrNull?.color,
+        line,
       );
-      final node = tester.getSemantics(find.text('Account'));
-      // ignore: deprecated_member_use
-      expect(node.hasFlag(SemanticsFlag.isHeader), isTrue);
-      semantics.dispose();
-    });
+      expect(drawn.first.shape.tlRadiusX, PmRadius.base.panel);
+    }
+  });
+
+  testWidgets('its title is a heading of its level', (tester) async {
+    final semantics = tester.ensureSemantics();
+    for (final level in [2, 3]) {
+      await tester.pumpWidget(
+        app(PmCard(title: 'Title', level: level, content: content)),
+      );
+      final data = announcedAs(tester, 'Title');
+      expect(data.headingLevel, level);
+      expect(data.flagsCollection.isHeader, isTrue);
+    }
+    semantics.dispose();
   });
 }
