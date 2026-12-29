@@ -61,6 +61,7 @@ pub static COMPONENTS: &[Mounted] = &[
         mount: Some(|ui, options, emit| mount_card(ui, options, emit, None, Box::new(|_: &mut egui::Ui| {}), None)),
         example: ("outline", crate::components::card::example::example),
         fixtures: &[
+            ("with-content", crate::components::card::with_content::with_content),
         ],
     },
     // end of Card

@@ -54,9 +54,7 @@ let items = vec![
     ToggleGroupItem::new("dark", "Dark"),
 ];
 let mut value = Some("system".to_owned());
-ToggleGroup::new(items, &mut value)
-    .label("Theme")
-    .show(ui);
+ToggleGroup::new(items, &mut value).label("Theme").show(ui);
 ```
 
 ## Parts

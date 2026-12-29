@@ -79,11 +79,11 @@ pub static PAGES: &[Page] = &[
         name: "card",
         examples: &[
             Example { name: "outline", moves: false, draw: crate::components::card::example::example },
-            Example { name: "muted", moves: false, draw: |ui| mounted(ui, "card", "muted", None, Options::default().with("title", "Account").with("description", "Manage your account settings.").with("variant", "muted")) },
-            Example { name: "with-footer", moves: false, draw: |ui| mounted(ui, "card", "with-footer", None, Options::default().with("title", "Account").with("description", "Manage your account settings.")) },
-            Example { name: "with-action", moves: false, draw: |ui| mounted(ui, "card", "with-action", None, Options::default().with("title", "Notifications").with("description", "You have 3 new messages.")) },
-            Example { name: "heading-level-3", moves: false, draw: |ui| mounted(ui, "card", "heading-level-3", None, Options::default().with("title", "Sessions").with("level", Value::Number(3.0))) },
-            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "card", "large-text", None, Options::default().with("title", "Account").with("description", "Manage your account settings.")) },
+            Example { name: "muted", moves: false, draw: |ui| mounted(ui, "card", "muted", Some("with-content"), Options::default().with("title", "Account").with("description", "Manage your account settings.").with("variant", "muted")) },
+            Example { name: "with-footer", moves: false, draw: |ui| mounted(ui, "card", "with-footer", Some("with-content"), Options::default().with("title", "Account").with("description", "Manage your account settings.")) },
+            Example { name: "with-action", moves: false, draw: |ui| mounted(ui, "card", "with-action", Some("with-content"), Options::default().with("title", "Notifications").with("description", "You have 3 new messages.")) },
+            Example { name: "heading-level-3", moves: false, draw: |ui| mounted(ui, "card", "heading-level-3", Some("with-content"), Options::default().with("title", "Sessions").with("level", Value::Number(3.0))) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "card", "large-text", Some("with-content"), Options::default().with("title", "Account").with("description", "Manage your account settings.")) },
         ],
     },
     // end of Card

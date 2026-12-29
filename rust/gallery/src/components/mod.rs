@@ -21,6 +21,7 @@ pub mod button {
 // Card
 pub mod card {
     pub mod example;
+    pub mod with_content;
 }
 // end of Card
 
