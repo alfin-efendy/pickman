@@ -13,15 +13,33 @@ A button that stays on or off.
 
 ### Svelte
 
-Not built yet.
+Write `import { Toggle } from "@pickman/svelte/toggle"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Toggle label="Bold" icon="pencil" bind:pressed />
+```
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmToggle(
+  label: 'Bold',
+  icon: PmIcon(PmIcons.pencil),
+  pressed: bold,
+  onPressedChange: (value) => setState(() => bold = value),
+);
+```
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Toggle;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+let mut pressed = false;
+Toggle::new("Bold", &mut pressed).icon(Icon::Pencil).show(ui);
+```
 
 ## Parts
 

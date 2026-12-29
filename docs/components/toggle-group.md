@@ -12,15 +12,52 @@ A row of options that share one pill.
 
 ### Svelte
 
-Not built yet.
+Write `import { ToggleGroup } from "@pickman/svelte/toggle-group"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<ToggleGroup
+  label="Theme"
+  items={[
+    { value: "system", label: "System" },
+    { value: "light", label: "Light" },
+    { value: "dark", label: "Dark" },
+  ]}
+  bind:value
+/>
+```
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmToggleGroup(
+  label: 'Theme',
+  items: const [
+    PmToggleGroupItem(value: 'system', label: 'System'),
+    PmToggleGroupItem(value: 'light', label: 'Light'),
+    PmToggleGroupItem(value: 'dark', label: 'Dark'),
+  ],
+  value: theme,
+  onValueChange: (value) => setState(() => theme = value),
+);
+```
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::ToggleGroup;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+let items = vec![
+    ToggleGroupItem::new("system", "System"),
+    ToggleGroupItem::new("light", "Light"),
+    ToggleGroupItem::new("dark", "Dark"),
+];
+let mut value = Some("system".to_owned());
+ToggleGroup::new(items, &mut value)
+    .label("Theme")
+    .show(ui);
+```
 
 ## Parts
 

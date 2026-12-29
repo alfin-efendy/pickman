@@ -8,7 +8,8 @@ library;
 // end of Alert Dialog
 
 // Badge
-// not built yet
+export 'badge/badge.dart' show PmBadge;
+export 'badge/look.g.dart' show PmBadgeVariant;
 // end of Badge
 
 // Button
@@ -94,11 +95,13 @@ export 'switch/switch.dart' show PmSwitch;
 // end of Toast
 
 // Toggle
-// not built yet
+export 'toggle/toggle.dart' show PmToggle;
+export 'toggle/look.g.dart' show PmToggleVariant, PmToggleSize;
 // end of Toggle
 
 // Toggle Group
-// not built yet
+export 'toggle_group/toggle_group.dart' show PmToggleGroup;
+export 'toggle_group/look.g.dart' show PmToggleGroupItem;
 // end of Toggle Group
 
 // Tooltip

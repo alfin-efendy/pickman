@@ -41,11 +41,9 @@
       <span data-part="description" class="pm-item-description description">{description}</span>
     {/if}
   </div>
-  {#if actions}
-    <div data-part="actions" class="pm-item-actions actions">
-      {@render actions()}
-    </div>
-  {/if}
+  <div data-part="actions" class="pm-item-actions actions">
+    {#if actions}{@render actions()}{/if}
+  </div>
   {#if children}{@render children()}{/if}
 </div>
 
