@@ -91,7 +91,10 @@ fn switch() {
 // end of Switch
 
 // Tabs
-// not built yet
+#[test]
+fn tabs() {
+    crate::run_cases("tabs");
+}
 // end of Tabs
 
 // Textarea

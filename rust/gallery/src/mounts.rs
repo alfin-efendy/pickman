@@ -5,6 +5,7 @@
 
 #![allow(
     clippy::too_many_arguments,
+    clippy::type_complexity,
     reason = "a component with several contents takes each of them"
 )]
 
@@ -131,7 +132,13 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Switch
 
     // Tabs
-    // not built yet
+    Mounted {
+        name: "tabs",
+        mount: Some(|ui, options, emit| mount_tabs(ui, options, emit, None)),
+        example: ("pill", crate::components::tabs::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Tabs
 
     // Textarea
@@ -336,7 +343,46 @@ pub fn emit_switch(events: &[SwitchEvent], emit: &mut Emit<'_>) {
 // end of Switch
 
 // Tabs
-// not built yet
+use pickman_egui::{Tabs, TabsEvent, TabsItem, TabsVariant};
+
+/// Tabs with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_tabs<'a>(ui: &mut egui::Ui, options: &mut Options, emit: &mut Emit<'_>, item_content: Option<&'a dyn Fn(&mut egui::Ui, &str)>) {
+    let mut value = options.text("value").map(str::to_owned);
+    let mut component = Tabs::new(options.needed("label", options.text("label")), options.needed("items", options.entries("items").map(|entries| entries.map(|fields| read_tabs_item(fields, item_content)).collect())), &mut value);
+    if let Some(variant) = options.text("variant").and_then(TabsVariant::named) {
+        component = component.variant(variant);
+    }
+    if let Some(stretch) = options.flag("stretch") {
+        component = component.stretch(stretch);
+    }
+    let answer = component.show(ui);
+    options.set("value", value);
+    emit_tabs(&answer.events, emit);
+}
+
+/// Tells `emit` each event of a Tabs, in the words of its contract.
+pub fn emit_tabs(events: &[TabsEvent], emit: &mut Emit<'_>) {
+    for event in events {
+        match event {
+            TabsEvent::ValueChange(value) => emit("onValueChange", Some(value.clone().into())),
+        }
+    }
+}
+
+fn read_tabs_item<'a>(fields: &Options, item_content: Option<&'a dyn Fn(&mut egui::Ui, &str)>) -> TabsItem<'a> {
+    let mut read = TabsItem::new(fields.needed("value", fields.text("value")), fields.needed("label", fields.text("label")));
+    if let Some(icon) = fields.icon("icon") {
+        read = read.icon(icon);
+    }
+    if let Some(disabled) = fields.flag("disabled") {
+        read = read.disabled(disabled);
+    }
+    if let Some(item_content) = item_content {
+        let whose = fields.text("value").unwrap_or_default().to_owned();
+        read = read.content(move |ui: &mut egui::Ui| item_content(ui, &whose));
+    }
+    read
+}
 // end of Tabs
 
 // Textarea

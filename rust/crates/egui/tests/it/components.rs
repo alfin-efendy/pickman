@@ -83,7 +83,8 @@ mod switch;
 // end of Switch
 
 // Tabs
-// not built yet
+#[path = "tabs.rs"]
+mod tabs;
 // end of Tabs
 
 // Textarea

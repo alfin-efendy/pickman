@@ -87,7 +87,9 @@ pub use switch::look::{SwitchAnswer, SwitchEvent};
 // end of Switch
 
 // Tabs
-// not built yet
+mod tabs;
+pub use tabs::Tabs;
+pub use tabs::look::{TabsAnswer, TabsEvent, TabsItem, TabsVariant};
 // end of Tabs
 
 // Textarea

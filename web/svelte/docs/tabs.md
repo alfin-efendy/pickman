@@ -18,7 +18,17 @@ Not built yet.
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Tabs;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+let items = vec![
+    TabsItem::new("general", "General"),
+    TabsItem::new("model", "Model"),
+    TabsItem::new("keys", "Keys"),
+];
+let mut value = Some("general".to_owned());
+Tabs::new("Settings", items, &mut value).show(ui);
+```
 
 ## Parts
 

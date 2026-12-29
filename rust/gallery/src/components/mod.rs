@@ -87,7 +87,9 @@ pub mod switch {
 // end of Switch
 
 // Tabs
-// not built yet
+pub mod tabs {
+    pub mod example;
+}
 // end of Tabs
 
 // Textarea
