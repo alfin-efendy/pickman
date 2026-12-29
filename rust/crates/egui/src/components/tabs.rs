@@ -1,15 +1,14 @@
 #[rustfmt::skip]
 pub(crate) mod look;
 
-use egui::{
-    CornerRadius, Id, Key, Rect, Role, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo,
-    pos2, vec2,
-};
 use egui::style::ScrollAnimation;
+use egui::{
+    CornerRadius, Id, Key, Rect, Role, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+};
 use pickman_behavior::group::{self, GroupKey, GroupOptions};
 
 use crate::shared::look::{Choices, IconOption, States};
-use crate::shared::{cut_text, fading, focused_by_key, part, pressable, take_room, PressOptions};
+use crate::shared::{PressOptions, cut_text, fading, focused_by_key, part, pressable, take_room};
 use crate::theme::{Theme, color32, paint_icon};
 use look::{TabsAnswer, TabsEvent, TabsItem, TabsVariant};
 
@@ -30,11 +29,7 @@ pub struct Tabs<'a> {
 
 impl<'a> Tabs<'a> {
     #[must_use]
-    pub fn new(
-        label: impl Into<String>,
-        items: Vec<TabsItem<'a>>,
-        value: &'a mut Option<String>,
-    ) -> Self {
+    pub fn new(label: impl Into<String>, items: Vec<TabsItem<'a>>, value: &'a mut Option<String>) -> Self {
         Self {
             label: label.into(),
             items,
@@ -271,10 +266,7 @@ impl<'a> Tabs<'a> {
             let tab_id = id.with(("tab", i));
             let is_sel = selected[i];
             let w = tab_w(i);
-            let tab_rect = Rect::from_min_size(
-                pos2(tab_lefts[i], list_rect.top() + pad_y),
-                vec2(w, tab_h),
-            );
+            let tab_rect = Rect::from_min_size(pos2(tab_lefts[i], list_rect.top() + pad_y), vec2(w, tab_h));
 
             let options = PressOptions {
                 disabled: item.disabled,
@@ -290,8 +282,7 @@ impl<'a> Tabs<'a> {
             };
 
             press.response.widget_info(|| {
-                let mut info =
-                    WidgetInfo::labeled(Role::Tab, press.response.enabled(), &item.label);
+                let mut info = WidgetInfo::labeled(Role::Tab, press.response.enabled(), &item.label);
                 info.selected = Some(is_sel);
                 info
             });
@@ -349,13 +340,16 @@ impl<'a> Tabs<'a> {
 
         // Scroll focused tab into view.
         if let Some(fi) = focused_tab.or(arrow_key.and_then(|group_key| {
-            group::next_in_group(n, focused_tab, group_key, &disabled_flags, GroupOptions::default())
+            group::next_in_group(
+                n,
+                focused_tab,
+                group_key,
+                &disabled_flags,
+                GroupOptions::default(),
+            )
         })) {
             let w = tab_w(fi);
-            let tab_rect = Rect::from_min_size(
-                pos2(tab_lefts[fi], list_rect.top() + pad_y),
-                vec2(w, tab_h),
-            );
+            let tab_rect = Rect::from_min_size(pos2(tab_lefts[fi], list_rect.top() + pad_y), vec2(w, tab_h));
             let shown = tab_rect.expand(theme.space.s4);
             ui.scroll_to_rect_animation(shown, None, ScrollAnimation::none());
         }
@@ -412,8 +406,7 @@ impl<'a> Tabs<'a> {
             }
             let panel_opacity =
                 look::PANEL_OPACITY_MOTION.between(ui.ctx(), panel_anim_id.with("opacity"), true);
-            let panel_y =
-                look::PANEL_Y_MOTION.between(ui.ctx(), panel_anim_id.with("y"), true);
+            let panel_y = look::PANEL_Y_MOTION.between(ui.ctx(), panel_anim_id.with("y"), true);
 
             let panel_width = ui.available_width();
             let content = self.items[ci].content.take();
@@ -424,8 +417,11 @@ impl<'a> Tabs<'a> {
             // The panel is always focusable and in the tree, regardless of the animation.
             // Mark the part in the outer ui (at full opacity) so the cases can see it.
             let panel_sense_rect = Rect::from_min_size(before, vec2(panel_width, 1.0));
-            let panel_response =
-                ui.interact(panel_sense_rect, panel_focus_id, Sense::focusable_noninteractive());
+            let panel_response = ui.interact(
+                panel_sense_rect,
+                panel_focus_id,
+                Sense::focusable_noninteractive(),
+            );
             part(ui, &panel_part_name, &panel_response);
             panel_response.widget_info(|| WidgetInfo::new(Role::TabPanel));
 
@@ -434,8 +430,7 @@ impl<'a> Tabs<'a> {
                 pos2(before.x, before.y + panel_y),
                 vec2(panel_width, ui.available_height()),
             );
-            let mut child =
-                ui.new_child(UiBuilder::new().max_rect(panel_max).id_salt(panel_scope_id));
+            let mut child = ui.new_child(UiBuilder::new().max_rect(panel_max).id_salt(panel_scope_id));
             child.multiply_opacity(panel_opacity);
 
             if let Some(draw) = content {

@@ -98,7 +98,10 @@ fn line_variant_mark_is_in_primary_outline() {
     // The mark should be drawn with primary_outline.
     let mark_color = color32(LIGHT.primary_outline);
     let found = stage.line(mark_color);
-    assert!(found.is_some(), "the line mark in primary.outline should be drawn");
+    assert!(
+        found.is_some(),
+        "the line mark in primary.outline should be drawn"
+    );
 }
 
 // --- AC4: Only chosen panel drawn ---
@@ -225,7 +228,10 @@ fn setting_value_externally_fires_no_event() {
     // Change value externally.
     value.set(Some("model".to_owned()));
     stage.rest();
-    assert!(events.take().is_empty(), "no event should fire on external change");
+    assert!(
+        events.take().is_empty(),
+        "no event should fire on external change"
+    );
 }
 
 // --- Edge case: Chosen tab is disabled ---
@@ -257,9 +263,7 @@ fn stretch_makes_all_tabs_equally_wide() {
     let value = Cell::new(Some("general".to_owned()));
     let mut stage = Stage::open(|ui| {
         let mut v = value.take();
-        Tabs::new("Settings", items(), &mut v)
-            .stretch(true)
-            .show(ui);
+        Tabs::new("Settings", items(), &mut v).stretch(true).show(ui);
         value.set(v);
     });
     stage.rest();
