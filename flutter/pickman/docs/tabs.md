@@ -31,34 +31,35 @@ Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, whic
 ```dart
 PmTabs(
   label: 'Settings',
-  items: [
+  items: const [
     PmTabsItem(
       value: 'general',
       label: 'General',
-      content: const Padding(
-        padding: EdgeInsets.all(16),
-        child: Text('General settings'),
+      content: PmTypography(
+        text: 'Shown to the agent and in shared sessions.',
       ),
     ),
     PmTabsItem(
       value: 'model',
       label: 'Model',
-      content: const Padding(
-        padding: EdgeInsets.all(16),
-        child: Text('Model settings'),
+      content: Align(
+        alignment: AlignmentDirectional.centerStart,
+        heightFactor: 1,
+        child: PmButton(
+          label: 'Replace',
+          variant: PmButtonVariant.outline,
+          size: PmButtonSize.sm,
+        ),
       ),
     ),
     PmTabsItem(
-      value: 'keys',
-      label: 'Keys',
-      content: const Padding(
-        padding: EdgeInsets.all(16),
-        child: Text('Key bindings'),
-      ),
+      value: 'permissions',
+      label: 'Permissions',
+      content: PmTypography(text: 'These run without asking.'),
     ),
   ],
-  value: value,
-  onValueChange: (value) => setState(() => this.value = value),
+  value: tab,
+  onValueChange: (value) => setState(() => tab = value),
 );
 ```
 

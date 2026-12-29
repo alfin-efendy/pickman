@@ -25,15 +25,15 @@ Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, whic
 Column(
   crossAxisAlignment: CrossAxisAlignment.start,
   mainAxisSize: MainAxisSize.min,
+  spacing: PmTheme.of(context).space.s6,
   children: [
-    PmLabel(text: 'Accept terms', control: _focus),
-    const SizedBox(height: 12),
+    PmLabel(text: 'Accept terms', control: terms),
     PmCheckbox(
       label: 'Accept terms',
       labelHidden: true,
       checked: accepted,
       onCheckedChange: (value) => setState(() => accepted = value),
-      focusNode: _focus,
+      focusNode: terms,
     ),
   ],
 );

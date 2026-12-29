@@ -1,51 +1,53 @@
 import 'package:flutter/widgets.dart';
 import 'package:pickman/pickman.dart';
 
-Widget example(BuildContext context) => const _SettingsTabs();
+Widget example(BuildContext context) => const _Settings();
 
-class _SettingsTabs extends StatefulWidget {
-  const _SettingsTabs();
+/// The application holds the value.
+class _Settings extends StatefulWidget {
+  const _Settings();
 
   @override
-  State<_SettingsTabs> createState() => _SettingsTabsState();
+  State<_Settings> createState() => _SettingsState();
 }
 
-class _SettingsTabsState extends State<_SettingsTabs> {
-  String? value = 'general';
+class _SettingsState extends State<_Settings> {
+  var tab = 'general';
 
   @override
   Widget build(BuildContext context) =>
       // example
       PmTabs(
         label: 'Settings',
-        items: [
+        items: const [
           PmTabsItem(
             value: 'general',
             label: 'General',
-            content: const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('General settings'),
+            content: PmTypography(
+              text: 'Shown to the agent and in shared sessions.',
             ),
           ),
           PmTabsItem(
             value: 'model',
             label: 'Model',
-            content: const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Model settings'),
+            content: Align(
+              alignment: AlignmentDirectional.centerStart,
+              heightFactor: 1,
+              child: PmButton(
+                label: 'Replace',
+                variant: PmButtonVariant.outline,
+                size: PmButtonSize.sm,
+              ),
             ),
           ),
           PmTabsItem(
-            value: 'keys',
-            label: 'Keys',
-            content: const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Key bindings'),
-            ),
+            value: 'permissions',
+            label: 'Permissions',
+            content: PmTypography(text: 'These run without asking.'),
           ),
         ],
-        value: value,
-        onValueChange: (value) => setState(() => this.value = value),
+        value: tab,
+        onValueChange: (value) => setState(() => tab = value),
       );
   // end of example
 }

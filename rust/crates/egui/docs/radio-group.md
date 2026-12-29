@@ -32,14 +32,21 @@ Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, whic
 
 ```dart
 PmRadioGroup(
-  label: 'Speed',
+  label: 'Where',
   items: const [
-    PmRadioGroupItem(value: 'quick', label: 'Quick'),
-    PmRadioGroupItem(value: 'balanced', label: 'Balanced'),
-    PmRadioGroupItem(value: 'thorough', label: 'Thorough'),
+    PmRadioGroupItem(
+      value: 'project',
+      label: 'This project',
+      description: r'Only in D:\work\harbour-api.',
+    ),
+    PmRadioGroupItem(
+      value: 'everywhere',
+      label: 'Everywhere',
+      description: 'In every project on this device.',
+    ),
   ],
-  value: speed,
-  onValueChange: (value) => setState(() => speed = value),
+  value: where,
+  onValueChange: (value) => setState(() => where = value),
 );
 ```
 

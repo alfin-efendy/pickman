@@ -25,9 +25,10 @@ Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, whic
 
 ```dart
 PmCheckbox(
-  label: 'Send me updates',
-  checked: send,
-  onCheckedChange: (value) => setState(() => send = value),
+  label: 'Read files',
+  description: 'Only inside the project folder.',
+  checked: read,
+  onCheckedChange: (value) => setState(() => read = value),
 );
 ```
 
