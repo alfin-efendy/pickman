@@ -156,11 +156,41 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Toast
 
   // Toggle
-  // not built yet
+  'toggle': [
+    {'name': 'ghost-off', 'with': {'label': 'Bold', 'icon': 'pencil'}},
+    {'name': 'ghost-on', 'with': {'label': 'Bold', 'icon': 'pencil', 'pressed': true}},
+    {'name': 'outline-off', 'with': {'label': 'Bold', 'icon': 'pencil', 'variant': 'outline'}},
+    {'name': 'outline-on', 'with': {'label': 'Bold', 'icon': 'pencil', 'variant': 'outline', 'pressed': true}},
+    {'name': 'small', 'with': {'label': 'Bold', 'icon': 'pencil', 'size': 'sm'}},
+    {'name': 'large', 'with': {'label': 'Bold', 'icon': 'pencil', 'size': 'lg'}},
+    {'name': 'icon-only', 'with': {'label': 'Bold', 'icon': 'pencil', 'labelHidden': true}},
+    {'name': 'icon-only-on', 'with': {'label': 'Bold', 'icon': 'pencil', 'labelHidden': true, 'pressed': true}},
+    {'name': 'without-icon', 'with': {'label': 'Bold'}},
+    {'name': 'ghost-hover', 'with': {'label': 'Bold', 'icon': 'pencil'}, 'do': [{'hover': 'control'}]},
+    {'name': 'on-hover', 'with': {'label': 'Bold', 'icon': 'pencil', 'pressed': true}, 'do': [{'hover': 'control'}]},
+    {'name': 'pressed', 'with': {'label': 'Bold', 'icon': 'pencil'}, 'do': [{'hold': {'part': 'control', 'ms': 500}}]},
+    {'name': 'focus', 'with': {'label': 'Bold', 'icon': 'pencil'}, 'do': [{'focus': 'control'}]},
+    {'name': 'disabled', 'with': {'label': 'Bold', 'icon': 'pencil', 'disabled': true}},
+    {'name': 'disabled-on', 'with': {'label': 'Bold', 'icon': 'pencil', 'pressed': true, 'disabled': true}},
+    {'name': 'large-text', 'with': {'label': 'Bold', 'icon': 'pencil'}, 'textScale': 2},
+    {'name': 'large-text-icon-only', 'with': {'label': 'Bold', 'icon': 'pencil', 'labelHidden': true}, 'textScale': 2},
+  ],
   // end of Toggle
 
   // Toggle Group
-  // not built yet
+  'toggle-group': [
+    {'name': 'single', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light'}, {'value': 'dark', 'label': 'Dark'}], 'value': 'system'}},
+    {'name': 'nothing-chosen', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light'}, {'value': 'dark', 'label': 'Dark'}]}},
+    {'name': 'multiple', 'with': {'label': 'Format', 'items': [{'value': 'bold', 'label': 'Bold'}, {'value': 'italic', 'label': 'Italic'}, {'value': 'underline', 'label': 'Underline'}], 'multiple': true, 'value': ['bold', 'italic']}},
+    {'name': 'with-icons', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System', 'icon': 'eye'}, {'value': 'light', 'label': 'Light', 'icon': 'eye'}, {'value': 'dark', 'label': 'Dark', 'icon': 'eye'}], 'value': 'light'}},
+    {'name': 'icon-only', 'with': {'label': 'Format', 'items': [{'value': 'bold', 'label': 'Bold', 'icon': 'pencil', 'labelHidden': true}, {'value': 'italic', 'label': 'Italic', 'icon': 'pencil', 'labelHidden': true}, {'value': 'underline', 'label': 'Underline', 'icon': 'pencil', 'labelHidden': true}], 'value': 'bold'}},
+    {'name': 'stretch', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light'}, {'value': 'dark', 'label': 'Dark'}], 'value': 'light', 'stretch': true}},
+    {'name': 'hover', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light'}, {'value': 'dark', 'label': 'Dark'}], 'value': 'system'}, 'do': [{'hover': 'item/light'}]},
+    {'name': 'focus', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light'}, {'value': 'dark', 'label': 'Dark'}], 'value': 'system'}, 'do': [{'focus': 'item/system'}]},
+    {'name': 'disabled', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light'}, {'value': 'dark', 'label': 'Dark'}], 'value': 'system', 'disabled': true}},
+    {'name': 'disabled-item', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light', 'disabled': true}, {'value': 'dark', 'label': 'Dark'}], 'value': 'system'}},
+    {'name': 'large-text', 'with': {'label': 'Theme', 'items': [{'value': 'system', 'label': 'System'}, {'value': 'light', 'label': 'Light'}, {'value': 'dark', 'label': 'Dark'}], 'value': 'light'}, 'textScale': 2},
+  ],
   // end of Toggle Group
 
   // Tooltip
@@ -263,11 +293,11 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Toast
 
   // Toggle
-  // not built yet
+  'toggle': {'onPressedChange': 'pressed'},
   // end of Toggle
 
   // Toggle Group
-  // not built yet
+  'toggle-group': {'onValueChange': 'value'},
   // end of Toggle Group
 
   // Tooltip

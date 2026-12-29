@@ -17,7 +17,16 @@ Not built yet.
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmToggle(
+  label: 'Bold',
+  icon: PmIcon(PmIcons.pencil),
+  pressed: bold,
+  onPressedChange: (value) => setState(() => bold = value),
+);
+```
 
 ### Rust
 
