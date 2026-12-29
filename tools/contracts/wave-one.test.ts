@@ -419,10 +419,31 @@ const spoiled = <T>(one: T, way: string[]): T =>
     inner[way.at(-1)!] = "something else" as never
   })
 
+/** A case or example with the defaults of the options it leaves out. */
+const whole = <T extends Case | Example>(name: string, one: T) => ({
+  ...one,
+  with: {
+    ...Object.fromEntries(
+      Object.entries(contract(name).options).map(([key, option]) => [key, option.default]),
+    ),
+    ...one.with,
+  },
+})
+
 type Asked = { [key in keyof Case]?: unknown }
 
 describe("the cases that components.md and the tickets ask for", () => {
   const DISABLED = { disabled: true }
+  const NO_CHOICE = {
+    value: null,
+    multiple: false,
+    items: [{ value: "system" }, { value: "light" }, { value: "dark" }],
+  }
+  const FORMAT = {
+    multiple: true,
+    value: ["bold"],
+    items: [{ value: "bold" }, { value: "italic" }, { value: "underline" }],
+  }
   const RESPONSIVE = {
     fixture: "with-media-and-actions",
     with: { orientation: "responsive" },
@@ -450,6 +471,7 @@ describe("the cases that components.md and the tickets ask for", () => {
       "ToggleGroup",
       "Tab into a group without a choice chooses nothing",
       {
+        with: NO_CHOICE,
         do: [{ key: "Tab" }],
         expect: { options: { value: null }, events: [], focus: "item/system" },
       },
@@ -458,6 +480,7 @@ describe("the cases that components.md and the tickets ask for", () => {
       "ToggleGroup",
       "Space then chooses the first item",
       {
+        with: NO_CHOICE,
         do: [{ key: "Tab" }, { key: "Space" }],
         expect: {
           options: { value: "system" },
@@ -470,7 +493,7 @@ describe("the cases that components.md and the tickets ask for", () => {
       "ToggleGroup",
       "with several choices, ArrowRight only moves the focus",
       {
-        with: { multiple: true, value: ["bold"] },
+        with: FORMAT,
         do: [{ focus: "item/bold" }, { key: "ArrowRight" }],
         expect: { options: { value: ["bold"] }, events: [], focus: "item/italic" },
       },
@@ -479,7 +502,7 @@ describe("the cases that components.md and the tickets ask for", () => {
       "ToggleGroup",
       "with several choices, Space adds the item to the list, in the order of the items",
       {
-        with: { multiple: true, value: ["bold"] },
+        with: FORMAT,
         do: [{ focus: "item/bold" }, { key: "ArrowRight" }, { key: "Space" }],
         expect: {
           options: { value: ["bold", "italic"] },
@@ -555,6 +578,7 @@ describe("the cases that components.md and the tickets ask for", () => {
       "RadioGroup",
       "neither Tab nor Enter chooses",
       {
+        with: { value: null, items: [{ value: "quick" }, { value: "balanced" }, { value: "thorough" }] },
         do: [{ key: "Tab" }, { key: "Enter" }],
         expect: { options: { value: null }, events: [], focus: "ring/quick" },
       },
@@ -571,13 +595,13 @@ describe("the cases that components.md and the tickets ask for", () => {
     [
       "Badge",
       "without live, it is plain text",
-      { with: { label: "New" }, do: [], expect: { access: { role: "none", name: "New" } } },
+      { with: { label: "New", live: false }, do: [], expect: { access: { role: "none", name: "New" } } },
     ],
     [
       "Badge",
       "without live, a new label is not announced by itself",
       {
-        with: { label: "New" },
+        with: { label: "New", live: false },
         do: [{ set: { label: "Updated" } }],
         expect: { announced: [], access: { role: "none", name: "Updated" } },
       },
@@ -785,8 +809,9 @@ describe("the cases that components.md and the tickets ask for", () => {
       "F6 goes to the toast itself when it has no action",
       {
         fixture: "toaster",
+        with: { action: undefined },
         do: [{ press: "notify.control" }, { key: "F6" }],
-        expect: { focus: "toast" },
+        expect: { focus: "toast", visible: { toast: true } },
       },
     ],
     [
@@ -857,7 +882,7 @@ describe("the cases that components.md and the tickets ask for", () => {
       "Combobox",
       "of several matches Enter chooses the first",
       {
-        with: { options: MODELS },
+        with: { options: MODELS, filter: true, value: null, query: "", open: false },
         do: [{ press: "trigger" }, { type: "merlin" }, { key: "Enter" }],
         expect: {
           options: { open: false, value: "merlin-1-code", query: "" },
@@ -875,7 +900,7 @@ describe("the cases that components.md and the tickets ask for", () => {
       "Combobox",
       "an arrow key goes on to the next match",
       {
-        with: { options: MODELS },
+        with: { options: MODELS, filter: true, value: null, query: "", open: false },
         do: [{ press: "trigger" }, { type: "merlin" }, { key: "ArrowDown" }, { key: "Enter" }],
         expect: { options: { open: false, value: "merlin-1-code-mini" } },
       },
@@ -884,7 +909,7 @@ describe("the cases that components.md and the tickets ask for", () => {
       "Combobox",
       "typing alone announces no row",
       {
-        with: { options: MODELS },
+        with: { options: MODELS, filter: true, value: null, query: "", open: false },
         do: [{ press: "trigger" }, { type: "merlin" }],
         expect: { announced: [], focus: "input" },
       },
@@ -893,7 +918,7 @@ describe("the cases that components.md and the tickets ask for", () => {
       "Combobox",
       "in Flutter the row that an arrow key reaches is announced, and the focus stays in the field",
       {
-        with: { options: MODELS },
+        with: { options: MODELS, filter: true, value: null, query: "", open: false },
         do: [{ press: "trigger" }, { type: "merlin" }, { key: "ArrowDown" }],
         expect: { announced: ["merlin-1-code-mini"], focus: "input" },
         only: ["flutter"],
@@ -901,10 +926,18 @@ describe("the cases that components.md and the tickets ask for", () => {
     ],
   ]
 
-  for (const [name, what, asked] of ASKED)
+  for (const [name, what, request] of ASKED)
     test(`${name}: ${what}`, () => {
-      const found = contract(name).cases.filter((one) => holds(asked, one))
+      const asked = { only: undefined, ...request }
+      const found = contract(name)
+        .cases.map((one) => whole(name, one))
+        .filter((one) => holds(asked, one))
       expect(found.length).toBeGreaterThan(0)
+      if (name === "ToggleGroup" && found[0]!.do[0]?.key === "Tab") {
+        const chosen = changed(found[0]!, (copy) => (copy.with!["value"] = "system"))
+        expect(holds(asked, chosen)).toBe(false)
+      }
+      if (!asked.only) expect(holds(asked, { ...found[0], only: ["web"] })).toBe(false)
       // Whatever is asked for has a say: with something else in its place, or without the last step, the
       // case is no longer the one.
       for (const way of leavesOf(asked)) expect(holds(asked, spoiled(found[0]!, way))).toBe(false)
@@ -1034,15 +1067,6 @@ describe("the examples", () => {
       return needs ? [...examples(name), ...cases].filter(({ fixture }) => !fixture).map(() => name) : []
     })
     expect(without).toEqual([])
-  })
-
-  /** An example with the defaults of the options that it leaves out. */
-  const whole = (name: string, example: Example) => ({
-    ...example,
-    with: {
-      ...Object.fromEntries(Object.entries(contract(name).options).map(([key, one]) => [key, one.default])),
-      ...example.with,
-    },
   })
 
   test("show what their name says", () => {
