@@ -169,6 +169,20 @@ void main() {
       expect(tester.hasRunningAnimations, isFalse);
     });
 
+    testWidgets('goes with its item into another order and does not glide', (
+      tester,
+    ) async {
+      Widget group(List<PmRadioGroupItem> items) =>
+          app(PmRadioGroup(label: 'Speed', items: items, value: 'balanced'));
+      await tester.pumpWidget(group(speeds));
+      await tester.pumpWidget(group([speeds[1], speeds[2], speeds[0]]));
+      expect(
+        dotOf(tester)!.center,
+        within(distance: 0.01, from: ringOfItem(tester, 'Balanced').center),
+      );
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
     testWidgets('is at its ring in the next frame under reduced motion', (
       tester,
     ) async {
@@ -180,6 +194,27 @@ void main() {
         within(distance: 0.01, from: ringOfItem(tester, 'Thorough').center),
       );
     });
+  });
+
+  testWidgets('the focus stays with its item in another order, and when the '
+      'application chooses another one', (tester) async {
+    final semantics = tester.ensureSemantics();
+    Widget group(List<PmRadioGroupItem> items, String value) =>
+        app(PmRadioGroup(label: 'Speed', items: items, value: value));
+    await tester.pumpWidget(group(speeds, 'balanced'));
+    await tab(tester);
+    expect(focusedLabel(tester), 'Balanced');
+    final other = [speeds[1], speeds[2], speeds[0]];
+    await tester.pumpWidget(group(other, 'balanced'));
+    await tester.pump();
+    expect(focusedLabel(tester), 'Balanced');
+    await tester.pumpWidget(group(other, 'quick'));
+    await tester.pumpAndSettle();
+    expect(focusedLabel(tester), 'Balanced');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(focusedLabel(tester), 'Thorough');
+    semantics.dispose();
   });
 
   testWidgets('while an item is pressed only its ring shrinks, to 0.92', (

@@ -8,10 +8,14 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import 'entry_places.dart';
+import 'group_focus.dart';
 
 /// Shows [child], the row in which the entries of [places] stand, as wide as they are and at most as wide
 /// as its parent. When they do not fit it scrolls sideways and keeps one of them in view: the entry
-/// [inView], when it is another one, when it gets the focus and when the room changes.
+/// [inView], with each new turn of it and when the room changes.
+///
+/// While they [share] the room, [child] is a row in which each of them is an [Expanded]. All are then
+/// equally wide, as wide as the room lets them be and never narrower than the widest of them needs.
 ///
 /// It draws the focus line of an entry, which lies outside the row and over the neighbours, and is not cut
 /// off by it.
@@ -20,8 +24,7 @@ class ScrollRow extends StatefulWidget {
     super.key,
     required this.places,
     required this.inView,
-    required this.hasFocus,
-    this.isFixed = false,
+    this.share = false,
     required this.padding,
     required this.radius,
     this.reach = 0,
@@ -33,14 +36,11 @@ class ScrollRow extends StatefulWidget {
 
   final EntryPlaces places;
 
-  /// The index of the entry to keep in view.
-  final int? inView;
+  /// The entry to keep in view.
+  final InView? inView;
 
-  /// Whether that entry has the focus.
-  final bool hasFocus;
-
-  /// Whether the entries share the width that there is, so that they always fit.
-  final bool isFixed;
+  /// Whether the entries share the width that there is.
+  final bool share;
 
   /// Around the entries. It scrolls with them.
   final EdgeInsets padding;
@@ -73,8 +73,7 @@ class _ScrollRowState extends State<ScrollRow> {
   @override
   void didUpdateWidget(ScrollRow before) {
     super.didUpdateWidget(before);
-    final isAnother = before.inView != widget.inView;
-    if (isAnother || widget.hasFocus && !before.hasFocus) _showAfterLayout();
+    if (before.inView != widget.inView) _showAfterLayout();
   }
 
   @override
@@ -100,10 +99,10 @@ class _ScrollRowState extends State<ScrollRow> {
 
   /// Brings the entry into view, no further than it takes. The contract gives this no movement.
   void _show() {
-    final index = widget.inView;
-    if (index == null || !_controller.hasClients) return;
+    final entry = widget.inView?.id;
+    if (entry == null || !_controller.hasClients) return;
     final frame = context.findRenderObject()! as RenderBox;
-    final place = widget.places.placeOf(index, within: frame);
+    final place = widget.places.placeOf(entry, within: frame);
     if (place == null) return;
     final EdgeInsets(:left, :right) = widget.padding;
     final past = math.max(0.0, place.right + right - frame.size.width);
@@ -124,28 +123,79 @@ class _ScrollRowState extends State<ScrollRow> {
   Widget build(BuildContext context) => _Frame(
     look: widget,
     scroll: _controller,
-    child: widget.isFixed
-        ? Padding(padding: _padding, child: widget.child)
-        : NotificationListener<ScrollMetricsNotification>(
-            onNotification: _measured,
-            child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context)
-                  .copyWith(scrollbars: false, overscroll: false),
-              child: SingleChildScrollView(
-                controller: _controller,
-                scrollDirection: Axis.horizontal,
-                // The frame cuts off what does not fit.
-                clipBehavior: Clip.none,
-                padding: _padding,
-                child: widget.child,
-              ),
-            ),
-          ),
+    child: NotificationListener<ScrollMetricsNotification>(
+      onNotification: _measured,
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context)
+            .copyWith(scrollbars: false, overscroll: false),
+        child: SingleChildScrollView(
+          controller: _controller,
+          scrollDirection: Axis.horizontal,
+          // The frame cuts off what does not fit.
+          clipBehavior: Clip.none,
+          padding: _padding,
+          child: widget.share
+              ? _Shared(child: IntrinsicWidth(child: widget.child))
+              : widget.child,
+        ),
+      ),
+    ),
   );
 
   /// What scrolls hears nothing outside itself, so it is higher than the row by the [ScrollRow.reach].
   EdgeInsets get _padding =>
       widget.padding + EdgeInsets.symmetric(vertical: widget.reach);
+}
+
+/// Makes a row that scrolls at least as wide as the room in which it does. What scrolls is not told how wide
+/// that is, so the frame tells it.
+class _Shared extends SingleChildRenderObjectWidget {
+  const _Shared({required super.child});
+
+  @override
+  _RenderShared createRenderObject(BuildContext context) => _RenderShared();
+}
+
+class _RenderShared extends RenderProxyBox {
+  _RenderFrame? _frame;
+
+  double _room = 0;
+  set room(double value) {
+    if (value == _room) return;
+    _room = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    var around = parent;
+    while (around is! _RenderFrame) {
+      around = around!.parent;
+    }
+    _frame = around.._shared = this;
+    _room = around._room;
+  }
+
+  @override
+  void detach() {
+    if (_frame?._shared == this) _frame!._shared = null;
+    _frame = null;
+    super.detach();
+  }
+
+  BoxConstraints _inside(BoxConstraints constraints) =>
+      constraints.copyWith(minWidth: constraints.constrainWidth(_room));
+
+  @override
+  void performLayout() {
+    child!.layout(_inside(constraints), parentUsesSize: true);
+    size = child!.size;
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      child!.getDryLayout(_inside(constraints));
 }
 
 class _Frame extends SingleChildRenderObjectWidget {
@@ -178,7 +228,9 @@ class _RenderFrame extends RenderShiftedBox {
       _look.places.removeListener(markNeedsPaint);
       value.places.addListener(markNeedsPaint);
     }
-    if (value.reach != _look.reach) markNeedsLayout();
+    if (value.reach != _look.reach || value.padding != _look.padding) {
+      markNeedsLayout();
+    }
     _look = value;
     markNeedsPaint();
   }
@@ -213,18 +265,34 @@ class _RenderFrame extends RenderShiftedBox {
     maxHeight: constraints.maxHeight + _more,
   );
 
+  /// The row while its entries share the room, and how much there is for them.
+  _RenderShared? _shared;
+  double _room = 0;
+
+  /// A row whose entries share the room takes all of it.
+  double _widthOf(Size row, BoxConstraints constraints) =>
+      _shared != null && constraints.hasBoundedWidth
+      ? constraints.maxWidth
+      : row.width;
+
   @override
   void performLayout() {
+    _room = constraints.hasBoundedWidth
+        ? math.max(0, constraints.maxWidth - _look.padding.horizontal)
+        : 0;
+    if (_shared case final shared? when shared._room != _room) {
+      invokeLayoutCallback((_) => shared.room = _room);
+    }
     final child = this.child!
       ..layout(_inside(constraints), parentUsesSize: true);
     (child.parentData! as BoxParentData).offset = Offset(0, -_look.reach);
-    size = Size(child.size.width, child.size.height - _more);
+    size = Size(_widthOf(child.size, constraints), child.size.height - _more);
   }
 
   @override
   Size computeDryLayout(BoxConstraints constraints) {
     final size = child!.getDryLayout(_inside(constraints));
-    return Size(size.width, size.height - _more);
+    return Size(_widthOf(size, constraints), size.height - _more);
   }
 
   @override
@@ -270,8 +338,8 @@ class _RenderFrame extends RenderShiftedBox {
     final outside = ringGap + ringWidth;
     // The line follows its entry out of the row no further than it lies outside of it.
     final seen = (Offset.zero & size).inflate(outside);
-    for (final (:index, :color) in places.rings) {
-      final place = places.placeOf(index, within: this);
+    for (final (:id, :color) in places.rings) {
+      final place = places.placeOf(id, within: this);
       if (place == null || !place.overlaps(Offset.zero & size)) continue;
       final canvas = context.canvas;
       if (isCut) {

@@ -22,16 +22,16 @@ abstract class RenderEntryFollower extends RenderProxyBox {
     markNeedsPaint();
   }
 
-  /// The index of the entry that it goes to, or null when nothing is chosen.
-  int? _at;
-  set at(int? value) {
+  /// The id of the entry that it goes to, or null when nothing is chosen.
+  Object? _at;
+  set at(Object? value) {
     if (value == _at) return;
     _at = value;
     markNeedsPaint();
   }
 
   /// The entry that it went to when it was last painted.
-  int? _last;
+  Object? _last;
 
   /// The place of that one. It stays when nothing is chosen any more.
   Rect? get place => _place;
@@ -61,7 +61,8 @@ abstract class RenderEntryFollower extends RenderProxyBox {
   }
 
   /// Goes to [place]. It [glides] there from another entry, and stands there at once where nothing was
-  /// chosen before, or when its entry has another place because the window or the text has changed.
+  /// chosen before, or when its entry has another place because the window, the text or the order has
+  /// changed.
   void go(Rect place, {required bool glides});
 
   /// Whether it is on its way to an entry.

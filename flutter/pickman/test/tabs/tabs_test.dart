@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
+import 'package:pickman/src/shared/press.dart';
 
 import '../shared/stage.dart';
 
@@ -356,7 +357,175 @@ void main() {
     });
   });
 
+  group('an icon of the application', () {
+    for (final variant in PmTabsVariant.values) {
+      testWidgets('may have a GlobalKey and a state of its own, in the variant '
+          '${variant.name}', (tester) async {
+        final key = GlobalKey<LampIconState>();
+        LampIcon.mounted = 0;
+        await tester.pumpWidget(
+          app(
+            Settings(
+              variant: variant,
+              items: [
+                PmTabsItem(
+                  value: 'lamp',
+                  label: 'Lamp',
+                  icon: LampIcon(key: key),
+                ),
+                const PmTabsItem(value: 'box', label: 'Box', icon: BoxIcon()),
+              ],
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        expect(LampIcon.mounted, 1);
+        final middle = tester.getRect(find.byKey(key)).center;
+        final box = tester.getRect(find.byType(BoxIcon).last).center;
+        var shown = await shownBy(tester);
+        expect(shown.at(middle), LampIcon.off);
+        expect(shown.at(box), light.mutedForeground);
+        key.currentState!.toggle();
+        await tester.pump();
+        expect((await shownBy(tester)).at(middle), LampIcon.on);
+        tabs(tester).set('box');
+        await tester.pumpAndSettle();
+        shown = await shownBy(tester);
+        expect(shown.at(middle), LampIcon.on);
+        expect(
+          shown.at(box),
+          variant == PmTabsVariant.pill ? light.primaryOn : light.foreground,
+        );
+      });
+    }
+  });
+
+  for (final variant in PmTabsVariant.values) {
+    for (final stretch in [false, true]) {
+      testWidgets('a tab with a short label has a press area of 48 by 48 of '
+          'its own in the variant ${variant.name}'
+          '${stretch ? ', also with stretch in a narrow room' : ''}', (
+        tester,
+      ) async {
+        final told = <String>[];
+        // What is chosen is none of the three, so each press is told.
+        final list = PmTabs(
+          label: 'List',
+          items: [
+            for (final label in ['A', 'B', 'C'])
+              PmTabsItem(value: label, label: label),
+          ],
+          value: 'none',
+          onValueChange: told.add,
+          variant: variant,
+          stretch: stretch,
+        );
+        await tester.pumpWidget(
+          app(SizedBox(width: stretch ? 120 : 400, child: list)),
+        );
+        for (final (at, value) in ['A', 'B', 'C'].indexed) {
+          final tab = find.byType(Pressable).at(at);
+          await Scrollable.ensureVisible(tester.element(tab), alignment: 0.5);
+          await tester.pump();
+          final place = tester.getRect(tab);
+          expect(place.width, 48);
+          await expectPressArea(tester, place.center, told: told, value: value);
+        }
+      });
+    }
+  }
+
+  testWidgets('the focus stays with its tab in another order', (tester) async {
+    final semantics = tester.ensureSemantics();
+    Widget list(List<PmTabsItem> items) =>
+        app(PmTabs(label: 'Settings', items: items, value: 'model'));
+    await tester.pumpWidget(list(settings));
+    await tab(tester);
+    expect(focusedLabel(tester), 'Model');
+    await tester.pumpWidget(list([settings[1], settings[2], settings[0]]));
+    await tester.pump();
+    expect(focusedLabel(tester), 'Model');
+    expect(
+      (await shownBy(tester)).at(besideTextOf(tester, 'Model')),
+      light.primaryFill,
+    );
+    expect(tester.hasRunningAnimations, isFalse);
+    semantics.dispose();
+  });
+
   group('in a room that is too narrow', () {
+    for (final variant in PmTabsVariant.values) {
+      testWidgets('a tab that the application chooses comes into view while '
+          'the list has the focus, in the variant ${variant.name}', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        final isLine = variant == PmTabsVariant.line;
+        await tester.pumpWidget(
+          app(
+            SizedBox(
+              width: 200,
+              child: Settings(value: 'general', variant: variant),
+            ),
+          ),
+        );
+        await tab(tester);
+        await tester.pumpAndSettle();
+        final list = tester.getRect(control);
+        tabs(tester).set('permissions');
+        await tester.pumpAndSettle();
+        final last = tabOf(tester, 'Permissions', isLine: isLine);
+        expect(last.right, closeTo(list.right - (isLine ? 0 : 4), 0.01));
+        expect(find.text('Third panel'), findsOneWidget);
+        expect(tabs(tester).told, isEmpty);
+        // The focus stays, and the next key leads on from it.
+        expect(focusedLabel(tester), 'General');
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        expect(focusedLabel(tester), 'Model');
+        final model = tabOf(tester, 'Model', isLine: isLine);
+        expect(model.left, greaterThanOrEqualTo(list.left));
+        expect(model.right, lessThanOrEqualTo(list.right));
+        expect(tabs(tester).told, ['model']);
+        semantics.dispose();
+      });
+
+      testWidgets('with stretch the tabs stay equally wide and as wide as the '
+          'widest needs, and the list scrolls, in the variant '
+          '${variant.name}', (tester) async {
+        await tester.pumpWidget(app(Settings(variant: variant)));
+        final widest = tester.getSize(find.byType(Pressable).last).width;
+        await tester.pumpWidget(
+          app(
+            SizedBox(
+              key: const ValueKey('narrow'),
+              width: 240,
+              child: Settings(
+                value: 'general',
+                variant: variant,
+                stretch: true,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        for (var at = 0; at < 3; at++) {
+          expect(
+            tester.getSize(find.byType(Pressable).at(at)).width,
+            closeTo(widest, 0.01),
+          );
+        }
+        await tab(tester);
+        await tester.sendKeyEvent(LogicalKeyboardKey.end);
+        await tester.pumpAndSettle();
+        final list = tester.getRect(control);
+        expect(
+          tester.getRect(find.byType(Pressable).last).right,
+          closeTo(list.right - (variant == PmTabsVariant.line ? 0 : 4), 0.01),
+        );
+      });
+    }
+
     for (final variant in PmTabsVariant.values) {
       testWidgets(
         'End brings the last tab into view, with its whole focus line, '

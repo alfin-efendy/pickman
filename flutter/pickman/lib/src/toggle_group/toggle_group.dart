@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
@@ -8,6 +10,7 @@ import '../shared/entry_places.dart';
 import '../shared/entry_report.dart';
 import '../shared/field_scope.dart';
 import '../shared/group_focus.dart';
+import '../shared/icon_copy.dart';
 import '../shared/icon_slot.dart';
 import '../shared/label_name.dart';
 import '../shared/look.dart';
@@ -96,40 +99,39 @@ class PmToggleGroup extends StatefulWidget {
 
 class _PmToggleGroupState extends State<PmToggleGroup> {
   final _places = EntryPlaces();
+  final _icons = EntryPlaces();
 
   @override
   void dispose() {
     _places.dispose();
+    _icons.dispose();
     super.dispose();
   }
 
-  /// The index of the chosen item, or of the first of several. Of two items with one value the first
-  /// counts.
-  int? get _chosen {
-    final value = widget.multiple ? widget.values : [?widget.value];
-    final at = widget.items.indexWhere((item) => value.contains(item.value));
-    return at < 0 ? null : at;
+  /// The chosen values that an item has, in the order of the items. Of two items with one value the first
+  /// counts, so each stands here once.
+  Set<String> get _chosen {
+    final asked = widget.multiple ? widget.values : [?widget.value];
+    return {
+      for (final PmToggleGroupItem(:value) in widget.items)
+        if (asked.contains(value)) value,
+    };
   }
-
-  bool _isChosen(int index) => widget.multiple
-      ? widget.values.contains(widget.items[index].value)
-      : index == _chosen;
 
   /// A press on an item, or Space and Enter.
   void _press(int index) {
-    final PmToggleGroupItem(:value) = widget.items[index];
     if (!widget.multiple) return _choose(index);
-    final isIn = widget.values.contains(value);
+    final PmToggleGroupItem(:value) = widget.items[index];
+    final before = _chosen;
     widget.onValuesChange?.call([
-      for (final item in widget.items)
-        if (item.value == value ? !isIn : widget.values.contains(item.value))
-          item.value,
+      for (final one in {for (final item in widget.items) item.value})
+        if (before.contains(one) != (one == value)) one,
     ]);
   }
 
   void _choose(int index) {
-    if (_isChosen(index)) return;
-    widget.onValueChange?.call(widget.items[index].value);
+    final PmToggleGroupItem(:value) = widget.items[index];
+    if (value != widget.value) widget.onValueChange?.call(value);
   }
 
   void _report(String? name) {
@@ -163,7 +165,14 @@ class _PmToggleGroupState extends State<PmToggleGroup> {
     final look = ToggleGroupLook(theme.colors, theme.text, theme.iconScale);
     final name = field.label ?? widget.label;
     final isDisabled = disabled || field.disabled;
-    final chosen = _chosen;
+    final entries = groupEntries([
+      for (final PmToggleGroupItem(:value, :disabled) in items)
+        (value: value, disabled: isDisabled || disabled),
+    ]);
+    final chosen = [for (final value in _chosen) entryWith(value)];
+    final chosenAt = multiple || chosen.isEmpty
+        ? null
+        : entries.indexWhere((entry) => entry.id == chosen.single);
     if (kDebugMode) _report(name);
 
     // Where a parent stretches the group, its list keeps its width.
@@ -185,14 +194,13 @@ class _PmToggleGroupState extends State<PmToggleGroup> {
             validationResult: field.validation,
           ),
           child: GroupFocus(
-            length: items.length,
+            entries: entries,
             direction: GroupDirection.row,
             chosen: chosen,
             remembers: multiple,
-            isDisabled: (index) => isDisabled || items[index].disabled,
             focusNode: widget.focusNode,
             onMove: multiple ? (_) {} : _choose,
-            builder: (context, entries) => Opacity(
+            builder: (context, group) => Opacity(
               opacity: look.listOpacity(
                 // A Field dims all that stands in it.
                 states: {if (disabled && !field.disabled) LookState.disabled},
@@ -204,9 +212,8 @@ class _PmToggleGroupState extends State<PmToggleGroup> {
                   fill: look.listFill(),
                   child: ScrollRow(
                     places: _places,
-                    inView: entries.focused ?? (multiple ? null : chosen),
-                    hasFocus: entries.focused != null,
-                    isFixed: stretch,
+                    inView: group.inView,
+                    share: stretch,
                     padding: EdgeInsets.symmetric(
                       horizontal: look.listPaddingX(),
                       vertical: look.listPaddingY(),
@@ -218,29 +225,32 @@ class _PmToggleGroupState extends State<PmToggleGroup> {
                     ringGap: look.itemRingGap(),
                     child: Stack(
                       children: [
-                        _row(look, [
-                          for (var index = 0; index < items.length; index++)
-                            _item(
-                              look,
-                              index,
-                              isDisabled: isDisabled,
-                              focusNode: entries.nodes[index],
-                            ),
-                        ]),
+                        _row(
+                          look,
+                          entries,
+                          (index, id) => _item(
+                            look,
+                            index,
+                            id,
+                            isChosen: chosen.contains(id),
+                            isDisabled: isDisabled,
+                            focusNode: group.nodes[id]!,
+                          ),
+                        ),
                         if (!multiple)
                           Positioned.fill(
                             child: Part(
                               'pill',
                               child: Pill(
                                 places: _places,
-                                at: chosen,
+                                at: chosen.firstOrNull,
                                 radius: look.pillRadius(),
                                 fill: look.pillFill(),
                                 line: look.pillLine(),
                                 lineWidth: look.pillLineWidth(),
-                                opacity: chosen == null
+                                opacity: chosenAt == null
                                     ? 1
-                                    : _dimmed(look, chosen, isDisabled),
+                                    : _dimmed(look, chosenAt, isDisabled),
                                 ground: look.listFill(),
                                 spring: ToggleGroupLook.pillXMotion.transition!,
                                 fade: ToggleGroupLook
@@ -248,10 +258,12 @@ class _PmToggleGroupState extends State<PmToggleGroup> {
                                     .transition,
                                 child: Part(
                                   'chosenText',
-                                  child: _row(look, [
-                                    for (final item in items)
-                                      _chosenText(look, item),
-                                  ]),
+                                  child: _row(
+                                    look,
+                                    entries,
+                                    (index, id) =>
+                                        _chosenText(look, items[index], id),
+                                  ),
                                 ),
                               ),
                             ),
@@ -269,11 +281,20 @@ class _PmToggleGroupState extends State<PmToggleGroup> {
   }
 
   /// The items beside each other, or their texts in the pill at the very same places.
-  Widget _row(ToggleGroupLook look, List<Widget> items) => Row(
-    mainAxisSize: widget.stretch ? MainAxisSize.max : MainAxisSize.min,
+  Widget _row(
+    ToggleGroupLook look,
+    List<GroupEntry> entries,
+    Widget Function(int index, Object id) item,
+  ) => Row(
+    mainAxisSize: MainAxisSize.min,
     spacing: look.listGap(),
     children: [
-      for (final item in items) widget.stretch ? Expanded(child: item) : item,
+      for (final (index, (:id, disabled: _)) in entries.indexed)
+        // What belongs to an item goes with it into another order.
+        if (widget.stretch)
+          Expanded(key: ValueKey(id), child: item(index, id))
+        else
+          KeyedSubtree(key: ValueKey(id), child: item(index, id)),
     ],
   );
 
@@ -288,13 +309,14 @@ class _PmToggleGroupState extends State<PmToggleGroup> {
 
   Widget _item(
     ToggleGroupLook look,
-    int index, {
+    int index,
+    Object id, {
+    required bool isChosen,
     required bool isDisabled,
     required FocusNode focusNode,
   }) {
     final PmToggleGroup(:items, :multiple) = widget;
     final item = items[index];
-    final isChosen = _isChosen(index);
     final opacity = _dimmed(look, index, isDisabled);
     return Part(
       'item/${item.value}',
@@ -321,12 +343,19 @@ class _PmToggleGroupState extends State<PmToggleGroup> {
               color: look.itemColor(states: states),
               motion: ToggleGroupLook.itemColorMotion.transition,
               style: look.itemText().style,
-              child: _ItemText(look, item, iconPart: 'icon/${item.value}'),
+              child: _ItemText(
+                look,
+                item,
+                icon: (icon) => Part(
+                  'icon/${item.value}',
+                  child: IconSource(icons: _icons, id: id, child: icon),
+                ),
+              ),
             ),
           );
           return EntryPlace(
             places: _places,
-            index: index,
+            id: id,
             ring: look.itemRing(states: states),
             child: multiple
                 ? Stack(
@@ -345,7 +374,10 @@ class _PmToggleGroupState extends State<PmToggleGroup> {
                             opacity: opacity,
                             ground: look.listFill(),
                             fade: ToggleGroupLook.pillOpacityMotion.transition!,
-                            child: _chosenText(look, item),
+                            child: Part(
+                              'chosenText/${item.value}',
+                              child: _chosenText(look, item, id),
+                            ),
                           ),
                         ),
                       ),
@@ -358,31 +390,39 @@ class _PmToggleGroupState extends State<PmToggleGroup> {
     );
   }
 
-  Widget _chosenText(ToggleGroupLook look, PmToggleGroupItem item) =>
+  Widget _chosenText(ToggleGroupLook look, PmToggleGroupItem item, Object id) =>
       ContentColor(
         color: look.chosenTextColor(),
         style: look.chosenTextText().style,
-        child: _ItemText(look, item),
+        child: _ItemText(
+          look,
+          item,
+          icon: (_) => IconCopy(icons: _icons, id: id, size: look.iconSize()),
+        ),
       );
 }
 
 /// The icon and the label of an item in its room, in the colour around it.
 class _ItemText extends StatelessWidget {
-  const _ItemText(this.look, this.item, {this.iconPart});
+  const _ItemText(this.look, this.item, {required this.icon});
 
   final ToggleGroupLook look;
   final PmToggleGroupItem item;
 
-  /// The name of the icon as a part. The copy in the pill is none.
-  final String? iconPart;
+  /// The icon in its room, or the copy of it in the pill.
+  final Widget Function(Widget icon) icon;
 
   @override
   Widget build(BuildContext context) {
-    final PmToggleGroupItem(:label, :icon, :labelHidden) = item;
+    final PmToggleGroupItem(:label, :labelHidden) = item;
     return Container(
       constraints: BoxConstraints(
         minHeight: look.itemHeight(),
-        minWidth: look.itemMinWidth(labelHidden: labelHidden) ?? 0,
+        // So that it has a press area of its own beside its neighbours.
+        minWidth: math.max(
+          look.itemMinWidth(labelHidden: labelHidden) ?? 0,
+          look.pressArea(),
+        ),
       ),
       padding: EdgeInsets.symmetric(horizontal: look.itemPaddingX()),
       child: Center(
@@ -392,11 +432,8 @@ class _ItemText extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: look.itemGap(),
           children: [
-            if (icon != null)
-              if (iconPart case final part?)
-                Part(part, child: IconSlot(icon, size: look.iconSize()))
-              else
-                IconSlot(icon, size: look.iconSize()),
+            if (item.icon case final own?)
+              icon(IconSlot(own, size: look.iconSize())),
             if (!labelHidden) Flexible(child: CutText(label)),
           ],
         ),

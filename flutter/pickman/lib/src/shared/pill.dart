@@ -54,8 +54,8 @@ class Pill extends StatefulWidget {
 
   final EntryPlaces? places;
 
-  /// The index of the chosen entry, or null when nothing is chosen.
-  final int? at;
+  /// The id of the chosen entry, or null when nothing is chosen.
+  final Object? at;
 
   final double radius;
   final Color fill;

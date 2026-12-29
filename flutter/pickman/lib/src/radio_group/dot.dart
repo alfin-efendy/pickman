@@ -21,8 +21,8 @@ class Dot extends StatefulWidget {
   /// Of the rings.
   final EntryPlaces places;
 
-  /// The index of the chosen item.
-  final int? at;
+  /// The id of the chosen item.
+  final Object? at;
 
   final double size;
   final Color color;

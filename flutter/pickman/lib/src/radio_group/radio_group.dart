@@ -83,7 +83,8 @@ class _PmRadioGroupState extends State<PmRadioGroup> {
   }
 
   void _choose(int index) {
-    if (index != _chosen) widget.onValueChange?.call(widget.items[index].value);
+    final PmRadioGroupItem(:value) = widget.items[index];
+    if (value != widget.value) widget.onValueChange?.call(value);
   }
 
   void _report(String? name) {
@@ -106,6 +107,10 @@ class _PmRadioGroupState extends State<PmRadioGroup> {
     final isDisabled = disabled || field.disabled;
     final isInvalid = widget.invalid || field.error != null;
     final chosen = _chosen;
+    final entries = groupEntries([
+      for (final PmRadioGroupItem(:value, :disabled) in items)
+        (value: value, disabled: isDisabled || disabled),
+    ]);
     if (kDebugMode) _report(name);
 
     // Where a parent stretches the group, its items keep their width.
@@ -129,13 +134,12 @@ class _PmRadioGroupState extends State<PmRadioGroup> {
                 : SemanticsValidationResult.none,
           ),
           child: GroupFocus(
-            length: items.length,
+            entries: entries,
             direction: GroupDirection.both,
-            chosen: chosen,
-            isDisabled: (index) => isDisabled || items[index].disabled,
+            chosen: [if (chosen != null) entries[chosen].id],
             focusNode: widget.focusNode,
             onMove: _choose,
-            builder: (context, entries) => Opacity(
+            builder: (context, group) => Opacity(
               opacity: look.listOpacity(
                 // A Field dims all that stands in it.
                 states: {if (disabled && !field.disabled) LookState.disabled},
@@ -149,13 +153,19 @@ class _PmRadioGroupState extends State<PmRadioGroup> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: look.listGap(),
                       children: [
-                        for (var index = 0; index < items.length; index++)
-                          _item(
-                            look,
-                            index,
-                            isDisabled: isDisabled,
-                            isInvalid: isInvalid,
-                            focusNode: entries.nodes[index],
+                        for (final (index, (:id, disabled: _))
+                            in entries.indexed)
+                          KeyedSubtree(
+                            // What belongs to an item goes with it into another order.
+                            key: ValueKey(id),
+                            child: _item(
+                              look,
+                              index,
+                              id,
+                              isDisabled: isDisabled,
+                              isInvalid: isInvalid,
+                              focusNode: group.nodes[id]!,
+                            ),
                           ),
                       ],
                     ),
@@ -164,7 +174,7 @@ class _PmRadioGroupState extends State<PmRadioGroup> {
                         'dot',
                         child: Dot(
                           places: _rings,
-                          at: chosen,
+                          at: chosen == null ? null : entries[chosen].id,
                           size: look.dotSize(),
                           color: look.dotFill(),
                           opacity: chosen == null
@@ -194,7 +204,8 @@ class _PmRadioGroupState extends State<PmRadioGroup> {
 
   Widget _item(
     RadioGroupLook look,
-    int index, {
+    int index,
+    Object id, {
     required bool isDisabled,
     required bool isInvalid,
     required FocusNode focusNode,
@@ -242,7 +253,7 @@ class _PmRadioGroupState extends State<PmRadioGroup> {
                   ringGap: look.ringRingGap(),
                   child: EntryPlace(
                     places: _rings,
-                    index: index,
+                    id: id,
                     child: SizedBox(
                       width: look.ringWidth(),
                       height: look.ringHeight(),

@@ -7,6 +7,7 @@ import '../shared/cut_text.dart';
 import '../shared/entry_places.dart';
 import '../shared/entry_report.dart';
 import '../shared/group_focus.dart';
+import '../shared/icon_copy.dart';
 import '../shared/icon_slot.dart';
 import '../shared/look.dart';
 import '../shared/part.dart';
@@ -70,10 +71,12 @@ class PmTabs extends StatefulWidget {
 
 class _PmTabsState extends State<PmTabs> {
   final _places = EntryPlaces();
+  final _icons = EntryPlaces();
 
   @override
   void dispose() {
     _places.dispose();
+    _icons.dispose();
     super.dispose();
   }
 
@@ -88,7 +91,11 @@ class _PmTabsState extends State<PmTabs> {
   }
 
   void _choose(int index) {
-    if (index != _chosen) widget.onValueChange?.call(widget.items[index].value);
+    final PmTabsItem(:value) = widget.items[index];
+    final chosen = _chosen;
+    if (chosen == null || value != widget.items[chosen].value) {
+      widget.onValueChange?.call(value);
+    }
   }
 
   @override
@@ -105,6 +112,10 @@ class _PmTabsState extends State<PmTabs> {
       );
     }
 
+    final entries = groupEntries([
+      for (final PmTabsItem(:value, :disabled) in items)
+        (value: value, disabled: disabled),
+    ]);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -114,13 +125,12 @@ class _PmTabsState extends State<PmTabs> {
           alignment: AlignmentDirectional.centerStart,
           heightFactor: 1,
           child: GroupFocus(
-            length: items.length,
+            entries: entries,
             direction: GroupDirection.row,
-            chosen: chosen,
-            isDisabled: (index) => items[index].disabled,
+            chosen: [if (chosen != null) entries[chosen].id],
             onMove: _choose,
-            builder: (context, entries) =>
-                Part('list', child: _list(look, chosen, entries)),
+            builder: (context, group) =>
+                Part('list', child: _list(look, chosen, entries, group)),
           ),
         ),
         if (chosen != null) ...[
@@ -139,8 +149,13 @@ class _PmTabsState extends State<PmTabs> {
     );
   }
 
-  Widget _list(TabsLook look, int? chosen, GroupEntries entries) {
-    final PmTabs(:items, :label, :variant, :stretch) = widget;
+  Widget _list(
+    TabsLook look,
+    int? chosen,
+    List<GroupEntry> entries,
+    GroupState group,
+  ) {
+    final PmTabs(:label, :variant, :stretch) = widget;
     final lineFill = look.listLineFill(variant: variant);
     return Surface(
       radius: look.listRadius(variant: variant),
@@ -159,9 +174,8 @@ class _PmTabsState extends State<PmTabs> {
             ),
           ScrollRow(
             places: _places,
-            inView: entries.focused ?? chosen,
-            hasFocus: entries.focused != null,
-            isFixed: stretch,
+            inView: group.inView,
+            share: stretch,
             padding: EdgeInsets.symmetric(
               horizontal: look.listPaddingX(variant: variant),
               vertical: look.listPaddingY(variant: variant),
@@ -180,12 +194,19 @@ class _PmTabsState extends State<PmTabs> {
                   explicitChildNodes: true,
                   role: SemanticsRole.tabBar,
                   label: label,
-                  child: _row(look, [
-                    for (var index = 0; index < items.length; index++)
-                      _tab(look, index, chosen, entries.nodes[index]),
-                  ]),
+                  child: _row(
+                    look,
+                    entries,
+                    (index, id) => _tab(
+                      look,
+                      index,
+                      id,
+                      isChosen: index == chosen,
+                      focusNode: group.nodes[id]!,
+                    ),
+                  ),
                 ),
-                Positioned.fill(child: _mark(look, chosen)),
+                Positioned.fill(child: _mark(look, chosen, entries)),
               ],
             ),
           ),
@@ -195,15 +216,16 @@ class _PmTabsState extends State<PmTabs> {
   }
 
   /// What marks the chosen tab: the pill with the texts in it, or the line below.
-  Widget _mark(TabsLook look, int? chosen) {
+  Widget _mark(TabsLook look, int? chosen, List<GroupEntry> entries) {
     final PmTabs(:items, :variant) = widget;
+    final at = chosen == null ? null : entries[chosen].id;
     final opacity = chosen == null ? 1.0 : _dimmed(look, chosen);
     return switch (variant) {
       PmTabsVariant.pill => Part(
         'pill',
         child: Pill(
           places: _places,
-          at: chosen,
+          at: at,
           radius: look.pillRadius(),
           fill: look.pillFill(variant: variant)!,
           line: look.pillLine(variant: variant),
@@ -213,14 +235,21 @@ class _PmTabsState extends State<PmTabs> {
           spring: TabsLook.pillXMotion.transition!,
           child: Part(
             'chosenText',
-            child: _row(look, [
-              for (final item in items)
-                ContentColor(
-                  color: look.chosenTextColor(variant: variant)!,
-                  style: look.chosenTextText().style,
-                  child: _TabText(look, item, variant),
+            child: _row(
+              look,
+              entries,
+              (index, id) => ContentColor(
+                color: look.chosenTextColor(variant: variant)!,
+                style: look.chosenTextText().style,
+                child: _TabText(
+                  look,
+                  items[index],
+                  variant,
+                  icon: (_) =>
+                      IconCopy(icons: _icons, id: id, size: look.iconSize()),
                 ),
-            ]),
+              ),
+            ),
           ),
         ),
       ),
@@ -228,7 +257,7 @@ class _PmTabsState extends State<PmTabs> {
         'mark',
         child: Pill(
           places: _places,
-          at: chosen,
+          at: at,
           radius: look.tabRadius(variant: variant),
           fill: look.markFill(variant: variant)!,
           thickness: look.markHeight(variant: variant),
@@ -240,11 +269,20 @@ class _PmTabsState extends State<PmTabs> {
   }
 
   /// The tabs beside each other, or their texts in the pill at the very same places.
-  Widget _row(TabsLook look, List<Widget> tabs) => Row(
-    mainAxisSize: widget.stretch ? MainAxisSize.max : MainAxisSize.min,
+  Widget _row(
+    TabsLook look,
+    List<GroupEntry> entries,
+    Widget Function(int index, Object id) tab,
+  ) => Row(
+    mainAxisSize: MainAxisSize.min,
     spacing: look.listGap(variant: widget.variant),
     children: [
-      for (final tab in tabs) widget.stretch ? Expanded(child: tab) : tab,
+      for (final (index, (:id, disabled: _)) in entries.indexed)
+        // What belongs to a tab goes with it into another order.
+        if (widget.stretch)
+          Expanded(key: ValueKey(id), child: tab(index, id))
+        else
+          KeyedSubtree(key: ValueKey(id), child: tab(index, id)),
     ],
   );
 
@@ -252,10 +290,15 @@ class _PmTabsState extends State<PmTabs> {
     states: {if (widget.items[index].disabled) LookState.disabled},
   );
 
-  Widget _tab(TabsLook look, int index, int? chosen, FocusNode focusNode) {
+  Widget _tab(
+    TabsLook look,
+    int index,
+    Object id, {
+    required bool isChosen,
+    required FocusNode focusNode,
+  }) {
     final PmTabs(:items, :variant) = widget;
     final item = items[index];
-    final isChosen = index == chosen;
     return Part(
       'tab/${item.value}',
       child: Pressable(
@@ -270,7 +313,7 @@ class _PmTabsState extends State<PmTabs> {
         ),
         builder: (context, states) => EntryPlace(
           places: _places,
-          index: index,
+          id: id,
           ring: look.tabRing(states: states),
           child: Opacity(
             opacity: _dimmed(look, index),
@@ -286,7 +329,10 @@ class _PmTabsState extends State<PmTabs> {
                 look,
                 item,
                 variant,
-                iconPart: 'icon/${item.value}',
+                icon: (icon) => Part(
+                  'icon/${item.value}',
+                  child: IconSource(icons: _icons, id: id, child: icon),
+                ),
               ),
             ),
           ),
@@ -298,20 +344,23 @@ class _PmTabsState extends State<PmTabs> {
 
 /// The icon and the label of a tab in its room, in the colour around it.
 class _TabText extends StatelessWidget {
-  const _TabText(this.look, this.item, this.variant, {this.iconPart});
+  const _TabText(this.look, this.item, this.variant, {required this.icon});
 
   final TabsLook look;
   final PmTabsItem item;
   final PmTabsVariant variant;
 
-  /// The name of the icon as a part. The copy in the pill is none.
-  final String? iconPart;
+  /// The icon in its room, or the copy of it in the pill.
+  final Widget Function(Widget icon) icon;
 
   @override
   Widget build(BuildContext context) {
-    final PmTabsItem(:label, :icon) = item;
     return Container(
-      constraints: BoxConstraints(minHeight: look.tabHeight(variant: variant)),
+      constraints: BoxConstraints(
+        minHeight: look.tabHeight(variant: variant),
+        // So that it has a press area of its own beside its neighbours.
+        minWidth: look.pressArea(),
+      ),
       padding: EdgeInsets.symmetric(
         horizontal: look.tabPaddingX(variant: variant),
       ),
@@ -322,12 +371,9 @@ class _TabText extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: look.tabGap(),
           children: [
-            if (icon != null)
-              if (iconPart case final part?)
-                Part(part, child: IconSlot(icon, size: look.iconSize()))
-              else
-                IconSlot(icon, size: look.iconSize()),
-            Flexible(child: CutText(label)),
+            if (item.icon case final own?)
+              icon(IconSlot(own, size: look.iconSize())),
+            Flexible(child: CutText(item.label)),
           ],
         ),
       ),

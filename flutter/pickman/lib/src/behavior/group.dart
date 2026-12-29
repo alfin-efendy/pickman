@@ -1,4 +1,4 @@
-/// Keyboard navigation in a group of entries: ArrowLeft, ArrowRight, Home and End.
+/// Keyboard navigation in a group of entries: the arrow keys, Home and End.
 library;
 
 import 'package:flutter/services.dart';
@@ -16,73 +16,66 @@ class GroupOptions {
   final bool loop;
 }
 
-/// The index of the entry that [key] leads to from [active] in a list of [length] entries, where
-/// [isDisabled] tells which ones are skipped. Returns null when the key does not apply, the group
-/// is empty of enabled entries, or the direction does not match.
-int? nextInGroup(
-  int length,
-  int? active,
-  LogicalKeyboardKey key,
-  bool Function(int index) isDisabled, [
-  GroupOptions options = const GroupOptions(),
-]) {
-  if (length == 0) return null;
+/// An entry of a group, as far as its focus and its keys ask for it. By [id] it is known again when the
+/// application adds an entry or puts them into another order. A [disabled] one is skipped.
+typedef GroupEntry = ({Object id, bool disabled});
 
-  final isRow =
-      options.direction == GroupDirection.row ||
-      options.direction == GroupDirection.both;
-  final isColumn =
-      options.direction == GroupDirection.column ||
-      options.direction == GroupDirection.both;
+/// The id of an entry: its value, and how many entries before it have the same one.
+typedef EntryId = ({String value, int nth});
 
-  final int step;
-  if ((key == LogicalKeyboardKey.arrowRight && isRow) ||
-      (key == LogicalKeyboardKey.arrowDown && isColumn)) {
-    step = 1;
-  } else if ((key == LogicalKeyboardKey.arrowLeft && isRow) ||
-      (key == LogicalKeyboardKey.arrowUp && isColumn)) {
-    step = -1;
-  } else if (key == LogicalKeyboardKey.home) {
-    return _first(length, isDisabled);
-  } else if (key == LogicalKeyboardKey.end) {
-    return _last(length, isDisabled);
-  } else {
-    return null;
-  }
+/// The id of the entry that has a value. Of several with one value the first one has it.
+EntryId entryWith(String value) => (value: value, nth: 0);
 
-  final from = active ?? (step > 0 ? -1 : length);
-  return _step(length, from, step, isDisabled, options.loop);
+/// The entries of a component, from the value of each and whether it is disabled.
+List<GroupEntry> groupEntries(
+  Iterable<({String value, bool disabled})> entries,
+) {
+  final before = <String, int>{};
+  return [
+    for (final (:value, :disabled) in entries)
+      (
+        id: (
+          value: value,
+          nth: before.update(value, (count) => count + 1, ifAbsent: () => 0),
+        ),
+        disabled: disabled,
+      ),
+  ];
 }
 
-int? _step(
-  int length,
-  int from,
-  int step,
-  bool Function(int) isDisabled,
-  bool loop,
-) {
-  for (var i = 1; i <= length; i++) {
-    var index = from + step * i;
-    if (loop) {
-      index = index % length;
+/// The index of the entry of [entries] that [key] leads to from the one at [active], or from outside
+/// without one. Returns null when the key does not apply, no entry is enabled, or the direction does not
+/// match.
+int? nextInGroup(
+  List<GroupEntry> entries,
+  int? active,
+  LogicalKeyboardKey key, [
+  GroupOptions options = const GroupOptions(),
+]) {
+  final isRow = options.direction != GroupDirection.column;
+  final isColumn = options.direction != GroupDirection.row;
+  final length = entries.length;
+
+  // Home and End come in from outside, before the first entry and behind the last.
+  final (int from, int step) = switch (key) {
+    LogicalKeyboardKey.arrowRight when isRow => (active ?? -1, 1),
+    LogicalKeyboardKey.arrowDown when isColumn => (active ?? -1, 1),
+    LogicalKeyboardKey.arrowLeft when isRow => (active ?? length, -1),
+    LogicalKeyboardKey.arrowUp when isColumn => (active ?? length, -1),
+    LogicalKeyboardKey.home => (-1, 1),
+    LogicalKeyboardKey.end => (length, -1),
+    _ => (0, 0),
+  };
+  if (step == 0) return null;
+
+  for (var way = 1; way <= length; way++) {
+    var index = from + step * way;
+    if (options.loop) {
+      index %= length;
     } else if (index < 0 || index >= length) {
       return null;
     }
-    if (!isDisabled(index)) return index;
-  }
-  return null;
-}
-
-int? _first(int length, bool Function(int) isDisabled) {
-  for (var i = 0; i < length; i++) {
-    if (!isDisabled(i)) return i;
-  }
-  return null;
-}
-
-int? _last(int length, bool Function(int) isDisabled) {
-  for (var i = length - 1; i >= 0; i--) {
-    if (!isDisabled(i)) return i;
+    if (!entries[index].disabled) return index;
   }
   return null;
 }

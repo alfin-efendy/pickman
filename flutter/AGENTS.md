@@ -127,13 +127,23 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
   announces its `hint`, `required` and `validation`. Whoever holds a second control beside the one of the
   Field, such as the Buttons of an Input Group, puts a scope of its own around that one.
 - A Label and its control were given the same focus node. `LabelName` brings the text of the Label to the control,
-  and `PressFromLabel` its press. A `Pressable` takes both by itself, once the component hands it `focusNode`.
+  and a `Pressable` takes it by itself, once the component hands it `focusNode`. The Label then says nothing itself.
+  Its press gives the focus, and also presses a `Pressable` with `changesByLabel`: only a Checkbox and a Switch.
 - A group of entries, such as Tabs, stands on `GroupFocus`: it gives each entry its focus node, Tab reaches one of
-  them, and the keys lead to the others. `EntryPlace` marks where an entry stands. `Pill` and the dot of a Radio Group
-  follow these places while they paint, so the application lays out nothing for them and a new size of the window
-  moves nothing. `Pill` draws the texts a second time in itself.
+  them, and the keys lead to the others. When the application chooses another entry, the focus stays where it is, and
+  the chosen one comes into view.
+- An entry is known by its id from `groupEntries`, which is made of its value, and never by its index. The id is the
+  key of its widget too. So its focus, its state and the pill go with it into another order. Of two entries with one
+  value the first one has it.
+- `EntryPlace` marks where an entry stands. `Pill` and the dot of a Radio Group follow these places while they paint,
+  so the application lays out nothing for them and a new size of the window moves nothing.
+- `Pill` draws the texts a second time in itself, and the icons through `IconSource` and `IconCopy`: an icon may be
+  any widget, so it stands in the tree once, and its drawing is repeated. Only what is painted in the colour that the
+  icon was given changes it. An icon that lays out a text in a `CustomPainter` of its own keeps the colour of that text.
 - `ScrollRow` scrolls a row that does not fit, keeps one entry in view, and draws the focus line of its entries: it
-  lies over the neighbours, which an entry cannot do by itself.
+  lies over the neighbours, which an entry cannot do by itself. With `share` all entries are equally wide, and never
+  narrower than the widest needs.
+- An entry in a row is at least as wide as `pressArea()` of its look, because it cannot reach into its neighbour.
 - `ChoiceRow` is the row of a Checkbox and of a Radio Group. `Exchange` lets one content give way to the next, as in
   Badge, and `announce` says a text for which nothing stands on the screen.
 - What a parent stretches keeps its own width through an `Align` around it, as in Switch.
