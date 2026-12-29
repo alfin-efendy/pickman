@@ -330,11 +330,9 @@ fn a_disabled_tab_stays_chosen_and_tab_goes_to_the_first_other_one() {
     stage.key(Key::Tab);
     assert_eq!(stage.focus().as_deref(), Some("tab/general"));
     assert_eq!(held.value.borrow().as_deref(), Some("model"));
-    // It is dimmed as one piece, with its pill.
-    assert_ne!(
-        stage.fill_of(stage.part("tab/model")).fill,
-        color32(LIGHT.primary_fill)
-    );
+    // It is dimmed as one piece, with its pill, and once.
+    let pill = stage.fill_of(stage.part("tab/model")).fill;
+    assert_near(f32::from(pill.a()) / 255.0, Opacity::BASE.disabled, 0.01);
 }
 
 #[test]
@@ -408,9 +406,9 @@ fn it_has_the_measures_of_its_contract() {
 }
 
 #[test]
-fn the_panel_stands_24_below_the_list_whatever_the_spacing_of_the_application() {
+fn the_panel_stands_below_the_list_whatever_the_spacing_of_the_application() {
     let held = Held::new("general");
-    let stage = Stage::open(|ui| {
+    let mut stage = Stage::open(|ui| {
         ui.spacing_mut().item_spacing = vec2(30.0, 30.0);
         let two = TabsItem::new("general", "General").content(|ui| {
             for _ in 0..2 {
@@ -419,8 +417,12 @@ fn the_panel_stands_24_below_the_list_whatever_the_spacing_of_the_application() 
         });
         held.show_items(ui, vec![two], |tabs| tabs);
     });
-    let (list, panel) = (stage.part("list"), stage.part("panel/general"));
-    assert_eq!(panel.top() - list.bottom(), 24.0);
+    for (window, gap) in [(640.0, 24.0), (639.0, 16.0), (640.0, 24.0)] {
+        stage.resize(vec2(window, 600.0));
+        let (list, panel) = (stage.part("list"), stage.part("panel/general"));
+        assert_eq!(panel.top() - list.bottom(), gap, "in a window of {window}");
+    }
+    let panel = stage.part("panel/general");
     assert_eq!(panel.width(), 600.0, "it is as wide as its parent allows");
     // In the panel, the spacing is that of the application.
     assert_eq!(panel.height(), 50.0);

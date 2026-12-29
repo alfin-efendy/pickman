@@ -6,7 +6,7 @@ use core::fmt;
 use egui::accesskit::Role;
 use egui::{CornerRadius, Id, Rangef, Rect, Sense, Ui, UiBuilder, Vec2, WidgetInfo, vec2};
 use pickman_behavior::group::GroupDirection;
-use pickman_tokens::Space;
+use pickman_tokens::{Breakpoint, Space};
 
 use crate::shared::look::{Choices, Content, States};
 use crate::shared::{
@@ -18,8 +18,14 @@ use crate::theme::{Theme, color32};
 use look::{TabsAnswer, TabsEvent, TabsItem, TabsVariant};
 
 /// Between the list and the panel. The contract names no distance, so this is the one between the tabs and the
-/// first card in `mockups/settings-desktop.png` beside the spec.
-const PANEL_GAP: f32 = Space::BASE.s24;
+/// first card in `mockups/settings-desktop.png` and `mockups/settings-phone.png` beside the spec.
+fn panel_gap(window_width: f32) -> f32 {
+    if window_width < Breakpoint::BASE.compact {
+        Space::BASE.s16
+    } else {
+        Space::BASE.s24
+    }
+}
 
 /// Switches between parts of one page.
 ///
@@ -94,7 +100,7 @@ impl<'a> Tabs<'a> {
             let answer = self.list(ui, id);
             if let Some(chosen) = self.chosen() {
                 let content = self.items[chosen].content.take();
-                ui.add_space(PANEL_GAP);
+                ui.add_space(panel_gap(ui.ctx().content_rect().width()));
                 self.panel(ui, id, chosen, between, content);
             }
             answer

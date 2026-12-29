@@ -499,6 +499,34 @@ fn disabled_dims_the_group_once_or_one_item() {
 }
 
 #[test]
+fn the_pill_of_a_disabled_item_is_dimmed_with_it_once() {
+    let disabled = || {
+        let mut items = items();
+        items[0].disabled = true;
+        items
+    };
+    let (one, many) = (one(Some("system")), several(&["system", "light"]));
+    let single = Stage::open(|ui| {
+        one.show(ui, |ui, value| {
+            ToggleGroup::new(disabled(), value).label("Theme").show(ui).events
+        });
+    });
+    let multiple = Stage::open(|ui| {
+        many.show(ui, |ui, value| {
+            let group = ToggleGroup::multiple(disabled(), value).label("Format");
+            group.show(ui).events
+        });
+    });
+    for stage in [&single, &multiple] {
+        let pill = stage.fill_of(stage.part("item/system")).fill;
+        let alpha = f32::from(pill.a()) / 255.0;
+        assert_near(alpha, Opacity::BASE.disabled, 0.01);
+    }
+    let other = multiple.fill_of(multiple.part("item/light")).fill;
+    assert_eq!(other, color32(LIGHT.primary_fill));
+}
+
+#[test]
 fn of_two_items_with_one_value_the_first_is_chosen() {
     let held = one(Some("light"));
     let stage = Stage::open(|ui| {
