@@ -24,16 +24,20 @@ Not built yet.
 
 A name with dots, such as `color.border`, is a token of the kit. Any other length is in px: CSS pixels on the web, logical pixels in Flutter and points in egui. It is the size at a text size of 100%: icons and Spinners grow with the text.
 
+### `trigger`
+
+The Button that opens it. It has the state expanded. A press on it while the panel is open closes the panel.
+
 ### `panel`
 
-Grows from the corner nearest to the trigger.
+It grows from the corner nearest to the trigger. Its movement counts away from the trigger: a panel above the trigger moves the other way, and one beside it sideways.
 
 | Property | Value |
 |---|---|
 | Distance to its trigger or the edge of the window | 8 |
 | Maximum width | 320 |
-| Padding at the sides | 16 |
-| Padding above and below | 16 |
+| Padding at the sides | `space.s16` |
+| Padding above and below | `space.s16` |
 | Corner radius | `radius.panel` |
 | Fill | `color.background` |
 | Line | `color.border` |
@@ -66,13 +70,22 @@ Grows from the corner nearest to the trigger.
 ## States and keys
 
 - A screen reader announces it as `dialog`, by its `label`.
-- A screen reader announces the state expanded.
+- It has no states of its own. Those of its parts stand in the table below.
+
+| Part | Role | Name | States |
+|---|---|---|---|
+| `trigger` | `button` | none | expanded |
 
 | Key | What it does | Platforms |
 |---|---|---|
-| `Enter`, `Space` | On the trigger: opens the popover. | all |
-| `Escape` | Closes the popover and returns the focus to the trigger. | all |
-| `Tab` | Past the last control: closes the popover and goes on after the trigger. Before the first: closes it and goes to the trigger. | all |
+| `Enter`, `Space` | On the trigger: opens it. The focus goes to the first control inside, or to the panel itself when there is none. | all |
+| `Escape` | Closes it and returns the focus to the trigger. | all |
+| `Tab` | Past the last control: closes it and goes on after the trigger. | all |
+| `Shift+Tab` | Before the first control: closes it and goes to the trigger. | all |
+
+| Number | Value | Platforms | What it is |
+|---|---|---|---|
+| `edgeDistance` | 8 px | all | The panel keeps at least this distance to every edge of the window. |
 
 ## Motion
 
@@ -80,10 +93,10 @@ Grows from the corner nearest to the trigger.
 |---|---|---|---|---|---|
 | `panel.opacity` | it opens | from 0 to 1 | `motion.duration.d120` on `motion.curve.out` | keeps moving | all |
 | `panel.scale` | it opens | from 0.94 to 1 | `motion.duration.d200` on `motion.curve.out` | jumps to its end | all |
-| `panel.y` | it opens, travel away from the trigger | from 6 to 0 px | `motion.duration.d200` on `motion.curve.out` | jumps to its end | all |
+| `panel.y` | it opens | from -6 to 0 px | `motion.duration.d200` on `motion.curve.out` | jumps to its end | all |
 | `panel.opacity` | it closes | from 1 to 0 | `motion.duration.d120` on `motion.curve.out` | keeps moving | all |
 | `panel.scale` | it closes | from 1 to 0.97 | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
-| `panel.y` | it closes, travel away from the trigger | from 0 to 3 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
+| `panel.y` | it closes | from 0 to 3 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
 
 ## Differences between platforms
 

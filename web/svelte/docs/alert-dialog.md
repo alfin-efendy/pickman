@@ -26,7 +26,7 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `scrim`
 
-`scrim` over the whole window.
+Over the whole window. A press on it does nothing.
 
 | Property | Value |
 |---|---|
@@ -34,17 +34,26 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `card`
 
-Look and motion of a Dialog, without a close button. In Flutter a card from the bottom that cannot be dragged.
+In the middle of the window and at most 416 wide, as a Dialog. When it is higher than the window, the content scrolls, and the title and the actions stay. In Flutter a card from the bottom.
 
 | Property | Value |
 |---|---|
-| Padding at the sides | 24 |
-| Padding above and below | 24 |
-| Gap | 20 |
+| Maximum width | Flutter: 416 |
+| Padding at the sides | `space.s24` |
+| Padding above and below | `space.s24` |
+| Gap | `space.s20` |
 | Corner radius | web and egui: `radius.panel`<br>Flutter: `radius.container` |
 | Fill | `color.background` |
 | Line | `color.border` |
 | Shadow | `shadow.dialog` |
+
+### `texts`
+
+The title, and the description below it.
+
+| Property | Value |
+|---|---|
+| Gap | `space.s4` |
 
 ### `title`
 
@@ -57,6 +66,8 @@ A heading of level 2.
 
 ### `description`
 
+It also describes the dialog for a screen reader.
+
 | Property | Value |
 |---|---|
 | Text style | `text.body` |
@@ -64,11 +75,19 @@ A heading of level 2.
 
 ### `actions`
 
-Cancel is a ghost Button and stands first. In a row at the end, gap 8.
+In a row at the end, the cancel button first. When they do not fit, the row wraps and its lines stay at the end.
 
 | Property | Value |
 |---|---|
-| Gap | 8 |
+| Gap | `space.s8` |
+
+### `cancel`
+
+A ghost Button with the label `cancel`. The focus starts on it.
+
+### `action`
+
+A primary Button with the label `action`, or a destructive one with `destructive`.
 
 ## Options
 
@@ -97,21 +116,29 @@ Cancel is a ghost Button and stands first. In a row at the end, gap 8.
 
 | Event | When it fires |
 |---|---|
-| `onAction` | Fires before the dialog closes, when the user presses the action. |
+| `onAction` | A press on the action. It fires before the dialog closes. |
 
 ## States and keys
 
 - A screen reader announces it as `alertdialog`, by its `title`.
-- A screen reader announces the state expanded.
+- It has no states.
+
+| Part | Role | Name | States |
+|---|---|---|---|
+| `title` | `heading` | `title` | none |
+| `cancel` | `button` | `cancel` | none |
+| `action` | `button` | `action` | none |
 
 | Key | What it does | Platforms |
 |---|---|---|
-| `Escape` | Cancels and closes the dialog. | all |
-| `Tab` | Moves between the cancel button and the action button. Goes round inside. | all |
+| `Escape` | Cancels: closes it and returns the focus to where it was. | all |
+| `Tab`, `Shift+Tab` | Goes between the two buttons, and round. | all |
 
 | Number | Value | Platforms | What it is |
 |---|---|---|---|
 | `edgeDistance` | 16 px | web and egui | The card stays at least this far from every edge of the window. |
+| `cardDistance` | 8 px | Flutter | The card keeps this distance to the left, the right and the lower edge of the screen. |
+| `cardTop` | 16 px | Flutter | The card is at most as high as the screen without its safe areas and this. |
 
 ## Motion
 
@@ -120,18 +147,18 @@ Cancel is a ghost Button and stands first. In a row at the end, gap 8.
 | `card.y` | it opens | from 20 to 0 px | spring `motion.spring.panel` | jumps to its end | web and egui |
 | `card.scale` | it opens | 0.97, 1 | follows `card.y` | jumps to its end | web and egui |
 | `card.opacity` | it opens | from 0 to 1 | `motion.duration.d160` on `motion.curve.out` | keeps moving | web and egui |
-| `scrim.opacity` | it opens | from 0 to 1 | `motion.duration.d200` on `motion.curve.out` | keeps moving | web and egui |
-| `card.opacity` | it closes | from 1 to 0 | `motion.duration.d160` on `motion.curve.out` | keeps moving | web and egui |
-| `card.scale` | it closes | from 1 to 0.98 | `motion.duration.d160` on `motion.curve.out` | jumps to its end | web and egui |
+| `scrim.opacity` | it opens | from 0 to 1 | `motion.duration.d200` on `motion.curve.out` | keeps moving | all |
 | `card.y` | it closes | from 0 to 20 px | `motion.duration.d160` on `motion.curve.out` | jumps to its end | web and egui |
-| `scrim.opacity` | it closes | from 1 to 0 | `motion.duration.d160` on `motion.curve.out` | keeps moving | web and egui |
+| `card.scale` | it closes | from 1 to 0.98 | `motion.duration.d160` on `motion.curve.out` | jumps to its end | web and egui |
+| `card.opacity` | it closes | from 1 to 0 | `motion.duration.d160` on `motion.curve.out` | keeps moving | web and egui |
+| `scrim.opacity` | it closes | from 1 to 0 | `motion.duration.d160` on `motion.curve.out` | keeps moving | all |
 | `card.y` | it opens | from 1 to 0 of its natural size | spring `motion.spring.sheet` | jumps to its end | Flutter |
-| `scrim.opacity` | it opens | from 0 to 1 | `motion.duration.d200` on `motion.curve.out` | keeps moving | Flutter |
-| `scrim.opacity` | it closes | from 1 to 0 | `motion.duration.d160` on `motion.curve.out` | keeps moving | Flutter |
+| `card.y` | it closes | from 0 to 1 of its natural size | spring `motion.spring.sheet` | jumps to its end | Flutter |
 
 ## Differences between platforms
 
-- **Flutter**: A card from the bottom replaces the centred panel. Its radius is `container`, its shadow `shadow.dialog`. It keeps 8 from the left, right and lower edge, at most 416 wide. It cannot be dragged.
+- **Flutter**: It is a card from the bottom: modal, with a scrim, 8 from the left, the right and the lower edge, above the on-screen keyboard, and at most 416 wide in the middle. It rises from below the screen and leaves the same way.
+- **Flutter**: It cannot be dragged.
 
 ## Wording
 

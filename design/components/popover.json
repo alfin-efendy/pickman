@@ -18,67 +18,102 @@
     "align": { "type": "enum", "values": ["start", "center", "end"], "default": "start" }
   },
   "parts": {
+    "trigger": { "about": "The Button that opens it. It has the state expanded. A press on it while the panel is open closes the panel." },
     "panel": {
-      "about": "Grows from the corner nearest to the trigger.",
+      "about": "It grows from the corner nearest to the trigger. Its movement counts away from the trigger: a panel above the trigger moves the other way, and one beside it sideways.",
       "offset": 8,
       "maxWidth": 320,
-      "paddingX": 16,
-      "paddingY": 16,
+      "paddingX": "{space.s16}",
+      "paddingY": "{space.s16}",
       "radius": "{radius.panel}",
       "fill": "{color.background}",
       "line": "{color.border}",
       "shadow": "{shadow.panel}"
     }
   },
+  "numbers": {
+    "edgeDistance": { "value": 8, "unit": "px", "about": "The panel keeps at least this distance to every edge of the window." }
+  },
   "motion": [
     { "what": "panel.opacity", "when": "it opens", "from": 0, "to": 1, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
     { "what": "panel.scale", "when": "it opens", "from": 0.94, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
-    { "what": "panel.y", "when": "it opens, travel away from the trigger", "from": 6, "to": 0, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
+    { "what": "panel.y", "when": "it opens", "from": -6, "to": 0, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
     { "what": "panel.opacity", "when": "it closes", "from": 1, "to": 0, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
     { "what": "panel.scale", "when": "it closes", "from": 1, "to": 0.97, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
-    { "what": "panel.y", "when": "it closes, travel away from the trigger", "from": 0, "to": 3, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" }
+    { "what": "panel.y", "when": "it closes", "from": 0, "to": 3, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" }
   ],
   "keys": [
-    { "key": "Enter, Space", "does": "On the trigger: opens the popover." },
-    { "key": "Escape", "does": "Closes the popover and returns the focus to the trigger." },
-    { "key": "Tab", "does": "Past the last control: closes the popover and goes on after the trigger. Before the first: closes it and goes to the trigger." }
+    { "key": "Enter, Space", "does": "On the trigger: opens it. The focus goes to the first control inside, or to the panel itself when there is none." },
+    { "key": "Escape", "does": "Closes it and returns the focus to the trigger." },
+    { "key": "Tab", "does": "Past the last control: closes it and goes on after the trigger." },
+    { "key": "Shift+Tab", "does": "Before the first control: closes it and goes to the trigger." }
   ],
-  "access": {
-    "role": "dialog",
-    "name": "label",
-    "states": ["expanded"]
-  },
+  "access": { "role": "dialog", "name": "label", "parts": { "trigger": { "role": "button", "states": ["expanded"] } } },
   "fixtures": {
     "settings": {
-      "about": "A Button \"Settings\" as the trigger. Inside: a Button \"Reset\" and a Button \"Apply\".",
+      "about": "An area as wide as its parent and 320 high. In its middle stands the `trigger`, a Button \"Settings\" with its defaults. The `content` is a row with an outline Button \"Reset\" and a primary Button \"Apply\", both in `sm`, with 8 between them. In the upper corner of the area, at the start, stands a ghost Button \"Outside\" in `sm`. None of the other Buttons does anything.",
+      "uses": { "trigger": "Button", "reset": "Button", "apply": "Button", "outside": "Button" }
+    },
+    "text": {
+      "about": "The same area and the same `trigger` as in `settings`, without the other Buttons. The `content` is a column with 12 between its entries: eight Typographies with their defaults and the texts \"Rule 1 of this project.\" to \"Rule 8 of this project.\".",
       "uses": { "trigger": "Button" }
     }
   },
   "cases": [
     {
-      "it": "Enter on the trigger opens it and focuses its first control",
+      "it": "opens with Enter on the trigger and focuses its first control",
       "fixture": "settings",
+      "with": { "label": "Settings" },
       "do": [{ "focus": "trigger.control" }, { "key": "Enter" }],
-      "expect": { "visible": { "panel": true }, "access": { "role": "dialog", "name": "Settings" } }
+      "expect": {
+        "events": [["onOpenChange", true]],
+        "focus": "reset.control",
+        "visible": { "panel": true },
+        "access": { "role": "dialog", "name": "Settings" },
+        "accessOf": { "trigger.control": { "role": "button", "expanded": true } }
+      }
     },
     {
-      "it": "Escape closes it and returns the focus",
+      "it": "closes with Escape and returns the focus",
       "fixture": "settings",
+      "with": { "label": "Settings" },
       "do": [{ "focus": "trigger.control" }, { "key": "Enter" }, { "key": "Escape" }],
-      "expect": {
-        "events": [["onOpenChange", true], ["onOpenChange", false]],
-        "focus": "trigger.control",
-        "visible": { "panel": false }
-      }
+      "expect": { "events": [["onOpenChange", true], ["onOpenChange", false]], "focus": "trigger.control", "visible": { "panel": false } }
     },
     {
-      "it": "a press on the trigger closes it",
+      "it": "closes on a press outside",
       "fixture": "settings",
+      "with": { "label": "Settings" },
+      "do": [{ "focus": "trigger.control" }, { "key": "Enter" }, { "press": "outside.control" }],
+      "expect": { "events": [["onOpenChange", true], ["onOpenChange", false]], "visible": { "panel": false } }
+    },
+    {
+      "it": "closes on a press on its trigger",
+      "fixture": "settings",
+      "with": { "label": "Settings" },
       "do": [{ "focus": "trigger.control" }, { "key": "Enter" }, { "press": "trigger.control" }],
-      "expect": {
-        "events": [["onOpenChange", true], ["onOpenChange", false]],
-        "visible": { "panel": false }
-      }
+      "expect": { "events": [["onOpenChange", true], ["onOpenChange", false]], "visible": { "panel": false } }
+    },
+    {
+      "it": "focuses the panel itself when there is no control inside",
+      "fixture": "text",
+      "with": { "label": "Settings" },
+      "do": [{ "focus": "trigger.control" }, { "key": "Enter" }],
+      "expect": { "focus": "panel", "visible": { "panel": true } }
+    },
+    {
+      "it": "closes with Tab past its last control",
+      "fixture": "settings",
+      "with": { "label": "Settings" },
+      "do": [{ "focus": "trigger.control" }, { "key": "Enter" }, { "key": "Tab" }, { "key": "Tab" }],
+      "expect": { "events": [["onOpenChange", true], ["onOpenChange", false]], "visible": { "panel": false } }
+    },
+    {
+      "it": "closes with Shift+Tab before its first control and goes to the trigger",
+      "fixture": "settings",
+      "with": { "label": "Settings" },
+      "do": [{ "focus": "trigger.control" }, { "key": "Enter" }, { "key": "Shift+Tab" }],
+      "expect": { "events": [["onOpenChange", true], ["onOpenChange", false]], "focus": "trigger.control", "visible": { "panel": false } }
     }
   ]
 }

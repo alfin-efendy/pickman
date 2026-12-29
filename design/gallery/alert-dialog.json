@@ -3,12 +3,14 @@
     {
       "name": "destructive",
       "fixture": "delete-sessions",
-      "with": { "open": true, "title": "Delete 1,284 sessions?", "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.", "action": "Delete sessions", "cancel": "Keep them", "destructive": true }
-    },
-    {
-      "name": "closed",
-      "fixture": "delete-sessions",
-      "with": { "title": "Delete 1,284 sessions?", "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.", "action": "Delete sessions", "cancel": "Keep them", "destructive": true }
+      "with": {
+        "title": "Delete 1,284 sessions?",
+        "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.",
+        "action": "Delete sessions",
+        "cancel": "Keep them",
+        "destructive": true,
+        "open": true
+      }
     },
     {
       "name": "not-destructive",
@@ -16,9 +18,54 @@
       "with": { "open": true, "title": "Sign out?", "description": "You will need to sign in again to continue.", "action": "Sign out", "cancel": "Stay signed in" }
     },
     {
+      "name": "closed",
+      "fixture": "delete-sessions",
+      "with": {
+        "title": "Delete 1,284 sessions?",
+        "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.",
+        "action": "Delete sessions",
+        "cancel": "Keep them",
+        "destructive": true
+      }
+    },
+
+    {
+      "name": "higher-than-its-window",
+      "fixture": "delete-sessions",
+      "with": {
+        "title": "Delete 1,284 sessions?",
+        "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.",
+        "action": "Delete sessions",
+        "cancel": "Keep them",
+        "destructive": true,
+        "open": true
+      },
+      "window": { "width": 390, "height": 180 }
+    },
+    {
+      "name": "long-text",
+      "fixture": "delete-sessions",
+      "with": {
+        "title": "Delete 1,284 sessions and everything the agent has written down in them?",
+        "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.",
+        "action": "Delete all sessions",
+        "cancel": "Keep all of them on this device",
+        "destructive": true,
+        "open": true
+      },
+      "window": { "width": 390, "height": 500 }
+    },
+    {
       "name": "large-text",
       "fixture": "delete-sessions",
-      "with": { "open": true, "title": "Delete 1,284 sessions?", "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.", "action": "Delete sessions", "cancel": "Keep them", "destructive": true },
+      "with": {
+        "title": "Delete 1,284 sessions?",
+        "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.",
+        "action": "Delete sessions",
+        "cancel": "Keep them",
+        "destructive": true,
+        "open": true
+      },
       "textScale": 2,
       "window": { "width": 600, "height": 600 }
     }

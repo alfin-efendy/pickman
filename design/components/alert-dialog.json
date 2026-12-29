@@ -23,117 +23,144 @@
     "destructive": { "type": "boolean", "default": false, "about": "The action is a destructive Button instead of a primary one." },
     "trigger": { "type": "content", "about": "Opens it. An application can also open it by `open`." }
   },
-  "events": {
-    "onAction": "Fires before the dialog closes, when the user presses the action."
-  },
+  "events": { "onAction": "A press on the action. It fires before the dialog closes." },
   "parts": {
-    "scrim": {
-      "about": "`scrim` over the whole window.",
-      "fill": "{color.scrim}"
-    },
+    "scrim": { "about": "Over the whole window. A press on it does nothing.", "fill": "{color.scrim}" },
     "card": {
-      "about": "Look and motion of a Dialog, without a close button. In Flutter a card from the bottom that cannot be dragged.",
+      "about": "In the middle of the window and at most 416 wide, as a Dialog. When it is higher than the window, the content scrolls, and the title and the actions stay. In Flutter a card from the bottom.",
       "on": "page",
-      "paddingX": 24,
-      "paddingY": 24,
-      "gap": 20,
+      "maxWidth": { "device": { "touch": 416 } },
+      "paddingX": "{space.s24}",
+      "paddingY": "{space.s24}",
+      "gap": "{space.s20}",
       "radius": { "device": { "pointer": "{radius.panel}", "touch": "{radius.container}" } },
       "fill": "{color.background}",
       "line": "{color.border}",
       "shadow": "{shadow.dialog}"
     },
-    "title": {
-      "about": "A heading of level 2.",
-      "on": "card",
-      "text": "{text.heading}",
-      "color": "{color.foreground}"
-    },
-    "description": {
-      "on": "card",
-      "text": "{text.body}",
-      "color": "{color.mutedForeground}"
-    },
+    "texts": { "about": "The title, and the description below it.", "on": "card", "gap": "{space.s4}" },
+    "title": { "about": "A heading of level 2.", "on": "card", "text": "{text.heading}", "color": "{color.foreground}" },
+    "description": { "about": "It also describes the dialog for a screen reader.", "on": "card", "text": "{text.body}", "color": "{color.mutedForeground}" },
     "actions": {
-      "about": "Cancel is a ghost Button and stands first. In a row at the end, gap 8.",
-      "gap": 8
-    }
+      "about": "In a row at the end, the cancel button first. When they do not fit, the row wraps and its lines stay at the end.",
+      "on": "card",
+      "gap": "{space.s8}"
+    },
+    "cancel": { "about": "A ghost Button with the label `cancel`. The focus starts on it." },
+    "action": { "about": "A primary Button with the label `action`, or a destructive one with `destructive`." }
   },
   "numbers": {
-    "edgeDistance": { "value": 16, "unit": "px", "only": ["web", "egui"], "about": "The card stays at least this far from every edge of the window." }
+    "edgeDistance": { "value": 16, "unit": "px", "only": ["web", "egui"], "about": "The card stays at least this far from every edge of the window." },
+    "cardDistance": { "value": 8, "unit": "px", "only": ["flutter"], "about": "The card keeps this distance to the left, the right and the lower edge of the screen." },
+    "cardTop": { "value": 16, "unit": "px", "only": ["flutter"], "about": "The card is at most as high as the screen without its safe areas and this." }
   },
   "motion": [
     { "what": "card.y", "when": "it opens", "only": ["web", "egui"], "from": 20, "to": 0, "spring": "{motion.spring.panel}" },
-    { "what": "card.scale", "when": "it opens", "only": ["web", "egui"], "from": 0.97, "to": 1, "follows": "card.y", "values": [0.97, 1] },
+    { "what": "card.scale", "when": "it opens", "only": ["web", "egui"], "follows": "card.y", "values": [0.97, 1] },
     { "what": "card.opacity", "when": "it opens", "only": ["web", "egui"], "from": 0, "to": 1, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
-    { "what": "scrim.opacity", "when": "it opens", "only": ["web", "egui"], "from": 0, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
-    { "what": "card.opacity", "when": "it closes", "only": ["web", "egui"], "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
-    { "what": "card.scale", "when": "it closes", "only": ["web", "egui"], "from": 1, "to": 0.98, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "scrim.opacity", "when": "it opens", "from": 0, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
     { "what": "card.y", "when": "it closes", "only": ["web", "egui"], "from": 0, "to": 20, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
-    { "what": "scrim.opacity", "when": "it closes", "only": ["web", "egui"], "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "card.scale", "when": "it closes", "only": ["web", "egui"], "from": 1, "to": 0.98, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "card.opacity", "when": "it closes", "only": ["web", "egui"], "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "scrim.opacity", "when": "it closes", "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
     { "what": "card.y", "when": "it opens", "only": ["flutter"], "unit": "share", "from": 1, "to": 0, "spring": "{motion.spring.sheet}" },
-    { "what": "scrim.opacity", "when": "it opens", "only": ["flutter"], "from": 0, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
-    { "what": "scrim.opacity", "when": "it closes", "only": ["flutter"], "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" }
+    { "what": "card.y", "when": "it closes", "only": ["flutter"], "unit": "share", "from": 0, "to": 1, "spring": "{motion.spring.sheet}" }
   ],
   "keys": [
-    { "key": "Escape", "does": "Cancels and closes the dialog." },
-    { "key": "Tab", "does": "Moves between the cancel button and the action button. Goes round inside." }
+    { "key": "Escape", "does": "Cancels: closes it and returns the focus to where it was." },
+    { "key": "Tab, Shift+Tab", "does": "Goes between the two buttons, and round." }
   ],
   "access": {
     "role": "alertdialog",
     "name": "title",
-    "states": ["expanded"]
+    "parts": { "title": { "role": "heading", "name": "title" }, "cancel": { "role": "button", "name": "cancel" }, "action": { "role": "button", "name": "action" } }
   },
   "fixtures": {
     "delete-sessions": {
-      "about": "Title \"Delete 1,284 sessions?\", description \"This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.\", action \"Delete sessions\", cancel \"Keep them\", destructive.",
-      "uses": {}
+      "about": "The Alert Dialog with the options of the case. Its `trigger` is a destructive Button \"Delete all…\" in `sm`.",
+      "uses": { "trigger": "Button" }
     }
   },
   "cases": [
     {
-      "it": "the focus starts on cancel",
-      "with": { "open": true, "title": "Delete 1,284 sessions?", "description": "This frees 3.2 GB and cannot be undone.", "action": "Delete sessions", "cancel": "Keep them", "destructive": true },
-      "do": [],
-      "expect": { "focus": "actions", "access": { "role": "alertdialog", "name": "Delete 1,284 sessions?", "description": "This frees 3.2 GB and cannot be undone." } }
-    },
-    {
-      "it": "Enter on cancel closes it and fires no onAction",
-      "with": { "open": true, "title": "Delete 1,284 sessions?", "description": "This frees 3.2 GB and cannot be undone.", "action": "Delete sessions", "cancel": "Keep them", "destructive": true },
-      "do": [{ "key": "Enter" }],
+      "it": "opens with the focus on cancel",
+      "fixture": "delete-sessions",
+      "with": {
+        "title": "Delete 1,284 sessions?",
+        "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.",
+        "action": "Delete sessions",
+        "cancel": "Keep them",
+        "destructive": true
+      },
+      "do": [{ "press": "trigger.control" }],
       "expect": {
-        "events": [["onOpenChange", false]],
-        "visible": { "card": false }
+        "events": [["onOpenChange", true]],
+        "focus": "cancel",
+        "access": {
+          "role": "alertdialog",
+          "name": "Delete 1,284 sessions?",
+          "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are."
+        },
+        "accessOf": { "title": { "role": "heading", "level": 2, "name": "Delete 1,284 sessions?" } }
       }
     },
     {
-      "it": "Escape cancels and closes it",
-      "with": { "open": true, "title": "Delete 1,284 sessions?", "description": "This frees 3.2 GB and cannot be undone.", "action": "Delete sessions", "cancel": "Keep them", "destructive": true },
-      "do": [{ "key": "Escape" }],
-      "expect": {
-        "events": [["onOpenChange", false]],
-        "visible": { "card": false }
-      }
+      "it": "closes with Enter on cancel and fires no onAction",
+      "fixture": "delete-sessions",
+      "with": {
+        "title": "Delete 1,284 sessions?",
+        "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.",
+        "action": "Delete sessions",
+        "cancel": "Keep them",
+        "destructive": true
+      },
+      "do": [{ "press": "trigger.control" }, { "key": "Enter" }],
+      "expect": { "events": [["onOpenChange", true], ["onOpenChange", false]], "focus": "trigger.control", "visible": { "card": false } }
     },
     {
-      "it": "a press on the scrim changes nothing",
-      "with": { "open": true, "title": "Delete 1,284 sessions?", "description": "This frees 3.2 GB and cannot be undone.", "action": "Delete sessions", "cancel": "Keep them", "destructive": true },
-      "do": [{ "press": "scrim" }],
-      "expect": {
-        "events": [],
-        "visible": { "card": true }
-      }
+      "it": "closes with Escape and fires no onAction",
+      "fixture": "delete-sessions",
+      "with": {
+        "title": "Delete 1,284 sessions?",
+        "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.",
+        "action": "Delete sessions",
+        "cancel": "Keep them",
+        "destructive": true
+      },
+      "do": [{ "press": "trigger.control" }, { "key": "Escape" }],
+      "expect": { "events": [["onOpenChange", true], ["onOpenChange", false]], "focus": "trigger.control", "visible": { "card": false } }
     },
     {
-      "it": "the action fires onAction once and closes it",
-      "with": { "open": true, "title": "Delete 1,284 sessions?", "description": "This frees 3.2 GB and cannot be undone.", "action": "Delete sessions", "cancel": "Keep them", "destructive": true },
-      "do": [{ "key": "Tab" }, { "key": "Enter" }],
-      "expect": {
-        "events": [["onAction"], ["onOpenChange", false]],
-        "visible": { "card": false }
-      }
+      "it": "changes nothing on a press on the scrim",
+      "fixture": "delete-sessions",
+      "with": {
+        "title": "Delete 1,284 sessions?",
+        "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.",
+        "action": "Delete sessions",
+        "cancel": "Keep them",
+        "destructive": true
+      },
+      "do": [{ "press": "trigger.control" }, { "press": "scrim" }],
+      "expect": { "events": [["onOpenChange", true]], "visible": { "card": true } }
+    },
+    {
+      "it": "fires onAction once and closes on a press on the action",
+      "fixture": "delete-sessions",
+      "with": {
+        "title": "Delete 1,284 sessions?",
+        "description": "This frees 3.2 GB and cannot be undone. The files in your projects stay as they are.",
+        "action": "Delete sessions",
+        "cancel": "Keep them",
+        "destructive": true
+      },
+      "do": [{ "press": "trigger.control" }, { "press": "action" }],
+      "expect": { "events": [["onOpenChange", true], ["onAction"], ["onOpenChange", false]], "visible": { "card": false } }
     }
   ],
   "differences": {
-    "flutter": ["A card from the bottom replaces the centred panel. Its radius is `container`, its shadow `shadow.dialog`. It keeps 8 from the left, right and lower edge, at most 416 wide. It cannot be dragged."]
+    "flutter": [
+      "It is a card from the bottom: modal, with a scrim, 8 from the left, the right and the lower edge, above the on-screen keyboard, and at most 416 wide in the middle. It rises from below the screen and leaves the same way.",
+      "It cannot be dragged."
+    ]
   }
 }
