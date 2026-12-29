@@ -18,7 +18,11 @@ Not built yet.
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Badge;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Badge::new("New").variant(BadgeVariant::Primary).show(ui);
+```
 
 ## Parts
 

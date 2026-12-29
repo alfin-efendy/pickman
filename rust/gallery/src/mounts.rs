@@ -35,7 +35,13 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Alert Dialog
 
     // Badge
-    // not built yet
+    Mounted {
+        name: "badge",
+        mount: Some(mount_badge),
+        example: ("primary", crate::components::badge::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Badge
 
     // Button
@@ -158,7 +164,25 @@ pub static COMPONENTS: &[Mounted] = &[
 // end of Alert Dialog
 
 // Badge
-// not built yet
+use pickman_egui::{Badge, BadgeVariant};
+
+/// Badge with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_badge(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>) {
+    let mut component = Badge::new(options.needed("label", options.text("label")));
+    if let Some(variant) = options.text("variant").and_then(BadgeVariant::named) {
+        component = component.variant(variant);
+    }
+    if let Some(icon) = options.icon("icon") {
+        component = component.icon(icon);
+    }
+    if let Some(loading) = options.flag("loading") {
+        component = component.loading(loading);
+    }
+    if let Some(live) = options.flag("live") {
+        component = component.live(live);
+    }
+    component.show(ui);
+}
 // end of Badge
 
 // Button

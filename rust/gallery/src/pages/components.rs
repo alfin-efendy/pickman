@@ -15,7 +15,22 @@ pub static PAGES: &[Page] = &[
     // end of Alert Dialog
 
     // Badge
-    // not built yet
+    Page {
+        name: "badge",
+        examples: &[
+            Example { name: "primary", moves: false, draw: crate::components::badge::example::example },
+            Example { name: "secondary", moves: false, draw: |ui| mounted(ui, "badge", "secondary", None, Options::default().with("label", "Default")) },
+            Example { name: "outline", moves: false, draw: |ui| mounted(ui, "badge", "outline", None, Options::default().with("label", "Outline").with("variant", "outline")) },
+            Example { name: "success", moves: false, draw: |ui| mounted(ui, "badge", "success", None, Options::default().with("label", "Active").with("variant", "success")) },
+            Example { name: "warning", moves: false, draw: |ui| mounted(ui, "badge", "warning", None, Options::default().with("label", "Expiring").with("variant", "warning")) },
+            Example { name: "destructive", moves: false, draw: |ui| mounted(ui, "badge", "destructive", None, Options::default().with("label", "Error").with("variant", "destructive")) },
+            Example { name: "with-icon", moves: false, draw: |ui| mounted(ui, "badge", "with-icon", None, Options::default().with("label", "Connected").with("variant", "success").with("icon", "check")) },
+            Example { name: "loading", moves: true, draw: |ui| mounted(ui, "badge", "loading", None, Options::default().with("label", "Syncing").with("loading", true)) },
+            Example { name: "loading-with-icon", moves: true, draw: |ui| mounted(ui, "badge", "loading-with-icon", None, Options::default().with("label", "Syncing").with("loading", true).with("icon", "info")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "badge", "large-text", None, Options::default().with("label", "New").with("variant", "primary")) },
+            Example { name: "large-text-with-icon", moves: false, draw: |ui| mounted(ui, "badge", "large-text-with-icon", None, Options::default().with("label", "Connected").with("variant", "success").with("icon", "check")) },
+        ],
+    },
     // end of Badge
 
     // Button
