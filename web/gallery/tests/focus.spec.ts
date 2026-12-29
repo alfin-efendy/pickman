@@ -146,6 +146,16 @@ test.describe("the focus in the panel of Tabs", () => {
       })
   })
 
+  test("goes to the first button when a dialog around the panel opens", async ({ open }) => {
+    await open("panels", { with: { modal: true } }, async (page) => {
+      await page.locator("dialog").evaluate((dialog) => (dialog as HTMLDialogElement).showModal())
+      await settle(page)
+      expect(await focusedPart(page)).toBe("reset")
+      expect(await goBy(page, "Tab")).toBe("tab/one")
+      expect(await goBy(page, "Tab")).toBe("one/first")
+    })
+  })
+
   /** On the first button in the panel, from a key. */
   async function goInside(page: Page) {
     for (let presses = 0; presses < 3; presses++) await page.keyboard.press("Tab")

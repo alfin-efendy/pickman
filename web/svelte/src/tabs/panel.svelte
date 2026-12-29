@@ -36,7 +36,15 @@
     const look = () => (isEmpty = first() === undefined)
     look()
     const changes = new MutationObserver(look)
-    changes.observe(panel, { subtree: true, childList: true, attributes: true })
+    const visibility = ["open", "hidden", "inert", "style", "class", "disabled"]
+    changes.observe(panel, {
+      subtree: true,
+      childList: true,
+      attributeFilter: [...visibility, "tabindex", "href", "contenteditable", "controls", "type"],
+    })
+    // The whole panel may have started out of sight, as in a closed dialog.
+    for (let at = panel.parentElement; at; at = at.parentElement)
+      changes.observe(at, { attributeFilter: visibility })
     return () => changes.disconnect()
   }
 

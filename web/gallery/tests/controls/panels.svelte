@@ -3,9 +3,15 @@
   import { Tabs } from "@pickman/svelte/tabs"
 
   type Inside = "text" | "button" | "two" | "disabled" | "inert" | "hidden"
-  type Props = { value?: string; one?: Inside; two?: Inside; onPress?: (value: unknown) => void }
+  type Props = {
+    value?: string
+    one?: Inside
+    two?: Inside
+    modal?: boolean
+    onPress?: (value: unknown) => void
+  }
 
-  let { value = "one", one = "button", two = "button", onPress }: Props = $props()
+  let { value = "one", one = "button", two = "button", modal = false, onPress }: Props = $props()
 </script>
 
 {#snippet inside(what: Inside, name: string)}
@@ -21,14 +27,18 @@
 {#snippet first()}{@render inside(one, "one")}{/snippet}
 {#snippet second()}{@render inside(two, "two")}{/snippet}
 
-<button data-part="reset">Before</button>
-<Tabs
-  label="Panels"
-  items={[
-    { value: "one", label: "One", content: first },
-    { value: "two", label: "Two", content: second },
-  ]}
-  {value}
-  onValueChange={onPress}
-/>
-<button data-part="after">After</button>
+{#snippet controls()}
+  <button data-part="reset">Before</button>
+  <Tabs
+    label="Panels"
+    items={[
+      { value: "one", label: "One", content: first },
+      { value: "two", label: "Two", content: second },
+    ]}
+    {value}
+    onValueChange={onPress}
+  />
+  <button data-part="after">After</button>
+{/snippet}
+
+{#if modal}<dialog>{@render controls()}</dialog>{:else}{@render controls()}{/if}
