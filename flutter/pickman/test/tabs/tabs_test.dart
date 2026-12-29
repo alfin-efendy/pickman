@@ -1,5 +1,8 @@
 // What the cases of design/components/tabs.json cannot say.
 
+import 'dart:ui';
+
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,432 +10,570 @@ import 'package:pickman/pickman.dart';
 
 import '../shared/stage.dart';
 
-/// Holds the value of a Tabs, as an application does.
-class TabsChoice extends StatefulWidget {
-  const TabsChoice({
+const light = PmColors.light;
+
+/// The spring `pill` after 100 ms, from design/vectors/springs.json.
+const pillAfter100 = 0.406783;
+
+/// The line lets what it lies on shine through.
+final lineOnPage = Color(
+  Color.alphaBlend(light.border, light.background).toARGB32(),
+);
+
+final control = find.byType(PmTabs);
+
+const settings = [
+  PmTabsItem(value: 'general', label: 'General', content: Text('First panel')),
+  PmTabsItem(value: 'model', label: 'Model', content: Text('Second panel')),
+  PmTabsItem(
+    value: 'permissions',
+    label: 'Permissions',
+    content: Text('Third panel'),
+  ),
+];
+
+/// Holds the value of Tabs, as an application does.
+class Settings extends StatefulWidget {
+  const Settings({
     super.key,
     this.value,
+    this.items = settings,
     this.variant = PmTabsVariant.pill,
     this.stretch = false,
-    this.reduced = false,
   });
 
   final String? value;
+  final List<PmTabsItem> items;
   final PmTabsVariant variant;
   final bool stretch;
-  final bool reduced;
 
   @override
-  State<TabsChoice> createState() => TabsChoiceState();
+  State<Settings> createState() => SettingsState();
 }
 
-class TabsChoiceState extends State<TabsChoice> {
+class SettingsState extends State<Settings> {
   late String? value = widget.value;
   final told = <String>[];
+
+  void set(String? next) => setState(() => value = next);
 
   @override
   Widget build(BuildContext context) => PmTabs(
     label: 'Settings',
-    items: [
-      PmTabsItem(
-        value: 'general',
-        label: 'General',
-        content: const Text('General panel'),
-      ),
-      PmTabsItem(
-        value: 'model',
-        label: 'Model',
-        content: const Text('Model panel'),
-      ),
-      PmTabsItem(
-        value: 'keys',
-        label: 'Keys',
-        content: const Text('Keys panel'),
-      ),
-    ],
+    items: widget.items,
     value: value,
-    onValueChange: (v) {
-      told.add(v);
-      setState(() => value = v);
+    onValueChange: (next) {
+      told.add(next);
+      set(next);
     },
     variant: widget.variant,
     stretch: widget.stretch,
   );
 }
 
-/// A panel with a Button that can take focus.
-class TabsWithFocusable extends StatefulWidget {
-  const TabsWithFocusable({super.key});
-
-  @override
-  State<TabsWithFocusable> createState() => _TabsWithFocusableState();
-}
-
-class _TabsWithFocusableState extends State<TabsWithFocusable> {
-  String? value = 'general';
-
-  @override
-  Widget build(BuildContext context) => PmTabs(
-    label: 'Settings',
-    items: [
-      PmTabsItem(
-        value: 'general',
-        label: 'General',
-        content: const Text('No focusable here'),
-      ),
-      PmTabsItem(
-        value: 'model',
-        label: 'Model',
-        content: PmButton(label: 'Save', onPress: () {}),
-      ),
-    ],
-    value: value,
-    onValueChange: (v) => setState(() => value = v),
-  );
-}
-
 void main() {
-  // AC2: Panel animation – old panel gone immediately, new one enters with opacity and from 4 below.
-  group('panel animation', () {
-    testWidgets('the old panel is gone in the next frame', (tester) async {
-      await tester.pumpWidget(app(const TabsChoice(value: 'general')));
-      await tester.pumpAndSettle();
+  SettingsState tabs(WidgetTester tester) =>
+      tester.state(find.byType(Settings));
 
-      // General panel is shown.
-      expect(find.text('General panel'), findsOneWidget);
+  /// The place of a tab: that of its text, with its padding and its height.
+  Rect tabOf(WidgetTester tester, String label, {bool isLine = false}) {
+    final text = tester.getRect(find.text(label).first);
+    final (across, down) = isLine ? (12.0, 24.0) : (14.0, 20.0);
+    return Rect.fromLTRB(
+      text.left - across,
+      text.center.dy - down,
+      text.right + across,
+      text.center.dy + down,
+    );
+  }
 
-      // Choose Model.
-      await tab(tester);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pump();
+  Offset besideTextOf(WidgetTester tester, String label) =>
+      tabOf(tester, label).topCenter + const Offset(0, 5);
 
-      // The old panel is gone immediately.
-      expect(find.text('General panel'), findsNothing);
-      // The new panel is there.
-      expect(find.text('Model panel'), findsOneWidget);
+  group('the variant pill', () {
+    testWidgets('the chosen tab stands on its pill in primary.on, and the '
+        'others in mutedForeground on the list', (tester) async {
+      await tester.pumpWidget(app(const Settings(value: 'model')));
+      final shown = await shownBy(tester);
+      Set<Color> colors(String label) =>
+          shown.within(tester.getRect(find.text(label).first));
+      expect(shown.at(besideTextOf(tester, 'Model')), light.primaryFill);
+      expect(colors('Model'), contains(light.primaryOn));
+      expect(shown.at(besideTextOf(tester, 'General')), light.card);
+      expect(colors('General'), contains(light.mutedForeground));
+      expect(tester.hasRunningAnimations, isFalse);
     });
 
-    testWidgets('the new panel enters with opacity from 0 to 1 in d200', (
-      tester,
-    ) async {
-      await tester.pumpWidget(app(const TabsChoice(value: 'general')));
+    testWidgets('the text changes its colour at the edge of the pill while it '
+        'passes', (tester) async {
+      await tester.pumpWidget(app(const Settings(value: 'general')));
       await tester.pumpAndSettle();
-
-      // Choose Model.
-      await tab(tester);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      final from = tabOf(tester, 'General');
+      final to = tabOf(tester, 'Permissions');
+      tabs(tester).set('permissions');
       await tester.pump();
-
-      // At 0 ms: opacity should be near 0 (the from value).
-      final panelFinder = find.text('Model panel');
-      expect(panelFinder, findsOneWidget);
-
-      // The panel's ancestor Opacity should start near 0.
-      final opacityWidget0 = _panelOpacity(tester, 'Model panel');
-      expect(opacityWidget0, closeTo(0, 0.1));
-
-      // At 100 ms: should be on the way.
       await tester.pump(const Duration(milliseconds: 100));
-      final opacityWidget100 = _panelOpacity(tester, 'Model panel');
-      expect(opacityWidget100, greaterThan(0.1));
-      expect(opacityWidget100, lessThan(1.0));
-
-      // At 200 ms: should be near 1.
-      await tester.pump(const Duration(milliseconds: 100));
-      final opacityWidget200 = _panelOpacity(tester, 'Model panel');
-      expect(opacityWidget200, closeTo(1.0, 0.05));
+      final left = from.left + (to.left - from.left) * pillAfter100;
+      final right = left + from.width + (to.width - from.width) * pillAfter100;
+      final shown = await shownBy(tester);
+      final seen = <bool>{};
+      for (final label in ['General', 'Model', 'Permissions']) {
+        final text = tester.getRect(find.text(label).first);
+        for (var x = text.left.ceil() + 1; x < text.right - 1; x++) {
+          if ((x - left).abs() < 2 || (x - right).abs() < 2) continue;
+          final isInside = x > left && x < right;
+          final color = shown.at(Offset(x.toDouble(), text.center.dy));
+          expect(
+            color,
+            isInside
+                ? anyOf(light.primaryOn, light.primaryFill)
+                : anyOf(light.mutedForeground, light.card),
+          );
+          if (color == light.primaryOn) seen.add(true);
+          if (color == light.mutedForeground) seen.add(false);
+        }
+      }
+      expect(seen, {true, false});
     });
 
-    testWidgets('the new panel enters from 4 below and reaches 0 in d200', (
+    testWidgets('its list has 4 around the tabs and between them', (
       tester,
     ) async {
-      await tester.pumpWidget(app(const TabsChoice(value: 'general')));
-      await tester.pumpAndSettle();
-
-      // Record the panel Y position.
-      final generalPanelRect = tester.getRect(find.text('General panel'));
-
-      // Choose Model.
-      await tab(tester);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pump();
-
-      // At 0 ms: the new panel should be offset by ~4 below.
-      final modelPanelRect0 = tester.getRect(find.text('Model panel'));
-      // The Y offset from where it should be (same position as general panel was).
-      final offset0 = modelPanelRect0.top - generalPanelRect.top;
-      expect(offset0, closeTo(4, 0.5));
-
-      // At 200 ms: the offset should be near 0.
-      await tester.pump(const Duration(milliseconds: 200));
-      final modelPanelRect200 = tester.getRect(find.text('Model panel'));
-      final offset200 = modelPanelRect200.top - generalPanelRect.top;
-      expect(offset200, closeTo(0, 0.5));
+      await tester.pumpWidget(app(const Settings(value: 'general')));
+      final general = tabOf(tester, 'General');
+      expect(tabOf(tester, 'Model').left - general.right, closeTo(4, 0.01));
+      final shown = await shownBy(tester);
+      expect(shown.at(general.topCenter - const Offset(0, 3.5)), light.card);
+      expect(
+        shown.at(general.topCenter - const Offset(0, 5)),
+        light.background,
+      );
     });
   });
 
-  // AC3: variant 'line' – list has a border on its lower edge, mark is 1 high in primary.outline.
-  group('variant line', () {
-    testWidgets('the list has a bottom border in the line variant', (
-      tester,
-    ) async {
+  group('the variant line', () {
+    testWidgets('the list has a line along its lower edge only, and the mark '
+        'lies on it, 1 high', (tester) async {
       await tester.pumpWidget(
-        app(const TabsChoice(value: 'general', variant: PmTabsVariant.line)),
+        app(const Settings(value: 'general', variant: PmTabsVariant.line)),
       );
-      await tester.pumpAndSettle();
-
-      // Find the DecoratedBox that wraps the list.
-      final decorated = find.byType(DecoratedBox);
-      expect(decorated, findsWidgets);
-
-      // At least one should have a bottom border.
-      var found = false;
-      for (final element in decorated.evaluate()) {
-        final widget = element.widget as DecoratedBox;
-        if (widget.decoration case BoxDecoration(:final border)) {
-          if (border is Border && border.bottom.width == 1) {
-            expect(border.bottom.color, PmColors.light.border);
-            expect(border.top, BorderSide.none);
-            expect(border.left, BorderSide.none);
-            expect(border.right, BorderSide.none);
-            found = true;
-          }
-        }
-      }
-      expect(found, isTrue, reason: 'line variant should have a bottom border');
-    });
-
-    testWidgets('a tab of the variant line is 48 high', (tester) async {
-      await tester.pumpWidget(
-        app(const TabsChoice(value: 'general', variant: PmTabsVariant.line)),
-      );
-      await tester.pumpAndSettle();
-
-      // Find a SizedBox with height 48 (the tab height in line variant for touch).
-      final sizedBoxes = find.byType(SizedBox);
-      var found48 = false;
-      for (final element in sizedBoxes.evaluate()) {
-        final widget = element.widget as SizedBox;
-        if (widget.height == 48) {
-          found48 = true;
-          break;
-        }
+      final general = tabOf(tester, 'General', isLine: true);
+      final model = tabOf(tester, 'Model', isLine: true);
+      final shown = await shownBy(tester);
+      final lowest = general.bottom - 0.5;
+      expect(shown.at(Offset(general.center.dx, lowest)), light.primaryOutline);
+      expect(shown.at(Offset(model.center.dx, lowest)), lineOnPage);
+      // Between two tabs too.
+      expect(shown.at(Offset(general.right + 2, lowest)), lineOnPage);
+      for (final tab in [general, model]) {
+        expect(shown.at(Offset(tab.center.dx, lowest - 1)), light.background);
+        expect(
+          shown.at(tab.topCenter + const Offset(0, 0.5)),
+          light.background,
+        );
       }
       expect(
-        found48,
-        isTrue,
-        reason: 'a tab in the line variant should be 48 high',
+        shown.at(general.centerLeft + const Offset(0.5, 0)),
+        light.background,
+      );
+      expect(
+        shown.within(tester.getRect(find.text('General'))),
+        contains(light.foreground),
       );
     });
 
-    testWidgets('the mark glides on pill spring, same as variant pill', (
+    testWidgets('the mark glides on the spring pill', (tester) async {
+      await tester.pumpWidget(
+        app(const Settings(value: 'general', variant: PmTabsVariant.line)),
+      );
+      await tester.pumpAndSettle();
+      final from = tabOf(tester, 'General', isLine: true);
+      final to = tabOf(tester, 'Permissions', isLine: true);
+      tabs(tester).set('permissions');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final left = from.left + (to.left - from.left) * pillAfter100;
+      final right = left + from.width + (to.width - from.width) * pillAfter100;
+      final shown = await shownBy(tester);
+      final y = from.bottom - 0.5;
+      expect(shown.at(Offset(left + 2, y)), light.primaryOutline);
+      expect(shown.at(Offset(right - 2, y)), light.primaryOutline);
+      expect(shown.at(Offset(left - 2, y)), lineOnPage);
+      expect(shown.at(Offset(right + 2, y)), lineOnPage);
+    });
+
+    testWidgets('a tab is 48 high', (tester) async {
+      await tester.pumpWidget(
+        app(
+          const Settings(
+            variant: PmTabsVariant.line,
+            items: [
+              PmTabsItem(
+                value: 'general',
+                label: 'General',
+                content: SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      );
+      // The panel is empty, and stands 16 below the list.
+      expect(tester.getSize(control).height, 48 + 16);
+    });
+  });
+
+  group('a new panel', () {
+    double opacityOf(WidgetTester tester, String text) => tester
+        .widget<Opacity>(
+          find
+              .ancestor(of: find.text(text), matching: find.byType(Opacity))
+              .last,
+        )
+        .opacity;
+
+    testWidgets('enters with its opacity and from 4 below, and the old one is '
+        'gone at once', (tester) async {
+      await tester.pumpWidget(app(const Settings(value: 'general')));
+      await tester.pumpAndSettle();
+      final top = tester.getRect(find.text('First panel')).top;
+      tabs(tester).set('model');
+      await tester.pump();
+      expect(find.text('First panel'), findsNothing);
+      double below() => tester.getRect(find.text('Second panel')).top - top;
+      expect(opacityOf(tester, 'Second panel'), 0);
+      expect(below(), closeTo(4, 0.001));
+
+      await tester.pump(const Duration(milliseconds: 100));
+      final half = opacityOf(tester, 'Second panel');
+      expect(half, inExclusiveRange(0.5, 1), reason: 'the curve is out');
+      expect(below(), closeTo(4 * (1 - half), 0.001));
+
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(opacityOf(tester, 'Second panel'), 1);
+      expect(below(), closeTo(0, 0.001));
+    });
+
+    testWidgets('does not move under reduced motion, and still fades', (
       tester,
     ) async {
       await tester.pumpWidget(
-        app(const TabsChoice(value: 'general', variant: PmTabsVariant.line)),
+        app(const Settings(value: 'general'), reduced: true),
       );
       await tester.pumpAndSettle();
-
-      // Choose Model.
-      await tab(tester);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      // The mark should animate (not jump to its position immediately).
+      final top = tester.getRect(find.text('First panel')).top;
+      tabs(tester).set('model');
       await tester.pump();
-      await tester.pump(ms16);
-      // After one frame the mark should be moving, not settled.
-      // Let it finish.
-      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text('Second panel')).top, top);
+      expect(opacityOf(tester, 'Second panel'), 0);
+    });
+
+    testWidgets('does not enter when the page opens', (tester) async {
+      await tester.pumpWidget(app(const Settings(value: 'general')));
+      expect(opacityOf(tester, 'First panel'), 1);
+      expect(tester.hasRunningAnimations, isFalse);
     });
   });
 
-  // AC4: Only the chosen panel is drawn and stands in the tree for screen readers.
-  testWidgets('only the chosen panel is drawn', (tester) async {
-    await tester.pumpWidget(app(const TabsChoice(value: 'general')));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'only the chosen panel is drawn and announced, by the name of its '
+    'tab',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(app(const Settings(value: 'model')));
+      expect(find.text('Second panel'), findsOneWidget);
+      expect(find.text('First panel', skipOffstage: false), findsNothing);
+      expect(find.text('Third panel', skipOffstage: false), findsNothing);
+      final panels = [
+        for (final node in allAnnounced(tester))
+          if (node.getSemanticsData() case SemanticsData(
+            role: SemanticsRole.tabPanel,
+            :final label,
+          ))
+            label,
+      ];
+      expect(panels, ['Model']);
+      announcedAs(tester, 'Second panel');
+      semantics.dispose();
+    },
+  );
 
-    expect(find.text('General panel'), findsOneWidget);
-    expect(find.text('Model panel'), findsNothing);
-    expect(find.text('Keys panel'), findsNothing);
-  });
-
-  testWidgets('the chosen panel is in the semantics tree', (tester) async {
-    final semantics = tester.ensureSemantics();
-    await tester.pumpWidget(app(const TabsChoice(value: 'general')));
-    await tester.pumpAndSettle();
-
-    // General panel text should be in semantics.
-    expect(find.bySemanticsLabel('General panel'), findsOneWidget);
-    // Model panel should not be in semantics.
-    expect(find.bySemanticsLabel('Model panel'), findsNothing);
-
-    semantics.dispose();
-  });
-
-  // AC5: Panel focus.
-  group('panel focus', () {
-    testWidgets(
-      'Tab from the list goes to the panel, which shows the focus line',
-      (tester) async {
-        await tester.pumpWidget(app(const TabsChoice(value: 'general')));
-        await tester.pumpAndSettle();
-
-        // Tab into the tab list.
-        await tab(tester);
-        // Tab out of the tab list into the panel.
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-        await tester.pump();
-
-        // The panel should have focus.
-        final panelFocus = FocusManager.instance.primaryFocus;
-        expect(panelFocus, isNotNull);
-        // The focus should be in the panel area (not on a tab).
-      },
-    );
-
-    testWidgets('a panel with a Button gives focus to the Button on Tab', (
-      tester,
-    ) async {
-      await tester.pumpWidget(app(const TabsWithFocusable()));
-      await tester.pumpAndSettle();
-
-      // Choose Model panel (which has a Button).
+  group('Tab goes from the list', () {
+    testWidgets('into a panel without anything to focus, which shows the focus '
+        'line', (tester) async {
+      await tester.pumpWidget(app(const Settings(value: 'general')));
       await tab(tester);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pump();
-      await tester.pumpAndSettle();
+      await tab(tester);
+      final panel = tester.getRect(find.text('First panel'));
+      final full = tester.getRect(control);
+      final shown = await shownBy(tester);
+      expect(shown.at(panel.topLeft - const Offset(0, 3)), light.ring);
+      expect(shown.at(panel.bottomLeft + const Offset(0, 2.5)), light.ring);
+      // It is as wide as its parent, which here is the window.
+      expect(full.width, 800);
+    });
 
-      // Tab from the tab list into the panel.
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
-
-      // The Button should have focus.
-      final focus = FocusManager.instance.primaryFocus;
-      expect(focus, isNotNull);
-      // The focused node should be a PmButton's inner focus.
-      final buttonFinder = find.byType(PmButton);
-      expect(buttonFinder, findsOneWidget);
+    testWidgets('to the Button in a panel that holds one, and the panel shows '
+        'nothing', (tester) async {
+      final replace = FocusNode();
+      addTearDown(replace.dispose);
+      await tester.pumpWidget(
+        app(
+          Settings(
+            value: 'model',
+            items: [
+              settings.first,
+              PmTabsItem(
+                value: 'model',
+                label: 'Model',
+                content: Align(
+                  alignment: Alignment.centerLeft,
+                  heightFactor: 1,
+                  child: PmButton(label: 'Replace', focusNode: replace),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tab(tester);
+      await tab(tester);
+      expect(replace.hasPrimaryFocus, isTrue);
+      final button = tester.getRect(find.byType(PmButton));
+      final shown = await shownBy(tester);
+      expect(
+        shown.at(Offset(button.right + 40, button.top - 3)),
+        light.background,
+      );
+      // And back to the chosen tab in one step.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tab(tester);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      final model = tabOf(tester, 'Model');
+      expect(
+        (await shownBy(tester)).at(model.topCenter - const Offset(0, 3)),
+        light.ring,
+      );
     });
   });
 
-  // AC6: Scrolling with End key.
-  testWidgets('a narrow parent scrolls when End is pressed', (tester) async {
+  group('in a room that is too narrow', () {
+    for (final variant in PmTabsVariant.values) {
+      testWidgets(
+        'End brings the last tab into view, with its whole focus line, '
+        'in the variant ${variant.name}',
+        (tester) async {
+          final isLine = variant == PmTabsVariant.line;
+          await tester.pumpWidget(
+            app(
+              SizedBox(
+                width: 240,
+                child: Settings(value: 'general', variant: variant),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final list = tester.getRect(control);
+          expect(list.width, 240);
+          expect(
+            tabOf(tester, 'Permissions', isLine: isLine).right,
+            greaterThan(list.right),
+          );
+          await tab(tester);
+          await tester.sendKeyEvent(LogicalKeyboardKey.end);
+          await tester.pumpAndSettle();
+          final last = tabOf(tester, 'Permissions', isLine: isLine);
+          expect(last.right, closeTo(list.right - (isLine ? 0 : 4), 0.01));
+          final shown = await shownBy(tester);
+          expect(shown.at(last.centerRight + const Offset(2.5, 0)), light.ring);
+          expect(shown.at(last.topCenter - const Offset(20, 3)), light.ring);
+          expect(
+            shown.at(last.bottomCenter + const Offset(-20, 2.5)),
+            light.ring,
+          );
+        },
+      );
+    }
+
+    testWidgets('the chosen tab is in view from the start and when the '
+        'application sets it', (tester) async {
+      await tester.pumpWidget(
+        app(const SizedBox(width: 240, child: Settings(value: 'permissions'))),
+      );
+      await tester.pumpAndSettle();
+      final list = tester.getRect(control);
+      expect(tabOf(tester, 'Permissions').right, closeTo(list.right - 4, 0.01));
+      tabs(tester).set('general');
+      await tester.pumpAndSettle();
+      expect(tabOf(tester, 'General').left, closeTo(list.left + 4, 0.01));
+    });
+  });
+
+  testWidgets(
+    'the focus line shows around the tab, and a press takes it away',
+    (tester) async {
+      await tester.pumpWidget(app(const Settings(value: 'general')));
+      await tab(tester);
+      final general = tabOf(tester, 'General');
+      var shown = await shownBy(tester);
+      expect(shown.at(general.topCenter - const Offset(0, 3)), light.ring);
+      await tester.tap(find.text('General').first);
+      await tester.pump();
+      shown = await shownBy(tester);
+      expect(shown.at(general.topCenter - const Offset(0, 3)), light.card);
+    },
+  );
+
+  for (final variant in PmTabsVariant.values) {
+    testWidgets('under the mouse a tab has the colour foreground in the '
+        'variant ${variant.name}', (tester) async {
+      await tester.pumpWidget(
+        app(Settings(value: 'general', variant: variant)),
+      );
+      await tester.pumpAndSettle();
+      final text = tester.getRect(find.text('Model').first);
+      expect(
+        (await shownBy(tester)).within(text),
+        contains(light.mutedForeground),
+      );
+      await hoverOver(tester, text.center);
+      await tester.pumpAndSettle();
+      final shown = (await shownBy(tester)).within(text);
+      expect(shown, contains(light.foreground));
+      expect(shown, isNot(contains(light.mutedForeground)));
+    });
+  }
+
+  testWidgets('a disabled tab is dimmed', (tester) async {
     await tester.pumpWidget(
-      app(SizedBox(width: 160, child: TabsChoice(value: 'general'))),
+      app(
+        const Settings(
+          value: 'general',
+          items: [
+            PmTabsItem(value: 'general', label: 'General'),
+            PmTabsItem(value: 'model', label: 'Model', disabled: true),
+          ],
+        ),
+      ),
     );
-    await tester.pumpAndSettle();
-
-    // Tab into the tab list.
-    await tab(tester);
-    // Press End.
-    await tester.sendKeyEvent(LogicalKeyboardKey.end);
-    await tester.pumpAndSettle();
-
-    final state = tester.state<TabsChoiceState>(find.byType(TabsChoice));
-    expect(state.value, 'keys');
+    final text = tester.getRect(find.text('Model').first);
+    final color = (await shownBy(tester))
+        .at(text.centerLeft + const Offset(5, 0));
+    final share =
+        (color.r - light.card.r) / (light.mutedForeground.r - light.card.r);
+    expect(share, closeTo(PmOpacity.base.disabled, 0.02));
   });
 
-  // Edge cases from the ticket.
   group('edge cases', () {
-    testWidgets('no value given: first tab is chosen, no event fires', (
+    testWidgets('without a value the first tab is chosen and nothing fires', (
       tester,
     ) async {
-      await tester.pumpWidget(app(const TabsChoice()));
-      await tester.pumpAndSettle();
-
-      // The first tab's panel should be shown.
-      expect(find.text('General panel'), findsOneWidget);
-
-      final state = tester.state<TabsChoiceState>(find.byType(TabsChoice));
-      expect(state.told, isEmpty);
-    });
-
-    testWidgets('application sets another value: mark glides, no event', (
-      tester,
-    ) async {
-      await tester.pumpWidget(app(const TabsChoice(value: 'general')));
-      await tester.pumpAndSettle();
-
-      final state = tester.state<TabsChoiceState>(find.byType(TabsChoice));
-      // Simulate the application setting a new value.
-      // ignore: invalid_use_of_protected_member
-      state.setState(() => state.value = 'model');
-      await tester.pump();
-      await tester.pumpAndSettle();
-
-      expect(find.text('Model panel'), findsOneWidget);
-      expect(find.text('General panel'), findsNothing);
-      // No event was fired.
-      expect(state.told, isEmpty);
-    });
-
-    testWidgets('a chosen disabled tab stays chosen', (tester) async {
-      await tester.pumpWidget(app(_TabsWithDisabledChosen()));
-      await tester.pumpAndSettle();
-
-      // Model is chosen and disabled.
-      expect(find.text('Model panel'), findsOneWidget);
-    });
-
-    testWidgets('with stretch all tabs are equally wide', (tester) async {
-      await tester.pumpWidget(
-        app(const TabsChoice(value: 'general', stretch: true)),
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(app(const Settings()));
+      expect(find.text('First panel'), findsOneWidget);
+      expect(
+        announcedAs(tester, 'General').flagsCollection.isSelected,
+        Tristate.isTrue,
       );
-      await tester.pumpAndSettle();
+      expect(tabs(tester).told, isEmpty);
+      semantics.dispose();
+    });
 
-      // In stretch mode each tab gets equal width. We verify by checking that the
-      // text elements are present and that nothing overflows.
-      expect(find.text('General'), findsOneWidget);
-      expect(find.text('Model'), findsOneWidget);
-      expect(find.text('Keys'), findsOneWidget);
+    testWidgets('a disabled tab that is chosen stays chosen, and Tab lands on '
+        'the first one that is not disabled', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        app(
+          const Settings(
+            value: 'model',
+            items: [
+              PmTabsItem(value: 'general', label: 'General'),
+              PmTabsItem(
+                value: 'model',
+                label: 'Model',
+                disabled: true,
+                content: Text('Second panel'),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tab(tester);
+      expect(
+        announcedAs(tester, 'General').flagsCollection.isFocused,
+        Tristate.isTrue,
+      );
+      expect(
+        announcedAs(tester, 'Model').flagsCollection.isSelected,
+        Tristate.isTrue,
+      );
+      expect(find.text('Second panel'), findsOneWidget);
+      expect(tabs(tester).told, isEmpty);
+      semantics.dispose();
+    });
+
+    testWidgets('with stretch the list is as wide as its parent and all tabs '
+        'are equally wide', (tester) async {
+      await tester.pumpWidget(
+        app(
+          const SizedBox(
+            width: 412,
+            child: Settings(
+              value: 'a',
+              stretch: true,
+              items: [
+                PmTabsItem(value: 'a', label: 'A'),
+                PmTabsItem(value: 'b', label: 'A longer one'),
+              ],
+            ),
+          ),
+        ),
+      );
+      final list = tester.getRect(control);
+      // Of 412, 8 are padding and 4 the gap, so each has 200.
+      expect(tester.getCenter(find.text('A').first).dx, list.left + 4 + 100);
+      expect(
+        tester.getCenter(find.text('A longer one').first).dx,
+        list.right - 4 - 100,
+      );
+      final shown = await shownBy(tester);
+      expect(shown.at(list.topRight + const Offset(-30, 2)), light.card);
+    });
+
+    testWidgets('without stretch the list is as wide as its tabs', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app(const Settings(value: 'general')));
+      final end = tabOf(tester, 'Permissions').centerRight;
+      final shown = await shownBy(tester);
+      expect(shown.at(end + const Offset(2, 0)), light.card);
+      expect(shown.at(end + const Offset(6, 0)), light.background);
+    });
+
+    testWidgets('two tabs with one value: the first counts, and it is '
+        'reported', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final reports = await reportsOf(
+        () => tester.pumpWidget(
+          app(
+            const Settings(
+              value: 'a',
+              items: [
+                PmTabsItem(value: 'a', label: 'One'),
+                PmTabsItem(value: 'a', label: 'Two'),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(reports, [
+        'pickman: PmTabs "Settings", value "a": '
+            'two entries have it. The first counts.',
+      ]);
+      expect(
+        announcedAs(tester, 'Two').flagsCollection.isSelected,
+        Tristate.isFalse,
+      );
+      semantics.dispose();
     });
   });
-}
-
-/// Returns the opacity of the ancestor Opacity widget above a text in the panel.
-double _panelOpacity(WidgetTester tester, String panelText) {
-  final textFinder = find.text(panelText);
-  final opacityFinder = find.ancestor(
-    of: textFinder,
-    matching: find.byType(Opacity),
-  );
-  if (opacityFinder.evaluate().isEmpty) return 1.0;
-  // The outermost Opacity ancestor of the panel text.
-  final opacityWidget = tester.widget<Opacity>(opacityFinder.last);
-  return opacityWidget.opacity;
-}
-
-/// A widget with tabs where the chosen tab is disabled.
-class _TabsWithDisabledChosen extends StatefulWidget {
-  @override
-  State<_TabsWithDisabledChosen> createState() =>
-      _TabsWithDisabledChosenState();
-}
-
-class _TabsWithDisabledChosenState extends State<_TabsWithDisabledChosen> {
-  String? value = 'model';
-
-  @override
-  Widget build(BuildContext context) => PmTabs(
-    label: 'Settings',
-    items: [
-      PmTabsItem(
-        value: 'general',
-        label: 'General',
-        content: const Text('General panel'),
-      ),
-      PmTabsItem(
-        value: 'model',
-        label: 'Model',
-        disabled: true,
-        content: const Text('Model panel'),
-      ),
-      PmTabsItem(
-        value: 'keys',
-        label: 'Keys',
-        content: const Text('Keys panel'),
-      ),
-    ],
-    value: value,
-    onValueChange: (v) => setState(() => value = v),
-  );
 }

@@ -26,6 +26,7 @@ class Surface extends StatefulWidget {
     this.fill,
     this.fillMotion,
     this.line,
+    this.lineMotion,
     this.lineWidth = 0,
     this.ring,
     this.ringWidth = 0,
@@ -40,6 +41,10 @@ class Surface extends StatefulWidget {
   final PmTransition? fillMotion;
 
   final Color? line;
+
+  /// The same for the line.
+  final PmTransition? lineMotion;
+
   final double lineWidth;
   final Color? ring;
   final double ringWidth;
@@ -72,7 +77,11 @@ class _SurfaceState extends State<Surface> with TickerProviderStateMixin {
       widget.fillMotion ?? _fade,
       colors: colors,
     );
-    _line.to(widget.line ?? _nothing, _fade, colors: colors);
+    _line.to(
+      widget.line ?? _nothing,
+      widget.lineMotion ?? _fade,
+      colors: colors,
+    );
     return CustomPaint(
       painter: _SurfacePainter(widget, _fill, _line),
       child: widget.child,
@@ -129,11 +138,16 @@ class ContentColor extends StatefulWidget {
   const ContentColor({
     super.key,
     required this.color,
+    this.motion,
     this.style = const TextStyle(),
     required this.child,
   });
 
   final Color color;
+
+  /// How it fades, when the contract gives it a movement of its own.
+  final PmTransition? motion;
+
   final TextStyle style;
   final Widget child;
 
@@ -153,7 +167,11 @@ class _ContentColorState extends State<ContentColor>
 
   @override
   Widget build(BuildContext context) {
-    _color.to(widget.color, _fade, colors: PmTheme.of(context).colors);
+    _color.to(
+      widget.color,
+      widget.motion ?? _fade,
+      colors: PmTheme.of(context).colors,
+    );
     return AnimatedBuilder(
       animation: _color,
       child: widget.child,
