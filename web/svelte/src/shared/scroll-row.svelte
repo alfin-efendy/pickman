@@ -73,10 +73,18 @@
     else isInView = shown !== undefined && Math.abs(missing(shown)) <= 1
   }
 
+  /** The entry that is still the active one here while the user is in another window. */
+  let left: EventTarget | null = null
+  function blur({ target }: FocusEvent) {
+    const { activeElement } = area!.getRootNode() as Document | ShadowRoot
+    left = activeElement === target ? target : null
+  }
+
   /** It hears of the focus before the entry does, whose application may choose another one then. */
   function focus({ target }: FocusEvent) {
     // A press beside an entry, or on a disabled one, would give the area itself the focus.
     if (target === area) return area!.blur()
+    if (target === left) return
     known = now
     show(target as HTMLElement)
     settle(2)
@@ -111,6 +119,7 @@
   style:--pm-scroll-row-gap={gap}
   style:--pm-scroll-row-count={values.length}
   onfocuscapture={focus}
+  onblurcapture={blur}
   onkeydown={key}
   onscroll={scrolled}
 >

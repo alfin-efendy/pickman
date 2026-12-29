@@ -71,6 +71,19 @@ for (const { kind, part } of ROWS)
         await settle(page)
         expect(await scrolled(page), "another size").toBe(180)
       })
+      await open("a-group", { with: narrow }, async (page) => {
+        await page.keyboard.press("Tab")
+        await page.keyboard.press("Tab")
+        await draw(page)
+        await settle(page)
+        await scrollTo(page, 180)
+        // The user goes to another window and comes back: the entry has kept the focus here.
+        await page.evaluate(() => {
+          for (const name of ["blur", "focus"]) document.activeElement!.dispatchEvent(new FocusEvent(name))
+        })
+        await draw(page)
+        expect(await scrolled(page), "the same focus").toBe(180)
+      })
     })
 
     test("keeps in view what was there when the room or a label gets another size", async ({ open }) => {
