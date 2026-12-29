@@ -167,3 +167,26 @@ the component starts.
 - `test` from `web/gallery/tests/controls/controls.ts` opens a component, or a composition of that folder such as
   a form, also for a user with a touch screen. What every control owes is tried in `controls.spec.ts`, in three
   browsers.
+
+## The shared parts of a group, a choice and a content on the web
+
+They stand in `web/svelte/src/shared/` too. Toggle Group, Tabs, Checkbox, Radio Group, Badge and Card show
+how they go together.
+
+- `gliding({ … })` in `glide.svelte.ts` moves the pill, the mark or the dot from one entry to the next. At rest
+  it lies in the chosen entry and nobody measures it, so a server draws it and a new window size moves
+  nothing. `glide.from(value)` tells where it is in the box of an entry, on its way only.
+- `<Pill>` in `pill.svelte` draws the pill over the text of its entry, and that text once more over the pill, in
+  the colour `chosenText`. On its way each entry shows as much of the copy as lies inside the pill. An entry
+  that is dimmed may be no layer of its own for that long: it dims its two texts instead.
+- `<ScrollRow>` in `scroll-row.svelte` holds the entries. It reaches out of the list by as much as a focus line
+  does, and the list cuts it off again while no line is there.
+- An entry of a group is a component of its own, because each one calls `pressable`. `withoutRepeats` and
+  `reportEntries` in `entries.ts` treat two entries with one value.
+- `<ChoiceRow>` in `choice-row.svelte` is a square or a ring with its texts. The control inside is a small
+  button, whose press area is the whole row. So the states stand on the row as well, where `look.css` reads them.
+- `<Exchange>` in `exchange.svelte` lets one content give way to the next. The component that holds it measures
+  its own width in `$effect.pre`, before the page changes.
+- A content that is a component of its own, such as `<CardAction>`, calls `handOver` from `content-scope.ts`
+  while it starts, and its owner draws its children in `<Contents bind:found>`. The binding makes a server draw
+  the owner once more, now with that content. An effect would come too late for it.

@@ -433,6 +433,23 @@ test.describe("in a room that is too narrow", () => {
       })
   })
 
+  test("no text is seen beside the list while no focus line is there", async ({ open }) => {
+    for (const kind of ["toggle-group", "tabs"] as const)
+      await open("in-a-narrow-room", { with: { kind } }, async (page) => {
+        const ground = await rgbOf(page, "background")
+        // At each width another piece of a letter lies on the edge.
+        for (let width = 240; width < 260; width++) {
+          await set(page, { width })
+          const { right, top, height } = await boxOf(page, "list")
+          const beside = await pixelsOf(page, { left: Math.ceil(right), top, width: 6, height })
+          expect(
+            beside.filter(({ color }) => !isLike(color, ground, 2)),
+            `${kind}, ${width} wide`,
+          ).toEqual([])
+        }
+      })
+  })
+
   test("the row itself takes no focus, neither with Tab nor with a press", async ({ open }) => {
     for (const kind of ["toggle-group", "tabs"] as const) {
       const off = [1, 2, 3, 4].map((one) => ({

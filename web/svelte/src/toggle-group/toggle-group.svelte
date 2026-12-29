@@ -136,5 +136,10 @@
       flex: 1;
       min-width: 0;
     }
+
+    /* What the row shows further out is the focus line of an entry, and nothing else. */
+    .list:not(:has(:global(:is([data-state-focus], :focus-visible)))) {
+      overflow: clip;
+    }
   }
 </style>
