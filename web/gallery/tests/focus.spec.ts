@@ -118,6 +118,23 @@ for (const { kind, part } of KINDS)
       })
     })
 
+    test("does not recover a focus given up when the last entry went away", async ({ open }) => {
+      await open("a-group", { with: { kind } }, async (page) => {
+        await goTo(page, "a")
+        await set(page, { items: [], value: null })
+        await settle(page)
+        expect(await focusedPart(page)).toBe(null)
+        await set(page, { items: list("abc"), value: chosen("c") })
+        await settle(page)
+        expect(await focusedPart(page)).toBe(null)
+        expect(await events(page)).toEqual([])
+        if (kind !== "multiple") {
+          await page.locator("[data-part=reset]").focus()
+          expect(await goBy(page)).toBe(`${part}/c`)
+        }
+      })
+    })
+
     test("leaves with Tab from the entry that has it, also after another choice", async ({ open }) => {
       await open("a-group", { with: { kind } }, async (page) => {
         await goTo(page, "a")

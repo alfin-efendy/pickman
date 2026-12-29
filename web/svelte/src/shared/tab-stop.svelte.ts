@@ -22,6 +22,11 @@ type Options = {
  */
 export function tabStop({ entries, chosen, remembers }: Options): TabStop {
   let focused = $state<string>()
+  // Removal need not fire blur. A later entry with the same value has not received the focus.
+  $effect(() => {
+    if (focused !== undefined && !entries().some((entry) => entry.value === focused && !entry.disabled))
+      focused = undefined
+  })
   const value = $derived.by(() => {
     const open = entries().filter((entry) => !entry.disabled)
     const now = open.find((entry) => entry.value === focused)

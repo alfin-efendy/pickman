@@ -45,6 +45,9 @@ export const keepsFocus =
       )
       if (canStay && !wasMoved) return
       const next = canStay ? element : instead()
+      // Some browsers never send a blur for a removed element. This is the only handover: if nobody
+      // can take it now, a later change to the area must not claim it.
+      held = undefined
       next?.focus({ preventScroll: true, focusVisible: isLined } as FocusOptions)
     }
 
