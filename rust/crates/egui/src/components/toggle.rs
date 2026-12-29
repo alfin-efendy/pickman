@@ -5,7 +5,7 @@ use egui::{Id, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, accesskit, po
 
 use crate::shared::look::{IconOption, States};
 use crate::shared::{
-    FieldScope, PressOptions, PressScale, Surface, cut_text, fading, moved, part, pressable, take_room,
+    FieldScope, PressOptions, PressScale, Surface, cut_text, moved, part, pressable, take_room,
 };
 use crate::theme::{Theme, color32, paint_icon, report};
 use look::{ToggleAnswer, ToggleEvent, ToggleSize, ToggleVariant};
@@ -106,7 +106,7 @@ impl<'a> Toggle<'a> {
             Some(look::label_text(size))
         };
         let gap = look::control_gap(size);
-        let side = look::icon_size();
+        let side = look::icon_size(label_hidden, size);
         let start = if self.icon.is_some() {
             side + if style.is_some() { gap } else { 0.0 }
         } else {
@@ -160,6 +160,7 @@ impl<'a> Toggle<'a> {
                 fill: look::control_fill(&theme.colors, is_pressed, variant, states),
                 fill_motion: Some(&look::CONTROL_FILL_MOTION),
                 line: look::control_line(&theme.colors, is_pressed, variant),
+                line_motion: Some(&look::CONTROL_LINE_MOTION),
                 line_width: look::control_line_width(),
                 ring: look::control_ring(&theme.colors, states),
                 ring_width: look::control_ring_width(),
@@ -172,7 +173,7 @@ impl<'a> Toggle<'a> {
             surface.paint(ui, id, rect);
 
             let own = look::label_color(&theme.colors, is_pressed, variant, states);
-            let own = fading(ui, id.with("label color"), own);
+            let own = look::LABEL_COLOR_MOTION.toward(ui.ctx(), id.with("label color"), own);
             let color = surface.over(ui, own);
             let draw_icon = |ui: &mut Ui, icon: &IconOption<'_>, place: Rect| match icon {
                 IconOption::Kit(icon) => paint_icon(ui, *icon, place, color),
