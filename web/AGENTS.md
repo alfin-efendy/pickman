@@ -1,0 +1,169 @@
+# The web platform
+
+The root `AGENTS.md` holds the rules that all three platforms share. Read it first.
+
+## The theme and the gallery of the web
+
+- `<Theme>` writes every token as a variable into the head of the page. A stylesheet reads
+  `var(--pm-color-primary-text)`; `getTheme()` is for what a stylesheet cannot reach: `mode`,
+  `reduced`, `colors` and `words`. The theme stands in the context of Svelte, so nothing of it stands
+  in a module, where two pages of one server would share it.
+- Colours fade with a CSS transition. A change of `mode` or `primary` brings every fade of a colour to
+  its end, so a component does nothing for it. What changes a position, a size or a scale never uses
+  a CSS transition, which does not know `reduced`: it uses `moving(start, "place")` or `looping(…)`
+  of `web/svelte/src/theme/`. A component calls these and `getTheme()` while it starts, never later.
+- `web/svelte/src/tokens/values.ts` holds the tokens for TypeScript, with the springs, the curves and
+  the durations that `moving` and `looping` take.
+- A page of the gallery is one folder in `web/gallery/src/pages/`, whose `index.ts` gives its
+  examples; one that moves for ever says so with `moves: true`. The server of the gallery renders each
+  page before the browser takes it over, so a page may not need JavaScript to show its texts.
+- A browser test takes `test` from `web/gallery/tests/gallery-server.ts`, and gets the address of a
+  running gallery as `gallery`. `IN_EACH` in `web/gallery/playwright.config.ts` names the tests that run
+  in three browsers; the others run in Chromium.
+- Stack blocks with margins in the gallery, not with grids inside grids: WebKit took 17 seconds for a
+  page of seven levels.
+
+## Svelte components and their contracts
+
+`tools/generate/writers/look-svelte.ts` writes three files from the contracts that have `"web": true`.
+Its helpers, and what its tests share, stand in `tools/generate/look/svelte/`.
+
+- `web/svelte/src/<component>/look.ts` holds `ButtonOptions`, the types of the choices and of the
+  entries, such as `ButtonVariant` and `DropdownMenuAction`, and `buttonDefaults`, `buttonMotion` and
+  `buttonNumbers`. The defaults within an entry or a group have the name of its type, such as
+  `dropdownMenuActionDefaults`. The `transition` of a movement goes to the behaviour layer as it
+  stands. `reduced` says what stays of it under reduced motion.
+- `look.css` beside it holds every value of the parts, in the cascade layer `pickman`. The component
+  imports it with `import "./look.css"` and gives a part the class `pm-button-control`. The outermost
+  element also gets the class `pm-button`; without it, the outermost part counts as that element, and
+  one component inside another of its kind takes the values of the outer one.
+- The outermost element carries the attributes: `data-variant="outline"`, `data-pressed="true"`,
+  `data-state-pressed`, `data-choice-selected`. An option that is neither a choice nor yes or no is
+  `data-icon="set"`, or has no attribute. A state counts as soon as its attribute is there, and Svelte
+  writes `data-state-pressed="false"` for `false`, so give `undefined` instead.
+- The part of an entry in a list carries `data-entry` with its kind, `item` where a list has only one
+  kind, and the attributes of its own fields, states and choices. Inside it, only these count. The
+  options of the component still come from the outermost element. No entry stands inside another one.
+- Code reads a scale and an `offset` from a variable, such as `--pm-button-control-scale`, and the
+  smallest press area from `--pm-button-press-area`. Neither the line nor the shadow of a part takes
+  room: both are its `box-shadow`. `look.css` has no transitions; the component starts them.
+- A component takes `Props<ButtonOptions>` and writes `{...rest satisfies Rest<ButtonOptions>}` on its
+  outermost element, both from `shared/rest.ts`. An option that it forgets is then an error that names
+  the option. `28-web-options.ts` fails for a component without that line.
+- `web/gallery/src/every-option.svelte` uses every option of every built component. A content is a
+  component of its own there, such as `<CardFooter>`, and stands in `CardOptions` as `footer?: never`.
+  The main content stands between the tags, beside a trigger as `<DialogContent>`. `wayOf` in
+  `types.ts` settles which is which.
+
+## The cases on the web
+
+`web/gallery/tests/cases.spec.ts` runs every case of every contract with `"web": true`, straight from
+`design/components/`, in Chromium and with both Sveltes of `versions.json`. In `web/gallery`,
+`bun run playwright test cases --grep Button` runs one component. `bun run check web` names each case,
+and `build/cases/web/<component>.json` holds what became of it.
+
+- A component gives each part `data-part="control"` or `data-part="row/large"`, on the element that is
+  drawn, takes the focus and is announced. `data-part` stands before `{...rest}`, so that a component
+  that brings another one of the kit along can call it by a part of its own:
+  `<Button data-part="close" />`. A name counts for the first element that has it.
+- The nearest part around the focus has it, but not for an element that stands around only some of the
+  parts in there: that one belongs to none. What stands in a part that the contract names, or in another
+  component of a fixture, never counts for the part or the component around it.
+- In a contract, a case names the part that takes the focus: a part of its own around the ring and the
+  label of a radio, or the ring where that is the control itself. The focus on a button around both is not
+  that of the ring here. In Flutter it is.
+- `web/gallery/src/components/<component>/` makes a component a page of the gallery. `example.svelte`
+  holds the first example between `<!-- example -->` and `<!-- end of example -->`. The others are
+  mounted from `design/gallery/`, before their steps and in the text size of the page.
+- `<fixture>.svelte` beside it is a fixture. It takes the options and the events of the component as its
+  properties and hands them on. It writes `bind:checked` for each value that changes, because the runner
+  reads an option only from its binding and an event only from its function. Every other component stands
+  in an element with `data-use="field"`.
+- An application calls a Toast and does not place it. So `components/toast/toast.svelte` stands in for the
+  component: it takes the same properties and calls `toast(…)` with them.
+- The page of a case has a clock of its own, which stands still between the steps. It drives timers,
+  frames and CSS transitions. After the last step it goes on only while something moves. A movement
+  that never ends has to be one of `looping()`, whose running loops do not count.
+- A component that is gone leaves no timer and no frame behind, or the case fails.
+- A live region has to stand on the page before its text comes; only an alert is heard at once.
+- `test` from `web/gallery/tests/runner/kit-test.ts` is for what a case cannot say: `run` takes a case of
+  one's own, and `open` gives the page, in which `stage.wait(350)` lets time go on.
+- Without a colour for its line, a part is a drawing. Its `lineWidth` is also a variable, such as
+  `--pm-spinner-track-line-width`.
+
+## The pictures and the sweeps of the web
+
+`web/gallery/tests/sweeps.spec.ts` takes every example of every page and finds one that does not rest,
+that has no room for text at 200%, that cannot be read without JavaScript, or that its window does not
+hold. In `web/gallery`, `bun run playwright test sweeps.spec --grep "spinner,"` runs one page and says
+why. `tools/pictures/web.ts` pictures them all, in Chromium. A new page is found by both, and neither has
+a list to change.
+
+- Each looks at one example alone, through `openAlone` in `tests/sweeps/alone.ts`: in the page of the
+  cases and on its clock, in a window of 1200 by 800 or its own, before its steps and after them. When
+  the last step is a `hold`, the mouse stays down. An example that is larger than its window after its
+  steps gets no picture and is named, until its `window` is large enough.
+- An example with `moves` is pictured before any time has passed. When something has to enter first, such
+  as a toast that is loading, a step `wait` lets it. A step `set` does not reach the first example of a
+  page, because that is written by hand.
+- To rest is to have no timer, no frame callback and no animation for a second. What comes once, such as
+  the end of a toast, may take 30 seconds before that. An `<animate>` in an SVG counts when it has no
+  end. All that moves for ever goes through `looping(…)`: the picture shows the start of another loop too,
+  but not of one on a `::before`.
+- A text and its lines have to grow with the text size, so both are in `rem`. It ends with an ellipsis only
+  where section 1 of `components.md` lets it. The list stands in `tests/sweeps/texts.ts`, by the classes
+  `pm-<component>` and `pm-<component>-<part>`: a text in the open list of a Select has to wrap. A
+  Typography with `maxLines` may end with one on its last line. A second copy of a label may be cut, as in
+  the pill of Tabs, when it is `aria-hidden`. The sweep knows `maxLines` by `data-max-lines="set"` on the
+  outermost element.
+- An ellipsis shows only in the element whose own lines hold the text, not in a flex box around it.
+- A text stays inside whatever holds it, also where one sees no edge: a height is a `min-height`, or a
+  second line lies over what stands below. Only in an area that scrolls may a row be longer than its box.
+  No text lies on another one, unless something filled stands between them, as an open panel does. Look
+  for yourself at a text near an icon or over a field: the sweep knows only where other texts lie.
+- What is open in the top layer or `fixed` stands in the window as a whole, also at 200%: what is too long
+  scrolls inside.
+- What scrolls does not centre its content, or does so with `safe center`: when that is too long, nobody can
+  scroll to its start.
+- Without JavaScript an example has to show the same texts, names and colours as with it, before its
+  steps. So a server renders what is open at the start, and no text waits for a script to fade in. A
+  stylesheet may fade it in. The copy of a label in a pill, which is `aria-hidden`, may come from a script:
+  a label counts in the colours that one sees, so the chosen one has to look chosen from the start. What
+  only a script puts behind a text, such as the highlight of a row, may be missing when the text can be
+  read without it. Clip the copy with `clip-path: inset(…)` or a box that cuts it off. The sweeps know no
+  other shape.
+- A trial page that breaks one rule stands beside each sweep, in `rest.spec.ts` and the others.
+
+## The shared parts of a control on the web
+
+They stand in `web/svelte/src/shared/`. Button and Switch show how they go together. Each is called while
+the component starts.
+
+- `pressable({ … })` in `press.svelte.ts` is every control that is pressed. `{...press.control}` goes to the
+  element that takes the focus, before `{...rest}`. It writes `data-state-hover`, `-pressed` and `-focus` and
+  listens by itself, so an `onclick` of the application comes beside it and not in its place. `disabled` and
+  `busy` are getters. Dimming with `data-state-disabled` is up to the control, because a Field dims once for
+  all that stands in it.
+- The press is the browser's `click`, which also comes from a key, a label and a screen reader, so a control
+  is a `<button>` or a link. `keys: ["Space"]` is for what is not pressed with Enter.
+- The focus line shows only when a key brought the focus. A press or a script that moves the focus does
+  nothing for it. A `tabindex` stands on every control, because Safari then gives it the focus on a click.
+  Before its scripts run, a control has the line from `:focus-visible` of the browser, in `press.css`. Where the
+  line stands on a part inside the control, that rule has to go to the part too.
+- `shrink` names the variable of `look.css` with the scale. `{@attach press.shrinks}` goes to what shrinks: all of
+  a Button, only the thumb of a Switch. `press.scale` is its scale now. Where the control itself shrinks, write it
+  into `--pm-press-scale`, which keeps the press area as it is.
+- `--pm-press-area` is the smallest press area, from `--pm-button-press-area`. A control that is drawn smaller
+  can be pressed beside it, and steps back from everything there that it does not stand on.
+- `cutText(() => label)` in `cut-text.ts` ends a text of one line with an ellipsis: `{...cut.attributes}` on the
+  element that holds nothing but the text. The box around it is a grid with the column `minmax(0, max-content)`,
+  or a long text makes a grid of the application wider than its parent.
+- `fieldScope()` in `field-scope.ts` is what a Field around the control sets, and is empty without one. `label`,
+  `description` and `error` are ids of elements. `{...describedBy(field, rest)}` behind `{...rest}` announces
+  them. Whoever holds a second control beside the one of the Field calls `setFieldScope` for it.
+- `fade(…)` in `fade.ts` is the time and the curve of a CSS transition for a colour, d160 without an argument.
+- A control keeps its size where a parent stretches what stands in it: `fit-content`, and not `align-self`, which
+  would take the place in the row from the application.
+- `test` from `web/gallery/tests/controls/controls.ts` opens a component, or a composition of that folder such as
+  a form, also for a user with a touch screen. What every control owes is tried in `controls.spec.ts`, in three
+  browsers.
