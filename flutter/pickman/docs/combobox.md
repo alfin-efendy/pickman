@@ -28,7 +28,7 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `trigger`
 
-The closed control. On the web and in egui it is an Input with the chevron. In Flutter it looks like a Select trigger.
+The closed control. On the web and in egui it is the frame of an Input, and its focus line stays while the list is open. In Flutter it looks like a Select.
 
 | Property | Value |
 |---|---|
@@ -37,62 +37,100 @@ The closed control. On the web and in egui it is an Input with the chevron. In F
 | Gap | `space.s8` |
 | Corner radius | `radius.full` |
 | Fill | none |
-| Line | `color.border`<br>hover: `color.borderStrong`<br>focus: `color.borderStrong`<br>error: `color.destructive.outline` |
-| Line width | 1 |
-| Colour | `color.foreground`<br>disabled: `color.foreground` |
-| Text style | `text.body` |
-| Ring | focus: `color.ring` |
+| Line width | 1<br>focus: 2 |
+| Ring | error: `color.destructive.tintHover` |
 | Ring width | 2 |
-| Gap to the ring | 2 |
+| Gap to the ring | 0 |
 | Opacity | 1<br>disabled: `opacity.disabled` |
-| Scale | 1<br>pressed: 0.97 |
+| Line | `color.border`<br>hover: `color.borderStrong`<br>focus: `color.ring`<br>error: `color.destructive.outline` |
 
 ### `input`
 
-The text field inside the open list in Flutter, and the trigger itself on the web and in egui.
+The field that takes the text. On the web and in egui it stands in the trigger, without a frame of its own. In Flutter it is an Input in the card, below the title. When it gets the focus, its text is selected.
 
 | Property | Value |
 |---|---|
-| Minimum height | web and egui: `control.pointer.md`<br>Flutter: `control.touch.md` |
-| Padding at the sides | `space.s16` |
-| Gap | `space.s8` |
-| Corner radius | `radius.full` |
-| Fill | none |
-| Line | `color.border`<br>focus: `color.borderStrong`<br>error: `color.destructive.outline` |
-| Line width | 1 |
-| Colour | `color.foreground` |
 | Text style | `text.body` |
-| Ring | focus: `color.ring` |
-| Ring width | 2 |
-| Gap to the ring | 2 |
+| Colour | `color.foreground` |
+
+### `placeholder`
+
+| Property | Value |
+|---|---|
+| Text style | `text.body` |
+| Colour | `color.mutedForeground` |
+
+### `chevron`
+
+The icon `chevron` at the end of the trigger.
+
+| Property | Value |
+|---|---|
+| Width and height | 16 |
+| Colour | `color.mutedForeground` |
+
+### `spinner`
+
+A Spinner in place of the chevron, while `loading`.
+
+| Property | Value |
+|---|---|
+| Width and height | 16 |
 
 ### `list`
 
-As wide as the trigger, 8 from it.
+As wide as the trigger. Its rows do not move while it opens. Opened with a key, it is there at once. The two corners of the list at the trigger go from 0 to 16, and those of the trigger at the list go to 0 and back to half the height of the trigger, which is 20 for a height of 40. The two corners of the list at the trigger go from 0 to 16, and those of the trigger at the list go to 0 and back to half the height of the trigger, which is 20 for a height of 40.
 
 | Property | Value |
 |---|---|
 | Distance to its trigger or the edge of the window | 8 |
+| Padding at the sides | `space.s8` |
+| Padding above and below | `space.s8` |
 | Corner radius | `radius.panel` |
 | Fill | `color.background` |
 | Line | `color.border` |
 | Line width | 1 |
 | Shadow | `shadow.panel` |
-| Padding above and below | `space.s8` |
+
+### `highlight`
+
+Behind the active row. It glides after the pointer and jumps after a key.
+
+| Property | Value |
+|---|---|
+| Corner radius | `radius.row` |
+| Fill | active: `color.hover` |
 
 ### `row`
 
-One option in the list.
+One for each option. A label that is too long wraps, and the space above and below its text stays.
 
 | Property | Value |
 |---|---|
 | Minimum height | web and egui: `control.pointer.row`<br>Flutter: `control.touch.row` |
 | Padding at the sides | `space.s12` |
+| Padding above and below | web and egui: `space.s6`<br>Flutter: 14 |
 | Gap | `space.s8` |
 | Corner radius | `radius.row` |
-| Fill | none<br>hover: `color.hover` |
 | Text style | `text.body` |
 | Colour | `color.foreground` |
+
+### `icon`
+
+Before the label of an option.
+
+| Property | Value |
+|---|---|
+| Width and height | 16 |
+| Colour | `color.mutedForeground` |
+
+### `check`
+
+The icon `check` at the end of the chosen row, in the colour of its text.
+
+| Property | Value |
+|---|---|
+| Width and height | 14 |
 
 ### `groupLabel`
 
@@ -105,34 +143,9 @@ The label of a group of options.
 | Text style | `text.captionStrong` |
 | Colour | `color.mutedForeground` |
 
-### `check`
-
-The icon check at the end of the chosen row.
-
-| Property | Value |
-|---|---|
-| Width and height | 14 |
-
-### `chevron`
-
-The chevron icon at the end of the trigger.
-
-| Property | Value |
-|---|---|
-| Width and height | 16 |
-| Colour | `color.mutedForeground` |
-
-### `spinner`
-
-A Spinner of 16 instead of the chevron while loading.
-
-| Property | Value |
-|---|---|
-| Width and height | 16 |
-
 ### `empty`
 
-The "No results" text when nothing matches.
+The word `noResults` when nothing matches.
 
 | Property | Value |
 |---|---|
@@ -141,39 +154,54 @@ The "No results" text when nothing matches.
 | Text style | `text.body` |
 | Colour | `color.mutedForeground` |
 
-### `card`
-
-The card from the bottom in Flutter.
-
-| Property | Value |
-|---|---|
-| Corner radius | `radius.container` |
-| Shadow | `shadow.dialog` |
-| Padding above and below | `space.s8` |
-
 ### `scrim`
 
-The backdrop behind the card in Flutter.
+Only in Flutter: over the whole window, behind the card.
 
 | Property | Value |
 |---|---|
 | Fill | `color.scrim` |
 
+### `card`
+
+Only in Flutter: the card from the bottom that holds the list.
+
+| Property | Value |
+|---|---|
+| Maximum width | 416 |
+| Padding at the sides | `space.s8` |
+| Padding above and below | `space.s8` |
+| Corner radius | `radius.container` |
+| Fill | `color.background` |
+| Line | `color.border` |
+| Shadow | `shadow.dialog` |
+
+### `cardTitle`
+
+Only in Flutter: the first row of the card, with the `label`.
+
+| Property | Value |
+|---|---|
+| Minimum height | web and egui: `control.pointer.row`<br>Flutter: `control.touch.row` |
+| Padding at the sides | `space.s12` |
+| Text style | `text.subheading` |
+| Colour | `color.foreground` |
+
 ## Options
 
 | Option | Type | Default | Platforms | Notes |
 |---|---|---|---|---|
-| `label` | string | required, unless a Field gives it | all | |
+| `label` | string | required, unless a Field gives it | all | A Field around it draws it. |
 | `options` | list of entries | required | all | |
-| `value` | entry | `null` | all | The value of the chosen option, or null. A change fires `onValueChange`. |
-| `placeholder` | string | none | all | Shown while nothing is chosen or while loading. |
+| `value` | entry | `null` | all | The value of the chosen option, or null. It can be replaced, not removed, and free text is never chosen. A change fires `onValueChange`. |
+| `placeholder` | string | none | all | Shown while `value` is null or `loading` holds. |
 | `query` | string | `""` | all | What the user has typed. A change fires `onQueryChange`. |
-| `filter` | boolean | `true` | all | No: the application sets options itself, for example from a server. Loading then only shows the Spinner: the list stays open and the typed text stays. |
+| `filter` | boolean | `true` | all | No: the application sets `options` itself, for example from a server. `loading` then only shows the Spinner: the list stays open and the typed text stays. |
 | `loading` | boolean | `false` | all | |
 | `invalid` | boolean | `false` | all | |
 | `disabled` | boolean | `false` | all | |
 | `open` | boolean | `false` | all | A change fires `onOpenChange`. |
-| `name` | string | none | web | Takes part in a form. |
+| `name` | string | none | web | Name of the value in a form. |
 
 - In Rust, an event is a method of the answer that `show` gives: `changed()` for `onValueChange`, `query_changed()` for `onQueryChange` and `open_changed()` for `onOpenChange`.
 - The event of an option carries its new value. It fires when the component changes the option, and not when the application sets it.
@@ -195,27 +223,33 @@ The backdrop behind the card in Flutter.
 
 - A screen reader announces it as `combobox`, by its `label`.
 - A screen reader announces the states expanded, disabled, invalid, required and busy.
-- Its look changes in the states hover, pressed, focus, error and disabled.
+- Its look changes in the states hover, active, focus, error and disabled.
 - Its press area is at least 24 by 24 (web and egui) and 48 by 48 (Flutter).
 
 | Part | Role | Name | States |
 |---|---|---|---|
-| `list` | `listbox` | none | none |
+| `list` | `listbox` | `label` | none |
 | `row` | `option` | `label` | selected and disabled |
 
 | Key | What it does | Platforms |
 |---|---|---|
-| `ArrowDown` | Opens the list, or moves to the next row. | all |
-| `ArrowUp` | Moves to the previous row. | all |
-| `Enter` | Chooses the active row and closes the list. | all |
-| `Escape` | Closes the list and brings back the label of the chosen option. | all |
-| `Home`, `End` | Moves the caret to the start or the end of the text. | all |
+| `ArrowDown` | Closed: opens the list. Open: goes to the next row. | all |
+| `ArrowUp` | Goes to the row before. | all |
+| `Enter` | Chooses the active row and closes. Without one it does nothing. | all |
+| `Home`, `End` | Stay with the text. | all |
+| `A letter` | Opens the list, and leaves the options whose label contains the text. | all |
+| `Escape` | Closes and brings back the label of the chosen option. | all |
+| `Tab` | Leaves the field, which does the same as Escape. | all |
 
 | Number | Value | Platforms | What it is |
 |---|---|---|---|
+| `ownWidth` | 208 px | all | The width of the trigger where the parent sets no limit. Else it is as wide as its parent allows. |
+| `edgeDistance` | 8 px | web and egui | The list keeps at least this distance to every edge of the window. |
+| `cardDistance` | 8 px | Flutter | The card keeps this distance to the left, the right and the lower edge of the screen. |
+| `cardTop` | 16 px | Flutter | The card is at most as high as the screen without its safe areas and this. |
+| `dragCloses` | 110 px | Flutter | The card closes when a drag down passes this. |
+| `dragSpeed` | 900 px/s | Flutter | It also closes when the drag ends faster than this. |
 | `announceDelay` | 500 ms | all | The number of matches is announced this long after the last letter. |
-| `dragCloses` | 110 px | Flutter | Past this the card closes. |
-| `dragSpeed` | 900 px/s | Flutter | Faster than this it closes. |
 
 ## Motion
 
@@ -225,24 +259,31 @@ The backdrop behind the card in Flutter.
 | `list.opacity` | it opens | 0 at 0%, 1 at 12%, 1 at 100% | follows `list.height` | keeps moving | web and egui |
 | `list.y` | it opens | -8 px at 0%, -8 px at 40%, 0 px at 100% | follows `list.height` | jumps to its end | web and egui |
 | `list.radius` | it opens | 0 px at 0%, 0 px at 40%, 16 px at 100% | follows `list.height` | jumps to its end | web and egui |
-| `trigger.radius` | it opens | 20 px at 0%, 0 px at 20%, 0 px at 40%, 0 px at 40%, 20 px at 100% | follows `list.height` | jumps to its end | web and egui |
-| `row.opacity` | a row enters | from 0 to 1 | `motion.duration.d120` on `motion.curve.out` | keeps moving | web and egui |
-| `row.y` | a row enters | from -4 to 0 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | web and egui |
+| `trigger.radius` | it opens | 20 px at 0%, 0 px at 20%, 0 px at 40%, 20 px at 100% | follows `list.height` | jumps to its end | web and egui |
 | `chevron.turn` | it opens | 0, 180 | follows `list.height` | jumps to its end | web and egui |
-| `list.height` | it closes | to its new value | `motion.duration.d160` on `motion.curve.out` | jumps to its end | web and egui |
-| `list.opacity` | it closes | to its new value | `motion.duration.d160` on `motion.curve.out` | keeps moving | web and egui |
+| `row.opacity` | it opens | from 0 to 1 | `motion.duration.d120` on `motion.curve.out` | keeps moving | web and egui |
+| `row.y` | it opens | from -4 to 0 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | web and egui |
+| `list.height` | it closes | to 8 px | `motion.duration.d160` on `motion.curve.out` | jumps to its end | web and egui |
+| `list.opacity` | it closes | 1 at 0%, 1 at 88%, 0 at 100% | follows `list.height` | keeps moving | web and egui |
+| `list.y` | it closes | 0 px at 0%, -8 px at 60%, -8 px at 100% | follows `list.height` | jumps to its end | web and egui |
+| `list.radius` | it closes | 16 px at 0%, 0 px at 60%, 0 px at 100% | follows `list.height` | jumps to its end | web and egui |
+| `trigger.radius` | it closes | 20 px at 0%, 0 px at 60%, 0 px at 80%, 20 px at 100% | follows `list.height` | jumps to its end | web and egui |
+| `chevron.turn` | it closes | 180, 0 | follows `list.height` | jumps to its end | web and egui |
+| `highlight.y` | the pointer goes to another row | to its new value | spring `motion.spring.glide` | jumps to its end | all |
+| `trigger.x` | an error appears, and not when only its text changes | 0, -6, 6, -4, 4, -2, 0 px | 450 ms, linear | jumps to its end | all |
+| `trigger.line` | hover or focus changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
 | `card.y` | it opens | from 1 to 0 of its natural size | spring `motion.spring.sheet` | jumps to its end | Flutter |
+| `card.y` | it closes | from 0 to 1 of its natural size | spring `motion.spring.sheet` | jumps to its end | Flutter |
+| `card.y` | a drag ends too early | to 0 px | spring `motion.spring.sheet` | jumps to its end | Flutter |
 | `scrim.opacity` | it opens | from 0 to 1 | `motion.duration.d200` on `motion.curve.out` | keeps moving | Flutter |
 | `scrim.opacity` | it closes | from 1 to 0 | `motion.duration.d160` on `motion.curve.out` | keeps moving | Flutter |
-| `trigger.fill` | hover changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
-| `trigger.line` | hover changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
-| `trigger.scale` | pressed or released | to its new value | spring `motion.spring.press` | jumps to its end | all |
 
 ## Differences between platforms
 
+- **Flutter**: The list is a card from the bottom: modal, with a scrim, 8 from the left, the right and the lower edge, above the on-screen keyboard, and at most 416 wide in the middle. The user can drag it down, on the list only while that is at its top.
 - **Flutter**: The closed control looks like a Select. The card has the title, then an Input, then the list. The Input has the focus and holds the label of the chosen option, all of it selected. The card keeps the height it opened with while the list gets shorter.
-- **Flutter**: Flutter has no active descendant. After an arrow key the label of the active row is announced by itself.
-- **egui**: The list's height is calculated from its rows and passed in, because egui remembers the size of the first opening.
+- **Flutter**: Flutter has no active descendant, so after an arrow key the label of the active row is announced by itself.
+- **egui**: The height of the list is calculated from its rows and passed in. It is never read back from the popup, because egui remembers the size of the first opening (egui issue 5225).
 
 ## Wording
 

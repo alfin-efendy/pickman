@@ -1,12 +1,271 @@
 {
   "examples": [
-    { "name": "closed", "with": { "label": "Model", "options": [{ "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" }, { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" }, { "kind": "option", "value": "falcon-2", "label": "falcon-2" }], "value": "falcon-2" } },
-    { "name": "placeholder", "with": { "label": "Model", "options": [{ "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" }, { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" }, { "kind": "option", "value": "falcon-2", "label": "falcon-2" }], "placeholder": "Search models…" } },
-    { "name": "open", "with": { "label": "Model", "options": [{ "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" }, { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" }, { "kind": "option", "value": "falcon-2", "label": "falcon-2" }], "value": "falcon-2" }, "do": [{ "press": "trigger" }], "window": { "width": 500, "height": 400 } },
-    { "name": "filtered", "with": { "label": "Model", "options": [{ "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" }, { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" }, { "kind": "option", "value": "falcon-2", "label": "falcon-2" }] }, "do": [{ "press": "trigger" }, { "type": "kes" }], "window": { "width": 500, "height": 400 } },
-    { "name": "no-results", "with": { "label": "Model", "options": [{ "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" }, { "kind": "option", "value": "falcon-2", "label": "falcon-2" }] }, "do": [{ "press": "trigger" }, { "type": "xyz" }], "window": { "width": 500, "height": 300 } },
-    { "name": "disabled", "with": { "label": "Model", "options": [{ "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" }, { "kind": "option", "value": "falcon-2", "label": "falcon-2" }], "value": "falcon-2", "disabled": true } },
-    { "name": "loading", "with": { "label": "Model", "options": [{ "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" }, { "kind": "option", "value": "falcon-2", "label": "falcon-2" }], "placeholder": "Loading…", "loading": true }, "moves": true },
-    { "name": "large-text", "with": { "label": "Model", "options": [{ "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" }, { "kind": "option", "value": "falcon-2", "label": "falcon-2" }], "value": "falcon-2" }, "textScale": 2 }
+    {
+      "name": "closed",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-large", "label": "kestrel-3-large" },
+          { "kind": "option", "value": "kestrel-3-medium", "label": "kestrel-3-medium" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "kestrel-2-large", "label": "kestrel-2-large" },
+          { "kind": "option", "value": "kestrel-2-small", "label": "kestrel-2-small" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ],
+        "value": "kestrel-3-large"
+      }
+    },
+    {
+      "name": "open",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-large", "label": "kestrel-3-large" },
+          { "kind": "option", "value": "kestrel-3-medium", "label": "kestrel-3-medium" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "kestrel-2-large", "label": "kestrel-2-large" },
+          { "kind": "option", "value": "kestrel-2-small", "label": "kestrel-2-small" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ],
+        "value": "kestrel-3-large",
+        "open": true
+      },
+      "window": { "width": 400, "height": 500 }
+    },
+    {
+      "name": "filtered",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-large", "label": "kestrel-3-large" },
+          { "kind": "option", "value": "kestrel-3-medium", "label": "kestrel-3-medium" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "kestrel-2-large", "label": "kestrel-2-large" },
+          { "kind": "option", "value": "kestrel-2-small", "label": "kestrel-2-small" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ],
+        "value": "kestrel-3-large"
+      },
+      "do": [{ "press": "trigger" }, { "type": "merlin" }],
+      "window": { "width": 400, "height": 500 }
+    },
+    {
+      "name": "no-results",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-large", "label": "kestrel-3-large" },
+          { "kind": "option", "value": "kestrel-3-medium", "label": "kestrel-3-medium" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "kestrel-2-large", "label": "kestrel-2-large" },
+          { "kind": "option", "value": "kestrel-2-small", "label": "kestrel-2-small" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ],
+        "value": "kestrel-3-large"
+      },
+      "do": [{ "press": "trigger" }, { "type": "xyz" }],
+      "window": { "width": 400, "height": 500 }
+    },
+    {
+      "name": "placeholder",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-large", "label": "kestrel-3-large" },
+          { "kind": "option", "value": "kestrel-3-medium", "label": "kestrel-3-medium" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "kestrel-2-large", "label": "kestrel-2-large" },
+          { "kind": "option", "value": "kestrel-2-small", "label": "kestrel-2-small" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ],
+        "value": null,
+        "placeholder": "Search models…"
+      }
+    },
+    {
+      "name": "loading",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-large", "label": "kestrel-3-large" },
+          { "kind": "option", "value": "kestrel-3-medium", "label": "kestrel-3-medium" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "kestrel-2-large", "label": "kestrel-2-large" },
+          { "kind": "option", "value": "kestrel-2-small", "label": "kestrel-2-small" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ],
+        "value": null,
+        "placeholder": "Loading models…",
+        "loading": true
+      },
+      "moves": true
+    },
+    {
+      "name": "loading-while-open",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-large", "label": "kestrel-3-large" },
+          { "kind": "option", "value": "kestrel-3-medium", "label": "kestrel-3-medium" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "kestrel-2-large", "label": "kestrel-2-large" },
+          { "kind": "option", "value": "kestrel-2-small", "label": "kestrel-2-small" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ],
+        "value": "kestrel-3-large",
+        "filter": false,
+        "loading": true,
+        "open": true
+      },
+      "moves": true,
+      "window": { "width": 400, "height": 500 }
+    },
+
+    {
+      "name": "hover",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-large", "label": "kestrel-3-large" },
+          { "kind": "option", "value": "kestrel-3-medium", "label": "kestrel-3-medium" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "kestrel-2-large", "label": "kestrel-2-large" },
+          { "kind": "option", "value": "kestrel-2-small", "label": "kestrel-2-small" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ],
+        "value": "kestrel-3-large"
+      },
+      "do": [{ "hover": "trigger" }]
+    },
+    {
+      "name": "active-row",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-large", "label": "kestrel-3-large" },
+          { "kind": "option", "value": "kestrel-3-medium", "label": "kestrel-3-medium" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "kestrel-2-large", "label": "kestrel-2-large" },
+          { "kind": "option", "value": "kestrel-2-small", "label": "kestrel-2-small" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ],
+        "value": "kestrel-3-large",
+        "open": true
+      },
+      "do": [{ "hover": "row/kestrel-3-small" }],
+      "window": { "width": 400, "height": 500 }
+    },
+    {
+      "name": "invalid",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-large", "label": "kestrel-3-large" },
+          { "kind": "option", "value": "kestrel-3-medium", "label": "kestrel-3-medium" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "kestrel-2-large", "label": "kestrel-2-large" },
+          { "kind": "option", "value": "kestrel-2-small", "label": "kestrel-2-small" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ],
+        "value": "kestrel-3-large",
+        "invalid": true
+      }
+    },
+    {
+      "name": "disabled",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-large", "label": "kestrel-3-large" },
+          { "kind": "option", "value": "kestrel-3-medium", "label": "kestrel-3-medium" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "kestrel-2-large", "label": "kestrel-2-large" },
+          { "kind": "option", "value": "kestrel-2-small", "label": "kestrel-2-small" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ],
+        "value": "kestrel-3-large",
+        "disabled": true
+      }
+    },
+
+    {
+      "name": "long-text",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-large", "label": "kestrel-3-large" },
+          { "kind": "option", "value": "kestrel-3-medium", "label": "kestrel-3-medium" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "kestrel-2-large", "label": "kestrel-2-large" },
+          { "kind": "option", "value": "kestrel-2-small", "label": "kestrel-2-small" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ],
+        "value": "kestrel-3-large-2026-11-preview",
+        "open": true
+      },
+      "window": { "width": 240, "height": 500 }
+    },
+    {
+      "name": "large-text",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-large", "label": "kestrel-3-large" },
+          { "kind": "option", "value": "kestrel-3-medium", "label": "kestrel-3-medium" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "kestrel-2-large", "label": "kestrel-2-large" },
+          { "kind": "option", "value": "kestrel-2-small", "label": "kestrel-2-small" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ],
+        "value": "kestrel-3-large"
+      },
+      "textScale": 2
+    },
+    {
+      "name": "large-text-open",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-large", "label": "kestrel-3-large" },
+          { "kind": "option", "value": "kestrel-3-medium", "label": "kestrel-3-medium" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "kestrel-2-large", "label": "kestrel-2-large" },
+          { "kind": "option", "value": "kestrel-2-small", "label": "kestrel-2-small" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ],
+        "value": "kestrel-3-large",
+        "open": true
+      },
+      "textScale": 2,
+      "window": { "width": 400, "height": 700 }
+    }
   ]
 }

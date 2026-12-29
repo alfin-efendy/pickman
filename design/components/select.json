@@ -11,7 +11,7 @@
     "egui": "Not built yet."
   },
   "options": {
-    "label": { "type": "string", "required": "outsideField" },
+    "label": { "type": "string", "required": "outsideField", "about": "A Field around it draws it." },
     "options": {
       "type": "list",
       "required": true,
@@ -22,67 +22,75 @@
           "icon": { "type": "icon" },
           "disabled": { "type": "boolean", "default": false }
         },
-        "group": {
-          "label": { "type": "string", "required": true },
-          "options": { "type": "list", "entries": "options" }
-        }
+        "group": { "label": { "type": "string", "required": true }, "options": { "type": "list", "entries": "options" } }
       }
     },
     "value": { "type": "entry", "default": null, "event": "onValueChange", "about": "The value of the chosen option, or null." },
-    "placeholder": { "type": "string", "about": "Shown while nothing is chosen or while loading." },
-    "loading": { "type": "boolean", "default": false },
+    "placeholder": { "type": "string", "about": "Shown while `value` is null or `loading` holds." },
+    "loading": { "type": "boolean", "default": false, "about": "It keeps the focus and does not open." },
     "invalid": { "type": "boolean", "default": false },
     "disabled": { "type": "boolean", "default": false },
     "open": { "type": "boolean", "default": false, "event": "onOpenChange" },
-    "name": { "type": "string", "only": ["web"], "about": "Takes part in a form." }
-  },
-  "numbers": {
-    "pageRows": { "value": 10, "about": "Rows that PageUp and PageDown move by." },
-    "dragCloses": { "value": 110, "unit": "px", "only": ["flutter"], "about": "Past this the card closes." },
-    "dragSpeed": { "value": 900, "unit": "px/s", "only": ["flutter"], "about": "Faster than this it closes." },
-    "typeAheadWindow": { "value": 500, "unit": "ms", "about": "Letters within this form one word." }
+    "name": { "type": "string", "only": ["web"], "about": "Name of the value in a form." }
   },
   "parts": {
     "trigger": {
-      "about": "As Input: a control-height box with a line and the chevron at the end.",
+      "about": "As an Input. Its focus line shows only for the keyboard, unlike that of a text field.",
       "on": "page",
       "height": { "device": { "pointer": "{control.pointer.md}", "touch": "{control.touch.md}" } },
       "paddingX": "{space.s16}",
       "gap": "{space.s8}",
       "radius": "{radius.full}",
       "fill": "none",
-      "line": { "state": { "rest": "{color.border}", "hover": "{color.borderStrong}", "focus": "{color.borderStrong}", "error": "{color.destructive.outline}" } },
-      "lineWidth": 1,
-      "color": { "state": { "rest": "{color.foreground}", "disabled": "{color.foreground}" } },
-      "text": "{text.body}",
-      "ring": { "state": { "focus": "{color.ring}" } },
+      "lineWidth": { "state": { "rest": 1, "focus": 2 } },
+      "ring": { "state": { "error": "{color.destructive.tintHover}" } },
       "ringWidth": 2,
-      "ringGap": 2,
+      "ringGap": 0,
       "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } },
-      "scale": { "state": { "rest": 1, "pressed": 0.97 } }
+      "line": {
+        "state": {
+          "rest": "{color.border}",
+          "hover": { "choice": { "rest": "{color.borderStrong}", "open": "{color.border}" } },
+          "focus": { "choice": { "rest": "{color.ring}", "open": "{color.border}" } },
+          "error": "{color.destructive.outline}"
+        }
+      }
     },
+    "value": { "about": "The label of the chosen option. It is cut with an ellipsis.", "on": "trigger", "text": "{text.body}", "color": "{color.foreground}" },
+    "placeholder": { "on": "trigger", "text": "{text.body}", "color": "{color.mutedForeground}" },
+    "chevron": { "about": "The icon `chevron` at the end of the trigger.", "on": "trigger", "size": 16, "color": "{color.mutedForeground}" },
+    "spinner": { "about": "A Spinner in place of the chevron, while `loading`.", "on": "trigger", "size": 16 },
     "list": {
-      "about": "As wide as the trigger, 8 from it.",
+      "about": "As wide as the trigger. Its rows do not move while it opens. Opened with a key, it is there at once. The two corners of the list at the trigger go from 0 to 16, and those of the trigger at the list go to 0 and back to half the height of the trigger, which is 20 for a height of 40.",
       "on": "page",
       "offset": 8,
+      "paddingX": "{space.s8}",
+      "paddingY": "{space.s8}",
       "radius": "{radius.panel}",
       "fill": "{color.background}",
       "line": "{color.border}",
       "lineWidth": 1,
-      "shadow": "{shadow.panel}",
-      "paddingY": "{space.s8}"
+      "shadow": "{shadow.panel}"
+    },
+    "highlight": {
+      "about": "Behind the active row. It glides after the pointer and jumps after a key.",
+      "on": "list",
+      "radius": "{radius.row}",
+      "fill": { "state": { "active": "{color.hover}" } }
     },
     "row": {
-      "about": "One option in the list. A row that wraps keeps 6 above and below its text, in Flutter 14.",
-      "on": "list",
+      "about": "One for each option. A label that is too long wraps, and the space above and below its text stays.",
+      "on": "highlight",
       "height": { "device": { "pointer": "{control.pointer.row}", "touch": "{control.touch.row}" } },
       "paddingX": "{space.s12}",
+      "paddingY": { "device": { "pointer": "{space.s6}", "touch": 14 } },
       "gap": "{space.s8}",
       "radius": "{radius.row}",
-      "fill": { "state": { "rest": "none", "hover": "{color.hover}" } },
       "text": "{text.body}",
       "color": "{color.foreground}"
     },
+    "icon": { "about": "Before the label of an option.", "on": "row", "size": 16, "color": "{color.mutedForeground}" },
+    "check": { "about": "The icon `check` at the end of the chosen row, in the colour of its text.", "on": "row", "size": 14 },
     "groupLabel": {
       "about": "The label of a group of options.",
       "on": "list",
@@ -91,130 +99,220 @@
       "text": "{text.captionStrong}",
       "color": "{color.mutedForeground}"
     },
-    "check": {
-      "about": "The icon check at the end of the chosen row.",
-      "on": "list",
-      "size": 14
-    },
-    "chevron": {
-      "about": "The chevron icon at the end of the trigger.",
-      "on": "trigger",
-      "size": 16,
-      "color": "{color.mutedForeground}"
-    },
-    "spinner": {
-      "about": "A Spinner of 16 instead of the chevron while loading.",
-      "on": "trigger",
-      "size": 16
-    },
+    "scrim": { "about": "Only in Flutter: over the whole window, behind the card.", "fill": "{color.scrim}" },
     "card": {
-      "about": "The card from the bottom in Flutter.",
+      "about": "Only in Flutter: the card from the bottom that holds the list.",
       "on": "page",
+      "maxWidth": 416,
+      "paddingX": "{space.s8}",
+      "paddingY": "{space.s8}",
       "radius": "{radius.container}",
-      "shadow": "{shadow.dialog}",
-      "paddingY": "{space.s8}"
+      "fill": "{color.background}",
+      "line": "{color.border}",
+      "shadow": "{shadow.dialog}"
     },
-    "scrim": {
-      "about": "The backdrop behind the card in Flutter.",
-      "fill": "{color.scrim}"
+    "cardTitle": {
+      "about": "Only in Flutter: the first row of the card, with the `label`.",
+      "on": "card",
+      "height": { "device": { "pointer": "{control.pointer.row}", "touch": "{control.touch.row}" } },
+      "paddingX": "{space.s12}",
+      "text": "{text.subheading}",
+      "color": "{color.foreground}"
     }
+  },
+  "numbers": {
+    "ownWidth": { "value": 208, "unit": "px", "about": "The width of the trigger where the parent sets no limit. Else it is as wide as its parent allows." },
+    "edgeDistance": { "value": 8, "unit": "px", "only": ["web", "egui"], "about": "The list keeps at least this distance to every edge of the window." },
+    "cardDistance": { "value": 8, "unit": "px", "only": ["flutter"], "about": "The card keeps this distance to the left, the right and the lower edge of the screen." },
+    "cardTop": { "value": 16, "unit": "px", "only": ["flutter"], "about": "The card is at most as high as the screen without its safe areas and this." },
+    "dragCloses": { "value": 110, "unit": "px", "only": ["flutter"], "about": "The card closes when a drag down passes this." },
+    "dragSpeed": { "value": 900, "unit": "px/s", "only": ["flutter"], "about": "It also closes when the drag ends faster than this." },
+    "pageRows": { "value": 10, "about": "Rows that PageUp and PageDown move by." },
+    "typeAhead": { "value": 500, "unit": "ms", "about": "Letters that follow each other within this time form a word." }
   },
   "motion": [
     { "what": "list.height", "when": "it opens", "only": ["web", "egui"], "from": 8, "spring": "{motion.spring.unroll}" },
     { "what": "list.opacity", "when": "it opens", "only": ["web", "egui"], "follows": "list.height", "values": [0, 1, 1], "at": [0, 0.12, 1] },
     { "what": "list.y", "when": "it opens", "only": ["web", "egui"], "follows": "list.height", "values": [-8, -8, 0], "at": [0, 0.4, 1] },
     { "what": "list.radius", "when": "it opens", "only": ["web", "egui"], "follows": "list.height", "values": [0, 0, 16], "at": [0, 0.4, 1] },
-    { "what": "trigger.radius", "when": "it opens", "only": ["web", "egui"], "follows": "list.height", "values": [20, 0, 0, 0, 20], "at": [0, 0.2, 0.4, 0.4, 1] },
-    { "what": "row.opacity", "when": "a row enters", "only": ["web", "egui"], "from": 0, "to": 1, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
-    { "what": "row.y", "when": "a row enters", "only": ["web", "egui"], "from": -4, "to": 0, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "trigger.radius", "when": "it opens", "only": ["web", "egui"], "follows": "list.height", "values": [20, 0, 0, 20], "at": [0, 0.2, 0.4, 1] },
     { "what": "chevron.turn", "when": "it opens", "only": ["web", "egui"], "follows": "list.height", "values": [0, 180] },
-    { "what": "trigger.color", "when": "the value changes", "only": ["web", "egui"], "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
-    { "what": "list.height", "when": "it closes", "only": ["web", "egui"], "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
-    { "what": "list.opacity", "when": "it closes", "only": ["web", "egui"], "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "row.opacity", "when": "it opens", "only": ["web", "egui"], "from": 0, "to": 1, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "row.y", "when": "it opens", "only": ["web", "egui"], "from": -4, "to": 0, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "list.height", "when": "it closes", "only": ["web", "egui"], "to": 8, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "list.opacity", "when": "it closes", "only": ["web", "egui"], "follows": "list.height", "values": [1, 1, 0], "at": [0, 0.88, 1] },
+    { "what": "list.y", "when": "it closes", "only": ["web", "egui"], "follows": "list.height", "values": [0, -8, -8], "at": [0, 0.6, 1] },
+    { "what": "list.radius", "when": "it closes", "only": ["web", "egui"], "follows": "list.height", "values": [16, 0, 0], "at": [0, 0.6, 1] },
+    { "what": "trigger.radius", "when": "it closes", "only": ["web", "egui"], "follows": "list.height", "values": [20, 0, 0, 20], "at": [0, 0.6, 0.8, 1] },
+    { "what": "chevron.turn", "when": "it closes", "only": ["web", "egui"], "follows": "list.height", "values": [180, 0] },
+    { "what": "highlight.y", "when": "the pointer goes to another row", "spring": "{motion.spring.glide}" },
+    { "what": "trigger.x", "when": "an error appears, and not when only its text changes", "values": [0, -6, 6, -4, 4, -2, 0], "duration": 450, "curve": "linear" },
+    { "what": "trigger.line", "when": "hover or focus changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
     { "what": "card.y", "when": "it opens", "only": ["flutter"], "unit": "share", "from": 1, "to": 0, "spring": "{motion.spring.sheet}" },
+    { "what": "card.y", "when": "it closes", "only": ["flutter"], "unit": "share", "from": 0, "to": 1, "spring": "{motion.spring.sheet}" },
+    { "what": "card.y", "when": "a drag ends too early", "only": ["flutter"], "to": 0, "spring": "{motion.spring.sheet}" },
     { "what": "scrim.opacity", "when": "it opens", "only": ["flutter"], "from": 0, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
     { "what": "scrim.opacity", "when": "it closes", "only": ["flutter"], "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
-    { "what": "trigger.fill", "when": "hover changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
-    { "what": "trigger.line", "when": "hover changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
-    { "what": "trigger.scale", "when": "pressed or released", "spring": "{motion.spring.press}" }
+    { "what": "value.y", "when": "a new value enters", "from": 8, "to": 0, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
+    { "what": "value.opacity", "when": "a new value enters", "from": 0, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
+    { "what": "value.opacity", "when": "the old value leaves", "from": 1, "to": 0, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" }
   ],
   "keys": [
-    { "key": "Enter, Space", "does": "Opens the list on the chosen row, or chooses the active row and closes it." },
-    { "key": "ArrowDown", "does": "Opens the list, or moves to the next row." },
-    { "key": "ArrowUp", "does": "Opens the list on the last row, or moves to the previous row." },
-    { "key": "Home, End", "does": "Moves to the first or the last row." },
+    { "key": "Enter, Space", "does": "Closed: opens the list on the chosen row, else on the first. Open: chooses the active row and closes." },
+    { "key": "ArrowDown", "does": "Closed: opens the list on the chosen row, else on the first. Open: goes to the next row." },
+    { "key": "ArrowUp", "does": "Closed: opens the list on the chosen row, else on the last. Open: goes to the row before." },
+    { "key": "Home, End", "does": "Goes to the first or the last row." },
     { "key": "PageUp, PageDown", "does": "Moves by ten rows." },
-    { "key": "Escape", "does": "Closes the list without a change." },
-    { "key": "Tab", "does": "Closes the list without a change and moves on." }
+    { "key": "A letter", "does": "Opens the list, and goes to the next row that starts with it, or with the word that the letters form." },
+    { "key": "Escape", "does": "Closes without a change." },
+    { "key": "Tab", "does": "Closes without a change and moves on." }
   ],
   "access": {
     "role": "combobox",
     "name": "label",
     "states": ["expanded", "disabled", "invalid", "required", "busy"],
     "press": { "device": { "pointer": 24, "touch": 48 } },
-    "parts": {
-      "list": { "role": "listbox" },
-      "row": { "role": "option", "name": "label", "states": ["selected", "disabled"] }
-    }
+    "parts": { "list": { "role": "listbox", "name": "label" }, "row": { "role": "option", "name": "label", "states": ["selected", "disabled"] } }
   },
   "cases": [
     {
-      "it": "is announced as a combobox with its label",
-      "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }] },
-      "do": [{ "focus": "trigger" }],
-      "expect": { "access": { "role": "combobox", "name": "Size" } }
+      "it": "is announced as a combobox with its label and its value",
+      "with": {
+        "label": "Size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" }
+        ],
+        "value": "md"
+      },
+      "do": [],
+      "expect": { "access": { "role": "combobox", "name": "Size", "value": "Default", "expanded": false } }
     },
     {
-      "it": "does nothing while disabled",
-      "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }], "disabled": true },
-      "do": [{ "press": "trigger" }],
-      "expect": { "events": [], "access": { "role": "combobox", "name": "Size", "disabled": true } }
-    },
-    {
-      "it": "is skipped by Tab while disabled",
-      "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }], "disabled": true },
-      "do": [{ "key": "Tab" }],
-      "expect": { "focus": null }
-    },
-    {
-      "it": "shows the new value and fires nothing when the application sets it",
-      "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }], "value": "sm" },
-      "do": [{ "set": { "value": "lg" } }],
-      "expect": { "events": [], "options": { "value": "lg" } }
-    },
-    {
-      "it": "Enter opens it on the chosen row",
-      "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }], "value": "md" },
+      "it": "opens with Enter on the chosen row",
+      "with": {
+        "label": "Size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" }
+        ],
+        "value": "md"
+      },
       "do": [{ "focus": "trigger" }, { "key": "Enter" }],
-      "expect": { "options": { "open": true }, "focus": "row/default" }
+      "expect": {
+        "options": { "open": true },
+        "events": [["onOpenChange", true]],
+        "focus": "row/default",
+        "accessOf": { "row/default": { "role": "option", "name": "Default", "selected": true } }
+      }
     },
     {
-      "it": "ArrowDown and Enter choose the next option, fire onValueChange once and close it",
-      "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }], "value": "sm" },
+      "it": "chooses the next option with ArrowDown and Enter, fires onValueChange once and closes",
+      "with": {
+        "label": "Size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" }
+        ],
+        "value": "sm"
+      },
       "do": [{ "focus": "trigger" }, { "key": "Enter" }, { "key": "ArrowDown" }, { "key": "Enter" }],
-      "expect": { "events": [["onOpenChange", true], ["onValueChange", "md"], ["onOpenChange", false]], "options": { "open": false, "value": "md" }, "focus": "trigger" }
+      "expect": { "options": { "open": false, "value": "md" }, "events": [["onOpenChange", true], ["onValueChange", "md"], ["onOpenChange", false]], "focus": "trigger" }
     },
     {
-      "it": "Escape closes it without an event",
-      "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }], "value": "sm" },
-      "do": [{ "focus": "trigger" }, { "key": "Enter" }, { "key": "Escape" }],
-      "expect": { "events": [["onOpenChange", true], ["onOpenChange", false]], "options": { "open": false, "value": "sm" }, "focus": "trigger" }
+      "it": "closes with Escape without onValueChange",
+      "with": {
+        "label": "Size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" }
+        ],
+        "value": "sm"
+      },
+      "do": [{ "focus": "trigger" }, { "key": "Enter" }, { "key": "ArrowDown" }, { "key": "Escape" }],
+      "expect": { "options": { "open": false, "value": "sm" }, "events": [["onOpenChange", true], ["onOpenChange", false]], "focus": "trigger" }
     },
     {
-      "it": "l on a closed Select with Small Default and Large opens it on Large",
-      "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }] },
+      "it": "opens on Large with l",
+      "with": {
+        "label": "Size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" }
+        ]
+      },
       "do": [{ "focus": "trigger" }, { "key": "l" }],
       "expect": { "options": { "open": true }, "focus": "row/large" }
     },
     {
       "it": "does not open while loading",
-      "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }], "loading": true },
+      "with": {
+        "label": "Size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" }
+        ],
+        "loading": true
+      },
       "do": [{ "focus": "trigger" }, { "key": "Enter" }],
-      "expect": { "options": { "open": false }, "focus": "trigger", "access": { "role": "combobox", "name": "Size", "busy": true } }
+      "expect": { "options": { "open": false }, "events": [], "focus": "trigger", "access": { "role": "combobox", "name": "Size", "busy": true } }
+    },
+    {
+      "it": "does nothing while disabled",
+      "with": {
+        "label": "Size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" }
+        ],
+        "disabled": true
+      },
+      "do": [{ "press": "trigger" }],
+      "expect": { "options": { "open": false }, "events": [], "access": { "role": "combobox", "name": "Size", "disabled": true } }
+    },
+    {
+      "it": "is skipped by Tab while disabled",
+      "with": {
+        "label": "Size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" }
+        ],
+        "disabled": true
+      },
+      "do": [{ "key": "Tab" }],
+      "expect": { "focus": null }
+    },
+    {
+      "it": "shows a value that the application sets and fires nothing",
+      "with": {
+        "label": "Size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" }
+        ],
+        "value": "sm"
+      },
+      "do": [{ "set": { "value": "lg" } }],
+      "expect": { "events": [], "access": { "role": "combobox", "name": "Size", "value": "Large" } }
     }
   ],
   "differences": {
-    "flutter": ["A card from the bottom replaces the floating list. Its first row is the label in subheading, with the height and padding of a row."],
-    "egui": ["The list's height is calculated from its rows and passed in, because egui remembers the size of the first opening."]
+    "flutter": [
+      "The list is a card from the bottom: modal, with a scrim, 8 from the left, the right and the lower edge, above the on-screen keyboard, and at most 416 wide in the middle. The user can drag it down, on the list only while that is at its top.",
+      "The first row of the card is the `label` in `subheading`, with the height and the padding of a row. The rows follow."
+    ],
+    "egui": [
+      "The height of the list is calculated from its rows and passed in. It is never read back from the popup, because egui remembers the size of the first opening (egui issue 5225)."
+    ]
   }
 }

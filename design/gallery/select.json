@@ -1,14 +1,262 @@
 {
   "examples": [
-    { "name": "closed", "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }], "value": "md" } },
-    { "name": "placeholder", "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }], "placeholder": "Choose a size" } },
-    { "name": "open", "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }], "value": "md" }, "do": [{ "press": "trigger" }], "window": { "width": 400, "height": 400 } },
-    { "name": "hover", "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }], "value": "md" }, "do": [{ "hover": "trigger" }] },
-    { "name": "focus", "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }], "value": "md" }, "do": [{ "focus": "trigger" }] },
-    { "name": "disabled", "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }], "value": "md", "disabled": true } },
-    { "name": "loading", "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }], "placeholder": "Loading…", "loading": true }, "moves": true },
-    { "name": "with-groups", "with": { "label": "Colour", "options": [{ "kind": "group", "label": "Warm", "options": [{ "kind": "option", "value": "red", "label": "Red" }, { "kind": "option", "value": "orange", "label": "Orange" }] }, { "kind": "group", "label": "Cool", "options": [{ "kind": "option", "value": "blue", "label": "Blue" }, { "kind": "option", "value": "green", "label": "Green" }] }], "value": "blue" }, "do": [{ "press": "trigger" }], "window": { "width": 400, "height": 400 } },
-    { "name": "with-icons", "with": { "label": "Action", "options": [{ "kind": "option", "value": "copy", "label": "Copy", "icon": "copy" }, { "kind": "option", "value": "trash", "label": "Delete", "icon": "trash" }], "value": "copy" }, "do": [{ "press": "trigger" }], "window": { "width": 400, "height": 300 } },
-    { "name": "large-text", "with": { "label": "Size", "options": [{ "kind": "option", "value": "sm", "label": "Small" }, { "kind": "option", "value": "md", "label": "Default" }, { "kind": "option", "value": "lg", "label": "Large" }], "value": "md" }, "textScale": 2 }
+    {
+      "name": "closed",
+      "with": {
+        "label": "Text size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" },
+          { "kind": "option", "value": "xl", "label": "Extra large" },
+          { "kind": "option", "value": "system", "label": "Follow the system" }
+        ],
+        "value": "md"
+      }
+    },
+    {
+      "name": "open",
+      "with": {
+        "label": "Text size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" },
+          { "kind": "option", "value": "xl", "label": "Extra large" },
+          { "kind": "option", "value": "system", "label": "Follow the system" }
+        ],
+        "value": "md",
+        "open": true
+      },
+      "window": { "width": 400, "height": 400 }
+    },
+    {
+      "name": "placeholder",
+      "with": {
+        "label": "Text size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" },
+          { "kind": "option", "value": "xl", "label": "Extra large" },
+          { "kind": "option", "value": "system", "label": "Follow the system" }
+        ],
+        "value": null,
+        "placeholder": "Choose a size"
+      }
+    },
+    {
+      "name": "loading",
+      "with": {
+        "label": "Text size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" },
+          { "kind": "option", "value": "xl", "label": "Extra large" },
+          { "kind": "option", "value": "system", "label": "Follow the system" }
+        ],
+        "value": "md",
+        "placeholder": "Loading models…",
+        "loading": true
+      },
+      "moves": true
+    },
+    {
+      "name": "with-groups",
+      "with": {
+        "label": "Colour",
+        "options": [
+          {
+            "kind": "group",
+            "label": "Warm",
+            "options": [{ "kind": "option", "value": "red", "label": "Red" }, { "kind": "option", "value": "orange", "label": "Orange" }]
+          },
+          {
+            "kind": "group",
+            "label": "Cool",
+            "options": [{ "kind": "option", "value": "blue", "label": "Blue" }, { "kind": "option", "value": "green", "label": "Green", "disabled": true }]
+          }
+        ],
+        "value": "blue",
+        "open": true
+      },
+      "window": { "width": 400, "height": 400 }
+    },
+    {
+      "name": "with-icons",
+      "with": {
+        "label": "Files",
+        "options": [{ "kind": "option", "value": "copy", "label": "Copy", "icon": "copy" }, { "kind": "option", "value": "remove", "label": "Remove", "icon": "trash" }],
+        "value": "copy",
+        "open": true
+      },
+      "window": { "width": 400, "height": 400 }
+    },
+
+    {
+      "name": "hover",
+      "with": {
+        "label": "Text size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" },
+          { "kind": "option", "value": "xl", "label": "Extra large" },
+          { "kind": "option", "value": "system", "label": "Follow the system" }
+        ],
+        "value": "md"
+      },
+      "do": [{ "hover": "trigger" }]
+    },
+    {
+      "name": "focus",
+      "with": {
+        "label": "Text size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" },
+          { "kind": "option", "value": "xl", "label": "Extra large" },
+          { "kind": "option", "value": "system", "label": "Follow the system" }
+        ],
+        "value": "md"
+      },
+      "do": [{ "focus": "trigger" }]
+    },
+    {
+      "name": "active-row",
+      "with": {
+        "label": "Text size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" },
+          { "kind": "option", "value": "xl", "label": "Extra large" },
+          { "kind": "option", "value": "system", "label": "Follow the system" }
+        ],
+        "value": "md",
+        "open": true
+      },
+      "do": [{ "hover": "row/large" }],
+      "window": { "width": 400, "height": 400 }
+    },
+    {
+      "name": "invalid",
+      "with": {
+        "label": "Text size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" },
+          { "kind": "option", "value": "xl", "label": "Extra large" },
+          { "kind": "option", "value": "system", "label": "Follow the system" }
+        ],
+        "value": "md",
+        "invalid": true
+      }
+    },
+    {
+      "name": "invalid-focus",
+      "with": {
+        "label": "Text size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" },
+          { "kind": "option", "value": "xl", "label": "Extra large" },
+          { "kind": "option", "value": "system", "label": "Follow the system" }
+        ],
+        "value": "md",
+        "invalid": true
+      },
+      "do": [{ "focus": "trigger" }]
+    },
+    {
+      "name": "disabled",
+      "with": {
+        "label": "Text size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" },
+          { "kind": "option", "value": "xl", "label": "Extra large" },
+          { "kind": "option", "value": "system", "label": "Follow the system" }
+        ],
+        "value": "md",
+        "disabled": true
+      }
+    },
+
+    {
+      "name": "higher-than-its-window",
+      "with": {
+        "label": "Session",
+        "options": [
+          { "kind": "option", "value": "s1", "label": "Session 1" },
+          { "kind": "option", "value": "s2", "label": "Session 2" },
+          { "kind": "option", "value": "s3", "label": "Session 3" },
+          { "kind": "option", "value": "s4", "label": "Session 4" },
+          { "kind": "option", "value": "s5", "label": "Session 5" },
+          { "kind": "option", "value": "s6", "label": "Session 6" },
+          { "kind": "option", "value": "s7", "label": "Session 7" },
+          { "kind": "option", "value": "s8", "label": "Session 8" },
+          { "kind": "option", "value": "s9", "label": "Session 9" },
+          { "kind": "option", "value": "s10", "label": "Session 10" },
+          { "kind": "option", "value": "s11", "label": "Session 11" },
+          { "kind": "option", "value": "s12", "label": "Session 12" },
+          { "kind": "option", "value": "s13", "label": "Session 13" },
+          { "kind": "option", "value": "s14", "label": "Session 14" }
+        ],
+        "value": "s9",
+        "open": true
+      },
+      "window": { "width": 400, "height": 300 }
+    },
+    {
+      "name": "long-text",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" }
+        ],
+        "value": "kestrel-3-large-2026-11-preview",
+        "open": true
+      },
+      "window": { "width": 240, "height": 300 }
+    },
+    {
+      "name": "large-text",
+      "with": {
+        "label": "Text size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" },
+          { "kind": "option", "value": "xl", "label": "Extra large" },
+          { "kind": "option", "value": "system", "label": "Follow the system" }
+        ],
+        "value": "md"
+      },
+      "textScale": 2
+    },
+    {
+      "name": "large-text-open",
+      "with": {
+        "label": "Text size",
+        "options": [
+          { "kind": "option", "value": "sm", "label": "Small" },
+          { "kind": "option", "value": "md", "label": "Default" },
+          { "kind": "option", "value": "lg", "label": "Large" },
+          { "kind": "option", "value": "xl", "label": "Extra large" },
+          { "kind": "option", "value": "system", "label": "Follow the system" }
+        ],
+        "value": "md",
+        "open": true
+      },
+      "textScale": 2,
+      "window": { "width": 400, "height": 600 }
+    }
   ]
 }
