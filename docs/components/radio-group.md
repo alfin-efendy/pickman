@@ -49,11 +49,10 @@ Write `use pickman_egui::RadioGroup;` and use it in a context of egui that has t
 
 ```rust
 let items = vec![
-    RadioGroupItem::new("quick", "Quick"),
-    RadioGroupItem::new("balanced", "Balanced"),
-    RadioGroupItem::new("thorough", "Thorough"),
+    RadioGroupItem::new("project", "This project").description("Only in D:\\work\\harbour-api."),
+    RadioGroupItem::new("everywhere", "Everywhere").description("In every project on this device."),
 ];
-RadioGroup::new(items, &mut value).label("Speed").show(ui);
+RadioGroup::new(items, &mut value).label("Where").show(ui);
 ```
 
 ## Parts

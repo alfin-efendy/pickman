@@ -1,18 +1,17 @@
-use eframe::egui::{Id, Ui};
+use eframe::egui::Ui;
 use pickman_egui::{RadioGroup, RadioGroupItem};
 
 pub fn example(ui: &mut Ui) {
-    let id = Id::unique("speed");
-    let mut value: Option<String> = ui
-        .data(|data| data.get_temp(id))
-        .unwrap_or(Some("balanced".to_owned()));
+    // The application holds the value.
+    let id = ui.unique_id().with("where");
+    let value = ui.data(|data| data.get_temp::<Option<String>>(id));
+    let mut value = value.unwrap_or_else(|| Some("project".to_owned()));
     // example
     let items = vec![
-        RadioGroupItem::new("quick", "Quick"),
-        RadioGroupItem::new("balanced", "Balanced"),
-        RadioGroupItem::new("thorough", "Thorough"),
+        RadioGroupItem::new("project", "This project").description("Only in D:\\work\\harbour-api."),
+        RadioGroupItem::new("everywhere", "Everywhere").description("In every project on this device."),
     ];
-    RadioGroup::new(items, &mut value).label("Speed").show(ui);
+    RadioGroup::new(items, &mut value).label("Where").show(ui);
     // end of example
     ui.data_mut(|data| data.insert_temp(id, value));
 }
