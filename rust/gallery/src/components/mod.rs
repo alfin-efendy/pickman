@@ -7,7 +7,9 @@
 // end of Alert Dialog
 
 // Badge
-// not built yet
+pub mod badge {
+    pub mod example;
+}
 // end of Badge
 
 // Button

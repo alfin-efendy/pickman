@@ -7,7 +7,8 @@
 // end of Alert Dialog
 
 // Badge
-// not built yet
+#[path = "badge.rs"]
+mod badge;
 // end of Badge
 
 // Button

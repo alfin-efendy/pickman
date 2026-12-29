@@ -7,7 +7,9 @@
 // end of Alert Dialog
 
 // Badge
-// not built yet
+mod badge;
+pub use badge::Badge;
+pub use badge::look::BadgeVariant;
 // end of Badge
 
 // Button

@@ -7,7 +7,10 @@
 // end of Alert Dialog
 
 // Badge
-// not built yet
+#[test]
+fn badge() {
+    crate::run_cases("badge");
+}
 // end of Badge
 
 // Button
