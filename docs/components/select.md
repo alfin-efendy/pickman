@@ -232,7 +232,7 @@ Only in Flutter: the first row of the card, with the `label`.
 
 | Key | What it does | Platforms |
 |---|---|---|
-| `Enter`, `Space` | Closed: opens the list on the chosen row, else on the first. Open: chooses the active row and closes. | all |
+| `Enter`, `Space` | Closed: opens the list on the chosen row, else on the first. An empty list opens too. Open: chooses the active row and closes. Without an active row it does nothing. | all |
 | `ArrowDown` | Closed: opens the list on the chosen row, else on the first. Open: goes to the next row. | all |
 | `ArrowUp` | Closed: opens the list on the chosen row, else on the last. Open: goes to the row before. | all |
 | `Home`, `End` | Goes to the first or the last row. | all |

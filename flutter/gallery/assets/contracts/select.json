@@ -168,7 +168,7 @@
     { "what": "value.opacity", "when": "the old value leaves", "from": 1, "to": 0, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" }
   ],
   "keys": [
-    { "key": "Enter, Space", "does": "Closed: opens the list on the chosen row, else on the first. Open: chooses the active row and closes." },
+    { "key": "Enter, Space", "does": "Closed: opens the list on the chosen row, else on the first. An empty list opens too. Open: chooses the active row and closes. Without an active row it does nothing." },
     { "key": "ArrowDown", "does": "Closed: opens the list on the chosen row, else on the first. Open: goes to the next row." },
     { "key": "ArrowUp", "does": "Closed: opens the list on the chosen row, else on the last. Open: goes to the row before." },
     { "key": "Home, End", "does": "Goes to the first or the last row." },

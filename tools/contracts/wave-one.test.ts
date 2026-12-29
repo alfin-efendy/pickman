@@ -380,9 +380,16 @@ describe("a Toast", () => {
 })
 
 test("an empty Select shows the words of an empty Combobox", () => {
-  const { about: _select, ...select } = contract("Select").parts["empty"] ?? {}
-  const { about: _combobox, ...combobox } = contract("Combobox").parts["empty"]!
+  const { about: word, ...select } = contract("Select").parts["empty"] ?? {}
+  const { about: other, ...combobox } = contract("Combobox").parts["empty"]!
+  expect(word).toContain("`noResults`")
+  expect(other).toContain("`noResults`")
   expect(select).toEqual(combobox)
+})
+
+test("Enter and Space leave a Select open when there is no active row", () => {
+  const press = contract("Select").keys!.find(({ key }) => key === "Enter, Space")
+  expect(press?.does).toContain("Without an active row it does nothing.")
 })
 
 test("a Combobox says what is active, what the chevron does and what is announced", () => {
