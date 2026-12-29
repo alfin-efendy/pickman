@@ -68,11 +68,10 @@ Write `use pickman_egui::Tabs;` and use it in a context of egui that has the `Th
 
 ```rust
 let items = vec![
-    TabsItem::new("general", "General"),
-    TabsItem::new("model", "Model"),
-    TabsItem::new("keys", "Keys"),
+    TabsItem::new("general", "General").content(|ui| panel(ui, "general")),
+    TabsItem::new("model", "Model").content(|ui| panel(ui, "model")),
+    TabsItem::new("permissions", "Permissions").content(|ui| panel(ui, "permissions")),
 ];
-let mut value = Some("general".to_owned());
 Tabs::new("Settings", items, &mut value).show(ui);
 ```
 
