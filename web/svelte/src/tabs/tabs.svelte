@@ -79,7 +79,13 @@
     {#if variant === "line"}
       <span data-part="listLine" class="pm-tabs-list-line line" aria-hidden="true"></span>
     {/if}
-    <ScrollRow {stretch} kept={() => (chosen ? glide.elementOf(chosen.value) : undefined)}>
+    <ScrollRow
+      values={entries.map((item) => item.value)}
+      chosen={chosen?.value}
+      elementOf={glide.elementOf}
+      {stretch}
+      gap="var(--pm-space-s4)"
+    >
       {#each entries as item, index (item.value)}
         <Tab
           id="{uid}-tab-{index}"

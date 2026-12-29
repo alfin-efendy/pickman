@@ -96,7 +96,13 @@
     class="pm-toggle-group-list list"
     {@attach keepsFocus(() => (stop.value === undefined ? undefined : glide.elementOf(stop.value)))}
   >
-    <ScrollRow {stretch} kept={() => (chosen === undefined ? undefined : glide.elementOf(chosen))}>
+    <ScrollRow
+      values={entries.map((item) => item.value)}
+      {chosen}
+      elementOf={glide.elementOf}
+      {stretch}
+      gap="0px"
+    >
       {#each entries as item (item.value)}
         <Item
           {item}

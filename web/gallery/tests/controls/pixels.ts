@@ -34,3 +34,25 @@ export async function rgbOf(page: Page, token: string): Promise<Rgb> {
 /** Whether two colours are the same but for rounding. */
 export const isLike = (one: Rgb, other: Rgb, within = 6) =>
   one.every((channel, index) => Math.abs(channel - other[index]!) <= within)
+
+/** Whether the focus line is there on every side of an entry, as far as the page shows it. */
+export async function lineAround(page: Page, entry: Box) {
+  const ring = await rgbOf(page, "ring")
+  const out = 5
+  const seen = await pixelsOf(page, {
+    left: entry.left - out,
+    top: entry.top - out,
+    width: entry.width + 2 * out,
+    height: entry.height + 2 * out,
+  })
+  const [across, down] = [(entry.left + entry.right) / 2, (entry.top + entry.bottom) / 2]
+  const line = seen.filter(({ color }) => isLike(color, ring, 30))
+  const near = (value: number, to: number) => Math.abs(value - to) <= 2
+  return {
+    above: line.some(({ x, y }) => near(x, across) && y < entry.top - 1),
+    below: line.some(({ x, y }) => near(x, across) && y >= entry.bottom + 1),
+    before: line.some(({ x, y }) => near(y, down) && x < entry.left - 1),
+    behind: line.some(({ x, y }) => near(y, down) && x >= entry.right + 1),
+  }
+}
+export const wholeLine = { above: true, below: true, before: true, behind: true }

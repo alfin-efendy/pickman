@@ -1,46 +1,119 @@
 <script lang="ts">
-  // A row of entries that scrolls sideways when it does not fit, and keeps in view the entry with the focus
-  // and the one that `kept` gives. It reaches out of what it stands in by as much as a focus line does, so
-  // that it cuts none off. Its gap and its corners are those of what it stands in.
-  import { untrack, type Snippet } from "svelte"
+  // A row of entries that scrolls sideways when it does not fit. It brings an entry into view that gets the
+  // focus, a key or the choice, whichever came last, and keeps it there when a size changes. What the user
+  // has scrolled away since stays away.
+  //
+  // It reaches out of what it stands in by as much as a focus line does, so that it cuts none off. Its gap
+  // and its corners are those of what it stands in.
+  import { onDestroy, untrack, type Snippet } from "svelte"
+
+  import { isForGroup } from "./entries"
 
   type Props = {
-    /** The entry to keep in view. The row looks for it again when what this reads changes. */
-    kept?: (() => HTMLElement | undefined) | undefined
+    /** The values of the entries. */
+    values: readonly string[]
+    /** The value of the chosen entry, where only one can be. */
+    chosen: string | undefined
+    elementOf: (value: string) => HTMLElement | undefined
     /** All entries equally wide, over the whole width. */
     stretch: boolean
+    /** Its gap once more, as a length of CSS: no stylesheet can reckon with one that is inherited. */
+    gap: string
     children: Snippet
+    /** The element that scrolls. */
+    area?: HTMLElement | undefined
   }
 
-  let { kept, stretch, children }: Props = $props()
+  let { values, chosen, elementOf, stretch, gap, children, area = $bindable() }: Props = $props()
 
-  let area: HTMLElement
+  /** The one that was brought into view last. */
+  let shown: HTMLElement | undefined
+  let isInView = false
 
-  function show(entry: HTMLElement) {
-    const [seen, box] = [area.getBoundingClientRect(), entry.getBoundingClientRect()]
-    /** For the focus line. */
-    const room = parseFloat(getComputedStyle(area).paddingLeft)
+  /** How far the row has to scroll until an entry is in view with its focus line. */
+  function missing(entry: HTMLElement): number {
+    const [seen, box] = [area!.getBoundingClientRect(), entry.getBoundingClientRect()]
+    const room = parseFloat(getComputedStyle(area!).paddingLeft)
     const before = box.left - room - seen.left
     const behind = box.right + room - seen.right
-    if (before < 0) area.scrollLeft += before
-    else if (behind > 0) area.scrollLeft += Math.min(behind, before)
+    return before < 0 ? before : Math.max(0, Math.min(behind, before))
+  }
+
+  function show(entry: HTMLElement | undefined) {
+    if (!area || !entry?.isConnected) return
+    shown = entry
+    isInView = true
+    const by = missing(entry)
+    if (by !== 0) area.scrollLeft += by
+  }
+
+  /** The choice that the row has heard of. */
+  let known: string | undefined
+  const now = $derived(chosen)
+  $effect(() => {
+    const value = now
+    untrack(() => {
+      if (value !== known && value !== undefined) show(elementOf(value))
+      known = value
+    })
+  })
+
+  // A browser scrolls by itself to what gets the focus, WebKit only with its next frame. That comes after a
+  // choice in the same moment and is not the user's hand.
+  let asked = 0
+  function settle(frames: number) {
+    cancelAnimationFrame(asked)
+    asked = frames === 0 ? 0 : requestAnimationFrame(() => settle(frames - 1))
+  }
+  onDestroy(() => asked !== 0 && settle(0))
+
+  function scrolled() {
+    if (asked !== 0) show(shown)
+    // Not every browser scrolls by less than 1 px.
+    else isInView = shown !== undefined && Math.abs(missing(shown)) <= 1
+  }
+
+  /** It hears of the focus before the entry does, whose application may choose another one then. */
+  function focus({ target }: FocusEvent) {
+    // A press beside an entry, or on a disabled one, would give the area itself the focus.
+    if (target === area) return area!.blur()
+    known = now
+    show(target as HTMLElement)
+    settle(2)
+  }
+
+  /** A key that leads nowhere else, as Home on the first entry. */
+  function key(event: KeyboardEvent) {
+    const isOne = ["ArrowLeft", "ArrowRight", "Home", "End", " ", "Enter"].includes(event.key)
+    const target = event.target as HTMLElement
+    if (isOne && isForGroup(event) && target.matches(":focus")) show(target)
   }
 
   $effect(() => {
-    const entry = kept?.()
-    if (entry) untrack(() => show(entry))
+    void values
+    const sizes = new ResizeObserver(() => isInView && show(shown))
+    sizes.observe(area!)
+    for (const value of values) {
+      const entry = elementOf(value)
+      if (entry) sizes.observe(entry)
+    }
+    return () => sizes.disconnect()
   })
-
-  /** A press beside an entry, or on a disabled one, would give the area itself the focus. */
-  function focus({ target }: FocusEvent) {
-    if (target === area) area.blur()
-    else show(target as HTMLElement)
-  }
 </script>
 
 <!-- Without a `tabindex`, a browser may take an area that scrolls into the order of Tab. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div bind:this={area} class="area" tabindex="-1" onfocusin={focus}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  bind:this={area}
+  class="area"
+  tabindex="-1"
+  style:--pm-scroll-row-gap={gap}
+  style:--pm-scroll-row-count={values.length}
+  onfocuscapture={focus}
+  onkeydown={key}
+  onscroll={scrolled}
+>
   {#if stretch}
     <div class="shares">{@render children()}</div>
   {:else}
@@ -76,14 +149,18 @@
       outline: none;
     }
 
-    /* Each entry is as wide as the widest one, or gets an equal share of more. */
+    /* Each entry is as wide as the widest one, or gets an equal share of more. None is wider than the area:
+       so all of them together are at most as wide as that many areas with the gaps between them. */
     .shares {
       display: grid;
       flex: none;
-      grid-auto-columns: 1fr;
+      grid-auto-columns: minmax(0, 1fr);
       grid-auto-flow: column;
       width: max-content;
       min-width: 100%;
+      max-width: calc(
+        var(--pm-scroll-row-count) * (100% + var(--pm-scroll-row-gap)) - var(--pm-scroll-row-gap)
+      );
       gap: inherit;
     }
   }
