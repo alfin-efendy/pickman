@@ -1,0 +1,330 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Combobox",
+  "use": "Chooses one of a long list, by typing a part of it.",
+  "insteadOf": { "Select": "the list is short" },
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "label": { "type": "string", "required": "outsideField" },
+    "options": {
+      "type": "list",
+      "required": true,
+      "entries": {
+        "option": {
+          "value": { "type": "string", "required": true },
+          "label": { "type": "string", "required": true },
+          "icon": { "type": "icon" },
+          "disabled": { "type": "boolean", "default": false }
+        },
+        "group": {
+          "label": { "type": "string", "required": true },
+          "options": { "type": "list", "entries": "options" }
+        }
+      }
+    },
+    "value": { "type": "entry", "default": null, "event": "onValueChange", "about": "The value of the chosen option, or null." },
+    "placeholder": { "type": "string", "about": "Shown while nothing is chosen or while loading." },
+    "query": { "type": "string", "default": "", "event": "onQueryChange", "about": "What the user has typed." },
+    "filter": { "type": "boolean", "default": true, "about": "No: the application sets options itself, for example from a server. Loading then only shows the Spinner: the list stays open and the typed text stays." },
+    "loading": { "type": "boolean", "default": false },
+    "invalid": { "type": "boolean", "default": false },
+    "disabled": { "type": "boolean", "default": false },
+    "open": { "type": "boolean", "default": false, "event": "onOpenChange" },
+    "name": { "type": "string", "only": ["web"], "about": "Takes part in a form." }
+  },
+  "numbers": {
+    "announceDelay": { "value": 500, "unit": "ms", "about": "The number of matches is announced this long after the last letter." },
+    "dragCloses": { "value": 110, "unit": "px", "only": ["flutter"], "about": "Past this the card closes." },
+    "dragSpeed": { "value": 900, "unit": "px/s", "only": ["flutter"], "about": "Faster than this it closes." }
+  },
+  "parts": {
+    "trigger": {
+      "about": "The closed control. On the web and in egui it is an Input with the chevron. In Flutter it looks like a Select trigger.",
+      "on": "page",
+      "height": { "device": { "pointer": "{control.pointer.md}", "touch": "{control.touch.md}" } },
+      "paddingX": "{space.s16}",
+      "gap": "{space.s8}",
+      "radius": "{radius.full}",
+      "fill": "none",
+      "line": { "state": { "rest": "{color.border}", "hover": "{color.borderStrong}", "focus": "{color.borderStrong}", "error": "{color.destructive.outline}" } },
+      "lineWidth": 1,
+      "color": { "state": { "rest": "{color.foreground}", "disabled": "{color.foreground}" } },
+      "text": "{text.body}",
+      "ring": { "state": { "focus": "{color.ring}" } },
+      "ringWidth": 2,
+      "ringGap": 2,
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } },
+      "scale": { "state": { "rest": 1, "pressed": 0.97 } }
+    },
+    "input": {
+      "about": "The text field inside the open list in Flutter, and the trigger itself on the web and in egui.",
+      "on": "page",
+      "height": { "device": { "pointer": "{control.pointer.md}", "touch": "{control.touch.md}" } },
+      "paddingX": "{space.s16}",
+      "gap": "{space.s8}",
+      "radius": "{radius.full}",
+      "fill": "none",
+      "line": { "state": { "rest": "{color.border}", "focus": "{color.borderStrong}", "error": "{color.destructive.outline}" } },
+      "lineWidth": 1,
+      "color": "{color.foreground}",
+      "text": "{text.body}",
+      "ring": { "state": { "focus": "{color.ring}" } },
+      "ringWidth": 2,
+      "ringGap": 2
+    },
+    "list": {
+      "about": "As wide as the trigger, 8 from it.",
+      "on": "page",
+      "offset": 8,
+      "radius": "{radius.panel}",
+      "fill": "{color.background}",
+      "line": "{color.border}",
+      "lineWidth": 1,
+      "shadow": "{shadow.panel}",
+      "paddingY": "{space.s8}"
+    },
+    "row": {
+      "about": "One option in the list.",
+      "on": "list",
+      "height": { "device": { "pointer": "{control.pointer.row}", "touch": "{control.touch.row}" } },
+      "paddingX": "{space.s12}",
+      "gap": "{space.s8}",
+      "radius": "{radius.row}",
+      "fill": { "state": { "rest": "none", "hover": "{color.hover}" } },
+      "text": "{text.body}",
+      "color": "{color.foreground}"
+    },
+    "groupLabel": {
+      "about": "The label of a group of options.",
+      "on": "list",
+      "height": { "device": { "pointer": "{control.pointer.row}", "touch": "{control.touch.row}" } },
+      "paddingX": "{space.s12}",
+      "text": "{text.captionStrong}",
+      "color": "{color.mutedForeground}"
+    },
+    "check": {
+      "about": "The icon check at the end of the chosen row.",
+      "on": "list",
+      "size": 14
+    },
+    "chevron": {
+      "about": "The chevron icon at the end of the trigger.",
+      "on": "trigger",
+      "size": 16,
+      "color": "{color.mutedForeground}"
+    },
+    "spinner": {
+      "about": "A Spinner of 16 instead of the chevron while loading.",
+      "on": "trigger",
+      "size": 16
+    },
+    "empty": {
+      "about": "The \"No results\" text when nothing matches.",
+      "on": "list",
+      "height": { "device": { "pointer": "{control.pointer.row}", "touch": "{control.touch.row}" } },
+      "paddingX": "{space.s12}",
+      "text": "{text.body}",
+      "color": "{color.mutedForeground}"
+    },
+    "card": {
+      "about": "The card from the bottom in Flutter.",
+      "on": "page",
+      "radius": "{radius.container}",
+      "shadow": "{shadow.dialog}",
+      "paddingY": "{space.s8}"
+    },
+    "scrim": {
+      "about": "The backdrop behind the card in Flutter.",
+      "fill": "{color.scrim}"
+    }
+  },
+  "motion": [
+    { "what": "list.height", "when": "it opens", "only": ["web", "egui"], "from": 8, "spring": "{motion.spring.unroll}" },
+    { "what": "list.opacity", "when": "it opens", "only": ["web", "egui"], "follows": "list.height", "values": [0, 1, 1], "at": [0, 0.12, 1] },
+    { "what": "list.y", "when": "it opens", "only": ["web", "egui"], "follows": "list.height", "values": [-8, -8, 0], "at": [0, 0.4, 1] },
+    { "what": "list.radius", "when": "it opens", "only": ["web", "egui"], "follows": "list.height", "values": [0, 0, 16], "at": [0, 0.4, 1] },
+    { "what": "trigger.radius", "when": "it opens", "only": ["web", "egui"], "follows": "list.height", "values": [20, 0, 0, 0, 20], "at": [0, 0.2, 0.4, 0.4, 1] },
+    { "what": "row.opacity", "when": "a row enters", "only": ["web", "egui"], "from": 0, "to": 1, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "row.y", "when": "a row enters", "only": ["web", "egui"], "from": -4, "to": 0, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "chevron.turn", "when": "it opens", "follows": "list.height", "values": [0, 180] },
+    { "what": "list.height", "when": "it closes", "only": ["web", "egui"], "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "list.opacity", "when": "it closes", "only": ["web", "egui"], "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "card.y", "when": "it opens", "only": ["flutter"], "unit": "share", "from": 1, "to": 0, "spring": "{motion.spring.sheet}" },
+    { "what": "scrim.opacity", "when": "it opens", "only": ["flutter"], "from": 0, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
+    { "what": "scrim.opacity", "when": "it closes", "only": ["flutter"], "from": 1, "to": 0, "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
+    { "what": "trigger.fill", "when": "hover changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "trigger.line", "when": "hover changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "trigger.scale", "when": "pressed or released", "spring": "{motion.spring.press}" }
+  ],
+  "keys": [
+    { "key": "ArrowDown", "does": "Opens the list, or moves to the next row." },
+    { "key": "ArrowUp", "does": "Moves to the previous row." },
+    { "key": "Enter", "does": "Chooses the active row and closes the list." },
+    { "key": "Escape", "does": "Closes the list and brings back the label of the chosen option." },
+    { "key": "Home, End", "does": "Moves the caret to the start or the end of the text." }
+  ],
+  "access": {
+    "role": "combobox",
+    "name": "label",
+    "states": ["expanded", "disabled", "invalid", "required", "busy"],
+    "press": { "device": { "pointer": 24, "touch": 48 } },
+    "parts": {
+      "list": { "role": "listbox" },
+      "row": { "role": "option", "name": "label", "states": ["selected", "disabled"] }
+    }
+  },
+  "cases": [
+    {
+      "it": "is announced as a combobox with its label",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "falcon-2", "label": "falcon-2" }
+        ]
+      },
+      "do": [{ "focus": "trigger" }],
+      "expect": { "access": { "role": "combobox", "name": "Model" } }
+    },
+    {
+      "it": "does nothing while disabled",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "falcon-2", "label": "falcon-2" }
+        ],
+        "disabled": true
+      },
+      "do": [{ "press": "trigger" }],
+      "expect": { "events": [], "access": { "role": "combobox", "name": "Model", "disabled": true } }
+    },
+    {
+      "it": "is skipped by Tab while disabled",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "falcon-2", "label": "falcon-2" }
+        ],
+        "disabled": true
+      },
+      "do": [{ "key": "Tab" }],
+      "expect": { "focus": null }
+    },
+    {
+      "it": "shows the new value and fires nothing when the application sets it",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "falcon-2", "label": "falcon-2" }
+        ],
+        "value": "falcon-2"
+      },
+      "do": [{ "set": { "value": "kestrel-3-small" } }],
+      "expect": { "events": [], "options": { "value": "kestrel-3-small" } }
+    },
+    {
+      "it": "typing kes leaves kestrel-3-large-2026-11-preview and drops the others",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "falcon-2", "label": "falcon-2" }
+        ]
+      },
+      "do": [{ "press": "trigger" }, { "type": "kes" }],
+      "expect": {
+        "options": { "open": true },
+        "visible": { "row/kestrel-3-large-2026-11-preview": true, "row/kestrel-3-small": false, "row/falcon-2": false },
+        "focus": "input"
+      }
+    },
+    {
+      "it": "É finds e",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "echo", "label": "echo" },
+          { "kind": "option", "value": "falcon-2", "label": "falcon-2" }
+        ]
+      },
+      "do": [{ "press": "trigger" }, { "type": "É" }],
+      "expect": {
+        "options": { "open": true },
+        "visible": { "row/echo": true, "row/falcon-2": false },
+        "focus": "input"
+      }
+    },
+    {
+      "it": "Enter chooses the active row and fires onValueChange once",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "falcon-2", "label": "falcon-2" }
+        ]
+      },
+      "do": [{ "press": "trigger" }, { "key": "ArrowDown" }, { "key": "Enter" }],
+      "expect": {
+        "events": [["onOpenChange", true], ["onQueryChange", ""], ["onValueChange", "kestrel-3-large-2026-11-preview"], ["onQueryChange", ""], ["onOpenChange", false]],
+        "options": { "open": false, "value": "kestrel-3-large-2026-11-preview" },
+        "focus": "trigger"
+      }
+    },
+    {
+      "it": "Escape brings back the old label",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "kestrel-3-small", "label": "kestrel-3-small" },
+          { "kind": "option", "value": "falcon-2", "label": "falcon-2" }
+        ],
+        "value": "falcon-2"
+      },
+      "do": [{ "press": "trigger" }, { "type": "kes" }, { "key": "Escape" }],
+      "expect": {
+        "events": [["onOpenChange", true], ["onQueryChange", "kes"], ["onQueryChange", ""], ["onOpenChange", false]],
+        "options": { "open": false, "value": "falcon-2" },
+        "focus": "trigger"
+      }
+    },
+    {
+      "it": "nothing found shows No results and Enter does nothing",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "falcon-2", "label": "falcon-2" }
+        ]
+      },
+      "do": [{ "press": "trigger" }, { "type": "xyz" }, { "key": "Enter" }],
+      "expect": {
+        "options": { "open": true },
+        "visible": { "empty": true, "row/kestrel-3-large-2026-11-preview": false, "row/falcon-2": false },
+        "focus": "input"
+      }
+    }
+  ],
+  "differences": {
+    "flutter": [
+      "The closed control looks like a Select. The card has the title, then an Input, then the list. The Input has the focus and holds the label of the chosen option, all of it selected. The card keeps the height it opened with while the list gets shorter.",
+      "Flutter has no active descendant. After an arrow key the label of the active row is announced by itself."
+    ],
+    "egui": ["The list's height is calculated from its rows and passed in, because egui remembers the size of the first opening."]
+  }
+}
