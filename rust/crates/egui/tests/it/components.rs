@@ -7,7 +7,8 @@
 // end of Alert Dialog
 
 // Badge
-// not built yet
+#[path = "badge.rs"]
+mod badge;
 // end of Badge
 
 // Button
@@ -94,11 +95,13 @@ mod switch;
 // end of Toast
 
 // Toggle
-// not built yet
+#[path = "toggle.rs"]
+mod toggle;
 // end of Toggle
 
 // Toggle Group
-// not built yet
+#[path = "toggle_group.rs"]
+mod toggle_group;
 // end of Toggle Group
 
 // Tooltip

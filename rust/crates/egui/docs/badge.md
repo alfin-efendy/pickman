@@ -18,11 +18,19 @@ Write `import { Badge } from "@pickman/svelte/badge"` and use it inside the `<Th
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmBadge(label: 'New', variant: PmBadgeVariant.primary);
+```
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Badge;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Badge::new("New").variant(BadgeVariant::Primary).show(ui);
+```
 
 ## Parts
 

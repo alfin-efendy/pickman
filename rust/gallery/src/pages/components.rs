@@ -15,7 +15,22 @@ pub static PAGES: &[Page] = &[
     // end of Alert Dialog
 
     // Badge
-    // not built yet
+    Page {
+        name: "badge",
+        examples: &[
+            Example { name: "primary", moves: false, draw: crate::components::badge::example::example },
+            Example { name: "secondary", moves: false, draw: |ui| mounted(ui, "badge", "secondary", None, Options::default().with("label", "Default")) },
+            Example { name: "outline", moves: false, draw: |ui| mounted(ui, "badge", "outline", None, Options::default().with("label", "Outline").with("variant", "outline")) },
+            Example { name: "success", moves: false, draw: |ui| mounted(ui, "badge", "success", None, Options::default().with("label", "Active").with("variant", "success")) },
+            Example { name: "warning", moves: false, draw: |ui| mounted(ui, "badge", "warning", None, Options::default().with("label", "Expiring").with("variant", "warning")) },
+            Example { name: "destructive", moves: false, draw: |ui| mounted(ui, "badge", "destructive", None, Options::default().with("label", "Error").with("variant", "destructive")) },
+            Example { name: "with-icon", moves: false, draw: |ui| mounted(ui, "badge", "with-icon", None, Options::default().with("label", "Connected").with("variant", "success").with("icon", "check")) },
+            Example { name: "loading", moves: true, draw: |ui| mounted(ui, "badge", "loading", None, Options::default().with("label", "Syncing").with("loading", true)) },
+            Example { name: "loading-with-icon", moves: true, draw: |ui| mounted(ui, "badge", "loading-with-icon", None, Options::default().with("label", "Syncing").with("loading", true).with("icon", "info")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "badge", "large-text", None, Options::default().with("label", "New").with("variant", "primary")) },
+            Example { name: "large-text-with-icon", moves: false, draw: |ui| mounted(ui, "badge", "large-text-with-icon", None, Options::default().with("label", "Connected").with("variant", "success").with("icon", "check")) },
+        ],
+    },
     // end of Badge
 
     // Button
@@ -157,11 +172,47 @@ pub static PAGES: &[Page] = &[
     // end of Toast
 
     // Toggle
-    // not built yet
+    Page {
+        name: "toggle",
+        examples: &[
+            Example { name: "ghost-off", moves: false, draw: crate::components::toggle::example::example },
+            Example { name: "ghost-on", moves: false, draw: |ui| mounted(ui, "toggle", "ghost-on", None, Options::default().with("label", "Bold").with("icon", "pencil").with("pressed", true)) },
+            Example { name: "outline-off", moves: false, draw: |ui| mounted(ui, "toggle", "outline-off", None, Options::default().with("label", "Bold").with("icon", "pencil").with("variant", "outline")) },
+            Example { name: "outline-on", moves: false, draw: |ui| mounted(ui, "toggle", "outline-on", None, Options::default().with("label", "Bold").with("icon", "pencil").with("variant", "outline").with("pressed", true)) },
+            Example { name: "small", moves: false, draw: |ui| mounted(ui, "toggle", "small", None, Options::default().with("label", "Bold").with("icon", "pencil").with("size", "sm")) },
+            Example { name: "large", moves: false, draw: |ui| mounted(ui, "toggle", "large", None, Options::default().with("label", "Bold").with("icon", "pencil").with("size", "lg")) },
+            Example { name: "icon-only", moves: false, draw: |ui| mounted(ui, "toggle", "icon-only", None, Options::default().with("label", "Bold").with("icon", "pencil").with("labelHidden", true)) },
+            Example { name: "icon-only-on", moves: false, draw: |ui| mounted(ui, "toggle", "icon-only-on", None, Options::default().with("label", "Bold").with("icon", "pencil").with("labelHidden", true).with("pressed", true)) },
+            Example { name: "without-icon", moves: false, draw: |ui| mounted(ui, "toggle", "without-icon", None, Options::default().with("label", "Bold")) },
+            Example { name: "ghost-hover", moves: false, draw: |ui| mounted(ui, "toggle", "ghost-hover", None, Options::default().with("label", "Bold").with("icon", "pencil")) },
+            Example { name: "on-hover", moves: false, draw: |ui| mounted(ui, "toggle", "on-hover", None, Options::default().with("label", "Bold").with("icon", "pencil").with("pressed", true)) },
+            Example { name: "pressed", moves: false, draw: |ui| mounted(ui, "toggle", "pressed", None, Options::default().with("label", "Bold").with("icon", "pencil")) },
+            Example { name: "focus", moves: false, draw: |ui| mounted(ui, "toggle", "focus", None, Options::default().with("label", "Bold").with("icon", "pencil")) },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "toggle", "disabled", None, Options::default().with("label", "Bold").with("icon", "pencil").with("disabled", true)) },
+            Example { name: "disabled-on", moves: false, draw: |ui| mounted(ui, "toggle", "disabled-on", None, Options::default().with("label", "Bold").with("icon", "pencil").with("pressed", true).with("disabled", true)) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "toggle", "large-text", None, Options::default().with("label", "Bold").with("icon", "pencil")) },
+            Example { name: "large-text-icon-only", moves: false, draw: |ui| mounted(ui, "toggle", "large-text-icon-only", None, Options::default().with("label", "Bold").with("icon", "pencil").with("labelHidden", true)) },
+        ],
+    },
     // end of Toggle
 
     // Toggle Group
-    // not built yet
+    Page {
+        name: "toggle-group",
+        examples: &[
+            Example { name: "single", moves: false, draw: crate::components::toggle_group::example::example },
+            Example { name: "nothing-chosen", moves: false, draw: |ui| mounted(ui, "toggle-group", "nothing-chosen", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").into(), Options::default().with("value", "light").with("label", "Light").into(), Options::default().with("value", "dark").with("label", "Dark").into()]))) },
+            Example { name: "multiple", moves: false, draw: |ui| mounted(ui, "toggle-group", "multiple", None, Options::default().with("label", "Format").with("items", Value::List(vec![Options::default().with("value", "bold").with("label", "Bold").into(), Options::default().with("value", "italic").with("label", "Italic").into(), Options::default().with("value", "underline").with("label", "Underline").into()])).with("multiple", true).with("value", Value::List(vec!["bold".into(), "italic".into()]))) },
+            Example { name: "with-icons", moves: false, draw: |ui| mounted(ui, "toggle-group", "with-icons", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").with("icon", "eye").into(), Options::default().with("value", "light").with("label", "Light").with("icon", "eye").into(), Options::default().with("value", "dark").with("label", "Dark").with("icon", "eye").into()])).with("value", "light")) },
+            Example { name: "icon-only", moves: false, draw: |ui| mounted(ui, "toggle-group", "icon-only", None, Options::default().with("label", "Format").with("items", Value::List(vec![Options::default().with("value", "bold").with("label", "Bold").with("icon", "pencil").with("labelHidden", true).into(), Options::default().with("value", "italic").with("label", "Italic").with("icon", "pencil").with("labelHidden", true).into(), Options::default().with("value", "underline").with("label", "Underline").with("icon", "pencil").with("labelHidden", true).into()])).with("value", "bold")) },
+            Example { name: "stretch", moves: false, draw: |ui| mounted(ui, "toggle-group", "stretch", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").into(), Options::default().with("value", "light").with("label", "Light").into(), Options::default().with("value", "dark").with("label", "Dark").into()])).with("value", "light").with("stretch", true)) },
+            Example { name: "hover", moves: false, draw: |ui| mounted(ui, "toggle-group", "hover", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").into(), Options::default().with("value", "light").with("label", "Light").into(), Options::default().with("value", "dark").with("label", "Dark").into()])).with("value", "system")) },
+            Example { name: "focus", moves: false, draw: |ui| mounted(ui, "toggle-group", "focus", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").into(), Options::default().with("value", "light").with("label", "Light").into(), Options::default().with("value", "dark").with("label", "Dark").into()])).with("value", "system")) },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "toggle-group", "disabled", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").into(), Options::default().with("value", "light").with("label", "Light").into(), Options::default().with("value", "dark").with("label", "Dark").into()])).with("value", "system").with("disabled", true)) },
+            Example { name: "disabled-item", moves: false, draw: |ui| mounted(ui, "toggle-group", "disabled-item", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").into(), Options::default().with("value", "light").with("label", "Light").with("disabled", true).into(), Options::default().with("value", "dark").with("label", "Dark").into()])).with("value", "system")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "toggle-group", "large-text", None, Options::default().with("label", "Theme").with("items", Value::List(vec![Options::default().with("value", "system").with("label", "System").into(), Options::default().with("value", "light").with("label", "Light").into(), Options::default().with("value", "dark").with("label", "Dark").into()])).with("value", "light")) },
+        ],
+    },
     // end of Toggle Group
 
     // Tooltip

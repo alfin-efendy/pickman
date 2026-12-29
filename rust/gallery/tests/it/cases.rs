@@ -7,7 +7,10 @@
 // end of Alert Dialog
 
 // Badge
-// not built yet
+#[test]
+fn badge() {
+    crate::run_cases("badge");
+}
 // end of Badge
 
 // Button
@@ -100,11 +103,17 @@ fn switch() {
 // end of Toast
 
 // Toggle
-// not built yet
+#[test]
+fn toggle() {
+    crate::run_cases("toggle");
+}
 // end of Toggle
 
 // Toggle Group
-// not built yet
+#[test]
+fn toggle_group() {
+    crate::run_cases("toggle-group");
+}
 // end of Toggle Group
 
 // Tooltip

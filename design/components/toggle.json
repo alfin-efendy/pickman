@@ -4,11 +4,11 @@
   "use": "A button that stays on or off.",
   "insteadOf": { "Switch": "it turns a setting on or off at once", "Button": "the button does not stay on" },
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
-    "flutter": "Not built yet.",
+    "flutter": true,
 
-    "egui": "Not built yet."
+    "egui": true
   },
   "options": {
     "label": { "type": "string", "required": true },

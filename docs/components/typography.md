@@ -10,7 +10,11 @@ Text in one of the kit's styles.
 
 ### Svelte
 
-Not built yet.
+Write `import { Typography } from "@pickman/svelte/typography"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Typography text="The quick brown fox jumps over the lazy dog." />
+```
 
 ### Dart
 

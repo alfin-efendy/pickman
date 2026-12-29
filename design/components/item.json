@@ -3,7 +3,7 @@
   "name": "Item",
   "use": "One row: a title with a description, media before it and actions after it.",
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": "Not built yet.",
 
