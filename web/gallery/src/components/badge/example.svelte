@@ -3,5 +3,5 @@
 </script>
 
 <!-- example -->
-<Badge label="New" variant="primary" />
+<Badge label="This project" />
 <!-- end of example -->

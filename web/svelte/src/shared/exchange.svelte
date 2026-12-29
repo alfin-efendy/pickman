@@ -1,245 +1,138 @@
 <script lang="ts" module>
-  // Shows one content and lets it give way to the next: the old one leaves upward, the new one enters
-  // from below, and the width follows. On the web both blur while they pass.
+  // Shows one content and lets it give way to the next: the old one leaves upwards, the new one enters from
+  // below, and the width follows.
   //
-  //   <Exchange key={label} {leave} {enter} {width} {blur}>
-  //     {#snippet children(displayed)}
-  //       <span>{displayed}</span>
-  //     {/snippet}
+  //   let before = 0
+  //   $effect.pre(() => {
+  //     void label
+  //     before = untrack(() => widthOf(badge))
+  //   })
+  //   <Exchange content={label} {leave} {enter} {width} whole={() => badge} before={() => before}>
+  //     {#snippet children(shown)}{shown}{/snippet}
   //   </Exchange>
-  //
-  // `displayed` is the value that is on screen now. Toast reuses this for a title that changes.
 
   import type { Transition } from "../behavior/spring"
 
-  export type ExchangeMotion = {
-    leave: { from: number; to: number; transition: Transition }
-    enter: { from: number; transition: Transition }
-    width: { transition: Transition }
-    blur?: { from: number; to: number; transition: Transition } | undefined
-  }
+  type Movement = { readonly from: number; readonly to: number; readonly transition: Transition }
+
+  /** How one of the two passes: from where to where, and with how much blur. */
+  export type Passing = { readonly y: Movement; readonly blur: Movement }
+
+  export const widthOf = (element: HTMLElement | undefined) => element?.getBoundingClientRect().width ?? 0
 </script>
 
 <script lang="ts" generics="T">
-  import { onDestroy, untrack, type Snippet } from "svelte"
+  import { untrack, type Snippet } from "svelte"
 
-  import { transitionAt } from "../behavior/spring"
-  import { browserClock, type Clock } from "../theme/clock"
-  import { getTheme } from "../theme/get-theme"
+  import { moving } from "../theme/moving"
 
   type Props = {
-    /** When this changes, the content is exchanged. Same value: nothing moves. */
-    key: T
-    leave: ExchangeMotion["leave"]
-    enter: ExchangeMotion["enter"]
-    width: ExchangeMotion["width"]
-    blur?: ExchangeMotion["blur"]
-    /** Gives the value that is on screen now. */
-    children: Snippet<[T]>
+    /** When this changes, it is exchanged. */
+    content: T
+    leave: Passing
+    enter: Passing
+    /** How the width follows. */
+    width: Transition
+    /** What holds the content. All of it goes to its new width, also where more in it changes. */
+    whole: () => HTMLElement | undefined
+    /** How wide that was before the page has changed, which only its own component can tell. */
+    before: () => number
+    /** Draws a content. The old one, for which `isOld` is yes, no screen reader hears. */
+    children: Snippet<[content: T, isOld: boolean]>
   }
 
-  let { key, leave, enter, width: widthMotion, blur, children }: Props = $props()
+  let { content, leave, enter, width: follows, whole, before, children }: Props = $props()
 
-  const theme = getTheme()
-  const clock: Clock = browserClock
+  let area: HTMLElement
 
-  let currentEl: HTMLElement | undefined
+  const y = moving(0, "place")
+  const blur = moving(0, "place")
+  const oldY = moving(0, "place")
+  const oldBlur = moving(0, "place")
+  const width = moving(0, "place")
 
-  // The old value while it leaves, or undefined when idle.
-  let old: T | undefined = $state(undefined)
-  let previousKey: T = key
+  /** The one that leaves, or has left. */
+  let old = $state.raw<{ content: T }>()
+  /** Less than this is rounding, and no other width. */
+  const NEAR = 0.5
+  /** The width at the end of its way. */
+  let goal = $state.raw(0)
+  const leaves = $derived(oldY.value !== leave.y.to || oldBlur.value !== leave.blur.to)
 
-  // Animation values.
-  let oldY = $state(0)
-  let newY = $state(0)
-  let oldBlur = $state(0)
-  let newBlur = $state(0)
-  let outerWidth: number | undefined = $state(undefined)
-  let alive = false
-
-  type Anim = {
-    start: { position: number; target: number; speed: number }
-    transition: Transition
-    since: number
-  }
-  let oldYAnim: Anim | undefined
-  let newYAnim: Anim | undefined
-  let oldBlurAnim: Anim | undefined
-  let newBlurAnim: Anim | undefined
-  let widthAnim: Anim | undefined
-  let frameId: number | undefined
-  let widthFrameId: number | undefined
-
-  function cancelFrame() {
-    if (frameId !== undefined) clock.cancel(frameId)
-    if (widthFrameId !== undefined) clock.cancel(widthFrameId)
-    frameId = undefined
-    widthFrameId = undefined
-  }
-
-  function requestFrame() {
-    if (frameId === undefined) frameId = clock.ask(onFrame)
-  }
-
-  function step(anim: Anim | undefined, time: number): [number, Anim | undefined] {
-    if (!anim) return [0, undefined]
-    const state = transitionAt(anim.transition, anim.start, time - anim.since)
-    return [state.position, state.settled ? undefined : anim]
-  }
-
-  function onFrame(time: number) {
-    frameId = undefined
-
-    ;[oldY, oldYAnim] = step(oldYAnim, time)
-    ;[newY, newYAnim] = step(newYAnim, time)
-    ;[oldBlur, oldBlurAnim] = step(oldBlurAnim, time)
-    ;[newBlur, newBlurAnim] = step(newBlurAnim, time)
-
-    if (widthAnim) {
-      const state = transitionAt(widthAnim.transition, widthAnim.start, time - widthAnim.since)
-      outerWidth = state.position
-      if (state.settled) {
-        widthAnim = undefined
-        outerWidth = undefined
-      }
-    }
-
-    // Once the old slot's leave animation is done, remove it.
-    if (!oldYAnim && old !== undefined) old = undefined
-
-    alive = !!(oldYAnim || newYAnim || oldBlurAnim || newBlurAnim || widthAnim)
-    if (alive) requestFrame()
-  }
-
+  let shown = untrack(() => content)
   $effect(() => {
-    const currentKey = key
+    const now = content
+    if (now === shown) return
     untrack(() => {
-      if (currentKey === previousKey) return
-      if (theme.reduced) {
-        // Position jumps under reduced motion.
-        previousKey = currentKey
-        old = undefined
-        newY = 0
-        oldY = 0
-        newBlur = 0
-        oldBlur = 0
-        outerWidth = undefined
-        alive = false
-        cancelFrame()
-        oldYAnim = newYAnim = oldBlurAnim = newBlurAnim = widthAnim = undefined
-        return
-      }
-      const now = clock.now()
-      const measuredWidth = outerWidth ?? currentEl?.offsetWidth ?? 0
+      // The one that has just come goes on from where it is, and the one before it is gone.
+      old = { content: shown }
+      shown = now
+      oldY.jump(y.value)
+      oldY.to(leave.y.to, leave.y.transition)
+      oldBlur.jump(blur.value)
+      oldBlur.to(leave.blur.to, leave.blur.transition)
+      y.jump(enter.y.from)
+      y.to(enter.y.to, enter.y.transition)
+      blur.jump(enter.blur.from)
+      blur.to(enter.blur.to, enter.blur.transition)
 
-      if (old !== undefined) {
-        // Another change while exchanging: the newest key wins, restart the enter.
-        oldYAnim = oldBlurAnim = undefined
-        old = undefined
-        oldY = 0
-        oldBlur = 0
-      }
-
-      old = previousKey as T
-      previousKey = currentKey
-
-      // Old leaves upward.
-      oldY = leave.from
-      oldYAnim = {
-        start: { position: leave.from, target: leave.to, speed: 0 },
-        transition: leave.transition,
-        since: now,
-      }
-      // New enters from below.
-      newY = enter.from
-      newYAnim = {
-        start: { position: enter.from, target: 0, speed: 0 },
-        transition: enter.transition,
-        since: now,
-      }
-      // Both blur while they pass.
-      if (blur) {
-        oldBlur = blur.from
-        oldBlurAnim = {
-          start: { position: blur.from, target: blur.to, speed: 0 },
-          transition: blur.transition,
-          since: now,
-        }
-        newBlur = blur.to
-        newBlurAnim = {
-          start: { position: blur.to, target: blur.from, speed: 0 },
-          transition: blur.transition,
-          since: now,
-        }
-      }
-      alive = true
-      requestFrame()
-
-      // After the content updates, start the width animation.
-      // The next frame sees the new content's width.
-      if (widthFrameId !== undefined) clock.cancel(widthFrameId)
-      widthFrameId = clock.ask(() => {
-        widthFrameId = undefined
-        const newWidth = currentEl?.offsetWidth ?? 0
-        if (Math.abs(measuredWidth - newWidth) > 0.5) {
-          const existing = widthAnim
-            ? transitionAt(widthAnim.transition, widthAnim.start, now - widthAnim.since)
-            : undefined
-          widthAnim = {
-            start: {
-              position: existing?.position ?? measuredWidth,
-              target: newWidth,
-              speed: existing?.speed ?? 0,
-            },
-            transition: widthMotion.transition,
-            since: now,
-          }
-          outerWidth = existing?.position ?? measuredWidth
-          alive = true
-          requestFrame()
-        }
-      })
+      const kept = area.style.width
+      area.style.width = ""
+      goal = widthOf(area)
+      const others = widthOf(whole()) - goal
+      area.style.width = kept
+      // All of it has the width that it had. On its way it takes its speed along, unless something else
+      // beside the content has changed too.
+      const start = before() - others
+      if (kept === "" || Math.abs(start - width.value) > NEAR) width.jump(start)
+      width.to(goal, follows)
     })
   })
 
-  onDestroy(() => cancelFrame())
+  /** A spring goes a little further than its end, where there is no blur. */
+  const blurred = (by: number) => (by > 0 ? `blur(${by}px)` : undefined)
+  const moved = (by: number) => (by === 0 ? undefined : `translateY(${by}px)`)
 </script>
 
-<span class="pm-exchange" style:width={outerWidth !== undefined ? `${outerWidth}px` : undefined}>
-  {#if old !== undefined}
+<span
+  bind:this={area}
+  class="area"
+  style:width={old && width.value !== goal ? `${Math.max(0, width.value)}px` : undefined}
+>
+  <span class="content" style:transform={moved(y.value)} style:filter={blurred(blur.value)}>
+    {@render children(content, false)}
+  </span>
+  {#if old && leaves}
     <span
-      class="pm-exchange-slot pm-exchange-old"
+      class="content old"
       aria-hidden="true"
-      style:transform={`translateY(${oldY}px)`}
-      style:filter={oldBlur > 0 ? `blur(${oldBlur}px)` : undefined}
+      style:transform={moved(oldY.value)}
+      style:filter={blurred(oldBlur.value)}
     >
-      {@render children(old)}
+      {@render children(old.content, true)}
     </span>
   {/if}
-  <span
-    bind:this={currentEl}
-    class="pm-exchange-slot"
-    style:transform={newY !== 0 ? `translateY(${newY}px)` : undefined}
-    style:filter={newBlur > 0 ? `blur(${newBlur}px)` : undefined}
-  >
-    {@render children(key)}
-  </span>
 </span>
 
 <style>
-  .pm-exchange {
-    display: inline-flex;
-    position: relative;
-    overflow: hidden;
-    vertical-align: middle;
-  }
-  .pm-exchange-slot {
-    display: inline-flex;
-    white-space: nowrap;
-  }
-  .pm-exchange-old {
-    position: absolute;
-    left: 0;
-    right: 0;
+  @layer pickman {
+    .area {
+      display: grid;
+      position: relative;
+      grid-template-columns: minmax(0, max-content);
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .content {
+      display: grid;
+      grid-template-columns: minmax(0, max-content);
+    }
+
+    .old {
+      position: absolute;
+      inset: 0 auto auto 0;
+    }
   }
 </style>
