@@ -116,9 +116,9 @@
   ],
   "keys": [
     { "key": "ArrowLeft, ArrowRight", "does": "Moves in the list, with loop. Moving also chooses." },
-    { "key": "Home", "does": "Chooses the first tab." },
-    { "key": "End", "does": "Chooses the last tab." },
-    { "key": "Tab", "does": "Goes from the list into the panel." }
+    { "key": "Home", "does": "Goes to the first tab that is not disabled and chooses it." },
+    { "key": "End", "does": "Goes to the last tab that is not disabled and chooses it." },
+    { "key": "Tab", "does": "Goes to the chosen tab, or to the first one that is not disabled, and from the list into the panel." }
   ],
   "access": {
     "role": "tablist",
@@ -128,8 +128,8 @@
   },
   "fixtures": {
     "settings": {
-      "about": "The Tabs with the options of the case. The panel of the entry with the value `general` holds only a Typography with the text \"Shown to the agent and in shared sessions.\". That of `model` holds only an outline Button \"Replace\" in `sm`, which does nothing. Every other panel holds only a Typography with the text \"These run without asking.\". Both Typographies have their defaults.",
-      "uses": { "text": "Typography", "replace": "Button" }
+      "about": "The Tabs with the options of the case. The panel of the entry with the value `general` holds only a plain text in `body` and `foreground`: \"Shown to the agent and in shared sessions.\". That of `model` holds only an outline Button \"Replace\" in `sm`, which does nothing. Every other panel holds only a plain text in `body` and `foreground`: \"These run without asking.\". The gallery draws both texts itself. Each of them, and the Button, stands at the start of its panel, and a text wraps.",
+      "uses": { "replace": "Button" }
     }
   },
   "cases": [
@@ -243,8 +243,13 @@
         ],
         "value": "general"
       },
-      "do": [{ "press": "tab/model" }],
-      "expect": { "options": { "value": "general" }, "events": [], "accessOf": { "tab/model": { "role": "tab", "name": "Model", "disabled": true } } }
+      "do": [{ "press": "tab/model" }, { "key": "Space" }],
+      "expect": {
+        "options": { "value": "general" },
+        "events": [],
+        "focus": null,
+        "accessOf": { "tab/model": { "role": "tab", "name": "Model", "disabled": true } }
+      }
     },
     {
       "it": "skips a disabled tab with Tab, also when it is the chosen one",

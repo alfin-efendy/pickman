@@ -53,4 +53,14 @@ export const toggleMotion = {
     transition: { duration: 160, curve: [0.4, 0, 0.2, 1] },
     reduced: "keep",
   },
+  /** `control.line`, when `pressed` changes. */
+  controlLine: {
+    transition: { duration: 160, curve: [0.4, 0, 0.2, 1] },
+    reduced: "keep",
+  },
+  /** `label.color`, when hover, press or `pressed` changes. */
+  labelColor: {
+    transition: { duration: 160, curve: [0.4, 0, 0.2, 1] },
+    reduced: "keep",
+  },
 } as const

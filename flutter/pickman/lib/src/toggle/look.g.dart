@@ -155,6 +155,20 @@ class ToggleLook {
     transition: PmTimed(duration: PmMotion.base.durationD160, curve: PmMotion.base.curveStandard),
   );
 
+  /// `control.line`. When `pressed` changes.
+  static final LookMotion controlLineMotion = LookMotion(
+    unit: LookUnit.none,
+    reduced: LookReduced.keep,
+    transition: PmTimed(duration: PmMotion.base.durationD160, curve: PmMotion.base.curveStandard),
+  );
+
+  /// `label.color`. When hover, press or `pressed` changes.
+  static final LookMotion labelColorMotion = LookMotion(
+    unit: LookUnit.none,
+    reduced: LookReduced.keep,
+    transition: PmTimed(duration: PmMotion.base.durationD160, curve: PmMotion.base.curveStandard),
+  );
+
   LookText get _captionStrongText => LookText(
     family: text.captionStrongFamily,
     size: text.captionStrongSize,

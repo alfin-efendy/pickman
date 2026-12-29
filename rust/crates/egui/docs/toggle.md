@@ -88,7 +88,7 @@ A name with dots, such as `color.border`, is a token of the kit. Any other lengt
 
 ### `icon`
 
-Same colour as the label.
+Same colour as the label, also while it changes.
 
 | `labelHidden` | Width and height |
 |---|---|
@@ -130,6 +130,8 @@ Same colour as the label.
 |---|---|---|---|---|---|
 | `control.scale` | pressed or released | to its new value | spring `motion.spring.press` | jumps to its end | all |
 | `control.fill` | hover, press or `pressed` changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `control.line` | `pressed` changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `label.color` | hover, press or `pressed` changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
 
 ## Differences between platforms
 

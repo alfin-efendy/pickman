@@ -165,9 +165,10 @@ The text and the icon of an item inside the pill. They change their colour exact
 | Key | What it does | Platforms |
 |---|---|---|
 | `ArrowLeft`, `ArrowRight` | Moves in the group, with loop. With one choice, it also chooses. | all |
-| `Home` | Goes to the first item. | all |
-| `End` | Goes to the last item. | all |
+| `Home` | Goes to the first item that is not disabled. With one choice, it also chooses it. | all |
+| `End` | Goes to the last item that is not disabled. With one choice, it also chooses it. | all |
 | `Space`, `Enter` | Chooses the item that has the focus. With `multiple`, adds it to the list or takes it out. | all |
+| `Tab` | Goes to the chosen item, or to the first one that is not disabled when nothing is chosen, without choosing it. With `multiple` it goes to the item that had the focus last, else to the first chosen one, else to the first. | all |
 
 ## Motion
 

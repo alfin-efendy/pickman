@@ -69,11 +69,13 @@
         }
       }
     },
-    "icon": { "about": "Same colour as the label.", "on": "control", "size": { "labelHidden": { "true": 16, "false": { "size": { "sm": 14, "md": 16, "lg": 16 } } } } }
+    "icon": { "about": "Same colour as the label, also while it changes.", "on": "control", "size": { "labelHidden": { "true": 16, "false": { "size": { "sm": 14, "md": 16, "lg": 16 } } } } }
   },
   "motion": [
     { "what": "control.scale", "when": "pressed or released", "spring": "{motion.spring.press}" },
-    { "what": "control.fill", "when": "hover, press or `pressed` changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
+    { "what": "control.fill", "when": "hover, press or `pressed` changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "control.line", "when": "`pressed` changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "label.color", "when": "hover, press or `pressed` changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
   ],
   "keys": [
     { "key": "Enter, Space", "does": "Turns it on or off." }
@@ -113,8 +115,8 @@
     {
       "it": "does nothing while disabled",
       "with": { "label": "Bold", "disabled": true },
-      "do": [{ "press": "control" }],
-      "expect": { "events": [], "access": { "role": "button", "name": "Bold", "disabled": true } }
+      "do": [{ "press": "control" }, { "key": "Space" }],
+      "expect": { "options": { "pressed": false }, "events": [], "focus": null, "access": { "role": "button", "name": "Bold", "disabled": true } }
     },
     { "it": "is skipped by Tab while disabled", "with": { "label": "Bold", "disabled": true }, "do": [{ "key": "Tab" }], "expect": { "focus": null } },
     {

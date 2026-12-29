@@ -244,7 +244,7 @@ pub fn label_color(colors: &Colors, pressed: bool, variant: ToggleVariant, state
     }
 }
 
-/// Icon: Same colour as the label.
+/// Icon: Same colour as the label, also while it changes.
 pub fn icon_size(label_hidden: bool, size: ToggleSize) -> f32 {
     if label_hidden {
         16.0
@@ -281,6 +281,38 @@ pub const CONTROL_SCALE_MOTION: Movement = Movement {
 
 /// `control.fill`, when: hover, press or `pressed` changes.
 pub const CONTROL_FILL_MOTION: Movement = Movement {
+    unit: MovementUnit::None,
+    from: None,
+    to: None,
+    values: &[],
+    at: &[],
+    timing: Timing::Own(Transition::Timed {
+        duration: Motion::BASE.duration_d160,
+        curve: Motion::BASE.curve_standard,
+    }),
+    delay: Duration::ZERO,
+    repeats: false,
+    reduced: Reduced::Keep,
+};
+
+/// `control.line`, when: `pressed` changes.
+pub const CONTROL_LINE_MOTION: Movement = Movement {
+    unit: MovementUnit::None,
+    from: None,
+    to: None,
+    values: &[],
+    at: &[],
+    timing: Timing::Own(Transition::Timed {
+        duration: Motion::BASE.duration_d160,
+        curve: Motion::BASE.curve_standard,
+    }),
+    delay: Duration::ZERO,
+    repeats: false,
+    reduced: Reduced::Keep,
+};
+
+/// `label.color`, when: hover, press or `pressed` changes.
+pub const LABEL_COLOR_MOTION: Movement = Movement {
     unit: MovementUnit::None,
     from: None,
     to: None,

@@ -91,9 +91,13 @@
   ],
   "keys": [
     { "key": "ArrowLeft, ArrowRight", "does": "Moves in the group, with loop. With one choice, it also chooses." },
-    { "key": "Home", "does": "Goes to the first item." },
-    { "key": "End", "does": "Goes to the last item." },
-    { "key": "Space, Enter", "does": "Chooses the item that has the focus. With `multiple`, adds it to the list or takes it out." }
+    { "key": "Home", "does": "Goes to the first item that is not disabled. With one choice, it also chooses it." },
+    { "key": "End", "does": "Goes to the last item that is not disabled. With one choice, it also chooses it." },
+    { "key": "Space, Enter", "does": "Chooses the item that has the focus. With `multiple`, adds it to the list or takes it out." },
+    {
+      "key": "Tab",
+      "does": "Goes to the chosen item, or to the first one that is not disabled when nothing is chosen, without choosing it. With `multiple` it goes to the item that had the focus last, else to the first chosen one, else to the first."
+    }
   ],
   "access": {
     "role": { "multiple": { "true": "group", "false": "radiogroup" } },
@@ -162,6 +166,12 @@
       "expect": { "options": { "value": ["bold", "italic"] }, "events": [["onValueChange", ["bold", "italic"]]], "focus": "item/italic" }
     },
     {
+      "it": "chooses nothing when Tab goes into a group without a choice",
+      "with": { "label": "Theme", "items": [{ "value": "system", "label": "System" }, { "value": "light", "label": "Light" }, { "value": "dark", "label": "Dark" }] },
+      "do": [{ "key": "Tab" }],
+      "expect": { "options": { "value": null }, "events": [], "focus": "item/system" }
+    },
+    {
       "it": "fires nothing when Tab goes into a group without a choice, and Space then chooses the first item",
       "with": { "label": "Theme", "items": [{ "value": "system", "label": "System" }, { "value": "light", "label": "Light" }, { "value": "dark", "label": "Dark" }] },
       "do": [{ "key": "Tab" }, { "key": "Space" }],
@@ -170,8 +180,8 @@
     {
       "it": "does nothing while disabled",
       "with": { "label": "Theme", "items": [{ "value": "system", "label": "System" }, { "value": "light", "label": "Light" }], "disabled": true },
-      "do": [{ "press": "item/system" }],
-      "expect": { "events": [], "access": { "role": "radiogroup", "name": "Theme", "disabled": true } }
+      "do": [{ "press": "item/system" }, { "key": "Space" }],
+      "expect": { "options": { "value": null }, "events": [], "focus": null, "access": { "role": "radiogroup", "name": "Theme", "disabled": true } }
     },
     {
       "it": "is skipped by Tab while disabled",

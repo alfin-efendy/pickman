@@ -208,9 +208,9 @@ Only that of the chosen tab is drawn. It is as wide as its parent allows. A pane
 | Key | What it does | Platforms |
 |---|---|---|
 | `ArrowLeft`, `ArrowRight` | Moves in the list, with loop. Moving also chooses. | all |
-| `Home` | Chooses the first tab. | all |
-| `End` | Chooses the last tab. | all |
-| `Tab` | Goes from the list into the panel. | all |
+| `Home` | Goes to the first tab that is not disabled and chooses it. | all |
+| `End` | Goes to the last tab that is not disabled and chooses it. | all |
+| `Tab` | Goes to the chosen tab, or to the first one that is not disabled, and from the list into the panel. | all |
 
 ## Motion
 
