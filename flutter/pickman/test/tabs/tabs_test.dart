@@ -429,6 +429,32 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets(
+      'takes the focus when its focused Button becomes disabled, but never from outside',
+      (tester) async {
+        const disabled = Align(
+          heightFactor: 1,
+          child: PmButton(label: 'Replace', disabled: true),
+        );
+        await tester.pumpWidget(tabsWith(button));
+        await tab(tester);
+        await tab(tester);
+        expect(focusedLabel(tester), 'Replace');
+        await tester.pumpWidget(tabsWith(disabled));
+        await tester.pumpAndSettle();
+        expect(panel(tester).isFocused, Tristate.isTrue);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tab(tester);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        expect(focusedLabel(tester), 'Model');
+        await tester.pumpWidget(tabsWith(button));
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(tabsWith(disabled));
+        await tester.pumpAndSettle();
+        expect(focusedLabel(tester), 'Model');
+      },
+    );
+
     testWidgets('whose content changes while it has the focus itself hands it '
         'on and takes it back', (tester) async {
       final semantics = tester.ensureSemantics();

@@ -452,7 +452,10 @@ class _PanelState extends State<_Panel>
       _look();
       final isLost = switch (FocusManager.instance.primaryFocus) {
         null || FocusScopeNode() => true,
-        final now => now == _focus && !_isStop,
+        // A newly disabled control is still primary until Flutter applies the
+        // pending focus change. Keep focus in this panel rather than returning
+        // to the last control outside it.
+        final now => _focus.hasFocus && !now.canRequestFocus,
       };
       if (!hadFocus || !isLost) return;
       final next = _isStop ? _focus : _focus.traversalDescendants.firstOrNull;
