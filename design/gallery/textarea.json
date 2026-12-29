@@ -1,0 +1,15 @@
+{
+  "examples": [
+    { "name": "empty", "with": { "label": "Notes" } },
+    { "name": "with-value", "with": { "label": "Notes", "value": "First line\nSecond line" } },
+    { "name": "with-placeholder", "with": { "label": "Notes", "placeholder": "Write something…" } },
+    { "name": "mono", "with": { "label": "Code", "mono": true, "value": "let x = 1;\nlet y = 2;" } },
+
+    { "name": "hover", "with": { "label": "Notes" }, "do": [{ "hover": "control" }] },
+    { "name": "focus", "with": { "label": "Notes", "value": "Hello" }, "do": [{ "focus": "control" }] },
+    { "name": "invalid", "with": { "label": "Notes", "value": "Too short", "invalid": true } },
+    { "name": "disabled", "with": { "label": "Notes", "value": "Cannot edit", "disabled": true } },
+
+    { "name": "large-text", "with": { "label": "Notes", "value": "Hello" }, "textScale": 2 }
+  ]
+}

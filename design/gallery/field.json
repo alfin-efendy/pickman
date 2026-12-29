@@ -1,0 +1,10 @@
+{
+  "examples": [
+    { "name": "with-description", "with": { "label": "Amount", "description": "In whole dollars." } },
+    { "name": "with-error", "with": { "label": "Amount", "error": "Enter an amount of 0 or more." } },
+    { "name": "required", "with": { "label": "Amount", "description": "In whole dollars.", "required": true } },
+    { "name": "disabled", "with": { "label": "Amount", "description": "In whole dollars.", "disabled": true } },
+
+    { "name": "large-text", "with": { "label": "Amount", "description": "In whole dollars." }, "textScale": 2 }
+  ]
+}

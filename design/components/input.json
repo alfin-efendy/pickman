@@ -1,0 +1,124 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Input",
+  "use": "One line of text.",
+  "wording": ["An example, never the only label."],
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "label": { "type": "string", "required": "outsideField", "about": "A Field around it draws it." },
+    "value": { "type": "string", "default": "", "event": "onValueChange" },
+    "placeholder": { "type": "string", "about": "An example, never the only label." },
+    "kind": { "type": "enum", "values": ["text", "password", "email", "url", "search", "tel", "decimal"], "default": "text", "about": "Chooses the on-screen keyboard. `decimal` stays text: the application reads the number." },
+    "mono": { "type": "boolean", "default": false, "about": "Text style `code`." },
+    "readOnly": { "type": "boolean", "default": false },
+    "invalid": { "type": "boolean", "default": false },
+    "disabled": { "type": "boolean", "default": false },
+    "name": { "type": "string", "only": ["web"], "about": "Name of the value in a form." }
+  },
+  "events": { "onSubmit": "Enter, unless the Input is `readOnly`. It carries no value." },
+  "parts": {
+    "control": {
+      "height": { "device": { "pointer": "{control.pointer.md}", "touch": "{control.touch.md}" } },
+      "paddingX": "{space.s16}",
+      "radius": "{radius.full}",
+      "fill": "none",
+      "line": {
+        "state": {
+          "rest": "{color.border}",
+          "hover": "{color.borderStrong}",
+          "focus": "{color.ring}",
+          "error": "{color.destructive.outline}"
+        }
+      },
+      "lineWidth": { "state": { "rest": 1, "focus": 2, "error": 1 } },
+      "ring": { "state": { "error": "{color.destructive.tintHover}" } },
+      "ringWidth": 2,
+      "ringGap": 0,
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } }
+    },
+    "text": {
+      "on": "control",
+      "text": { "mono": { "true": "{text.code}", "false": "{text.body}" } },
+      "color": "{color.foreground}"
+    },
+    "placeholder": {
+      "on": "control",
+      "text": { "mono": { "true": "{text.code}", "false": "{text.body}" } },
+      "color": "{color.mutedForeground}"
+    },
+    "caret": {
+      "on": "control",
+      "color": "{color.foreground}"
+    }
+  },
+  "motion": [
+    {
+      "what": "control.x",
+      "when": "an error appears",
+      "values": [0, -6, 6, -4, 4, -2, 0],
+      "duration": 450,
+      "curve": "linear"
+    },
+    { "what": "control.line", "when": "hover or focus changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
+  ],
+  "keys": [{ "key": "Enter", "does": "Fires `onSubmit`." }],
+  "access": { "role": "textbox", "name": "label", "states": ["invalid", "required", "disabled"] },
+  "cases": [
+    {
+      "it": "is announced as a text field with its label",
+      "with": { "label": "Name" },
+      "do": [],
+      "expect": { "access": { "role": "textbox", "name": "Name" } }
+    },
+    {
+      "it": "types letter by letter",
+      "with": { "label": "Name" },
+      "do": [{ "focus": "control" }, { "type": "kes" }],
+      "expect": {
+        "options": { "value": "kes" },
+        "events": [["onValueChange", "k"], ["onValueChange", "ke"], ["onValueChange", "kes"]]
+      }
+    },
+    {
+      "it": "fires onSubmit on Enter",
+      "with": { "label": "Name" },
+      "do": [{ "focus": "control" }, { "type": "kes" }, { "key": "Enter" }],
+      "expect": { "events": [["onValueChange", "k"], ["onValueChange", "ke"], ["onValueChange", "kes"], ["onSubmit"]] }
+    },
+    {
+      "it": "takes focus and lets text be selected while readOnly",
+      "with": { "label": "Key", "value": "abc", "readOnly": true },
+      "do": [{ "focus": "control" }, { "key": "Ctrl+a" }],
+      "expect": { "selection": "abc", "events": [], "focus": "control" }
+    },
+    {
+      "it": "is announced as invalid",
+      "with": { "label": "Amount", "invalid": true },
+      "do": [],
+      "expect": { "access": { "role": "textbox", "name": "Amount", "invalid": true } }
+    },
+    {
+      "it": "does nothing while disabled",
+      "with": { "label": "Name", "disabled": true },
+      "do": [{ "press": "control" }],
+      "expect": { "events": [], "access": { "role": "textbox", "name": "Name", "disabled": true } }
+    },
+    { "it": "is skipped by Tab while disabled", "with": { "label": "Name", "disabled": true }, "do": [{ "key": "Tab" }], "expect": { "focus": null } },
+    {
+      "it": "shows a value that the application sets and fires nothing",
+      "with": { "label": "Name" },
+      "do": [{ "set": { "value": "hello" } }],
+      "expect": { "options": { "value": "hello" }, "events": [] }
+    }
+  ],
+  "differences": {
+    "web": ["On devices whose main pointer is a finger, the text is 16 on a line of 24, also with `mono`, because Safari on iOS zooms the page for smaller text."],
+    "flutter": ["Built on `EditableText`: tap, double tap and long press, two handles and a toolbar with Cut, Copy, Paste and Select all. On iOS the system menu is used through `SystemContextMenu`. A magnifier is left out."]
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "InputGroup",
+  "use": "An Input with something in front of or behind the text, in one frame.",
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "input": { "type": "content", "required": true, "about": "An Input. It is drawn without its own frame." },
+    "start": { "type": "string", "about": "A text before the text of the Input." },
+    "end": { "type": "string", "about": "A text behind the text of the Input." },
+    "startIcon": { "type": "icon" },
+    "endIcon": { "type": "icon" },
+    "startButtons": { "type": "content", "about": "Buttons of the size `sm` or `iconSm`, also inside a Tooltip." },
+    "endButtons": { "type": "content", "about": "Buttons of the size `sm` or `iconSm`, also inside a Tooltip." }
+  },
+  "parts": {
+    "frame": {
+      "about": "The frame has the look and the states of an Input. The focus line shows when the Input inside has the focus, not when a button does.",
+      "height": { "device": { "pointer": "{control.pointer.md}", "touch": "{control.touch.md}" } },
+      "paddingStart": { "startButtons": { "set": 4, "unset": "{space.s16}" } },
+      "paddingEnd": { "endButtons": { "set": 4, "unset": "{space.s16}" } },
+      "gap": "{space.s8}",
+      "radius": "{radius.full}",
+      "fill": "none",
+      "line": {
+        "state": {
+          "rest": "{color.border}",
+          "hover": "{color.borderStrong}",
+          "focus": "{color.ring}",
+          "error": "{color.destructive.outline}"
+        }
+      },
+      "lineWidth": { "state": { "rest": 1, "focus": 2, "error": 1 } },
+      "ring": { "state": { "error": "{color.destructive.tintHover}" } },
+      "ringWidth": 2,
+      "ringGap": 0,
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } }
+    },
+    "startText": {
+      "on": "frame",
+      "text": "{text.body}",
+      "color": "{color.mutedForeground}"
+    },
+    "endText": {
+      "on": "frame",
+      "text": "{text.body}",
+      "color": "{color.mutedForeground}"
+    },
+    "startIcon": {
+      "on": "frame",
+      "size": 16
+    },
+    "endIcon": {
+      "on": "frame",
+      "size": 16
+    }
+  },
+  "motion": [
+    {
+      "what": "frame.x",
+      "when": "an error appears",
+      "values": [0, -6, 6, -4, 4, -2, 0],
+      "duration": 450,
+      "curve": "linear"
+    },
+    { "what": "frame.line", "when": "hover or focus changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" }
+  ],
+  "access": { "role": "none" },
+  "fixtures": {
+    "limit": {
+      "about": "An Input \"Daily limit\" with \"25.00\", \"$\" in `start` and \"per day\" in `end`.",
+      "uses": { "input": "Input" }
+    },
+    "with-button": {
+      "about": "An Input \"Search\" with a Button \"Go\" of size `iconSm` and icon `search` in `endButtons`.",
+      "uses": { "input": "Input", "go": "Button" }
+    }
+  },
+  "cases": [
+    {
+      "it": "focuses the Input when per day is pressed",
+      "fixture": "limit",
+      "do": [{ "press": "endText" }],
+      "expect": { "focus": "input.control" }
+    },
+    {
+      "it": "Tab goes from the Input to the button behind it",
+      "fixture": "with-button",
+      "do": [{ "focus": "input.control" }, { "key": "Tab" }],
+      "expect": { "focus": "go.control" }
+    }
+  ]
+}
