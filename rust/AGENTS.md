@@ -140,5 +140,18 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
   its texts and states to a screen reader. A component that dims itself leaves that out while the Field
   disables it. Whoever holds a second control beside the one of the Field, such as the Buttons of an Input
   Group, draws it in `FieldScope::default().show(ui, …)`, with only `disabled` taken over.
+- One entry of a group stands in the order of Tab. `group_focus(ui, id, ids, disabled, home, direction)` comes
+  before anything is drawn: it moves the focus with the keys and takes them out of the events. Its `of(index)`
+  goes into `focus` of the `PressOptions` of each entry. A Label that names the group gives it the focus by the
+  id of the group.
+- `EntryRow`, `scroll_row` and `pill` are the row of Toggle Group and Tabs. Whatever is painted in `scroll_row`
+  is cut off at its ends, so `ring_in_row` paints the focus line behind it.
+- `following(ui, id, cause, target, movement)` glides when `cause` is another one, and jumps when only the target
+  is, as when the window changes. `exchange` lets one content give way to the next.
+- A part whose size only the application knows is drawn with `draw_content`, and laid out before that with
+  `known_size`. When both differ, egui draws the frame once more, and nobody sees a wrong place.
+- `plain_text` paints a text that the user can select. `needs_a_name` reports a control without a name, unless a
+  Label names it.
+- The colour of a line fades in d160, and with `line_motion` of `Surface` as the contract has it.
 - `Stage` in `rust/crates/egui/tests/it/stage.rs` is a window with a mouse, a keyboard and a clock for the
   tests of a control. It gives the parts, the rectangles and the texts as they are seen, with their scale.
