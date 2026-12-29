@@ -10,6 +10,7 @@ const IN_EACH = [
   "choices.spec.ts",
   "focus.spec.ts",
   "groups.spec.ts",
+  "label.spec.ts",
   "row.spec.ts",
   "runner/steps.spec.ts",
 ]

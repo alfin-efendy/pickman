@@ -19,7 +19,7 @@ export function reportUnnamed(component: string, names: () => Named): Attachment
     const { label, field } = names()
     if (label || field || element.hasAttribute("aria-labelledby")) return
     const root = element.getRootNode() as Document | ShadowRoot
-    if (element.id !== "" && root.querySelector(`label[for="${CSS.escape(element.id)}"]`)) return
+    if (element.id !== "" && root.querySelector(`.pm-label[for="${CSS.escape(element.id)}"]`)) return
     report(component, "it has no label, and no Label or Field names it.")
   }
 }
