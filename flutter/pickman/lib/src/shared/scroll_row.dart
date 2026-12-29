@@ -108,9 +108,17 @@ class _ScrollRowState extends State<ScrollRow> {
     final frame = context.findRenderObject()! as RenderBox;
     final place = widget.places.placeOf(entry, within: frame);
     if (place == null) return;
-    final EdgeInsets(:left, :right) = widget.padding;
-    final past = math.max(0.0, place.right + right - frame.size.width);
-    final before = math.min(0.0, place.left - past - left);
+    // Give up the padding before cutting either side of an entry that fits exactly.
+    final spare = frame.size.width - place.width;
+    final padding = widget.padding;
+    final scale = spare >= 0 && spare < padding.horizontal
+        ? spare / padding.horizontal
+        : 1.0;
+    final past = math.max(
+      0.0,
+      place.right + padding.right * scale - frame.size.width,
+    );
+    final before = math.min(0.0, place.left - past - padding.left * scale);
     final position = _controller.position;
     final way = switch (position.axisDirection) {
       AxisDirection.left => -(past + before),

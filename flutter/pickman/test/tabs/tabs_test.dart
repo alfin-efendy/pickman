@@ -713,6 +713,28 @@ void main() {
       );
     }
 
+    testWidgets(
+      'a tab exactly as wide as the list shows both sides of its focus line',
+      (tester) async {
+        await tester.pumpWidget(narrow());
+        await tester.pumpAndSettle();
+        final width = tester.getSize(find.byType(Pressable).first).width;
+        await tester.pumpWidget(narrow(width: width));
+        await tab(tester);
+        await tester.pumpAndSettle();
+        final list = tester.getRect(control);
+        final tabRect = tester.getRect(find.byType(Pressable).first);
+        expect(tabRect.left, list.left);
+        expect(tabRect.right, list.right);
+        final shown = await shownBy(tester);
+        expect(shown.at(tabRect.centerLeft - const Offset(3, 0)), light.ring);
+        expect(
+          shown.at(tabRect.centerRight + const Offset(2.5, 0)),
+          light.ring,
+        );
+      },
+    );
+
     testWidgets('the chosen tab is in view from the start and when the '
         'application sets it', (tester) async {
       await tester.pumpWidget(
