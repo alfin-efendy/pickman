@@ -32,12 +32,16 @@
   const field = fieldScope()
   const isOff = $derived(disabled || field.disabled === true)
   const entries = $derived(withoutRepeats(items))
+  const all = $derived(entries.map((item) => item.value))
   const values = $derived(Array.isArray(value) ? value : value == null ? [] : [value])
   /** The chosen item of a group with one choice. */
   const chosen = $derived(multiple ? undefined : entries.find((item) => item.value === values[0])?.value)
 
+  let area = $state<HTMLElement>()
   const glide = gliding({
     chosen: () => chosen,
+    values: () => all,
+    within: () => area,
     transition: pillX.transition,
     first: pillOpacity,
     kind: "look",
@@ -53,7 +57,7 @@
       return
     }
     const isIn = (one: string) => values.includes(one) !== (one === it)
-    const next = entries.map((item) => item.value).filter(isIn)
+    const next = all.filter(isIn)
     value = next
     ;(onValueChange as ((value: string[]) => void) | undefined)?.(next)
   }
@@ -96,13 +100,7 @@
     class="pm-toggle-group-list list"
     {@attach keepsFocus(() => (stop.value === undefined ? undefined : glide.elementOf(stop.value)))}
   >
-    <ScrollRow
-      values={entries.map((item) => item.value)}
-      {chosen}
-      elementOf={glide.elementOf}
-      {stretch}
-      gap="0px"
-    >
+    <ScrollRow bind:area values={all} {chosen} elementOf={glide.elementOf} {stretch} gap="0px">
       {#each entries as item (item.value)}
         <Item
           {item}

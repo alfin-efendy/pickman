@@ -201,12 +201,12 @@ test.describe("the row of a choice", () => {
   }) => {
     const long = "Run commands without asking first, in every project on this device and in all others"
     for (const textScale of [1, 2])
-      for (const [name, part, options] of [
-        ["Checkbox", "square", { label: long }],
-        ["RadioGroup", "ring/one", { label: "One", items: [{ value: "one", label: long }] }],
+      for (const [name, part, text, options] of [
+        ["Checkbox", "square", "label", { label: long }],
+        ["RadioGroup", "ring/one", "label/one", { label: "One", items: [{ value: "one", label: long }] }],
       ] as const)
         await open(name, { with: options, textScale, window: { width: 320, height: 600 } }, async (page) => {
-          const label = await boxOf(page, "label")
+          const label = await boxOf(page, text)
           const line = 20 * textScale
           expect(label.height).toBeGreaterThanOrEqual(line * 2)
           expect((await middleOf(page, part)).y).toBeCloseTo(label.top + line / 2, 1)

@@ -80,7 +80,7 @@ test("the variant line has a line along its lower edge only, on which the mark g
     expect(mark).toMatchObject({ top: list.bottom - 1, height: 1 })
     await settle(page)
     expect((await boxOf(page, "mark")).left).toBeCloseTo(to.left, 1)
-    expect(await page.locator("[data-part=pill], [data-part=chosenText]").count()).toBe(0)
+    expect(await page.locator("[data-part^=pill], [data-part^=chosenText]").count()).toBe(0)
   })
 })
 

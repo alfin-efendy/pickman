@@ -30,11 +30,18 @@
 
   const uid = $props.id()
   const entries = $derived(withoutRepeats(items))
+  const values = $derived(entries.map((item) => item.value))
   const chosen = $derived(value == null ? entries[0] : entries.find((item) => item.value === value))
   const stop = tabStop({ entries: () => entries, chosen: () => (chosen ? [chosen.value] : []) })
 
   // The mark of the variant `line` glides as the pill does.
-  const glide = gliding({ chosen: () => chosen?.value, transition: pillX.transition })
+  let area = $state<HTMLElement>()
+  const glide = gliding({
+    chosen: () => chosen?.value,
+    values: () => values,
+    within: () => area,
+    transition: pillX.transition,
+  })
 
   const opacity = moving(panelOpacity.to, "look")
   const y = moving(panelY.to, "place")
@@ -80,7 +87,8 @@
       <span data-part="listLine" class="pm-tabs-list-line line" aria-hidden="true"></span>
     {/if}
     <ScrollRow
-      values={entries.map((item) => item.value)}
+      bind:area
+      {values}
       chosen={chosen?.value}
       elementOf={glide.elementOf}
       {stretch}

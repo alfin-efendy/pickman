@@ -34,9 +34,12 @@
   const chosen = $derived(entries.find((item) => item.value === value))
   const stop = tabStop({ entries: () => entries, chosen: () => (chosen ? [chosen.value] : []) })
 
+  let list = $state<HTMLElement>()
   // It goes sideways as it goes down.
   const glide = gliding({
     chosen: () => chosen?.value,
+    values: () => entries.map((item) => item.value),
+    within: () => list,
     transition: radioGroupMotion.dotY.transition,
     first: radioGroupMotion.dotScale,
     kind: "place",
@@ -81,6 +84,7 @@
   {@attach reportUnnamed("RadioGroup", () => ({ label, field: field.label }))}
 >
   <div
+    bind:this={list}
     data-part="list"
     class="pm-radio-group-list list"
     {@attach keepsFocus(() => (stop.value === undefined ? undefined : glide.elementOf(stop.value)))}

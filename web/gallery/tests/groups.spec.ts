@@ -24,6 +24,9 @@ import {
 } from "./controls/controls"
 import { isLike, lineAround, pixelsOf, rgbOf, wholeLine as whole } from "./controls/pixels"
 import { test as onServer } from "./gallery-server"
+import type { Stage } from "./runner/page"
+
+declare const stage: Stage
 
 const items = [
   { value: "system", label: "System" },
@@ -42,7 +45,7 @@ const focusedPart = (page: Page) =>
 
 /** Every pill on the page. */
 const pills = (page: Page) =>
-  page.locator("[data-part=pill]").evaluateAll((all) =>
+  page.locator("[data-part^=pill]").evaluateAll((all) =>
     all.map((pill) => {
       const { left, width } = pill.getBoundingClientRect()
       return { left, width, opacity: Number(getComputedStyle(pill).opacity) }
@@ -52,7 +55,7 @@ const pills = (page: Page) =>
 /** What of an entry one sees in the colour of the pill, from its left edge to its right one. */
 const inPill = (page: Page, entry: string) =>
   page
-    .locator(`[data-part="${entry}"] [data-part=chosenText]`)
+    .locator(`[data-part="${entry}"] [data-part^=chosenText]`)
     .evaluateAll((all) =>
       all.map((copy) => ({ clip: getComputedStyle(copy).clipPath, color: getComputedStyle(copy).color })),
     )
@@ -202,7 +205,7 @@ for (const { name, part } of GROUPS)
         await draw(page)
         expect(await focusedPart(page)).toBe(`${part}/dark`)
         await wait(page, 90)
-        const copy = page.locator(`[data-part="${part}/light"] [data-part=chosenText]`)
+        const copy = page.locator(`[data-part="${part}/light"] [data-part^=chosenText]`)
         // Neither the entry nor the text is dimmed twice, and the pill does not hide the text.
         const seen = await copy.evaluate((one) => {
           const box = one.getBoundingClientRect()
@@ -252,7 +255,7 @@ test.describe("a Toggle Group with several choices", () => {
       await wait(page, 80)
       const share = curveAt(curves.out, 0.5)
       expect((await pills(page))[0]!.opacity).toBeCloseTo(share, 2)
-      expect(await page.locator("[data-part=chosenText]").count()).toBe(2)
+      expect(await page.locator("[data-part^=chosenText]").count()).toBe(2)
       await settle(page)
       await page.mouse.click(dark.left + 10, (dark.top + dark.bottom) / 2)
       await wait(page, 80)
@@ -423,38 +426,155 @@ test("Tab goes from the list to what is in the panel now, and the focus is never
   })
 })
 
-test("the copy of an icon in the pill brings no second id, no press, no focus and no name", async ({
-  open,
-}) => {
-  for (const kind of ["toggle-group", "tabs"] as const)
-    await open("icon-in-a-pill", { with: { kind } }, async (page) => {
-      const seen = await page.evaluate(() => {
-        const copy = document.querySelector("[data-part=chosenText]")!
-        const { left, top, width, height } = copy.querySelector("svg")!.getBoundingClientRect()
-        const there = document.elementFromPoint(left + width / 2, top + height / 2)
-        return {
-          mine: document.querySelectorAll("#mine").length,
-          shade: document.querySelectorAll("#shade").length,
-          isOutsideTheCopy: !copy.querySelector("#mine, #shade"),
-          pressesTheCopy: copy.contains(there),
+test.describe("an icon of the application in a pill", () => {
+  /** What stands on the page of the icons, and what the second drawings are like. */
+  const seen = (page: Page) =>
+    page.evaluate(() => {
+      const ids = [...document.querySelectorAll("[id]")].map((one) => one.id)
+      const copies = [...document.querySelectorAll("[data-part^=chosenText][aria-hidden]")]
+      const drawn = [...document.querySelectorAll<SVGUseElement>("[data-own=drawing] use")]
+      return {
+        mounts: (globalThis as never as { drawingMounts: { count: number } }).drawingMounts.count,
+        repeated: ids.filter((id, index) => ids.indexOf(id) !== index),
+        copies: copies.length,
+        areInert: copies.every((copy) => copy.closest("[inert]") !== null),
+        // A reference that leads nowhere draws nothing.
+        widths: [...new Set(drawn.map((use) => Math.round(use.getBoundingClientRect().width)))],
+      }
+    })
+
+  for (const kind of ["toggle-group", "tabs", "multiple"] as const)
+    test(`is mounted once, and drawn a second time only while the pill passes, ${kind}`, async ({ open }) => {
+      const rests = { mounts: 2, repeated: [], copies: 0, areInert: true, widths: [16] }
+      await open("icon-in-a-pill", { with: { kind, value: "two" } }, async (page) => {
+        const drawings = page.locator("[data-own=drawing]")
+        const inkOf = (at: number) => drawings.nth(at).evaluate((svg) => getComputedStyle(svg).color)
+        expect(await seen(page)).toEqual(rests)
+        // The one on the pill has the colour of what stands there.
+        const [on, muted] = [await colorOf(page, "primary-on"), await colorOf(page, "muted-foreground")]
+        expect([await inkOf(0), await inkOf(1)]).toEqual([on, muted])
+        await set(page, { value: "three" })
+        for (const at of [40, 80, 120]) {
+          await wait(page, 40)
+          const now = await seen(page)
+          expect(now, `after ${at} ms`).toMatchObject({ ...rests, copies: expect.any(Number) })
+          expect(now.copies).toBeGreaterThan(0)
+        }
+        await settle(page)
+        expect(await seen(page)).toEqual(rests)
+        expect([await inkOf(0), await inkOf(1)]).toEqual([muted, on])
+      })
+    })
+
+  test("takes no press, no focus and no name in its second drawing", async ({ open }) => {
+    for (const kind of ["toggle-group", "tabs"] as const)
+      await open("icon-in-a-pill", { with: { kind, value: "two" } }, async (page) => {
+        await set(page, { value: "one" })
+        await wait(page, 130)
+        const pressesIt = await page.evaluate(() => {
+          const copy = document.querySelector("[data-part^=chosenText][aria-hidden] [aria-label=Mine]")!
+          const { left, top, width, height } = copy.getBoundingClientRect()
+          return copy.contains(document.elementFromPoint(left + width / 2, top + height / 2))
+        })
+        expect(pressesIt).toBe(false)
+        expect((await seen(page)).repeated).toEqual([])
+        await expect(page.getByRole("img", { name: "Mine" })).toHaveCount(1)
+        for (let presses = 0; presses < 4; presses++) {
+          await page.keyboard.press("Tab")
+          expect(
+            await page.evaluate(() =>
+              document.activeElement!.closest("[data-part^=chosenText][aria-hidden]"),
+            ),
+          ).toBe(null)
         }
       })
-      expect(seen).toEqual({ mine: 1, shade: 1, isOutsideTheCopy: true, pressesTheCopy: false })
-      await expect(page.getByRole("img", { name: "Mine" })).toHaveCount(1)
-      for (let presses = 0; presses < 4; presses++) {
-        await page.keyboard.press("Tab")
-        expect(
-          await page.evaluate(() => document.activeElement?.closest("[data-part=chosenText]") ?? null),
-        ).toBe(null)
+  })
+})
+
+test("a pill on its way stays in one with the colours when the entries change their places", async ({
+  open,
+}) => {
+  for (const [kind, part] of [
+    ["toggle-group", "item"],
+    ["tabs", "tab"],
+  ] as const)
+    for (const order of ["bacdef", "dabcef", "abcxdef", "acdef"])
+      await open("a-group", { with: { kind } }, async (page) => {
+        await set(page, { value: "d" })
+        await wait(page, 60)
+        const [before] = await pills(page)
+        const known = [...order].map((value) => ({ value, label: `Number ${value}` }))
+        await set(page, { items: known })
+        for (const at of [0, 40]) {
+          if (at > 0) await wait(page, at)
+          const [pill, ...others] = await pills(page)
+          expect(others).toEqual([])
+          if (at === 0) expect(pill!.left, order).toBeCloseTo(before!.left, 1)
+          for (const { value } of known) {
+            const [copy] = await inPill(page, `${part}/${value}`)
+            if (!copy) continue
+            const [, right, , left] = copy.clip.match(/-?[\d.]+(?=px)/g)!.map(Number)
+            const entry = await boxOf(page, `${part}/${value}`)
+            expect(entry.left + left!, `${order}, ${value} after ${at} ms`).toBeCloseTo(pill!.left, 1)
+            expect(entry.right - right!).toBeCloseTo(pill!.left + pill!.width, 1)
+          }
+        }
+        await settle(page)
+        expect((await pills(page))[0]!.left).toBeCloseTo((await boxOf(page, `${part}/d`)).left, 1)
+      })
+})
+
+test("the mark and the dot go on from where they are when the entries change their places", async ({
+  open,
+}) => {
+  for (const [kind, part, entry] of [
+    ["line", "mark", "tab/d"],
+    ["radio-group", "dot", "ring/d"],
+  ] as const)
+    await open("a-group", { with: { kind } }, async (page) => {
+      const placeOf = async (part: string) => {
+        const { x, y } = await middleOf(page, part)
+        return kind === "line" ? x : y
       }
-      // The copy that comes on the way of the pill has none either.
-      await page
-        .locator("[data-entry]")
-        .last()
-        .click({ position: { x: 5, y: 5 } })
+      await set(page, { value: "d" })
       await wait(page, 60)
-      expect(await page.locator("#mine").count()).toBe(1)
+      const before = await placeOf(part)
+      await set(page, { items: [..."dabcef"].map((value) => ({ value, label: `Number ${value}` })) })
+      expect(await placeOf(part), kind).toBeCloseTo(before, 1)
+      await settle(page)
+      expect(await placeOf(part)).toBeCloseTo(await placeOf(entry), 1)
     })
+})
+
+test("each part that repeats is found by the value of its entry", async ({ open }) => {
+  const textOf = (page: Page, part: string) =>
+    page.evaluate((part) => stage.partCalled(part)?.textContent?.trim() ?? null, part)
+  const drawn = items.map((item) => ({ ...item, icon: "eye" }))
+  const chosen = { label: "Theme", items: drawn, multiple: true, value: ["light", "dark"] }
+  await open("ToggleGroup", { with: chosen }, async (page) => {
+    for (const { value, label } of items) {
+      const isChosen = value !== "system"
+      expect(await textOf(page, `chosenText/${value}`), value).toBe(isChosen ? label : null)
+      await expect(page.locator(`[data-part="pill/${value}"]`)).toHaveCount(isChosen ? 1 : 0)
+      const { left } = await boxOf(page, `item/${value}`)
+      expect((await boxOf(page, `icon/${value}`)).left).toBeCloseTo(left + 14, 1)
+      if (isChosen) expect((await boxOf(page, `pill/${value}`)).left).toBeCloseTo(left, 1)
+    }
+  })
+  for (const { name } of GROUPS)
+    await open(name, { with: { ...theme, items: drawn } }, async (page) => {
+      expect(await textOf(page, "chosenText/system")).toBe("System")
+      await expect(page.locator("[data-part=pill]")).toHaveCount(1)
+      await expect(page.locator("[data-part='icon/dark']")).toHaveCount(1)
+    })
+  const described = items.map((item) => ({ ...item, description: `About ${item.label}` }))
+  await open("RadioGroup", { with: { ...theme, items: described } }, async (page) => {
+    for (const { value, label } of items) {
+      expect(await textOf(page, `label/${value}`)).toBe(label)
+      expect(await textOf(page, `description/${value}`)).toBe(`About ${label}`)
+      expect(await textOf(page, `texts/${value}`)).toContain(label)
+    }
+  })
 })
 
 test("Tab skips a group of which every entry is disabled", async ({ open }) => {
@@ -602,12 +722,11 @@ test.describe("in a room that is too narrow", () => {
           async (page) => {
             await page.keyboard.press("Tab")
             await page.keyboard.press("ArrowRight")
-            await settle(page)
+            await wait(page, 80)
             const [list, entry] = [await boxOf(page, "list"), await boxOf(page, `${part}/long`)]
             const padding = kind === "toggle-group" ? 2 : "variant" in own ? 0 : 4
             expect(entry.width).toBeCloseTo(list.width - 2 * padding, 1)
-            expect(await lineAround(page, entry)).toEqual(whole)
-            // Its text ends with an ellipsis, and so does the copy in the pill, in the same place.
+            // Its text ends with an ellipsis, and so does the copy in the pill that passes, in the same place.
             const texts = await page
               .locator(`[data-part="${part}/long"] [data-cut-text]`)
               .evaluateAll((all) =>
@@ -619,6 +738,8 @@ test.describe("in a room that is too narrow", () => {
             expect(texts).toHaveLength("variant" in own ? 1 : 2)
             for (const text of texts) expect(text).toEqual({ ...texts[0]!, isCut: true })
             expect(entry.right - texts[0]!.right).toBeCloseTo("variant" in own ? 12 : 14, 1)
+            await settle(page)
+            expect(await lineAround(page, await boxOf(page, `${part}/long`))).toEqual(whole)
           },
         )
     })
@@ -764,6 +885,28 @@ test("what a server renders has its pill, its mark and its dot before any script
     expect(own).toEqual({ left: entry.left + 6, top: entry.top + 6, width: 8, height: 8 })
     await expect(page.locator("#checkbox path")).toBeVisible()
     await expect(page.locator("#tabs [role=tabpanel]")).toHaveText("Inside")
+    if (time === "before") await wake()
+  }
+})
+
+test("what a server renders has the icon of an application once, and on a pill in its colour", async ({
+  asleep: { page, wake },
+}) => {
+  const on = await colorOf(page, "primary-on")
+  for (const time of ["before", "after"]) {
+    const seen = await page.locator("#icons").evaluate((icons) => {
+      const drawings = [...icons.querySelectorAll("svg")]
+      const chosen = icons.querySelectorAll("[aria-selected=true] svg, [aria-pressed=true] svg")
+      return {
+        // One with a fixed id in the first Tabs, and one in each entry of the other two groups.
+        count: drawings.length,
+        fixed: icons.querySelectorAll("#fixed").length,
+        ids: new Set([...icons.querySelectorAll("svg [id], svg[id]")].map((one) => one.id)).size,
+        widths: drawings.map((one) => one.querySelector("use, path")!.getBoundingClientRect().width),
+        inks: [...chosen].map((one) => getComputedStyle(one).color),
+      }
+    })
+    expect(seen, time).toEqual({ count: 5, fixed: 1, ids: 5, widths: Array(5).fill(16), inks: [on, on, on] })
     if (time === "before") await wake()
   }
 })

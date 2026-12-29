@@ -8,6 +8,8 @@
   import { Theme } from "@pickman/svelte/theme"
   import { ToggleGroup } from "@pickman/svelte/toggle-group"
 
+  import OwnDrawing from "./own-drawing.svelte"
+
   const items = [
     { value: "one", label: "One" },
     { value: "two", label: "Two" },
@@ -15,6 +17,10 @@
 </script>
 
 {#snippet inside()}Inside{/snippet}
+{#snippet drawn()}<svg id="fixed" viewBox="0 0 16 16">
+    <path d="M0 0H16V16H0" fill="currentColor" />
+  </svg>{/snippet}
+{#snippet component()}<OwnDrawing />{/snippet}
 
 <Theme>
   <p><Button id="button" label="Save changes" /></p>
@@ -22,6 +28,16 @@
   <p><Switch id="switch" label="Reduce motion" /></p>
   <div id="toggle-group"><ToggleGroup label="Theme" {items} value="two" /></div>
   <div id="tabs"><Tabs label="Settings" items={items.map((item) => ({ ...item, content: inside }))} /></div>
+  <div id="icons">
+    <Tabs label="Fixed" items={items.map((item, at) => ({ ...item, icon: at === 0 ? drawn : undefined }))} />
+    <Tabs label="Its own" items={items.map((item) => ({ ...item, icon: component }))} />
+    <ToggleGroup
+      label="Several"
+      items={items.map((item) => ({ ...item, icon: component }))}
+      multiple
+      value={["one"]}
+    />
+  </div>
   <div id="line"><Tabs label="Lines" {items} value="two" variant="line" /></div>
   <div id="checkbox"><Checkbox label="Read files" checked /></div>
   <div id="radio-group"><RadioGroup label="Where" {items} value="two" /></div>

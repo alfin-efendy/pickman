@@ -37,17 +37,8 @@
   })
 </script>
 
-{#snippet inside(isCopy: boolean)}
-  <IconAndLabel
-    icon={item.icon}
-    iconClass="pm-toggle-group-icon"
-    label={item.labelHidden ? undefined : item.label}
-    {isCopy}
-  />
-{/snippet}
-
 <button
-  data-part="item/{item.value}"
+  data-part="item/{value}"
   data-entry="item"
   {...press.control}
   type="button"
@@ -66,9 +57,8 @@
   onkeydown={onKey}
   {@attach (element) => glide.entry(value, element)}
 >
-  <span class={["own", { dimmed: isDimmed && isPassed }]}>{@render inside(false)}</span>
   <Pill
-    value={item.value}
+    {value}
     {isChosen}
     glide={isOneOfMany ? undefined : glide}
     fades={isOneOfMany ? toggleGroupMotion.pillOpacity.transition : undefined}
@@ -76,7 +66,12 @@
     pillClass="pm-toggle-group-pill"
     textClass="pm-toggle-group-chosen-text"
   >
-    {@render inside(true)}
+    <IconAndLabel
+      {value}
+      icon={item.icon}
+      iconClass="pm-toggle-group-icon"
+      label={item.labelHidden ? undefined : item.label}
+    />
   </Pill>
 </button>
 
@@ -106,17 +101,6 @@
        of its own. Both are dimmed then, and not the item. */
     .item.passed {
       opacity: 1;
-    }
-
-    .own.dimmed {
-      opacity: var(--pm-opacity-disabled);
-    }
-
-    .own {
-      display: flex;
-      min-width: 0;
-      align-items: center;
-      gap: inherit;
     }
   }
 </style>

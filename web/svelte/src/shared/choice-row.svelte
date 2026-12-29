@@ -27,6 +27,8 @@
     over?: Snippet | undefined
     /** The time and the curve of its colours. */
     fades: string
+    /** The value of the entry, where several rows stand in a group. */
+    value?: string | undefined
     /** For the button. */
     attach?: Attachment<HTMLElement> | undefined
   }
@@ -43,10 +45,13 @@
     mark,
     over,
     fades,
+    value,
     attach = () => {},
   }: Props = $props()
 
   const uid = $props.id()
+  /** A part by its name, or by that and its entry. */
+  const partOf = (part: string) => (value === undefined ? part : `${part}/${value}`)
   const states = $derived.by(() => {
     const {
       "data-state-hover": hover,
@@ -82,10 +87,12 @@
     </button>
   </span>
   {#if !labelHidden}
-    <span data-part="texts" class={["texts", `${name}-texts`]}>
-      <span data-part="label" class="{name}-label">{label}</span>
+    <span data-part={partOf("texts")} class={["texts", `${name}-texts`]}>
+      <span data-part={partOf("label")} class="{name}-label">{label}</span>
       {#if description}
-        <span id="{uid}-description" data-part="description" class="{name}-description">{description}</span>
+        <span id="{uid}-description" data-part={partOf("description")} class="{name}-description">
+          {description}
+        </span>
       {/if}
     </span>
   {/if}

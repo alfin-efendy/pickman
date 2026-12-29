@@ -36,13 +36,9 @@
   })
 </script>
 
-{#snippet inside(isCopy: boolean)}
-  <IconAndLabel icon={item.icon} iconClass="pm-tabs-icon" label={item.label} {isCopy} />
-{/snippet}
-
 <button
   {id}
-  data-part="tab/{item.value}"
+  data-part="tab/{value}"
   data-entry="item"
   {...press.control}
   type="button"
@@ -59,19 +55,17 @@
   onkeydown={onKey}
   {@attach (element) => glide.entry(value, element)}
 >
-  <span class={["own", { dimmed: isDimmed && isPassed }]}>{@render inside(false)}</span>
-  {#if variant === "pill"}
-    <Pill
-      value={item.value}
-      {isChosen}
-      {glide}
-      {isDimmed}
-      pillClass="pm-tabs-pill"
-      textClass="pm-tabs-chosen-text"
-    >
-      {@render inside(true)}
-    </Pill>
-  {:else if isChosen}
+  <Pill
+    {value}
+    {isChosen}
+    {glide}
+    {isDimmed}
+    pillClass={variant === "pill" ? "pm-tabs-pill" : undefined}
+    textClass="pm-tabs-chosen-text"
+  >
+    <IconAndLabel {value} icon={item.icon} iconClass="pm-tabs-icon" label={item.label} />
+  </Pill>
+  {#if variant === "line" && isChosen}
     <span
       data-part="mark"
       class="pm-tabs-mark mark"
@@ -108,17 +102,6 @@
        its own. Both are dimmed then, and not the tab. */
     .tab.passed {
       opacity: 1;
-    }
-
-    .own.dimmed {
-      opacity: var(--pm-opacity-disabled);
-    }
-
-    .own {
-      display: flex;
-      min-width: 0;
-      align-items: center;
-      gap: inherit;
     }
 
     .mark {

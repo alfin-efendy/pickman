@@ -1,13 +1,19 @@
 <script lang="ts">
-  // An icon of the application in a row with a pill: with an id, and with something in it that is pressed.
+  // Icons of the application in a row with a pill: a component with an id of its own, and a drawing with a fixed
+  // id and with something in it that is pressed.
   import { Tabs } from "@pickman/svelte/tabs"
   import { ToggleGroup } from "@pickman/svelte/toggle-group"
 
-  let { kind = "toggle-group" }: { kind?: "toggle-group" | "tabs" } = $props()
+  import OwnDrawing from "./own-drawing.svelte"
+
+  type Props = { kind?: "toggle-group" | "multiple" | "tabs"; value?: string }
+
+  let { kind = "toggle-group", value = "one" }: Props = $props()
 
   const items = $derived([
     { value: "one", label: "One", icon: drawn },
-    { value: "two", label: "Two" },
+    { value: "two", label: "Two", icon: component },
+    { value: "three", label: "Three", icon: component },
   ])
 </script>
 
@@ -19,9 +25,12 @@
     </a>
   </svg>
 {/snippet}
+{#snippet component()}<OwnDrawing />{/snippet}
 
 {#if kind === "tabs"}
-  <Tabs label="Drawn" {items} value="one" />
+  <Tabs label="Drawn" {items} {value} />
+{:else if kind === "multiple"}
+  <ToggleGroup label="Drawn" {items} multiple value={[value]} />
 {:else}
-  <ToggleGroup label="Drawn" {items} value="one" />
+  <ToggleGroup label="Drawn" {items} {value} />
 {/if}

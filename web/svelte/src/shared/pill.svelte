@@ -1,11 +1,12 @@
 <script lang="ts">
-  // The pill behind the chosen entry of a row, and what stands in the entry a second time, in the colour
-  // that it has on the pill. While the pill passes, each entry shows as much of that as lies inside the
-  // pill, so the text changes its colour exactly at the edge.
+  // What stands in an entry of a row, and the pill behind it while the entry is chosen. At rest on the pill it
+  // has the colour that belongs there. While the pill passes, it lies below the pill, and as much of it as
+  // lies inside the pill is drawn once more over that, in the other colour. So a text changes its colour
+  // exactly at the edge.
   //
-  // It lies over the text of the entry itself and covers it. So an entry is a positioned element, and the
-  // row around it an `isolation: isolate`.
+  // An entry is a positioned element, and the row around it an `isolation: isolate`.
   import { untrack, type Snippet } from "svelte"
+  import type { Attachment } from "svelte/attachments"
 
   import type { Transition } from "../behavior/spring"
   import { moving } from "../theme/moving"
@@ -20,8 +21,8 @@
     fades?: Transition | undefined
     /** The entry is dimmed. While the pill passes it does not do so as a whole. */
     isDimmed: boolean
-    /** The classes of `look.css`. */
-    pillClass: string
+    /** The classes of `look.css`. Without that of the pill, nothing but the content is drawn. */
+    pillClass: string | undefined
     textClass: string
     /** What stands in the entry. */
     children: Snippet
@@ -37,16 +38,38 @@
     if (fades) own.to(Number(isChosen), fades)
   })
 
-  const isThere = $derived(isChosen || (glide === undefined && own.value > 0))
+  const hasPill = $derived(pillClass !== undefined && (isChosen || (glide === undefined && own.value > 0)))
   const opacity = $derived(glide ? glide.first : own.value)
   /** Where the pill is in this entry while it passes. */
-  const at = $derived(glide?.from(value))
+  const at = $derived(pillClass === undefined ? undefined : glide?.from(value))
   const isPassed = $derived(at !== undefined && at.left + at.width > 0 && at.right + at.width > 0)
+  const isDrawnTwice = $derived(at ? isPassed : hasPill && opacity < 1)
+  const rests = $derived(hasPill && isChosen && !at && opacity === 1)
+
+  let content: HTMLElement
+
+  /**
+   * Draws the content once more, as it looks now. An icon of the application is a component with a state of its
+   * own, so nobody mounts it a second time. An id stands once on a page: what refers to one in here finds it in
+   * the content itself.
+   */
+  const draws: Attachment = (copy) => {
+    copy.replaceChildren(...[...content.childNodes].map((node) => node.cloneNode(true)))
+    for (const name of ["id", "data-part"])
+      for (const one of copy.querySelectorAll(`[${name}]`)) one.removeAttribute(name)
+  }
 </script>
 
-{#if isThere}
+<span
+  bind:this={content}
+  data-part={rests ? `chosenText/${value}` : undefined}
+  class={["content", rests && ["rests", textClass], { dimmed: isDimmed && at }]}
+>
+  {@render children()}
+</span>
+{#if hasPill}
   <span
-    data-part="pill"
+    data-part={glide ? "pill" : `pill/${value}`}
     class={["pill", pillClass]}
     aria-hidden="true"
     style:left={at && `${at.left}px`}
@@ -55,22 +78,33 @@
     style:opacity={opacity === 1 ? undefined : opacity}
   ></span>
 {/if}
-{#if at ? isPassed : isThere}
+{#if isDrawnTwice}
   <span
-    data-part="chosenText"
-    class={["text", textClass]}
+    data-part="chosenText/{value}"
+    class={["copy", textClass]}
     aria-hidden="true"
+    inert
     style:clip-path={at && `inset(0px ${at.right}px 0px ${at.left}px round var(--pm-radius-full))`}
     style:opacity={at && isDimmed ? "var(--pm-opacity-disabled)" : opacity === 1 ? undefined : opacity}
-  >
-    {@render children()}
-  </span>
+    {@attach draws}
+  ></span>
 {/if}
 
 <style>
   @layer pickman {
+    .content {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: inherit;
+    }
+
+    .content.dimmed {
+      opacity: var(--pm-opacity-disabled);
+    }
+
     .pill,
-    .text {
+    .copy {
       position: absolute;
       inset: 0;
       pointer-events: none;
@@ -80,7 +114,12 @@
       z-index: 1;
     }
 
-    .text {
+    .content.rests {
+      position: relative;
+      z-index: 2;
+    }
+
+    .copy {
       z-index: 2;
       display: flex;
       align-items: center;

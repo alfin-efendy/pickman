@@ -53,6 +53,7 @@
   name="pm-radio-group"
   part="ring"
   {press}
+  {value}
   label={item.label}
   description={item.description}
   over={dot}

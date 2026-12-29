@@ -2,7 +2,7 @@
 // it lies in its entry, so nobody measures it there: a server draws it, and it stays with its entry when
 // the window changes. Only on its way does it stand beside the entry that it goes to.
 //
-//   const glide = gliding({ chosen: () => chosen, transition: pillX.transition, first: pillOpacity, kind: "look" })
+//   const glide = gliding({ chosen: () => chosen, values: () => values, within: () => row, transition: pillX.transition })
 //   <button {@attach (element) => glide.entry(value, element)}>
 
 import { untrack } from "svelte"
@@ -15,6 +15,10 @@ type Place = { readonly left: number; readonly top: number; readonly width: numb
 type Options = {
   /** The value of the chosen entry, or nothing. */
   readonly chosen: () => string | undefined
+  /** The values of all entries, in their order. */
+  readonly values: () => readonly string[]
+  /** The element in which the entries stand, and with which they scroll. */
+  readonly within: () => HTMLElement | undefined
   /** How it goes to another entry. Its width follows. */
   readonly transition: Transition
   /** How the first one appears, which has no place to come from. Without it, it is there at once. */
@@ -36,11 +40,12 @@ export type Gliding = {
 }
 
 /** Call it while the component starts. */
-export function gliding({ chosen, transition, first: appears, kind = "look" }: Options): Gliding {
+export function gliding(options: Options): Gliding {
+  const { chosen, values, within, transition, first: appears, kind = "look" } = options
   const entries = new Map<string, HTMLElement>()
   const [left, top, width] = [moving(0, "place"), moving(0, "place"), moving(0, "place")]
   const first = moving(appears?.to ?? 1, kind)
-  /** Where each entry stood when it set off, and the one that it goes to. */
+  /** Where each entry stands while it is on its way, and the one that it goes to. */
   let places = $state.raw<ReadonlyMap<string, Place>>(new Map())
   let goal = $state.raw<Place>()
 
@@ -68,28 +73,29 @@ export function gliding({ chosen, transition, first: appears, kind = "look" }: O
     width.to(to.width, transition)
   }
 
-  /** Where the entries stand in the window, moved by as much as the page has scrolled since it set off. */
-  const measure = (by: Pick<Place, "left" | "top">): Map<string, Place> =>
-    new Map(
+  /** Where the entries stand in the element around them, whatever has scrolled. */
+  function measure(): Map<string, Place> {
+    const area = within()!
+    const from = area.getBoundingClientRect()
+    const [x, y] = [area.scrollLeft - from.left, area.scrollTop - from.top]
+    return new Map(
       [...entries].map(([value, element]) => {
         const { left, top, width } = element.getBoundingClientRect()
-        return [value, { left: left + by.left, top: top + by.top, width }]
+        return [value, { left: left + x, top: top + y, width }]
       }),
     )
+  }
 
   function change(old: string | undefined, now: string | undefined) {
-    const element = old === undefined ? undefined : entries.get(old)
     if (now === undefined || !entries.has(now)) return arrive()
-    if (old === undefined || !element) return appear()
+    if (old === undefined || !entries.has(old)) return appear()
+    places = measure()
     // On its way it goes on from where it is, with its speed.
-    const known = glides ? places.get(old) : undefined
-    const there = element.getBoundingClientRect()
-    const by = known ? { left: known.left - there.left, top: known.top - there.top } : { left: 0, top: 0 }
-    places = measure(by)
-    if (!known) {
-      left.jump(there.left)
-      top.jump(there.top)
-      width.jump(there.width)
+    if (!glides) {
+      const from = places.get(old)!
+      left.jump(from.left)
+      top.jump(from.top)
+      width.jump(from.width)
     }
     go(places.get(now)!)
   }
@@ -97,8 +103,14 @@ export function gliding({ chosen, transition, first: appears, kind = "look" }: O
   let before = untrack(chosen)
   $effect(() => {
     const now = chosen()
+    void values()
     untrack(() => {
       if (now !== before) change(before, now)
+      else if (glides && now !== undefined) {
+        // The entries may stand in another order, so it goes on to where its own one is now.
+        places = measure()
+        go(places.get(now)!)
+      }
       before = now
     })
   })
