@@ -73,6 +73,8 @@ export const keepsFocus =
     area.addEventListener("focusout", leave)
     area.addEventListener("pointerdown", press)
     return () => {
+      // All of the area goes, and with it who could get the focus.
+      held = undefined
       changes.disconnect()
       area.removeEventListener("focusin", enter)
       area.removeEventListener("focusout", leave)

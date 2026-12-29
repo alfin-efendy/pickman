@@ -58,8 +58,8 @@
     })
   })
 
-  // A browser scrolls by itself to what gets the focus, WebKit only with its next frame. That comes after a
-  // choice in the same moment and is not the user's hand.
+  // A browser scrolls by itself to what gets the focus, WebKit only with its next frame, and tells so with the one
+  // after that. It comes after a choice in the same moment and is not the user's hand.
   let asked = 0
   function settle(frames: number) {
     cancelAnimationFrame(asked)
@@ -87,7 +87,7 @@
     if (target === left) return
     known = now
     show(target as HTMLElement)
-    settle(2)
+    settle(3)
   }
 
   /** A key that leads nowhere else, as Home on the first entry. */
