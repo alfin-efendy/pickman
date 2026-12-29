@@ -228,7 +228,7 @@ The backdrop behind the card in Flutter.
 | `trigger.radius` | it opens | 20 px at 0%, 0 px at 20%, 0 px at 40%, 0 px at 40%, 20 px at 100% | follows `list.height` | jumps to its end | web and egui |
 | `row.opacity` | a row enters | from 0 to 1 | `motion.duration.d120` on `motion.curve.out` | keeps moving | web and egui |
 | `row.y` | a row enters | from -4 to 0 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | web and egui |
-| `chevron.turn` | it opens | 0, 180 | follows `list.height` | jumps to its end | all |
+| `chevron.turn` | it opens | 0, 180 | follows `list.height` | jumps to its end | web and egui |
 | `list.height` | it closes | to its new value | `motion.duration.d160` on `motion.curve.out` | jumps to its end | web and egui |
 | `list.opacity` | it closes | to its new value | `motion.duration.d160` on `motion.curve.out` | keeps moving | web and egui |
 | `card.y` | it opens | from 1 to 0 of its natural size | spring `motion.spring.sheet` | jumps to its end | Flutter |

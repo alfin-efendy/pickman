@@ -152,7 +152,7 @@
     { "what": "trigger.radius", "when": "it opens", "only": ["web", "egui"], "follows": "list.height", "values": [20, 0, 0, 0, 20], "at": [0, 0.2, 0.4, 0.4, 1] },
     { "what": "row.opacity", "when": "a row enters", "only": ["web", "egui"], "from": 0, "to": 1, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
     { "what": "row.y", "when": "a row enters", "only": ["web", "egui"], "from": -4, "to": 0, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
-    { "what": "chevron.turn", "when": "it opens", "follows": "list.height", "values": [0, 180] },
+    { "what": "chevron.turn", "when": "it opens", "only": ["web", "egui"], "follows": "list.height", "values": [0, 180] },
     { "what": "list.height", "when": "it closes", "only": ["web", "egui"], "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
     { "what": "list.opacity", "when": "it closes", "only": ["web", "egui"], "duration": "{motion.duration.d160}", "curve": "{motion.curve.out}" },
     { "what": "card.y", "when": "it opens", "only": ["flutter"], "unit": "share", "from": 1, "to": 0, "spring": "{motion.spring.sheet}" },
