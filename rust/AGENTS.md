@@ -1,0 +1,144 @@
+# The Rust and egui platform
+
+The root `AGENTS.md` holds the rules that all three platforms share. Read it first.
+
+## egui components and their contracts
+
+`tools/generate/writers/look-egui.ts` writes these files from the contracts that have `"egui": true`.
+Its helpers, and what its tests share, stand in `tools/generate/look/egui/`.
+
+- `rust/crates/egui/src/components/<component>/look.rs` holds the enums, the entries such as
+  `TabsItem`, the events and the answer such as `ButtonEvent` and `ButtonAnswer`, the numbers, the
+  movements such as `CONTROL_SCALE_MOTION`, and one function for each property of a part, such as
+  `control_fill(colors, variant, state)`. A function asks only for what its value depends on and gives
+  `Option` where a value can be `none`. A text is a `TextStyle`, which the theme lays out. The component
+  names the file with `#[rustfmt::skip] pub(crate) mod look;`.
+- `States`, `Choices`, `Movement`, `Content` and `IconOption` stand in `shared/look.rs`. An application
+  finds the last two at the root of `pickman_egui`.
+  Hand a function every state that holds: it takes the last one that the value names.
+- `rust/crates/egui/src/components.rs` is the list that `pickman_egui` exports.
+- A component has `new(…)` with the required options in the order of the contract and then the value
+  that changes as `&mut`, a method for every other option, and `show(ui)`. The main content is the
+  closure of `show(ui, |ui| …)`; `open` and other contents are methods. A component whose value is a list
+  while `multiple` is on also has `multiple(…)` beside `new(…)`. `show` pushes each event into the
+  answer in the order in which the contract expects it; an event of an entry carries its part, such as
+  `row/copy-path`.
+- `rust/gallery/src/mounts.rs` calls each component with every option of its contract, so one that
+  forgets an option does not compile. `47-rust-options.ts` names an option that `new` does not take,
+  and a main content that `show` does not take.
+  `COMPONENTS` lists the mount, the first example and the fixtures of each. Its `mount` is None when
+  only a fixture can show the component. A value that changes is written back into the options; `open`
+  and any further one is given to the component only when the options hold it.
+- A person writes, for each built component, `rust/crates/egui/tests/it/<component>.rs`, and in
+  `rust/gallery/src/components/<component>/` the file `example.rs` with `pub fn example(ui)` and one
+  file for each fixture with `pub fn <fixture>(ui, options, emit)`.
+- For Toast the mount gives the `ToastHandle` of `Toaster::toast(ctx, …)`. It is called once, not in
+  every frame, and `emit_toast` tells its events.
+- The tests of the writer build what it writes in small workspaces below `rust/target/look-egui/`.
+
+## The theme and the gallery of egui
+
+- A component of `pickman-egui` reads everything from `Theme::of(ctx)`: `colors`, `space`, `radius`,
+  `text`, `shadow`, `motion`, `mode`, `reduced` and `words`. `format(style, color)` gives a text its
+  font, its weight, its line and its tracking. It never writes to the style or the fonts of egui,
+  because these belong to the application.
+- What moves goes through `moving` or `looping` of the module `theme`, never through an animation of
+  egui, and gives them an `Id` that stays the same from frame to frame. `Kind::Place` jumps under
+  reduced motion, and `Kind::Look` does not.
+- `rust/gallery` is a library with a small program. A page is one file in `rust/gallery/src/pages/`
+  and one entry of `PAGES`; an example that never rests has `moves: true`.
+- A page is one column of 720, as in the other two galleries. An example that is written by hand and is higher
+  than 800 in it gets a window in `window_of` of `pages.rs`, so that its picture shows all of it.
+- The tests of a page stand in `rust/gallery/tests/it/`. `open("tokens --mode dark")` in `window.rs`
+  opens the gallery as the command line does, without a screen.
+
+## The cases in egui
+
+`rust/gallery/tests/it/runner/` runs every case of every contract with `"egui": true`, straight from
+`design/components/`. In `rust/`, `cargo test --package pickman-gallery --test it cases::button` runs
+one component. `bun run check rust` names each case, and `build/cases/egui/<component>.json` holds what
+became of it. The runner's own tests stand in `rust/gallery/tests/it/trials/`.
+
+- `part(ui, "control", &response)` from `pickman_egui::shared` marks a part, in the `ui` it is drawn in.
+  Its `response` is the one that takes the press and the focus and that a screen reader gets, because
+  the runner finds all three by its id. What is not drawn is not marked. An application keeps no marks.
+- `use_as(ui, "field", |ui| …)` from the same module stands around another component of the kit, in a
+  fixture and in a component that brings one along. Its `control` is then `field.control`, and it does
+  not count when a case asks for the component itself.
+- Time stands still between the steps. It goes on in `wait` and `hold`, before a step whose part cannot
+  be seen yet, and after the last step, there only while something moves. A request for a frame after up
+  to 100 ms counts as moving. A longer one is a timer, which stands still, also in its last 100 ms. A
+  movement without an end has to go through `looping`.
+- The step `focus` goes there with Tab, so `focused_via` tells it from a click. What Tab leaves out, such
+  as a radio that is not chosen, is given the focus behind a key and without a pointer.
+- AccessKit announces nothing because of its role: a `Status` or an `Alert` needs `set_live` as well.
+- `spinner_ring(ui, rect, color)` from `shared` draws the ring of Spinner, which is not announced, for a
+  component that is busy.
+- `tools/generate/writers/cases-egui.ts` writes the pages of the components into
+  `rust/gallery/src/pages/components.rs`, from `design/gallery/`. The first example comes from
+  `example.rs`, where the documentation takes what stands between `// example` and
+  `// end of example`. An example with steps shows its start there, in the window and the text size of
+  the gallery; its picture shows the steps.
+
+## The pictures and the sweeps of egui
+
+`rust/gallery/tests/it/shown.rs` opens each example of a page alone: in its own window or one of 1200 by
+800, with the gaps of its page, and after its steps, which the runner of the cases takes. The pictures and
+two sweeps go over every page with it, so a new page needs no line there.
+
+- `tools/pictures/egui.ts` starts the ignored test `pictures::make`. It draws with the software renderer of
+  Windows, never with a graphics card. All motion has ended, and a loop of `looping` stands at its start.
+- `sweeps::every_page_comes_to_rest` leaves out what has `moves`. It lets each later frame come that was
+  asked for, such as the end of a toast, and then watches for more than a second that nobody asks.
+- `sweeps::every_page_holds_at_twice_the_size` opens an example at a zoom factor of 2, 16,000 pixels high,
+  because a page scrolls. What stands over the page does not scroll with it, so it opens the example in its
+  own height too: every panel has to stand in the window there and to scroll to what it does not show.
+- A text may end with an ellipsis in Button, Toggle, Toggle Group, Badge, a tab, a menu row and the closed
+  Select, and in a Typography whose example sets `maxLines`. The sweep tells them by the name of the page, by
+  `uses` of the fixture and by the role, so `part` and `use_as` have to stand where the contract says. A
+  Typography in a fixture counts only when `about` of the fixture names the option behind it, before the next
+  comma or full stop: "`hint` with `maxLines` 1".
+- What the wheel brings into view is not cut. A text may be longer than its text field, but not higher. A
+  second copy of a text in the same place, as in the pill of Tabs, counts only when screen readers get it too
+  or when it ends elsewhere. egui paints no Label that is out of sight: the sweep then finds its node in the
+  tree for screen readers, so a component that skips such a text itself still has to announce it.
+- A text belongs to what stands around it in the same layer. A component that draws a part in a layer of its
+  own, to scale it, ties the two with `ctx.set_sublayer`.
+- `49-rust-sweeps.ts` names the page and the example. In `rust/`, `cargo test --package pickman-gallery
+  --test it sweeps::every` runs both sweeps.
+- The first example of a page is written by hand, so no step of it can be `set`.
+
+## The shared parts of a control in egui
+
+They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go together.
+
+- `take_room(ui, size)` first, then `pressable(ui, id, rect, options)`, and only then the drawing: its
+  answer holds the states hover, pressed and focus of this very frame, `fires` when it was pressed, and
+  the `scale` of the press. `options.disabled` turns it off for everything; `busy` keeps the focus and takes
+  no press. A component never asks `clicked()` or `hovered()` of egui.
+- `options.least` is the press area of the contract. It reaches out of a smaller control and ends where
+  another widget begins that is pressed or dragged. Two small controls meet half-way. So nobody who holds
+  controls has to do anything for it, but only what is drawn in the same layer is seen.
+- A press gives the control the focus, without the focus line. The line shows unless the pointer brought the
+  focus, so a Label or a panel that moves it with `request_focus` does nothing for the line. A control that
+  is not pressed, such as the panel of Tabs, asks `focused_by_key(ctx, id)`.
+- The id is `self.id`, else `ui.next_auto_id()` before the room is taken. Hang every value that moves on
+  it, as in `id.with("scale")`.
+- `Surface` paints the fill, the line inside the edge and the focus line, and fades the first two.
+  `fading` does so for any other colour. A `Movement` of the look gives its value with `toward` or, where it
+  goes `from` and `to`, with `between`.
+- `moved(ui, rect, way, scale, draw)` draws without taking room, and moves and scales all of it at once.
+  Everything behind `pressable` is drawn in one.
+- What stands on a `Surface` with an opacity takes its colour from `surface.over(ui, color)`. egui dims each
+  shape alone, so the fill of a disabled Button would else shine through its label. An application's own
+  icon is dimmed by egui, because nobody knows its colours. `over` takes the page to be `background`: on a
+  ground far from it, such as a dark panel in light mode, the label of a disabled Button cannot be read.
+  Before a component brings such a ground, `over` has to know its colour.
+- `cut_text(ui, text, style, width)` is a text of one line, and takes all of `width` once it is cut. `paint`
+  takes the response of the control.
+- `FieldScope::of(ui)` is what a Field around the control says, and is empty without one. `announce` gives
+  its texts and states to a screen reader. A component that dims itself leaves that out while the Field
+  disables it. Whoever holds a second control beside the one of the Field, such as the Buttons of an Input
+  Group, draws it in `FieldScope::default().show(ui, …)`, with only `disabled` taken over.
+- `Stage` in `rust/crates/egui/tests/it/stage.rs` is a window with a mouse, a keyboard and a clock for the
+  tests of a control. It gives the parts, the rectangles and the texts as they are seen, with their scale.

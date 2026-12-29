@@ -1,0 +1,130 @@
+# The Flutter platform
+
+The root `AGENTS.md` holds the rules that all three platforms share. Read it first.
+
+## The theme and the gallery of Flutter
+
+- A widget reads `PmTheme.of(context)` in its `build`, never earlier: there it gets the text scale
+  and the two settings for reduced motion that are in force where it draws.
+- What moves stands in `flutter/pickman/lib/src/theme/`: `MovingValue` and `LoopingValue` for
+  numbers, and `MovingColor` for a colour that fades. `MovingColor` takes the `colors` of the theme
+  with each target and jumps when they are others, so that a change of `mode` or `primary` never
+  fades. `boxShadow()` turns a shadow of the tokens into one that Flutter draws alike.
+- A page of the gallery is one `GalleryPage` in the list of `flutter/gallery/lib/pages.dart`. An
+  example that moves for ever says so with `moves: true`.
+- `flutter/gallery/test/flutter_test_config.dart` loads the fonts of the kit for every test there.
+  The tests in `flutter/pickman` run without them and draw letters as boxes.
+
+## Flutter components and their contracts
+
+`tools/generate/writers/look-flutter.ts` writes three things from the contracts that have
+`"flutter": true`. Its helpers, and what its tests share, stand in `tools/generate/look/flutter/`.
+
+- `flutter/pickman/lib/src/<component>/look.g.dart` holds the enums and the entry classes, such as
+  `PmButtonVariant` and `PmTabsItem`, `ButtonDefaults` with the default of each option, and
+  `ButtonLook(theme.colors, theme.text, theme.iconScale)`. Its methods are named after a part and a property, such as
+  `controlFill(variant: …, states: …)`, and ask only for what that value depends on. They give the
+  value for `touch` and `compact`, and null where a value is `none` or left out. Movements are
+  constants such as `ButtonLook.controlScaleMotion`; two of one property also carry when they play.
+- `LookState`, `LookChoice`, `LookText` and `LookMotion` stand in `shared/look.dart`. Hand a method
+  every state that holds: it takes the last one that the value names.
+- `components.g.dart` is the list that `pickman.dart` exports. From a component it takes `Pm<Name>`
+  out of `<component>/<component>.dart` and the names with `Pm` out of its look file. For Toast these
+  are `PmToaster` and `PmToastHandle`, whose `update` takes the same options as `toast`.
+- `flutter/gallery/lib/mounts.g.dart` calls each component with every option and every event of its
+  contract, so one that forgets an option does not compile. It names two kinds of files that a person
+  writes in `flutter/gallery/lib/components/<component>/`: `example.dart` with
+  `Widget example(BuildContext context)`, and `<fixture>.dart` with
+  `Widget <fixture>Fixture(Map<String, Object?> options, Emit emit)`.
+- A content or a focus node is a parameter of the mount, and one inside an entry a function of that
+  entry. Where one is required, `MountedComponent.mount` is null and only a fixture shows the
+  component.
+
+## The cases in Flutter
+
+`flutter/gallery/test/cases_test.dart` runs every case of every contract with `"flutter": true`, from
+the copies of the contracts that `tools/generate/writers/cases-flutter.ts` puts into the assets of the
+gallery. In `flutter/gallery`, `flutter test test/cases_test.dart --name Button` runs one component, and
+`flutter test integration_test -d windows` runs them all in real time. `bun run check flutter` names
+each case, and `build/cases/flutter/<component>.json` holds what became of it.
+
+- `Part('control', child: …)` from `shared/part.dart` stands around all that a part is: its
+  `Semantics`, its focus and what is drawn. Where a component brings another one of the kit along, a
+  name counts for the outermost part that has it. The focus of a part inside it that the contract names,
+  or of another component in a `Use`, is not the focus of the part. A `Focus` around some of the parts in
+  there, and not around all, counts as theirs.
+- A fixture puts each other component into `Use('field', child: …)` from `flutter/gallery/lib/use.dart`.
+  Whatever stands in a `Use` is left out when a case asks for the component itself, and so is a part that
+  has a role of its own under `access.parts` in the contract.
+- No time passes between two steps. A step waits only while something moves, until its part can be
+  seen, and after the last step all motion ends. A movement that never ends has to be a `LoopingValue`.
+- Hover comes from a `MouseRegion`. The hover of `FocusableActionDetector` stays off after a touch.
+- `SemanticsRole.status` and `alert` are announced by themselves, and Flutter refuses `liveRegion`
+  beside them. `SemanticsRole.comboBox` and `tooltip` throw in debug builds.
+- `spinnerRing(theme, size)` from `spinner/spinner.dart` gives a component that is busy the ring of
+  Spinner, which is not announced.
+- A page of the gallery is made of the examples in `design/gallery/`. The first comes from
+  `example.dart`, where the documentation takes what stands between `// example` and
+  `// end of example`. An example with steps shows its start there; its picture shows the steps.
+
+## The pictures and the sweeps of Flutter
+
+`flutter/gallery/test/sweeps_test.dart` takes every example of every page and finds one that does not
+rest, that cuts a text at 200% or overflows there, or that has a press area below 48 by 48 or two that
+overlap. `flutter test test/sweeps_test.dart --name "spinner,"` runs one page and says why.
+`tools/pictures/flutter.ts` starts `test/sweeps/make_pictures.dart`, which pictures them all. A new page
+is found by both, and neither has a list to change.
+
+- Each looks at one example alone, through `Alone` in `test/sweeps/alone.dart`: in a window of 390 by
+  812 or its own, before its steps and after them. When the last step is a `hold`, the finger stays
+  down. An example that is longer than its window needs a longer one, or its picture shows only the top.
+- An example with `moves` is pictured before any time has passed. When something has to enter first,
+  such as a toast that is loading, a step `wait` lets it. A step `set` does not reach the first example
+  of a page, because that is written by hand.
+- To rest is to ask for no frame for 5 seconds. What comes once, such as a toast that goes, may come
+  before.
+- A text has to grow with the text size: `RichText` does so only when it is given the `textScaler`.
+- A text ends with an ellipsis only where section 1 of `components.md` lets it. The list stands in
+  `test/sweeps/text.dart`, by the names of the components and, where only one part is meant, of that
+  part: a text in the open list of a Select has to wrap. A Typography with `maxLines` may end with one
+  on its last line. A second copy of a label may be cut, as in the pill of Tabs, when it is hidden from
+  screen readers.
+- A press area is where a press arrives, not what is drawn: a parent that is too small cuts it off. A
+  control is what a screen reader can press, or what has a role that is pressed. What only leads to a
+  control, such as a Label or a scrim, sets `excludeFromSemantics` and then counts as none.
+- The press area of a small control reaches out of its edges and takes no room in the layout. Every
+  example has room of 12 on each side in which such a press arrives, on its page and alone. A control
+  that stands on `Pressable` gets it there also from a parent that is smaller, such as a `Row` that is
+  as low as its Buttons. For anything else, whoever holds it owes that.
+- In an Input Group, the Input and each text or icon hear their own press. One detector around the whole
+  frame is reported as overlapping with the Buttons in it.
+- A trial page that breaks one rule stands beside each sweep, in `text_test.dart` and the others.
+
+## The shared parts of a control in Flutter
+
+They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they go together.
+
+- `Pressable` in `press.dart` is every control that is pressed. Its `builder` gets the states hover,
+  pressed and focus; `disabled` is added by the control, because a Field dims once for all that stands in
+  it. What a screen reader gets is `semantics`, and nothing of what the builder draws. While a control is
+  busy its `onPress` is null: it then keeps the focus, and takes no press.
+- `keys` are Enter and Space, and Space alone for what is not pressed with Enter. A key that is held down
+  presses once.
+- A press gives the control the focus, without the focus line. The line shows only when the last thing the
+  user touched was a key, so an application or a Label that moves the focus does nothing for it.
+- `PressScale` stands inside the builder, around what shrinks: all of a Button, only the thumb of a Switch.
+- `PressArea` in `theme/press_reach.dart` is the press area of a `Pressable`. `PmTheme` holds one
+  `PressReach` around the application, which brings a press to the nearest control whose area holds it, so
+  nobody who holds controls has to do anything. What lies above the control keeps the press, and so does a
+  neighbour, unless its render object is in the list `_silent` there. So a render object of the kit that
+  hears nothing goes into that list, or a Switch beside it has a press area of 28. Where something clips,
+  the area ends.
+- `Surface` draws a fill, a line inside the edge and the focus line outside it. `ContentColor` gives texts,
+  icons and the ring of a Spinner their colour. Both fade by themselves, and jump when the theme changes.
+- `CutText` is a text of one line. `look.labelText(…)?.style` from `text_style.dart` is a style of a contract
+  as Flutter takes it.
+- `FieldScope.of(context)` is what a Field around the control says, and is empty without one. A control
+  announces its `hint`, `required` and `validation`. Whoever holds a second control beside the one of the
+  Field, such as the Buttons of an Input Group, puts a scope of its own around that one.
+- `test/shared/stage.dart` has the application, the pointers and the look at what is drawn for the tests of a
+  control. What a case cannot say stands in `test/<component>/`.
