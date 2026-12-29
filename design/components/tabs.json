@@ -1,0 +1,137 @@
+{
+  "$schema": "../component.schema.json",
+  "name": "Tabs",
+  "use": "Switches between parts of one page.",
+  "platforms": {
+    "web": "Not built yet.",
+
+    "flutter": "Not built yet.",
+
+    "egui": "Not built yet."
+  },
+  "options": {
+    "label": { "type": "string", "required": true, "about": "Name of the list, announced only." },
+    "items": {
+      "type": "list",
+      "required": true,
+      "entries": {
+        "item": {
+          "value": { "type": "string", "required": true },
+          "label": { "type": "string", "required": true },
+          "icon": { "type": "icon" },
+          "disabled": { "type": "boolean", "default": false },
+          "content": { "type": "content", "about": "The inside of the panel for this tab." }
+        }
+      }
+    },
+    "value": { "type": "entry", "event": "onValueChange", "about": "The value of the chosen tab. Defaults to the first item." },
+    "variant": { "type": "enum", "values": ["pill", "line"], "default": "pill" },
+    "stretch": { "type": "boolean", "default": false, "about": "All tabs equally wide." }
+  },
+  "parts": {
+    "list": {
+      "fill": { "variant": { "pill": "{color.card}", "line": "none" } },
+      "paddingX": { "variant": { "pill": "{space.s4}", "line": 0 } },
+      "paddingY": { "variant": { "pill": "{space.s4}", "line": 0 } },
+      "gap": { "variant": { "pill": "{space.s4}", "line": "{space.s4}" } },
+      "radius": { "variant": { "pill": "{radius.full}", "line": 0 } },
+      "line": { "variant": { "pill": "none", "line": "{color.border}" } },
+      "lineWidth": { "variant": { "pill": 0, "line": 1 } }
+    },
+    "tab": {
+      "on": "list",
+      "height": {
+        "variant": {
+          "pill": { "device": { "pointer": "{control.pointer.tab}", "touch": "{control.touch.tab}" } },
+          "line": { "device": { "pointer": 44, "touch": 48 } }
+        }
+      },
+      "paddingX": { "variant": { "pill": 14, "line": "{space.s12}" } },
+      "gap": "{space.s6}",
+      "radius": { "variant": { "pill": "{radius.full}", "line": 0 } },
+      "fill": { "variant": { "pill": { "choice": { "selected": "{color.primary.fill}" } } } },
+      "text": "{text.label}",
+      "color": {
+        "choice": {
+          "rest": { "state": { "rest": "{color.mutedForeground}", "hover": "{color.foreground}" } },
+          "selected": { "variant": { "pill": "{color.primary.on}", "line": "{color.foreground}" } }
+        }
+      }
+    },
+    "icon": { "on": "tab", "size": 16 },
+    "mark": {
+      "about": "The pill or line behind the chosen tab.",
+      "on": "list",
+      "fill": { "variant": { "pill": "{color.primary.fill}", "line": "none" } },
+      "line": { "variant": { "pill": "{color.primary.outline}", "line": "{color.primary.outline}" } },
+      "lineWidth": 1,
+      "radius": { "variant": { "pill": "{radius.full}", "line": 0 } },
+      "height": { "variant": { "line": 1 } }
+    },
+    "panel": {
+      "about": "A panel without anything to focus takes the focus itself.",
+      "ring": { "state": { "focus": "{color.ring}" } },
+      "ringWidth": 2,
+      "ringGap": 2
+    }
+  },
+  "motion": [
+    { "what": "mark.x", "when": "the choice changes", "spring": "{motion.spring.pill}" },
+    { "what": "mark.width", "when": "the choice changes", "follows": "mark.x", "values": [0, 1] },
+    { "what": "tab.color", "when": "the choice or hover changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "panel.opacity", "when": "a new panel enters", "from": 0, "to": 1, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" },
+    { "what": "panel.y", "when": "a new panel enters", "from": 4, "to": 0, "duration": "{motion.duration.d200}", "curve": "{motion.curve.out}" }
+  ],
+  "keys": [
+    { "key": "ArrowLeft, ArrowRight", "does": "Moves in the list, with loop. Moving also chooses." },
+    { "key": "Home", "does": "Chooses the first tab." },
+    { "key": "End", "does": "Chooses the last tab." },
+    { "key": "Tab", "does": "Goes from the list into the panel." }
+  ],
+  "access": {
+    "role": "tablist",
+    "name": "label",
+    "parts": {
+      "tab": { "role": "tab", "name": "label", "states": ["selected", "disabled"] },
+      "panel": { "role": "tabpanel" }
+    }
+  },
+  "cases": [
+    {
+      "it": "is announced as a tab list with its label",
+      "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "keys", "label": "Keys" }] },
+      "do": [],
+      "expect": { "access": { "role": "tablist", "name": "Settings" } }
+    },
+    {
+      "it": "chooses Model with ArrowRight on General",
+      "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "keys", "label": "Keys" }], "value": "general" },
+      "do": [{ "focus": "tab/general" }, { "key": "ArrowRight" }],
+      "expect": { "options": { "value": "model" }, "events": [["onValueChange", "model"]], "focus": "tab/model", "visible": { "panel/model": true, "panel/general": false } }
+    },
+    {
+      "it": "wraps from the first tab to the last",
+      "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "keys", "label": "Keys" }], "value": "general" },
+      "do": [{ "focus": "tab/general" }, { "key": "ArrowLeft" }],
+      "expect": { "options": { "value": "keys" }, "events": [["onValueChange", "keys"]], "focus": "tab/keys" }
+    },
+    {
+      "it": "chooses the last tab with End",
+      "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "keys", "label": "Keys" }], "value": "general" },
+      "do": [{ "focus": "tab/general" }, { "key": "End" }],
+      "expect": { "options": { "value": "keys" }, "events": [["onValueChange", "keys"]], "focus": "tab/keys" }
+    },
+    {
+      "it": "skips a disabled tab",
+      "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model", "disabled": true }, { "value": "keys", "label": "Keys" }], "value": "general" },
+      "do": [{ "focus": "tab/general" }, { "key": "ArrowRight" }],
+      "expect": { "options": { "value": "keys" }, "events": [["onValueChange", "keys"]], "focus": "tab/keys" }
+    },
+    {
+      "it": "shows a value that the application sets and fires nothing",
+      "with": { "label": "Settings", "items": [{ "value": "general", "label": "General" }, { "value": "model", "label": "Model" }, { "value": "keys", "label": "Keys" }] },
+      "do": [{ "set": { "value": "model" } }],
+      "expect": { "events": [], "visible": { "panel/model": true, "panel/general": false } }
+    }
+  ]
+}
