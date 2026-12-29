@@ -29,7 +29,12 @@ PmItem(title: 'Session', description: 'Active since 2 hours');
 Write `use pickman_egui::Item;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
 
 ```rust
-Item::new("Session").description("Active since 2 hours").show(ui);
+Item::new("Reduce motion")
+    .description("Panels appear in place. Colours still fade.")
+    .actions(|ui| {
+        Switch::new("Reduce motion", &mut reduce).show(ui);
+    })
+    .show(ui);
 ```
 
 ## Parts

@@ -36,11 +36,9 @@ Write `use pickman_egui::Card;` and use it in a context of egui that has the `Th
 
 ```rust
 Card::new()
-    .title("Account")
-    .description("Manage your account settings.")
-    .show(ui, |ui| {
-        ui.label("Your account details go here.");
-    });
+    .title("Notifications")
+    .description("Sounds and messages on this device.")
+    .show(ui, settings);
 ```
 
 ## Parts
