@@ -308,12 +308,16 @@ fn an_action_of_another_size_in_the_other_window_is_not_drawn_twice() {
     let draws = [Cell::new(0), Cell::new(0)];
     let mut windows = Windows::open(|ui, is_first| {
         let width = if is_first { 48.0 } else { 96.0 };
-        Item::new("test")
-            .actions(|ui| {
-                draws[usize::from(!is_first)].update(|draws| draws + 1);
-                ui.allocate_exact_size(vec2(width, 32.0), Sense::empty());
-            })
-            .show(ui);
+        // The id of the Item comes from that of the piece around it.
+        let piece = UiBuilder::new().scope_id(Id::unique("same"));
+        ui.scope_builder(piece, |ui| {
+            Item::new("test")
+                .actions(|ui| {
+                    draws[usize::from(!is_first)].update(|draws| draws + 1);
+                    ui.allocate_exact_size(vec2(width, 32.0), Sense::empty());
+                })
+                .show(ui);
+        });
     });
     draws.iter().for_each(|draws| draws.set(0));
     windows.wait(4);
