@@ -132,12 +132,20 @@ class _GroupFocusState extends State<GroupFocus> {
     ];
     if (gone.contains(_last)) _last = null;
     if (gone.contains(_inView?.id)) _show(widget._single);
-    if (gone.contains(_focused)) {
+    if (_focused case final id? when !_canHaveFocus(id)) {
+      final hadFocus = _nodes[id]!.hasFocus;
       _focused = null;
-      // A new entry can take the focus only once it stands in the tree.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _nodes[_target]?.requestFocus();
-      });
+      // A new entry can take the focus only once it stands in the tree. A disabled
+      // entry, like one that went away, must not send it back out of the group.
+      if (hadFocus) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final now = FocusManager.instance.primaryFocus;
+          if (now == null || now is FocusScopeNode || _group.hasFocus) {
+            _nodes[_target]?.requestFocus();
+          }
+        });
+      }
     }
     for (final id in gone) {
       final node = _nodes.remove(id)!..removeListener(_focusChanged);

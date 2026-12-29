@@ -674,6 +674,52 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets(
+      'a disabled item passes focus to the next Tab stop without taking it from outside',
+      (tester) async {
+        final outside = FocusNode();
+        final group = FocusNode();
+        addTearDown(outside.dispose);
+        addTearDown(group.dispose);
+        Widget page(bool disabled) => app(
+          Column(
+            children: [
+              PmButton(label: 'Before', focusNode: outside),
+              PmToggleGroup.multiple(
+                label: 'Format',
+                focusNode: group,
+                items: [
+                  bold,
+                  PmToggleGroupItem(
+                    value: 'italic',
+                    label: 'Italic',
+                    disabled: disabled,
+                  ),
+                  underline,
+                ],
+                value: const ['italic', 'underline'],
+              ),
+            ],
+          ),
+        );
+        await tester.pumpWidget(page(false));
+        await tab(tester);
+        await tab(tester);
+        expect(focusedLabel(tester), 'Italic');
+        await tester.pumpWidget(page(true));
+        await tester.pumpAndSettle();
+        expect(focusedLabel(tester), 'Underline');
+        outside.requestFocus();
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(page(false));
+        await tester.pumpAndSettle();
+        expect(outside.hasPrimaryFocus, isTrue);
+        group.requestFocus();
+        await tester.pumpAndSettle();
+        expect(focusedLabel(tester), 'Underline');
+      },
+    );
+
     testWidgets('an item that goes with the focus gives it to the one that Tab '
         'reaches', (tester) async {
       final semantics = tester.ensureSemantics();
