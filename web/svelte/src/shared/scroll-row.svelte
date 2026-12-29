@@ -42,9 +42,11 @@
   function show(entry: HTMLElement | undefined) {
     if (!area || !entry?.isConnected) return
     shown = entry
+    manual = false
     isInView = true
     const by = missing(entry)
     if (by !== 0) area.scrollLeft += by
+    intended = area.scrollLeft
   }
 
   /** The choice that the row has heard of. */
@@ -67,10 +69,26 @@
   }
   onDestroy(() => asked !== 0 && settle(0))
 
+  let intended = 0
+  let manual = false
+  function byHand() {
+    manual = true
+  }
+
   function scrolled() {
-    if (asked !== 0) show(shown)
+    if (!area) return
+    // Only a scroll that reveals the focused entry can be the browser catching up. Restore the latest
+    // position, including a scroll away from the focus in the very same frame.
+    const focused = !manual && asked !== 0 && area.querySelector(":focus")
+    manual = false
+    if (focused && area.scrollLeft !== intended) {
+      const box = focused.getBoundingClientRect()
+      const room = area.getBoundingClientRect()
+      if (box.left >= room.left - 1 && box.right <= room.right + 1) area.scrollLeft = intended
+    }
+    intended = area.scrollLeft
     // Not every browser scrolls by less than 1 px.
-    else isInView = shown !== undefined && Math.abs(missing(shown)) <= 1
+    isInView = shown !== undefined && Math.abs(missing(shown)) <= 1
   }
 
   /** The entry that is still the active one here while the user is in another window. */
@@ -121,6 +139,9 @@
   onfocuscapture={focus}
   onblurcapture={blur}
   onkeydown={key}
+  onwheelcapture={byHand}
+  onpointerdowncapture={byHand}
+  ontouchmovecapture={byHand}
   onscroll={scrolled}
 >
   {#if stretch}

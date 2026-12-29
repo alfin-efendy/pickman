@@ -86,6 +86,33 @@ for (const { kind, part } of ROWS)
       })
     })
 
+    test("a scroll by hand wins even in the frame of a new focus", async ({ open }) => {
+      for (const how of ["scroll", "wheel", "touchmove", "pointerdown"] as const)
+        await open("a-group", { with: narrow }, async (page) => {
+          const left = how === "scroll" || how === "wheel" ? 180 : 3
+          const immediate = await page.evaluate(
+            ({ how, left }) => {
+              const entry = document.querySelector<HTMLElement>("[data-entry]")!
+              const area = entry.parentElement!
+              entry.focus()
+              if (how !== "scroll") entry.dispatchEvent(new Event(how, { bubbles: true }))
+              area.scrollLeft = left
+              area.dispatchEvent(new Event("scroll"))
+              return area.scrollLeft
+            },
+            { how, left },
+          )
+          expect(immediate, how).toBe(left)
+          // Let the browser draw its focus before the case clock settles the row.
+          await draw(page)
+          await settle(page)
+          expect(await scrolled(page), how).toBe(left)
+          await set(page, { width: 160 })
+          await settle(page)
+          expect(await scrolled(page), `${how}, then a resize`).toBe(left)
+        })
+    })
+
     test("keeps in view what was there when the room or a label gets another size", async ({ open }) => {
       await open("a-group", { with: narrow }, async (page) => {
         await page.keyboard.press("Tab")
