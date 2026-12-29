@@ -79,7 +79,8 @@
       "fill": { "state": { "active": "{color.hover}" } }
     },
     "row": {
-      "about": "One for each option. A label that is too long wraps, and the space above and below its text stays.",
+      "about": "One for each option. A label that is too long wraps, and the space above and below its text stays. A disabled row is dimmed once as a whole, with everything in it.",
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } },
       "on": "highlight",
       "height": { "device": { "pointer": "{control.pointer.row}", "touch": "{control.touch.row}" } },
       "paddingX": "{space.s12}",
@@ -97,6 +98,14 @@
       "height": { "device": { "pointer": "{control.pointer.row}", "touch": "{control.touch.row}" } },
       "paddingX": "{space.s12}",
       "text": "{text.captionStrong}",
+      "color": "{color.mutedForeground}"
+    },
+    "empty": {
+      "about": "The word `noResults` when there is no option.",
+      "on": "list",
+      "height": { "device": { "pointer": "{control.pointer.row}", "touch": "{control.touch.row}" } },
+      "paddingX": "{space.s12}",
+      "text": "{text.body}",
       "color": "{color.mutedForeground}"
     },
     "scrim": { "about": "Only in Flutter: over the whole window, behind the card.", "fill": "{color.scrim}" },
@@ -147,7 +156,8 @@
     { "what": "chevron.turn", "when": "it closes", "only": ["web", "egui"], "follows": "list.height", "values": [180, 0] },
     { "what": "highlight.y", "when": "the pointer goes to another row", "spring": "{motion.spring.glide}" },
     { "what": "trigger.x", "when": "an error appears, and not when only its text changes", "values": [0, -6, 6, -4, 4, -2, 0], "duration": 450, "curve": "linear" },
-    { "what": "trigger.line", "when": "hover or focus changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "trigger.line", "when": "hover, `open` or focus changes, or an error appears or goes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "trigger.ring", "when": "an error appears or goes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
     { "what": "card.y", "when": "it opens", "only": ["flutter"], "unit": "share", "from": 1, "to": 0, "spring": "{motion.spring.sheet}" },
     { "what": "card.y", "when": "it closes", "only": ["flutter"], "unit": "share", "from": 0, "to": 1, "spring": "{motion.spring.sheet}" },
     { "what": "card.y", "when": "a drag ends too early", "only": ["flutter"], "to": 0, "spring": "{motion.spring.sheet}" },
@@ -204,8 +214,8 @@
       "expect": {
         "options": { "open": true },
         "events": [["onOpenChange", true]],
-        "focus": "row/default",
-        "accessOf": { "row/default": { "role": "option", "name": "Default", "selected": true } }
+        "focus": "row/md",
+        "accessOf": { "row/md": { "role": "option", "name": "Default", "selected": true } }
       }
     },
     {
@@ -247,7 +257,13 @@
         ]
       },
       "do": [{ "focus": "trigger" }, { "key": "l" }],
-      "expect": { "options": { "open": true }, "focus": "row/large" }
+      "expect": { "options": { "open": true }, "focus": "row/lg" }
+    },
+    {
+      "it": "opens without an option and shows No results, and Enter then does nothing",
+      "with": { "label": "Size", "options": [] },
+      "do": [{ "focus": "trigger" }, { "key": "Enter" }, { "key": "Enter" }],
+      "expect": { "options": { "open": true, "value": null }, "events": [["onOpenChange", true]], "visible": { "empty": true } }
     },
     {
       "it": "does not open while loading",
@@ -272,10 +288,16 @@
           { "kind": "option", "value": "md", "label": "Default" },
           { "kind": "option", "value": "lg", "label": "Large" }
         ],
+        "value": "md",
         "disabled": true
       },
-      "do": [{ "press": "trigger" }],
-      "expect": { "options": { "open": false }, "events": [], "access": { "role": "combobox", "name": "Size", "disabled": true } }
+      "do": [{ "press": "trigger" }, { "key": "Enter" }, { "key": "l" }],
+      "expect": {
+        "options": { "open": false, "value": "md" },
+        "events": [],
+        "focus": null,
+        "access": { "role": "combobox", "name": "Size", "disabled": true }
+      }
     },
     {
       "it": "is skipped by Tab while disabled",

@@ -103,10 +103,11 @@ Behind the active row. It glides after the pointer and jumps after a key.
 
 ### `row`
 
-One for each option. A label that is too long wraps, and the space above and below its text stays.
+One for each option. A label that is too long wraps, and the space above and below its text stays. A disabled row is dimmed once as a whole, with everything in it.
 
 | Property | Value |
 |---|---|
+| Opacity | 1<br>disabled: `opacity.disabled` |
 | Minimum height | web and egui: `control.pointer.row`<br>Flutter: `control.touch.row` |
 | Padding at the sides | `space.s12` |
 | Padding above and below | web and egui: `space.s6`<br>Flutter: 14 |
@@ -141,6 +142,17 @@ The label of a group of options.
 | Minimum height | web and egui: `control.pointer.row`<br>Flutter: `control.touch.row` |
 | Padding at the sides | `space.s12` |
 | Text style | `text.captionStrong` |
+| Colour | `color.mutedForeground` |
+
+### `empty`
+
+The word `noResults` when there is no option.
+
+| Property | Value |
+|---|---|
+| Minimum height | web and egui: `control.pointer.row`<br>Flutter: `control.touch.row` |
+| Padding at the sides | `space.s12` |
+| Text style | `text.body` |
 | Colour | `color.mutedForeground` |
 
 ### `scrim`
@@ -260,7 +272,8 @@ Only in Flutter: the first row of the card, with the `label`.
 | `chevron.turn` | it closes | 180, 0 | follows `list.height` | jumps to its end | web and egui |
 | `highlight.y` | the pointer goes to another row | to its new value | spring `motion.spring.glide` | jumps to its end | all |
 | `trigger.x` | an error appears, and not when only its text changes | 0, -6, 6, -4, 4, -2, 0 px | 450 ms, linear | jumps to its end | all |
-| `trigger.line` | hover or focus changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `trigger.line` | hover, `open` or focus changes, or an error appears or goes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `trigger.ring` | an error appears or goes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
 | `card.y` | it opens | from 1 to 0 of its natural size | spring `motion.spring.sheet` | jumps to its end | Flutter |
 | `card.y` | it closes | from 0 to 1 of its natural size | spring `motion.spring.sheet` | jumps to its end | Flutter |
 | `card.y` | a drag ends too early | to 0 px | spring `motion.spring.sheet` | jumps to its end | Flutter |

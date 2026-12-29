@@ -84,6 +84,11 @@
       "window": { "width": 400, "height": 400 }
     },
     {
+      "name": "no-results",
+      "with": { "label": "Text size", "options": [], "placeholder": "Choose a size", "open": true },
+      "window": { "width": 400, "height": 400 }
+    },
+    {
       "name": "with-icons",
       "with": {
         "label": "Files",
@@ -138,7 +143,7 @@
         "value": "md",
         "open": true
       },
-      "do": [{ "hover": "row/large" }],
+      "do": [{ "hover": "row/lg" }],
       "window": { "width": 400, "height": 400 }
     },
     {

@@ -61,16 +61,16 @@
       "line": { "state": { "rest": "{color.border}", "hover": "{color.borderStrong}", "focus": "{color.ring}", "error": "{color.destructive.outline}" } }
     },
     "input": {
-      "about": "The field that takes the text. On the web and in egui it stands in the trigger, without a frame of its own. In Flutter it is an Input in the card, below the title. When it gets the focus, its text is selected.",
+      "about": "The field that takes the text. On the web and in egui it stands in the trigger, without a frame of its own. In Flutter it is an Input in the card, below the title. When it gets the focus, its text is selected. A press on it while the list is open moves the caret and closes nothing. The focus stays in it. On the web and in egui the active row is announced as the active descendant only after an arrow key, so that typing is not interrupted.",
       "on": "trigger",
       "text": "{text.body}",
       "color": "{color.foreground}"
     },
     "placeholder": { "on": "trigger", "text": "{text.body}", "color": "{color.mutedForeground}" },
-    "chevron": { "about": "The icon `chevron` at the end of the trigger.", "on": "trigger", "size": 16, "color": "{color.mutedForeground}" },
+    "chevron": { "about": "The icon `chevron` at the end of the trigger. A press on it while the list is open closes the list and does not open it again.", "on": "trigger", "size": 16, "color": "{color.mutedForeground}" },
     "spinner": { "about": "A Spinner in place of the chevron, while `loading`.", "on": "trigger", "size": 16 },
     "list": {
-      "about": "As wide as the trigger. Its rows do not move while it opens. Opened with a key, it is there at once. The two corners of the list at the trigger go from 0 to 16, and those of the trigger at the list go to 0 and back to half the height of the trigger, which is 20 for a height of 40.",
+      "about": "As wide as the trigger. It holds the options whose label contains what was typed, in their given order, and all of them before the user types. Its rows do not move while it opens. Opened with a key, it is there at once. The two corners of the list at the trigger go from 0 to 16, and those of the trigger at the list go to 0 and back to half the height of the trigger, which is 20 for a height of 40.",
       "on": "page",
       "offset": 8,
       "paddingX": "{space.s8}",
@@ -82,13 +82,14 @@
       "shadow": "{shadow.panel}"
     },
     "highlight": {
-      "about": "Behind the active row. It glides after the pointer and jumps after a key.",
+      "about": "Behind the active row. It glides after the pointer and jumps after a key. Before anything is typed, the chosen row is active, and without a choice none is. The first match becomes active as soon as something is typed.",
       "on": "list",
       "radius": "{radius.row}",
       "fill": { "state": { "active": "{color.hover}" } }
     },
     "row": {
-      "about": "One for each option. A label that is too long wraps, and the space above and below its text stays.",
+      "about": "One for each option. A label that is too long wraps, and the space above and below its text stays. A disabled row is dimmed once as a whole, with everything in it.",
+      "opacity": { "state": { "rest": 1, "disabled": "{opacity.disabled}" } },
       "on": "highlight",
       "height": { "device": { "pointer": "{control.pointer.row}", "touch": "{control.touch.row}" } },
       "paddingX": "{space.s12}",
@@ -163,7 +164,8 @@
     { "what": "chevron.turn", "when": "it closes", "only": ["web", "egui"], "follows": "list.height", "values": [180, 0] },
     { "what": "highlight.y", "when": "the pointer goes to another row", "spring": "{motion.spring.glide}" },
     { "what": "trigger.x", "when": "an error appears, and not when only its text changes", "values": [0, -6, 6, -4, 4, -2, 0], "duration": 450, "curve": "linear" },
-    { "what": "trigger.line", "when": "hover or focus changes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "trigger.line", "when": "hover or focus changes, or an error appears or goes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
+    { "what": "trigger.ring", "when": "an error appears or goes", "duration": "{motion.duration.d160}", "curve": "{motion.curve.standard}" },
     { "what": "card.y", "when": "it opens", "only": ["flutter"], "unit": "share", "from": 1, "to": 0, "spring": "{motion.spring.sheet}" },
     { "what": "card.y", "when": "it closes", "only": ["flutter"], "unit": "share", "from": 0, "to": 1, "spring": "{motion.spring.sheet}" },
     { "what": "card.y", "when": "a drag ends too early", "only": ["flutter"], "to": 0, "spring": "{motion.spring.sheet}" },
@@ -251,6 +253,73 @@
       }
     },
     {
+      "it": "chooses the first of several matches with Enter",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ]
+      },
+      "do": [{ "press": "trigger" }, { "type": "merlin" }, { "key": "Enter" }],
+      "expect": {
+        "options": { "open": false, "value": "merlin-1-code", "query": "" },
+        "events": [
+          ["onOpenChange", true],
+          ["onQueryChange", "m"],
+          ["onQueryChange", "me"],
+          ["onQueryChange", "mer"],
+          ["onQueryChange", "merl"],
+          ["onQueryChange", "merli"],
+          ["onQueryChange", "merlin"],
+          ["onValueChange", "merlin-1-code"],
+          ["onQueryChange", ""],
+          ["onOpenChange", false]
+        ]
+      }
+    },
+    {
+      "it": "goes to the next match with ArrowDown, and Enter chooses it",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ]
+      },
+      "do": [{ "press": "trigger" }, { "type": "merlin" }, { "key": "ArrowDown" }, { "key": "Enter" }],
+      "expect": { "options": { "open": false, "value": "merlin-1-code-mini", "query": "" } }
+    },
+    {
+      "it": "announces no row while the user types",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ]
+      },
+      "do": [{ "press": "trigger" }, { "type": "merlin" }],
+      "expect": { "announced": [], "focus": "input" }
+    },
+    {
+      "it": "announces the row that an arrow key reaches, and the focus stays in the field",
+      "with": {
+        "label": "Model",
+        "options": [
+          { "kind": "option", "value": "kestrel-3-large-2026-11-preview", "label": "kestrel-3-large-2026-11-preview" },
+          { "kind": "option", "value": "merlin-1-code", "label": "merlin-1-code" },
+          { "kind": "option", "value": "merlin-1-code-mini", "label": "merlin-1-code-mini" }
+        ]
+      },
+      "do": [{ "press": "trigger" }, { "type": "merlin" }, { "key": "ArrowDown" }],
+      "expect": { "announced": ["merlin-1-code-mini"], "focus": "input" },
+      "only": ["flutter"]
+    },
+    {
       "it": "keeps the focus in its field after a choice",
       "with": {
         "label": "Model",
@@ -325,8 +394,13 @@
         ],
         "disabled": true
       },
-      "do": [{ "press": "trigger" }],
-      "expect": { "options": { "open": false }, "events": [], "access": { "role": "combobox", "name": "Model", "disabled": true } }
+      "do": [{ "press": "trigger" }, { "type": "kes" }, { "key": "Enter" }],
+      "expect": {
+        "options": { "open": false, "value": null, "query": "" },
+        "events": [],
+        "focus": null,
+        "access": { "role": "combobox", "name": "Model", "disabled": true }
+      }
     },
     {
       "it": "is skipped by Tab while disabled",

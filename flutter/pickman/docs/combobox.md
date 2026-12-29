@@ -46,7 +46,7 @@ The closed control. On the web and in egui it is the frame of an Input, and its 
 
 ### `input`
 
-The field that takes the text. On the web and in egui it stands in the trigger, without a frame of its own. In Flutter it is an Input in the card, below the title. When it gets the focus, its text is selected.
+The field that takes the text. On the web and in egui it stands in the trigger, without a frame of its own. In Flutter it is an Input in the card, below the title. When it gets the focus, its text is selected. A press on it while the list is open moves the caret and closes nothing. The focus stays in it. On the web and in egui the active row is announced as the active descendant only after an arrow key, so that typing is not interrupted.
 
 | Property | Value |
 |---|---|
@@ -62,7 +62,7 @@ The field that takes the text. On the web and in egui it stands in the trigger, 
 
 ### `chevron`
 
-The icon `chevron` at the end of the trigger.
+The icon `chevron` at the end of the trigger. A press on it while the list is open closes the list and does not open it again.
 
 | Property | Value |
 |---|---|
@@ -79,7 +79,7 @@ A Spinner in place of the chevron, while `loading`.
 
 ### `list`
 
-As wide as the trigger. Its rows do not move while it opens. Opened with a key, it is there at once. The two corners of the list at the trigger go from 0 to 16, and those of the trigger at the list go to 0 and back to half the height of the trigger, which is 20 for a height of 40.
+As wide as the trigger. It holds the options whose label contains what was typed, in their given order, and all of them before the user types. Its rows do not move while it opens. Opened with a key, it is there at once. The two corners of the list at the trigger go from 0 to 16, and those of the trigger at the list go to 0 and back to half the height of the trigger, which is 20 for a height of 40.
 
 | Property | Value |
 |---|---|
@@ -94,7 +94,7 @@ As wide as the trigger. Its rows do not move while it opens. Opened with a key, 
 
 ### `highlight`
 
-Behind the active row. It glides after the pointer and jumps after a key.
+Behind the active row. It glides after the pointer and jumps after a key. Before anything is typed, the chosen row is active, and without a choice none is. The first match becomes active as soon as something is typed.
 
 | Property | Value |
 |---|---|
@@ -103,10 +103,11 @@ Behind the active row. It glides after the pointer and jumps after a key.
 
 ### `row`
 
-One for each option. A label that is too long wraps, and the space above and below its text stays.
+One for each option. A label that is too long wraps, and the space above and below its text stays. A disabled row is dimmed once as a whole, with everything in it.
 
 | Property | Value |
 |---|---|
+| Opacity | 1<br>disabled: `opacity.disabled` |
 | Minimum height | web and egui: `control.pointer.row`<br>Flutter: `control.touch.row` |
 | Padding at the sides | `space.s12` |
 | Padding above and below | web and egui: `space.s6`<br>Flutter: 14 |
@@ -271,7 +272,8 @@ Only in Flutter: the first row of the card, with the `label`.
 | `chevron.turn` | it closes | 180, 0 | follows `list.height` | jumps to its end | web and egui |
 | `highlight.y` | the pointer goes to another row | to its new value | spring `motion.spring.glide` | jumps to its end | all |
 | `trigger.x` | an error appears, and not when only its text changes | 0, -6, 6, -4, 4, -2, 0 px | 450 ms, linear | jumps to its end | all |
-| `trigger.line` | hover or focus changes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `trigger.line` | hover or focus changes, or an error appears or goes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
+| `trigger.ring` | an error appears or goes | to its new value | `motion.duration.d160` on `motion.curve.standard` | keeps moving | all |
 | `card.y` | it opens | from 1 to 0 of its natural size | spring `motion.spring.sheet` | jumps to its end | Flutter |
 | `card.y` | it closes | from 0 to 1 of its natural size | spring `motion.spring.sheet` | jumps to its end | Flutter |
 | `card.y` | a drag ends too early | to 0 px | spring `motion.spring.sheet` | jumps to its end | Flutter |
