@@ -226,7 +226,7 @@ fn a_disabled_item_is_dimmed_and_a_disabled_group_once() {
         let held = Held::new("quick");
         let stage = Stage::open(|ui| held.show_items(ui, one_disabled(), |group| group.disabled(group_too)));
         let others = if group_too { dimmed } else { 1.0 };
-        for text in stage.texts() {
+        for text in stage.some_texts() {
             let is_own = ["Quick", "Answers at once."].contains(&text.text.as_str());
             let wanted = if is_own { dimmed } else { others };
             assert_near(alpha(text.color), wanted, 0.01);
@@ -272,7 +272,7 @@ fn in_a_field_it_takes_the_label_and_is_announced_with_the_rest() {
     assert!(node.is_required());
     assert!(node.is_disabled());
     // The Field dims all that stands in it.
-    assert!(stage.texts().iter().all(|text| text.color.a() == 255));
+    assert!(stage.some_texts().iter().all(|text| text.color.a() == 255));
     let ring = stage.part("ring/quick").center();
     stage.click(ring);
     stage.key(Key::Tab);
@@ -347,4 +347,126 @@ fn of_two_items_with_one_value_the_first_is_chosen() {
     let radios = stage.nodes(Role::RadioButton).into_iter();
     let chosen: Vec<_> = radios.map(|node| node.toggled()).collect();
     assert_eq!(chosen, [Some(Toggled::True), Some(Toggled::False)]);
+}
+
+#[test]
+fn the_focus_and_the_dot_go_with_the_value_when_the_items_change_places() {
+    let (held, order) = (Held::new("1"), RefCell::new(vec!["0", "1", "2", "3"]));
+    let mut stage = Stage::open(|ui| {
+        let items = order
+            .borrow()
+            .iter()
+            .map(|value| RadioGroupItem::new(*value, *value))
+            .collect();
+        held.show_items(ui, items, |group| group);
+    });
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("ring/1"));
+    for changed in [vec!["1", "0", "2", "3"], vec!["7", "8", "0", "1", "2", "3"]] {
+        *order.borrow_mut() = changed;
+        stage.frame(0.0, Vec::new());
+        assert_eq!(stage.focus().as_deref(), Some("ring/1"), "{order:?}");
+        assert_eq!(stage.part("dot").center(), stage.part("ring/1").center());
+        stage.rest();
+        assert!(stage.is_at_rest(), "nothing glides or fades: {order:?}");
+    }
+    assert!(held.events.borrow().is_empty());
+    stage.key(Key::ArrowDown);
+    assert_eq!(stage.focus().as_deref(), Some("ring/2"));
+}
+
+#[test]
+fn of_several_items_with_one_value_each_takes_the_focus() {
+    let held = Held::new("a");
+    let mut stage = Stage::open(|ui| {
+        let items = ["First", "Second", "Third"].map(|label| RadioGroupItem::new("a", label));
+        held.show_items(ui, items.into(), |group| group);
+    });
+    stage.key(Key::Tab);
+    let mut had = vec![stage.focused()];
+    for _ in 0..2 {
+        stage.key(Key::ArrowDown);
+        assert!(stage.focused().is_some() && !had.contains(&stage.focused()));
+        had.push(stage.focused());
+    }
+}
+
+#[test]
+fn in_a_piece_that_egui_disables_a_key_chooses_nothing() {
+    let (held, is_off) = (Held::new("quick"), RefCell::new(false));
+    let mut stage = Stage::open(|ui| {
+        if *is_off.borrow() {
+            ui.disable();
+        }
+        held.show(ui, |group| group);
+    });
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("ring/quick"));
+    *is_off.borrow_mut() = true;
+    stage.key(Key::ArrowDown);
+    assert_eq!(held.value.borrow().as_deref(), Some("quick"));
+    assert!(held.events.borrow().is_empty());
+}
+
+#[test]
+fn items_that_are_gone_leave_nothing_behind() {
+    let count = RefCell::new(0_u32);
+    let mut stage = Stage::open(|ui| {
+        *count.borrow_mut() += 1;
+        let value = count.borrow().to_string();
+        let items = vec![RadioGroupItem::new(value.clone(), "Only one")];
+        RadioGroup::new(items, &mut Some(value)).label("Speed").show(ui);
+    });
+    let kept = [100, 200, 300].map(|wanted| {
+        while *count.borrow() < wanted {
+            stage.frame(16.0, Vec::new());
+        }
+        stage.ctx.data(|data| data.len())
+    });
+    assert_eq!(kept, [kept[0]; 3]);
+}
+
+#[test]
+fn in_a_field_that_is_required_disabled_and_wrong_it_says_and_shows_all_of_it() {
+    let scope = FieldScope {
+        label: Some("Thinking".into()),
+        description: Some("More takes longer.".into()),
+        error: Some("Choose one.".into()),
+        required: true,
+        disabled: true,
+    };
+    let held = Held::new("balanced");
+    let mut stage = Stage::open(|ui| scope.clone().show(ui, |ui| held.show(ui, |group| group)));
+    let node = stage.node(Role::RadioGroup);
+    assert_eq!(node.label(), Some("Thinking"));
+    assert_eq!(node.description(), Some("Choose one."));
+    assert_eq!(node.invalid(), Some(Invalid::True));
+    assert!(node.is_required() && node.is_disabled());
+    let colors: Vec<_> = rings(&stage).into_iter().map(|(_, color)| color).collect();
+    assert_eq!(colors, [color32(LIGHT.destructive_outline); 3], "and not dimmed");
+    let ring = stage.part("ring/quick").center();
+    stage.click(ring);
+    stage.key(Key::Tab);
+    let now = (held.value.borrow().clone(), stage.focus());
+    assert_eq!(now, (Some("balanced".to_owned()), None));
+}
+
+#[test]
+fn when_the_item_with_the_focus_is_gone_tab_goes_to_the_chosen_one() {
+    let (held, order) = (Held::new("1"), RefCell::new(vec!["0", "1", "2", "3"]));
+    let mut stage = Stage::open(|ui| {
+        let items = order
+            .borrow()
+            .iter()
+            .map(|value| RadioGroupItem::new(*value, *value))
+            .collect();
+        held.show_items(ui, items, |group| group);
+    });
+    stage.key(Key::Tab);
+    held.set("3");
+    *order.borrow_mut() = vec!["0", "2", "3"];
+    stage.rest();
+    assert_eq!(stage.focus(), None);
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("ring/3"));
 }

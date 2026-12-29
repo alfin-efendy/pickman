@@ -7,7 +7,7 @@ use pickman_behavior::group::GroupDirection;
 
 use crate::shared::look::{Choices, States};
 use crate::shared::{
-    ChoiceLook, ChoiceRow, FieldScope, Press, PressOptions, PressScale, Surface, fading, faint,
+    ChoiceLook, ChoiceRow, FieldScope, Press, PressOptions, PressScale, Surface, entry_ids, fading, faint,
     first_with_each_value, following, group_focus, moved, needs_a_name, part, pressable, report_values,
     take_room,
 };
@@ -75,9 +75,7 @@ impl<'a> RadioGroup<'a> {
         report_values(ui, "RadioGroup", &self.values(), &chosen);
         let is_disabled = self.disabled || field.disabled;
         let is_invalid = self.invalid || field.error.is_some();
-        let ids: Vec<_> = (0..self.items.len())
-            .map(|index| id.with(("ring", index)))
-            .collect();
+        let ids = entry_ids(id, "ring", &self.values());
         let disabled: Vec<_> = self
             .items
             .iter()

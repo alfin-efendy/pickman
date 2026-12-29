@@ -1,11 +1,17 @@
 //! What the theme draws itself: icons and shadows, read from the shapes that egui gets.
 
-use egui::{Color32, Mesh, Pos2, RawInput, Rect, Shape, pos2, vec2};
-use pickman_egui::theme::{paint_icon, soft_shadow};
+use core::time::Duration;
+
+use egui::{Color32, Id, Mesh, Pos2, RawInput, Rect, Shape, pos2, vec2};
+use pickman_behavior::spring::Transition;
+use pickman_egui::shared::look::{Movement, MovementUnit, Reduced, Timing};
+use pickman_egui::shared::{ExchangeKey, PillTarget, Surface, exchange, pill};
+use pickman_egui::theme::{color32, paint_icon, soft_shadow};
 use pickman_egui::{Color, Icon};
-use pickman_tokens::Shadow;
+use pickman_tokens::{Motion, Shadow};
 
 use crate::frames::rested;
+use crate::stage::Stage;
 
 const INK: Color = Color::new(0x0b, 0x0b, 0x0b, 0x80);
 
@@ -225,4 +231,61 @@ fn a_shadow_has_no_edge_where_it_ends() {
 fn a_shadow_that_its_negative_spread_eats_up_draws_nothing() {
     let small = Rect::from_min_size(pos2(100.0, 100.0), vec2(300.0, 16.0));
     assert_eq!(soft_shadow(Shadow::BASE.panel, small, 8.0), Shape::Noop);
+}
+
+/// A movement from 0 to 8 for a component to come.
+static WAY: Movement = Movement {
+    unit: MovementUnit::Px,
+    from: Some(0.0),
+    to: Some(8.0),
+    values: &[],
+    at: &[],
+    timing: Timing::Own(Transition::Timed {
+        duration: Motion::BASE.duration_d160,
+        curve: Motion::BASE.curve_standard,
+    }),
+    delay: Duration::ZERO,
+    repeats: false,
+    reduced: Reduced::Jump,
+};
+
+#[test]
+fn a_component_to_come_draws_a_pill_and_an_exchange_as_its_ticket_calls_them() {
+    let rect = Rect::from_min_size(pos2(120.0, 120.0), vec2(80.0, 32.0));
+    let stage = Stage::open(|ui| {
+        let target = PillTarget {
+            entry: Id::unique("entry"),
+            rect,
+            origin: rect.min,
+            presence: 1.0,
+            surface: Surface {
+                fill: Some(INK),
+                ..Surface::default()
+            },
+            x: &WAY,
+            width: &WAY,
+        };
+        pill(ui, Id::unique("pill"), target, |ui| {
+            // Twice as wide as the pill, which cuts it off.
+            let wide = Rect::from_min_size(rect.min, vec2(160.0, 32.0));
+            ui.painter().rect_filled(wide, 0.0, Color32::RED);
+        });
+        let key = ExchangeKey {
+            content: Id::unique("content"),
+            origin: rect.min,
+            leaves: &WAY,
+            enters: &WAY,
+        };
+        let drawn = exchange(ui, Id::unique("exchange"), key, |ui| {
+            ui.painter().rect_filled(rect, 0.0, Color32::BLUE);
+            "what the content gives back"
+        });
+        assert_eq!(drawn, "what the content gives back");
+    });
+    assert_eq!(stage.part("pill"), rect);
+    assert_eq!(stage.fill_of(rect).fill, color32(INK));
+    let rects = stage.rects();
+    let inside = rects.iter().find(|seen| seen.fill == Color32::RED);
+    assert_eq!(inside.map(|seen| seen.clip), Some(rect));
+    assert!(rects.iter().any(|seen| seen.fill == Color32::BLUE));
 }

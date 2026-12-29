@@ -4,15 +4,17 @@ pub(crate) mod look;
 use core::fmt;
 
 use egui::accesskit::Role;
-use egui::{CornerRadius, Id, Rangef, Rect, Sense, Ui, UiBuilder, Vec2, WidgetInfo, vec2};
+use egui::{
+    Context, CornerRadius, FocusDirection, Id, Rangef, Rect, Sense, Ui, UiBuilder, Vec2, WidgetInfo, vec2,
+};
 use pickman_behavior::group::GroupDirection;
 use pickman_tokens::{Breakpoint, Space};
 
 use crate::shared::look::{Choices, Content, States};
 use crate::shared::{
-    ActiveEntry, Entry, EntryInk, EntryLook, EntryRow, PillLook, PillTarget, PressOptions, Surface,
-    bring_into_view, faint, focused_by_key, following, group_focus, keep_focus, moved, part, pill, pressable,
-    report_values, ring_in_row, scroll_row, take_room,
+    ActiveEntries, Entry, EntryInk, EntryLook, EntryRow, PillTarget, PressOptions, RowEntry, Surface,
+    bring_into_view, entry_ids, faint, focused_by_key, following, group_focus, keep, keep_focus, kept, mark,
+    moved, part, pill, pressable, report_values, ring_in_row, scroll_row, take_room,
 };
 use crate::theme::{Theme, color32};
 use look::{TabsAnswer, TabsEvent, TabsItem, TabsVariant};
@@ -90,6 +92,7 @@ impl<'a> Tabs<'a> {
     pub fn show(mut self, ui: &mut Ui) -> TabsAnswer {
         let id = self.id.unwrap_or_else(|| ui.next_auto_id());
         let values: Vec<_> = self.items.iter().map(|item| item.value.as_str()).collect();
+        let ids = entry_ids(id, "tab", &values);
         let chosen: Vec<_> = self.value.iter().map(String::as_str).collect();
         report_values(ui, "Tabs", &values, &chosen);
 
@@ -97,11 +100,11 @@ impl<'a> Tabs<'a> {
         let shown = ui.vertical(|ui| {
             let between = ui.spacing().item_spacing;
             ui.spacing_mut().item_spacing = Vec2::ZERO;
-            let answer = self.list(ui, id);
+            let answer = self.list(ui, id, &ids);
             if let Some(chosen) = self.chosen() {
                 let content = self.items[chosen].content.take();
                 ui.add_space(panel_gap(ui.ctx().content_rect().width()));
-                self.panel(ui, id, chosen, between, content);
+                self.panel(ui, id, (chosen, ids[chosen]), between, content);
             }
             answer
         });
@@ -126,13 +129,12 @@ impl<'a> Tabs<'a> {
         Some(TabsEvent::ValueChange(value))
     }
 
-    fn list(&mut self, ui: &mut Ui, id: Id) -> TabsAnswer {
+    fn list(&mut self, ui: &mut Ui, id: Id, ids: &[Id]) -> TabsAnswer {
         let theme = Theme::of(ui.ctx());
         let variant = self.variant;
-        let ids: Vec<_> = (0..self.items.len()).map(|index| tab_id(id, index)).collect();
         let disabled: Vec<_> = self.items.iter().map(|item| item.disabled).collect();
         let home = self.chosen();
-        let focus = group_focus(ui, id, &ids, &disabled, home, GroupDirection::Row);
+        let focus = group_focus(ui, id, ids, &disabled, home, GroupDirection::Row);
         let mut events = Vec::new();
         if let Some(moved_to) = focus.moved_to {
             events.extend(self.choose(moved_to));
@@ -144,7 +146,7 @@ impl<'a> Tabs<'a> {
             icon: look::icon_size(),
             text: look::tab_text(),
         };
-        let entries: Vec<_> = self.items.iter().map(entry).collect();
+        let entries: Vec<_> = self.items.iter().zip(ids).map(entry).collect();
         let around = [look::list_padding_x(variant), look::list_gap(variant)];
         let room = ui.available_width();
         let row = EntryRow::lay_out(ui, &entries, measures, around, room, self.stretch);
@@ -177,10 +179,15 @@ impl<'a> Tabs<'a> {
 
         // The focus line reaches out of a tab, and has to be seen with it.
         let ring = look::tab_ring_gap() + look::tab_ring_width();
-        let active = focus.focused.or(self.chosen()).map(|index| ActiveEntry {
+        let place_of = |index: usize| RowEntry {
             entry: ids[index],
             place: row.shown(index, ring),
-        });
+        };
+        let active = ActiveEntries {
+            focused: focus.focused.map(place_of),
+            chosen: self.chosen().map(place_of),
+            by_key: focus.moved_to.is_some(),
+        };
         let presses = scroll_row(&mut list, id, active, |ui| {
             let content = take_room(ui, vec2(row.content, size.y));
             let places = row.rects(content.min, top, height);
@@ -211,7 +218,7 @@ impl<'a> Tabs<'a> {
                 })
             };
             let opacities: Vec<_> = (0..ids.len()).map(opacity).collect();
-            let entries: Vec<_> = self.items.iter().map(entry).collect();
+            let entries: Vec<_> = self.items.iter().zip(ids).map(entry).collect();
             for (index, press) in presses.iter().enumerate() {
                 let item = &self.items[index];
                 let is_chosen = chosen == Some(index);
@@ -252,20 +259,18 @@ impl<'a> Tabs<'a> {
                     rect: places[chosen],
                     origin: content.min,
                     presence: 1.0,
-                };
-                let look = PillLook {
                     surface,
                     x: &look::PILL_X_MOTION,
                     width: &look::PILL_WIDTH_MOTION,
                 };
-                pill(ui, id.with("pill"), target, look, |ui| {
+                pill(ui, id.with("pill"), target, |ui| {
                     let ink = EntryInk {
                         seen: surface.over(ui, color),
                         own: (color, surface.opacity),
                     };
                     // It passes over the others on its way.
                     for (entry, tab) in entries.iter().zip(&places) {
-                        entry.paint(ui, *tab, measures, ink);
+                        entry.paint_chosen(ui, *tab, measures, ink);
                     }
                 });
             }
@@ -324,7 +329,14 @@ impl<'a> Tabs<'a> {
 
     /// Draws the panel of the chosen tab. What stands in it has the spacing of the application, which is
     /// `spacing`.
-    fn panel(&self, ui: &mut Ui, id: Id, chosen: usize, spacing: Vec2, content: Option<Content<'_>>) {
+    fn panel(
+        &self,
+        ui: &mut Ui,
+        id: Id,
+        (chosen, tab): (usize, Id),
+        spacing: Vec2,
+        content: Option<Content<'_>>,
+    ) {
         let theme = Theme::of(ui.ctx());
         let ctx = ui.ctx().clone();
         let item = &self.items[chosen];
@@ -332,32 +344,25 @@ impl<'a> Tabs<'a> {
 
         // The panel of another tab than in the last frame enters. The first one of all is there at once.
         let last = id.with("last panel");
-        let before = ctx.data(|data| data.get_temp::<Id>(last));
+        let before = kept::<Id>(&ctx, last);
         if before.is_some_and(|before| before != panel) {
             look::PANEL_OPACITY_MOTION.begin(&ctx, panel.with("opacity"), None);
             look::PANEL_Y_MOTION.begin(&ctx, panel.with("y"), None);
         }
-        ctx.data_mut(|data| data.insert_temp(last, panel));
+        keep(&ctx, last, panel);
         let opacity = look::PANEL_OPACITY_MOTION.between(&ctx, panel.with("opacity"), true);
         let y = look::PANEL_Y_MOTION.between(&ctx, panel.with("y"), true);
 
-        // Without anything to focus, it takes the focus itself. That is known only after its content is drawn,
-        // so what holds is what was found in the last frame.
-        let is_empty = panel.with("has nothing to focus");
-        let was_empty = ctx.data(|data| data.get_temp::<bool>(is_empty).unwrap_or(false));
-        let sense = if was_empty {
-            Sense::FOCUSABLE
-        } else {
-            Sense::empty()
-        };
+        let focus = PanelFocus::now(&ctx, panel, before.unwrap_or(panel));
         let room = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), ui.available_height()));
         let (place, response) = moved(ui, room, vec2(0.0, y), 1.0, |ui| {
             let inside = UiBuilder::new()
                 .scope_id(panel)
                 .max_rect(room)
-                .sense(sense)
+                .sense(Sense::empty())
                 .accessibility_role(Role::TabPanel);
             let mut inside = ui.new_child(inside);
+            focus.hold(&inside, panel);
             inside.spacing_mut().item_spacing = spacing;
             inside.multiply_opacity(opacity);
             let layer = inside.layer_id();
@@ -369,24 +374,29 @@ impl<'a> Tabs<'a> {
             if let Some(draw) = content {
                 draw(&mut inside);
             }
-            let has_focusable = ctx.viewport(|viewport| {
-                let mut widgets = viewport.this_pass.widgets.get_layer(layer).skip(first);
-                widgets.any(|widget| widget.enabled && widget.sense.is_focusable())
+            let stops: Vec<_> = ctx.viewport(|viewport| {
+                let widgets = viewport.this_pass.widgets.get_layer(layer).skip(first);
+                let stops = widgets.filter(|widget| widget.enabled && widget.sense.is_focusable());
+                stops.map(|widget| (widget.id, widget.rect)).collect()
             });
-            if has_focusable == was_empty {
-                ctx.data_mut(|data| data.insert_temp(is_empty, !has_focusable));
-                ctx.request_repaint();
-            }
+            focus.give(&inside, panel, &stops);
             // It is as wide as its parent allows.
             let place = Rect::from_min_size(room.min, vec2(room.width(), inside.min_rect().height()));
             inside.expand_to_include_rect(place);
-            let mut response = inside.response();
-            response.rect = place;
-            (place, response)
+            // Without anything to focus, it takes the focus itself. That is known only now, and Tab that comes from
+            // the list has not stopped yet.
+            let sense = if stops.is_empty() {
+                Sense::FOCUSABLE
+            } else {
+                Sense::empty()
+            };
+            // egui forgets at the end of the piece that this id was used.
+            drop(inside);
+            (place, ui.interact(place, panel, sense))
         });
         response.widget_info(|| WidgetInfo::new(Role::TabPanel));
         ctx.accesskit_node_builder(panel, |node| {
-            node.push_labelled_by(tab_id(id, chosen).accesskit_id());
+            node.push_labelled_by(tab.accesskit_id());
         });
         part(ui, &format!("panel/{}", item.value), &response);
         keep_focus(&ctx, panel);
@@ -408,19 +418,91 @@ impl<'a> Tabs<'a> {
     }
 }
 
-fn tab_id(id: Id, index: usize) -> Id {
-    id.with(("tab", index))
+/// What had the focus before a panel is drawn. When its content changes, the focus stays in it: with the first
+/// thing that can have it, or with the panel itself.
+#[derive(Clone, Copy)]
+struct PanelFocus {
+    /// It was the panel itself.
+    on_panel: bool,
+    /// It was something in the panel that was shown last.
+    inside: Option<Id>,
+    /// Shift and Tab have just brought it, from what comes behind the panel.
+    from_behind: bool,
 }
 
-fn entry<'a>(item: &'a TabsItem<'a>) -> Entry<'a> {
+impl PanelFocus {
+    fn now(ctx: &Context, panel: Id, before: Id) -> Self {
+        let (focused, via, is_new) = ctx.memory(|memory| {
+            let focused = memory.focused();
+            let is_new = focused.is_some_and(|id| !memory.had_focus_last_frame(id));
+            (focused, memory.focused_via(), is_new)
+        });
+        let stood_inside = |id: &Id| {
+            ctx.viewport(|viewport| {
+                let mut at = viewport.prev_pass.widgets.get(*id);
+                while let Some(widget) = at {
+                    if widget.parent_id == before {
+                        return true;
+                    }
+                    let parent = Some(widget.parent_id).filter(|parent| *parent != widget.id);
+                    at = parent.and_then(|parent| viewport.prev_pass.widgets.get(parent));
+                }
+                false
+            })
+        };
+        Self {
+            on_panel: focused == Some(panel),
+            inside: focused.filter(stood_inside),
+            from_behind: is_new && via == Some(FocusDirection::Previous),
+        }
+    }
+
+    /// Leaves the focus on the panel while its content is drawn. egui takes it away from every piece that asks for
+    /// none when it begins. Tab goes on from here, into the content.
+    fn hold(self, ui: &Ui, panel: Id) {
+        if self.on_panel && ui.is_enabled() {
+            ui.memory_mut(|memory| {
+                memory.request_focus(panel);
+                memory.interested_in_focus(panel, ui.layer_id());
+            });
+        }
+    }
+
+    /// Behind the content: gives the focus on when what had it can have it no more. `stops` are the things in the
+    /// panel that can.
+    fn give(self, ui: &Ui, panel: Id, stops: &[(Id, Rect)]) {
+        let ctx = ui.ctx();
+        let focused = ctx.memory(|memory| memory.focused());
+        let is_gone = |id: &Id| {
+            focused == Some(*id) && !ctx.viewport(|viewport| viewport.this_pass.widgets.contains(*id))
+        };
+        let is_free = self.on_panel && focused == Some(panel) || self.inside.as_ref().is_some_and(is_gone);
+        if !is_free || !ui.is_enabled() {
+            return;
+        }
+        let stop = if self.from_behind {
+            stops.last()
+        } else {
+            stops.first()
+        };
+        let next = stop.map_or(panel, |(id, _)| *id);
+        if focused != Some(next) {
+            ctx.memory_mut(|memory| memory.request_focus(next));
+        }
+        if let Some((_, place)) = stop
+            && focused_by_key(ctx, next)
+        {
+            bring_into_view(ui, *place);
+        }
+    }
+}
+
+fn entry<'a>((item, id): (&'a TabsItem<'a>, &Id)) -> Entry<'a> {
     Entry {
+        id: *id,
+        value: &item.value,
         label: &item.label,
         label_hidden: false,
         icon: item.icon.as_ref(),
     }
-}
-
-/// Marks a part that is only drawn.
-fn mark(ui: &Ui, name: &str, id: Id, place: Rect) {
-    part(ui, name, &ui.interact(place, id, Sense::empty()));
 }

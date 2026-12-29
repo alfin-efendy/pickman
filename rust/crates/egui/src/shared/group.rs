@@ -1,7 +1,7 @@
 //! The focus in a group: one entry stands in the order of Tab for all of them, and the arrow keys move between
 //! them.
 
-use egui::{Context, Event, Id, Key, Ui, accesskit};
+use egui::{Context, Event, Id, Key, Ui};
 use pickman_behavior::group::{GroupDirection, GroupKey, GroupOptions, next_in_group};
 
 use super::press::TakesFocus;
@@ -32,7 +32,8 @@ impl GroupFocus {
 /// Moves the focus with the keys that have come in. It is called before the entries are drawn.
 ///
 /// `home` is the entry that Tab goes to where it can, such as the chosen one. Else it is the first that is not
-/// disabled. A Label or an application that gives the focus to `group` itself gives it to that entry.
+/// disabled. A Label or an application that gives the focus to `group` itself gives it to that entry. In a piece
+/// of the window that egui disables, no entry has a part in any of this.
 pub fn group_focus(
     ui: &Ui,
     group: Id,
@@ -42,12 +43,14 @@ pub fn group_focus(
     direction: GroupDirection,
 ) -> GroupFocus {
     let ctx = ui.ctx();
+    let disabled: Vec<_> = disabled
+        .iter()
+        .map(|disabled| *disabled || !ui.is_enabled())
+        .collect();
     let home = home
         .filter(|index| !disabled[*index])
         .or_else(|| disabled.iter().position(|disabled| !disabled));
-    let is_asked = ctx.memory(|memory| memory.has_focus(group))
-        || ctx.input(|input| input.has_accesskit_action_request(group, accesskit::Action::Click));
-    if is_asked {
+    if ctx.memory(|memory| memory.has_focus(group)) {
         ctx.memory_mut(|memory| match home {
             Some(home) => memory.request_focus(entries[home]),
             None => memory.surrender_focus(group),
@@ -68,7 +71,7 @@ pub fn group_focus(
             wraps: true,
         };
         for key in take_keys(ctx, direction) {
-            if let Some(next) = next_in_group(disabled, focused, key, options) {
+            if let Some(next) = next_in_group(&disabled, focused, key, options) {
                 (focused, moved_to) = (Some(next), Some(next));
             }
         }

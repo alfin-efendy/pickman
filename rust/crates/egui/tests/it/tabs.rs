@@ -1,17 +1,18 @@
 //! Tabs: what a case of its contract cannot say.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use egui::accesskit::Role;
 use egui::{Key, Rect, Sense, Ui, pos2, vec2};
 use pickman_behavior::spring::{MotionStart, Spring, Transition, transition_at};
+use pickman_egui::shared::use_as;
 use pickman_egui::theme::color32;
 use pickman_egui::{
-    Button, Icon, MotionPreference, Tabs, TabsEvent, TabsItem, TabsVariant, Theme, Typography,
+    Button, Color, Icon, MotionPreference, Tabs, TabsEvent, TabsItem, TabsVariant, Theme, Typography,
 };
 use pickman_tokens::{Colors, Motion, Opacity};
 
-use crate::stage::{Stage, assert_near, assert_same_place, light};
+use crate::stage::{Stage, assert_near, assert_same_place, light, tab_back};
 
 const LIGHT: Colors = Colors::LIGHT;
 const MOTION: Motion = Motion::BASE;
@@ -98,7 +99,7 @@ fn the_old_panel_is_gone_at_once_and_the_new_one_enters_from_4_below() {
     };
     let rest = stage.part("panel/permissions").min;
     let labels: Vec<_> = NAMES.iter().map(|(_, label)| *label).collect();
-    let texts = stage.texts();
+    let texts = stage.some_texts();
     let others = texts.iter().filter(|seen| !labels.contains(&seen.text.as_str()));
     assert_eq!(others.count(), 0, "after 0 ms nothing is seen of either");
     for (wait, ms) in [(16.0, 16.0), (84.0, 100.0), (100.0, 200.0)] {
@@ -170,16 +171,24 @@ fn the_pill_glides_as_the_mark_does_and_shows_the_labels_in_its_own_colour() {
         on_its_way(PILL, from.width(), to.width(), 100.0),
         0.05,
     );
+    let mut cuts = 0;
     for (_, label) in NAMES {
-        let texts = stage.texts().into_iter().filter(|seen| seen.text == label);
-        for seen in texts.filter(|seen| seen.color == color32(LIGHT.primary_on)) {
-            let shown = seen.shown;
-            assert!(
-                !shown.is_positive() || pill.expand(0.01).contains_rect(shown),
-                "{label}"
-            );
+        let texts = stage.texts();
+        let of = |color: Color| {
+            let mut texts = texts.iter();
+            let text = texts.find(|seen| seen.text == label && seen.color == color32(color));
+            text.unwrap_or_else(|| panic!("no {label} in {color:?}"))
+        };
+        let (whole, inside) = (of(LIGHT.muted_foreground).rect, of(LIGHT.primary_on).shown);
+        let wanted = whole.intersect(pill);
+        if wanted.is_positive() {
+            assert_same_place(inside, wanted);
+            cuts += u32::from(wanted.width() < whole.width());
+        } else {
+            assert!(!inside.is_positive(), "{label}: {inside}");
         }
     }
+    assert!(cuts > 0, "the edge of the pill goes through a text: {pill}");
     assert_eq!(stage.fill_of(pill).fill, color32(LIGHT.primary_fill));
 }
 
@@ -440,4 +449,327 @@ fn at_rest_it_asks_for_no_frame() {
         stage.wait(2500.0);
         assert!(stage.is_at_rest());
     }
+}
+
+/// Tabs with these numbers as their values, in a parent that is this wide.
+fn numbers(held: &Held, ui: &mut Ui, order: &[usize], width: f32) {
+    ui.set_max_width(width);
+    let item = |index: &usize| TabsItem::new(index.to_string(), format!("Number {index}"));
+    held.show_items(ui, order.iter().map(item).collect(), |tabs| tabs);
+}
+
+#[test]
+fn the_focus_and_the_pill_go_with_the_value_when_the_tabs_change_places() {
+    let (held, order) = (Held::new("1"), RefCell::new(vec![0, 1, 2, 3]));
+    let mut stage = Stage::open(|ui| numbers(&held, ui, &order.borrow(), 600.0));
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("tab/1"));
+    for changed in [vec![1, 0, 2, 3], vec![7, 8, 0, 1, 2, 3]] {
+        *order.borrow_mut() = changed;
+        stage.frame(0.0, Vec::new());
+        assert_eq!(stage.focus().as_deref(), Some("tab/1"), "{order:?}");
+        assert_same_place(stage.part("pill"), stage.part("tab/1"));
+        stage.rest();
+        assert!(stage.is_at_rest(), "nothing glides or fades: {order:?}");
+    }
+    assert!(held.events.borrow().is_empty());
+    stage.key(Key::ArrowRight);
+    assert_eq!(stage.focus().as_deref(), Some("tab/2"));
+}
+
+#[test]
+fn of_several_tabs_with_one_value_each_takes_the_focus() {
+    let held = Held::new("a");
+    let mut stage = Stage::open(|ui| {
+        let items = ["First", "Second", "Third"].map(|label| TabsItem::new("a", label));
+        held.show_items(ui, items.into(), |tabs| tabs);
+    });
+    stage.key(Key::Tab);
+    let mut had = vec![stage.focused()];
+    for _ in 0..2 {
+        stage.key(Key::ArrowRight);
+        assert!(stage.focused().is_some() && !had.contains(&stage.focused()));
+        had.push(stage.focused());
+    }
+}
+
+#[test]
+fn what_the_application_chooses_comes_into_view_also_while_a_tab_has_the_focus() {
+    let held = Held::new("0");
+    let order: Vec<_> = (0..8).collect();
+    let mut stage = Stage::open(|ui| numbers(&held, ui, &order, 180.0));
+    stage.key(Key::Tab);
+    held.set("7");
+    stage.rest();
+    stage.wait(800.0);
+    let (list, last) = (stage.part("list"), stage.part("tab/7"));
+    assert!(list.contains_rect(last), "{last} in {list}");
+    assert!(held.events.borrow().is_empty());
+    assert_eq!(stage.focus().as_deref(), Some("tab/0"), "the focus stays");
+    // The next key goes on from the focus.
+    stage.key(Key::ArrowRight);
+    assert_eq!(stage.focus().as_deref(), Some("tab/1"));
+    assert_eq!(held.value.borrow().as_deref(), Some("1"));
+    let next = stage.part("tab/1");
+    assert!(list.contains_rect(next), "{next} in {list}");
+}
+
+#[test]
+fn a_key_that_leaves_the_focus_where_it_is_brings_it_into_view() {
+    let held = Held::new("0");
+    let order: Vec<_> = (0..8).collect();
+    let mut stage = Stage::open(|ui| numbers(&held, ui, &order, 180.0));
+    stage.key(Key::Tab);
+    held.set("7");
+    stage.rest();
+    stage.key(Key::Home);
+    assert_eq!(held.value.borrow().as_deref(), Some("0"));
+    let (list, first) = (stage.part("list"), stage.part("tab/0"));
+    assert!(list.contains_rect(first), "{first} in {list}");
+}
+
+#[test]
+fn a_tab_as_wide_as_the_list_stands_whole_in_it_with_its_focus_line() {
+    const LONG: &str = "Very very very very very long label";
+    // Behind a short label, the others do not begin at a whole point.
+    for (first, pixels) in [(LONG, 1.0), ("Ill", 1.0), ("Ill", 1.5)] {
+        for variant in TabsVariant::ALL {
+            let held = Held::new("0");
+            let mut stage = Stage::open(|ui| {
+                ui.set_max_width(180.0);
+                let label = |index: usize| if index == 0 { first } else { LONG };
+                let items = (0..5).map(|index| TabsItem::new(index.to_string(), label(index)));
+                held.show_items(ui, items.collect(), |tabs| tabs.variant(variant));
+            });
+            stage.ctx.set_pixels_per_point(pixels);
+            stage.rest();
+            stage.key(Key::Tab);
+            for (key, name) in [
+                (Key::ArrowRight, "tab/1"),
+                (Key::ArrowRight, "tab/2"),
+                (Key::End, "tab/4"),
+                (Key::ArrowLeft, "tab/3"),
+                (Key::Home, "tab/0"),
+            ] {
+                stage.key(key);
+                stage.wait(600.0);
+                let (list, tab) = (stage.part("list"), stage.part(name));
+                let what = format!("{variant:?}, {first}, {pixels}: {name} at {tab} in {list}");
+                // egui places everything in steps of 1/32, which is no more than half of that.
+                assert!(list.expand(0.02).contains_rect(tab), "{what}");
+                let ring = stage.line(color32(LIGHT.ring));
+                let ring = ring.unwrap_or_else(|| panic!("no focus line: {what}"));
+                assert_same_place(ring.rect, tab.expand(4.0));
+                let clip = ring.clip;
+                assert!(
+                    clip.expand(0.02).contains_rect(ring.rect),
+                    "cut at {clip}: {what}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn in_a_piece_that_egui_disables_a_key_chooses_nothing() {
+    let (held, is_off) = (Held::new("general"), Cell::new(false));
+    let mut stage = Stage::open(|ui| {
+        if is_off.get() {
+            ui.disable();
+        }
+        held.show(ui, |tabs| tabs);
+    });
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("tab/general"));
+    is_off.set(true);
+    stage.key(Key::ArrowRight);
+    assert_eq!(held.value.borrow().as_deref(), Some("general"));
+    assert!(held.events.borrow().is_empty());
+}
+
+/// Tabs with one panel that holds a text or two Buttons, between two Buttons.
+fn between(ui: &mut Ui, has_buttons: bool) {
+    let button = |ui: &mut Ui, name: &str| {
+        use_as(ui, name, |ui| Button::new(name).show(ui));
+    };
+    button(ui, "before");
+    let item = TabsItem::new("general", "General").content(|ui| {
+        if has_buttons {
+            button(ui, "first");
+            button(ui, "last");
+        } else {
+            Typography::new("Shown to the agent").show(ui);
+        }
+    });
+    Tabs::new("Settings", vec![item], &mut None).show(ui);
+    button(ui, "after");
+}
+
+#[test]
+fn tab_leads_into_the_panel_as_it_is_now() {
+    // In the very frame of the key, the panel gets its Buttons or loses them.
+    for (has_buttons, wanted) in [(true, "first.control"), (false, "panel/general")] {
+        let holds = Cell::new(!has_buttons);
+        let mut stage = Stage::open(|ui| between(ui, holds.get()));
+        stage.key(Key::Tab);
+        stage.key(Key::Tab);
+        assert_eq!(stage.focus().as_deref(), Some("tab/general"));
+        holds.set(has_buttons);
+        stage.key(Key::Tab);
+        assert_eq!(stage.focus().as_deref(), Some(wanted));
+        assert!(stage.line(color32(LIGHT.ring)).is_some(), "{wanted} shows it");
+        let next = if has_buttons {
+            "last.control"
+        } else {
+            "after.control"
+        };
+        stage.key(Key::Tab);
+        assert_eq!(stage.focus().as_deref(), Some(next));
+    }
+}
+
+#[test]
+fn shift_and_tab_lead_into_the_panel_as_it_is_now() {
+    for (has_buttons, wanted) in [(true, "last.control"), (false, "panel/general")] {
+        // egui gives the focus back only in the frame behind the key, and the panel changes before or in that.
+        for is_later in [false, true] {
+            let holds = Cell::new(!has_buttons);
+            let mut stage = Stage::open(|ui| between(ui, holds.get()));
+            stage.tab_back();
+            assert_eq!(stage.focus().as_deref(), Some("after.control"));
+            if is_later {
+                stage.frame(0.0, vec![tab_back()]);
+            }
+            holds.set(has_buttons);
+            if is_later {
+                stage.rest();
+            } else {
+                stage.tab_back();
+            }
+            assert_eq!(stage.focus().as_deref(), Some(wanted), "later: {is_later}");
+            stage.tab_back();
+            let before = if has_buttons {
+                "first.control"
+            } else {
+                "tab/general"
+            };
+            assert_eq!(stage.focus().as_deref(), Some(before), "later: {is_later}");
+        }
+    }
+}
+
+#[test]
+fn the_focus_stays_in_a_panel_whose_content_changes() {
+    for (has_buttons, was, wanted) in [
+        (true, "panel/general", "first.control"),
+        (false, "first.control", "panel/general"),
+    ] {
+        let holds = Cell::new(!has_buttons);
+        let mut stage = Stage::open(|ui| between(ui, holds.get()));
+        for _ in 0..3 {
+            stage.key(Key::Tab);
+        }
+        assert_eq!(stage.focus().as_deref(), Some(was));
+        holds.set(has_buttons);
+        stage.rest();
+        assert_eq!(stage.focus().as_deref(), Some(wanted));
+        // Also when it changes in the very frame of a key, in both directions.
+        for back in [false, true] {
+            holds.set(!holds.get());
+            if back {
+                stage.tab_back();
+            } else {
+                stage.key(Key::Tab);
+            }
+            let focus = stage.focus();
+            let is_a_part = focus.as_deref().is_some_and(|name| name.contains(['/', '.']));
+            assert!(is_a_part, "back: {back}, {focus:?}");
+        }
+    }
+}
+
+#[test]
+fn a_panel_that_is_gone_leaves_nothing_behind() {
+    let value = Cell::new(0_u32);
+    let mut stage = Stage::open(|ui| {
+        value.set(value.get() + 1);
+        let item = TabsItem::new(value.get().to_string(), "General").content(|ui| {
+            Typography::new("Shown to the agent").show(ui);
+        });
+        Tabs::new("Settings", vec![item], &mut None).show(ui);
+    });
+    let kept = [100, 200, 300].map(|wanted| {
+        while value.get() < wanted {
+            stage.frame(16.0, Vec::new());
+        }
+        stage.ctx.data(|data| data.len())
+    });
+    assert_eq!(kept, [kept[0]; 3]);
+}
+
+#[test]
+fn the_text_and_the_icon_of_a_tab_are_parts_and_announced_once() {
+    let held = Held::new("general");
+    let show = |ui: &mut Ui, variant: TabsVariant| {
+        let items = vec![
+            TabsItem::new("general", "General").icon(Icon::Eye),
+            TabsItem::new("model", "Model"),
+        ];
+        held.show_items(ui, items, |tabs| tabs.variant(variant));
+    };
+    let stage = Stage::open(|ui| show(ui, TabsVariant::Pill));
+    let (icon, _) = stage.pictures()[0];
+    assert_same_place(stage.part("icon/general"), icon);
+    assert_eq!(stage.maybe("icon/model"), None);
+    let texts = stage.texts();
+    let label = texts.iter().find(|seen| seen.text == "General");
+    let label = label.map(|seen| seen.rect).unwrap_or_else(|| panic!("no label"));
+    let chosen = stage.part("chosenText/general");
+    assert_same_place(chosen, icon.union(label));
+    assert_eq!(stage.seen("chosenText/general"), Some(chosen));
+    assert_eq!(
+        stage.seen("chosenText/model"),
+        None,
+        "it lies outside of the pill"
+    );
+    let names: Vec<_> = stage.nodes(Role::Tab).iter().map(|node| node.label()).collect();
+    assert_eq!(names, [Some("General"), Some("Model")]);
+    for name in ["icon/general", "chosenText/general"] {
+        assert!(!stage.has_node(stage.id_of(name).accesskit_id()), "{name}");
+    }
+
+    // As a line, no text changes its colour at an edge.
+    let stage = Stage::open(|ui| show(ui, TabsVariant::Line));
+    assert!(stage.maybe("icon/general").is_some());
+    assert_eq!(stage.maybe("chosenText/general"), None);
+}
+
+#[test]
+fn an_arrow_down_on_a_tab_does_not_go_to_the_button_below() {
+    let held = Held::new("general");
+    let mut stage = Stage::open(|ui| {
+        held.show(ui, |tabs| tabs);
+        Button::new("Outside").show(ui);
+    });
+    stage.key(Key::Tab);
+    for key in [Key::ArrowDown, Key::ArrowUp] {
+        stage.key(key);
+        assert_eq!(stage.focus().as_deref(), Some("tab/general"), "{key:?}");
+    }
+    assert!(held.events.borrow().is_empty());
+    stage.key(Key::ArrowRight);
+    assert_eq!(held.value.borrow().as_deref(), Some("model"));
+}
+
+#[test]
+fn when_the_tab_with_the_focus_is_gone_tab_goes_to_the_chosen_one() {
+    let (held, order) = (Held::new("1"), RefCell::new(vec![0, 1, 2, 3]));
+    let mut stage = Stage::open(|ui| numbers(&held, ui, &order.borrow(), 600.0));
+    stage.key(Key::Tab);
+    held.set("3");
+    *order.borrow_mut() = vec![0, 2, 3];
+    stage.rest();
+    assert_eq!(stage.focus(), None);
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("tab/3"));
 }

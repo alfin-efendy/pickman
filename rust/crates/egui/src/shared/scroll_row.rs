@@ -4,43 +4,85 @@ use egui::containers::scroll_area::ScrollBarVisibility;
 use egui::style::{ScrollFadeStyle, ScrollStyle};
 use egui::{Id, Rangef, Rect, ScrollArea, Ui, UiBuilder, Vec2};
 
+use super::kept::{keep, kept};
 use super::surface::Surface;
 
-/// The entry that a row keeps in view.
+/// An entry that a row may have to show.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ActiveEntry {
+pub struct RowEntry {
     pub entry: Id,
     /// From where to where it goes, from the start of the row on, with what has to be seen beside it.
     pub place: Rangef,
 }
 
+/// The entries that a row brings into view. The one with the focus comes when it is another one than before, and
+/// so does the chosen one, also while the focus stays where it is.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ActiveEntries {
+    pub focused: Option<RowEntry>,
+    pub chosen: Option<RowEntry>,
+    /// Whether a key of the group was pressed. Then the one with the focus comes in any case.
+    pub by_key: bool,
+}
+
 #[derive(Clone, Copy)]
 struct Last {
-    active: ActiveEntry,
+    focused: Option<Id>,
+    chosen: Option<Id>,
+    /// The one that was brought into view.
+    shown: Option<RowEntry>,
     room: f32,
+    /// How far the row was scrolled.
+    offset: f32,
+}
+
+impl ActiveEntries {
+    /// The one to have in view.
+    fn to_show(self, last: Option<Last>) -> Option<RowEntry> {
+        let Self {
+            focused,
+            chosen,
+            by_key,
+        } = self;
+        let is_new = |entry: Option<RowEntry>, before: Option<Id>| {
+            entry.is_some_and(|entry| Some(entry.entry) != before)
+        };
+        if by_key || is_new(focused, last.and_then(|last| last.focused)) {
+            return focused;
+        }
+        if is_new(chosen, last.and_then(|last| last.chosen)) {
+            return chosen;
+        }
+        let shown = last.and_then(|last| last.shown).map(|shown| shown.entry);
+        let same = [focused, chosen].into_iter().flatten();
+        let mut same = same.filter(|entry| Some(entry.entry) == shown);
+        same.next().or(focused).or(chosen)
+    }
 }
 
 /// Draws a row in all of `ui`, and scrolls it sideways when it is wider. When another entry becomes active, or
-/// the active one gets another place, it is in view at once. Afterwards the user may scroll it away.
-pub fn scroll_row<R>(ui: &mut Ui, id: Id, active: Option<ActiveEntry>, draw: impl FnOnce(&mut Ui) -> R) -> R {
+/// the one that was shown gets another place, it is in view at once. Afterwards the user may scroll it away.
+pub fn scroll_row<R>(ui: &mut Ui, id: Id, active: ActiveEntries, draw: impl FnOnce(&mut Ui) -> R) -> R {
+    let ctx = ui.ctx().clone();
     let room = ui.max_rect().width();
-    let (last, offset) = (id.with("last"), id.with("offset"));
+    let key = id.with("scroll row");
+    let last = kept::<Last>(&ctx, key);
     let mut area = ScrollArea::horizontal()
-        .id_salt("row")
+        // egui itself keeps one state for all windows.
+        .id_salt(("row", ctx.viewport_id()))
         .auto_shrink([false, true])
         .min_scrolled_width(0.0)
         .content_margin(0.0)
         // As on the web, only a text that is cut shows that there is more.
         .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden);
-    if let Some(active) = active {
-        let known = ui.data(|data| data.get_temp::<Last>(last));
-        if !known.is_some_and(|last| last.active == active && last.room == room) {
-            let at = ui.data(|data| data.get_temp(offset)).unwrap_or(0.0);
-            area = area.horizontal_scroll_offset(in_view(at, active.place, room));
-            ui.data_mut(|data| data.insert_temp(last, Last { active, room }));
-        }
+    let shown = active.to_show(last);
+    let is_shown = last.is_some_and(|last| last.shown == shown && last.room == room);
+    if let Some(entry) = shown.filter(|_| active.by_key || !is_shown) {
+        let at = last.map_or(0.0, |last| last.offset);
+        let pixel = 1.0 / ctx.pixels_per_point();
+        area = area.horizontal_scroll_offset(in_view(at, entry.place, room, pixel));
     }
-    let shown = ui.scope(|ui| {
+    let drawn = ui.scope(|ui| {
         let spacing = ui.spacing_mut();
         spacing.item_spacing = Vec2::ZERO;
         spacing.scroll = ScrollStyle {
@@ -53,9 +95,16 @@ pub fn scroll_row<R>(ui: &mut Ui, id: Id, active: Option<ActiveEntry>, draw: imp
         };
         area.show(ui, draw)
     });
-    let shown = shown.inner;
-    ui.data_mut(|data| data.insert_temp(offset, shown.state.clamped_offset().x));
-    shown.inner
+    let drawn = drawn.inner;
+    let now = Last {
+        focused: active.focused.map(|entry| entry.entry),
+        chosen: active.chosen.map(|entry| entry.entry),
+        shown,
+        room,
+        offset: drawn.state.clamped_offset().x,
+    };
+    keep(&ctx, key, now);
+    drawn.inner
 }
 
 /// Paints the focus line of an entry. It reaches out of the `row`, which would cut it off, so it is painted
@@ -68,18 +117,21 @@ pub fn ring_in_row(ui: &mut Ui, id: Id, row: Rect, entry: Rect, line: Surface) {
 
 /// How far a row is scrolled, so that `place` is in a window of the width `room`. It moves no further than it
 /// has to. Of a place that is wider, the start is seen.
-fn in_view(at: f32, place: Rangef, room: f32) -> f32 {
+fn in_view(at: f32, place: Rangef, room: f32, pixel: f32) -> f32 {
     // egui scrolls by whole pixels, and would cut off a part of one.
-    at.max((place.max - room).ceil()).min(place.min.floor()).max(0.0)
+    let after = ((place.max - room) / pixel).ceil() * pixel;
+    let before = (place.min / pixel).floor() * pixel;
+    at.max(after).min(before).max(0.0)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::in_view;
-    use egui::Rangef;
+    use super::{ActiveEntries, Last, RowEntry, in_view};
+    use egui::{Id, Rangef};
 
     #[test]
     fn it_moves_no_further_than_it_has_to() {
+        let in_view = |at, place, room| in_view(at, place, room, 1.0);
         let place = Rangef::new(100.0, 150.0);
         assert_eq!(in_view(60.0, place, 100.0), 60.0, "it is in view");
         assert_eq!(in_view(0.0, place, 100.0), 50.0, "it stands behind the end");
@@ -88,5 +140,53 @@ mod tests {
         assert_eq!(in_view(30.0, Rangef::new(-4.0, 20.0), 100.0), 0.0);
         assert_eq!(in_view(0.0, Rangef::new(90.2, 150.2), 100.0), 51.0);
         assert_eq!(in_view(99.0, Rangef::new(90.2, 150.2), 100.0), 90.0);
+    }
+
+    #[test]
+    fn it_scrolls_by_the_pixels_of_the_screen() {
+        assert_eq!(in_view(0.0, Rangef::new(90.0, 150.2), 100.0, 0.5), 50.5);
+        assert_eq!(in_view(99.0, Rangef::new(90.7, 150.0), 100.0, 0.5), 90.5);
+    }
+
+    #[test]
+    fn what_changed_last_is_shown() {
+        let entry = |name: &str| RowEntry {
+            entry: Id::unique(name),
+            place: Rangef::new(0.0, 10.0),
+        };
+        let [a, b, c] = ["a", "b", "c"].map(entry);
+        let last = |focused: Option<RowEntry>, chosen: Option<RowEntry>, shown: RowEntry| {
+            Some(Last {
+                focused: focused.map(|entry| entry.entry),
+                chosen: chosen.map(|entry| entry.entry),
+                shown: Some(shown),
+                room: 100.0,
+                offset: 0.0,
+            })
+        };
+        let show = |focused, chosen, by_key, last| {
+            let active = ActiveEntries {
+                focused,
+                chosen,
+                by_key,
+            };
+            active.to_show(last)
+        };
+        let (at_a, at_b) = (last(Some(a), Some(a), a), last(Some(a), Some(b), b));
+        assert_eq!(
+            show(None, Some(b), false, None),
+            Some(b),
+            "at first the chosen one"
+        );
+        assert_eq!(
+            show(Some(a), Some(b), false, at_a),
+            Some(b),
+            "the application chose it"
+        );
+        assert_eq!(show(Some(a), Some(b), false, at_b), Some(b), "and it stays");
+        assert_eq!(show(Some(c), Some(b), false, at_b), Some(c), "the focus went on");
+        assert_eq!(show(Some(a), Some(b), true, at_b), Some(a), "a key was pressed");
+        assert_eq!(show(None, Some(a), false, at_a), Some(a), "the focus has left");
+        assert_eq!(show(None, None, false, at_a), None);
     }
 }

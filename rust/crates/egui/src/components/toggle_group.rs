@@ -7,9 +7,9 @@ use pickman_behavior::group::GroupDirection;
 
 use crate::shared::look::States;
 use crate::shared::{
-    ActiveEntry, Entry, EntryInk, EntryLook, EntryRow, FieldScope, PillLook, PillTarget, PressOptions,
-    Surface, bring_into_view, faint, first_with_each_value, group_focus, needs_a_name, part, pill, pressable,
-    report_values, ring_in_row, scroll_row, take_room,
+    ActiveEntries, Entry, EntryInk, EntryLook, EntryRow, FieldScope, PillTarget, PressOptions, RowEntry,
+    Surface, bring_into_view, entry_ids, faint, first_with_each_value, group_focus, keep, kept, needs_a_name,
+    part, pill, pressable, report_values, ring_in_row, scroll_row, take_room,
 };
 use crate::theme::{Theme, report};
 use look::{ToggleGroupAnswer, ToggleGroupEvent, ToggleGroupItem, ToggleGroupValue};
@@ -95,23 +95,25 @@ impl<'a> ToggleGroup<'a> {
         self.report(ui);
         let is_disabled = self.disabled || field.disabled;
         let is_multiple = matches!(self.value, ToggleGroupValue::Several(_));
-        let ids: Vec<_> = (0..self.items.len())
-            .map(|index| id.with(("item", index)))
-            .collect();
+        let ids = entry_ids(id, "item", &self.values());
         let disabled: Vec<_> = self
             .items
             .iter()
             .map(|item| is_disabled || item.disabled)
             .collect();
 
-        // Where several can be chosen, Tab goes back to the item that had the focus last.
+        // Where several can be chosen, Tab goes back to the item that had the focus last, and else to the first
+        // chosen one that can have it.
         let last = id.with("last focus");
-        let last_focused = ui.data(|data| data.get_temp::<usize>(last));
-        let last_focused = last_focused.filter(|index| is_multiple && disabled.get(*index) == Some(&false));
-        let home = last_focused.or_else(|| self.chosen().iter().position(|chosen| *chosen));
+        let last_focused = kept::<Id>(ui.ctx(), last).and_then(|last| ids.iter().position(|id| *id == last));
+        let chosen = self.chosen();
+        let first_chosen = (0..ids.len()).find(|index| chosen[*index] && !disabled[*index]);
+        let home = last_focused
+            .filter(|index| is_multiple && !disabled[*index])
+            .or(first_chosen);
         let focus = group_focus(ui, id, &ids, &disabled, home, GroupDirection::Row);
-        if let Some(focused) = focus.focused {
-            ui.data_mut(|data| data.insert_temp(last, focused));
+        if let Some(last_focused) = focus.focused.or(last_focused) {
+            keep(ui.ctx(), last, ids[last_focused]);
         }
         let mut events = Vec::new();
         if let Some(moved_to) = focus.moved_to
@@ -126,7 +128,7 @@ impl<'a> ToggleGroup<'a> {
             icon: look::icon_size(),
             text: look::item_text(),
         };
-        let entries: Vec<_> = self.items.iter().map(entry).collect();
+        let entries: Vec<_> = self.items.iter().zip(&ids).map(entry).collect();
         let around = [look::list_padding_x(), look::list_gap()];
         let row = EntryRow::lay_out(ui, &entries, measures, around, ui.available_width(), self.stretch);
         let height = look::item_height();
@@ -173,11 +175,19 @@ impl<'a> ToggleGroup<'a> {
 
         // The focus line reaches out of an item, and has to be seen with it.
         let ring = look::item_ring_gap() + look::item_ring_width();
-        let chosen = self.chosen().iter().position(|chosen| *chosen);
-        let active = focus.focused.or(chosen).map(|index| ActiveEntry {
+        let place_of = |index: usize| RowEntry {
             entry: ids[index],
             place: row.shown(index, ring),
-        });
+        };
+        let chosen = self.chosen().iter().position(|chosen| *chosen);
+        let active = ActiveEntries {
+            focused: focus.focused.map(place_of),
+            // Of several choices none is the one to look at while the user is in the group.
+            chosen: chosen
+                .filter(|_| !is_multiple || focus.focused.is_none())
+                .map(place_of),
+            by_key: focus.moved_to.is_some(),
+        };
         let presses = scroll_row(&mut list, id, active, |ui| {
             let content = take_room(ui, vec2(row.content, size.y));
             let places = row.rects(content.min, look::list_padding_y(), height);
@@ -200,7 +210,7 @@ impl<'a> ToggleGroup<'a> {
             }
 
             let chosen = self.chosen();
-            let entries: Vec<_> = self.items.iter().map(entry).collect();
+            let entries: Vec<_> = self.items.iter().zip(&ids).map(entry).collect();
             // The whole group is dimmed once, with every item in it.
             let opacity = |index: usize| {
                 let is_own = self.items[index].disabled && !self.disabled;
@@ -242,20 +252,18 @@ impl<'a> ToggleGroup<'a> {
                     rect: places[index],
                     origin: content.min,
                     presence,
-                };
-                let look = PillLook {
                     surface,
                     x: &look::PILL_X_MOTION,
                     width: &look::PILL_WIDTH_MOTION,
                 };
-                pill(ui, id, target, look, |ui| {
+                pill(ui, id, target, |ui| {
                     let color = look::chosen_text_color(&theme.colors);
                     let ink = EntryInk {
                         seen: surface.over(ui, ground.over(ui, color)),
                         own: (color, ground.opacity * surface.opacity),
                     };
                     for index in inside {
-                        entries[*index].paint(ui, places[*index], measures, ink);
+                        entries[*index].paint_chosen(ui, places[*index], measures, ink);
                     }
                 });
             };
@@ -371,8 +379,10 @@ impl<'a> ToggleGroup<'a> {
     }
 }
 
-fn entry<'a>(item: &'a ToggleGroupItem<'a>) -> Entry<'a> {
+fn entry<'a>((item, id): (&'a ToggleGroupItem<'a>, &Id)) -> Entry<'a> {
     Entry {
+        id: *id,
+        value: &item.value,
         label: &item.label,
         label_hidden: item.label_hidden,
         icon: item.icon.as_ref(),

@@ -1,6 +1,6 @@
 //! Toggle Group: what a case of its contract cannot say.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use egui::accesskit::{Invalid, Role, Toggled};
 use egui::{Color32, Key, Rect, Ui, vec2};
@@ -281,15 +281,18 @@ fn a_longer_row_ends_at_its_list_and_shows_its_text_in_full() {
     let held = one(Some("follow this device"));
     let stage = Stage::open(|ui| narrow(&held, ui));
     let list = stage.part("list");
-    for seen in stage.texts() {
+    let mut count = 0;
+    for seen in stage.some_texts() {
         assert!(!seen.is_cut, "{} has an ellipsis", seen.text);
         let shown = seen.shown;
+        count += u32::from(shown.is_positive());
         assert!(
             !shown.is_positive() || list.contains_rect(shown),
             "{}: {shown}",
             seen.text
         );
     }
+    assert!(count > 0, "a text is seen");
 }
 
 #[test]
@@ -328,15 +331,7 @@ fn tab_goes_to_one_item_and_then_out_of_the_group() {
     assert_eq!(stage.focus().as_deref(), Some("item/light"));
     stage.key(Key::Tab);
     assert_eq!(stage.focus().as_deref(), Some("control"));
-    let back = egui::Event::Key {
-        key: Key::Tab,
-        physical_key: None,
-        pressed: true,
-        repeat: false,
-        modifiers: egui::Modifiers::SHIFT,
-    };
-    stage.frame(0.0, vec![back]);
-    stage.rest();
+    stage.tab_back();
     assert_eq!(stage.focus().as_deref(), Some("item/light"));
 }
 
@@ -578,4 +573,267 @@ fn at_rest_it_asks_for_no_frame() {
     assert!(!stage.is_at_rest());
     stage.wait(2500.0);
     assert!(stage.is_at_rest());
+}
+
+/// A group with one choice or with several over the same items, in a parent that is this wide.
+struct Group {
+    is_multiple: bool,
+    items: RefCell<Vec<&'static str>>,
+    one: Held<Option<String>>,
+    several: Held<Vec<String>>,
+}
+
+impl Group {
+    fn new(is_multiple: bool, items: &[&'static str], chosen: &[&str]) -> Self {
+        Self {
+            is_multiple,
+            items: RefCell::new(items.to_vec()),
+            one: one(chosen.first().copied()),
+            several: several(chosen),
+        }
+    }
+
+    fn show(&self, ui: &mut Ui, change: impl Fn(&str, ToggleGroupItem<'static>) -> ToggleGroupItem<'static>) {
+        let items: Vec<_> = self.items.borrow().clone();
+        let items = items
+            .into_iter()
+            .map(|value| change(value, ToggleGroupItem::new(value, format!("Number {value}"))));
+        let items: Vec<_> = items.collect();
+        if self.is_multiple {
+            self.several.show(ui, |ui, value| {
+                ToggleGroup::multiple(items, value)
+                    .label("Format")
+                    .show(ui)
+                    .events
+            });
+        } else {
+            self.one.show(ui, |ui, value| {
+                ToggleGroup::new(items, value).label("Format").show(ui).events
+            });
+        }
+    }
+
+    fn events(&self) -> usize {
+        self.one.events.borrow().len() + self.several.events.borrow().len()
+    }
+}
+
+#[test]
+fn the_focus_and_the_pills_go_with_the_value_when_the_items_change_places() {
+    for is_multiple in [false, true] {
+        let group = Group::new(is_multiple, &["0", "1", "2", "3"], &["1"]);
+        let mut stage = Stage::open(|ui| {
+            group.show(ui, |_, item| item);
+            Button::new("Next").show(ui);
+        });
+        stage.key(Key::Tab);
+        assert_eq!(stage.focus().as_deref(), Some("item/1"));
+        for changed in [vec!["1", "0", "2", "3"], vec!["7", "8", "0", "1", "2", "3"]] {
+            *group.items.borrow_mut() = changed;
+            stage.frame(0.0, Vec::new());
+            assert_eq!(stage.focus().as_deref(), Some("item/1"), "{is_multiple}");
+            assert_same_place(stage.part("pill"), stage.part("item/1"));
+            stage.rest();
+            assert!(stage.is_at_rest(), "nothing glides or fades: {is_multiple}");
+        }
+        assert_eq!(group.events(), 0);
+        stage.key(Key::ArrowRight);
+        assert_eq!(stage.focus().as_deref(), Some("item/2"));
+
+        // What Tab remembers goes with the value too.
+        stage.key(Key::Tab);
+        *group.items.borrow_mut() = vec!["3", "2", "1", "0"];
+        stage.rest();
+        stage.key(Key::Tab);
+        assert_eq!(stage.focus().as_deref(), Some("item/2"));
+        // When that one is gone, nothing is remembered: the chosen one is next, else the first.
+        stage.key(Key::Tab);
+        *group.items.borrow_mut() = vec!["3", "1", "0"];
+        stage.rest();
+        stage.key(Key::Tab);
+        let wanted = if is_multiple { "item/1" } else { "item/3" };
+        assert_eq!(stage.focus().as_deref(), Some(wanted), "{is_multiple}");
+    }
+}
+
+#[test]
+fn of_several_items_with_one_value_each_takes_the_focus() {
+    for is_multiple in [false, true] {
+        let group = Group::new(is_multiple, &["a", "a", "a"], &["a"]);
+        let mut stage = Stage::open(|ui| group.show(ui, |_, item| item));
+        stage.key(Key::Tab);
+        let mut had = vec![stage.focused()];
+        for _ in 0..2 {
+            stage.key(Key::ArrowRight);
+            assert!(stage.focused().is_some() && !had.contains(&stage.focused()));
+            had.push(stage.focused());
+        }
+    }
+}
+
+#[test]
+fn what_the_application_chooses_comes_into_view_also_while_an_item_has_the_focus() {
+    let group = Group::new(false, &["0", "1", "2", "3", "4", "5", "6", "7"], &["0"]);
+    let mut stage = Stage::open(|ui| {
+        ui.set_max_width(180.0);
+        group.show(ui, |_, item| item);
+    });
+    stage.key(Key::Tab);
+    group.one.set(Some("7".into()));
+    stage.rest();
+    stage.wait(800.0);
+    let (list, last) = (stage.part("list"), stage.part("item/7"));
+    assert!(list.contains_rect(last), "{last} in {list}");
+    assert_eq!(group.events(), 0);
+    assert_eq!(stage.focus().as_deref(), Some("item/0"), "the focus stays");
+    stage.key(Key::ArrowRight);
+    assert_eq!(stage.focus().as_deref(), Some("item/1"));
+    let next = stage.part("item/1");
+    assert!(list.contains_rect(next), "{next} in {list}");
+}
+
+#[test]
+fn with_several_choices_the_item_with_the_focus_stays_in_view() {
+    let group = Group::new(true, &["0", "1", "2", "3", "4", "5", "6", "7"], &["0", "7"]);
+    let mut stage = Stage::open(|ui| {
+        ui.set_max_width(180.0);
+        group.show(ui, |_, item| item);
+    });
+    stage.key(Key::Tab);
+    let before = stage.part("item/0");
+    // Now the first chosen one is the last item.
+    stage.key(Key::Space);
+    assert_eq!(*group.several.value.borrow(), ["7"]);
+    assert_eq!(stage.part("item/0"), before);
+}
+
+#[test]
+fn an_item_as_wide_as_the_list_stands_whole_in_it_with_its_focus_line() {
+    let held = one(Some("0"));
+    let mut stage = Stage::open(|ui| {
+        ui.set_max_width(180.0);
+        held.show(ui, |ui, value| {
+            let label = "Very very very very very long label";
+            let items = (0..5).map(|index| ToggleGroupItem::new(index.to_string(), label));
+            ToggleGroup::new(items.collect(), value)
+                .label("Theme")
+                .show(ui)
+                .events
+        });
+    });
+    stage.key(Key::Tab);
+    for (key, name) in [(Key::ArrowRight, "item/1"), (Key::End, "item/4")] {
+        stage.key(key);
+        stage.wait(600.0);
+        let (list, item) = (stage.part("list"), stage.part(name));
+        assert!(list.expand(0.01).contains_rect(item), "{item} in {list}");
+        let ring = stage.line(color32(LIGHT.ring));
+        let ring = ring.unwrap_or_else(|| panic!("{name} shows no focus line"));
+        assert_same_place(ring.rect, item.expand(4.0));
+        assert!(ring.clip.expand(0.01).contains_rect(ring.rect), "{name} is cut");
+    }
+}
+
+#[test]
+fn in_a_piece_that_egui_disables_a_key_changes_nothing() {
+    for is_multiple in [false, true] {
+        let (group, is_off) = (Group::new(is_multiple, &["0", "1"], &["0"]), Cell::new(false));
+        let mut stage = Stage::open(|ui| {
+            if is_off.get() {
+                ui.disable();
+            }
+            group.show(ui, |_, item| item);
+        });
+        stage.key(Key::Tab);
+        assert_eq!(stage.focus().as_deref(), Some("item/0"));
+        is_off.set(true);
+        stage.key(Key::ArrowRight);
+        stage.key(Key::Space);
+        assert_eq!(group.events(), 0);
+        assert_eq!(group.one.value.borrow().as_deref(), Some("0"));
+    }
+}
+
+#[test]
+fn with_several_choices_tab_goes_past_a_chosen_item_that_is_disabled() {
+    let group = Group::new(true, &["a", "b", "c"], &["b", "c"]);
+    let mut stage = Stage::open(|ui| group.show(ui, |value, item| item.disabled(value == "b")));
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("item/c"));
+}
+
+#[test]
+fn items_that_are_gone_leave_nothing_behind() {
+    let count = Cell::new(0_u32);
+    let mut stage = Stage::open(|ui| {
+        count.set(count.get() + 1);
+        let value = count.get().to_string();
+        let items = vec![ToggleGroupItem::new(value.clone(), "Only one")];
+        ToggleGroup::multiple(items, &mut vec![value])
+            .label("Format")
+            .show(ui);
+    });
+    stage.key(Key::Tab);
+    let kept = [100, 200, 300].map(|wanted| {
+        while count.get() < wanted {
+            stage.frame(16.0, Vec::new());
+        }
+        stage.ctx.data(|data| data.len())
+    });
+    assert_eq!(kept, [kept[0]; 3]);
+}
+
+#[test]
+fn the_text_in_each_pill_and_the_icons_are_parts_and_announced_once() {
+    for is_multiple in [false, true] {
+        let group = Group::new(is_multiple, &["0", "1", "2"], &["0", "2"]);
+        let stage = Stage::open(|ui| {
+            group.show(
+                ui,
+                |value, item| {
+                    if value == "0" { item.icon(Icon::Eye) } else { item }
+                },
+            );
+        });
+        let (icon, _) = stage.pictures()[0];
+        assert_same_place(stage.part("icon/0"), icon);
+        assert_eq!(stage.maybe("icon/1"), None);
+        let texts = stage.texts();
+        let chosen = stage.part("chosenText/0");
+        assert_same_place(chosen, icon.union(text(&texts, "Number 0").rect));
+        assert_eq!(stage.seen("chosenText/0"), Some(chosen));
+        assert_eq!(stage.seen("chosenText/1"), None);
+        let last = is_multiple.then(|| text(&texts, "Number 2").rect);
+        assert_eq!(stage.seen("chosenText/2"), last);
+        let role = if is_multiple {
+            Role::Button
+        } else {
+            Role::RadioButton
+        };
+        let names: Vec<_> = stage.nodes(role).iter().map(|node| node.label()).collect();
+        assert_eq!(names, [Some("Number 0"), Some("Number 1"), Some("Number 2")]);
+        for name in ["icon/0", "chosenText/0"] {
+            assert!(!stage.has_node(stage.id_of(name).accesskit_id()), "{name}");
+        }
+    }
+}
+
+#[test]
+fn when_the_item_with_the_focus_is_gone_nothing_is_remembered() {
+    for is_multiple in [false, true] {
+        let group = Group::new(is_multiple, &["0", "1", "2", "3"], &["2"]);
+        let mut stage = Stage::open(|ui| group.show(ui, |_, item| item));
+        stage.key(Key::Tab);
+        stage.key(Key::ArrowRight);
+        assert_eq!(stage.focus().as_deref(), Some("item/3"));
+        group.one.set(Some("2".into()));
+        *group.items.borrow_mut() = vec!["0", "1", "2"];
+        stage.rest();
+        assert_eq!(stage.focus(), None);
+        // Also when it comes back.
+        *group.items.borrow_mut() = vec!["0", "1", "2", "3"];
+        stage.rest();
+        stage.key(Key::Tab);
+        assert_eq!(stage.focus().as_deref(), Some("item/2"), "{is_multiple}");
+    }
 }

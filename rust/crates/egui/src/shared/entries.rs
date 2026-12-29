@@ -1,10 +1,11 @@
 //! The entries of a row, as Toggle Group and Tabs have them: a label, an icon, or both.
 
-use egui::{Pos2, Rangef, Rect, Ui, UiBuilder, Vec2, pos2, vec2};
+use egui::{Id, Pos2, Rangef, Rect, Ui, UiBuilder, Vec2, pos2, vec2};
 use pickman_tokens::Color;
 
 use super::cut_text::cut_text;
 use super::look::IconOption;
+use super::part::mark;
 use crate::theme::{TextStyle, color32, paint_icon, report};
 
 /// The measures of an entry, from the look of the component.
@@ -20,6 +21,8 @@ pub struct EntryLook {
 /// What stands on an entry.
 #[derive(Clone, Copy, Debug)]
 pub struct Entry<'a> {
+    pub id: Id,
+    pub value: &'a str,
     pub label: &'a str,
     /// Only the icon is drawn.
     pub label_hidden: bool,
@@ -53,13 +56,30 @@ impl Entry<'_> {
         around + label.width()
     }
 
-    /// Paints it in the middle of `place`.
+    /// Paints it in the middle of `place`, and marks its icon as the part `icon`.
     pub fn paint(&self, ui: &mut Ui, place: Rect, look: EntryLook, ink: EntryInk) {
+        let (_, icon) = self.draw(ui, place, look, ink);
+        if let Some(icon) = icon {
+            mark(ui, &format!("icon/{}", self.value), self.id.with("icon"), icon);
+        }
+    }
+
+    /// Paints it once more in a pill, of which it is the part `chosenText`: the label with the icon. A screen
+    /// reader gets neither, because the entry itself is announced.
+    pub fn paint_chosen(&self, ui: &mut Ui, place: Rect, look: EntryLook, ink: EntryInk) {
+        let (whole, _) = self.draw(ui, place, look, ink);
+        let name = format!("chosenText/{}", self.value);
+        mark(ui, &name, self.id.with("chosen text"), whole);
+    }
+
+    /// Gives the place of all of it, and that of the icon.
+    fn draw(&self, ui: &mut Ui, place: Rect, look: EntryLook, ink: EntryInk) -> (Rect, Option<Rect>) {
         let around = self.around(look);
         let label = (!self.label_hidden)
             .then(|| cut_text(ui, self.label, look.text, (place.width() - around).max(0.0)));
         let content = around - 2.0 * look.padding + label.as_ref().map_or(0.0, |label| label.width());
         let mut left = place.center().x - content / 2.0;
+        let (mut whole, mut painted) = (Rect::NOTHING, None);
         if let Some(icon) = self.icon {
             let corner = pos2(left, place.center().y - look.icon / 2.0);
             let square = Rect::from_min_size(corner, Vec2::splat(look.icon));
@@ -73,10 +93,12 @@ impl Entry<'_> {
                 }
             }
             left += look.icon + look.gap;
+            (whole, painted) = (square, Some(square));
         }
         if let Some(label) = label {
-            label.paint_in(ui, place, left, ink.seen);
+            whole = whole.union(label.paint_in(ui, place, left, ink.seen));
         }
+        (whole, painted)
     }
 }
 
@@ -114,6 +136,11 @@ impl EntryRow {
         let mut left = padding;
         let mut places = Vec::new();
         for width in widths {
+            // One as wide as the row can only stand whole in it from a pixel on, because the row scrolls by those.
+            let pixel = 1.0 / ui.pixels_per_point();
+            if width > available - pixel {
+                left = (left / pixel).ceil() * pixel;
+            }
             places.push(Rangef::new(left, left + width));
             left += width + gap;
         }
@@ -154,12 +181,31 @@ impl EntryRow {
             .collect()
     }
 
-    /// What has to be seen of an entry: its place, and the focus line that reaches `ring` out of it.
+    /// What has to be seen of an entry: its place, and the focus line that reaches `ring` out of it. Of an entry
+    /// that fills the row, the line lies outside of the row.
     #[must_use]
     pub fn shown(&self, index: usize, ring: f32) -> Rangef {
-        let place = self.places[index].expand(ring);
-        place.intersection(Rangef::new(0.0, self.content))
+        let place = self.places[index];
+        let beside = ((self.width - place.span()) / 2.0).max(0.0);
+        let shown = place.expand(ring.min(beside));
+        shown.intersection(Rangef::new(0.0, self.content))
     }
+}
+
+/// The ids of the entries of a group. Each comes from the value of its entry, so what egui and the kit remember
+/// about it goes with it when it changes its place. Of several entries with one value, each has an id of its own.
+#[must_use]
+pub fn entry_ids(group: Id, part: &str, values: &[&str]) -> Vec<Id> {
+    let entries = values.iter().enumerate();
+    entries
+        .map(|(index, value)| {
+            let id = group.with((part, *value));
+            match values[..index].iter().filter(|other| *other == value).count() {
+                0 => id,
+                before => id.with(before),
+            }
+        })
+        .collect()
 }
 
 /// Whether each value stands there for the first time. Of two entries with one value, the first counts.
