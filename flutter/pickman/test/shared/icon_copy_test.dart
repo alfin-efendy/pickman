@@ -2,6 +2,7 @@
 
 import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
@@ -66,6 +67,33 @@ void main() {
       expect(shown, (on: light.primaryOn, off: light.mutedForeground));
     });
   }
+
+  testWidgets(
+    'the copy leaves the original clip, transform and filter attached',
+    (tester) async {
+      final clip = GlobalKey();
+      final turn = GlobalKey();
+      final tint = GlobalKey();
+      final icon = ClipRRect(
+        key: clip,
+        borderRadius: BorderRadius.circular(8),
+        child: Transform.rotate(
+          key: turn,
+          angle: 0.5,
+          child: ColorFiltered(
+            key: tint,
+            colorFilter: const ColorFilter.mode(own, BlendMode.srcIn),
+            child: const RepaintBoundary(child: BoxIcon()),
+          ),
+        ),
+      );
+      expect(await shownOf(tester, icon), (on: own, off: own));
+      for (final key in [clip, turn, tint]) {
+        final object = tester.renderObject<RenderObject>(find.byKey(key));
+        expect(object.debugLayer?.attached, isTrue, reason: '$object');
+      }
+    },
+  );
 
   testWidgets('one that is dimmed is dimmed there too', (tester) async {
     for (final icon in [

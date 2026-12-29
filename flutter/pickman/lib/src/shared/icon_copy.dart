@@ -319,7 +319,8 @@ class _CopyContext extends PaintingContext {
     canvas.restore();
   }
 
-  // Each of these would else change the layer of the first drawing.
+  // Paint on the canvas but return the original layer. The render object stores the return value
+  // even on this second paint, so returning null would make it lose its attached layer.
 
   @override
   ClipRectLayer? pushClipRect(
@@ -329,13 +330,15 @@ class _CopyContext extends PaintingContext {
     PaintingContextCallback painter, {
     Clip clipBehavior = Clip.hardEdge,
     ClipRectLayer? oldLayer,
-  }) => super.pushClipRect(
-    false,
-    offset,
-    clipRect,
-    painter,
-    clipBehavior: clipBehavior,
-  );
+  }) =>
+      super.pushClipRect(
+        false,
+        offset,
+        clipRect,
+        painter,
+        clipBehavior: clipBehavior,
+      ) ??
+      oldLayer;
 
   @override
   ClipRRectLayer? pushClipRRect(
@@ -346,14 +349,16 @@ class _CopyContext extends PaintingContext {
     PaintingContextCallback painter, {
     Clip clipBehavior = Clip.antiAlias,
     ClipRRectLayer? oldLayer,
-  }) => super.pushClipRRect(
-    false,
-    offset,
-    bounds,
-    clipRRect,
-    painter,
-    clipBehavior: clipBehavior,
-  );
+  }) =>
+      super.pushClipRRect(
+        false,
+        offset,
+        bounds,
+        clipRRect,
+        painter,
+        clipBehavior: clipBehavior,
+      ) ??
+      oldLayer;
 
   @override
   ClipRSuperellipseLayer? pushClipRSuperellipse(
@@ -364,14 +369,16 @@ class _CopyContext extends PaintingContext {
     PaintingContextCallback painter, {
     Clip clipBehavior = Clip.antiAlias,
     ClipRSuperellipseLayer? oldLayer,
-  }) => super.pushClipRSuperellipse(
-    false,
-    offset,
-    bounds,
-    clipRSuperellipse,
-    painter,
-    clipBehavior: clipBehavior,
-  );
+  }) =>
+      super.pushClipRSuperellipse(
+        false,
+        offset,
+        bounds,
+        clipRSuperellipse,
+        painter,
+        clipBehavior: clipBehavior,
+      ) ??
+      oldLayer;
 
   @override
   ClipPathLayer? pushClipPath(
@@ -382,14 +389,16 @@ class _CopyContext extends PaintingContext {
     PaintingContextCallback painter, {
     Clip clipBehavior = Clip.antiAlias,
     ClipPathLayer? oldLayer,
-  }) => super.pushClipPath(
-    false,
-    offset,
-    bounds,
-    clipPath,
-    painter,
-    clipBehavior: clipBehavior,
-  );
+  }) =>
+      super.pushClipPath(
+        false,
+        offset,
+        bounds,
+        clipPath,
+        painter,
+        clipBehavior: clipBehavior,
+      ) ??
+      oldLayer;
 
   @override
   TransformLayer? pushTransform(
@@ -398,7 +407,7 @@ class _CopyContext extends PaintingContext {
     Matrix4 transform,
     PaintingContextCallback painter, {
     TransformLayer? oldLayer,
-  }) => super.pushTransform(false, offset, transform, painter);
+  }) => super.pushTransform(false, offset, transform, painter) ?? oldLayer;
 
   @override
   ColorFilterLayer pushColorFilter(
@@ -406,7 +415,11 @@ class _CopyContext extends PaintingContext {
     ColorFilter colorFilter,
     PaintingContextCallback painter, {
     ColorFilterLayer? oldLayer,
-  }) => super.pushColorFilter(offset, colorFilter, painter);
+  }) {
+    final layer = oldLayer ?? ColorFilterLayer(colorFilter: colorFilter);
+    pushLayer(layer, painter, offset);
+    return layer;
+  }
 
   @override
   OpacityLayer pushOpacity(
@@ -414,7 +427,15 @@ class _CopyContext extends PaintingContext {
     int alpha,
     PaintingContextCallback painter, {
     OpacityLayer? oldLayer,
-  }) => super.pushOpacity(offset, alpha, painter);
+  }) {
+    final layer = oldLayer ?? OpacityLayer(alpha: alpha, offset: offset);
+    canvas
+      ..save()
+      ..translate(offset.dx, offset.dy);
+    pushLayer(layer, painter, Offset.zero);
+    canvas.restore();
+    return layer;
+  }
 }
 
 /// A canvas on which one colour takes the place of another one.
