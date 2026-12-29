@@ -10,7 +10,19 @@ Switches between parts of one page.
 
 ### Svelte
 
-Not built yet.
+Write `import { Tabs } from "@pickman/svelte/tabs"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Tabs
+  label="Settings"
+  items={[
+    { value: "general", label: "General", content: generalPanel },
+    { value: "model", label: "Model", content: modelPanel },
+    { value: "keys", label: "Keys", content: keysPanel },
+  ]}
+  bind:value
+/>
+```
 
 ### Dart
 
