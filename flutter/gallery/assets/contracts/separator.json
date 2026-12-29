@@ -3,7 +3,7 @@
   "name": "Separator",
   "use": "A line between two things.",
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": "Not built yet.",
 

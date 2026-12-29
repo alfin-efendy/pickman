@@ -10,7 +10,11 @@ A line between two things.
 
 ### Svelte
 
-Not built yet.
+Write `import { Separator } from "@pickman/svelte/separator"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Separator />
+```
 
 ### Dart
 

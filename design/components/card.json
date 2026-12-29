@@ -3,7 +3,7 @@
   "name": "Card",
   "use": "Groups what belongs together.",
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": "Not built yet.",
 

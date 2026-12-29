@@ -18,7 +18,7 @@
   // end of Button
 
   // Card
-  // not built yet
+  import { Card, CardAction, CardFooter } from "@pickman/svelte/card"
   // end of Card
 
   // Checkbox
@@ -50,7 +50,7 @@
   // end of Input Group
 
   // Item
-  // not built yet
+  import { Item, ItemMedia, ItemActions } from "@pickman/svelte/item"
   // end of Item
 
   // Label
@@ -70,7 +70,7 @@
   // end of Select
 
   // Separator
-  // not built yet
+  import { Separator } from "@pickman/svelte/separator"
   // end of Separator
 
   // Spinner
@@ -106,7 +106,7 @@
   // end of Tooltip
 
   // Typography
-  // not built yet
+  import { Typography } from "@pickman/svelte/typography"
   // end of Typography
 </script>
 
@@ -135,7 +135,16 @@
 <!-- end of Button -->
 
 <!-- Card -->
-<!-- not built yet -->
+<Card
+  title="title"
+  description="description"
+  level={1}
+  variant="muted"
+>
+  content
+  <CardAction>action</CardAction>
+  <CardFooter>footer</CardFooter>
+</Card>
 <!-- end of Card -->
 
 <!-- Checkbox -->
@@ -167,7 +176,15 @@
 <!-- end of Input Group -->
 
 <!-- Item -->
-<!-- not built yet -->
+<Item
+  title="title"
+  description="description"
+  variant="muted"
+  orientation="responsive"
+>
+  <ItemMedia>media</ItemMedia>
+  <ItemActions>actions</ItemActions>
+</Item>
 <!-- end of Item -->
 
 <!-- Label -->
@@ -187,7 +204,10 @@
 <!-- end of Select -->
 
 <!-- Separator -->
-<!-- not built yet -->
+<Separator
+  orientation="vertical"
+  decorative={false}
+/>
 <!-- end of Separator -->
 
 <!-- Spinner -->
@@ -232,5 +252,11 @@
 <!-- end of Tooltip -->
 
 <!-- Typography -->
-<!-- not built yet -->
+<Typography
+  text="text"
+  variant="code"
+  tone="destructive"
+  level={1}
+  maxLines={1}
+/>
 <!-- end of Typography -->
