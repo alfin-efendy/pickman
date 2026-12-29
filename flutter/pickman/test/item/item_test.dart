@@ -100,6 +100,38 @@ void main() {
     expect(tester.getSize(find.byType(PmToggleGroup)).width, 800);
   });
 
+  for (final orientation in PmItemOrientation.values) {
+    testWidgets('${orientation.name}, it follows media and actions that become '
+        'smaller again', (tester) async {
+      Widget show(double width, double height) {
+        final box = SizedBox(width: width, height: height);
+        return app(
+          PmItem(
+            title: 'Title',
+            orientation: orientation,
+            media: box,
+            actions: [box],
+          ),
+        );
+      }
+
+      double room() => tester
+          .renderObject<RenderBox>(find.text('Title'))
+          .constraints
+          .maxWidth;
+      await tester.pumpWidget(show(40, 30));
+      final small = tester.getRect(item);
+      final free = room();
+      await tester.pumpWidget(show(100, 90));
+      expect(tester.getSize(item).height, greaterThan(small.height));
+      expect(room(), lessThan(free));
+      await tester.pumpWidget(show(40, 30));
+      expect(tester.getRect(item), small);
+      expect(room(), free);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+  }
+
   testWidgets('two actions stand beside each other and do not touch', (
     tester,
   ) async {

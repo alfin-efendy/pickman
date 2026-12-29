@@ -88,6 +88,34 @@ void main() {
     expect(own.center.dy, (title.top + text(tester, 'Description').bottom) / 2);
   });
 
+  testWidgets(
+    'it follows an action, a content and a footer that become smaller '
+    'again',
+    (tester) async {
+      Widget show(Size size) {
+        final box = SizedBox.fromSize(size: size);
+        return app(
+          PmCard(title: 'Title', action: box, content: box, footer: box),
+        );
+      }
+
+      await tester.pumpWidget(show(const Size(60, 30)));
+      final small = tester.getRect(card);
+      double room() => tester
+          .renderObject<RenderBox>(find.text('Title'))
+          .constraints
+          .maxWidth;
+      final free = room();
+      await tester.pumpWidget(show(const Size(200, 90)));
+      expect(tester.getSize(card).height, small.height + 3 * 60);
+      expect(room(), free - 140);
+      await tester.pumpWidget(show(const Size(60, 30)));
+      expect(tester.getRect(card), small);
+      expect(room(), free);
+      expect(tester.hasRunningAnimations, isFalse);
+    },
+  );
+
   testWidgets('a Button in its footer is as wide as its label', (tester) async {
     Future<double> width(Widget child) async {
       await tester.pumpWidget(app(child));

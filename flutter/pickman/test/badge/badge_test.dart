@@ -1,7 +1,6 @@
 // What the cases of design/components/badge.json cannot say.
 
-import 'dart:ui';
-
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
@@ -46,6 +45,8 @@ void main() {
   Rect of(WidgetTester tester, String text) => tester.getRect(find.text(text));
 
   group('a new label', () {
+    const red = Color(0xFFB00020);
+
     testWidgets('comes from 8 below while the old one leaves 8 upwards, and '
         'the width follows', (tester) async {
       await tester.pumpWidget(app(const PmBadge(label: 'Off')));
@@ -119,6 +120,37 @@ void main() {
       expect(find.byType(Text), findsOneWidget);
       expect(of(tester, 'Four').center.dy, tester.getCenter(badge).dy);
     });
+
+    for (final isMode in [true, false]) {
+      testWidgets('and the old one take the colours of another '
+          '${isMode ? 'mode' : 'primary'} at once', (tester) async {
+        Widget page(String label, {bool isOther = false}) => app(
+          PmTheme(
+            mode: isMode && isOther ? PmMode.dark : PmMode.light,
+            primary: !isMode && isOther ? const PmPrimary(red) : null,
+            child: PmBadge(label: label, variant: PmBadgeVariant.primary),
+          ),
+        );
+        Color colorOf(String label) => tester
+            .renderObject<RenderParagraph>(find.text(label))
+            .text
+            .style!
+            .color!;
+        await tester.pumpWidget(page('Old', isOther: true));
+        final next = (colorOf('Old'), fillOf(badge));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(page('Old'));
+        final before = (colorOf('Old'), fillOf(badge));
+        expect(before.$2, isNot(next.$2));
+        await tester.pumpWidget(page('New'));
+        await tester.pump(ms60);
+        await tester.pumpWidget(page('New', isOther: true));
+        for (final label in ['Old', 'New']) {
+          expect((colorOf(label), fillOf(badge)), next, reason: label);
+        }
+        await tester.pumpAndSettle();
+      });
+    }
 
     testWidgets('that is the same moves nothing', (tester) async {
       await tester.pumpWidget(app(const PmBadge(label: 'On')));
