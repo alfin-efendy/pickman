@@ -1,11 +1,15 @@
 // What the contracts of tickets 31 to 37 hold, beside components.md. The values themselves are read
 // by a person: here stands what a reader misses easily, and what several contracts have in common.
+//
+// A check that could pass on a wrong contract is a function of its own. It is tried here on copies with
+// one fault in them too, and has to fail on each.
 
 import { describe, expect, test } from "bun:test"
 
+import { COMPONENTS } from "./names"
 import { readDesign } from "./read"
 import type { Case, Contract, Example, Motion, Value } from "./types"
-import { branches } from "./value"
+import { branches, mapOf } from "./value"
 
 const design = readDesign()
 const contract = (name: string): Contract => {
@@ -14,6 +18,16 @@ const contract = (name: string): Contract => {
   return found
 }
 const examples = (name: string) => design.galleries.get(name)?.examples ?? []
+
+/** Every contract that tickets 31 to 37 wrote. */
+const WRITTEN = design.contracts.filter(({ name }) => !["Button", "Switch", "Spinner"].includes(name))
+
+/** A copy with one thing changed in it. */
+function changed<T>(one: T, change: (copy: T) => unknown): T {
+  const copy = structuredClone(one)
+  change(copy)
+  return copy
+}
 
 /** The ends of a value in the branches that hold these entries, and any entry of the other axes. */
 const at = (value: Value | undefined, held: { [axis: string]: string }) =>
@@ -33,11 +47,13 @@ function valueAt({ values, at = [0, 1] }: Motion, progress: number): number {
   return values![next - 1]! + ((values![next]! - values![next - 1]!) * (progress - before)) / (after - before)
 }
 
-const movement = (name: string, what: string, when: string): Motion => {
-  const found = (contract(name).motion ?? []).filter((one) => one.what === what && one.when === when)
+function movement({ motion = [] }: Contract, what: string, when: string): Motion {
+  const found = motion.filter((one) => one.what === what && one.when === when)
   expect({ what, when, found: found.length }).toEqual({ what, when, found: 1 })
   return found[0]!
 }
+
+const FOCUS_LINE = { ring: { state: { focus: "{color.ring}" } }, ringWidth: 2, ringGap: 2 }
 
 describe("a disabled control", () => {
   // One part around everything that is dimmed, and one for a disabled entry of the control.
@@ -51,8 +67,9 @@ describe("a disabled control", () => {
     Textarea: ["control"],
     InputGroup: ["frame"],
     Field: ["root"],
-    Select: ["trigger"],
-    Combobox: ["trigger"],
+    Select: ["trigger", "row"],
+    Combobox: ["trigger", "row"],
+    DropdownMenu: ["row"],
   }
   for (const [name, dimmed] of Object.entries(DIMMED))
     test(`${name} is dimmed once, on ${dimmed.join(" and ")}`, () => {
@@ -61,6 +78,15 @@ describe("a disabled control", () => {
       )
       expect(parts.map(([part]) => part)).toEqual(dimmed)
     })
+
+  test("each kind of row of a Dropdown Menu that can be disabled is dimmed", () => {
+    const { opacity } = contract("DropdownMenu").parts["row"]!
+    for (const entry of ["action", "check", "radio", "submenu"])
+      expect({ entry, opacity: at(opacity, { entry, state: "disabled" }) }).toEqual({
+        entry,
+        opacity: ["{opacity.disabled}"],
+      })
+  })
 })
 
 describe("the pill of Toggle Group and Tabs", () => {
@@ -76,18 +102,6 @@ describe("the pill of Toggle Group and Tabs", () => {
       expect(at(parts["chosenText"]!.color, {})).toEqual(["{color.primary.on}"])
     })
 
-  test("an entry shows the focus line", () => {
-    for (const [name, entry] of [
-      ["ToggleGroup", "item"],
-      ["Tabs", "tab"],
-    ] as const)
-      expect(contract(name).parts[entry]).toMatchObject({
-        ring: { state: { focus: "{color.ring}" } },
-        ringWidth: 2,
-        ringGap: 2,
-      })
-  })
-
   test("the line of Tabs lies along the lower edge only, so it is no line around the list", () => {
     const { list, listLine, mark } = contract("Tabs").parts
     expect(list!.line).toBeUndefined()
@@ -95,6 +109,18 @@ describe("the pill of Toggle Group and Tabs", () => {
     expect(at(listLine!.height, { variant: "line" })).toEqual([1])
     expect(at(mark!.fill, { variant: "line" })).toEqual(["{color.primary.outline}"])
   })
+})
+
+test("what takes the focus from the keyboard shows the focus line", () => {
+  for (const [name, ...parts] of [
+    ["Toggle", "control"],
+    ["ToggleGroup", "item"],
+    ["Tabs", "tab", "panel"],
+    ["Checkbox", "square"],
+    ["RadioGroup", "ring"],
+    ["Toast", "toast", "action"],
+  ] as const)
+    for (const part of parts) expect(contract(name).parts[part]).toMatchObject(FOCUS_LINE)
 })
 
 describe("title and description", () => {
@@ -108,6 +134,11 @@ describe("title and description", () => {
   })
 })
 
+test("the card of an Alert Dialog is 416 wide with a pointer and in Flutter", () => {
+  const { maxWidth } = contract("AlertDialog").parts["card"]!
+  for (const device of ["pointer", "touch"]) expect(at(maxWidth, { device })).toEqual([416])
+})
+
 describe("the frame of an Input", () => {
   const FRAMES = {
     Input: "control",
@@ -116,50 +147,143 @@ describe("the frame of an Input", () => {
     Select: "trigger",
     Combobox: "trigger",
   }
-  for (const [name, frame] of Object.entries(FRAMES))
+
+  /** It moves sideways once, when an error appears, and on nothing else. */
+  const shakesOnce = ({ motion = [] }: Contract, frame: string) =>
+    expect(motion.filter(({ what }) => what === `${frame}.x`)).toEqual([
+      {
+        what: `${frame}.x`,
+        when: "an error appears, and not when only its text changes",
+        values: [0, -6, 6, -4, 4, -2, 0],
+        duration: 450,
+        curve: "linear",
+      },
+    ])
+
+  for (const [name, frame] of Object.entries(FRAMES)) {
     test(`${name}: with an error and the focus the line is 2 wide in red, and it moves sideways once`, () => {
       const part = contract(name).parts[frame]!
       // An error that named a width would win over the focus.
       expect(part.lineWidth).toEqual({ state: { rest: 1, focus: 2 } })
       expect(at(part.line, { state: "error" })).toContain("{color.destructive.outline}")
       expect(part.ring).toEqual({ state: { error: "{color.destructive.tintHover}" } })
-      const [shake] = (contract(name).motion ?? []).filter(({ what }) => what === `${frame}.x`)
-      expect(shake).toMatchObject({ values: [0, -6, 6, -4, 4, -2, 0], duration: 450, curve: "linear" })
+      shakesOnce(contract(name), frame)
       expect(contract(name).numbers?.["ownWidth"]?.value).toBe(208)
     })
+
+    test(`${name}: a second movement, another moment or another way is found`, () => {
+      const shake = ({ motion = [] }: Contract) => motion.find(({ what }) => what === `${frame}.x`)!
+      for (const change of [
+        (copy: Contract) => copy.motion!.push({ ...shake(copy), when: "the text of the error changes" }),
+        (copy: Contract) => (shake(copy).when = "an error appears"),
+        (copy: Contract) => shake(copy).values!.reverse(),
+      ])
+        expect(() => shakesOnce(changed(contract(name), change), frame)).toThrow()
+    })
+  }
 })
 
 describe("the list of Select and Combobox", () => {
-  for (const name of ["Select", "Combobox"]) {
-    test(`${name} opens with the progress of unroll`, () => {
-      expect(movement(name, "list.height", "it opens")).toMatchObject({
-        from: 8,
-        spring: "{motion.spring.unroll}",
-      })
-      const of = (what: string) =>
-        [0, 0.12, 0.2, 0.4, 1].map((progress) =>
-          Number(valueAt(movement(name, what, "it opens"), progress).toFixed(3)),
-        )
-      expect(of("list.opacity")).toEqual([0, 1, 1, 1, 1])
-      expect(of("list.y")).toEqual([-8, -8, -8, -8, 0])
-      expect(of("list.radius")).toEqual([0, 0, 0, 0, 16])
-      expect(of("trigger.radius")).toEqual([20, 8, 0, 0, 20])
-      expect(of("chevron.turn")).toEqual([0, 21.6, 36, 72, 180])
-    })
+  const TRACKS = {
+    "list.opacity": [0, 1, 1, 1, 1],
+    "list.y": [-8, -8, -8, -8, 0],
+    "list.radius": [0, 0, 0, 0, 16],
+    "trigger.radius": [20, 8, 0, 0, 20],
+    "chevron.turn": [0, 21.6, 36, 72, 180],
+  }
 
-    test(`${name} closes the same way back, in d160 on out`, () => {
-      expect(movement(name, "list.height", "it closes")).toMatchObject({
-        to: 8,
-        duration: "{motion.duration.d160}",
-        curve: "{motion.curve.out}",
-      })
-      for (const what of ["list.opacity", "list.y", "list.radius", "trigger.radius", "chevron.turn"])
-        for (const progress of [0, 0.12, 0.2, 0.4, 0.5, 1])
-          expect(valueAt(movement(name, what, "it closes"), 1 - progress)).toBeCloseTo(
-            valueAt(movement(name, what, "it opens"), progress),
-            6,
-          )
+  /** The height has the spring, and everything else its progress. */
+  const opens = (one: Contract) => {
+    expect(movement(one, "list.height", "it opens")).toMatchObject({
+      from: 8,
+      spring: "{motion.spring.unroll}",
     })
+    for (const [what, values] of Object.entries(TRACKS)) {
+      const track = movement(one, what, "it opens")
+      expect({ what, follows: track.follows }).toEqual({ what, follows: "list.height" })
+      const found = [0, 0.12, 0.2, 0.4, 1].map((progress) => Number(valueAt(track, progress).toFixed(3)))
+      expect({ what, values: found }).toEqual({ what, values })
+    }
+  }
+
+  const closes = (one: Contract) => {
+    expect(movement(one, "list.height", "it closes")).toMatchObject({
+      to: 8,
+      duration: "{motion.duration.d160}",
+      curve: "{motion.curve.out}",
+    })
+    for (const what of Object.keys(TRACKS)) {
+      const [there, back] = [movement(one, what, "it opens"), movement(one, what, "it closes")]
+      expect({ what, follows: back.follows }).toEqual({ what, follows: "list.height" })
+      for (const progress of [0, 0.12, 0.2, 0.4, 0.5, 1])
+        expect(valueAt(back, 1 - progress)).toBeCloseTo(valueAt(there, progress), 6)
+    }
+  }
+
+  for (const name of ["Select", "Combobox"]) {
+    test(`${name} opens with the progress of unroll`, () => opens(contract(name)))
+    test(`${name} closes the same way back, in d160 on out`, () => closes(contract(name)))
+
+    test(`${name}: a movement that follows another one than the height is found`, () => {
+      for (const what of Object.keys(TRACKS))
+        for (const [when, check] of [
+          ["it opens", opens],
+          ["it closes", closes],
+        ] as const) {
+          const wrong = changed(contract(name), (copy) => {
+            movement(copy, what, when).follows = "highlight.y"
+          })
+          expect(() => check(wrong)).toThrow()
+        }
+    })
+  }
+})
+
+describe("the colours of a part", () => {
+  // `variant` or `size` is another component on the page. These change under the hand of the user.
+  const CHANGING = ["state", "choice", "pressed"]
+  // The focus line is there at once, and a disabled control has its opacity.
+  const AT_ONCE = ["focus", "disabled"]
+
+  /** Whether a colour can change while the part stays there. */
+  function changes(value: Value | undefined): boolean {
+    const map = value === undefined ? undefined : mapOf(value)
+    if (!map) return false
+    const entries = map.entries.filter(([entry]) => !AT_ONCE.includes(entry))
+    const looks = new Set(entries.map(([, inner]) => JSON.stringify(inner)))
+    const comesWithAnError = map.axis === "state" && entries.length === 1 && entries[0]![0] === "error"
+    return (
+      (CHANGING.includes(map.axis) && (looks.size > 1 || comesWithAnError)) ||
+      entries.some(([, inner]) => changes(inner))
+    )
+  }
+
+  test("have a movement wherever they change", () => {
+    const without = WRITTEN.flatMap(({ name, parts, motion = [] }) =>
+      Object.entries(parts).flatMap(([part, look]) =>
+        (["fill", "line", "ring", "color"] as const)
+          .filter((property) => changes(look[property]))
+          .filter((property) => !motion.some(({ what }) => what === `${part}.${property}`))
+          .map((property) => `${name}: ${part}.${property}`),
+      ),
+    )
+    expect(without).toEqual([])
+  })
+
+  test("of a Toggle move in d160, its line and its text too", () => {
+    for (const what of ["control.fill", "control.line", "label.color"])
+      expect(contract("Toggle").motion!.find((one) => one.what === what)).toMatchObject({
+        what,
+        duration: "{motion.duration.d160}",
+        curve: "{motion.curve.standard}",
+      })
+  })
+})
+
+test("a group of entries names every key that components.md gives to it", () => {
+  for (const name of ["RadioGroup", "ToggleGroup", "Tabs"]) {
+    const keys = (contract(name).keys ?? []).flatMap(({ key }) => key.split(", "))
+    expect(keys).toEqual(expect.arrayContaining(["ArrowLeft", "ArrowRight", "Home", "End", "Tab"]))
   }
 })
 
@@ -199,105 +323,674 @@ describe("the row of a Dropdown Menu", () => {
   })
 })
 
-describe("the cases that components.md and the tickets ask for", () => {
-  const events = (one: Case) => JSON.stringify(one.expect.events ?? null)
-  const keys = (one: Case) => one.do.flatMap(({ key }) => key ?? [])
-  const trees = (one: Case) => [one.expect.access ?? {}, ...Object.values(one.expect.accessOf ?? {})]
+describe("a Toast", () => {
+  const { parts, numbers } = contract("Toast")
 
-  const ASKED: [component: string, what: string, holds: (one: Case) => boolean][] = [
+  test("of several lines has the radius panel and 12 above and below, also without a description", () => {
+    expect(parts["severalLines"]).toMatchObject({ radius: "{radius.panel}", paddingY: "{space.s12}" })
+    expect(parts["severalLines"]!.about).toContain("a title that wraps")
+    // With a description there are always several lines, so both places say the same.
+    const { radius, paddingY } = parts["toast"]!
+    expect(at(radius, { description: "set" })).toEqual(at(parts["severalLines"]!.radius, {}))
+    expect(at(paddingY, { description: "set" })).toEqual(at(parts["severalLines"]!.paddingY, {}))
+  })
+
+  test("says when its time starts again, and what is announced", () => {
+    expect(numbers!["staysFor"]!.about).toContain("When it comes forward again, it has its whole time again.")
+    expect(parts["toast"]!.about).toContain("It announces its title and its description, not its action.")
+  })
+
+  test("changes its content at an update as a Badge changes its label", () => {
+    const [toast, badge] = [contract("Toast"), contract("Badge")]
+    const way = (one: Contract, what: string, when: string) => {
+      const { what: _what, when: _when, ...rest } = movement(one, what, when)
+      return rest
+    }
+    for (const property of ["y", "blur"]) {
+      expect(way(toast, `content.${property}`, "an update takes the old content away")).toEqual(
+        way(badge, `label.${property}`, "the old label or variant leaves"),
+      )
+      expect(way(toast, `content.${property}`, "an update brings the new content")).toEqual(
+        way(badge, `label.${property}`, "the new label or variant enters"),
+      )
+    }
+    expect(way(toast, "icon.color", "an update changes the variant")).toEqual(
+      way(badge, "label.color", "variant changes"),
+    )
+    expect(way(toast, "toast.width", "it comes forward, or an update changes its content")).toEqual(
+      way(badge, "badge.width", "the label changes"),
+    )
+  })
+})
+
+test("an empty Select shows the words of an empty Combobox", () => {
+  const { about: _select, ...select } = contract("Select").parts["empty"] ?? {}
+  const { about: _combobox, ...combobox } = contract("Combobox").parts["empty"]!
+  expect(select).toEqual(combobox)
+})
+
+test("a Combobox says what is active, what the chevron does and what is announced", () => {
+  const { input, chevron, highlight } = contract("Combobox").parts
+  expect(highlight!.about).toContain("the chosen row is active, and without a choice none is")
+  expect(highlight!.about).toContain("The first match becomes active as soon as something is typed")
+  expect(chevron!.about).toContain("closes the list")
+  expect(input!.about).toContain("A press on it while the list is open moves the caret")
+  expect(input!.about).toContain("active descendant only after an arrow key")
+})
+
+/** Whether everything in `part` stands in `whole` too. A list has to be the same, entry by entry. */
+function holds(part: unknown, whole: unknown): boolean {
+  if (typeof part !== "object" || part === null) return part === whole
+  if (typeof whole !== "object" || whole === null || Array.isArray(part) !== Array.isArray(whole))
+    return false
+  if (Array.isArray(part) && part.length !== (whole as unknown[]).length) return false
+  return Object.entries(part).every(([key, inner]) => holds(inner, whole[key as never]))
+}
+
+/** The ways to each text, number, yes or no and empty list in something. */
+const leavesOf = (one: unknown): string[][] =>
+  typeof one !== "object" || one === null || Object.keys(one).length === 0
+    ? [[]]
+    : Object.entries(one).flatMap(([key, inner]) => leavesOf(inner).map((way) => [key, ...way]))
+
+/** A copy in which something else stands at the end of one way. */
+const spoiled = <T>(one: T, way: string[]): T =>
+  changed(one, (copy) => {
+    let inner = copy as never as { [key: string]: never }
+    for (const key of way.slice(0, -1)) inner = inner[key]!
+    inner[way.at(-1)!] = "something else" as never
+  })
+
+type Asked = { [key in keyof Case]?: unknown }
+
+describe("the cases that components.md and the tickets ask for", () => {
+  const DISABLED = { disabled: true }
+  const RESPONSIVE = {
+    fixture: "with-media-and-actions",
+    with: { orientation: "responsive" },
+    do: [],
+  }
+  const BESIDE_THE_TITLE = ["media", "before", "title"]
+  const MODELS = [
+    { value: "kestrel-3-large-2026-11-preview" },
+    { value: "merlin-1-code", label: "merlin-1-code" },
+    { value: "merlin-1-code-mini", label: "merlin-1-code-mini" },
+  ]
+  const typed = (text: string) => [...text].map((_, end) => ["onQueryChange", text.slice(0, end + 1)])
+
+  const ASKED: [component: string, what: string, asked: Asked][] = [
     [
-      "ToggleGroup",
-      "Tab into a group without a choice fires nothing, and Space chooses the first item",
-      (one) => keys(one).join() === "Tab,Space" && events(one) === '[["onValueChange","system"]]',
+      "Toggle",
+      "disabled, it ignores the pointer and the keyboard",
+      {
+        with: DISABLED,
+        do: [{ press: "control" }, { key: "Space" }],
+        expect: { options: { pressed: false }, events: [], focus: null, access: DISABLED },
+      },
     ],
     [
       "ToggleGroup",
-      "Space adds an item to the list, in the order of the items",
-      (one) => events(one) === '[["onValueChange",["bold","italic"]]]',
+      "Tab into a group without a choice chooses nothing",
+      {
+        do: [{ key: "Tab" }],
+        expect: { options: { value: null }, events: [], focus: "item/system" },
+      },
+    ],
+    [
+      "ToggleGroup",
+      "Space then chooses the first item",
+      {
+        do: [{ key: "Tab" }, { key: "Space" }],
+        expect: {
+          options: { value: "system" },
+          events: [["onValueChange", "system"]],
+          focus: "item/system",
+        },
+      },
+    ],
+    [
+      "ToggleGroup",
+      "with several choices, ArrowRight only moves the focus",
+      {
+        with: { multiple: true, value: ["bold"] },
+        do: [{ focus: "item/bold" }, { key: "ArrowRight" }],
+        expect: { options: { value: ["bold"] }, events: [], focus: "item/italic" },
+      },
+    ],
+    [
+      "ToggleGroup",
+      "with several choices, Space adds the item to the list, in the order of the items",
+      {
+        with: { multiple: true, value: ["bold"] },
+        do: [{ focus: "item/bold" }, { key: "ArrowRight" }, { key: "Space" }],
+        expect: {
+          options: { value: ["bold", "italic"] },
+          events: [["onValueChange", ["bold", "italic"]]],
+          focus: "item/italic",
+        },
+      },
+    ],
+    [
+      "ToggleGroup",
+      "disabled, it ignores the pointer and the keyboard",
+      {
+        with: DISABLED,
+        do: [{ press: "item/system" }, { key: "Space" }],
+        expect: { options: { value: null }, events: [], focus: null, access: DISABLED },
+      },
     ],
     [
       "Tabs",
-      "a disabled tab takes no press and is announced as disabled",
-      (one) => "press" in (one.do[0] ?? {}) && trees(one).some((tree) => tree.disabled === true),
+      "a disabled tab ignores the pointer and the keyboard, and is announced as disabled",
+      {
+        with: { items: [{}, { value: "model", disabled: true }, {}], value: "general" },
+        do: [{ press: "tab/model" }, { key: "Space" }],
+        expect: {
+          options: { value: "general" },
+          events: [],
+          focus: null,
+          accessOf: { "tab/model": { role: "tab", disabled: true } },
+        },
+      },
     ],
     [
       "Checkbox",
       "a description and invalid are both announced",
-      (one) => trees(one).some((tree) => tree.description !== undefined && tree.invalid === true),
+      {
+        with: { description: "Only inside the project folder.", invalid: true },
+        do: [],
+        expect: { access: { description: "Only inside the project folder.", invalid: true } },
+      },
+    ],
+    [
+      "Checkbox",
+      "disabled, it ignores the pointer and the keyboard",
+      {
+        with: DISABLED,
+        do: [{ press: "square" }, { key: "Space" }],
+        expect: { options: { checked: false }, events: [], focus: null, access: DISABLED },
+      },
     ],
     [
       "RadioGroup",
       "ArrowRight goes to the next item",
-      (one) => keys(one).join() === "ArrowRight" && events(one) === '[["onValueChange","balanced"]]',
+      {
+        with: { value: "quick" },
+        do: [{ focus: "ring/quick" }, { key: "ArrowRight" }],
+        expect: {
+          options: { value: "balanced" },
+          events: [["onValueChange", "balanced"]],
+          focus: "ring/balanced",
+        },
+      },
     ],
     [
       "RadioGroup",
       "ArrowLeft goes to the item before",
-      (one) => keys(one).join() === "ArrowLeft" && events(one) === '[["onValueChange","quick"]]',
+      {
+        with: { value: "balanced" },
+        do: [{ focus: "ring/balanced" }, { key: "ArrowLeft" }],
+        expect: { options: { value: "quick" }, events: [["onValueChange", "quick"]], focus: "ring/quick" },
+      },
     ],
-    ["RadioGroup", "Enter fires nothing", (one) => keys(one).includes("Enter") && events(one) === "[]"],
+    [
+      "RadioGroup",
+      "neither Tab nor Enter chooses",
+      {
+        do: [{ key: "Tab" }, { key: "Enter" }],
+        expect: { options: { value: null }, events: [], focus: "ring/quick" },
+      },
+    ],
+    [
+      "RadioGroup",
+      "disabled, it ignores the pointer and the keyboard",
+      {
+        with: DISABLED,
+        do: [{ press: "ring/quick" }, { key: "Space" }],
+        expect: { options: { value: null }, events: [], focus: null, access: DISABLED },
+      },
+    ],
+    [
+      "Badge",
+      "without live, it is plain text",
+      { with: { label: "New" }, do: [], expect: { access: { role: "none", name: "New" } } },
+    ],
+    [
+      "Badge",
+      "without live, a new label is not announced by itself",
+      {
+        with: { label: "New" },
+        do: [{ set: { label: "Updated" } }],
+        expect: { announced: [], access: { role: "none", name: "Updated" } },
+      },
+    ],
     [
       "Item",
-      "in Flutter the actions stand below the text at 1200",
-      (one) =>
-        one.window?.width === 1200 &&
-        one.only?.join() === "flutter" &&
-        one.expect.place?.[0]?.[1] === "below",
+      "in responsive the actions stand below the text at 639",
+      {
+        ...RESPONSIVE,
+        window: { width: 639, height: 800 },
+        only: ["web", "egui"],
+        expect: { place: [["actions", "below", "description"], BESIDE_THE_TITLE] },
+      },
+    ],
+    [
+      "Item",
+      "in responsive the actions stand beside the text at 640",
+      {
+        ...RESPONSIVE,
+        window: { width: 640, height: 800 },
+        only: ["web", "egui"],
+        expect: { place: [["actions", "after", "description"], BESIDE_THE_TITLE] },
+      },
+    ],
+    [
+      "Item",
+      "in Flutter they stand below the text at 1200 too",
+      {
+        ...RESPONSIVE,
+        window: { width: 1200, height: 800 },
+        only: ["flutter"],
+        expect: { place: [["actions", "below", "description"], BESIDE_THE_TITLE] },
+      },
     ],
     [
       "Input",
-      "Enter fires nothing with readOnly",
-      (one) => keys(one).includes("Enter") && events(one) === "[]",
+      "with readOnly, Enter fires nothing",
+      {
+        with: { readOnly: true },
+        do: [{ focus: "control" }, { key: "Enter" }],
+        expect: { events: [], focus: "control" },
+      },
+    ],
+    [
+      "Input",
+      "with readOnly, the text can be selected and nothing changes",
+      {
+        with: { value: "abc", readOnly: true },
+        do: [{ focus: "control" }, { type: "x" }, { key: "End" }, { key: "Shift+Home" }],
+        expect: { options: { value: "abc" }, events: [], focus: "control", selection: "abc" },
+      },
+    ],
+    [
+      "Input",
+      "disabled, it ignores the pointer and the keyboard",
+      {
+        with: DISABLED,
+        do: [{ press: "control" }, { type: "kes" }, { key: "Enter" }],
+        expect: { options: { value: "" }, events: [], focus: null, access: DISABLED },
+      },
     ],
     [
       "Textarea",
       "a third line makes it 20 higher",
-      (one) => one.expect.size?.["control"]?.height === 64 + 20 && keys(one).length === 2,
+      {
+        do: [
+          { focus: "control" },
+          { type: "1" },
+          { key: "Enter" },
+          { type: "2" },
+          { key: "Enter" },
+          { type: "3" },
+        ],
+        expect: { options: { value: "1\n2\n3" }, size: { control: { height: 64 + 20 } } },
+      },
     ],
     [
       "Textarea",
       "the ninth line does not",
-      (one) => one.expect.size?.["control"]?.height === 24 + 8 * 20 && keys(one).length === 8,
+      {
+        do: [
+          { focus: "control" },
+          { type: "1" },
+          ...["2", "3", "4", "5", "6", "7", "8", "9"].flatMap((line) => [{ key: "Enter" }, { type: line }]),
+        ],
+        expect: {
+          options: { value: "1\n2\n3\n4\n5\n6\n7\n8\n9" },
+          size: { control: { height: 24 + 8 * 20 } },
+        },
+      },
+    ],
+    [
+      "Textarea",
+      "disabled, it ignores the pointer and the keyboard",
+      {
+        with: DISABLED,
+        do: [{ press: "control" }, { type: "kes" }, { key: "Enter" }],
+        expect: { options: { value: "" }, events: [], focus: null, access: DISABLED },
+      },
     ],
     [
       "InputGroup",
       "both texts and the description of the Field are announced",
-      (one) => trees(one).some((tree) => tree.description === "$ per day Sessions stop at this amount."),
+      {
+        fixture: "limit-in-a-field",
+        with: { start: "$", end: "per day" },
+        expect: { accessOf: { "input.control": { description: "$ per day Sessions stop at this amount." } } },
+      },
     ],
     [
       "InputGroup",
-      "the text, the icon and the Buttons stand in this order",
-      (one) => one.expect.place?.length === 2,
+      "at the end the text stands before the icon, and the icon before the Buttons",
+      {
+        fixture: "with-button",
+        with: { end: "per day", endIcon: "info" },
+        do: [],
+        expect: {
+          place: [
+            ["endText", "before", "endIcon"],
+            ["endIcon", "before", "reset.control"],
+          ],
+        },
+      },
     ],
     [
       "InputGroup",
-      "a disabled Input disables the Buttons too",
-      (one) => trees(one).filter((tree) => tree.disabled === true).length === 2,
+      "with a disabled Input nothing takes the pointer or the keyboard, and the Input fires nothing",
+      {
+        fixture: "counted-disabled",
+        do: [
+          { press: "input.control" },
+          { type: "7" },
+          { key: "Enter" },
+          { press: "reset.control" },
+          { key: "Enter" },
+        ],
+        expect: {
+          focus: null,
+          accessOf: {
+            "input.control": { value: "40.00", disabled: true },
+            "reset.control": { disabled: true },
+            "count.badge": { name: "0 events" },
+          },
+        },
+      },
     ],
-    ["Field", "required is announced", (one) => trees(one).some((tree) => tree.required === true)],
+    [
+      "InputGroup",
+      "a value that the application sets shows, and the Input fires nothing",
+      {
+        fixture: "counted",
+        do: [{ press: "reset.control" }],
+        expect: { accessOf: { "input.control": { value: "25.00" }, "count.badge": { name: "0 events" } } },
+      },
+    ],
+    [
+      "Field",
+      "required is announced",
+      {
+        fixture: "with-input",
+        with: { required: true },
+        expect: { accessOf: { "input.control": { required: true } } },
+      },
+    ],
     [
       "Field",
       "a press on the label puts the caret into the Input",
-      (one) => one.do[0]?.press === "label" && one.expect.focus === "input.control",
+      { fixture: "with-input", do: [{ press: "label" }], expect: { focus: "input.control" } },
     ],
     [
       "Dialog",
       "the title is a heading of level 2",
-      (one) => trees(one).some((tree) => tree.role === "heading" && tree.level === 2),
+      { expect: { accessOf: { title: { role: "heading", level: 2, name: "Add a command" } } } },
     ],
     [
       "Popover",
       "a press outside closes it",
-      (one) => one.do.some(({ press }) => press === "outside.control"),
+      {
+        do: [{ focus: "trigger.control" }, { key: "Enter" }, { press: "outside.control" }],
+        expect: {
+          events: [
+            ["onOpenChange", true],
+            ["onOpenChange", false],
+          ],
+          visible: { panel: false },
+        },
+      },
     ],
     [
       "DropdownMenu",
       "the event of a radio row carries that row",
-      (one) => events(one).includes('"row/compact.onValueChange"'),
+      {
+        do: [{ focus: "trigger.control" }, { key: "ArrowUp" }, { key: "Space" }],
+        expect: {
+          events: [
+            ["onOpenChange", true],
+            ["row/compact.onValueChange", "compact"],
+          ],
+          visible: { panel: true },
+        },
+      },
+    ],
+    [
+      "Toast",
+      "F6 goes to the toast itself when it has no action",
+      {
+        fixture: "toaster",
+        do: [{ press: "notify.control" }, { key: "F6" }],
+        expect: { focus: "toast" },
+      },
+    ],
+    [
+      "Toast",
+      "its title and its description are announced, without its action",
+      {
+        fixture: "toaster",
+        with: {
+          title: "Command removed",
+          description: "The agent asks before it runs again.",
+          action: { label: "Undo" },
+        },
+        do: [{ press: "notify.control" }],
+        expect: { announced: ["Command removed The agent asks before it runs again."] },
+      },
+    ],
+    [
+      "Select",
+      "without an option it opens and says so, and Enter does nothing there",
+      {
+        with: { options: [] },
+        do: [{ focus: "trigger" }, { key: "Enter" }, { key: "Enter" }],
+        expect: {
+          options: { open: true, value: null },
+          events: [["onOpenChange", true]],
+          visible: { empty: true },
+        },
+      },
+    ],
+    [
+      "Select",
+      "disabled, it ignores the pointer and the keyboard",
+      {
+        with: { value: "md", ...DISABLED },
+        do: [{ press: "trigger" }, { key: "Enter" }, { key: "l" }],
+        expect: { options: { open: false, value: "md" }, events: [], focus: null, access: DISABLED },
+      },
+    ],
+    [
+      "Combobox",
+      "disabled, it ignores the pointer and the keyboard",
+      {
+        with: DISABLED,
+        do: [{ press: "trigger" }, { type: "kes" }, { key: "Enter" }],
+        expect: {
+          options: { open: false, value: null, query: "" },
+          events: [],
+          focus: null,
+          access: DISABLED,
+        },
+      },
+    ],
+    [
+      "Combobox",
+      "of several matches Enter chooses the first",
+      {
+        with: { options: MODELS },
+        do: [{ press: "trigger" }, { type: "merlin" }, { key: "Enter" }],
+        expect: {
+          options: { open: false, value: "merlin-1-code", query: "" },
+          events: [
+            ["onOpenChange", true],
+            ...typed("merlin"),
+            ["onValueChange", "merlin-1-code"],
+            ["onQueryChange", ""],
+            ["onOpenChange", false],
+          ],
+        },
+      },
+    ],
+    [
+      "Combobox",
+      "an arrow key goes on to the next match",
+      {
+        with: { options: MODELS },
+        do: [{ press: "trigger" }, { type: "merlin" }, { key: "ArrowDown" }, { key: "Enter" }],
+        expect: { options: { open: false, value: "merlin-1-code-mini" } },
+      },
+    ],
+    [
+      "Combobox",
+      "typing alone announces no row",
+      {
+        with: { options: MODELS },
+        do: [{ press: "trigger" }, { type: "merlin" }],
+        expect: { announced: [], focus: "input" },
+      },
+    ],
+    [
+      "Combobox",
+      "in Flutter the row that an arrow key reaches is announced, and the focus stays in the field",
+      {
+        with: { options: MODELS },
+        do: [{ press: "trigger" }, { type: "merlin" }, { key: "ArrowDown" }],
+        expect: { announced: ["merlin-1-code-mini"], focus: "input" },
+        only: ["flutter"],
+      },
     ],
   ]
-  for (const [name, what, holds] of ASKED)
-    test(`${name}: ${what}`, () => expect(contract(name).cases.filter(holds).length).toBeGreaterThan(0))
+
+  for (const [name, what, asked] of ASKED)
+    test(`${name}: ${what}`, () => {
+      const found = contract(name).cases.filter((one) => holds(asked, one))
+      expect(found.length).toBeGreaterThan(0)
+      // Whatever is asked for has a say: with something else in its place, or without the last step, the
+      // case is no longer the one.
+      for (const way of leavesOf(asked)) expect(holds(asked, spoiled(found[0]!, way))).toBe(false)
+      if (asked.do && found[0]!.do.length > 0)
+        expect(
+          holds(
+            asked,
+            changed(found[0]!, (copy) => copy.do.pop()),
+          ),
+        ).toBe(false)
+    })
+})
+
+describe("a part that exists several times", () => {
+  /** Everything of a case or an example that names a part, with the event `row/copy-path.onPress` too. */
+  const partsIn = ({ do: steps = [], expect }: Pick<Example, "do"> & Partial<Case>): string[] =>
+    [
+      ...steps.flatMap(({ focus, press, hover, hold }) => [focus, press, hover, hold?.part]),
+      expect?.focus,
+      ...[expect?.visible, expect?.accessOf, expect?.size].flatMap((parts) => Object.keys(parts ?? {})),
+      ...(expect?.place ?? []).flatMap(([part, , other]) => [part, other]),
+      ...(expect?.events ?? []).map(([event]) => event.replace(/\.on[A-Z]\w*$/, "")),
+    ].filter((part) => typeof part === "string")
+
+  /** The field of every entry in some options, also of the entries in an entry. */
+  const fieldsIn = (one: unknown, field: string): string[] =>
+    typeof one !== "object" || one === null
+      ? []
+      : Object.entries(one).flatMap(([key, inner]) =>
+          key === field && typeof inner === "string" ? [inner] : fieldsIn(inner, field),
+        )
+
+  const asName = (label: string) => label.toLowerCase().replaceAll(" ", "-")
+  const quoted = (about: string, sign: string) => about.split(sign).filter((_, index) => index % 2 === 1)
+
+  /** The parts that no entry has. In a menu an entry is called by its label, elsewhere by its value. */
+  const unknownIn = (one: Contract, scene: Example | Case): string[] => {
+    const isMenu = one.name === "DropdownMenu"
+    const about = one.fixtures?.[scene.fixture ?? ""]?.about ?? ""
+    const given = [scene.with, ...(scene.do ?? []).map(({ set }) => set)]
+    const lists = Object.keys(one.options).filter((name) => one.options[name]!.type === "list")
+    const entries = given.flatMap((options) => lists.map((list) => options?.[list]))
+    const own = isMenu
+      ? [...fieldsIn(entries, "label"), ...quoted(about, '"')].map(asName)
+      : fieldsIn(entries, "value")
+    return partsIn(scene).filter((part) => {
+      const [, use, entry] = /^(?:([^./]+)\.)?[^./]+\/(.+)$/.exec(part) ?? []
+      if (entry === undefined) return false
+      // The entries of another component stand in the fixture that brings it along.
+      return !(use === undefined ? own : quoted(about, "`")).includes(entry)
+    })
+  }
+
+  test("is named after the value of its entry, and a row of a menu after its label", () => {
+    const unknown = design.contracts.flatMap((one) =>
+      [...one.cases, ...examples(one.name)].flatMap((scene) =>
+        unknownIn(one, scene).map((part) => `${one.name}, ${"it" in scene ? scene.it : scene.name}: ${part}`),
+      ),
+    )
+    expect(unknown).toEqual([])
+  })
+
+  test("is found under the name of no entry", () => {
+    const label = contract("Label")
+    const scene = label.cases.find(({ fixture }) => fixture === "with-radio-group")!
+    const steps = (part: string) => ({ ...scene, do: [{ hover: part }], expect: {} })
+    expect(unknownIn(label, steps("group.ring/balanced"))).toEqual([])
+    expect(unknownIn(label, steps("group.ring/Balanced"))).toEqual(["group.ring/Balanced"])
+
+    const size = { name: "rows", with: { options: [{ value: "lg", label: "Large" }] } }
+    const hovers = (part: string) => ({ ...size, do: [{ hover: part }] })
+    expect(unknownIn(contract("Select"), hovers("row/lg"))).toEqual([])
+    expect(unknownIn(contract("Select"), hovers("row/large"))).toEqual(["row/large"])
+  })
+})
+
+describe("the fixtures", () => {
+  // What the builders of these components had at the base of their tickets.
+  const HAD: { [component: string]: string[] } = {
+    Tabs: ["Button", "Switch"],
+    Badge: ["Button", "Switch", "Spinner"],
+    Card: ["Button", "Switch", "Spinner"],
+    Item: ["Button", "Switch", "Spinner"],
+    Separator: ["Button", "Switch", "Spinner"],
+    Typography: ["Button", "Switch", "Spinner"],
+    Popover: ["Button"],
+  }
+
+  for (const [name, had] of Object.entries(HAD))
+    test(`of ${name} hold ${had.join(", ")} and plain text only`, () => {
+      const others = COMPONENTS.filter((one) => one.name !== name && !had.includes(one.name))
+      for (const { about, uses } of Object.values(contract(name).fixtures ?? {})) {
+        expect(Object.values(uses).filter((component) => !had.includes(component))).toEqual([])
+        const words = about.replaceAll(/"[^"]*"/g, "")
+        expect(others.filter(({ title }) => words.includes(title)).map(({ title }) => title)).toEqual([])
+      }
+    })
+
+  test("give each plain text its style and its colour", () => {
+    const abouts = design.contracts.flatMap(({ fixtures = {} }) =>
+      Object.values(fixtures).map(({ about }) => about),
+    )
+    const plain = abouts
+      .flatMap((about) => about.split(/(?<=\.) (?=[A-Z])/))
+      .filter((one) => /plain text/.test(one))
+    expect(plain.length).toBeGreaterThan(3)
+    for (const sentence of plain)
+      expect(sentence).toMatch(/`(body|label|caption)` (and|in) `(foreground|mutedForeground)`/)
+  })
+
+  test("of a panel stand in the window of each example", () => {
+    // The page of an example keeps 12 on each side of it.
+    for (const name of ["Popover", "Tooltip"])
+      for (const { name: example, fixture, window } of examples(name)) {
+        const height = Number(/ (\d+) high\./.exec(contract(name).fixtures![fixture!]!.about)?.[1])
+        expect({ example, fits: height + 24 <= (window?.height ?? 800) }).toEqual({ example, fits: true })
+      }
+  })
 })
 
 describe("the examples", () => {
@@ -311,16 +1004,65 @@ describe("the examples", () => {
     expect(without).toEqual([])
   })
 
+  /** An example with the defaults of the options that it leaves out. */
+  const whole = (name: string, example: Example) => ({
+    ...example,
+    with: {
+      ...Object.fromEntries(Object.entries(contract(name).options).map(([key, one]) => [key, one.default])),
+      ...example.with,
+    },
+  })
+
   test("show what their name says", () => {
-    const fixtureOf = (name: string, example: string) =>
-      examples(name).find((one) => one.name === example)?.fixture
-    expect(fixtureOf("Card", "with-footer")).toBe("with-footer")
-    expect(fixtureOf("Card", "with-action")).toBe("with-action")
-    for (const orientation of ["horizontal", "vertical", "responsive"])
-      expect(fixtureOf("Item", orientation)).toBe("with-media-and-actions")
-    expect(fixtureOf("Separator", "vertical")).toBe("in-a-row")
+    const ROW = "with-media-and-actions"
+    const SAID: [component: string, Partial<Example> & { name: string }][] = [
+      ["Card", { name: "with-footer", fixture: "with-footer" }],
+      ["Card", { name: "with-action", fixture: "with-action" }],
+      ["Item", { name: "horizontal", fixture: ROW, with: { orientation: "horizontal" } }],
+      ["Item", { name: "vertical", fixture: ROW, with: { orientation: "vertical" } }],
+      ["Item", { name: "responsive", fixture: ROW, with: { orientation: "responsive" } }],
+      ["Separator", { name: "horizontal", with: { orientation: "horizontal" } }],
+      ["Separator", { name: "vertical", fixture: "in-a-row", with: { orientation: "vertical" } }],
+      [
+        "Toast",
+        {
+          name: "focus",
+          with: { action: { label: "Undo" } },
+          do: [{ press: "notify.control" }, { key: "F6" }],
+        },
+      ],
+      [
+        "Toast",
+        {
+          name: "focus-without-action",
+          with: { action: undefined },
+          do: [{ press: "notify.control" }, { key: "F6" }],
+        },
+      ],
+      ["Select", { name: "no-results", with: { options: [], open: true } }],
+      ["Popover", { name: "higher-than-its-window", fixture: "rules", with: { open: true } }],
+    ]
+    for (const [name, said] of SAID) {
+      const found = examples(name).filter((one) => holds(said, whole(name, one)))
+      expect({ name, example: said.name, found: found.length }).toEqual({
+        name,
+        example: said.name,
+        found: 1,
+      })
+      for (const way of leavesOf(said)) expect(holds(said, spoiled(whole(name, found[0]!), way))).toBe(false)
+    }
     expect(examples("Tabs").every(({ fixture }) => fixture === "settings")).toBe(true)
     expect(examples("Toast").every(({ fixture }) => fixture === "toaster")).toBe(true)
+  })
+
+  test("of a Badge are live where the label is the state of a connection", () => {
+    const states = examples("Badge").filter(({ with: options }) =>
+      /connect/i.test(String(options?.["label"])),
+    )
+    expect(states.length).toBeGreaterThan(5)
+    expect(states.filter(({ with: options }) => options?.["live"] !== true).map(({ name }) => name)).toEqual(
+      [],
+    )
   })
 
   test("show a long text, or a list that is longer than its place", () => {
@@ -330,12 +1072,12 @@ describe("the examples", () => {
         : typeof value === "object" && value !== null
           ? Math.max(0, ...Object.values(value).map(longest))
           : 0
-    // A Separator has no text. That of a Label stays short, because it is the name of a control.
     const isLong = ({ name, with: options }: Example) =>
       name === "long-list" || (name === "long-text" && longest(options) >= 25)
+    // These three have no text that an application gives them and that is drawn.
     const without = design.contracts
       .map(({ name }) => name)
-      .filter((name) => !["Spinner", "Switch", "Separator", "Label"].includes(name))
+      .filter((name) => !["Spinner", "Switch", "Separator"].includes(name))
       .filter((name) => !examples(name).some(isLong))
     expect(without).toEqual([])
   })
