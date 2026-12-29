@@ -1,9 +1,9 @@
 <script lang="ts">
   // One item of a Toggle Group.
   import type { Gliding } from "../shared/glide.svelte"
+  import IconAndLabel from "../shared/icon-and-label.svelte"
   import Pill from "../shared/pill.svelte"
   import { pressable } from "../shared/press.svelte"
-  import Icon from "../theme/icon.svelte"
   import { toggleGroupMotion, type ToggleGroupItem } from "./look"
 
   type Props = {
@@ -38,17 +38,13 @@
   })
 </script>
 
-{#snippet inside()}
-  {#if item.icon !== undefined}
-    <span class="pm-toggle-group-icon icon">
-      {#if typeof item.icon === "string"}
-        <Icon name={item.icon} width="100%" height="100%" />
-      {:else}
-        {@render item.icon()}
-      {/if}
-    </span>
-  {/if}
-  {#if !item.labelHidden}<span>{item.label}</span>{/if}
+{#snippet inside(isCopy: boolean)}
+  <IconAndLabel
+    icon={item.icon}
+    iconClass="pm-toggle-group-icon"
+    label={item.labelHidden ? undefined : item.label}
+    {isCopy}
+  />
 {/snippet}
 
 <button
@@ -70,7 +66,7 @@
   onkeydown={onKey}
   {@attach (element) => glide.entry(value, element)}
 >
-  <span class={["own", { dimmed: isDimmed && isPassed }]}>{@render inside()}</span>
+  <span class={["own", { dimmed: isDimmed && isPassed }]}>{@render inside(false)}</span>
   <Pill
     value={item.value}
     {isChosen}
@@ -80,7 +76,7 @@
     pillClass="pm-toggle-group-pill"
     textClass="pm-toggle-group-chosen-text"
   >
-    {@render inside()}
+    {@render inside(true)}
   </Pill>
 </button>
 
@@ -98,11 +94,6 @@
       white-space: nowrap;
       transition: color var(--pm-toggle-group-fade);
       --pm-press-area: var(--pm-toggle-group-press-area);
-    }
-
-    /* A press on it is one on the row, which takes no focus. */
-    .item:disabled {
-      pointer-events: none;
     }
 
     /* Its focus line lies over the pill of its neighbour. */
@@ -124,18 +115,6 @@
       display: flex;
       align-items: center;
       gap: inherit;
-    }
-
-    .icon {
-      display: grid;
-      grid-template: 100% / 100%;
-      flex: none;
-    }
-
-    .icon > :global(:is(svg, img)) {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
     }
   }
 </style>

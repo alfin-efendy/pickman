@@ -7,6 +7,7 @@
   import { reportEntries, withoutRepeats } from "../shared/entries"
   import { describedBy, fieldScope } from "../shared/field-scope"
   import { gliding } from "../shared/glide.svelte"
+  import { keepFocus } from "../shared/keep-focus.svelte"
   import { reportUnnamed } from "../shared/named"
   import { onReset } from "../shared/reset"
   import type { Props, Rest } from "../shared/rest"
@@ -40,20 +41,25 @@
     kind: "place",
   })
 
+  let list = $state<HTMLElement>()
+  keepFocus(
+    () => entries,
+    () => list,
+  )
+
   function choose(it: string) {
     if (it === chosen?.value) return
     value = it
     onValueChange?.(it)
   }
 
-  function key(event: KeyboardEvent, index: number) {
+  function key(event: KeyboardEvent, item: (typeof entries)[number]) {
     if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
-    const next = nextInGroup(entries, index, event.key, { direction: "both", loop: true })
+    const next = nextInGroup(entries, item, event.key, { direction: "both", loop: true })
     if (next === undefined) return
     event.preventDefault()
-    const to = entries[next]!.value
-    glide.elementOf(to)?.focus()
-    choose(to)
+    glide.elementOf(next.value)?.focus()
+    choose(next.value)
   }
 
   $effect(() => {
@@ -79,8 +85,8 @@
   {@attach onReset(() => (value = start))}
   {@attach reportUnnamed("RadioGroup", () => ({ label, field: field.label }))}
 >
-  <div data-part="list" class="pm-radio-group-list list">
-    {#each entries as item, index (item.value)}
+  <div bind:this={list} data-part="list" class="pm-radio-group-list list">
+    {#each entries as item (item.value)}
       <Item
         {item}
         isChosen={item === chosen}
@@ -89,7 +95,7 @@
         isInOrder={item === inOrder}
         {glide}
         onChoose={() => choose(item.value)}
-        onKey={(event) => key(event, index)}
+        onKey={(event) => key(event, item)}
       />
     {/each}
   </div>

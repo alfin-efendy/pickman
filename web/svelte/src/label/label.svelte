@@ -32,14 +32,18 @@
   }
 
   /**
-   * The browser presses a single control by itself. Of a group it knows nothing: that gives the focus to
-   * its entry in the order of Tab, which is the chosen one, and nothing changes.
+   * The browser presses the control by itself, which is right for a Checkbox and a Switch, and gives the focus
+   * to a field. Everything else only gets the focus: a group at its entry in the order of Tab, which is the
+   * chosen one, and a button without being pressed.
    */
   const leads: Attachment<HTMLElement> = (element) => {
-    const press = () => {
-      const group = named()
-      if (group?.matches("[role=radiogroup], [role=group]"))
-        group.querySelector<HTMLElement>("[tabindex='0']:enabled")?.focus(BY_PRESS)
+    const press = (event: MouseEvent) => {
+      const target = named()
+      if (!target || target.matches("[role=checkbox], [role=switch], input, textarea, select")) return
+      event.preventDefault()
+      const isGroup = target.matches("[role=radiogroup], [role=group]")
+      const entry = isGroup ? target.querySelector<HTMLElement>("[tabindex='0']:enabled") : target
+      entry?.focus(BY_PRESS)
     }
     element.addEventListener("click", press)
     return () => element.removeEventListener("click", press)

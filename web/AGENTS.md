@@ -181,6 +181,10 @@ how they go together.
   that is dimmed may be no layer of its own for that long: it dims its two texts instead.
 - `<ScrollRow>` in `scroll-row.svelte` holds the entries. It reaches out of the list by as much as a focus line
   does, and the list cuts it off again while no line is there.
+- `<IconAndLabel>` in `icon-and-label.svelte` is what stands in an entry and once more in the pill. An icon of the
+  application loses its ids in the copy and is `inert` there.
+- `keepFocus(…)` in `keep-focus.svelte.ts` gives the focus back to the entry that had it when the application sorts the
+  entries: a browser takes it from an element that changes its place.
 - An entry of a group is a component of its own, because each one calls `pressable`. `withoutRepeats` and
   `reportEntries` in `entries.ts` treat two entries with one value.
 - `<ChoiceRow>` in `choice-row.svelte` is a square or a ring with its texts. The control inside is a small

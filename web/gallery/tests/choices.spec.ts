@@ -436,6 +436,17 @@ test.describe("a Label", () => {
     })
   })
 
+  test("only gives the focus to a Toggle and to a Button", async ({ open }) => {
+    for (const kind of ["toggle", "button"])
+      await open("labels", { with: { kind } }, async (page) => {
+        await press(page, "other")
+        expect((await focused(page)).role, kind).toBe(null)
+        expect(await page.evaluate(() => document.activeElement?.id)).toBe("it")
+        expect(await events(page)).toEqual([])
+        expect(await page.locator("[data-state-focus]").count()).toBe(0)
+      })
+  })
+
   test("gives its text to the control as its name, and without it the control has its own", async ({
     open,
   }) => {

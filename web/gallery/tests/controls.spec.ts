@@ -18,7 +18,6 @@ import {
   set,
   settle,
   statesOf,
-  styleOf,
   test,
   type Box,
 } from "./controls/controls"

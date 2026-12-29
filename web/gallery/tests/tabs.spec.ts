@@ -124,6 +124,7 @@ test("the panel takes the focus and shows its line only where nothing in it can"
     await page.keyboard.press("Tab")
     await draw(page)
     expect(await focus(page)).toBe("panel/general")
+    await expect(page.getByRole("tabpanel", { name: "General", exact: true })).toBeFocused()
     expect(
       await styleOf(
         page,

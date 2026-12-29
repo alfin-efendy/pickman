@@ -253,6 +253,7 @@ test.describe("a Toggle Group with several choices", () => {
       await wait(page, 80)
       const share = curveAt(curves.out, 0.5)
       expect((await pills(page))[0]!.opacity).toBeCloseTo(share, 2)
+      expect(await page.locator("[data-part=chosenText]").count()).toBe(2)
       await settle(page)
       await page.mouse.click(dark.left + 10, (dark.top + dark.bottom) / 2)
       await wait(page, 80)
@@ -267,6 +268,38 @@ test.describe("a Toggle Group with several choices", () => {
         ["onValueChange", ["system"]],
       ])
       expect(await optionsNow(page)).toMatchObject({ value: ["system"] })
+    })
+  })
+
+  test("chooses the first one of two items with one value, and tells the value once", async ({ open }) => {
+    const twice = [...items, { value: "light", label: "Light again" }]
+    await open(
+      "ToggleGroup",
+      { with: { ...several, items: twice, value: ["light", "light"] } },
+      async (page) => {
+        const pressed = () =>
+          page
+            .getByRole("button", { pressed: true })
+            .evaluateAll((all) => all.map((one) => one.getAttribute("data-part")))
+        expect(await pressed()).toEqual(["item/light"])
+        await page.getByRole("button", { name: "System" }).click()
+        await page.getByRole("button", { name: "Light" }).click()
+        await page.getByRole("button", { name: "Light" }).click()
+        expect(await events(page)).toEqual([
+          ["onValueChange", ["system", "light"]],
+          ["onValueChange", ["system"]],
+          ["onValueChange", ["system", "light"]],
+        ])
+      },
+    )
+  })
+
+  test("is entered with Tab at the first chosen item that is not disabled", async ({ open }) => {
+    const off = items.map((item) => ({ ...item, disabled: item.value === "system" }))
+    const given = { ...several, items: off, value: ["system", "dark"] }
+    await open("ToggleGroup", { with: given }, async (page) => {
+      await page.keyboard.press("Tab")
+      expect(await focusedPart(page)).toBe("item/dark")
     })
   })
 
@@ -298,6 +331,78 @@ test.describe("a Toggle Group with several choices", () => {
   })
 })
 
+test("the focus stays with its entry when the application sorts the entries or adds one", async ({
+  open,
+}) => {
+  for (const [kind, part] of [
+    ["toggle-group", "item"],
+    ["multiple", "item"],
+    ["tabs", "tab"],
+    ["radio-group", "ring"],
+  ] as const)
+    for (const order of ["bca", "cba", "xabc", "cxab"])
+      await open("moving-entries", { with: { kind } }, async (page) => {
+        await page.keyboard.press("Tab")
+        if (kind === "multiple") await page.keyboard.press("ArrowRight")
+        await draw(page)
+        expect(await focusedPart(page)).toBe(`${part}/b`)
+        await set(page, { order })
+        await settle(page)
+        expect(await focusedPart(page), `${kind}, ${order}`).toBe(`${part}/b`)
+        expect(await statesOf(page, `${part}/b`)).toEqual(["focus"])
+        // The next key goes from there, and Tab comes back there.
+        const inOrder = await page
+          .locator("[data-entry] [tabindex='0'], [data-entry][tabindex='0']")
+          .evaluateAll((all) => all.map((one) => one.getAttribute("data-part")))
+        expect(inOrder).toEqual([`${part}/b`])
+        await page.keyboard.press("ArrowRight")
+        await draw(page)
+        const next = order[(order.indexOf("b") + 1) % order.length]
+        expect(await focusedPart(page)).toBe(`${part}/${next}`)
+      })
+})
+
+test("nobody gets the focus who did not have it when the entries are sorted", async ({ open }) => {
+  await open("moving-entries", {}, async (page) => {
+    await set(page, { order: "cba" })
+    expect(await focusedPart(page)).toBe(null)
+  })
+})
+
+test("the copy of an icon in the pill brings no second id, no press, no focus and no name", async ({
+  open,
+}) => {
+  for (const kind of ["toggle-group", "tabs"] as const)
+    await open("icon-in-a-pill", { with: { kind } }, async (page) => {
+      const seen = await page.evaluate(() => {
+        const copy = document.querySelector("[data-part=chosenText]")!
+        const { left, top, width, height } = copy.querySelector("svg")!.getBoundingClientRect()
+        const there = document.elementFromPoint(left + width / 2, top + height / 2)
+        return {
+          mine: document.querySelectorAll("#mine").length,
+          shade: document.querySelectorAll("#shade").length,
+          isOutsideTheCopy: !copy.querySelector("#mine, #shade"),
+          pressesTheCopy: copy.contains(there),
+        }
+      })
+      expect(seen).toEqual({ mine: 1, shade: 1, isOutsideTheCopy: true, pressesTheCopy: false })
+      await expect(page.getByRole("img", { name: "Mine" })).toHaveCount(1)
+      for (let presses = 0; presses < 4; presses++) {
+        await page.keyboard.press("Tab")
+        expect(
+          await page.evaluate(() => document.activeElement?.closest("[data-part=chosenText]") ?? null),
+        ).toBe(null)
+      }
+      // The copy that comes on the way of the pill has none either.
+      await page
+        .locator("[data-entry]")
+        .last()
+        .click({ position: { x: 5, y: 5 } })
+      await wait(page, 60)
+      expect(await page.locator("#mine").count()).toBe(1)
+    })
+})
+
 test("Tab skips a group of which every entry is disabled", async ({ open }) => {
   const off = items.map((item) => ({ ...item, disabled: true }))
   for (const { name } of GROUPS)
@@ -320,7 +425,11 @@ test("an arrow key with Alt or Ctrl belongs to the browser", async ({ open }) =>
 })
 
 test("with stretch all entries are equally wide, also with labels of different length", async ({ open }) => {
-  const other = [...items, { value: "contrast", label: "High contrast, as this device has it" }]
+  const other = [
+    { value: "a", label: "A" },
+    ...items,
+    { value: "contrast", label: "High contrast, as this device has it" },
+  ]
   for (const { name, part } of GROUPS)
     for (const width of [900, 400])
       await open(
@@ -331,9 +440,31 @@ test("with stretch all entries are equally wide, also with labels of different l
             other.map(async ({ value }) => (await boxOf(page, `${part}/${value}`)).width),
           )
           for (const one of widths) expect(one).toBeCloseTo(widths[0]!, 1)
+          // As wide as the widest one needs: its text and 14 on each side.
+          const text = page.locator(`[data-part="${part}/contrast"] > span`).first()
+          expect(widths[0]).toBeGreaterThanOrEqual((await text.boundingBox())!.width + 28)
           expect((await boxOf(page, "list")).width).toBeCloseTo(Math.min(720, width - 32), 1)
         },
       )
+})
+
+test("a narrow entry has a press area of at least 24 by 24, which no neighbour takes", async ({ open }) => {
+  const narrow = ["i", "l", "j"].map((value) => ({ value, label: value }))
+  for (const { name, part } of GROUPS)
+    await open(name, { with: { label: "Letters", items: narrow, value: "none" } }, async (page) => {
+      const { x, y } = await middleOf(page, `${part}/l`)
+      for (const [across, down] of [
+        [-11.5, 0],
+        [11.5, 0],
+        [0, -11.5],
+        [0, 11.5],
+      ] as const) {
+        await set(page, { value: "none" })
+        await page.mouse.click(x + across, y + down)
+        expect((await events(page)).at(-1)).toEqual(["onValueChange", "l"])
+      }
+      expect(await events(page)).toHaveLength(4)
+    })
 })
 
 test("the list is as wide as its content where nobody stretches it", async ({ open }) => {
@@ -430,6 +561,12 @@ test.describe("in a room that is too narrow", () => {
         await set(page, { value: "system" })
         await settle(page)
         expect((await boxOf(page, `${part}/system`)).left).toBeGreaterThanOrEqual(room.left)
+        // Also while the focus is on another entry in the list, where it stays.
+        await page.keyboard.press("Tab")
+        await set(page, { value: "contrast" })
+        await settle(page)
+        expect((await boxOf(page, `${part}/contrast`)).right).toBeLessThanOrEqual(room.right + 1)
+        expect(await focusedPart(page)).toBe(`${part}/system`)
       })
   })
 

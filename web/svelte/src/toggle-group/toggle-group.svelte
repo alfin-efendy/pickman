@@ -6,6 +6,7 @@
   import { fade } from "../shared/fade"
   import { describedBy, fieldScope } from "../shared/field-scope"
   import { gliding } from "../shared/glide.svelte"
+  import { keepFocus } from "../shared/keep-focus.svelte"
   import { reportUnnamed } from "../shared/named"
   import type { Props, Rest } from "../shared/rest"
   import ScrollRow from "../shared/scroll-row.svelte"
@@ -50,6 +51,12 @@
     return (had ?? open.find((item) => values.includes(item.value)) ?? open[0])?.value
   })
 
+  let list = $state<HTMLElement>()
+  keepFocus(
+    () => entries,
+    () => list,
+  )
+
   function choose(it: string) {
     if (!multiple) {
       if (it === chosen) return
@@ -58,19 +65,18 @@
       return
     }
     const isIn = (one: string) => values.includes(one) !== (one === it)
-    const list = entries.map((item) => item.value).filter(isIn)
-    value = list
-    ;(onValueChange as ((value: string[]) => void) | undefined)?.(list)
+    const next = entries.map((item) => item.value).filter(isIn)
+    value = next
+    ;(onValueChange as ((value: string[]) => void) | undefined)?.(next)
   }
 
-  function key(event: KeyboardEvent, index: number) {
+  function key(event: KeyboardEvent, item: (typeof entries)[number]) {
     if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
-    const next = nextInGroup(entries, index, event.key, { direction: "row", loop: true })
+    const next = nextInGroup(entries, item, event.key, { direction: "row", loop: true })
     if (next === undefined) return
     event.preventDefault()
-    const to = entries[next]!.value
-    glide.elementOf(to)?.focus()
-    if (!multiple) choose(to)
+    glide.elementOf(next.value)?.focus()
+    if (!multiple) choose(next.value)
   }
 
   $effect(() => {
@@ -97,9 +103,9 @@
   style:--pm-toggle-group-fade={fade(itemColor.transition)}
   {@attach reportUnnamed("ToggleGroup", () => ({ label, field: field.label }))}
 >
-  <div data-part="list" class="pm-toggle-group-list list">
+  <div bind:this={list} data-part="list" class="pm-toggle-group-list list">
     <ScrollRow {stretch} kept={() => (chosen === undefined ? undefined : glide.elementOf(chosen))}>
-      {#each entries as item, index (item.value)}
+      {#each entries as item (item.value)}
         <Item
           {item}
           isChosen={values.includes(item.value)}
@@ -109,7 +115,7 @@
           {glide}
           onChoose={() => choose(item.value)}
           onFocus={() => (last = item.value)}
-          onKey={(event) => key(event, index)}
+          onKey={(event) => key(event, item)}
         />
       {/each}
     </ScrollRow>

@@ -32,18 +32,16 @@
     if (entry) untrack(() => show(entry))
   })
 
-  /** The area itself takes no focus, neither with Tab nor with a press beside an entry or on a disabled one. */
-  function press(event: MouseEvent) {
-    if (!(event.target as Element).closest("button:enabled")) event.preventDefault()
-  }
-
+  /** A press beside an entry, or on a disabled one, would give the area itself the focus. */
   function focus({ target }: FocusEvent) {
-    if (target !== area) show(target as HTMLElement)
+    if (target === area) area.blur()
+    else show(target as HTMLElement)
   }
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
-<div bind:this={area} class="area" tabindex="-1" onmousedown={press} onfocusin={focus}>
+<!-- Without a `tabindex`, a browser may take an area that scrolls into the order of Tab. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div bind:this={area} class="area" tabindex="-1" onfocusin={focus}>
   <div bind:this={row} class={["row", { stretch }]}>{@render children()}</div>
 </div>
 

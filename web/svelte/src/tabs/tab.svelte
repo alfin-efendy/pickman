@@ -1,9 +1,9 @@
 <script lang="ts">
   // One tab in the list.
   import type { Gliding } from "../shared/glide.svelte"
+  import IconAndLabel from "../shared/icon-and-label.svelte"
   import Pill from "../shared/pill.svelte"
   import { pressable } from "../shared/press.svelte"
-  import Icon from "../theme/icon.svelte"
   import type { TabsItem, TabsVariant } from "./look"
 
   type Props = {
@@ -36,17 +36,8 @@
   })
 </script>
 
-{#snippet inside()}
-  {#if item.icon !== undefined}
-    <span class="pm-tabs-icon icon">
-      {#if typeof item.icon === "string"}
-        <Icon name={item.icon} width="100%" height="100%" />
-      {:else}
-        {@render item.icon()}
-      {/if}
-    </span>
-  {/if}
-  <span>{item.label}</span>
+{#snippet inside(isCopy: boolean)}
+  <IconAndLabel icon={item.icon} iconClass="pm-tabs-icon" label={item.label} {isCopy} />
 {/snippet}
 
 <button
@@ -66,7 +57,7 @@
   onkeydown={onKey}
   {@attach (element) => glide.entry(value, element)}
 >
-  <span class={["own", { dimmed: isDimmed && isPassed }]}>{@render inside()}</span>
+  <span class={["own", { dimmed: isDimmed && isPassed }]}>{@render inside(false)}</span>
   {#if variant === "pill"}
     <Pill
       value={item.value}
@@ -76,7 +67,7 @@
       pillClass="pm-tabs-pill"
       textClass="pm-tabs-chosen-text"
     >
-      {@render inside()}
+      {@render inside(true)}
     </Pill>
   {:else if isChosen}
     <span
@@ -105,11 +96,6 @@
       --pm-press-area: var(--pm-tabs-press-area);
     }
 
-    /* A press on it is one on the row, which takes no focus. */
-    .tab:disabled {
-      pointer-events: none;
-    }
-
     /* Its focus line lies over the pill of its neighbour. */
     .tab[data-state-focus]:not(.passed) {
       z-index: 3;
@@ -129,18 +115,6 @@
       display: flex;
       align-items: center;
       gap: inherit;
-    }
-
-    .icon {
-      display: grid;
-      grid-template: 100% / 100%;
-      flex: none;
-    }
-
-    .icon > :global(:is(svg, img)) {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
     }
 
     .mark {

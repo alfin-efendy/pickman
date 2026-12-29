@@ -1,61 +1,38 @@
-// The entry that a key leads to in a group, skipping disabled ones. Arrows go along the direction
-// of the group, Home and End go to its boundaries, and loop wraps around.
+// The entry that a key leads to in a group, past the disabled ones. The arrow keys go along the direction
+// of the group, Home and End to its ends.
 
-export type Entry = { disabled?: boolean; [other: string]: unknown }
-
-type Options = { direction: "row" | "column" | "both"; loop: boolean }
-
-/** Which way the key goes: 1 forward, −1 backward, or undefined for a key that is not of the group. */
-function step(key: string, direction: Options["direction"]): -1 | 1 | undefined {
-  const isRow = direction === "row" || direction === "both"
-  const isColumn = direction === "column" || direction === "both"
-  if ((key === "ArrowRight" && isRow) || (key === "ArrowDown" && isColumn)) return 1
-  if ((key === "ArrowLeft" && isRow) || (key === "ArrowUp" && isColumn)) return -1
-  return undefined
+export type GroupOptions = {
+  /** Which arrow keys lead on: those of a row, of a column, or all four. */
+  direction: "row" | "column" | "both"
+  /** Whether the arrow at one end leads to the other one. */
+  loop: boolean
 }
 
-/** The index of the first enabled entry in the given direction from `from`, or undefined. */
-function seek(entries: readonly Entry[], from: number, way: 1 | -1, loop: boolean): number | undefined {
-  const n = entries.length
-  let index = from
-  for (let i = 0; i < n - 1; i++) {
-    index += way
-    // Without loop, stop at the boundary.
-    if (!loop && (index < 0 || index >= n)) return undefined
-    // With loop, wrap around.
-    index = ((index % n) + n) % n
-    if (!entries[index]!.disabled) return index
-  }
-  // With loop, the last candidate is `from` itself, but only if we went all the way around.
-  if (loop) {
-    index = (((index + way) % n) + n) % n
-    if (!entries[index]!.disabled) return index
-  }
+/** Whether a key goes on, back, or nowhere in a group of this direction. */
+function wayOf(key: string, direction: GroupOptions["direction"]): 1 | -1 | undefined {
+  if ((key === "ArrowRight" && direction !== "column") || (key === "ArrowDown" && direction !== "row"))
+    return 1
+  if ((key === "ArrowLeft" && direction !== "column") || (key === "ArrowUp" && direction !== "row")) return -1
   return undefined
 }
 
 /**
- * The index of the entry a key leads to, or undefined when the key does not move in this group or no
- * enabled entry can be reached. `active` is the index of the entry that has the focus now.
+ * The entry that `key` leads to from the one that is active, or nothing. While none is active, an arrow key
+ * leads to the end at which it begins.
  */
-export function nextInGroup<T extends Entry>(
-  entries: readonly T[],
-  active: number,
+export function nextInGroup<Entry extends { readonly disabled?: boolean | undefined }>(
+  entries: readonly Entry[],
+  active: Entry | undefined,
   key: string,
-  options: Options,
-): number | undefined {
-  if (entries.length === 0 || active < 0 || active >= entries.length) return undefined
-
-  if (key === "Home") {
-    for (let i = 0; i < entries.length; i++) if (!entries[i]!.disabled) return i
-    return undefined
-  }
-  if (key === "End") {
-    for (let i = entries.length - 1; i >= 0; i--) if (!entries[i]!.disabled) return i
-    return undefined
-  }
-
-  const way = step(key, options.direction)
+  { direction, loop }: GroupOptions,
+): Entry | undefined {
+  const isOpen = (entry: Entry) => !entry.disabled
+  if (key === "Home") return entries.find(isOpen)
+  if (key === "End") return entries.findLast(isOpen)
+  const way = wayOf(key, direction)
   if (way === undefined) return undefined
-  return seek(entries, active, way, options.loop)
+  const ahead = way === 1 ? [...entries] : entries.toReversed()
+  const at = active === undefined ? -1 : ahead.indexOf(active)
+  const ways = loop ? [...ahead.slice(at + 1), ...ahead.slice(0, at + 1)] : ahead.slice(at + 1)
+  return ways.find(isOpen)
 }

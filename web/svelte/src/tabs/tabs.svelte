@@ -7,6 +7,7 @@
   import { reportEntries, withoutRepeats } from "../shared/entries"
   import { fade } from "../shared/fade"
   import { gliding } from "../shared/glide.svelte"
+  import { keepFocus } from "../shared/keep-focus.svelte"
   import type { Props, Rest } from "../shared/rest"
   import ScrollRow from "../shared/scroll-row.svelte"
   import { moving } from "../theme/moving"
@@ -47,20 +48,25 @@
     y.to(panelY.to, panelY.transition)
   })
 
+  let list = $state<HTMLElement>()
+  keepFocus(
+    () => entries,
+    () => list,
+  )
+
   function choose(it: string) {
     if (it === chosen?.value) return
     value = it
     onValueChange?.(it)
   }
 
-  function key(event: KeyboardEvent, index: number) {
+  function key(event: KeyboardEvent, item: (typeof entries)[number]) {
     if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
-    const next = nextInGroup(entries, index, event.key, { direction: "row", loop: true })
+    const next = nextInGroup(entries, item, event.key, { direction: "row", loop: true })
     if (next === undefined) return
     event.preventDefault()
-    const to = entries[next]!.value
-    glide.elementOf(to)?.focus()
-    choose(to)
+    glide.elementOf(next.value)?.focus()
+    choose(next.value)
   }
 
   $effect(() => reportEntries(`Tabs "${label}"`, items, value == null ? [] : [value]))
@@ -73,7 +79,7 @@
   data-stretch={stretch || undefined}
   style:--pm-tabs-fade={fade(tabColor.transition)}
 >
-  <div data-part="list" class="pm-tabs-list list" role="tablist" aria-label={label}>
+  <div bind:this={list} data-part="list" class="pm-tabs-list list" role="tablist" aria-label={label}>
     {#if variant === "line"}
       <span data-part="listLine" class="pm-tabs-list-line line" aria-hidden="true"></span>
     {/if}
@@ -88,7 +94,7 @@
           isInOrder={item === inOrder}
           {glide}
           onChoose={() => choose(item.value)}
-          onKey={(event) => key(event, index)}
+          onKey={(event) => key(event, item)}
         />
       {/each}
     </ScrollRow>

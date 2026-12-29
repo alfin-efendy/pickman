@@ -4,7 +4,13 @@
 import { defineConfig } from "@playwright/test"
 
 /** The tests that run in the three browsers. */
-const IN_EACH = ["theme.spec.ts", "controls.spec.ts", "choices.spec.ts", "groups.spec.ts", "runner/steps.spec.ts"]
+const IN_EACH = [
+  "theme.spec.ts",
+  "controls.spec.ts",
+  "choices.spec.ts",
+  "groups.spec.ts",
+  "runner/steps.spec.ts",
+]
 
 export default defineConfig({
   // This folder is Playwright's alone: bunfig.toml keeps Bun's own runner out of it. A browser test
