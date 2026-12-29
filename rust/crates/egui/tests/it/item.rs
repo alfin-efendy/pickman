@@ -408,3 +408,17 @@ fn an_action_keeps_the_focus_through_the_frame_in_which_it_is_not_seen() {
     );
     assert_eq!(stage.focus().as_deref(), Some("control"));
 }
+
+#[test]
+fn a_title_ends_16_before_the_actions() {
+    let stage = Stage::open(|ui| {
+        ui.spacing_mut().item_spacing = vec2(30.0, 30.0);
+        // Narrow letters without a space, so that each line is as long as it can be.
+        Item::new("i".repeat(400))
+            .actions(|ui| block(ui, vec2(80.0, 32.0)))
+            .show(ui);
+    });
+    let [title, actions] = parts(&stage, ["title", "actions"]);
+    let gap = actions.left() - title.right();
+    assert!((16.0..22.0).contains(&gap), "{gap}");
+}

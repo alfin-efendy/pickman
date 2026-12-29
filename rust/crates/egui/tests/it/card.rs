@@ -268,3 +268,18 @@ fn an_item_in_a_card_and_what_stands_around_it_settle_together() {
         assert!(stage.is_at_rest());
     }
 }
+
+#[test]
+fn a_title_ends_12_before_the_action() {
+    let stage = Stage::open(|ui| {
+        ui.spacing_mut().item_spacing = vec2(30.0, 30.0);
+        Card::new()
+            // Narrow letters without a space, so that each line is as long as it can be.
+            .title("i".repeat(400))
+            .action(|ui| block(ui, "in the action", vec2(80.0, 32.0)))
+            .show(ui, |_| ());
+    });
+    let [title, action] = parts(&stage, ["title", "in the action"]);
+    let gap = action.left() - title.right();
+    assert!((12.0..18.0).contains(&gap), "{gap}");
+}
