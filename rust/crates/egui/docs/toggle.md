@@ -21,7 +21,12 @@ Not built yet.
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Toggle;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+let mut pressed = false;
+Toggle::new("Bold", &mut pressed).icon(Icon::Pencil).show(ui);
+```
 
 ## Parts
 

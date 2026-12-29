@@ -137,11 +137,23 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Toast
 
     // Toggle
-    // not built yet
+    Mounted {
+        name: "toggle",
+        mount: Some(mount_toggle),
+        example: ("ghost-off", crate::components::toggle::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Toggle
 
     // Toggle Group
-    // not built yet
+    Mounted {
+        name: "toggle-group",
+        mount: Some(mount_toggle_group),
+        example: ("single", crate::components::toggle_group::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Toggle Group
 
     // Tooltip
@@ -312,11 +324,97 @@ pub fn emit_switch(events: &[SwitchEvent], emit: &mut Emit<'_>) {
 // end of Toast
 
 // Toggle
-// not built yet
+use pickman_egui::{Toggle, ToggleEvent, ToggleSize, ToggleVariant};
+
+/// Toggle with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_toggle(ui: &mut egui::Ui, options: &mut Options, emit: &mut Emit<'_>) {
+    let mut value = options.flag("pressed").unwrap_or(false);
+    let mut component = Toggle::new(options.needed("label", options.text("label")), &mut value);
+    if let Some(label_hidden) = options.flag("labelHidden") {
+        component = component.label_hidden(label_hidden);
+    }
+    if let Some(variant) = options.text("variant").and_then(ToggleVariant::named) {
+        component = component.variant(variant);
+    }
+    if let Some(size) = options.text("size").and_then(ToggleSize::named) {
+        component = component.size(size);
+    }
+    if let Some(icon) = options.icon("icon") {
+        component = component.icon(icon);
+    }
+    if let Some(disabled) = options.flag("disabled") {
+        component = component.disabled(disabled);
+    }
+    let answer = component.show(ui);
+    options.set("pressed", value);
+    emit_toggle(&answer.events, emit);
+}
+
+/// Tells `emit` each event of a Toggle, in the words of its contract.
+pub fn emit_toggle(events: &[ToggleEvent], emit: &mut Emit<'_>) {
+    for event in events {
+        match event {
+            ToggleEvent::PressedChange(value) => emit("onPressedChange", Some((*value).into())),
+        }
+    }
+}
 // end of Toggle
 
 // Toggle Group
-// not built yet
+use pickman_egui::{ToggleGroup, ToggleGroupEvent, ToggleGroupItem};
+
+/// ToggleGroup with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_toggle_group(ui: &mut egui::Ui, options: &mut Options, emit: &mut Emit<'_>) {
+    let items_given = options.needed("items", options.entries("items").map(|entries| entries.map(read_toggle_group_item).collect()));
+    let multiple = options.flag("multiple").unwrap_or_default();
+    let mut value = options.text("value").map(str::to_owned);
+    let mut several = options.texts("value").unwrap_or_default();
+    let mut component = if multiple {
+        ToggleGroup::multiple(items_given, &mut several)
+    } else {
+        ToggleGroup::new(items_given, &mut value)
+    };
+    if let Some(label) = options.text("label") {
+        component = component.label(label);
+    }
+    if let Some(stretch) = options.flag("stretch") {
+        component = component.stretch(stretch);
+    }
+    if let Some(disabled) = options.flag("disabled") {
+        component = component.disabled(disabled);
+    }
+    let answer = component.show(ui);
+    if multiple {
+        options.set("value", several);
+    } else {
+        options.set("value", value);
+    }
+    emit_toggle_group(&answer.events, emit);
+}
+
+/// Tells `emit` each event of a ToggleGroup, in the words of its contract.
+pub fn emit_toggle_group(events: &[ToggleGroupEvent], emit: &mut Emit<'_>) {
+    for event in events {
+        match event {
+            ToggleGroupEvent::ValueChange(value) => emit("onValueChange", Some(value.clone().into())),
+            ToggleGroupEvent::ValuesChange(value) => emit("onValueChange", Some(value.clone().into())),
+        }
+    }
+}
+
+fn read_toggle_group_item(fields: &Options) -> ToggleGroupItem<'static> {
+    let mut read = ToggleGroupItem::new(fields.needed("value", fields.text("value")), fields.needed("label", fields.text("label")));
+    if let Some(icon) = fields.icon("icon") {
+        read = read.icon(icon);
+    }
+    if let Some(label_hidden) = fields.flag("labelHidden") {
+        read = read.label_hidden(label_hidden);
+    }
+    if let Some(disabled) = fields.flag("disabled") {
+        read = read.disabled(disabled);
+    }
+    read
+}
 // end of Toggle Group
 
 // Tooltip

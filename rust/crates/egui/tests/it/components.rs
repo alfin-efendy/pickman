@@ -94,11 +94,13 @@ mod switch;
 // end of Toast
 
 // Toggle
-// not built yet
+#[path = "toggle.rs"]
+mod toggle;
 // end of Toggle
 
 // Toggle Group
-// not built yet
+#[path = "toggle_group.rs"]
+mod toggle_group;
 // end of Toggle Group
 
 // Tooltip
