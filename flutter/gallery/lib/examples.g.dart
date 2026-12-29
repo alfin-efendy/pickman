@@ -144,7 +144,20 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Switch
 
   // Tabs
-  // not built yet
+  'tabs': [
+    {'name': 'pill', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general'}},
+    {'name': 'line', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general', 'variant': 'line'}},
+    {'name': 'with-icons', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General', 'icon': 'eye'}, {'value': 'model', 'label': 'Model', 'icon': 'eye'}, {'value': 'keys', 'label': 'Keys', 'icon': 'eye'}], 'value': 'general'}},
+    {'name': 'line-with-icons', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General', 'icon': 'eye'}, {'value': 'model', 'label': 'Model', 'icon': 'eye'}, {'value': 'keys', 'label': 'Keys', 'icon': 'eye'}], 'value': 'general', 'variant': 'line'}},
+    {'name': 'stretch', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general', 'stretch': true}},
+    {'name': 'line-stretch', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general', 'variant': 'line', 'stretch': true}},
+    {'name': 'pill-hover', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general'}, 'do': [{'hover': 'tab/model'}]},
+    {'name': 'line-hover', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general', 'variant': 'line'}, 'do': [{'hover': 'tab/model'}]},
+    {'name': 'focus', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general'}, 'do': [{'focus': 'tab/general'}]},
+    {'name': 'disabled-tab', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model', 'disabled': true}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general'}},
+    {'name': 'large-text', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general'}, 'textScale': 2},
+    {'name': 'large-text-line', 'with': {'label': 'Settings', 'items': [{'value': 'general', 'label': 'General'}, {'value': 'model', 'label': 'Model'}, {'value': 'keys', 'label': 'Keys'}], 'value': 'general', 'variant': 'line'}, 'textScale': 2},
+  ],
   // end of Tabs
 
   // Textarea
@@ -281,7 +294,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Switch
 
   // Tabs
-  // not built yet
+  'tabs': {'onValueChange': 'value'},
   // end of Tabs
 
   // Textarea

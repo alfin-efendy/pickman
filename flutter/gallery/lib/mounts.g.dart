@@ -84,7 +84,7 @@ import 'components/switch/example.dart' as switchPage;
 // end of Switch
 
 // Tabs
-// not built yet
+import 'components/tabs/example.dart' as tabsPage;
 // end of Tabs
 
 // Textarea
@@ -310,7 +310,31 @@ Widget mountSwitch(Map<String, Object?> options, Emit emit) {
 // end of Switch
 
 // Tabs
-// not built yet
+/// Tabs with the options of a case.
+Widget mountTabs(
+  Map<String, Object?> options,
+  Emit emit, {
+  Widget Function(Map<String, Object?> entry)? itemContent,
+}) {
+  final given = CaseOptions(options);
+  return PmTabs(
+    label: given.needed('label', given.text('label')),
+    items: given.needed('items', given.entries('items', (entry) => _tabsItem(entry, emit, itemContent: itemContent))),
+    value: given.text('value'),
+    onValueChange: (String value) => emit('onValueChange', value),
+    variant: given.choice('variant', PmTabsVariant.values) ?? PmTabsVariant.pill,
+    stretch: given.flag('stretch') ?? false,
+  );
+}
+
+PmTabsItem _tabsItem(CaseOptions given, Emit emit, {required Widget Function(Map<String, Object?> entry)? itemContent}) =>
+    PmTabsItem(
+      value: given.needed('value', given.text('value')),
+      label: given.needed('label', given.text('label')),
+      icon: switch (given.icon('icon')) { final icon? => PmIcon(icon), null => null },
+      disabled: given.flag('disabled') ?? false,
+      content: itemContent?.call(given.json),
+    );
 // end of Tabs
 
 // Textarea
@@ -471,7 +495,10 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Switch
 
   // Tabs
-  // not built yet
+  'tabs': MountedComponent(
+    mount: mountTabs,
+    example: tabsPage.example,
+  ),
   // end of Tabs
 
   // Textarea

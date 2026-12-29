@@ -14,7 +14,41 @@ Not built yet.
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmTabs(
+  label: 'Settings',
+  items: [
+    PmTabsItem(
+      value: 'general',
+      label: 'General',
+      content: const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('General settings'),
+      ),
+    ),
+    PmTabsItem(
+      value: 'model',
+      label: 'Model',
+      content: const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('Model settings'),
+      ),
+    ),
+    PmTabsItem(
+      value: 'keys',
+      label: 'Keys',
+      content: const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('Key bindings'),
+      ),
+    ),
+  ],
+  value: value,
+  onValueChange: (value) => setState(() => this.value = value),
+);
+```
 
 ### Rust
 
