@@ -1,22 +1,23 @@
 import 'package:flutter/widgets.dart';
 import 'package:pickman/pickman.dart';
 
-Widget example(BuildContext context) => const _WithCheckbox();
+Widget example(BuildContext context) => const _Terms();
 
-class _WithCheckbox extends StatefulWidget {
-  const _WithCheckbox();
+/// The application holds the value and the focus.
+class _Terms extends StatefulWidget {
+  const _Terms();
 
   @override
-  State<_WithCheckbox> createState() => _WithCheckboxState();
+  State<_Terms> createState() => _TermsState();
 }
 
-class _WithCheckboxState extends State<_WithCheckbox> {
+class _TermsState extends State<_Terms> {
   var accepted = false;
-  final _focus = FocusNode();
+  final terms = FocusNode();
 
   @override
   void dispose() {
-    _focus.dispose();
+    terms.dispose();
     super.dispose();
   }
 
@@ -26,15 +27,15 @@ class _WithCheckboxState extends State<_WithCheckbox> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
+        spacing: PmTheme.of(context).space.s6,
         children: [
-          PmLabel(text: 'Accept terms', control: _focus),
-          const SizedBox(height: 12),
+          PmLabel(text: 'Accept terms', control: terms),
           PmCheckbox(
             label: 'Accept terms',
             labelHidden: true,
             checked: accepted,
             onCheckedChange: (value) => setState(() => accepted = value),
-            focusNode: _focus,
+            focusNode: terms,
           ),
         ],
       );

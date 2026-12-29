@@ -1,26 +1,27 @@
 import 'package:flutter/widgets.dart';
 import 'package:pickman/pickman.dart';
 
-Widget example(BuildContext context) => const _Choice();
+Widget example(BuildContext context) => const _Permission();
 
 /// The application holds the value.
-class _Choice extends StatefulWidget {
-  const _Choice();
+class _Permission extends StatefulWidget {
+  const _Permission();
 
   @override
-  State<_Choice> createState() => _ChoiceState();
+  State<_Permission> createState() => _PermissionState();
 }
 
-class _ChoiceState extends State<_Choice> {
-  var send = true;
+class _PermissionState extends State<_Permission> {
+  var read = true;
 
   @override
   Widget build(BuildContext context) =>
       // example
       PmCheckbox(
-        label: 'Send me updates',
-        checked: send,
-        onCheckedChange: (value) => setState(() => send = value),
+        label: 'Read files',
+        description: 'Only inside the project folder.',
+        checked: read,
+        onCheckedChange: (value) => setState(() => read = value),
       );
   // end of example
 }

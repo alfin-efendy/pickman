@@ -24,9 +24,31 @@ Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, whic
 
 ```dart
 PmCard(
-  title: 'Account',
-  description: 'Manage your account settings.',
-  content: const SizedBox.shrink(),
+  title: 'Notifications',
+  description: 'Sounds and messages on this device.',
+  content: Column(
+    spacing: PmTheme.of(context).space.s16,
+    children: [
+      NotificationRow(
+        title: 'When the agent needs an answer',
+        description: 'With a sound, also while the app is hidden.',
+        control: PmSwitch(
+          label: 'When the agent needs an answer',
+          checked: answer,
+          onCheckedChange: (value) => setState(() => answer = value),
+        ),
+      ),
+      NotificationRow(
+        title: 'When a session ends',
+        description: 'Only if it ran longer than 5 minutes.',
+        control: PmSwitch(
+          label: 'When a session ends',
+          checked: ends,
+          onCheckedChange: (value) => setState(() => ends = value),
+        ),
+      ),
+    ],
+  ),
 );
 ```
 

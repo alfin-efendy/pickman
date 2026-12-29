@@ -21,7 +21,17 @@ Write `import { Item, ItemMedia, ItemActions } from "@pickman/svelte/item"` and 
 Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
 
 ```dart
-PmItem(title: 'Session', description: 'Active since 2 hours');
+PmItem(
+  title: 'Reduce motion',
+  description: 'Panels appear in place. Colours still fade.',
+  actions: [
+    PmSwitch(
+      label: 'Reduce motion',
+      checked: reduce,
+      onCheckedChange: (value) => setState(() => reduce = value),
+    ),
+  ],
+);
 ```
 
 ### Rust

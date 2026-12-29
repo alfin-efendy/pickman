@@ -27,7 +27,7 @@ class PmItem extends StatelessWidget {
   /// Before the text.
   final Widget? media;
 
-  /// After the text, or below it in the vertical orientation.
+  /// After the text, or below it in the vertical orientation. One that takes all the width has it there.
   final List<Widget>? actions;
 
   final PmItemVariant variant;
@@ -40,80 +40,75 @@ class PmItem extends StatelessWidget {
     final theme = PmTheme.of(context);
     final look = ItemLook(theme.colors, theme.text, theme.iconScale);
     final gap = look.itemGap(orientation: orientation);
-    // In Flutter, `responsive` always behaves as vertical (the ticket says so: "A row with
-    // responsive always stands in a column here.").
-    final isVertical =
-        orientation == PmItemOrientation.vertical ||
-        orientation == PmItemOrientation.responsive;
+    final isInColumn = switch (orientation) {
+      PmItemOrientation.horizontal => false,
+      PmItemOrientation.vertical || PmItemOrientation.responsive => true,
+    };
+    final actions = this.actions ?? const [];
 
-    final texts = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Part(
-          'title',
-          child: Text(
-            title,
-            style: look.titleText().style.copyWith(color: look.titleColor()),
-          ),
-        ),
-        if (description != null)
+    final texts = Part(
+      'texts',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: look.textsGap(),
+        children: [
           Part(
-            'description',
+            'title',
             child: Text(
-              description!,
-              style: look.descriptionText().style.copyWith(
-                color: look.descriptionColor(),
+              title,
+              style: look.titleText().style.copyWith(color: look.titleColor()),
+            ),
+          ),
+          if (description case final description?)
+            Part(
+              'description',
+              child: Text(
+                description,
+                style: look.descriptionText().style.copyWith(
+                  color: look.descriptionColor(),
+                ),
               ),
+            ),
+        ],
+      ),
+    );
+    final row = Row(
+      spacing: gap,
+      children: [
+        if (media case final media?) Part('media', child: media),
+        Expanded(child: texts),
+        if (!isInColumn && actions.isNotEmpty)
+          Part(
+            'actions',
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              // The contract names no other distance for actions.
+              spacing: ItemLook.actionsGap,
+              children: actions,
             ),
           ),
       ],
     );
-
-    final actionsWidget = actions != null && actions!.isNotEmpty
-        ? Part(
-            'actions',
-            child: Row(mainAxisSize: MainAxisSize.min, children: actions!),
-          )
-        : null;
-
-    Widget body;
-    if (isVertical) {
-      // Vertical layout: media and texts in a row, actions below spanning full width.
-      body = Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+    final body = isInColumn && actions.isNotEmpty
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: ItemLook.actionsGap,
             children: [
-              if (media != null) ...[
-                Part('media', child: media!),
-                SizedBox(width: gap),
-              ],
-              Expanded(child: texts),
+              row,
+              Part(
+                'actions',
+                child: Wrap(
+                  spacing: ItemLook.actionsGap,
+                  runSpacing: ItemLook.actionsGap,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: actions,
+                ),
+              ),
             ],
-          ),
-          if (actionsWidget != null) ...[
-            SizedBox(height: ItemLook.actionsGap),
-            actionsWidget,
-          ],
-        ],
-      );
-    } else {
-      // Horizontal layout: media, texts, actions side by side.
-      body = Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (media != null) ...[
-            Part('media', child: media!),
-            SizedBox(width: gap),
-          ],
-          Expanded(child: texts),
-          if (actionsWidget != null) ...[SizedBox(width: gap), actionsWidget],
-        ],
-      );
-    }
+          )
+        : row;
 
     return Part(
       'item',

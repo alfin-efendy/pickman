@@ -1,64 +1,82 @@
-/// The pill behind the chosen entry of a row: it glides on a spring and draws the text inside it
-/// in a second colour.
+/// What stands behind the chosen entry of a row and glides to the next one.
 library;
 
-import 'dart:ui';
-
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../behavior/spring.dart';
 import '../theme/moving.dart';
 import '../theme/theme.dart';
-import 'surface.dart';
+import 'entry_follower.dart';
+import 'entry_places.dart';
 
-/// The layout of one item in a pill row: its offset from the start and its width.
-class PillItem {
-  const PillItem({required this.offset, required this.width});
-
-  final double offset;
-  final double width;
-}
-
-/// A pill that sits behind the selected entry. It glides from one entry to the next on a spring,
-/// and fades in when there was nothing selected before. When [item] is null the pill fades out.
+/// The pill behind the chosen entry of a row. It glides from one entry to the next on [spring] and
+/// takes the width of each. It draws [child] on itself and only there: a second copy of the whole row
+/// in the colour of a chosen entry, so that a text changes its colour exactly at the edge of the pill.
 ///
-/// Put it behind the row in a [Stack]. The [children] are drawn clipped to the pill shape, so that
-/// text inside the pill gets a different colour than text outside it.
+/// Put it over the row in a [Stack] with [Positioned.fill], so that both copies lie on each other. No
+/// press and no screen reader meets it. As a part it is as large as the row in which it glides.
 class Pill extends StatefulWidget {
+  /// One pill for a whole row, behind the entry [at] of [places]. Where nothing was chosen before, it
+  /// fades in at its entry on [fade].
   const Pill({
     super.key,
-    required this.item,
-    required this.height,
+    required EntryPlaces this.places,
+    required this.at,
     required this.radius,
     required this.fill,
-    required this.line,
-    required this.lineWidth,
-    required this.spring,
-    required this.fadeDuration,
-    required this.fadeCurve,
-    this.children = const [],
+    this.line,
+    this.lineWidth = 0,
+    this.thickness,
+    this.opacity = 1,
+    this.ground,
+    required PmTransition this.spring,
+    this.fade,
+    this.child,
   });
 
-  /// Where the pill stands, or null when nothing is selected.
-  final PillItem? item;
+  /// The pill of one entry alone, which fills it, and fades in and out as the entry [isThere].
+  const Pill.own({
+    super.key,
+    required bool isThere,
+    required this.radius,
+    required this.fill,
+    this.line,
+    this.lineWidth = 0,
+    this.opacity = 1,
+    this.ground,
+    required PmTransition this.fade,
+    this.child,
+  }) : places = null,
+       at = isThere ? 0 : null,
+       thickness = null,
+       spring = null;
 
-  final double height;
+  final EntryPlaces? places;
+
+  /// The id of the chosen entry, or null when nothing is chosen.
+  final Object? at;
+
   final double radius;
   final Color fill;
-  final Color line;
+  final Color? line;
   final double lineWidth;
 
-  /// The spring for position and width.
-  final PmTransition spring;
+  /// Null when it is as high as its entry. Else it is a line of this height at the lower edge.
+  final double? thickness;
 
-  /// The duration for the fade-in of a new pill.
-  final PmTransition fadeDuration;
+  /// That of the chosen entry, which is dimmed while it is disabled, and the pill with it.
+  final double opacity;
 
-  /// A cubic for the fade.
-  final PmTransition fadeCurve;
+  /// What the row stands on. It hides the row below a dimmed pill, whose text would else shine through.
+  final Color? ground;
 
-  /// Widgets that are clipped to the pill shape, drawn on top of the fill.
-  final List<Widget> children;
+  final PmTransition? spring;
+
+  /// Without one, the pill is there and gone at once.
+  final PmTransition? fade;
+
+  final Widget? child;
 
   @override
   State<Pill> createState() => _PillState();
@@ -67,101 +85,175 @@ class Pill extends StatefulWidget {
 class _PillState extends State<Pill> with TickerProviderStateMixin {
   late final _x = MovingValue(this, 0, MovingKind.place);
   late final _width = MovingValue(this, 0, MovingKind.place);
-  late final _opacity = MovingValue(this, 0, MovingKind.look);
-
-  /// Whether the pill has had an item before.
-  var _hadItem = false;
+  late final _share = MovingValue(
+    this,
+    widget.at == null ? 0 : 1,
+    MovingKind.look,
+  );
 
   @override
   void dispose() {
     _x.dispose();
     _width.dispose();
-    _opacity.dispose();
+    _share.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = PmTheme.of(context);
-    _x.reduced = theme.reduced;
-    _width.reduced = theme.reduced;
-    _opacity.reduced = theme.reduced;
-
-    final item = widget.item;
-    if (item != null) {
-      if (!_hadItem) {
-        // First selection: jump to position, fade in.
-        _x.jump(item.offset);
-        _width.jump(item.width);
-        _opacity.to(1, widget.fadeDuration);
-        _hadItem = true;
-      } else {
-        // Glide to new position.
-        _x.to(item.offset, widget.spring);
-        _width.to(item.width, widget.spring);
-        if (_opacity.value < 1) _opacity.to(1, widget.fadeDuration);
-      }
-    } else {
-      if (_hadItem) {
-        _opacity.to(0, widget.fadeDuration);
-      }
+    final reduced = PmTheme.of(context).reduced;
+    _x.reduced = reduced;
+    _width.reduced = reduced;
+    final share = widget.at == null ? 0.0 : 1.0;
+    switch (widget.fade) {
+      case final fade?:
+        _share.to(share, fade);
+      case null:
+        _share.jump(share);
     }
-
-    return AnimatedBuilder(
-      animation: Listenable.merge([_x, _width, _opacity]),
-      builder: (context, _) {
-        final opacity = clampDouble(_opacity.value, 0, 1);
-        if (opacity == 0) return const SizedBox.shrink();
-        final x = _x.value;
-        final w = _width.value;
-        return Opacity(
-          opacity: opacity,
-          child: Positioned(
-            left: x,
-            width: w,
-            height: widget.height,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child: Surface(
-                    radius: widget.radius,
-                    fill: widget.fill,
-                    line: widget.line,
-                    lineWidth: widget.lineWidth,
-                  ),
-                ),
-                // The clipped content on top (e.g. text in the pill colour).
-                for (final child in widget.children)
-                  Positioned(
-                    left: -x,
-                    width:
-                        0, // Will be overridden by the child's own constraints.
-                    height: widget.height,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(widget.radius),
-                      child: SizedBox(
-                        width: w,
-                        height: widget.height,
-                        child: OverflowBox(
-                          alignment: AlignmentDirectional.centerStart,
-                          minWidth: 0,
-                          maxWidth: double.infinity,
-                          minHeight: widget.height,
-                          maxHeight: widget.height,
-                          child: Transform.translate(
-                            offset: Offset(-x, 0),
-                            child: child,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: _PillBox(look: widget, x: _x, width: _width, share: _share),
+      ),
     );
   }
+}
+
+class _PillBox extends SingleChildRenderObjectWidget {
+  _PillBox({
+    required this.look,
+    required this.x,
+    required this.width,
+    required this.share,
+  }) : super(child: look.child);
+
+  final Pill look;
+  final MovingValue x;
+  final MovingValue width;
+  final MovingValue share;
+
+  @override
+  _RenderPill createRenderObject(BuildContext context) =>
+      _RenderPill(look, x, width, share);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderPill renderObject) =>
+      renderObject
+        ..places = look.places
+        ..at = look.at
+        ..look = look;
+}
+
+class _RenderPill extends RenderEntryFollower {
+  _RenderPill(this._look, this._x, this._width, this._share)
+    : super([_x, _width, _share], places: _look.places, at: _look.at);
+
+  final MovingValue _x;
+  final MovingValue _width;
+  final MovingValue _share;
+
+  Pill _look;
+  set look(Pill value) {
+    _look = value;
+    markNeedsPaint();
+  }
+
+  final _fading = LayerHandle<OpacityLayer>();
+  final _dimmed = LayerHandle<OpacityLayer>();
+  final _cut = LayerHandle<ClipRRectLayer>();
+
+  @override
+  void dispose() {
+    _fading.layer = null;
+    _dimmed.layer = null;
+    _cut.layer = null;
+    super.dispose();
+  }
+
+  /// It may fade at any time.
+  @override
+  bool get alwaysNeedsCompositing => true;
+
+  @override
+  bool get isGoing => _x.isMoving;
+
+  @override
+  void go(Rect place, {required bool glides}) {
+    if (glides) {
+      _x.to(place.left, _look.spring!);
+      _width.to(place.width, _look.spring!);
+    } else {
+      _x.jump(place.left);
+      _width.jump(place.width);
+    }
+  }
+
+  /// Where it stands now, or null when it does not show.
+  RRect? get _shape {
+    final place = this.place;
+    if (place == null || _share.value <= 0 || _width.value <= 0) return null;
+    final height = _look.thickness ?? place.height;
+    return RRect.fromRectAndRadius(
+      Rect.fromLTWH(_x.value, place.bottom - height, _width.value, height),
+      Radius.circular(_look.radius),
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    follow();
+    final shape = _shape;
+    if (shape == null) return;
+    _faded(context, offset, _share.value, _fading, (context, offset) {
+      if ((_look.opacity, _look.ground) case (< 1, final ground?)) {
+        context.canvas.drawRRect(shape.shift(offset), Paint()..color = ground);
+      }
+      _faded(context, offset, _look.opacity, _dimmed, (context, offset) {
+        final edge = shape.shift(offset);
+        context.canvas.drawRRect(edge, Paint()..color = _look.fill);
+        if (_look.line case final line? when _look.lineWidth > 0) {
+          context.canvas.drawRRect(
+            edge.deflate(_look.lineWidth / 2),
+            Paint()
+              ..color = line
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = _look.lineWidth,
+          );
+        }
+        if (child == null) return;
+        _cut.layer = context.pushClipRRect(
+          needsCompositing,
+          offset,
+          shape.outerRect,
+          shape,
+          super.paint,
+          oldLayer: _cut.layer,
+        );
+      });
+    });
+  }
+
+  void _faded(
+    PaintingContext context,
+    Offset offset,
+    double opacity,
+    LayerHandle<OpacityLayer> handle,
+    PaintingContextCallback painter,
+  ) {
+    if (opacity >= 1) {
+      handle.layer = null;
+      painter(context, offset);
+    } else {
+      handle.layer = context.pushOpacity(
+        offset,
+        (opacity * 255).round().clamp(0, 255),
+        painter,
+        oldLayer: handle.layer,
+      );
+    }
+  }
+
+  @override
+  Rect? describeApproximatePaintClip(RenderObject child) =>
+      _shape?.outerRect ?? Rect.zero;
 }

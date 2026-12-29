@@ -1,30 +1,38 @@
 import 'package:flutter/widgets.dart';
 import 'package:pickman/pickman.dart';
 
-Widget example(BuildContext context) => const _SpeedPicker();
+Widget example(BuildContext context) => const _Where();
 
-class _SpeedPicker extends StatefulWidget {
-  const _SpeedPicker();
+/// The application holds the value.
+class _Where extends StatefulWidget {
+  const _Where();
 
   @override
-  State<_SpeedPicker> createState() => _SpeedPickerState();
+  State<_Where> createState() => _WhereState();
 }
 
-class _SpeedPickerState extends State<_SpeedPicker> {
-  String? speed = 'balanced';
+class _WhereState extends State<_Where> {
+  String? where = 'project';
 
   @override
   Widget build(BuildContext context) =>
       // example
       PmRadioGroup(
-        label: 'Speed',
+        label: 'Where',
         items: const [
-          PmRadioGroupItem(value: 'quick', label: 'Quick'),
-          PmRadioGroupItem(value: 'balanced', label: 'Balanced'),
-          PmRadioGroupItem(value: 'thorough', label: 'Thorough'),
+          PmRadioGroupItem(
+            value: 'project',
+            label: 'This project',
+            description: r'Only in D:\work\harbour-api.',
+          ),
+          PmRadioGroupItem(
+            value: 'everywhere',
+            label: 'Everywhere',
+            description: 'In every project on this device.',
+          ),
         ],
-        value: speed,
-        onValueChange: (value) => setState(() => speed = value),
+        value: where,
+        onValueChange: (value) => setState(() => where = value),
       );
   // end of example
 }

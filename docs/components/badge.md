@@ -21,7 +21,7 @@ Write `import { Badge } from "@pickman/svelte/badge"` and use it inside the `<Th
 Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
 
 ```dart
-PmBadge(label: 'New', variant: PmBadgeVariant.primary);
+const PmBadge(label: 'This project');
 ```
 
 ### Rust

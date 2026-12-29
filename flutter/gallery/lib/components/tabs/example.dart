@@ -1,51 +1,58 @@
 import 'package:flutter/widgets.dart';
 import 'package:pickman/pickman.dart';
 
-Widget example(BuildContext context) => const _SettingsTabs();
+Widget example(BuildContext context) => const _Settings();
 
-class _SettingsTabs extends StatefulWidget {
-  const _SettingsTabs();
+/// The application holds the value.
+class _Settings extends StatefulWidget {
+  const _Settings();
 
   @override
-  State<_SettingsTabs> createState() => _SettingsTabsState();
+  State<_Settings> createState() => _SettingsState();
 }
 
-class _SettingsTabsState extends State<_SettingsTabs> {
-  String? value = 'general';
+class _SettingsState extends State<_Settings> {
+  var tab = 'general';
 
   @override
-  Widget build(BuildContext context) =>
-      // example
-      PmTabs(
-        label: 'Settings',
-        items: [
-          PmTabsItem(
-            value: 'general',
-            label: 'General',
-            content: const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('General settings'),
+  Widget build(BuildContext context) {
+    final PmThemeData(:colors, :text) = PmTheme.of(context);
+    final body = text.body.copyWith(color: colors.foreground);
+    return
+    // example
+    PmTabs(
+      label: 'Settings',
+      items: [
+        PmTabsItem(
+          value: 'general',
+          label: 'General',
+          content: Text(
+            'Shown to the agent and in shared sessions.',
+            style: body,
+          ),
+        ),
+        const PmTabsItem(
+          value: 'model',
+          label: 'Model',
+          content: Align(
+            alignment: AlignmentDirectional.centerStart,
+            heightFactor: 1,
+            child: PmButton(
+              label: 'Replace',
+              variant: PmButtonVariant.outline,
+              size: PmButtonSize.sm,
             ),
           ),
-          PmTabsItem(
-            value: 'model',
-            label: 'Model',
-            content: const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Model settings'),
-            ),
-          ),
-          PmTabsItem(
-            value: 'keys',
-            label: 'Keys',
-            content: const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Key bindings'),
-            ),
-          ),
-        ],
-        value: value,
-        onValueChange: (value) => setState(() => this.value = value),
-      );
-  // end of example
+        ),
+        PmTabsItem(
+          value: 'permissions',
+          label: 'Permissions',
+          content: Text('These run without asking.', style: body),
+        ),
+      ],
+      value: tab,
+      onValueChange: (value) => setState(() => tab = value),
+    );
+    // end of example
+  }
 }

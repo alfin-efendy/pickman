@@ -86,9 +86,9 @@ class Access {
       _data.role == SemanticsRole.status ||
       _data.role == SemanticsRole.alert;
 
-  /// What is announced of it by itself.
+  /// What is announced of it by itself. That it is busy is a state and no text.
   String get text => [
-    for (final text in [_data.label, _data.value])
+    for (final text in [_data.label, if (!_isBusy) _data.value])
       if (text.isNotEmpty) text.replaceAll('\n', ' '),
   ].join(' ');
 

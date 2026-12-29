@@ -1,168 +1,117 @@
-// Unit tests for nextInGroup: AC8.
+// Unit tests for nextInGroup: AC8 of ticket 39.
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/src/behavior/group.dart';
 
-bool _never(int _) => false;
+const left = LogicalKeyboardKey.arrowLeft;
+const right = LogicalKeyboardKey.arrowRight;
+const up = LogicalKeyboardKey.arrowUp;
+const down = LogicalKeyboardKey.arrowDown;
+const home = LogicalKeyboardKey.home;
+const end = LogicalKeyboardKey.end;
+
+/// Entries of which those at [disabled] are disabled.
+List<GroupEntry> entriesOf(int length, {Set<int> disabled = const {}}) => [
+  for (var index = 0; index < length; index++)
+    (id: 'entry $index', disabled: disabled.contains(index)),
+];
 
 void main() {
-  group('nextInGroup in a row', () {
-    test('ArrowRight goes forward', () {
-      expect(nextInGroup(3, 0, LogicalKeyboardKey.arrowRight, _never), 1);
-    });
+  for (final (direction, forward, back, others) in [
+    (GroupDirection.row, [right], [left], [up, down]),
+    (GroupDirection.column, [down], [up], [left, right]),
+    (GroupDirection.both, [right, down], [left, up], <LogicalKeyboardKey>[]),
+  ]) {
+    group('in the direction ${direction.name}', () {
+      for (final loop in [true, false]) {
+        group(loop ? 'with loop' : 'without loop', () {
+          int? next(List<GroupEntry> entries, int? active, key) => nextInGroup(
+            entries,
+            active,
+            key,
+            GroupOptions(direction: direction, loop: loop),
+          );
 
-    test('ArrowLeft goes backward', () {
-      expect(nextInGroup(3, 1, LogicalKeyboardKey.arrowLeft, _never), 0);
-    });
+          test('the arrows go to the neighbours', () {
+            for (final key in forward) {
+              expect(next(entriesOf(3), 0, key), 1);
+            }
+            for (final key in back) {
+              expect(next(entriesOf(3), 1, key), 0);
+            }
+          });
 
-    test('wraps from last to first with loop', () {
-      expect(nextInGroup(3, 2, LogicalKeyboardKey.arrowRight, _never), 0);
-    });
+          test('the arrows ${loop ? 'go round' : 'stop'} at the ends', () {
+            for (final key in forward) {
+              expect(next(entriesOf(3), 2, key), loop ? 0 : null);
+            }
+            for (final key in back) {
+              expect(next(entriesOf(3), 0, key), loop ? 2 : null);
+            }
+          });
 
-    test('wraps from first to last with loop', () {
-      expect(nextInGroup(3, 0, LogicalKeyboardKey.arrowLeft, _never), 2);
-    });
+          test('the arrows skip what is disabled, also at the ends', () {
+            final entries = entriesOf(5, disabled: {0, 2, 4});
+            for (final key in forward) {
+              expect(next(entries, 1, key), 3);
+              expect(next(entries, 3, key), loop ? 1 : null);
+            }
+            for (final key in back) {
+              expect(next(entries, 3, key), 1);
+              expect(next(entries, 1, key), loop ? 3 : null);
+            }
+          });
 
-    test('does not wrap without loop', () {
-      expect(
-        nextInGroup(
-          3,
-          2,
-          LogicalKeyboardKey.arrowRight,
-          _never,
-          const GroupOptions(loop: false),
-        ),
-        isNull,
-      );
-    });
+          test('Home and End go to the first and to the last one that is not '
+              'disabled', () {
+            expect(next(entriesOf(3), 2, home), 0);
+            expect(next(entriesOf(3), 0, end), 2);
+            final entries = entriesOf(5, disabled: {0, 4});
+            expect(next(entries, 3, home), 1);
+            expect(next(entries, 1, end), 3);
+          });
 
-    test('Home goes to the first', () {
-      expect(nextInGroup(3, 2, LogicalKeyboardKey.home, _never), 0);
-    });
+          test('from outside the arrows go to the first and to the last', () {
+            for (final key in forward) {
+              expect(next(entriesOf(3), null, key), 0);
+            }
+            for (final key in back) {
+              expect(next(entriesOf(3), null, key), 2);
+            }
+          });
 
-    test('End goes to the last', () {
-      expect(nextInGroup(3, 0, LogicalKeyboardKey.end, _never), 2);
-    });
+          test('nothing comes when all are disabled or there are none', () {
+            for (final key in [...forward, ...back, home, end]) {
+              expect(next(entriesOf(2, disabled: {0, 1}), 0, key), isNull);
+              expect(next(const [], null, key), isNull);
+            }
+          });
 
-    test('skips disabled entries forward', () {
-      expect(
-        nextInGroup(4, 0, LogicalKeyboardKey.arrowRight, (i) => i == 1),
-        2,
-      );
+          test('any other key does nothing', () {
+            for (final key in [...others, LogicalKeyboardKey.space]) {
+              expect(next(entriesOf(3), 1, key), isNull);
+            }
+          });
+        });
+      }
     });
+  }
 
-    test('skips disabled entries backward', () {
-      expect(nextInGroup(4, 2, LogicalKeyboardKey.arrowLeft, (i) => i == 1), 0);
-    });
-
-    test('Home skips disabled', () {
-      expect(nextInGroup(3, 2, LogicalKeyboardKey.home, (i) => i == 0), 1);
-    });
-
-    test('End skips disabled', () {
-      expect(nextInGroup(3, 0, LogicalKeyboardKey.end, (i) => i == 2), 1);
-    });
-
-    test('returns null when all are disabled', () {
-      expect(
-        nextInGroup(3, 0, LogicalKeyboardKey.arrowRight, (_) => true),
-        isNull,
-      );
-    });
-
-    test('returns null for an empty list', () {
-      expect(
-        nextInGroup(0, null, LogicalKeyboardKey.arrowRight, _never),
-        isNull,
-      );
-    });
-
-    test('returns null for unrelated keys', () {
-      expect(nextInGroup(3, 0, LogicalKeyboardKey.space, _never), isNull);
-    });
-
-    test('ArrowDown does nothing in a row', () {
-      expect(
-        nextInGroup(
-          3,
-          0,
-          LogicalKeyboardKey.arrowDown,
-          _never,
-          const GroupOptions(direction: GroupDirection.row),
-        ),
-        isNull,
-      );
-    });
+  test('without options it is a row with loop', () {
+    expect(nextInGroup(entriesOf(3), 2, right), 0);
+    expect(nextInGroup(entriesOf(3), 0, down), isNull);
   });
 
-  group('nextInGroup in a column', () {
-    test('ArrowDown goes forward', () {
-      expect(
-        nextInGroup(
-          3,
-          0,
-          LogicalKeyboardKey.arrowDown,
-          _never,
-          const GroupOptions(direction: GroupDirection.column),
-        ),
-        1,
-      );
-    });
-
-    test('ArrowUp goes backward', () {
-      expect(
-        nextInGroup(
-          3,
-          1,
-          LogicalKeyboardKey.arrowUp,
-          _never,
-          const GroupOptions(direction: GroupDirection.column),
-        ),
-        0,
-      );
-    });
-
-    test('ArrowRight does nothing in a column', () {
-      expect(
-        nextInGroup(
-          3,
-          0,
-          LogicalKeyboardKey.arrowRight,
-          _never,
-          const GroupOptions(direction: GroupDirection.column),
-        ),
-        isNull,
-      );
-    });
-  });
-
-  group('nextInGroup in both directions', () {
-    test('all arrow keys work', () {
-      const options = GroupOptions(direction: GroupDirection.both);
-      expect(
-        nextInGroup(3, 0, LogicalKeyboardKey.arrowRight, _never, options),
-        1,
-      );
-      expect(
-        nextInGroup(3, 0, LogicalKeyboardKey.arrowDown, _never, options),
-        1,
-      );
-      expect(
-        nextInGroup(3, 1, LogicalKeyboardKey.arrowLeft, _never, options),
-        0,
-      );
-      expect(nextInGroup(3, 1, LogicalKeyboardKey.arrowUp, _never, options), 0);
-    });
-  });
-
-  group('nextInGroup from null (no active)', () {
-    test('ArrowRight starts at the first', () {
-      expect(nextInGroup(3, null, LogicalKeyboardKey.arrowRight, _never), 0);
-    });
-
-    test('ArrowLeft starts at the last', () {
-      expect(nextInGroup(3, null, LogicalKeyboardKey.arrowLeft, _never), 2);
-    });
+  test('of two entries with one value the first one has it, and both have an '
+      'id', () {
+    final entries = groupEntries([
+      (value: 'a', disabled: false),
+      (value: 'b', disabled: true),
+      (value: 'a', disabled: false),
+    ]);
+    expect(entries.first.id, entryWith('a'));
+    expect({for (final entry in entries) entry.id}, hasLength(3));
+    expect([for (final entry in entries) entry.disabled], [false, true, false]);
   });
 }

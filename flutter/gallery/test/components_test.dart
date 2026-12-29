@@ -51,6 +51,40 @@ Future<void> open(
 
 void main() {
   testWidgets(
+    'the first example of a page holds no component that its fixtures '
+    'do not name',
+    (tester) async {
+      Map<String, Object?> read(String path) =>
+          jsonDecode(File('../../design/$path').readAsStringSync())
+              as Map<String, Object?>;
+      final contracts = [
+        for (final file in Directory('../../design/components').listSync())
+          read('components/${file.uri.pathSegments.last}'),
+      ];
+      final names = {for (final contract in contracts) contract['name']};
+      for (final page in componentPages) {
+        final contract = read('components/${page.name}.json');
+        final fixtures = contract['fixtures'] as Map<String, Object?>? ?? {};
+        final allowed = {
+          contract['name'],
+          for (final fixture in fixtures.values.cast<Map<String, Object?>>())
+            ...(fixture['uses']! as Map<String, Object?>).values,
+        };
+        await open(tester, GalleryPage(page.name, [page.examples.first]));
+        final held = {
+          for (final widget in tester.allWidgets)
+            if ('${widget.runtimeType}' case final type
+                when type.startsWith('Pm') && names.contains(type.substring(2)))
+              type.substring(2),
+        };
+        expect(held, contains(contract['name']));
+        expect(allowed, containsAll(held), reason: page.name);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
+
+  testWidgets(
     'the page spinner shows every example of its file under its name',
     (tester) async {
       final file = jsonDecode(

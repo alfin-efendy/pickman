@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../shared/cut_text.dart';
 import '../shared/field_scope.dart';
+import '../shared/icon_slot.dart';
 import '../shared/look.dart';
 import '../shared/part.dart';
 import '../shared/press.dart';
@@ -80,6 +81,7 @@ class PmToggle extends StatelessWidget {
         ),
         builder: (context, states) => Opacity(
           opacity: look.controlOpacity(
+            // A Field dims all that stands in it.
             states: {if (disabled && !field.disabled) LookState.disabled},
           ),
           child: PressScale(
@@ -94,6 +96,7 @@ class PmToggle extends StatelessWidget {
               ),
               fillMotion: ToggleLook.controlFillMotion.transition,
               line: look.controlLine(pressed: pressed, variant: variant),
+              lineMotion: ToggleLook.controlLineMotion.transition,
               lineWidth: look.controlLineWidth(),
               ring: look.controlRing(states: states),
               ringWidth: look.controlRingWidth(),
@@ -118,22 +121,23 @@ class PmToggle extends StatelessWidget {
                       variant: variant,
                       states: states,
                     ),
+                    motion: ToggleLook.labelColorMotion.transition,
                     style: text.style,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (icon != null)
+                        if (icon case final icon?)
                           Padding(
                             padding: EdgeInsetsDirectional.only(
                               end: showLabel ? look.controlGap(size: size) : 0,
                             ),
                             child: Part(
                               'icon',
-                              child: IconTheme.merge(
-                                data: IconThemeData(size: look.iconSize()),
-                                child: SizedBox.square(
-                                  dimension: look.iconSize(),
-                                  child: FittedBox(child: icon),
+                              child: IconSlot(
+                                icon,
+                                size: look.iconSize(
+                                  labelHidden: labelHidden,
+                                  size: size,
                                 ),
                               ),
                             ),

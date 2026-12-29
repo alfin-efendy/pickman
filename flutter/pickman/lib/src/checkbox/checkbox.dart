@@ -1,15 +1,15 @@
-import 'dart:math' as math;
-
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../behavior/curve.dart';
+import '../behavior/spring.dart';
+import '../shared/choice_row.dart';
 import '../shared/field_scope.dart';
 import '../shared/look.dart';
 import '../shared/part.dart';
 import '../shared/press.dart';
 import '../shared/surface.dart';
-import '../shared/text_style.dart';
 import '../theme/moving.dart';
 import '../theme/theme.dart';
 import 'look.g.dart';
@@ -63,351 +63,278 @@ class PmCheckbox extends StatefulWidget {
   State<PmCheckbox> createState() => _PmCheckboxState();
 }
 
-class _PmCheckboxState extends State<PmCheckbox> with TickerProviderStateMixin {
-  /// Whether the mark is visible (checked or mixed).
-  bool get _showMark => widget.checked || widget.mixed;
-
-  // Mark enter/leave animations.
-  late final _markOpacity = MovingValue(
-    this,
-    _showMark ? 1 : 0,
-    MovingKind.look,
-  );
-  late final _markScale = MovingValue(
-    this,
-    _showMark ? 1 : 0,
-    MovingKind.place,
-  );
-
-  /// How much of the check path is drawn (0..1). The mixed line does not animate length.
-  late final _markLength = MovingValue(
-    this,
-    _showMark ? 1 : 0,
-    MovingKind.place,
-  );
-
-  bool _wasShowing = false;
-
-  /// Tracks whether we have ever shown a mark, to avoid animating on first build.
-  bool _first = true;
-
-  /// Whether the delayed length animation is pending.
-  bool _lengthDelayPending = false;
-
-  @override
-  void dispose() {
-    _markOpacity.dispose();
-    _markScale.dispose();
-    _markLength.dispose();
-    super.dispose();
-  }
-
+class _PmCheckboxState extends State<PmCheckbox> {
   void _press() {
-    if (widget.mixed) {
-      // A press on a mixed box ends mixed and checks.
-      widget.onMixedChange?.call(false);
-      if (!widget.checked) {
-        widget.onCheckedChange?.call(true);
-      }
-    } else {
-      widget.onCheckedChange?.call(!widget.checked);
-    }
+    final PmCheckbox(:checked, :mixed) = widget;
+    if (!mixed) return widget.onCheckedChange?.call(!checked);
+    widget.onMixedChange?.call(false);
+    if (!checked) widget.onCheckedChange?.call(true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final PmCheckbox(
+      :label,
+      :labelHidden,
+      :description,
+      :checked,
+      :mixed,
+      :disabled,
+    ) = widget;
     final theme = PmTheme.of(context);
     final field = FieldScope.of(context);
     final look = CheckboxLook(theme.colors, theme.text, theme.iconScale);
-    final choices = {
-      if (widget.checked) LookChoice.checked,
-      if (widget.mixed) LookChoice.mixed,
-    };
     final isInvalid = widget.invalid || field.error != null;
+    final choices = {
+      if (checked) LookChoice.checked,
+      if (mixed) LookChoice.mixed,
+    };
 
-    _markOpacity.reduced = theme.reduced;
-    _markScale.reduced = theme.reduced;
-    _markLength.reduced = theme.reduced;
-
-    final showMark = _showMark;
-
-    if (!_first) {
-      if (showMark && !_wasShowing) {
-        // Mark enters.
-        _markOpacity
-          ..jump(CheckboxLook.markOpacityWhenItEntersMotion.from!)
-          ..to(
-            CheckboxLook.markOpacityWhenItEntersMotion.to!,
-            CheckboxLook.markOpacityWhenItEntersMotion.transition!,
-          );
-        _markScale
-          ..jump(CheckboxLook.markScaleWhenItEntersMotion.from!)
-          ..to(
-            CheckboxLook.markScaleWhenItEntersMotion.to!,
-            CheckboxLook.markScaleWhenItEntersMotion.transition!,
-          );
-        // The mark length starts after a delay of 40 ms.
-        _markLength.jump(CheckboxLook.markLengthMotion.from!);
-        if (!_lengthDelayPending) {
-          _lengthDelayPending = true;
-          Future<void>.delayed(CheckboxLook.markLengthMotion.delay, () {
-            if (!mounted) return;
-            _lengthDelayPending = false;
-            _markLength.to(
-              CheckboxLook.markLengthMotion.to!,
-              CheckboxLook.markLengthMotion.transition!,
-            );
-          });
-        }
-      } else if (!showMark && _wasShowing) {
-        // Mark leaves.
-        _markOpacity
-          ..jump(CheckboxLook.markOpacityWhenItLeavesMotion.from!)
-          ..to(
-            CheckboxLook.markOpacityWhenItLeavesMotion.to!,
-            CheckboxLook.markOpacityWhenItLeavesMotion.transition!,
-          );
-        _markScale
-          ..jump(CheckboxLook.markScaleWhenItLeavesMotion.from!)
-          ..to(
-            CheckboxLook.markScaleWhenItLeavesMotion.to!,
-            CheckboxLook.markScaleWhenItLeavesMotion.transition!,
-          );
-        _markLength.jump(0);
-      } else if (showMark) {
-        // Already showing, e.g. checked -> mixed.
-        _markOpacity.jump(1);
-        _markScale.jump(1);
-        _markLength.jump(1);
-      }
-    } else {
-      // First build: jump to position.
-      _markOpacity.jump(showMark ? 1 : 0);
-      _markScale.jump(showMark ? 1 : 0);
-      _markLength.jump(showMark ? 1 : 0);
-      _first = false;
-    }
-    _wasShowing = showMark;
-
-    final labelStyle = look.labelText();
-    final showLabel = !widget.labelHidden;
-
-    return Part(
-      'square',
+    // Where a parent stretches the row, it and its press area keep their width.
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      widthFactor: 1,
+      heightFactor: 1,
       child: Pressable(
         least: look.pressArea(),
-        disabled: widget.disabled || field.disabled,
+        disabled: disabled || field.disabled,
         focusNode: widget.focusNode,
         keys: const [LogicalKeyboardKey.space],
+        changesByLabel: true,
         onPress: _press,
         semantics: SemanticsProperties(
-          checked: widget.checked,
-          mixed: widget.mixed ? true : null,
-          label: widget.label,
-          hint: field.hint,
+          checked: checked,
+          mixed: mixed ? true : null,
+          label: label,
+          hint: [?description, ?field.hint].join(' '),
           isRequired: field.required ? true : null,
-          validationResult: widget.invalid || field.error != null
+          validationResult: isInvalid
               ? SemanticsValidationResult.invalid
-              : field.validation,
+              : SemanticsValidationResult.none,
         ),
-        builder: (context, states) {
-          final squareWidget = Opacity(
-            opacity: look.squareOpacity(
-              states: {
-                if (widget.disabled && !field.disabled) LookState.disabled,
-              },
+        builder: (context, states) => Part(
+          'row',
+          child: Opacity(
+            opacity: look.rowOpacity(
+              // A Field dims all that stands in it.
+              states: {if (disabled && !field.disabled) LookState.disabled},
             ),
-            child: PressScale(
-              scale: look.squareScale(states: states),
-              motion: CheckboxLook.squareScaleMotion,
-              child: Surface(
-                radius: look.squareRadius(),
-                fill: look.squareFill(choices: choices),
-                line: look.squareLine(
-                  states: {if (isInvalid) LookState.error},
-                  choices: choices,
-                ),
-                lineWidth: look.squareLineWidth(),
-                ring: look.squareRing(states: states),
-                ringWidth: look.squareRingWidth(),
-                ringGap: look.squareRingGap(),
-                child: SizedBox(
-                  width: look.squareWidth(),
-                  height: look.squareHeight(),
-                  child: AnimatedBuilder(
-                    animation: Listenable.merge([
-                      _markOpacity,
-                      _markScale,
-                      _markLength,
-                    ]),
-                    builder: (context, _) {
-                      if (_markOpacity.value <= 0 && _markScale.value <= 0) {
-                        return const SizedBox.shrink();
-                      }
-                      return Part(
-                        'mark',
-                        child: CustomPaint(
-                          painter: _MarkPainter(
-                            color: look.markColor(choices: choices),
-                            size: look.markSize(),
-                            isMixed: widget.mixed,
-                            opacity: _markOpacity.value.clamp(0.0, 1.0),
-                            scale: _markScale.value.clamp(0.0, 1.0),
-                            length: _markLength.value.clamp(0.0, 1.0),
+            child: ChoiceRow(
+              height: look.rowHeight(),
+              gap: look.rowGap(),
+              textsGap: look.textsGap(),
+              markHeight: look.squareHeight(),
+              mark: Part(
+                'square',
+                child: PressScale(
+                  scale: look.squareScale(states: states),
+                  motion: CheckboxLook.squareScaleMotion,
+                  child: Surface(
+                    radius: look.squareRadius(),
+                    fill: look.squareFill(choices: choices),
+                    fillMotion: CheckboxLook.squareFillMotion.transition,
+                    line: look.squareLine(
+                      states: {if (isInvalid) LookState.error},
+                      choices: choices,
+                    ),
+                    lineMotion: CheckboxLook.squareLineMotion.transition,
+                    lineWidth: look.squareLineWidth(),
+                    ring: look.squareRing(states: states),
+                    ringWidth: look.squareRingWidth(),
+                    ringGap: look.squareRingGap(),
+                    child: SizedBox(
+                      width: look.squareWidth(),
+                      height: look.squareHeight(),
+                      child: Center(
+                        child: Part(
+                          'mark',
+                          child: _Mark(
+                            look: look,
+                            isThere: checked || mixed,
+                            isMixed: mixed,
                           ),
                         ),
-                      );
-                    },
+                      ),
+                    ),
                   ),
                 ),
               ),
+              label: labelHidden
+                  ? null
+                  : (
+                      text: label,
+                      style: look.labelText(),
+                      color: look.labelColor(),
+                    ),
+              description: description == null
+                  ? null
+                  : (
+                      text: description,
+                      style: look.descriptionText(),
+                      color: look.descriptionColor(),
+                    ),
             ),
-          );
-
-          if (!showLabel && widget.description == null) {
-            return ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 32),
-              child: squareWidget,
-            );
-          }
-
-          // Row: square + label/description column, aligned to first line of label.
-          return ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 32),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Centre the square on the first line of the label.
-                Padding(
-                  padding: EdgeInsets.only(
-                    top: (labelStyle.line - look.squareHeight()) / 2,
-                  ),
-                  child: squareWidget,
-                ),
-                SizedBox(width: look.labelGap()),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (showLabel)
-                        Part(
-                          'label',
-                          child: Text(
-                            widget.label,
-                            style: labelStyle.style.copyWith(
-                              color: look.labelColor(),
-                            ),
-                          ),
-                        ),
-                      if (widget.description != null) ...[
-                        SizedBox(height: look.descriptionGap()),
-                        Part(
-                          'description',
-                          child: Text(
-                            widget.description!,
-                            style: look.descriptionText().style.copyWith(
-                              color: look.descriptionColor(),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
 }
 
-/// Draws the check mark or the mixed line inside the square.
+/// The check, or the line of a mixed box. It enters and leaves as the contract says, and is there at once
+/// when the page opens.
+class _Mark extends StatefulWidget {
+  const _Mark({
+    required this.look,
+    required this.isThere,
+    required this.isMixed,
+  });
+
+  final CheckboxLook look;
+  final bool isThere;
+  final bool isMixed;
+
+  @override
+  State<_Mark> createState() => _MarkState();
+}
+
+class _MarkState extends State<_Mark> with TickerProviderStateMixin {
+  static final _fadesIn = CheckboxLook.markOpacityWhenItEntersMotion;
+  static final _grows = CheckboxLook.markScaleWhenItEntersMotion;
+  static final _draws = CheckboxLook.markLengthMotion;
+  static final _fadesOut = CheckboxLook.markOpacityWhenItLeavesMotion;
+  static final _shrinks = CheckboxLook.markScaleWhenItLeavesMotion;
+
+  /// The line draws itself after a delay. Both together are one movement, which goes evenly, and
+  /// [_length] gives it its curve.
+  static final _drawing = _draws.transition! as PmTimed;
+  static final _whole = _draws.delay + _drawing.duration;
+  static final _even = PmTimed(duration: _whole, curve: LookMotion.linear);
+
+  late final _opacity = MovingValue(
+    this,
+    widget.isThere ? _fadesIn.to! : _fadesIn.from!,
+    MovingKind.look,
+  );
+  late final _scale = MovingValue(
+    this,
+    widget.isThere ? _grows.to! : _grows.from!,
+    MovingKind.place,
+  );
+  late final _time = MovingValue(
+    this,
+    widget.isThere ? 1 : 0,
+    MovingKind.place,
+  );
+
+  /// Which of the two it is. It keeps its shape while it leaves.
+  late var _isMixed = widget.isMixed;
+
+  @override
+  void dispose() {
+    _opacity.dispose();
+    _scale.dispose();
+    _time.dispose();
+    super.dispose();
+  }
+
+  /// How much of the line is drawn.
+  double get _length {
+    final since = _whole * _time.value - _draws.delay;
+    final share = since.inMicroseconds / _drawing.duration.inMicroseconds;
+    return curveAt(_drawing.curve, share.clamp(0, 1));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = PmTheme.of(context).reduced;
+    _scale.reduced = reduced;
+    _time.reduced = reduced;
+    if (widget.isThere) {
+      _isMixed = widget.isMixed;
+      // While it still leaves, it turns round and has its line.
+      if (_opacity.value == 0) _time.jump(0);
+      _opacity.to(_fadesIn.to!, _fadesIn.transition!);
+      _scale.to(_grows.to!, _grows.transition!);
+      _time.to(1, _even);
+    } else {
+      _opacity.to(_fadesOut.to!, _fadesOut.transition!);
+      _scale.to(_shrinks.to!, _shrinks.transition!);
+    }
+    return ListenableBuilder(
+      listenable: Listenable.merge([_opacity, _scale, _time]),
+      builder: (context, _) => CustomPaint(
+        size: Size.square(widget.look.markSize()),
+        painter: _MarkPainter(
+          // While it leaves, nothing is chosen any more, but its colour stays.
+          color: widget.look.markColor(
+            choices: {_isMixed ? LookChoice.mixed : LookChoice.checked},
+          )!,
+          lineWidth: widget.look.markLineWidth(),
+          isMixed: _isMixed,
+          opacity: _opacity.value,
+          scale: _scale.value,
+          length: _length,
+        ),
+      ),
+    );
+  }
+}
+
 class _MarkPainter extends CustomPainter {
-  _MarkPainter({
+  const _MarkPainter({
     required this.color,
-    required this.size,
+    required this.lineWidth,
     required this.isMixed,
     required this.opacity,
     required this.scale,
     required this.length,
   });
 
-  final Color? color;
-  final double size;
+  final Color color;
+  final double lineWidth;
   final bool isMixed;
   final double opacity;
   final double scale;
+
+  /// The share of its line that is drawn.
   final double length;
 
+  /// The drawings on their grid of 12, as on the other two platforms. The contract gives the second one its
+  /// length of 8 in words only.
+  static const _check = [Offset(2.5, 6.5), Offset(5, 9), Offset(9.5, 3.5)];
+  static const _line = [Offset(2, 6), Offset(10, 6)];
+
   @override
-  void paint(Canvas canvas, Size canvasSize) {
-    if (color == null || opacity <= 0 || scale <= 0) return;
-    final paint = Paint()
-      ..color = color!.withValues(alpha: color!.a * opacity)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.75
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final cx = canvasSize.width / 2;
-    final cy = canvasSize.height / 2;
-    final half = size / 2;
-
-    canvas.save();
-    canvas.translate(cx, cy);
-    canvas.scale(scale);
-
-    if (isMixed) {
-      // A line 8 long, horizontal, centred.
-      const lineHalf = 4.0;
-      final path = Path()
-        ..moveTo(-lineHalf, 0)
-        ..lineTo(lineHalf * length * 2 - lineHalf, 0);
-      canvas.drawPath(path, paint);
-    } else {
-      // Check mark: three points that form a check.
-      // Sized to fit within the mark size.
-      final left = Offset(-half * 0.6, 0);
-      final bottom = Offset(-half * 0.1, half * 0.45);
-      final right = Offset(half * 0.6, -half * 0.45);
-
-      final totalLength = _distance(left, bottom) + _distance(bottom, right);
-      final drawn = totalLength * length;
-
-      final path = Path()..moveTo(left.dx, left.dy);
-      final firstLength = _distance(left, bottom);
-      if (drawn <= firstLength) {
-        final t = drawn / firstLength;
-        path.lineTo(
-          left.dx + (bottom.dx - left.dx) * t,
-          left.dy + (bottom.dy - left.dy) * t,
-        );
-      } else {
-        path.lineTo(bottom.dx, bottom.dy);
-        final remaining = drawn - firstLength;
-        final secondLength = _distance(bottom, right);
-        final t = math.min(remaining / secondLength, 1.0);
-        path.lineTo(
-          bottom.dx + (right.dx - bottom.dx) * t,
-          bottom.dy + (right.dy - bottom.dy) * t,
-        );
-      }
-      canvas.drawPath(path, paint);
+  void paint(Canvas canvas, Size size) {
+    if (opacity <= 0 || length <= 0) return;
+    final whole = Path()..addPolygon(isMixed ? _line : _check, false);
+    final drawn = Path();
+    for (final line in whole.computeMetrics()) {
+      drawn.addPath(line.extractPath(0, line.length * length), Offset.zero);
     }
-    canvas.restore();
+    final middle = size.center(Offset.zero);
+    canvas
+      ..save()
+      ..translate(middle.dx, middle.dy)
+      ..scale(scale)
+      ..translate(-middle.dx, -middle.dy)
+      ..drawPath(
+        drawn,
+        Paint()
+          ..color = color.withValues(alpha: color.a * opacity)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = lineWidth
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      )
+      ..restore();
   }
-
-  static double _distance(Offset a, Offset b) =>
-      math.sqrt(math.pow(a.dx - b.dx, 2) + math.pow(a.dy - b.dy, 2));
 
   @override
   bool shouldRepaint(_MarkPainter before) =>
       color != before.color ||
-      size != before.size ||
+      lineWidth != before.lineWidth ||
       isMixed != before.isMixed ||
       opacity != before.opacity ||
       scale != before.scale ||

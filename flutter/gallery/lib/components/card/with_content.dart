@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
-import 'package:pickman_gallery/mounts.g.dart';
+
+import '../../mounts.g.dart';
+import 'rows.dart';
 
 Widget withContentFixture(Map<String, Object?> options, Emit emit) =>
-    mountCard(options, emit, content: const SizedBox.shrink());
+    mountCard(options, emit, content: const NotificationRows());

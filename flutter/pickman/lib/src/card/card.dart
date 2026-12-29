@@ -31,7 +31,7 @@ class PmCard extends StatelessWidget {
   /// At the end of the header, for example a Badge or a Button.
   final Widget? action;
 
-  /// The main content of the card.
+  /// The main content of the card. Several entries in a [Column] have a gap of 16 between them.
   final Widget content;
 
   /// Below the content.
@@ -44,57 +44,62 @@ class PmCard extends StatelessWidget {
     final theme = PmTheme.of(context);
     final look = CardLook(theme.colors, theme.text, theme.iconScale);
     final hasHeader = title != null || description != null || action != null;
-    final gap = look.cardGap();
 
+    // As wide as they want to be, up to the width of the card.
+    Widget atStart(Widget child) => Align(
+      alignment: AlignmentDirectional.centerStart,
+      heightFactor: 1,
+      child: child,
+    );
     final sections = <Widget>[
       if (hasHeader)
         Part(
           'header',
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            spacing: look.headerGap(),
             children: [
               Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (title != null)
-                      Part(
-                        'title',
-                        child: Semantics(
-                          header: true,
-                          headingLevel: level.toInt(),
-                          child: Text(
-                            title!,
-                            style: look.titleText().style.copyWith(
-                              color: look.titleColor(),
+                child: Part(
+                  'texts',
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: look.textsGap(),
+                    children: [
+                      if (title case final title?)
+                        Part(
+                          'title',
+                          child: Semantics(
+                            header: true,
+                            headingLevel: level.toInt(),
+                            child: Text(
+                              title,
+                              style: look.titleText().style.copyWith(
+                                color: look.titleColor(),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    if (description != null)
-                      Part(
-                        'description',
-                        child: Text(
-                          description!,
-                          style: look.descriptionText().style.copyWith(
-                            color: look.descriptionColor(),
+                      if (description case final description?)
+                        Part(
+                          'description',
+                          child: Text(
+                            description,
+                            style: look.descriptionText().style.copyWith(
+                              color: look.descriptionColor(),
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-              if (action != null)
-                Padding(
-                  padding: EdgeInsetsDirectional.only(start: look.headerGap()),
-                  child: action!,
-                ),
+              if (action case final action?) Part('action', child: action),
             ],
           ),
         ),
-      content,
-      if (footer != null) Part('footer', child: footer!),
+      Part('content', child: atStart(content)),
+      if (footer case final footer?) Part('footer', child: atStart(footer)),
     ];
 
     return Part(
@@ -112,12 +117,8 @@ class PmCard extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (index, section) in sections.indexed) ...[
-                if (index > 0) SizedBox(height: gap),
-                section,
-              ],
-            ],
+            spacing: look.cardGap(),
+            children: sections,
           ),
         ),
       ),

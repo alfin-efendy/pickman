@@ -3,5 +3,5 @@ import 'package:pickman/pickman.dart';
 
 Widget example(BuildContext context) =>
     // example
-    PmBadge(label: 'New', variant: PmBadgeVariant.primary);
+    const PmBadge(label: 'This project');
 // end of example

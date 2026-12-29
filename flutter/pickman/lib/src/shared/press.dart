@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import '../theme/moving.dart';
 import '../theme/press_reach.dart';
 import '../theme/theme.dart';
+import 'label_name.dart';
 import 'look.dart';
 
 /// A control that is pressed. [builder] draws it and is given the states that hold: hover, pressed and
@@ -32,6 +33,7 @@ class Pressable extends StatefulWidget {
     this.disabled = false,
     this.focusNode,
     this.keys = enterAndSpace,
+    this.changesByLabel = false,
   });
 
   /// The keys of a Button.
@@ -60,11 +62,15 @@ class Pressable extends StatefulWidget {
 
   final List<LogicalKeyboardKey> keys;
 
+  /// Whether a press on its Label presses it, as with a Checkbox and a Switch. Any other control only gets
+  /// the focus from there.
+  final bool changesByLabel;
+
   @override
   State<Pressable> createState() => _PressableState();
 }
 
-class _PressableState extends State<Pressable> {
+class _PressableState extends State<Pressable> with FocusFromKey {
   FocusNode? _own;
   FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
 
@@ -76,25 +82,12 @@ class _PressableState extends State<Pressable> {
   /// Whether that pointer is in the press area.
   var _isInside = false;
 
-  /// Whether the focus came from the keyboard.
-  var _focusedByKey = false;
-
-  /// The same of the focus that it lost last, and what the user had touched until then.
-  var _lost = (byKey: false, touches: -1);
-
   bool get _takesPress => !widget.disabled && widget.onPress != null;
-
-  @override
-  void initState() {
-    super.initState();
-    _LastInput.watch();
-  }
 
   @override
   void dispose() {
     // A pointer that is down goes on sending its events to a control that is gone.
     _pointer = null;
-    _LastInput.unwatch();
     _own?.dispose();
     super.dispose();
   }
@@ -105,24 +98,8 @@ class _PressableState extends State<Pressable> {
   void _press() {
     // First, so that a panel that opens now gives the focus back to this control.
     _focus.requestFocus();
-    if (_focusedByKey && !_LastInput.wasKey) {
-      setState(() => _focusedByKey = false);
-    }
+    forgetKey();
     widget.onPress!();
-  }
-
-  void _changeFocus(bool hasFocus) {
-    setState(() {
-      if (hasFocus) {
-        // Flutter gives the focus back with the window that the user left and comes back to. The user
-        // has brought nothing here then, and the last key was Alt.
-        final isBack = _lost.touches == _LastInput.touches;
-        _focusedByKey = isBack ? _lost.byKey : _LastInput.wasKey;
-      } else {
-        _lost = (byKey: _focusedByKey, touches: _LastInput.touches);
-        _focusedByKey = false;
-      }
-    });
   }
 
   void _goDown(PointerDownEvent event) {
@@ -158,12 +135,13 @@ class _PressableState extends State<Pressable> {
     final states = {
       if (_hovered && !widget.disabled) LookState.hover,
       if (_pointer != null && _isInside && _takesPress) LookState.pressed,
-      if (_focusedByKey) LookState.focus,
+      if (isFocusedByKey) LookState.focus,
     };
     return PressArea(
       least: widget.least,
-      child: Semantics.fromProperties(
-        container: true,
+      control: widget.focusNode,
+      child: NamedByLabel(
+        control: widget.focusNode,
         properties: widget.semantics,
         child: Semantics(
           enabled: !widget.disabled,
@@ -182,14 +160,19 @@ class _PressableState extends State<Pressable> {
                 behavior: HitTestBehavior.opaque,
                 excludeFromSemantics: true,
                 gestures: {_Tap: _tap},
-                child: Focus(
-                  focusNode: _focus,
-                  canRequestFocus: !widget.disabled,
-                  onFocusChange: _changeFocus,
-                  onKeyEvent: _onKey,
-                  child: ExcludeSemantics(
-                    child: Builder(
-                      builder: (context) => widget.builder(context, states),
+                child: Actions(
+                  actions: {
+                    if (widget.changesByLabel) PressFromLabel: _fromLabel,
+                  },
+                  child: Focus(
+                    focusNode: _focus,
+                    canRequestFocus: !widget.disabled,
+                    onFocusChange: changeFocus,
+                    onKeyEvent: _onKey,
+                    child: ExcludeSemantics(
+                      child: Builder(
+                        builder: (context) => widget.builder(context, states),
+                      ),
                     ),
                   ),
                 ),
@@ -201,6 +184,13 @@ class _PressableState extends State<Pressable> {
     );
   }
 
+  late final _fromLabel = CallbackAction<PressFromLabel>(
+    onInvoke: (_) {
+      if (_takesPress) _press();
+      return null;
+    },
+  );
+
   late final _tap = GestureRecognizerFactoryWithHandlers<_Tap>(
     _Tap.new,
     (tap) => tap
@@ -209,6 +199,56 @@ class _PressableState extends State<Pressable> {
       }
       ..onLost = _release,
   );
+}
+
+/// The press on a Label, which goes to the control that it names: a [Pressable] that
+/// [Pressable.changesByLabel] takes it from the context of its focus node.
+class PressFromLabel extends Intent {
+  const PressFromLabel();
+}
+
+/// Tells whether the keyboard brought the focus: only then the focus line shows. Whoever mixes it in
+/// hands every gain and loss of its focus to [changeFocus].
+mixin FocusFromKey<T extends StatefulWidget> on State<T> {
+  /// Whether it has the focus and the user came to it with the keyboard.
+  bool get isFocusedByKey => _focusedByKey;
+  var _focusedByKey = false;
+
+  /// The same of the focus that it lost last, and what the user had touched until then.
+  var _lost = (byKey: false, touches: -1);
+
+  @override
+  void initState() {
+    super.initState();
+    _LastInput.watch();
+  }
+
+  @override
+  void dispose() {
+    _LastInput.unwatch();
+    super.dispose();
+  }
+
+  void changeFocus(bool hasFocus) {
+    setState(() {
+      if (hasFocus) {
+        // Flutter gives the focus back with the window that the user left and comes back to. The user
+        // has brought nothing here then, and the last key was Alt.
+        final isBack = _lost.touches == _LastInput.touches;
+        _focusedByKey = isBack ? _lost.byKey : _LastInput.wasKey;
+      } else {
+        _lost = (byKey: _focusedByKey, touches: _LastInput.touches);
+        _focusedByKey = false;
+      }
+    });
+  }
+
+  /// A press with the pointer takes the line away and leaves the focus.
+  void forgetKey() {
+    if (_focusedByKey && !_LastInput.wasKey) {
+      setState(() => _focusedByKey = false);
+    }
+  }
 }
 
 /// A tap that may go anywhere before it lets go, because only where it lets go counts. A list that

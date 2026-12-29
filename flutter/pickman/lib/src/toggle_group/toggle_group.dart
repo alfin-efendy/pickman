@@ -1,17 +1,25 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../behavior/group.dart';
 import '../shared/cut_text.dart';
+import '../shared/entry_places.dart';
+import '../shared/entry_report.dart';
 import '../shared/field_scope.dart';
+import '../shared/group_focus.dart';
+import '../shared/icon_copy.dart';
+import '../shared/icon_slot.dart';
+import '../shared/label_name.dart';
 import '../shared/look.dart';
 import '../shared/part.dart';
+import '../shared/pill.dart';
 import '../shared/press.dart';
 import '../shared/scroll_row.dart';
 import '../shared/surface.dart';
 import '../shared/text_style.dart';
-import '../theme/moving.dart';
 import '../theme/report.dart';
 import '../theme/theme.dart';
 import 'look.g.dart';
@@ -82,560 +90,352 @@ class PmToggleGroup extends StatefulWidget {
 
   final bool disabled;
 
-  /// The focus of the group. Without one, it makes its own.
+  /// The focus of the group. When it gets the focus, the item that Tab would reach takes it.
   final FocusNode? focusNode;
 
   @override
   State<PmToggleGroup> createState() => _PmToggleGroupState();
 }
 
-class _PmToggleGroupState extends State<PmToggleGroup>
-    with TickerProviderStateMixin {
-  /// The pill x position (single selection only).
-  late final _pillX = MovingValue(this, 0, MovingKind.place);
-
-  /// The pill width (single selection only).
-  late final _pillWidth = MovingValue(this, 0, MovingKind.place);
-
-  /// The pill opacity.
-  late final _pillOpacity = MovingValue(this, 0, MovingKind.look);
-
-  /// Whether the pill has had a target before.
-  var _hadPill = false;
-
-  /// Focus nodes for each item.
-  List<FocusNode> _itemFocuses = [];
-
-  /// Keys to track the layout of each item, for pill positioning.
-  List<GlobalKey> _itemKeys = [];
-
-  /// The index of the item that last had the focus.
-  int? _lastFocused;
-
-  final _listKey = GlobalKey();
-
-  @override
-  void initState() {
-    super.initState();
-    _syncFocuses();
-  }
-
-  @override
-  void didUpdateWidget(PmToggleGroup before) {
-    super.didUpdateWidget(before);
-    if (before.items.length != widget.items.length) _syncFocuses();
-  }
-
-  void _syncFocuses() {
-    for (var i = widget.items.length; i < _itemFocuses.length; i++) {
-      _itemFocuses[i]
-        ..removeListener(_onFocusChanged)
-        ..dispose();
-    }
-    _itemFocuses = [
-      for (var i = 0; i < widget.items.length; i++)
-        i < _itemFocuses.length
-            ? _itemFocuses[i]
-            : (FocusNode()..addListener(_onFocusChanged)),
-    ];
-    _itemKeys = [
-      for (var i = 0; i < widget.items.length; i++)
-        i < _itemKeys.length ? _itemKeys[i] : GlobalKey(),
-    ];
-  }
-
-  void _onFocusChanged() {
-    for (var i = 0; i < _itemFocuses.length; i++) {
-      if (_itemFocuses[i].hasFocus) {
-        setState(() => _lastFocused = i);
-        return;
-      }
-    }
-  }
+class _PmToggleGroupState extends State<PmToggleGroup> {
+  final _places = EntryPlaces();
+  final _icons = EntryPlaces();
 
   @override
   void dispose() {
-    _pillX.dispose();
-    _pillWidth.dispose();
-    _pillOpacity.dispose();
-    for (final focus in _itemFocuses) {
-      focus
-        ..removeListener(_onFocusChanged)
-        ..dispose();
-    }
+    _places.dispose();
+    _icons.dispose();
     super.dispose();
   }
 
-  bool _isSelected(int index) {
-    final item = widget.items[index];
-    if (widget.multiple) return widget.values.contains(item.value);
-    return widget.value == item.value;
+  /// The chosen values that an item has, in the order of the items. Of two items with one value the first
+  /// counts, so each stands here once.
+  Set<String> get _chosen {
+    final asked = widget.multiple ? widget.values : [?widget.value];
+    return {
+      for (final PmToggleGroupItem(:value) in widget.items)
+        if (asked.contains(value)) value,
+    };
   }
 
-  bool _isItemDisabled(int index) =>
-      widget.disabled || widget.items[index].disabled;
+  /// A press on an item, or Space and Enter.
+  void _press(int index) {
+    if (!widget.multiple) return _choose(index);
+    final PmToggleGroupItem(:value) = widget.items[index];
+    final before = _chosen;
+    widget.onValuesChange?.call([
+      for (final one in {for (final item in widget.items) item.value})
+        if (before.contains(one) != (one == value)) one,
+    ]);
+  }
 
   void _choose(int index) {
-    final item = widget.items[index];
-    if (widget.multiple) {
-      final current = List<String>.of(widget.values);
-      if (current.contains(item.value)) {
-        current.remove(item.value);
-      } else {
-        current.add(item.value);
+    final PmToggleGroupItem(:value) = widget.items[index];
+    if (value != widget.value) widget.onValueChange?.call(value);
+  }
+
+  void _report(String? name) {
+    final values = [for (final item in widget.items) item.value];
+    reportNoName(
+      'PmToggleGroup of ${[for (final value in values) '"$value"'].join(', ')}',
+      name,
+      widget.focusNode,
+    );
+    final place = 'PmToggleGroup "$name"';
+    reportEntries(
+      place,
+      values,
+      chosen: widget.multiple ? widget.values : [?widget.value],
+    );
+    for (final item in widget.items) {
+      if (item.labelHidden && item.icon == null) {
+        report(
+          '$place, item "${item.label}"',
+          'labelHidden is true and there is no icon.',
+        );
       }
-      // Reorder to match items order.
-      final ordered = <String>[
-        for (final entry in widget.items)
-          if (current.contains(entry.value)) entry.value,
-      ];
-      widget.onValuesChange?.call(ordered);
-    } else {
-      if (widget.value == item.value) return;
-      widget.onValueChange?.call(item.value);
     }
   }
-
-  void _onItemKey(int index, LogicalKeyboardKey key) {
-    final next = nextInGroup(
-      widget.items.length,
-      index,
-      key,
-      _isItemDisabled,
-      const GroupOptions(direction: GroupDirection.row, loop: true),
-    );
-    if (next == null) return;
-    _itemFocuses[next].requestFocus();
-    _lastFocused = next;
-    // In single selection, arrow keys also choose.
-    if (!widget.multiple) _choose(next);
-  }
-
-  int? get _selectedIndex {
-    if (widget.multiple || widget.value == null) return null;
-    for (var i = 0; i < widget.items.length; i++) {
-      if (widget.items[i].value == widget.value) return i;
-    }
-    return null;
-  }
-
-  /// The index of the item that Tab should land on.
-  int? _tabTarget(bool allDisabled) {
-    if (allDisabled) return null;
-    if (widget.items.every((item) => item.disabled)) return null;
-    // Last focused, then first selected, then first enabled.
-    if (_lastFocused != null &&
-        _lastFocused! < widget.items.length &&
-        !_isItemDisabled(_lastFocused!)) {
-      return _lastFocused;
-    }
-    for (var i = 0; i < widget.items.length; i++) {
-      if (_isSelected(i) && !_isItemDisabled(i)) return i;
-    }
-    return nextInGroup(
-      widget.items.length,
-      null,
-      LogicalKeyboardKey.home,
-      _isItemDisabled,
-    );
-  }
-
-  String _slug(String value) => value
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), '-')
-      .replaceAll(RegExp(r'^-|-$'), '');
 
   @override
   Widget build(BuildContext context) {
+    final PmToggleGroup(:items, :multiple, :disabled, :stretch) = widget;
     final theme = PmTheme.of(context);
     final field = FieldScope.of(context);
     final look = ToggleGroupLook(theme.colors, theme.text, theme.iconScale);
-    final groupLabel = widget.label ?? field.label;
-    final allDisabled = widget.disabled || field.disabled;
+    final name = field.label ?? widget.label;
+    final isDisabled = disabled || field.disabled;
+    final entries = groupEntries([
+      for (final PmToggleGroupItem(:value, :disabled) in items)
+        (value: value, disabled: isDisabled || disabled),
+    ]);
+    final chosen = [for (final value in _chosen) entryWith(value)];
+    final chosenAt = multiple || chosen.isEmpty
+        ? null
+        : entries.indexWhere((entry) => entry.id == chosen.single);
+    if (kDebugMode) _report(name);
 
-    if (widget.value != null &&
-        !widget.items.any((item) => item.value == widget.value)) {
-      report(
-        'PmToggleGroup "$groupLabel"',
-        'the value "${widget.value}" is not in the items.',
-      );
-    }
-
-    _pillX.reduced = theme.reduced;
-    _pillWidth.reduced = theme.reduced;
-    _pillOpacity.reduced = theme.reduced;
-
-    final height = look.itemHeight();
-    final tabTarget = _tabTarget(allDisabled);
-
-    final content = Surface(
-      radius: look.listRadius(),
-      fill: look.listFill(),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: look.listPaddingX(),
-          vertical: look.listPaddingY(),
-        ),
-        child: Part(
-          'list',
-          child: _PillLayout(
-            key: _listKey,
-            height: height,
-            look: look,
-            selectedIndex: _selectedIndex,
-            pillX: _pillX,
-            pillWidth: _pillWidth,
-            pillOpacity: _pillOpacity,
-            hadPill: _hadPill,
-            onHadPill: () => _hadPill = true,
-            isMultiple: widget.multiple,
-            itemKeys: _itemKeys,
-            child: Row(
-              mainAxisSize: widget.stretch
-                  ? MainAxisSize.max
-                  : MainAxisSize.min,
-              children: [
-                for (var i = 0; i < widget.items.length; i++)
-                  _buildItem(context, i, look, height, allDisabled, tabTarget),
-              ],
+    // Where a parent stretches the group, its list keeps its width.
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      widthFactor: 1,
+      heightFactor: 1,
+      child: LabelNameBuilder(
+        control: widget.focusNode,
+        builder: (context, label) => Semantics.fromProperties(
+          container: true,
+          explicitChildNodes: true,
+          properties: SemanticsProperties(
+            role: multiple ? null : SemanticsRole.radioGroup,
+            label: label ?? name,
+            hint: field.hint,
+            enabled: !isDisabled,
+            isRequired: field.required ? true : null,
+            validationResult: field.validation,
+          ),
+          child: GroupFocus(
+            entries: entries,
+            direction: GroupDirection.row,
+            chosen: chosen,
+            remembers: multiple,
+            focusNode: widget.focusNode,
+            onMove: multiple ? (_) {} : _choose,
+            builder: (context, group) => Opacity(
+              opacity: look.listOpacity(
+                // A Field dims all that stands in it.
+                states: {if (disabled && !field.disabled) LookState.disabled},
+              ),
+              child: Part(
+                'list',
+                child: Surface(
+                  radius: look.listRadius(),
+                  fill: look.listFill(),
+                  child: ScrollRow(
+                    places: _places,
+                    inView: group.inView,
+                    share: stretch,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: look.listPaddingX(),
+                      vertical: look.listPaddingY(),
+                    ),
+                    radius: look.listRadius(),
+                    reach: (look.pressArea() - look.itemHeight()) / 2,
+                    ringRadius: look.itemRadius(),
+                    ringWidth: look.itemRingWidth(),
+                    ringGap: look.itemRingGap(),
+                    child: Stack(
+                      children: [
+                        _row(
+                          look,
+                          entries,
+                          (index, id) => _item(
+                            look,
+                            index,
+                            id,
+                            isChosen: chosen.contains(id),
+                            isDisabled: isDisabled,
+                            focusNode: group.nodes[id]!,
+                          ),
+                        ),
+                        if (!multiple)
+                          Positioned.fill(
+                            child: Part(
+                              'pill',
+                              child: Pill(
+                                places: _places,
+                                at: chosen.firstOrNull,
+                                radius: look.pillRadius(),
+                                fill: look.pillFill(),
+                                line: look.pillLine(),
+                                lineWidth: look.pillLineWidth(),
+                                opacity: chosenAt == null
+                                    ? 1
+                                    : _dimmed(look, chosenAt, isDisabled),
+                                ground: look.listFill(),
+                                spring: ToggleGroupLook.pillXMotion.transition!,
+                                fade: ToggleGroupLook
+                                    .pillOpacityMotion
+                                    .transition,
+                                child: Part(
+                                  'chosenText',
+                                  child: _row(
+                                    look,
+                                    entries,
+                                    (index, id) =>
+                                        _chosenText(look, items[index], id),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
       ),
     );
-
-    return Semantics.fromProperties(
-      container: true,
-      explicitChildNodes: true,
-      properties: SemanticsProperties(
-        role: widget.multiple ? null : SemanticsRole.radioGroup,
-        label: groupLabel,
-        enabled: !allDisabled,
-      ),
-      // Stretch fills the width, so it cannot scroll. Without it, the row scrolls when too narrow.
-      child: widget.stretch ? content : ScrollRow(child: content),
-    );
   }
 
-  Widget _buildItem(
-    BuildContext context,
-    int index,
+  /// The items beside each other, or their texts in the pill at the very same places.
+  Widget _row(
     ToggleGroupLook look,
-    double height,
-    bool allDisabled,
-    int? tabTarget,
-  ) {
-    final item = widget.items[index];
-    final isDisabled = allDisabled || item.disabled;
-    final isSelected = _isSelected(index);
-    final minWidth = look.itemMinWidth(labelHidden: item.labelHidden);
+    List<GroupEntry> entries,
+    Widget Function(int index, Object id) item,
+  ) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: look.listGap(),
+    children: [
+      for (final (index, (:id, disabled: _)) in entries.indexed)
+        // What belongs to an item goes with it into another order.
+        if (widget.stretch)
+          Expanded(key: ValueKey(id), child: item(index, id))
+        else
+          KeyedSubtree(key: ValueKey(id), child: item(index, id)),
+    ],
+  );
 
-    final partName = 'item/${_slug(item.value)}';
-
-    // Set skip traversal based on tab target.
-    _itemFocuses[index].skipTraversal = isDisabled || index != tabTarget;
-
-    Widget result = Part(
-      partName,
-      // A parent Focus for arrow keys. It is not in the tab order: the child Pressable is.
-      child: Focus(
-        skipTraversal: true,
-        canRequestFocus: false,
-        onKeyEvent: (node, event) {
-          if (event is! KeyDownEvent) return KeyEventResult.ignored;
-          final key = event.logicalKey;
-          if (key == LogicalKeyboardKey.arrowLeft ||
-              key == LogicalKeyboardKey.arrowRight ||
-              key == LogicalKeyboardKey.home ||
-              key == LogicalKeyboardKey.end) {
-            _onItemKey(index, key);
-            return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
+  /// The opacity of one item. While the whole group is disabled, the list is dimmed already.
+  double _dimmed(ToggleGroupLook look, int index, bool isGroupDisabled) =>
+      look.itemOpacity(
+        states: {
+          if (widget.items[index].disabled && !isGroupDisabled)
+            LookState.disabled,
         },
-        child: Pressable(
-          least: look.pressArea(),
-          disabled: isDisabled,
-          focusNode: _itemFocuses[index],
-          keys: const [
-            LogicalKeyboardKey.space,
-            LogicalKeyboardKey.enter,
-            LogicalKeyboardKey.numpadEnter,
-          ],
-          onPress: isDisabled ? null : () => _choose(index),
-          semantics: SemanticsProperties(
-            button: widget.multiple ? true : null,
-            checked: !widget.multiple ? isSelected : null,
-            toggled: widget.multiple ? isSelected : null,
-            inMutuallyExclusiveGroup: !widget.multiple ? true : null,
-            label: item.label,
-          ),
-          builder: (context, states) => Opacity(
-            opacity: look.itemOpacity(
-              states: {if (isDisabled) LookState.disabled},
+      );
+
+  Widget _item(
+    ToggleGroupLook look,
+    int index,
+    Object id, {
+    required bool isChosen,
+    required bool isDisabled,
+    required FocusNode focusNode,
+  }) {
+    final PmToggleGroup(:items, :multiple) = widget;
+    final item = items[index];
+    final opacity = _dimmed(look, index, isDisabled);
+    return Part(
+      'item/${item.value}',
+      child: Pressable(
+        least: look.pressArea(),
+        disabled: isDisabled || item.disabled,
+        focusNode: focusNode,
+        onPress: () => _press(index),
+        semantics: multiple
+            ? SemanticsProperties(
+                button: true,
+                selected: isChosen,
+                label: item.label,
+              )
+            : SemanticsProperties(
+                checked: isChosen,
+                inMutuallyExclusiveGroup: true,
+                label: item.label,
+              ),
+        builder: (context, states) {
+          final text = Opacity(
+            opacity: opacity,
+            child: ContentColor(
+              color: look.itemColor(states: states),
+              motion: ToggleGroupLook.itemColorMotion.transition,
+              style: look.itemText().style,
+              child: _ItemText(
+                look,
+                item,
+                icon: (icon) => Part(
+                  'icon/${item.value}',
+                  child: IconSource(icons: _icons, id: id, child: icon),
+                ),
+              ),
             ),
-            child: _itemVisual(look, item, isSelected, height, minWidth),
-          ),
-        ),
+          );
+          return EntryPlace(
+            places: _places,
+            id: id,
+            ring: look.itemRing(states: states),
+            child: multiple
+                ? Stack(
+                    fit: StackFit.passthrough,
+                    children: [
+                      text,
+                      Positioned.fill(
+                        child: Part(
+                          'pill/${item.value}',
+                          child: Pill.own(
+                            isThere: isChosen,
+                            radius: look.pillRadius(),
+                            fill: look.pillFill(),
+                            line: look.pillLine(),
+                            lineWidth: look.pillLineWidth(),
+                            opacity: opacity,
+                            ground: look.listFill(),
+                            fade: ToggleGroupLook.pillOpacityMotion.transition!,
+                            child: Part(
+                              'chosenText/${item.value}',
+                              child: _chosenText(look, item, id),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : text,
+          );
+        },
       ),
     );
-
-    if (widget.stretch) {
-      result = Expanded(child: result);
-    }
-
-    return result;
   }
 
-  Widget _itemVisual(
-    ToggleGroupLook look,
-    PmToggleGroupItem item,
-    bool isSelected,
-    double height,
-    double? minWidth,
-  ) {
-    final inner = Container(
-      constraints: BoxConstraints(minHeight: height, minWidth: minWidth ?? 0),
+  Widget _chosenText(ToggleGroupLook look, PmToggleGroupItem item, Object id) =>
+      ContentColor(
+        color: look.chosenTextColor(),
+        style: look.chosenTextText().style,
+        child: _ItemText(
+          look,
+          item,
+          icon: (_) => IconCopy(icons: _icons, id: id, size: look.iconSize()),
+        ),
+      );
+}
+
+/// The icon and the label of an item in its room, in the colour around it.
+class _ItemText extends StatelessWidget {
+  const _ItemText(this.look, this.item, {required this.icon});
+
+  final ToggleGroupLook look;
+  final PmToggleGroupItem item;
+
+  /// The icon in its room, or the copy of it in the pill.
+  final Widget Function(Widget icon) icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final PmToggleGroupItem(:label, :labelHidden) = item;
+    return Container(
+      constraints: BoxConstraints(
+        minHeight: look.itemHeight(),
+        // So that it has a press area of its own beside its neighbours.
+        minWidth: math.max(
+          look.itemMinWidth(labelHidden: labelHidden) ?? 0,
+          look.pressArea(),
+        ),
+      ),
       padding: EdgeInsets.symmetric(horizontal: look.itemPaddingX()),
       child: Center(
         widthFactor: 1,
         heightFactor: 1,
-        child: _ItemContent(
-          item: item,
-          look: look,
-          isSelected: isSelected,
-          isMultiple: widget.multiple,
-        ),
-      ),
-    );
-
-    if (widget.multiple && isSelected) {
-      return Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
-            child: Surface(
-              radius: look.pillRadius(),
-              fill: look.pillFill(),
-              line: look.pillLine(),
-              lineWidth: look.pillLineWidth(),
-            ),
-          ),
-          inner,
-        ],
-      );
-    }
-
-    return inner;
-  }
-}
-
-/// Handles pill layout: measures items after build and updates the pill position.
-class _PillLayout extends StatefulWidget {
-  const _PillLayout({
-    super.key,
-    required this.height,
-    required this.look,
-    required this.selectedIndex,
-    required this.pillX,
-    required this.pillWidth,
-    required this.pillOpacity,
-    required this.hadPill,
-    required this.onHadPill,
-    required this.isMultiple,
-    required this.itemKeys,
-    required this.child,
-  });
-
-  final double height;
-  final ToggleGroupLook look;
-  final int? selectedIndex;
-  final MovingValue pillX;
-  final MovingValue pillWidth;
-  final MovingValue pillOpacity;
-  final bool hadPill;
-  final VoidCallback onHadPill;
-  final bool isMultiple;
-  final List<GlobalKey> itemKeys;
-  final Widget child;
-
-  @override
-  State<_PillLayout> createState() => _PillLayoutState();
-}
-
-class _PillLayoutState extends State<_PillLayout> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _measure();
-    });
-  }
-
-  @override
-  void didUpdateWidget(_PillLayout before) {
-    super.didUpdateWidget(before);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _measure();
-    });
-  }
-
-  void _measure() {
-    if (widget.isMultiple) return;
-    final selected = widget.selectedIndex;
-    if (selected == null) {
-      if (widget.hadPill) {
-        widget.pillOpacity.to(0, ToggleGroupLook.pillOpacityMotion.transition!);
-      }
-      return;
-    }
-
-    final itemKey = widget.itemKeys[selected];
-    final itemBox = itemKey.currentContext?.findRenderObject() as RenderBox?;
-    final listBox = context.findRenderObject() as RenderBox?;
-    if (itemBox == null ||
-        listBox == null ||
-        !itemBox.attached ||
-        !listBox.attached)
-      return;
-    final offset = itemBox.localToGlobal(Offset.zero, ancestor: listBox);
-    final x = offset.dx;
-    final w = itemBox.size.width;
-
-    if (!widget.hadPill) {
-      widget.pillX.jump(x);
-      widget.pillWidth.jump(w);
-      widget.pillOpacity.to(1, ToggleGroupLook.pillOpacityMotion.transition!);
-      widget.onHadPill();
-    } else {
-      widget.pillX.to(x, ToggleGroupLook.pillXMotion.transition!);
-      widget.pillWidth.to(w, ToggleGroupLook.pillXMotion.transition!);
-      if (widget.pillOpacity.value < 1) {
-        widget.pillOpacity.to(1, ToggleGroupLook.pillOpacityMotion.transition!);
-      }
-      widget.onHadPill();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.isMultiple) {
-      return SizedBox(height: widget.height, child: widget.child);
-    }
-
-    return SizedBox(
-      height: widget.height,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          widget.child,
-          // The pill behind the selected item.
-          AnimatedBuilder(
-            animation: Listenable.merge([
-              widget.pillX,
-              widget.pillWidth,
-              widget.pillOpacity,
-            ]),
-            builder: (context, _) {
-              final opacity = widget.pillOpacity.value.clamp(0.0, 1.0);
-              if (opacity == 0 || widget.pillWidth.value <= 0) {
-                return const SizedBox.shrink();
-              }
-              return Positioned(
-                left: widget.pillX.value,
-                width: widget.pillWidth.value,
-                top: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  child: Opacity(
-                    opacity: opacity,
-                    child: Part(
-                      'pill',
-                      child: Surface(
-                        radius: widget.look.pillRadius(),
-                        fill: widget.look.pillFill(),
-                        line: widget.look.pillLine(),
-                        lineWidth: widget.look.pillLineWidth(),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ItemContent extends StatefulWidget {
-  const _ItemContent({
-    required this.item,
-    required this.look,
-    required this.isSelected,
-    required this.isMultiple,
-  });
-
-  final PmToggleGroupItem item;
-  final ToggleGroupLook look;
-  final bool isSelected;
-  final bool isMultiple;
-
-  @override
-  State<_ItemContent> createState() => _ItemContentState();
-}
-
-class _ItemContentState extends State<_ItemContent>
-    with SingleTickerProviderStateMixin {
-  late final _color = MovingColor(this);
-
-  @override
-  void dispose() {
-    _color.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final look = widget.look;
-    final choices = {if (widget.isSelected) LookChoice.selected};
-    final color = look.itemColor(choices: choices, states: const {});
-    _color.to(
-      color,
-      ToggleGroupLook.itemColorMotion.transition!,
-      colors: PmTheme.of(context).colors,
-    );
-    final text = look.itemText();
-    final showLabel = !widget.item.labelHidden;
-    return AnimatedBuilder(
-      animation: _color,
-      builder: (context, _) => DefaultTextStyle(
-        style: text.style.copyWith(color: _color.value),
-        child: IconTheme.merge(
-          data: IconThemeData(color: _color.value),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.item.icon != null)
-                Padding(
-                  padding: EdgeInsetsDirectional.only(
-                    end: showLabel ? look.itemGap() : 0,
-                  ),
-                  child: Part(
-                    'icon',
-                    child: IconTheme.merge(
-                      data: IconThemeData(size: look.iconSize()),
-                      child: SizedBox.square(
-                        dimension: look.iconSize(),
-                        child: FittedBox(child: widget.item.icon),
-                      ),
-                    ),
-                  ),
-                ),
-              if (showLabel) Flexible(child: CutText(widget.item.label)),
-            ],
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: look.itemGap(),
+          children: [
+            if (item.icon case final own?)
+              icon(IconSlot(own, size: look.iconSize())),
+            if (!labelHidden) Flexible(child: CutText(label)),
+          ],
         ),
       ),
     );

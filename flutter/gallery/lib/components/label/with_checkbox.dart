@@ -18,12 +18,12 @@ class _WithCheckbox extends StatefulWidget {
 }
 
 class _WithCheckboxState extends State<_WithCheckbox> {
-  final _focus = FocusNode();
-  var checked = false;
+  final _checkbox = FocusNode();
+  var _checked = false;
 
   @override
   void dispose() {
-    _focus.dispose();
+    _checkbox.dispose();
     super.dispose();
   }
 
@@ -33,21 +33,18 @@ class _WithCheckboxState extends State<_WithCheckbox> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
+      spacing: PmTheme.of(context).space.s6,
       children: [
-        PmLabel(
-          text: given.needed('text', given.text('text')),
-          control: _focus,
-          disabled: given.flag('disabled') ?? false,
-        ),
-        const SizedBox(height: 12),
+        mountLabel(widget.options, widget.emit, control: _checkbox),
         Use(
           'checkbox',
           child: PmCheckbox(
-            label: 'Accept terms',
+            label: given.needed('text', given.text('text')),
             labelHidden: true,
-            checked: checked,
-            onCheckedChange: (value) => setState(() => checked = value),
-            focusNode: _focus,
+            checked: _checked,
+            onCheckedChange: (value) => setState(() => _checked = value),
+            disabled: given.flag('disabled') ?? false,
+            focusNode: _checkbox,
           ),
         ),
       ],
