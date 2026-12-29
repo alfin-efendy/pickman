@@ -33,6 +33,7 @@ class Pressable extends StatefulWidget {
     this.disabled = false,
     this.focusNode,
     this.keys = enterAndSpace,
+    this.changesByLabel = false,
   });
 
   /// The keys of a Button.
@@ -60,6 +61,10 @@ class Pressable extends StatefulWidget {
   final FocusNode? focusNode;
 
   final List<LogicalKeyboardKey> keys;
+
+  /// Whether a press on its Label presses it, as with a Checkbox and a Switch. Any other control only gets
+  /// the focus from there.
+  final bool changesByLabel;
 
   @override
   State<Pressable> createState() => _PressableState();
@@ -156,7 +161,9 @@ class _PressableState extends State<Pressable> with FocusFromKey {
                 excludeFromSemantics: true,
                 gestures: {_Tap: _tap},
                 child: Actions(
-                  actions: {PressFromLabel: _fromLabel},
+                  actions: {
+                    if (widget.changesByLabel) PressFromLabel: _fromLabel,
+                  },
                   child: Focus(
                     focusNode: _focus,
                     canRequestFocus: !widget.disabled,
@@ -194,8 +201,8 @@ class _PressableState extends State<Pressable> with FocusFromKey {
   );
 }
 
-/// The press on a Label, which goes to the control that it names: a [Pressable] takes it from the
-/// context of its focus node. What is no control by itself, such as a Radio Group, only gets the focus.
+/// The press on a Label, which goes to the control that it names: a [Pressable] that
+/// [Pressable.changesByLabel] takes it from the context of its focus node.
 class PressFromLabel extends Intent {
   const PressFromLabel();
 }

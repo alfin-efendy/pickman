@@ -93,6 +93,7 @@ class _PmSwitchState extends State<PmSwitch>
           disabled: disabled || field.disabled,
           focusNode: widget.focusNode,
           keys: const [LogicalKeyboardKey.space],
+          changesByLabel: true,
           onPress: _press,
           semantics: SemanticsProperties(
             toggled: checked,

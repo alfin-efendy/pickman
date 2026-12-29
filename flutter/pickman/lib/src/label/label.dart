@@ -33,38 +33,50 @@ class PmLabel extends StatefulWidget {
 }
 
 class _PmLabelState extends State<PmLabel> {
+  LabelName? _name;
+
   @override
   void initState() {
     super.initState();
-    _name(widget.control);
+    _give();
   }
 
   @override
   void didUpdateWidget(PmLabel before) {
     super.didUpdateWidget(before);
-    if (before.control != widget.control) _forget(before.control);
-    _name(widget.control);
+    if (before.control != widget.control) {
+      _takeBack();
+      _give();
+    } else {
+      _name?.give(this, widget.text);
+    }
   }
 
   @override
   void dispose() {
-    _forget(widget.control);
+    _takeBack();
     super.dispose();
   }
 
-  void _name(FocusNode? control) {
-    if (control != null) LabelName.of(control).give(this, widget.text);
-  }
+  void _give() => _name = switch (widget.control) {
+    final control? =>
+      LabelName.of(control)
+        ..addListener(_changed)
+        ..give(this, widget.text),
+    null => null,
+  };
 
-  void _forget(FocusNode? control) {
-    if (control != null) LabelName.of(control).takeBack(this);
-  }
+  void _takeBack() => _name
+    ?..removeListener(_changed)
+    ..takeBack(this);
+
+  void _changed() => setState(() {});
 
   void _press() {
     final control = widget.control;
     if (control == null) return;
     control.requestFocus();
-    // What is pressed itself takes the press too. A Radio Group only gives the focus on to its item.
+    // A Checkbox and a Switch take the press too.
     if (control.context case final context?) {
       Actions.maybeInvoke(context, const PressFromLabel());
     }
@@ -93,9 +105,15 @@ class _PmLabelState extends State<PmLabel> {
               opacity: look.textOpacity(
                 states: {if (disabled) LookState.disabled},
               ),
-              child: Text(
-                text,
-                style: look.textText().style.copyWith(color: look.textColor()),
+              child: ExcludeSemantics(
+                // The control says it as its name.
+                excluding: _name?.isSaidFor(this) ?? false,
+                child: Text(
+                  text,
+                  style: look.textText().style.copyWith(
+                    color: look.textColor(),
+                  ),
+                ),
               ),
             ),
           ),

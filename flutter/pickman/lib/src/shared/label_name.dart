@@ -20,23 +20,40 @@ class LabelName extends ChangeNotifier {
   String? get text => _text;
   String? _text;
 
+  /// How many controls take the text as their name.
+  var _takers = 0;
+
+  /// Whether a control says the text of [label], which then says nothing itself.
+  bool isSaidFor(Object label) => _takers > 0 && _label == label;
+
   /// [label] stands for the Label itself. Where two name one control, the last one counts.
   void give(Object label, String text) {
+    if (_label == label && _text == text) return;
     _label = label;
-    _tell(text);
+    _text = text;
+    _tell();
   }
 
   void takeBack(Object label) {
     if (_label != label) return;
     _label = null;
-    _tell(null);
+    _text = null;
+    _tell();
   }
 
-  void _tell(String? text) {
-    if (text == _text) return;
-    _text = text;
-    notifyListeners();
+  void _take() {
+    if (++_takers == 1) _tell();
   }
+
+  void _leave() {
+    if (--_takers == 0) _tell();
+  }
+
+  /// A Label and its control tell this while they are built, so what depends on it waits for the next
+  /// frame.
+  void _tell() => SchedulerBinding.instance
+    ..addPostFrameCallback((_) => notifyListeners())
+    ..ensureVisualUpdate();
 }
 
 /// Builds with the text of the Label that names [control], or with null.
@@ -73,26 +90,26 @@ class _LabelNameBuilderState extends State<LabelNameBuilder> {
 
   @override
   void dispose() {
-    _name?.removeListener(_changed);
+    _stop();
     super.dispose();
   }
 
   void _listen() {
-    _name?.removeListener(_changed);
+    _stop();
     _name = switch (widget.control) {
-      final control? => LabelName.of(control)..addListener(_changed),
+      final control? =>
+        LabelName.of(control)
+          ..addListener(_changed)
+          .._take(),
       null => null,
     };
   }
 
-  /// A Label tells its text while it is built itself, so what depends on it waits for the next frame.
-  void _changed() {
-    SchedulerBinding.instance
-      ..addPostFrameCallback((_) {
-        if (mounted) setState(() {});
-      })
-      ..ensureVisualUpdate();
-  }
+  void _stop() => _name
+    ?..removeListener(_changed)
+    .._leave();
+
+  void _changed() => setState(() {});
 
   @override
   Widget build(BuildContext context) => widget.builder(context, _name?.text);

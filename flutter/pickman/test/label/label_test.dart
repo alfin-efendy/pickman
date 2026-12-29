@@ -13,18 +13,18 @@ const light = PmColors.light;
 
 final label = find.byType(PmLabel);
 
-/// The control with this name. A Label says its text itself too, and is none.
-SemanticsData controlNamed(WidgetTester tester, String name) =>
-    allAnnounced(tester)
-        .map((node) => node.getSemanticsData())
-        .firstWhere(
-          (data) =>
-              data.label == name &&
-              (data.role == SemanticsRole.radioGroup ||
-                  data.flagsCollection.isChecked != CheckedState.none ||
-                  data.flagsCollection.isToggled != Tristate.none),
-          orElse: () => throw TestFailure('no control is called "$name"'),
-        );
+/// What a screen reader gets by this name, which has to be the control and nothing beside it.
+SemanticsData controlNamed(WidgetTester tester, String name) {
+  final data = allAnnouncedAs(tester, name).single;
+  expect(
+    data.role == SemanticsRole.radioGroup ||
+        data.flagsCollection.isChecked != CheckedState.none ||
+        data.flagsCollection.isToggled != Tristate.none,
+    isTrue,
+    reason: '"$name" is no control',
+  );
+  return data;
+}
 
 void main() {
   late FocusNode node;
@@ -102,6 +102,66 @@ void main() {
     );
     expect(told, isEmpty);
     semantics.dispose();
+  });
+
+  testWidgets('it gives any other control the focus and presses nothing', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final told = <Object>[];
+    const items = [PmToggleGroupItem(value: 'a', label: 'One')];
+    for (final control in [
+      PmButton(
+        label: 'Own',
+        onPress: () => told.add('Button'),
+        focusNode: node,
+      ),
+      PmToggle(label: 'Own', onPressedChange: told.add, focusNode: node),
+      PmToggleGroup(
+        label: 'Own',
+        items: items,
+        onValueChange: told.add,
+        focusNode: node,
+      ),
+      PmToggleGroup.multiple(
+        label: 'Own',
+        items: items,
+        onValueChange: told.add,
+        focusNode: node,
+      ),
+      PmRadioGroup(
+        label: 'Own',
+        items: const [PmRadioGroupItem(value: 'a', label: 'One')],
+        onValueChange: told.add,
+        focusNode: node,
+      ),
+    ]) {
+      await tester.pumpWidget(app(named(control)));
+      node.unfocus();
+      await tester.pump();
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+      expect(node.hasFocus, isTrue, reason: '$control');
+      expect(told, isEmpty, reason: '$control');
+      expect(allAnnouncedAs(tester, 'Named'), hasLength(1));
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('a press on it changes a Checkbox once', (tester) async {
+    final told = <bool>[];
+    await tester.pumpWidget(
+      app(
+        named(
+          PmCheckbox(label: 'Own', focusNode: node, onCheckedChange: told.add),
+        ),
+      ),
+    );
+    await tester.tap(label);
+    await tester.pumpAndSettle();
+    expect(node.hasPrimaryFocus, isTrue);
+    expect(told, [true]);
   });
 
   testWidgets('it does nothing while it or its control is disabled', (
@@ -202,6 +262,45 @@ void main() {
       controlNamed(tester, 'Named');
       semantics.dispose();
     });
+  });
+
+  testWidgets('it is a plain text as long as no control says its text', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(app(const PmLabel(text: 'Alone')));
+    expect(allAnnouncedAs(tester, 'Alone'), hasLength(1));
+
+    // The control may come and go beside a Label that stays.
+    Widget page(List<Widget> controls) => app(
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PmLabel(text: 'Named', control: node),
+          ...controls,
+        ],
+      ),
+    );
+    await tester.pumpWidget(page(const []));
+    expect(allAnnouncedAs(tester, 'Named'), hasLength(1));
+    await tester.pumpWidget(page([PmSwitch(label: 'Own', focusNode: node)]));
+    await tester.pump();
+    controlNamed(tester, 'Named');
+    await tester.pumpWidget(page(const []));
+    await tester.pump();
+    expect(allAnnouncedAs(tester, 'Named'), hasLength(1));
+
+    // Of two for one control the last one gives the name, and the other one can still be read.
+    await tester.pumpWidget(
+      page([
+        PmLabel(text: 'Last', control: node),
+        PmSwitch(label: 'Own', focusNode: node),
+      ]),
+    );
+    await tester.pump();
+    controlNamed(tester, 'Last');
+    expect(allAnnouncedAs(tester, 'Named'), hasLength(1));
+    semantics.dispose();
   });
 
   testWidgets('it says nothing itself that could be pressed', (tester) async {

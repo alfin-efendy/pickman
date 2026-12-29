@@ -100,6 +100,7 @@ class _PmCheckboxState extends State<PmCheckbox> {
         disabled: disabled || field.disabled,
         focusNode: widget.focusNode,
         keys: const [LogicalKeyboardKey.space],
+        changesByLabel: true,
         onPress: _press,
         semantics: SemanticsProperties(
           checked: checked,

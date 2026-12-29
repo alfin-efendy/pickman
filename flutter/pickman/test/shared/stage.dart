@@ -1,5 +1,7 @@
 // What the tests of the controls share: an application around a control, and a look at what it draws.
 
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -192,10 +194,106 @@ SemanticsData announcedAs(WidgetTester tester, String label) =>
           orElse: () => throw TestFailure('nothing is announced as "$label"'),
         );
 
+/// What a screen reader gets by this name, each time that it is there.
+List<SemanticsData> allAnnouncedAs(WidgetTester tester, String label) => [
+  for (final node in allAnnounced(tester))
+    if (node.getSemanticsData() case final data when data.label == label) data,
+];
+
+/// The label of what has the focus.
+String? focusedLabel(WidgetTester tester) =>
+    allAnnounced(tester)
+        .map((node) => node.getSemanticsData())
+        .where((data) => data.flagsCollection.isFocused == Tristate.isTrue)
+        .firstOrNull
+        ?.label;
+
+/// Whether every press in the 48 by 48 around [middle] is told as [value], also at the four edges.
+Future<void> expectPressArea(
+  WidgetTester tester,
+  Offset middle, {
+  required List<String> told,
+  required String value,
+}) async {
+  const edge = 23.5;
+  for (final at in [
+    for (var x = -edge; x <= edge; x++) Offset(x, 0),
+    for (final x in [-edge, 0.0, edge])
+      for (final y in [-edge, edge]) Offset(x, y),
+  ]) {
+    told.clear();
+    await tester.tapAt(middle + at);
+    await tester.pump();
+    expect(told, [value], reason: 'a press $at beside its middle');
+  }
+}
+
 /// The size of the window, in which one pixel is one of the kit.
 void sizeWindow(WidgetTester tester, Size size) {
   tester.view
     ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+}
+
+/// An icon of an application that fills its room with the colour around it, or with one of its own.
+class BoxIcon extends StatelessWidget {
+  const BoxIcon({super.key, this.color});
+
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 16,
+    child: CustomPaint(
+      painter: _BoxPainter(color ?? IconTheme.of(context).color!),
+    ),
+  );
+}
+
+class _BoxPainter extends CustomPainter {
+  const _BoxPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      canvas.drawRect(Offset.zero & size, Paint()..color = color);
+
+  @override
+  bool shouldRepaint(_BoxPainter before) => color != before.color;
+}
+
+/// An icon of an application with a state of its own, which it changes by itself. It counts how often it
+/// was mounted.
+class LampIcon extends StatefulWidget {
+  const LampIcon({super.key, this.isAlone = false});
+
+  static const off = Color(0xFF2040C0);
+  static const on = Color(0xFFC0E020);
+  static var mounted = 0;
+
+  /// Whether it draws itself again without what is around it.
+  final bool isAlone;
+
+  @override
+  State<LampIcon> createState() => LampIconState();
+}
+
+class LampIconState extends State<LampIcon> {
+  var _isOn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    LampIcon.mounted++;
+  }
+
+  void toggle() => setState(() => _isOn = !_isOn);
+
+  @override
+  Widget build(BuildContext context) {
+    final lamp = BoxIcon(color: _isOn ? LampIcon.on : LampIcon.off);
+    return widget.isAlone ? RepaintBoundary(child: lamp) : lamp;
+  }
 }
