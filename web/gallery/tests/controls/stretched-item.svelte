@@ -16,7 +16,7 @@
   {/if}
   <Item title="Inside">
     <ItemMedia><i>Media</i></ItemMedia>
-    <ItemActions><i>Actions</i></ItemActions>
+    <ItemActions><i>Actions</i><i>Others</i></ItemActions>
   </Item>
   {#if footer}<CardFooter><b>Footer</b></CardFooter>{/if}
 </Card>

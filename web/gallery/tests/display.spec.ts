@@ -115,7 +115,15 @@ test.describe("a Card", () => {
         const texts = (part: string) => page.locator(`[data-part=${part}]`).allInnerTexts()
         expect(await texts("header")).toEqual(["Action"])
         expect(await texts("footer")).toEqual(["Footer"])
-        expect(await texts("content")).toEqual([expect.stringMatching(/^Media\s*Inside\s*Actions$/)])
+        expect(await texts("content")).toEqual([expect.stringMatching(/^Media\s*Inside\s*Actions\s*Others$/)])
+        const [one, other] = await page
+          .locator("[data-part=actions] > *")
+          .evaluateAll((all) => all.map((action) => action.getBoundingClientRect().toJSON()))
+        expect(other.left - one.right).toBeCloseTo(8, 1)
+        // The footer stands at the start, and is no wider than what it holds.
+        const [content, footer] = [await boxOf(page, "content"), await boxOf(page, "footer")]
+        expect(footer.left).toBe(content.left)
+        expect(footer.width).toBeLessThan(100)
         // Without texts it stands at the end all the same.
         const [header, action] = [await boxOf(page, "header"), await boxOf(page, "action")]
         expect(action.right).toBeCloseTo(header.right, 1)

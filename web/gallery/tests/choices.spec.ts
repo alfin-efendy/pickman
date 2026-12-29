@@ -350,6 +350,10 @@ test.describe("a disabled choice is dimmed once", () => {
       ["Checkbox", { label, description: "Below", checked: true, disabled: true }, "row"],
       ["RadioGroup", { ...speed, items: off, disabled: true }, "list"],
       ["RadioGroup", { ...speed, items: off }, "item/quick"],
+      // The dot and the pill of a chosen entry with it.
+      ["RadioGroup", { ...speed, items: off, value: "quick" }, "item/quick"],
+      ["ToggleGroup", { ...speed, items: off, value: "quick" }, "item/quick"],
+      ["Tabs", { ...speed, items: off, value: "quick" }, "tab/quick"],
       ["ToggleGroup", { ...speed, items: off, disabled: true }, "list"],
       ["ToggleGroup", { ...speed, items: off }, "item/quick"],
     ] as const)

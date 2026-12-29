@@ -64,6 +64,12 @@
       align-items: center;
     }
 
+    .actions {
+      flex-wrap: wrap;
+      gap: var(--pm-space-s8);
+      max-width: 100%;
+    }
+
     /* The actions take a line of their own, below the media and the text. */
     .pm-item[data-orientation="vertical"] {
       flex-wrap: wrap;

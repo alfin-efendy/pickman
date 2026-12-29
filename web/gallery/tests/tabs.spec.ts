@@ -84,6 +84,22 @@ test("the variant line has a line along its lower edge only, on which the mark g
   })
 })
 
+test("the panel stands 24 below the list, and 16 in a window of less than 640", async ({ open }) => {
+  for (const variant of ["pill", "line"])
+    for (const [width, gap] of [
+      [640, 24],
+      [639, 16],
+    ] as const)
+      await open(
+        "Tabs",
+        { ...settings, with: { ...settings.with, variant }, window: { width, height: 400 } },
+        async (page) => {
+          const [list, panel] = [await boxOf(page, "list"), await boxOf(page, "panel/general")]
+          expect(panel.top - list.bottom, `${variant} at ${width}`).toBeCloseTo(gap, 1)
+        },
+      )
+})
+
 test("only the chosen panel is drawn, and it is named by its tab", async ({ open }) => {
   await open("Tabs", settings, async (page) => {
     expect(await panels(page)).toEqual(["panel/general"])

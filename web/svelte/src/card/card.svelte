@@ -49,7 +49,7 @@
     <Contents owner="Card" bind:found {children} />
   </div>
   {#if found?.["footer"]}
-    <div data-part="footer" class="pm-card-footer">{@render found["footer"]()}</div>
+    <div data-part="footer" class="pm-card-footer footer">{@render found["footer"]()}</div>
   {/if}
 </div>
 
@@ -85,6 +85,11 @@
       flex: none;
       max-width: 100%;
       margin-inline-start: auto;
+    }
+
+    .footer {
+      align-self: flex-start;
+      max-width: 100%;
     }
   }
 </style>
