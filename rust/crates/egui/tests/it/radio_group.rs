@@ -141,7 +141,10 @@ fn the_focus_line_is_on_the_ring_not_the_row() {
     if let Some(ring) = ring {
         let ring_part = stage.part("ring/balanced");
         // The ring line should be close to the ring part, not the whole row.
-        assert!(ring.rect.width() < ring_part.width() + 20.0, "focus ring too wide");
+        assert!(
+            ring.rect.width() < ring_part.width() + 20.0,
+            "focus ring too wide"
+        );
     }
 }
 
@@ -150,7 +153,10 @@ fn an_error_shows_destructive_outline_on_all_rings() {
     let value = RefCell::new(None);
     let stage = Stage::open(|ui| {
         let mut v = value.borrow().clone();
-        RadioGroup::new(items(), &mut v).label("Speed").invalid(true).show(ui);
+        RadioGroup::new(items(), &mut v)
+            .label("Speed")
+            .invalid(true)
+            .show(ui);
         *value.borrow_mut() = v;
     });
     let line = stage.line(color32(LIGHT.destructive_outline));
@@ -179,7 +185,10 @@ fn the_dot_glides_between_rings() {
     stage.wait(500.0);
     let dot_after = stage.part("dot");
     // The dot should have moved down (y increased).
-    assert!(dot_after.center().y > dot_before.center().y, "dot should have moved");
+    assert!(
+        dot_after.center().y > dot_before.center().y,
+        "dot should have moved"
+    );
 }
 
 #[test]
@@ -187,7 +196,10 @@ fn a_disabled_group_does_nothing() {
     let value = RefCell::new(None);
     let mut stage = Stage::open(|ui| {
         let mut v = value.borrow().clone();
-        RadioGroup::new(items(), &mut v).label("Speed").disabled(true).show(ui);
+        RadioGroup::new(items(), &mut v)
+            .label("Speed")
+            .disabled(true)
+            .show(ui);
         *value.borrow_mut() = v;
     });
     let ring = stage.part("ring/quick");

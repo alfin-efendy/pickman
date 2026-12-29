@@ -72,8 +72,8 @@ fn pressing_a_label_toggles_a_switch() {
 fn pressing_a_label_for_a_radio_group_gives_focus_but_does_not_change() {
     // This matches AC6: for a Radio Group, the chosen item gets the focus and nothing changes.
     // We test that focus moves but value doesn't change.
-    use std::cell::RefCell;
     use pickman_egui::{RadioGroup, RadioGroupItem};
+    use std::cell::RefCell;
 
     let value = RefCell::new(Some("quick".to_owned()));
     let group_id = Id::unique("speed group");

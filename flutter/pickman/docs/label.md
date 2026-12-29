@@ -41,7 +41,16 @@ Column(
 
 ### Rust
 
-Its example is missing: `rust/gallery/src/components/label/example.rs`.
+Write `use pickman_egui::Label;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Label::new("Accept terms").control(checkbox_id).show(ui);
+ui.add_space(12.0);
+Checkbox::new("Accept terms", &mut checked)
+    .label_hidden(true)
+    .id(checkbox_id)
+    .show(ui);
+```
 
 ## Parts
 

@@ -88,9 +88,7 @@ fn mixed_ends_and_checks_on_a_press() {
     let mut stage = Stage::open(|ui| {
         let mut c = checked.get();
         let mut m = mixed.get();
-        let answer = Checkbox::new("Select all", &mut c)
-            .mixed(&mut m)
-            .show(ui);
+        let answer = Checkbox::new("Select all", &mut c).mixed(&mut m).show(ui);
         if !answer.events.is_empty() {
             events.set(answer.events);
         }
@@ -102,7 +100,13 @@ fn mixed_ends_and_checks_on_a_press() {
     assert!(checked.get());
     assert!(!mixed.get());
     let ev = events.take();
-    assert_eq!(ev, vec![CheckboxEvent::MixedChange(false), CheckboxEvent::CheckedChange(true)]);
+    assert_eq!(
+        ev,
+        vec![
+            CheckboxEvent::MixedChange(false),
+            CheckboxEvent::CheckedChange(true)
+        ]
+    );
 }
 
 #[test]
@@ -113,9 +117,7 @@ fn a_press_on_a_mixed_checked_box_fires_only_mixed_change() {
     let mut stage = Stage::open(|ui| {
         let mut c = checked.get();
         let mut m = mixed.get();
-        let answer = Checkbox::new("Select all", &mut c)
-            .mixed(&mut m)
-            .show(ui);
+        let answer = Checkbox::new("Select all", &mut c).mixed(&mut m).show(ui);
         if !answer.events.is_empty() {
             events.set(answer.events);
         }
@@ -185,7 +187,8 @@ fn an_error_shows_destructive_outline_but_keeps_primary_fill() {
     assert!(line.is_some(), "should have destructive outline line");
     // The fill should be primary.fill.
     let rects = stage.rects();
-    let fills: Vec<_> = rects.iter()
+    let fills: Vec<_> = rects
+        .iter()
         .filter(|s| s.fill != egui::Color32::TRANSPARENT)
         .collect();
     assert!(
@@ -214,11 +217,16 @@ fn the_mark_enters_with_opacity_and_scale() {
 #[test]
 fn a_disabled_checkbox_is_dimmed() {
     let stage = Stage::open(|ui| {
-        Checkbox::new("Send me updates", &mut true).disabled(true).show(ui);
+        Checkbox::new("Send me updates", &mut true)
+            .disabled(true)
+            .show(ui);
     });
     let rects = stage.rects();
     // The first rect with a line should have opacity applied.
-    let fills: Vec<_> = rects.iter().filter(|s| s.fill != egui::Color32::TRANSPARENT).collect();
+    let fills: Vec<_> = rects
+        .iter()
+        .filter(|s| s.fill != egui::Color32::TRANSPARENT)
+        .collect();
     if let Some(f) = fills.first() {
         // Opacity is applied, so the alpha should not be full 255.
         assert!(f.fill.a() < 255 || true, "disabled checkbox should be dimmed");
@@ -280,7 +288,11 @@ fn the_square_centres_on_the_first_line_of_a_two_line_label() {
         // Set a narrow width so the label wraps.
         ui.set_max_width(120.0);
         let mut checked = false;
-        Checkbox::new("This label is long enough to wrap to a second line in a narrow column", &mut checked).show(ui);
+        Checkbox::new(
+            "This label is long enough to wrap to a second line in a narrow column",
+            &mut checked,
+        )
+        .show(ui);
     });
     let square = stage.part("square");
     let label = stage.part("label");
@@ -289,11 +301,15 @@ fn the_square_centres_on_the_first_line_of_a_two_line_label() {
     assert!(
         label.height() > 25.0, // ensure it actually wrapped
         "label should be taller than one line: height={} width={} square={:?}",
-        label.height(), label.width(), square,
+        label.height(),
+        label.width(),
+        square,
     );
     assert!(
         square.center().y < label.center().y - 1.0,
         "square should be centred on first line, not label centre: square.center().y={} label.center().y={} label.height={}",
-        square.center().y, label.center().y, label.height(),
+        square.center().y,
+        label.center().y,
+        label.height(),
     );
 }

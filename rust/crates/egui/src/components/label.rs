@@ -1,8 +1,8 @@
 #[rustfmt::skip]
 pub(crate) mod look;
 
-use egui::{Event, Id, Sense, Ui};
 use egui::accesskit::{Action, ActionRequest, TreeId};
+use egui::{Event, Id, Sense, Ui};
 
 use crate::shared::look::States;
 use crate::shared::{part, take_room};

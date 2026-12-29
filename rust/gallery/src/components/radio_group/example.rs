@@ -3,7 +3,9 @@ use pickman_egui::{RadioGroup, RadioGroupItem};
 
 pub fn example(ui: &mut Ui) {
     let id = Id::unique("speed");
-    let mut value: Option<String> = ui.data(|data| data.get_temp(id)).unwrap_or(Some("balanced".to_owned()));
+    let mut value: Option<String> = ui
+        .data(|data| data.get_temp(id))
+        .unwrap_or(Some("balanced".to_owned()));
     // example
     let items = vec![
         RadioGroupItem::new("quick", "Quick"),

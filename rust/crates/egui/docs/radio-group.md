@@ -45,7 +45,16 @@ PmRadioGroup(
 
 ### Rust
 
-Its example is missing: `rust/gallery/src/components/radio_group/example.rs`.
+Write `use pickman_egui::RadioGroup;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+let items = vec![
+    RadioGroupItem::new("quick", "Quick"),
+    RadioGroupItem::new("balanced", "Balanced"),
+    RadioGroupItem::new("thorough", "Thorough"),
+];
+RadioGroup::new(items, &mut value).label("Speed").show(ui);
+```
 
 ## Parts
 

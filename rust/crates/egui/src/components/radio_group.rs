@@ -2,14 +2,13 @@
 pub(crate) mod look;
 
 use egui::style::ScrollAnimation;
-use egui::{
-    CornerRadius, Id, Key, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2,
-    vec2,
-};
+use egui::{CornerRadius, Id, Key, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2};
 use pickman_behavior::group::{self, GroupKey, GroupOptions};
 
 use crate::shared::look::{Choices, States};
-use crate::shared::{FieldScope, PressOptions, PressScale, Surface, fading, moved, part, pressable, take_room};
+use crate::shared::{
+    FieldScope, PressOptions, PressScale, Surface, fading, moved, part, pressable, take_room,
+};
 use crate::theme::{Theme, color32};
 use look::{RadioGroupAnswer, RadioGroupEvent, RadioGroupItem};
 
@@ -112,7 +111,12 @@ impl<'a> RadioGroup<'a> {
                 });
                 let label_h = label_galley.size().y;
                 let desc_h = desc_galley.as_ref().map_or(0.0, |g| g.size().y);
-                let text_h = label_h + if desc_galley.is_some() { desc_gap + desc_h } else { 0.0 };
+                let text_h = label_h
+                    + if desc_galley.is_some() {
+                        desc_gap + desc_h
+                    } else {
+                        0.0
+                    };
                 let height = ring_h.max(text_h);
                 ItemLayout {
                     label_galley,
@@ -206,7 +210,10 @@ impl<'a> RadioGroup<'a> {
         for (i, (item, layout)) in self.items.iter().zip(layouts.iter()).enumerate() {
             let item_id = id.with(("ring", i));
             let is_selected = selected_index == Some(i);
-            let item_rect = Rect::from_min_size(pos2(list_rect.left(), top), vec2(list_rect.width(), layout.height));
+            let item_rect = Rect::from_min_size(
+                pos2(list_rect.left(), top),
+                vec2(list_rect.width(), layout.height),
+            );
 
             let item_disabled = item.disabled || all_disabled;
             let options = PressOptions {
@@ -274,9 +281,12 @@ impl<'a> RadioGroup<'a> {
             if list_opacity < 1.0 {
                 let mut child = ui.new_child(UiBuilder::new().max_rect(label_rect));
                 child.multiply_opacity(list_opacity);
-                child.painter().galley(label_rect.min, layout.label_galley.clone(), color32(label_color));
+                child
+                    .painter()
+                    .galley(label_rect.min, layout.label_galley.clone(), color32(label_color));
             } else {
-                ui.painter().galley(label_rect.min, layout.label_galley.clone(), color32(label_color));
+                ui.painter()
+                    .galley(label_rect.min, layout.label_galley.clone(), color32(label_color));
             }
 
             // Draw description.
@@ -288,13 +298,20 @@ impl<'a> RadioGroup<'a> {
                 let desc_response = ui.interact(desc_rect, desc_id, Sense::empty());
                 let desc_part_name = format!("description/{}", item.value);
                 part(ui, &desc_part_name, &desc_response);
-                let desc_color = fading(ui, item_id.with("desc color"), look::description_color(&theme.colors));
+                let desc_color = fading(
+                    ui,
+                    item_id.with("desc color"),
+                    look::description_color(&theme.colors),
+                );
                 if list_opacity < 1.0 {
                     let mut child = ui.new_child(UiBuilder::new().max_rect(desc_rect));
                     child.multiply_opacity(list_opacity);
-                    child.painter().galley(desc_rect.min, desc_galley.clone(), color32(desc_color));
+                    child
+                        .painter()
+                        .galley(desc_rect.min, desc_galley.clone(), color32(desc_color));
                 } else {
-                    ui.painter().galley(desc_rect.min, desc_galley.clone(), color32(desc_color));
+                    ui.painter()
+                        .galley(desc_rect.min, desc_galley.clone(), color32(desc_color));
                 }
             }
 
@@ -314,10 +331,7 @@ impl<'a> RadioGroup<'a> {
             // Scale animation for first appearance.
             let dot_scale = look::DOT_SCALE_MOTION.between(ui.ctx(), id.with("dot scale"), true);
 
-            let dot_rect = Rect::from_center_size(
-                pos2(dot_x, dot_y),
-                Vec2::splat(dot_size * dot_scale),
-            );
+            let dot_rect = Rect::from_center_size(pos2(dot_x, dot_y), Vec2::splat(dot_size * dot_scale));
             let dot_id = id.with("dot");
             let dot_response = ui.interact(dot_rect, dot_id, Sense::empty());
             part(ui, "dot", &dot_response);
@@ -356,17 +370,16 @@ impl<'a> RadioGroup<'a> {
             let item_value = &self.items[i].value;
             if self.value.as_deref() != Some(item_value.as_str()) {
                 *self.value = Some(item_value.clone());
-                answer.events.push(RadioGroupEvent::ValueChange(Some(item_value.clone())));
+                answer
+                    .events
+                    .push(RadioGroupEvent::ValueChange(Some(item_value.clone())));
             }
         }
 
         // Scroll focused item into view.
         if let Some(fi) = focused_item {
             let (_, cy) = ring_centres[fi];
-            let ring_rect = Rect::from_center_size(
-                pos2(ring_centres[fi].0, cy),
-                vec2(ring_w, ring_h),
-            );
+            let ring_rect = Rect::from_center_size(pos2(ring_centres[fi].0, cy), vec2(ring_w, ring_h));
             let shown = ring_rect.expand(theme.space.s4);
             ui.scroll_to_rect_animation(shown, None, ScrollAnimation::none());
         }

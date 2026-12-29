@@ -132,7 +132,12 @@ impl<'a> Checkbox<'a> {
         let label_h = label_galley.as_ref().map_or(0.0, |g| g.size().y);
         let desc_h = desc_galley.as_ref().map_or(0.0, |g| g.size().y);
         let texts_h = if label_galley.is_some() {
-            label_h + if desc_galley.is_some() { desc_gap + desc_h } else { 0.0 }
+            label_h
+                + if desc_galley.is_some() {
+                    desc_gap + desc_h
+                } else {
+                    0.0
+                }
         } else {
             0.0
         };
@@ -258,18 +263,22 @@ impl<'a> Checkbox<'a> {
 
                 // Animate mark enter/leave.
                 let mark_opacity = if now_marked {
-                    look::MARK_OPACITY_WHEN_IT_ENTERS_MOTION
-                        .between(ui.ctx(), id.with("mark opacity"), true)
+                    look::MARK_OPACITY_WHEN_IT_ENTERS_MOTION.between(ui.ctx(), id.with("mark opacity"), true)
                 } else {
-                    look::MARK_OPACITY_WHEN_IT_LEAVES_MOTION
-                        .between(ui.ctx(), id.with("mark opacity leave"), true)
+                    look::MARK_OPACITY_WHEN_IT_LEAVES_MOTION.between(
+                        ui.ctx(),
+                        id.with("mark opacity leave"),
+                        true,
+                    )
                 };
                 let mark_scale = if now_marked {
-                    look::MARK_SCALE_WHEN_IT_ENTERS_MOTION
-                        .between(ui.ctx(), id.with("mark scale"), true)
+                    look::MARK_SCALE_WHEN_IT_ENTERS_MOTION.between(ui.ctx(), id.with("mark scale"), true)
                 } else {
-                    look::MARK_SCALE_WHEN_IT_LEAVES_MOTION
-                        .between(ui.ctx(), id.with("mark scale leave"), true)
+                    look::MARK_SCALE_WHEN_IT_LEAVES_MOTION.between(
+                        ui.ctx(),
+                        id.with("mark scale leave"),
+                        true,
+                    )
                 };
 
                 if let Some(color) = mark_color {
@@ -290,10 +299,7 @@ impl<'a> Checkbox<'a> {
                         // Mixed line: horizontal line of 8 long.
                         let left = center.x - 4.0 * mark_scale;
                         let right = center.x + 4.0 * mark_scale;
-                        painter.line_segment(
-                            [pos2(left, center.y), pos2(right, center.y)],
-                            stroke,
-                        );
+                        painter.line_segment([pos2(left, center.y), pos2(right, center.y)], stroke);
                     } else {
                         // Check mark: draw the check path with length animation.
                         // Delay the length by 40ms.
@@ -312,7 +318,8 @@ impl<'a> Checkbox<'a> {
                         let length_share = if elapsed < 40.0 {
                             0.0
                         } else {
-                            let t = ((elapsed - 40.0) / Motion::BASE.duration_d300.as_millis() as f32).min(1.0);
+                            let t =
+                                ((elapsed - 40.0) / Motion::BASE.duration_d300.as_millis() as f32).min(1.0);
                             // The `out` curve.
                             pickman_behavior::curve::curve_at(Motion::BASE.curve_out, f64::from(t)) as f32
                         };
@@ -333,18 +340,12 @@ impl<'a> Checkbox<'a> {
                         if drawn_len > 0.0 {
                             if drawn_len <= seg1_len {
                                 let t = drawn_len / seg1_len;
-                                let end = pos2(
-                                    p0.x + (p1.x - p0.x) * t,
-                                    p0.y + (p1.y - p0.y) * t,
-                                );
+                                let end = pos2(p0.x + (p1.x - p0.x) * t, p0.y + (p1.y - p0.y) * t);
                                 painter.line_segment([p0, end], stroke);
                             } else {
                                 painter.line_segment([p0, p1], stroke);
                                 let t = (drawn_len - seg1_len) / seg2_len;
-                                let end = pos2(
-                                    p1.x + (p2.x - p1.x) * t,
-                                    p1.y + (p2.y - p1.y) * t,
-                                );
+                                let end = pos2(p1.x + (p2.x - p1.x) * t, p1.y + (p2.y - p1.y) * t);
                                 painter.line_segment([p1, end], stroke);
                             }
                         }
@@ -354,10 +355,12 @@ impl<'a> Checkbox<'a> {
                 // Reset the length start when the mark is gone.
                 ui.data_mut(|data| data.remove::<f64>(id.with("mark length start")));
                 // Drive mark-leave animations to their end.
-                look::MARK_OPACITY_WHEN_IT_LEAVES_MOTION
-                    .between(ui.ctx(), id.with("mark opacity leave"), false);
-                look::MARK_SCALE_WHEN_IT_LEAVES_MOTION
-                    .between(ui.ctx(), id.with("mark scale leave"), false);
+                look::MARK_OPACITY_WHEN_IT_LEAVES_MOTION.between(
+                    ui.ctx(),
+                    id.with("mark opacity leave"),
+                    false,
+                );
+                look::MARK_SCALE_WHEN_IT_LEAVES_MOTION.between(ui.ctx(), id.with("mark scale leave"), false);
             }
         });
 
@@ -372,10 +375,16 @@ impl<'a> Checkbox<'a> {
             let label_color = fading(ui, id.with("label color"), look::label_color(&theme.colors));
             if dims {
                 let mut child = ui.new_child(UiBuilder::new().max_rect(label_rect));
-                child.multiply_opacity(look::square_opacity(States { disabled: true, ..States::default() }));
-                child.painter().galley(label_rect.min, label_galley, color32(label_color));
+                child.multiply_opacity(look::square_opacity(States {
+                    disabled: true,
+                    ..States::default()
+                }));
+                child
+                    .painter()
+                    .galley(label_rect.min, label_galley, color32(label_color));
             } else {
-                ui.painter().galley(label_rect.min, label_galley, color32(label_color));
+                ui.painter()
+                    .galley(label_rect.min, label_galley, color32(label_color));
             }
         }
 
@@ -389,10 +398,16 @@ impl<'a> Checkbox<'a> {
             let desc_color = fading(ui, id.with("desc color"), look::description_color(&theme.colors));
             if dims {
                 let mut child = ui.new_child(UiBuilder::new().max_rect(desc_rect));
-                child.multiply_opacity(look::square_opacity(States { disabled: true, ..States::default() }));
-                child.painter().galley(desc_rect.min, desc_galley, color32(desc_color));
+                child.multiply_opacity(look::square_opacity(States {
+                    disabled: true,
+                    ..States::default()
+                }));
+                child
+                    .painter()
+                    .galley(desc_rect.min, desc_galley, color32(desc_color));
             } else {
-                ui.painter().galley(desc_rect.min, desc_galley, color32(desc_color));
+                ui.painter()
+                    .galley(desc_rect.min, desc_galley, color32(desc_color));
             }
         }
 
