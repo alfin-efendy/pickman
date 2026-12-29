@@ -418,7 +418,7 @@ describe("the page of the three platforms", () => {
   test("excuses another height only for a control with one for touch, not for a Switch", () => {
     const { meant } = read(comparePage(made([])).html)
     expect(meant).toContain(
-      "A control such as Button is higher in Flutter, because a finger needs more room: 48 px instead of 40 at the medium size. Switch has one size on all three.",
+      "With a text of 100%, Switch has one size on all three, and a control such as Button is higher in Flutter, because a finger needs more room: 48 px instead of 40 at the medium size.",
     )
     // What it says of these two is so in their contracts.
     const { contracts } = readDesign()
@@ -438,22 +438,30 @@ describe("the page of the three platforms", () => {
     expect(examples.find(({ name }) => name === "large-text")).toMatchObject({ textScale: 2 })
   })
 
-  test("says that at 200% egui alone doubles the box of a Checkbox and the ring of a Radio Group", () => {
+  test("says that at 200% egui alone doubles a Switch, the box of a Checkbox and the ring of a Radio Group", () => {
     const { meant } = read(comparePage(made([])).html)
     expect(meant).toContain(
-      "For such a text, egui zooms in on everything, so the box of a Checkbox and the ring of a Radio Group double too. The web and Flutter keep these two at 20.",
+      "For such a text, egui zooms in on everything, so a Switch, the box of a Checkbox and the ring of a Radio Group double too. The web and Flutter keep these three as large as at 100%.",
     )
     const { contracts, galleries } = readDesign()
-    for (const [name, part] of [
-      ["Checkbox", "square"],
-      ["RadioGroup", "ring"],
+    const contractOf = (name: string) => contracts.find((one) => one.name === name)!
+    for (const [name, part, size] of [
+      ["Switch", "track", { width: 48, height: 28 }],
+      ["Switch", "thumb", { size: 20 }],
+      ["Checkbox", "square", { width: 20, height: 20 }],
+      ["RadioGroup", "ring", { width: 20, height: 20 }],
     ] as const) {
-      const contract = contracts.find((one) => one.name === name)!
-      expect(contract.parts[part], name).toMatchObject({ width: 20, height: 20 })
-      for (const property of ["width", "height"]) expect(growsWithText(contract, part, property)).toBe(false)
+      const contract = contractOf(name)
+      expect(contract.parts[part], name).toMatchObject(size)
+      for (const property of Object.keys(size)) expect(growsWithText(contract, part, property)).toBe(false)
+    }
+    // A Switch has no such example of its own. It stands in those of Card and Item.
+    for (const name of ["Checkbox", "RadioGroup", "Card", "Item"]) {
       const example = galleries.get(name)!.examples.find((one) => one.name === "large-text")
       expect(example, name).toMatchObject({ textScale: 2 })
       expect(example?.only).toBeUndefined()
+      const uses = Object.values(contractOf(name).fixtures?.[example?.fixture ?? ""]?.uses ?? {})
+      expect(uses.includes("Switch"), name).toBe(name === "Card" || name === "Item")
     }
   })
 
