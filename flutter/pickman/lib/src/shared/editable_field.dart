@@ -13,7 +13,7 @@ import 'package:flutter/widgets.dart';
 
 import '../theme/press_reach.dart';
 import '../theme/theme.dart';
-import 'caret_room.dart';
+import 'caret.dart';
 import 'entry_report.dart';
 import 'field_scope.dart';
 import 'input_group_scope.dart';
@@ -481,12 +481,7 @@ class _EditableFieldState extends State<EditableField>
   /// The text, with the placeholder below it while there is none.
   Widget _content(BuildContext context) {
     final EditableField(:rows, :look, :placeholder) = widget;
-    final editable = CaretRoom(
-      caret: look.caretWidth,
-      editable: editableTextKey,
-      isOneLine: rows == null,
-      child: _editable(context),
-    );
+    final editable = _editable(context);
     return Stack(
       children: [
         if (placeholder != null && _text.text.isEmpty)
@@ -530,9 +525,7 @@ class _EditableFieldState extends State<EditableField>
       // Also while it is read only: the caret moves then too.
       showCursor: true,
       style: look.text.style.copyWith(color: look.textColor),
-      cursorColor: look.caret,
-      cursorWidth: look.caretWidth,
-      clipBehavior: CaretRoom.clip(isOneLine: rows == null),
+      cursorColor: Caret.hidden(look.caret),
       // Where the caret was, while a finger on the space bar of an iPhone moves it.
       backgroundCursorColor: look.placeholderColor,
       selectionColor: _hasFocus ? look.selection : null,
@@ -570,7 +563,14 @@ class _EditableFieldState extends State<EditableField>
     return Actions(
       actions: widget.readOnly ? _changes : const {},
       // The caret blinks without drawing the page again.
-      child: RepaintBoundary(child: editable),
+      child: RepaintBoundary(
+        child: Caret(
+          editable: editableTextKey,
+          width: look.caretWidth,
+          color: look.caret,
+          child: editable,
+        ),
+      ),
     );
   }
 }

@@ -54,7 +54,12 @@ Future<Uint8List> pictureOf(
 /// Draws the page once more without the caret of any text field.
 Future<void> _hideCarets(WidgetTester tester) async {
   void visit(RenderObject object) {
-    if (object is RenderEditable) object.showCursor = ValueNotifier(false);
+    if (object is RenderEditable) {
+      object
+        ..showCursor = ValueNotifier(false)
+        // The kit draws its caret beside it, and hears of none that is exchanged.
+        ..markNeedsPaint();
+    }
     object.visitChildren(visit);
   }
 
