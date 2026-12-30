@@ -866,6 +866,38 @@ test("a control that is disabled loses the focus and its line, and has neither w
   })
 })
 
+for (const tabindex of [0, undefined, 2])
+  test(`a disabled link has no focus and no place in the order of Tab, when the application says ${tabindex ?? "nothing"}`, async ({
+    open,
+  }) => {
+    const given = tabindex === undefined ? {} : { tabindex }
+    const link = (page: Page) => page.locator("a[data-pressable]")
+    const isFocused = (page: Page) => link(page).evaluate((it) => it === document.activeElement)
+    for (const [name, options, off] of [
+      ["in-a-fieldset", { kind: "link", ...given }, "fieldset"],
+      ["in-a-fieldset", { kind: "link", ...given }, "disabled"],
+      ["in-a-field", { control: "button", own: { label: "Help", href: "#help", ...given } }, "disabled"],
+    ] as const)
+      await open(name, { with: options }, async (page) => {
+        const how = `${name}, ${off}`
+        await page.keyboard.press("Tab")
+        await draw(page)
+        expect(await isFocused(page), how).toBe(true)
+        // It gives up the focus that it has, and gets none until it is enabled again.
+        await set(page, { [off]: true })
+        await settle(page)
+        expect(await isFocused(page), how).toBe(false)
+        await page.keyboard.press("Tab")
+        await page.keyboard.press("Shift+Tab")
+        expect(await isFocused(page), how).toBe(false)
+        expect(await link(page).getAttribute("tabindex"), how).toBe(null)
+        await set(page, { [off]: false })
+        await settle(page)
+        expect(await isFocused(page), how).toBe(false)
+        expect(await link(page).getAttribute("tabindex"), how).toBe(String(tabindex ?? 0))
+      })
+  })
+
 test("a control inside its label is pressed once, by the text and by itself", async ({ open }) => {
   await open("with-a-label", {}, async (page) => {
     const [text, control] = [await boxOf(page, "other"), await middleOf(page, "reset")]

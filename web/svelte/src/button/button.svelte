@@ -61,7 +61,9 @@
   /** What makes it a button, or a link that leads somewhere only while it can be pressed. */
   const own = $derived.by(() => {
     if (href === undefined) return { type, disabled: disabled || field.disabled === true }
-    return isOff || loading ? { role: "link", "aria-disabled": isOff || undefined } : { href }
+    // Whatever the application says of the order of Tab, a disabled link has no place in it, as no disabled button has.
+    if (isOff) return { role: "link", "aria-disabled": true, tabindex: undefined }
+    return loading ? { role: "link" } : { href }
   })
 
   const cut = cutText(() => label)
@@ -95,6 +97,11 @@
     if (control) gap = parseFloat(getComputedStyle(control).columnGap) || 0
     width.to(end(spinnerWidth), spinnerWidth.transition)
     scale.to(end(spinnerScale), spinnerScale.transition)
+  })
+
+  // A browser takes the focus from a disabled button, and not every one from a link that leads nowhere any more.
+  $effect(() => {
+    if (isOff && href !== undefined) control?.blur()
   })
 
   $effect(() => {
