@@ -4,7 +4,7 @@
 import { test as base, type BrowserContextOptions, type Page } from "@playwright/test"
 
 import type { Case, Contract } from "../../../../tools/contracts/types"
-import { bundle, openBundle, type Bundle, type Rendered } from "../runner/bundle"
+import { bundle, openBundle, type Bundle, type Rendered, type Which } from "../runner/bundle"
 import { contracts, fileOf } from "../runner/kit-test"
 import type { Scene, Stage } from "../runner/page"
 import { userOf, withStage } from "../runner/runner"
@@ -46,7 +46,15 @@ type Sleeping = { page: Page; wake: () => Promise<void> }
 
 type OnServer = { bundle: Bundle; rendered: Rendered }
 
-export const test = base.extend<{ open: Open; asleep: Sleeping }, { controls: Bundle; served: OnServer }>({
+type Fixtures = {
+  open: Open
+  /** Which Svelte the server and the scripts of `asleep` have, both the same one. */
+  svelte: Which
+  asleep: Sleeping
+}
+
+export const test = base.extend<Fixtures, { controls: Bundle; served: (which: Which) => Promise<OnServer> }>({
+  svelte: ["newest", { option: true }],
   controls: [
     async ({ playwright: _ }, use) => await use(await bundle("tests/controls/page.ts")),
     { scope: "worker" },
@@ -68,17 +76,25 @@ export const test = base.extend<{ open: Open; asleep: Sleeping }, { controls: Bu
     }),
   served: [
     async ({ playwright: _ }, use) => {
-      const [scripts, { renderControls }] = await Promise.all([
-        bundle("tests/controls/wake.ts"),
-        onServer<typeof import("./server")>("tests/controls/server.ts"),
-      ])
-      await use({ bundle: scripts, rendered: await renderControls() })
+      const made = new Map<Which, Promise<OnServer>>()
+      const make = async (which: Which): Promise<OnServer> => {
+        const [scripts, { renderControls }] = await Promise.all([
+          bundle("tests/controls/wake.ts", which),
+          onServer<typeof import("./server")>("tests/controls/server.ts", which),
+        ])
+        return { bundle: scripts, rendered: await renderControls() }
+      }
+      await use((which) => {
+        if (!made.has(which)) made.set(which, make(which))
+        return made.get(which)!
+      })
     },
     { scope: "worker" },
   ],
-  asleep: async ({ browser, served }, use) => {
+  asleep: async ({ browser, served, svelte }, use) => {
+    const { bundle, rendered } = await served(svelte)
     const context = await browser.newContext(userOf({}))
-    const page = await openBundle(context, served.bundle, served.rendered)
+    const page = await openBundle(context, bundle, rendered)
     await use({ page, wake: () => page.evaluate(() => (window as never as Waking).wake()) })
     await context.close()
   },

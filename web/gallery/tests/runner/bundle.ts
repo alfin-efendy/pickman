@@ -39,19 +39,26 @@ export async function asBuilt<Result>(work: () => Promise<Result>): Promise<Resu
 /** The package that holds the oldest Svelte. Its types are written for the name `svelte` alone. */
 const OLDEST: string = "svelte-oldest"
 
+/** One of the two Sveltes of versions.json. */
+export type Which = "newest" | "oldest"
+
+export const compilerOf = async (which: Which) =>
+  which === "newest" ? newest : ((await import(`${OLDEST}/compiler`)) as typeof newest)
+
+/** Both the kit and what its compiler writes import `svelte`. */
+export const sveltesFor = (which: Which) =>
+  which === "oldest" ? [{ find: /^svelte(?=\/|$)/, replacement: OLDEST }] : []
+
 /** The module `entry`, a path from `web/gallery/`, with everything that it imports. */
-export async function bundle(entry: string, which: "newest" | "oldest" = "newest"): Promise<Bundle> {
-  const compiler = which === "newest" ? newest : ((await import(`${OLDEST}/compiler`)) as typeof newest)
+export async function bundle(entry: string, which: Which = "newest"): Promise<Bundle> {
+  const compiler = await compilerOf(which)
   const settings: InlineConfig = {
     configFile: false,
     root: join(import.meta.dirname, "..", ".."),
     logLevel: "error",
     mode: "development",
     plugins: [svelte({ configFile: false, ...(which === "oldest" && { compiler }) })],
-    // Both the kit and what its compiler writes import `svelte`.
-    resolve: {
-      alias: which === "oldest" ? [{ find: /^svelte(?=\/|$)/, replacement: OLDEST }] : [],
-    },
+    resolve: { alias: sveltesFor(which) },
     build: {
       write: false,
       minify: false,

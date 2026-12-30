@@ -81,6 +81,9 @@
   })
 
   if (group) onDestroy(group.join(text))
+
+  /** A server writes the text itself: only a younger Svelte does so for `defaultValue`. */
+  const written = typeof document === "undefined" && { value: text.start }
 </script>
 
 {#snippet field(frame: HTMLAttributes<HTMLElement> | undefined)}
@@ -93,6 +96,7 @@
     type={kind === "password" ? "password" : "text"}
     class={["pm-input pm-input-text", frame ? "pm-input-control" : "grouped", rest.class]}
     data-mono={mono || undefined}
+    {...written}
     defaultValue={text.start}
     {placeholder}
     readonly={readOnly}

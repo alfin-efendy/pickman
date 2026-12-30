@@ -1064,91 +1064,96 @@ test.describe("another Input in the place of the one in a group", () => {
   })
 })
 
-test.describe("a page from a server whose scripts come late", () => {
-  const look = (page: Page, id: string) =>
-    page.locator(`#${id}`).evaluate((element: HTMLInputElement) => {
-      const { boxShadow, outlineStyle, outlineColor, opacity } = getComputedStyle(element)
-      const { width, height } = element.getBoundingClientRect()
-      return { value: element.value, width, height, boxShadow, outlineStyle, outlineColor, opacity }
+for (const svelte of ["newest", "oldest"] as const)
+  test.describe(`a page from a server with the ${svelte} Svelte, whose scripts come late`, () => {
+    test.use({ svelte })
+
+    const look = (page: Page, id: string) =>
+      page.locator(`#${id}`).evaluate((element: HTMLInputElement) => {
+        const { boxShadow, outlineStyle, outlineColor, opacity } = getComputedStyle(element)
+        const { width, height } = element.getBoundingClientRect()
+        return { value: element.value, width, height, boxShadow, outlineStyle, outlineColor, opacity }
+      })
+
+    test("has the text, the frame, the height and the error from the start", async ({
+      asleep: { page, wake },
+    }) => {
+      const ids = ["input", "invalid", "textarea", "group > div", "hint"]
+      const before = await Promise.all(ids.map((id) => look(page, id)))
+      expect(before[0]).toMatchObject({
+        value: "Alfina",
+        height: 40,
+        boxShadow: await shadowIn(page, "border", 1),
+      })
+      expect(before[1]).toMatchObject({
+        value: "-5",
+        boxShadow: await shadowIn(page, "destructive-outline", 1),
+        outlineColor: await colorOf(page, "destructive-tint-hover"),
+      })
+      // It begins with an empty line.
+      expect(before[2]).toMatchObject({ value: "\none\ntwo\nthree", height: 4 * 20 + 24 })
+      // The frame of a group stands before the Input that tells it all this.
+      expect(before[3]).toMatchObject({
+        opacity: "0.5",
+        boxShadow: await shadowIn(page, "destructive-outline", 1),
+      })
+      // It has no text, and a placeholder of three lines.
+      expect(before[4]).toMatchObject({ value: "", height: 3 * 20 + 24 })
+      await wake()
+      expect(await Promise.all(ids.map((id) => look(page, id)))).toEqual(before)
+      expect(JSON.parse(await page.locator("#texts output").innerText())).toEqual({
+        name: "Alfina",
+        notes: "\none\ntwo\nthree",
+        told: [],
+      })
     })
 
-  test("has the text, the frame, the height and the error from the start", async ({
-    asleep: { page, wake },
-  }) => {
-    const ids = ["input", "invalid", "textarea", "group > div", "hint"]
-    const before = await Promise.all(ids.map((id) => look(page, id)))
-    expect(before[0]).toMatchObject({
-      value: "Alfina",
-      height: 40,
-      boxShadow: await shadowIn(page, "border", 1),
+    test("has the height of its lines in a browser that does not grow it, before the scripts too", async ({
+      asleep: { page, wake },
+    }) => {
+      await page.addStyleTag({ content: "textarea { field-sizing: fixed !important }" })
+      const heights = () => Promise.all(["textarea", "hint"].map(async (id) => (await look(page, id)).height))
+      expect(await heights()).toEqual([4 * 20 + 24, 3 * 20 + 24])
+      await wake()
+      expect(await heights()).toEqual([4 * 20 + 24, 3 * 20 + 24])
     })
-    expect(before[1]).toMatchObject({
-      value: "-5",
-      boxShadow: await shadowIn(page, "destructive-outline", 1),
-      outlineColor: await colorOf(page, "destructive-tint-hover"),
-    })
-    // It begins with an empty line.
-    expect(before[2]).toMatchObject({ value: "\none\ntwo\nthree", height: 4 * 20 + 24 })
-    // The frame of a group stands before the Input that tells it all this.
-    expect(before[3]).toMatchObject({
-      opacity: "0.5",
-      boxShadow: await shadowIn(page, "destructive-outline", 1),
-    })
-    // It has no text, and a placeholder of three lines.
-    expect(before[4]).toMatchObject({ value: "", height: 3 * 20 + 24 })
-    await wake()
-    expect(await Promise.all(ids.map((id) => look(page, id)))).toEqual(before)
-    expect(JSON.parse(await page.locator("#texts output").innerText())).toEqual({
-      name: "Alfina",
-      notes: "\none\ntwo\nthree",
-      told: [],
-    })
-  })
 
-  test("has the height of its lines in a browser that does not grow it, before the scripts too", async ({
-    asleep: { page, wake },
-  }) => {
-    await page.addStyleTag({ content: "textarea { field-sizing: fixed !important }" })
-    const heights = () => Promise.all(["textarea", "hint"].map(async (id) => (await look(page, id)).height))
-    expect(await heights()).toEqual([4 * 20 + 24, 3 * 20 + 24])
-    await wake()
-    expect(await heights()).toEqual([4 * 20 + 24, 3 * 20 + 24])
-  })
+    test("shows the focus before its scripts and after them", async ({ asleep: { page, wake } }) => {
+      await page.locator("#input").click()
+      const ring = async () => {
+        const { outlineStyle, outlineColor } = await look(page, "input")
+        return `${outlineStyle} ${outlineColor}`
+      }
+      await expect.poll(ring).toBe(`solid ${await colorOf(page, "ring")}`)
+      await wake()
+      await expect(page.locator("#input")).toHaveAttribute("data-state-focus")
+      await expect
+        .poll(async () => (await look(page, "input")).boxShadow)
+        .toBe(await shadowIn(page, "ring", 2))
+    })
 
-  test("shows the focus before its scripts and after them", async ({ asleep: { page, wake } }) => {
-    await page.locator("#input").click()
-    const ring = async () => {
-      const { outlineStyle, outlineColor } = await look(page, "input")
-      return `${outlineStyle} ${outlineColor}`
-    }
-    await expect.poll(ring).toBe(`solid ${await colorOf(page, "ring")}`)
-    await wake()
-    await expect(page.locator("#input")).toHaveAttribute("data-state-focus")
-    await expect.poll(async () => (await look(page, "input")).boxShadow).toBe(await shadowIn(page, "ring", 2))
+    test("keeps what the user has typed before, tells it once, and a reset brings the first text", async ({
+      asleep: { page, wake },
+    }) => {
+      await page.locator("#input").click()
+      await page.keyboard.press("End")
+      await page.keyboard.type(" K")
+      await page.locator("#textarea").click()
+      await page.keyboard.press("ControlOrMeta+a")
+      await page.keyboard.type("four")
+      await wake()
+      const shown = async () => JSON.parse(await page.locator("#texts output").innerText()) as unknown
+      await expect(page.locator("#input")).toHaveValue("Alfina K")
+      await expect(page.locator("#textarea")).toHaveValue("four")
+      await expect.poll(shown).toEqual({ name: "Alfina K", notes: "four", told: ["Alfina K", "four"] })
+      await page.locator("#texts button").click()
+      await expect(page.locator("#input")).toHaveValue("Alfina")
+      await expect(page.locator("#textarea")).toHaveValue("\none\ntwo\nthree")
+      await expect
+        .poll(shown)
+        .toEqual({ name: "Alfina", notes: "\none\ntwo\nthree", told: ["Alfina K", "four"] })
+    })
   })
-
-  test("keeps what the user has typed before, tells it once, and a reset brings the first text", async ({
-    asleep: { page, wake },
-  }) => {
-    await page.locator("#input").click()
-    await page.keyboard.press("End")
-    await page.keyboard.type(" K")
-    await page.locator("#textarea").click()
-    await page.keyboard.press("ControlOrMeta+a")
-    await page.keyboard.type("four")
-    await wake()
-    const shown = async () => JSON.parse(await page.locator("#texts output").innerText()) as unknown
-    await expect(page.locator("#input")).toHaveValue("Alfina K")
-    await expect(page.locator("#textarea")).toHaveValue("four")
-    await expect.poll(shown).toEqual({ name: "Alfina K", notes: "four", told: ["Alfina K", "four"] })
-    await page.locator("#texts button").click()
-    await expect(page.locator("#input")).toHaveValue("Alfina")
-    await expect(page.locator("#textarea")).toHaveValue("\none\ntwo\nthree")
-    await expect
-      .poll(shown)
-      .toEqual({ name: "Alfina", notes: "\none\ntwo\nthree", told: ["Alfina K", "four"] })
-  })
-})
 
 onServer(
   "a text field without a name is told in development builds, and no other",
