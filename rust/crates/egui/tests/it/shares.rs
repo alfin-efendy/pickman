@@ -536,6 +536,33 @@ fn a_press_over_several_frames_leaves_the_letters_to_who_has_the_focus() {
     });
 }
 
+/// Two fields and nothing else, so that no other control has asked for the focus before.
+#[test]
+fn it_is_so_where_no_other_control_stands() {
+    for passes in [2, 1] {
+        let values = [RefCell::new(String::new()), RefCell::new(String::new())];
+        let mut stage = Stage::open(|ui| {
+            for (name, value) in ["one", "two"].into_iter().zip(&values) {
+                let mut value = value.borrow_mut();
+                let input = Input::new(&mut value).label(name).id(Id::unique(name));
+                use_as(ui, name, |ui| input.show(ui));
+            }
+        });
+        stage.draws_at_most(passes);
+        stage
+            .ctx
+            .memory_mut(|memory| memory.request_focus(Id::unique("one")));
+        stage.rest();
+        let [one, two] = ["one.control", "two.control"].map(|part| place(&stage, part));
+        let moves = vec![Event::PointerMoved(one)];
+        let events = [letter(Key::A), click(two), moves, letter(Key::B)];
+        stage.frame(16.0, events.concat());
+        let values = values.each_ref().map(|value| value.borrow().clone());
+        assert_eq!(values, ["a", "b"], "{passes} passes");
+        assert_eq!(stage.focus().as_deref(), Some("two.control"), "{passes} passes");
+    }
+}
+
 /// It may still scroll the page. The focus comes only when it is lifted where it was.
 #[test]
 fn a_finger_that_goes_down_on_a_field_takes_no_letters_yet() {

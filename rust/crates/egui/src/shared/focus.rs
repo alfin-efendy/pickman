@@ -35,9 +35,10 @@ pub(crate) fn has_focus_inside(ctx: &Context, control: Id) -> bool {
     })
 }
 
-/// What had the focus when this pass began, before any control was drawn and Tab led on from there.
+/// What had the focus when this pass began, before any control was drawn and Tab led on from there. It is known from the
+/// first pass on behind which somebody has asked.
 pub(super) fn focused_at_start(ctx: &Context) -> Option<Id> {
-    let source = ctx.plugin_opt::<Source>()?;
+    let source = ctx.plugin_or_default::<Source>();
     let source = source.lock();
     source.windows.get(&ctx.viewport_id())?.at_start
 }
