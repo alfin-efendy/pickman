@@ -459,10 +459,17 @@ void main() {
     for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
       for (final inList in [false, true]) {
         /// In a list, the tap is decided only when the finger lifts.
-        Future<void> start(WidgetTester tester, {int start = 0}) {
+        Future<void> start(
+          WidgetTester tester, {
+          int start = 0,
+          double width = 120,
+        }) {
           final row = six(start: start);
           return tester.pumpWidget(
-            show(inList ? SingleChildScrollView(child: row) : row, width: 120),
+            show(
+              inList ? SingleChildScrollView(child: row) : row,
+              width: width,
+            ),
           );
         }
 
@@ -485,20 +492,41 @@ void main() {
 
         final where = '${kind.name}${inList ? ', in a list' : ''}';
 
-        testWidgets('counts, and then shows all of it: $where', (tester) async {
+        testWidgets('counts three times at one place, and leaves the row where '
+            'it is: $where', (tester) async {
+          await start(tester);
+          final rest = places(tester);
+          for (var press = 1; press <= 3; press++) {
+            final finger = await hold(tester, 'b2', at: 116);
+            await finger.up();
+            await tester.pumpAndSettle();
+            expect(told, List.filled(press, 'b2'));
+            expect(places(tester), rest);
+          }
+          // A key shows the next one whole, and this one when it comes back.
+          await tabTo(tester, 'b3');
+          expectWhole(tester, 'b3');
+          await tabTo(tester, 'b0', isBack: true);
+          await tabTo(tester, 'b2');
+          expectWhole(tester, 'b2');
+          // One that hangs over the other edge.
+          final moved = places(tester);
+          expect(moved[0], -12);
+          final finger = await hold(tester, 'b0', at: 10);
+          await finger.up();
+          await tester.pumpAndSettle();
+          expect(told.last, 'b0');
+          expect(places(tester), moved);
+        });
+
+        testWidgets('shows it whole once the group has another width: '
+            '$where', (tester) async {
           await start(tester);
           final finger = await hold(tester, 'b2', at: 116);
           await finger.up();
-          await tester.pump();
-          expect(told, ['b2']);
-          expect(places(tester)[2], 76);
-          // One that hangs over the other edge.
-          final other = await hold(tester, 'b0', at: 10);
-          await other.up();
-          await tester.pump();
-          expect(told, ['b2', 'b0']);
-          expect(places(tester)[0], 4);
           await tester.pumpAndSettle();
+          await start(tester, width: 118);
+          expectWhole(tester, 'b2');
         });
 
         testWidgets('that takes the focus from the Input: $where', (
@@ -506,13 +534,63 @@ void main() {
         ) async {
           await start(tester, start: 6);
           await focusInput(tester);
-          expect(places(tester)[3], -25);
+          final moved = places(tester);
+          expect(moved[3], -25);
           final finger = await hold(tester, 'b3', at: 8);
           await finger.up();
-          await tester.pump();
-          expect(told, ['b3']);
-          expect(places(tester)[3], 4);
           await tester.pumpAndSettle();
+          expect(told, ['b3']);
+          expect(hasFocus(tester), isFalse);
+          expect(places(tester), moved);
+        });
+
+        testWidgets('that gives the focus to another one shows that: $where', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            show(
+              PmInputGroup(
+                input: limit,
+                endButtons: [
+                  for (final name in names)
+                    name == 'b2'
+                        ? PmButton(
+                            label: name,
+                            icon: icon,
+                            size: PmButtonSize.iconSm,
+                            onPress: last.requestFocus,
+                          )
+                        : small(name),
+                ],
+              ),
+              width: 120,
+            ),
+          );
+          final finger = await hold(tester, 'b2', at: 116);
+          await finger.up();
+          await tester.pumpAndSettle();
+          expect(last.hasFocus, isTrue);
+          expectWhole(tester, 'b5');
+        });
+
+        testWidgets('and one on the free room, which shows the Input: $where', (
+          tester,
+        ) async {
+          await start(tester, start: 3);
+          await tabTo(tester, 'b3');
+          final moved = places(tester);
+          final free = tester.getRect(inputGroup).centerLeft;
+          final finger = await tester.startGesture(
+            // Between b2 and the Input.
+            free + Offset(moved[2] + 50.5, 0),
+            kind: kind,
+          );
+          await tester.pump(ms160);
+          expect(places(tester), moved);
+          await finger.up();
+          await tester.pumpAndSettle();
+          expect(hasFocus(tester), isTrue);
+          expect(places(tester)[3], 149 - 29);
         });
 
         testWidgets('that ends elsewhere does nothing: $where', (tester) async {
@@ -853,6 +931,14 @@ void main() {
     expect(tester.state<SettingState>(find.byType(Setting)).open, isFalse);
     expect(tester.getRect(button('More')), trigger);
     expect(ringOf(button('More')), isNotNull);
+
+    // Nor does it move when a finger opens it.
+    await tester.tapAt(trigger.center);
+    for (var frame = 0; frame < 20; frame++) {
+      await tester.pump(ms16);
+      expect(tester.getRect(button('More')), trigger);
+    }
+    expect(find.byType(PanelBody), findsOneWidget);
     semantics.dispose();
   });
 }

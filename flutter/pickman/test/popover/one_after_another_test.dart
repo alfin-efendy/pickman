@@ -159,6 +159,20 @@ void main() {
     }
   }
 
+  for (final name in ['A', 'B']) {
+    testWidgets('$name opens in the frame in which the user presses another '
+        'control', (tester) async {
+      await show(tester, () => [named('A'), named('B')]);
+      for (final other in ['after 1', 'after 2']) {
+        await tester.tap(button(other));
+        await set(tester, {name: true});
+        await expectStays(tester, 'in $name');
+        await set(tester, {name: false});
+        await tester.pumpAndSettle();
+      }
+    });
+  }
+
   testWidgets('three pass it on in three frames, there and back', (
     tester,
   ) async {

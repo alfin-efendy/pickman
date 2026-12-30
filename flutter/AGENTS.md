@@ -292,7 +292,7 @@ gets, such as handles or a toolbar, the other gets there too.
 - The Buttons have at most two thirds of the room, which `GroupRow` says in full. A test of it has to look at the width
   of the Input and at the order of a screen reader, because nothing fails when the Input has no room.
 - Where not even the smallest Buttons have room, `GroupRow` moves so far that what has the focus is in sight, and goes
-  back when the focus has left. Nothing else moves it, and it stands still while a pointer is down in it. It is no
+  back when the focus has left. A press on a Button never moves it, neither while it is held nor behind it. It is no
   `Scrollable`, so that `Scrollable.ensureVisible` of an application finds the list around it. A screen reader gets a
   node that scrolls, and the Buttons out of sight as hidden ones: an iPhone goes there and calls `showOnScreen`, and
   Android leaves hidden nodes out and scrolls. All of this is there only while the row is cut off.
