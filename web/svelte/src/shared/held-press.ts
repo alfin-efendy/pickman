@@ -24,10 +24,15 @@ const isSame = (one: Target | undefined, other: Target | undefined) =>
   one !== undefined && one.element === other?.element && one.name === other.name
 
 export type HeldPress = {
-  /** Whether this click ends the press where it began. The next one begins anew. */
+  /** Whether this click ends a press where that began. The next one begins anew. */
   counts(click: MouseEvent): boolean
+  /** Whether it ends one that began on something else, or was called off. No pointer makes that of a screen reader. */
+  refuses(click: MouseEvent): boolean
   end(): void
 }
+
+/** A click comes right behind the pointer that is lifted. After so long, in ms, it is that of somebody else. */
+const RIGHT_BEHIND = 1000
 
 /**
  * Watches the pointer around `area`. `find` gives what a press on an element is for, as the page is now: nothing
@@ -42,6 +47,8 @@ export function heldPress(
   let point: Point | undefined
   /** Whether the pointer is over it, where it was the last time. */
   let isOver = false
+  /** When the pointer was lifted whose click has not come yet. Infinity while it is down. */
+  let lifted: number | undefined
 
   const under = (point: Point) => {
     const at = root.elementFromPoint(point.clientX, point.clientY)
@@ -66,11 +73,15 @@ export function heldPress(
       (event) => {
         if (type === "pointerdown") {
           drop()
+          lifted = Infinity
           const at = event.composedPath()[0]
           held = event.isPrimary && at && "closest" in at ? find(at as Element, false) : undefined
           if (held)
             changes.observe(root, { subtree: true, childList: true, characterData: true, attributes: true })
         }
+        // Not every browser tells that a pointer goes down on what is disabled.
+        if (type === "pointerup") lifted = event.timeStamp
+        if (type === "pointercancel") lifted = undefined
         if (!held) return
         point = event
         isOver = isSame(held, under(point))
@@ -80,11 +91,18 @@ export function heldPress(
     ),
   )
 
+  function counts(click: MouseEvent): boolean {
+    const it = held
+    drop()
+    lifted = undefined
+    return isSame(it, under(click))
+  }
+
   return {
-    counts(click) {
-      const it = held
-      drop()
-      return isSame(it, under(click))
+    counts,
+    refuses(click) {
+      const isIts = click.detail > 0 && lifted !== undefined && click.timeStamp - lifted < RIGHT_BEHIND
+      return isIts && !counts(click)
     },
     end() {
       drop()
@@ -115,8 +133,7 @@ export const keepsPress: Attachment<HTMLElement> = (area) => {
       area,
       "click",
       (event) => {
-        // One that a key, a script or a screen reader has made has no count.
-        if (event.detail > 0 && buttonAt(event.target as Element) && !press.counts(event)) refuse(event)
+        if (buttonAt(event.target as Element) && press.refuses(event)) refuse(event)
       },
       early,
     ),

@@ -158,9 +158,12 @@ the component starts.
 - `cutText(() => label)` in `cut-text.ts` ends a text of one line with an ellipsis: `{...cut.attributes}` on the
   element that holds nothing but the text. The box around it is a grid with the column `minmax(0, max-content)`,
   or a long text makes a grid of the application wider than its parent.
-- `fieldScope()` in `field-scope.ts` is what a Field around the control sets, and is empty without one. `label`,
-  `description` and `error` are ids of elements. `{...describedBy(field, rest)}` behind `{...rest}` announces
-  them. Whoever holds a second control beside the one of the Field calls `setFieldScope` for it.
+- `fieldScope({ … })` in `field-scope.ts` is what a Field around the control sets, and is empty without one. The
+  control says with it what it is: its own `id`, whether the label names it in `for` (`takesFor`) and whether that is
+  its name (`takesLabel`). What only asks calls it without anything. `label`, `description` and `error` are ids of
+  elements. `{...describedBy(field, rest)}` behind `{...rest}` announces them and marks the control for its Field, and
+  `namedBy(field, rest)` is its `aria-labelledby`. Whoever holds a second control beside the one of the Field calls
+  `setFieldScope` for it.
 - `fade(…)` in `fade.ts` is the time and the curve of a CSS transition for a colour, d160 without an argument.
 - A control keeps its size where a parent stretches what stands in it: `fit-content`, and not `align-self`, which
   would take the place in the row from the application.
@@ -248,3 +251,28 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
 - `asleep` gives a page from a server, with the newest Svelte or, after `test.use({ svelte: "oldest" })`, with the oldest.
 - `web/gallery/tests/text-fields.spec.ts` runs in three browsers. `text-input.spec.ts` holds what only Chromium
   lets a test do: the tree for screen readers, a composition, the clipboard, a drag and a field filled in by the browser.
+
+## Input Group and Field on the web
+
+- A Field finds its control by `data-field-control`, wherever it stands, and at the moment of a press or of the focus:
+  another one may be there by then. What the page of a server needs, the `for` of the label and the gap, the control
+  tells while it starts (`join`), and the Field is drawn once more.
+- On a server, what comes from `bind:` in the markup, such as `control`, `input` or `found`, is right only when it is
+  read in the markup or in a function. A `$derived` is not worked out again for the second drawing.
+- `errorSaid` in `field-error.ts` decides who says an error. It waits two frames for the focus, because an application
+  may move that in a callback of the next frame. What speaks is the region of `announce`, which `standBy` puts on the
+  page before; the text that one sees has `aria-live="off"`. A focus counts when it comes into the control, not when it
+  was there or goes from one entry to the next.
+- `heldPress` in `held-press.ts` binds a press to the element and to the name of what it began on, and calls it off when
+  that is disabled, renamed, moved from under the pointer or gone. `keepsPress` does so for Buttons, keys too. A click
+  without a pointer, as a script or a screen reader makes it, counts.
+- In an Input Group, the Buttons of both ends stand in the row of the frame itself, with `display: contents` around them,
+  so that the widest of all gets narrower first. Between them stands one box with the rest, which begins with a third of the
+  room. `flex: 10000 0 0px` with `max-width: max-content` is what fills them up from nothing, all alike.
+- `setTightRoom()` in `cut-text.ts` keeps room for the ellipsis of each Button in there. `cutText(text, true)` is for a
+  text that may have less than a letter and the ellipsis. Both then show the ellipsis alone, which no browser does by itself.
+- A press beside the Input prevents `mousedown`, or the Input would lose the focus for a moment. So a selection cannot
+  begin on a text of the group; one that begins elsewhere takes it along.
+- `field.spec.ts` and `input-group.spec.ts` run in three browsers. `fields-told.spec.ts` holds the tree for screen readers,
+  a finger and an Input that the browser has filled in, which only Chromium lets a test do. `a-field.svelte`,
+  `an-input-group.svelte` and `fields-in-a-list.svelte` are the applications around them.

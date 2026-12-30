@@ -69,10 +69,8 @@
         if (holdsFocus(element())) event.preventDefault()
       }),
       on(label, "click", (event) => {
-        // One that a script has made has no count.
-        const isOurs = event.detail === 0 || press.counts(event)
-        if (isOurs && !disabled) pressFromLabel(event, element())
-        else event.preventDefault()
+        if (disabled || press.refuses(event)) event.preventDefault()
+        else pressFromLabel(event, element())
       }),
       press.end,
     ]

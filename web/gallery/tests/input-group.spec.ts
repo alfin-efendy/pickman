@@ -488,6 +488,13 @@ test.describe("a Button of an Input Group that is held while the others change",
       await press(page, await middleOf(page, "button/Save"))
       await part(page, "button/Wipe").evaluate((element) => (element as HTMLElement).click())
       expect(await pressed(page)).toEqual(["Save", "Wipe"])
+      // Some have the browser make a click like that of a mouse, but no pointer goes down for it.
+      await part(page, "button/Save").evaluate((element) => {
+        const { left, top } = element.getBoundingClientRect()
+        const at = { bubbles: true, cancelable: true, detail: 1, clientX: left + 9, clientY: top + 9 }
+        for (const type of ["mousedown", "mouseup", "click"]) element.dispatchEvent(new MouseEvent(type, at))
+      })
+      expect(await pressed(page)).toEqual(["Save", "Wipe", "Save"])
     })
   })
 })
