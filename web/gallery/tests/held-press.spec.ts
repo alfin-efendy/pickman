@@ -1,0 +1,195 @@
+// A press that was cancelled once does not come back: a control is disabled and enabled again while the user holds
+// it, or was still disabled when the press began. Letting go does nothing then, and the next press counts at once.
+
+import type { Page } from "@playwright/test"
+
+import { draw, events, expect, finger, FINGER, mouseTo, set, settle, test } from "./controls/controls"
+
+/** All that a press does. A link also follows its address. */
+const DOES = {
+  button: [["onPress", "pressed"], ["onOther"], ["onSubmit"]],
+  link: [["onPress", "pressed"], ["onOther"]],
+  switch: [["onPress", true], ["onOther"]],
+  toggle: [["onPress", true], ["onOther"]],
+  checkbox: [["onPress", true], ["onOther"]],
+  "radio-group": [["onPress", "two"], ["onOther"]],
+  "toggle-group": [["onPress", "two"], ["onOther"]],
+  tabs: [["onPress", "two"], ["onOther"]],
+  popover: [["onPress", true], ["onOther"]],
+}
+type Kind = keyof typeof DOES
+const KINDS = Object.keys(DOES) as Kind[]
+
+const keysOf = (kind: Kind): ("Space" | "Enter")[] => {
+  if (kind === "link") return ["Enter"]
+  return ["switch", "checkbox", "radio-group"].includes(kind) ? ["Space"] : ["Space", "Enter"]
+}
+
+const controlOf = (page: Page) => page.locator("fieldset [data-pressable]").last()
+
+const isPressed = (page: Page) => controlOf(page).evaluate((it) => it.matches("[data-state-pressed]"))
+
+async function middle(page: Page) {
+  const { x, y, width, height } = (await controlOf(page).boundingBox())!
+  return { x: x + width / 2, y: y + height / 2 }
+}
+
+const addressOf = (page: Page) => new URL(page.url()).hash
+
+/** Nothing has happened, and the next press of a mouse does all that a press does, once. */
+async function expectOnlyTheNext(page: Page, kind: Kind, how: string) {
+  await settle(page)
+  expect(await events(page), how).toEqual([])
+  expect(addressOf(page), how).toBe("")
+  expect(await isPressed(page), how).toBe(false)
+  const { x, y } = await middle(page)
+  await page.mouse.click(x, y)
+  await draw(page)
+  expect(await events(page), `${how}, the next press`).toEqual(DOES[kind])
+  if (kind === "link") expect(addressOf(page)).toBe("#two")
+}
+
+const HOW = ["fieldset", "disabled"] as const
+
+for (const kind of KINDS) {
+  test(`a ${kind} that is disabled and enabled while the mouse holds it does nothing`, async ({ open }) => {
+    for (const off of HOW) {
+      await open("held", { with: { kind } }, async (page) => {
+        const { x, y } = await middle(page)
+        await mouseTo(page, { x, y })
+        await page.mouse.down()
+        await draw(page)
+        expect(await isPressed(page)).toBe(true)
+        await set(page, { [off]: true })
+        await set(page, { [off]: false })
+        // Nor does it look pressed, whatever the mouse does meanwhile.
+        await mouseTo(page, { x: x + 1, y })
+        expect.soft(await isPressed(page), off).toBe(false)
+        await page.mouse.up()
+        await expectOnlyTheNext(page, kind, off)
+      })
+      await open("held", { with: { kind, [off]: true } }, async (page) => {
+        await mouseTo(page, await middle(page))
+        await page.mouse.down()
+        await set(page, { [off]: false })
+        expect.soft(await isPressed(page), off).toBe(false)
+        await page.mouse.up()
+        await expectOnlyTheNext(page, kind, `down while ${off}`)
+      })
+    }
+  })
+
+  for (const key of keysOf(kind))
+    test(`a ${kind} that is disabled and enabled while ${key} holds it does nothing`, async ({ open }) => {
+      for (const off of HOW)
+        for (const isOffFirst of [false, true])
+          await open("held", { with: { kind } }, async (page) => {
+            const how = `${off}${isOffFirst ? ", down while it is" : ""}`
+            const focus = () => controlOf(page).evaluate((it: HTMLElement) => it.focus())
+            await focus()
+            if (isOffFirst) await set(page, { [off]: true })
+            await page.keyboard.down(key)
+            await draw(page)
+            // Enter presses at once, before anything is disabled.
+            const before = !isOffFirst && key === "Enter" ? DOES[kind] : []
+            expect(await events(page), how).toEqual(before)
+            await set(page, { [off]: true })
+            await set(page, { [off]: false })
+            // The browser may have taken the focus, and an application gives it back.
+            await focus()
+            // A key that is held comes again and again.
+            await page.keyboard.down(key)
+            await page.keyboard.down(key)
+            await page.keyboard.up(key)
+            await settle(page)
+            expect(await events(page), how).toEqual(before)
+            await focus()
+            await page.keyboard.press(key)
+            await draw(page)
+            const next = (await events(page)).slice(before.length)
+            // A second press finds a group chosen and a popover open.
+            if (before.length === 0) expect(next, `${how}, the next press`).toEqual(DOES[kind])
+            else expect(next, `${how}, the next press`).toContainEqual(["onOther"])
+          })
+    })
+}
+
+test("a control that is disabled and enabled while a finger holds it does nothing", async ({
+  open,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Only Chromium lets a test hold a finger down.")
+  for (const kind of KINDS)
+    for (const off of HOW)
+      for (const isOffFirst of [false, true])
+        await open("held", { with: { kind, [off]: isOffFirst }, user: FINGER }, async (page) => {
+          const how = `${kind}, ${off}${isOffFirst ? ", down while it is" : ""}`
+          const touch = await finger(page)
+          const at = await middle(page)
+          await touch.down(at)
+          expect(await isPressed(page), how).toBe(!isOffFirst)
+          await set(page, { [off]: true })
+          await set(page, { [off]: false })
+          expect.soft(await isPressed(page), how).toBe(false)
+          await touch.up()
+          await settle(page)
+          expect.soft(await events(page), how).toEqual([])
+          expect.soft(addressOf(page), how).toBe("")
+          const before = (await events(page)).length
+          await touch.down(at)
+          await touch.up()
+          await expect.poll(async () => (await events(page)).slice(before), how).toContainEqual(["onOther"])
+        })
+})
+
+test("a Button that loads for a moment while it is held does nothing", async ({ open }) => {
+  for (const kind of ["button", "link"] as const)
+    await open("held", { with: { kind } }, async (page) => {
+      await mouseTo(page, await middle(page))
+      await page.mouse.down()
+      await set(page, { loading: true })
+      await set(page, { loading: false })
+      await page.mouse.up()
+      await expectOnlyTheNext(page, kind, kind)
+    })
+})
+
+test("a script presses a control that is enabled, whatever a pointer has done, as a screen reader does", async ({
+  open,
+}) => {
+  for (const kind of KINDS)
+    await open("held", { with: { kind } }, async (page) => {
+      const click = () => controlOf(page).evaluate((it: HTMLElement) => it.click())
+      await mouseTo(page, await middle(page))
+      await page.mouse.down()
+      await set(page, { disabled: true })
+      await click()
+      expect(await events(page), kind).toEqual([])
+      await set(page, { disabled: false })
+      // While the cancelled press is still held.
+      await click()
+      await draw(page)
+      expect(await events(page), kind).toEqual(DOES[kind])
+      await page.mouse.up()
+      await draw(page)
+      expect(await events(page), kind).toEqual(DOES[kind])
+      // And after it.
+      await click()
+      await draw(page)
+      expect((await events(page)).slice(DOES[kind].length), kind).toContainEqual(["onOther"])
+    })
+})
+
+test("a cancelled press that ends elsewhere takes nothing from the next one", async ({ open }) => {
+  await open("held", { with: { kind: "button" } }, async (page) => {
+    const { x, y } = await middle(page)
+    await mouseTo(page, { x, y })
+    await page.mouse.down()
+    await set(page, { fieldset: true })
+    await mouseTo(page, { x: 2, y: 2 })
+    await page.mouse.up()
+    await set(page, { fieldset: false })
+    await mouseTo(page, { x, y })
+    await expectOnlyTheNext(page, "button", "ends elsewhere")
+  })
+})

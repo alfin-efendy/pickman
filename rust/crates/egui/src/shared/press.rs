@@ -92,7 +92,7 @@ pub struct Press {
 /// - Where the pointer also moves what stands behind the control, such as a list under a finger, it presses
 ///   nothing once it has gone more than 6, wherever it lets go.
 /// - A press belongs to the control on which it began. It is over, and does not come back, as soon as the control is
-///   disabled, has moved away from under the pointer or is not drawn any more.
+///   disabled or busy, has moved away from under the pointer or is not drawn any more.
 /// - What the user saw decides what a press meets: the place that the control had in the last frame.
 /// - A press gives the control the focus too. The state focus holds only when the keyboard brought it.
 /// - Where it is the trigger of a panel, it tells that panel all of this.
@@ -137,6 +137,7 @@ pub(crate) fn pressable_as(
         area: response.interact_rect,
         is_over: response.contains_pointer(),
         takes_press: response.enabled() && is_still(ctx, id, name),
+        is_busy: options.busy,
     };
     let pointer = Pointer::of(ctx, &target);
     pointer.remember(ctx, &target);
@@ -157,7 +158,7 @@ pub(crate) fn pressable_as(
     keep_focus(ctx, id);
     let states = States {
         hover: is_hovered && pointer.is_inside && !pointer.is_finger,
-        pressed: takes_press && pointer.is_inside && pointer.holds(),
+        pressed: takes_press && pointer.is_inside && pointer.presses(),
         focus: focused_by_key(ctx, id),
         ..States::default()
     };
@@ -300,6 +301,8 @@ struct Held {
     origin: Pos2,
     /// Whether it can move something too, such as a list behind the control that a finger scrolls.
     drags: bool,
+    /// Whether the control was busy meanwhile. It is pressed no more by this, also when it is busy no longer.
+    is_lost: bool,
 }
 
 impl Held {
@@ -324,6 +327,7 @@ pub(super) fn presses_by_pointer(ctx: &Context, id: Id) -> Vec<usize> {
         area: widget.interact_rect,
         is_over: ctx.interaction_snapshot(|now| now.contains_pointer.contains(&id)),
         takes_press: true,
+        is_busy: false,
     };
     Pointer::of(ctx, &target).lifts
 }
@@ -340,6 +344,8 @@ struct Target {
     is_over: bool,
     /// Without this, what the pointer does here is nothing to it.
     takes_press: bool,
+    /// The pointer can hold it and give it the focus, and presses nothing.
+    is_busy: bool,
 }
 
 /// What the pointer does with a control in this frame.
@@ -382,6 +388,7 @@ impl Pointer {
         if let Some(held) = &mut held {
             // An application can begin to drag something at any time.
             held.drags |= ctx.dragged_id().is_some();
+            held.is_lost |= target.is_busy;
         }
 
         // egui looks what is pressed only where the pointer is at the end of the frame. By then it may have left
@@ -443,11 +450,12 @@ impl Pointer {
                         is_over: true,
                         origin: pos,
                         drags: drags(pos),
+                        is_lost: target.is_busy,
                     });
                 } else if let Some(before) = before {
                     // Where the pointer has gone on since, or a finger has left, what was before counts.
                     let is_over = target.is_over || at != Some(pos) && before.is_over;
-                    if target.takes_press && is_over && was_in_area(pos) {
+                    if target.takes_press && !before.is_lost && is_over && was_in_area(pos) {
                         lifts.push(index);
                     }
                 }
@@ -495,6 +503,11 @@ impl Pointer {
     /// It went down on the control and has not let go yet.
     fn holds(&self) -> bool {
         self.held.is_some() && !self.ends
+    }
+
+    /// Letting go now would press it.
+    fn presses(&self) -> bool {
+        self.holds() && self.held.is_some_and(|held| !held.is_lost)
     }
 }
 

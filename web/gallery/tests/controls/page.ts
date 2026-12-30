@@ -13,6 +13,7 @@ import ByHand from "./by-hand.svelte"
 import ChoicesInAForm from "./choices-in-a-form.svelte"
 import Cut from "./cut.svelte"
 import DropZone from "./drop-zone.svelte"
+import Held from "./held.svelte"
 import IconInAPill from "./icon-in-a-pill.svelte"
 import InAField from "./in-a-field.svelte"
 import InAFieldset from "./in-a-fieldset.svelte"
@@ -54,6 +55,7 @@ const compositions: { [name: string]: Component<any> } = {
   "choices-in-a-form": ChoicesInAForm,
   cut: Cut,
   "drop-zone": DropZone,
+  held: Held,
   "icon-in-a-pill": IconInAPill,
   "in-a-field": InAField,
   "in-a-fieldset": InAFieldset,

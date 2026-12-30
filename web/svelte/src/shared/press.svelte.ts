@@ -58,6 +58,18 @@ export function pressable(options: PressOptions): Pressable {
   let isAway = $state(false)
 
   const isPressed = $derived(takesPress && pointer !== undefined && isInside)
+
+  // A press that was cancelled does not come back, nor does one begin that went down on a disabled control. Not
+  // every browser tells of a pointer or a key on what is disabled, so from the first time on that it takes no press,
+  // only what was seen to go down here counts when it is let go.
+  let hasStopped = false
+  /** The pointer that has just let go of the control, when its press counts. */
+  let lifted: number | undefined
+  /** The key that went down on the control, until it lets go. */
+  let held: string | undefined
+  /** The click that comes next is that of a pointer whose press does not count. */
+  let isLost = false
+
   const scale = moving(1, "place")
 
   const listens: Attachment<HTMLElement> = (element) => {
@@ -66,11 +78,26 @@ export function pressable(options: PressOptions): Pressable {
     const hasFocus = () => (element.getRootNode() as Document | ShadowRoot).activeElement === element
 
     function letGo(event: PointerEvent) {
-      if (event.pointerId === pointer) pointer = undefined
+      if (event.pointerId === pointer) {
+        lifted = pointer
+        pointer = undefined
+      }
       if (pointer === undefined) forgetPointer()
     }
 
+    /** Comes behind `letGo`, and right before the click. */
+    const goUp = (event: PointerEvent) => void (isLost = hasStopped && event.pointerId !== lifted)
+
+    $effect(() => {
+      if (takesPress) return
+      hasStopped = true
+      pointer = lifted = held = undefined
+      forgetPointer()
+    })
+
     function goDown(event: PointerEvent) {
+      lifted = undefined
+      isLost = false
       if (givesWay(element, event)) return
       isLined = false
       if (event.button !== 0 || !event.isPrimary || !takesPress) return
@@ -144,13 +171,20 @@ export function pressable(options: PressOptions): Pressable {
     function key(event: KeyboardEvent) {
       const name = event.key === " " ? "Space" : event.key
       if (event.target !== element || (name !== "Space" && name !== "Enter")) return
+      const counts = !hasStopped || held === name
+      if (event.type === "keyup") held = undefined
+      else if (!event.repeat && takesPress) held = name
+      // A browser presses again and again while Enter is held, and on letting go of Space.
+      if (!counts && (event.repeat || event.type === "keyup")) return event.preventDefault()
       // A link keeps the ways of its browser: Ctrl and Enter open it in a new tab.
       if (element.matches("a[href]")) return
       if (!keys.includes(name) || event.ctrlKey || event.altKey || event.metaKey) event.preventDefault()
     }
 
     function click(event: MouseEvent) {
-      if (takesPress) {
+      // A script and a screen reader press at any time, and count no clicks.
+      const counts = !(isLost && event.isTrusted && event.detail > 0)
+      if (takesPress && counts) {
         options.onPress?.()
         // Only a pointer counts its clicks.
         return trigger.onPress?.(event.detail === 0)
@@ -173,6 +207,7 @@ export function pressable(options: PressOptions): Pressable {
       on(element, "pointerleave", leave),
       on(element, "pointermove", enter),
       on(element, "pointerdown", goDown),
+      on(element, "pointerup", goUp),
       // While something is dragged, a browser tells only this.
       on(element, "dragover", (event) => void givesWay(element, event)),
       on(element, "focus", focus),

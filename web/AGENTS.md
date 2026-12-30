@@ -146,6 +146,9 @@ the component starts.
   all that stands in it.
 - The press is the browser's `click`, which also comes from a key, a label and a screen reader, so a control
   is a `<button>` or a link. `keys: ["Space"]` is for what is not pressed with Enter.
+- A press that was cancelled does not come back: once a control was disabled or busy, only what went down on it while
+  it could be pressed counts when it is let go. `pressable` refuses the click, so a form is not sent either. The
+  click of a script or a screen reader always counts. A trial for each control stands in `held-press.spec.ts`.
 - The focus line shows only when a key brought the focus. A press or a script that moves the focus does
   nothing for it. A `tabindex` stands on every control, because Safari then gives it the focus on a click.
   Before its scripts run, a control has the line from `:focus-visible` of the browser, in `press.css`. Where the
