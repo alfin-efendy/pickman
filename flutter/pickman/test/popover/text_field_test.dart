@@ -62,6 +62,29 @@ void main() {
     expect(panel.pixels, 0);
   });
 
+  testWidgets(
+    'Escape goes to the input method while it composes, then closes the panel',
+    (tester) async {
+      await open(tester);
+      final setting = tester.state<SettingState>(find.byType(Setting));
+      const composing = TextRange(start: 0, end: 2);
+      await tester.write('かな', composing: composing);
+      final taken = await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(taken, isFalse, reason: 'the input method still needs the key');
+      expect(setting.told, isEmpty);
+      expect(tester.shown.composing, composing);
+      expect(tester.editable.widget.focusNode.hasPrimaryFocus, isTrue);
+      // Only the input method ends the composition.
+      await tester.write('か');
+      await pressEscape(tester);
+      await tester.pumpAndSettle();
+      expect(setting.told, [false]);
+      expect(find.byType(PmInput), findsNothing);
+      expect(tester.testTextInput.hasAnyClients, isFalse);
+    },
+  );
+
   testWidgets('the vertical arrows stay in the Textarea', (tester) async {
     final panel = await open(tester, multiline: true);
     await tester.write('one\ntwo');

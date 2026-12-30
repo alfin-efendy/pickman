@@ -128,6 +128,15 @@ class PanelStack extends ChangeNotifier with WidgetsBindingObserver {
     }
     final top = this.top;
     if (top == null) return KeyEventResult.ignored;
+    // Escape belongs to the input method until it has finished the word. Pass the key to the system,
+    // not to a shortcut further up the page.
+    final composing = primaryFocus?.context
+        ?.findAncestorStateOfType<EditableTextState>()
+        ?.textEditingValue
+        .composing;
+    if (composing != null && composing.isValid && !composing.isCollapsed) {
+      return KeyEventResult.skipRemainingHandlers;
+    }
     // A key that is held down closes one.
     if (event is KeyDownEvent) top.askToClose();
     return KeyEventResult.handled;

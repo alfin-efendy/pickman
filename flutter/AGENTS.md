@@ -183,8 +183,9 @@ things of its focus than Popover does.
   scope such as `FieldScope` gets an empty one of its kind in `_drawPanel`.
 - Without an Overlay above it a panel reports that and does not open. `app()` of `test/shared/stage.dart` has none,
   `page()` of `test/popover/application.dart` has one.
-- `panelStack` closes one panel for each Escape, Back and press outside, the topmost. A panel under a route of the
-  application hears nothing. `PanelKind` has the order of the kinds, in the stack and on the screen. A new panel that
+- `panelStack` closes one panel for each Escape, Back and press outside, the topmost. While an input method composes
+  a word it keeps Escape. A panel under a route of the application hears nothing.
+- `PanelKind` has the order of the kinds, in the stack and on the screen. A new panel that
   belongs below another waits offstage until that one can `rise` after the build. The stack tells its listeners after
   the frame in which a panel came or went, so a widget may build then.
 - A panel that begins to leave is out of the stack at once, with every panel that stands in it: `PanelScope` tells
