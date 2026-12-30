@@ -138,6 +138,9 @@
       window.addEventListener(name, end, { capture: true, signal })
   }
 
+  // Before anything asks where it stands.
+  $effect(() => (layer ? place.follow?.(layer) : undefined))
+
   let wasOpen = untrack(() => open)
   $effect(() => {
     const isOpen = open
@@ -182,8 +185,6 @@
     layer.showPopover()
   }
 
-  $effect(() => (layer ? place.follow?.(layer) : undefined))
-
   $effect(() => {
     if (!layer || !box) return
     const [top, inside] = [layer, box]
@@ -212,8 +213,10 @@
     return () => ends.abort()
   }
 
-  /** The Tab key is down in the panel. */
+  /** The Tab key is down in the panel. With another key beside it, it leads out of the page. */
   let isTabbing = false
+  const tab = ({ key, altKey, ctrlKey, metaKey }: KeyboardEvent) =>
+    void (isTabbing = key === "Tab" && !altKey && !ctrlKey && !metaKey)
 
   /** With the focus on its way out by Tab, the panel closes and does not hold it back. */
   function leave({ relatedTarget }: FocusEvent) {
@@ -231,7 +234,7 @@
     bind:this={layer}
     class="layer"
     inert={!open}
-    onkeydown={({ key }) => (isTabbing = key === "Tab")}
+    onkeydown={tab}
     onkeyup={() => (isTabbing = false)}
     onfocusout={leave}
     {@attach inTopLayer}

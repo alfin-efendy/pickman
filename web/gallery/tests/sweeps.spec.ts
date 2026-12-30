@@ -3,11 +3,14 @@
 //
 //     bun run playwright test sweeps.spec --grep "spinner,"      the examples of one page
 //
+// A page with something that opens is looked at once more: however often that opens, it leaves nothing behind.
+//
 // The fourth sweep pictures them all: `bun run pictures web`.
 
 import { expect, test } from "@playwright/test"
 
 import { openGallery } from "./sweeps/gallery"
+import { leaksOf, openedOf, opens } from "./sweeps/leaks"
 import { leftOutOf } from "./sweeps/picture"
 import { missingWithoutScripts } from "./sweeps/plain"
 import { unrestOf } from "./sweeps/rest"
@@ -39,3 +42,10 @@ for (const exhibit of [...around, ...examples]) {
       expect(await leftOutOf(browser, exhibit)).toEqual([])
     })
 }
+
+for (const name of new Set(examples.filter(opens).map(({ page }) => page)))
+  test(`${name}: leaves nothing behind after 200 openings`, async ({ browser }) => {
+    const exhibit = openedOf(examples.filter(({ page }) => page === name))
+    expect(exhibit, "an example beside the first one, whose options can be set").toBeDefined()
+    expect(await leaksOf(browser, exhibit!)).toEqual([])
+  })

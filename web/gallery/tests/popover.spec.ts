@@ -78,8 +78,10 @@ async function expectInPlace(page: Page, side: Side) {
   const { side: found, distance, panel, trigger } = await placeOf(page)
   expect(found).toBe(side)
   expect(near(distance, APART), `${distance} to the trigger`).toBe(true)
-  const { clientWidth, clientHeight } = await page.evaluate(() => document.documentElement)
-    .then(() => page.evaluate(() => ({ clientWidth: document.documentElement.clientWidth, clientHeight: innerHeight })))
+  const { clientWidth, clientHeight } = await page.evaluate(() => ({
+    clientWidth: document.documentElement.clientWidth,
+    clientHeight: innerHeight,
+  }))
   const edges = [panel.left, panel.top, clientWidth - panel.right, clientHeight - panel.bottom]
   for (const edge of edges) expect(edge, `the edges ${edges.join(", ")}`).toBeGreaterThanOrEqual(APART - 0.6)
   return { panel, trigger }
@@ -273,6 +275,47 @@ test.describe("a panel stays at its trigger", () => {
       await draw(page)
       const { panel } = await expectInPlace(page, "top")
       expect(near(panel.right, 480 - APART)).toBe(true)
+    })
+  })
+
+  test("and in the window, as soon as the page has scrolled as far as that", async ({ open }) => {
+    // At its side it slides along the trigger, and has to slide back again.
+    const given = { open: true, side: "right", left: 200, top: 360, height: 120, page: 3000 }
+    await open("a-popover", { window: WINDOW, with: given }, async (page) => {
+      const alongAt = async (y: number) => {
+        await page.evaluate((y) => window.scrollTo(0, y), y)
+        await draw(page)
+        const { panel, trigger } = await expectInPlace(page, "right")
+        return panel.top - trigger.top
+      }
+      expect(await alongAt(0)).toBeLessThan(-50)
+      expect(near(await alongAt(250), 0)).toBe(true)
+      expect(await alongAt(370)).toBeGreaterThan(5)
+      expect(near(await alongAt(200), 0)).toBe(true)
+    })
+  })
+
+  test("when it opens on a page that has scrolled", async ({ open }) => {
+    for (const [top, side] of [
+      [850, "bottom"],
+      [1050, "top"],
+    ] as const)
+      await open("a-popover", { window: WINDOW, with: { top, page: 3000 } }, async (page) => {
+        await page.evaluate(() => window.scrollTo(0, 700))
+        await draw(page)
+        await press(page, "control")
+        await settle(page)
+        await expectInPlace(page, side)
+      })
+  })
+
+  test("when something above it gets larger", async ({ open }) => {
+    await open("a-popover", { window: WINDOW, with: { open: true, top: 100 } }, async (page) => {
+      await expectInPlace(page, "bottom")
+      await set(page, { top: 260 })
+      // The browser tells of it when it has drawn the page.
+      await expect.poll(async () => near((await placeOf(page)).distance, APART)).toBe(true)
+      await expectInPlace(page, "top")
     })
   })
 })
@@ -592,6 +635,24 @@ test.describe("one press and one key close one panel", () => {
     })
   })
 
+  test("the inner one of two lies in front, also when both are open from the start", async ({ open }) => {
+    const given = { open: true, inside: "popover", innerOpen: true, left: 100 }
+    await open("a-popover", { window: WINDOW, with: given }, async (page) => {
+      // Something of the outer one stands where the inner one lies.
+      await set(page, { width: 280 })
+      const { x, y } = await middleOf(page, "inner.panel")
+      const inFront = await page.evaluate(
+        ([x, y]) => stage.partCalled("inner.panel")!.contains(document.elementFromPoint(x, y)),
+        [x, y] as const,
+      )
+      expect(inFront).toBe(true)
+      expect((await boxOf(page, "panel")).right).toBeGreaterThan(x)
+      await key(page, "Escape")
+      await settle(page)
+      expect([await isThere(page), await isThere(page, "inner.panel")]).toEqual([true, false])
+    })
+  })
+
   test("a panel goes with the one in which its trigger stands, and tells it once", async ({ open }) => {
     await open("a-popover", { window: WINDOW, with: { inside: "popover" } }, async (page) => {
       await press(page, "control")
@@ -806,14 +867,62 @@ test.describe("a panel stands apart from its trigger", () => {
     })
   })
 
-  test("it changes its colours with the theme and stays open", async ({ open }) => {
-    const theme = { mode: "light" } as const
-    await open("a-popover", { window: WINDOW, with: { open: true }, theme }, async (page) => {
-      const fill = () => page.evaluate(() => getComputedStyle(stage.partCalled("panel")!).backgroundColor)
-      const light = await fill()
-      await page.evaluate(() => (document.documentElement.style.colorScheme = "dark"))
-      expect(await fill()).not.toBe(light)
+  test("it changes its colours at once with the mode and the accent, and stays open", async ({ open }) => {
+    await open("popover-in-a-field", {}, async (page) => {
+      const fillOf = (part: string) =>
+        page.evaluate((part) => getComputedStyle(stage.partCalled(part)!).backgroundColor, part)
+      const [panel, button] = [await fillOf("panel"), await fillOf("first")]
+      await set(page, { primary: "#0285f7" })
+      expect(await fillOf("first")).not.toBe(button)
+      expect(await fillOf("panel")).toBe(panel)
+      await set(page, { mode: "dark" })
+      expect(await fillOf("panel")).not.toBe(panel)
       expect(await isThere(page)).toBe(true)
+      expect(await drawnNow(page)).toMatchObject({ opacity: 1, scale: 1 })
+      expect(await events(page)).toEqual([])
+    })
+  })
+
+  test("a Field around it means the trigger, and nothing in the panel", async ({ open }) => {
+    await open("popover-in-a-field", { with: { disabled: true } }, async (page) => {
+      const given = (part: string) =>
+        page.evaluate((part) => {
+          const element = stage.partCalled(part)!
+          return ["disabled", "aria-describedby", "aria-expanded", "aria-haspopup"].map((name) =>
+            element.getAttribute(name),
+          )
+        }, part)
+      expect(await given("control")).toEqual(["", "the-error", "true", "dialog"])
+      expect(await given("first")).toEqual([null, null, null, null])
+      expect(await given("switch")).toEqual([null, null, null, null])
+      // A press in the panel is none of the trigger.
+      await press(page, "first")
+      await settle(page)
+      expect(await isThere(page)).toBe(true)
+    })
+  })
+
+  test("nothing on the page lies over it, nor cuts it off, also after it was moved there", async ({ open }) => {
+    await open("a-popover", { window: WINDOW, with: { open: true, top: 100, area: 260 } }, async (page) => {
+      const isInFront = () =>
+        page.evaluate(() => {
+          const { left, top, right, bottom } = stage.partCalled("panel")!.getBoundingClientRect()
+          const there = document.elementFromPoint((left + right) / 2, bottom - 8)
+          return top < bottom && stage.partCalled("panel")!.contains(there)
+        })
+      await page.evaluate(() => {
+        const over = document.createElement("div")
+        over.style.cssText = "position: fixed; inset: 0; z-index: 9999; background: white"
+        document.body.append(over)
+      })
+      expect(await isInFront()).toBe(true)
+      await page.evaluate(() => {
+        const place = document.querySelector(".place")!
+        place.parentElement!.append(place)
+      })
+      await expect.poll(isInFront).toBe(true)
+      await draw(page)
+      await expectInPlace(page, "bottom")
     })
   })
 })
@@ -851,11 +960,17 @@ onGallery.describe("a page from a server", () => {
     const reset = example.getByRole("button", { name: "Reset" })
     await reset.focus()
     await expect(example.locator(".pm-placed")).toHaveCSS("position", "fixed")
-    const before = await example.locator("[data-part=panel]").boundingBox()
+    // The letters may come later than the page, so its width may still change.
+    const place = async () => {
+      const panel = (await example.locator("[data-part=panel]").boundingBox())!
+      const trigger = (await example.locator("[data-part=trigger]").boundingBox())!
+      return [near(panel.y - trigger.y - trigger.height, APART), near(panel.x, trigger.x)]
+    }
+    expect(await place()).toEqual([true, true])
     start()
     await expect(reset).toHaveAttribute("data-listens", "")
-    await expect(example.locator(".pm-placed")).toHaveAttribute("popover", "manual")
+    await expect(example.locator("[popover=manual] [data-part=panel]")).toHaveCount(1)
     await expect(reset).toBeFocused()
-    expect(await example.locator("[data-part=panel]").boundingBox()).toEqual(before)
+    expect(await place()).toEqual([true, true])
   })
 })

@@ -141,6 +141,9 @@ export const asksForFrames = (): boolean =>
 /** What still waits for its time. Once the component is gone, nothing should. */
 export const pending = () => ({ timers: timers.size > 0, frames: frames.size > 0 })
 
+/** The same as numbers, loops among them. */
+export const waiting = () => ({ timers: timers.size, frames: frames.size })
+
 /** Draws what has changed, without any time. What asked for a frame may ask for one more. */
 export async function draw(): Promise<void> {
   for (let round = 0; round < 3; round++) {

@@ -24,6 +24,8 @@
     /** How long the page is. */
     page?: number
     inside?: "controls" | "text" | "popover"
+    /** Whether the one inside is open from the start. */
+    innerOpen?: boolean
     dir?: "ltr" | "rtl"
     /** Whether the trigger is there, is hidden, or has gone. */
     trigger?: "there" | "hidden" | "gone" | "another"
@@ -46,6 +48,7 @@
     height = 60,
     page = 0,
     inside = "controls",
+    innerOpen: innerGiven = false,
     dir = "ltr",
     trigger = "there",
     isLast = false,
@@ -63,7 +66,7 @@
     before = given
     open = given ?? false
   })
-  let innerOpen = $state(false)
+  let innerOpen = $state(untrack(() => innerGiven))
 </script>
 
 {#snippet popover()}
