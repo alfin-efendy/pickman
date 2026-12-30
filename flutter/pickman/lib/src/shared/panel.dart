@@ -395,6 +395,18 @@ class _PanelState extends State<Panel>
     panelStack.goDown(event, this, isOutside: !isWithin);
   }
 
+  /// The trigger keeps all of its press area while the panel is open. What lies under the topmost panel is
+  /// for that one to say.
+  bool _leavesPress(RenderPressArea control) {
+    if (panelStack.top != this) return true;
+    final trigger = _triggerKey.currentContext?.findRenderObject();
+    RenderObject? at = control;
+    while (at != null && at != trigger) {
+      at = at.parent;
+    }
+    return at != null;
+  }
+
   @override
   void dispose() {
     final wasOpen = _presence.isIn && _asked != false;
@@ -470,9 +482,9 @@ class _PanelState extends State<Panel>
     final isIn = _presence.isIn;
     return IgnorePointer(
       ignoring: !isIn,
-      child: Listener(
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: _goDown,
+      child: PressWatch(
+        onDown: _goDown,
+        leaves: _leavesPress,
         child: ExcludeSemantics(
           excluding: !isIn,
           child: Actions(

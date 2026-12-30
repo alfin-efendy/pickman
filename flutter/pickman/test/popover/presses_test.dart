@@ -1,5 +1,6 @@
 // Who gets a press, a finger and the action of a screen reader while panels open, stand and leave.
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
@@ -272,6 +273,70 @@ void main() {
       expect(setting.told, [false]);
       expect(told, isEmpty);
       expect(panels(), 1);
+    });
+  });
+
+  group('beside a small trigger, in its press area,', () {
+    for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
+      testWidgets('a press is one on the trigger: ${kind.name}', (
+        tester,
+      ) async {
+        Widget one({required bool open}) => page(
+          Center(
+            child: PmPopover(
+              open: open,
+              label: 'Settings panel',
+              onOpenChange: (open) => told.add('open $open'),
+              trigger: Beside('Small', told, size: PmButtonSize.sm),
+              content: box(100, 40),
+            ),
+          ),
+        );
+        await show(tester, one(open: false));
+        final small = button('Small');
+        final beside = tester.getRect(small).bottomCenter + const Offset(0, 3);
+        await tester.tapAt(beside, kind: kind);
+        expect(told, ['Small', 'open true']);
+        told.clear();
+        await show(tester, one(open: true));
+        final pointer = await tester.startGesture(beside, kind: kind);
+        await tester.pumpAndSettle();
+        expect(told, isEmpty);
+        expect(fillOf(small), light.primaryPressed);
+        await pointer.up();
+        await tester.pump();
+        expect(told, ['Small', 'open false']);
+      });
+    }
+
+    testWidgets('one of a panel in a panel too', (tester) async {
+      await show(
+        tester,
+        page(
+          at(
+            100,
+            50,
+            Setting(
+              open: true,
+              name: 'Outer',
+              content: PmPopover(
+                label: 'Inner panel',
+                trigger: Beside('Small', told, size: PmButtonSize.sm),
+                content: box(100, 40),
+              ),
+            ),
+          ),
+        ),
+      );
+      final beside =
+          tester.getRect(button('Small')).bottomCenter + const Offset(0, 3);
+      for (final open in [2, 1, 2, 1]) {
+        await tester.tapAt(beside);
+        await tester.pumpAndSettle();
+        expect(panels(), open);
+      }
+      expect(told, hasLength(4));
+      expect(called(tester, 'Outer').told, isEmpty);
     });
   });
 }
