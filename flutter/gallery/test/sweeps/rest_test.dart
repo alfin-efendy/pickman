@@ -87,6 +87,15 @@ Widget following(Widget child) => OverlayPortal.overlayChildLayoutBuilder(
   child: const SizedBox(width: 100, height: 48),
 );
 
+/// [child] in a panel that does not follow its place, and that asks how large it may be. No callback waits for
+/// the next frame because of it, although its render object is called like that of [following].
+Widget measuring(Widget child) => OverlayPortal(
+  controller: OverlayPortalController()..show(),
+  overlayChildBuilder: (_) =>
+      LayoutBuilder(builder: (_, _) => Center(child: child)),
+  child: const SizedBox(width: 100, height: 48),
+);
+
 void main() {
   Future<List<String>> sweep(
     WidgetTester tester,
@@ -109,6 +118,12 @@ void main() {
       'a ticker in an open panel',
       moves,
       (options, emit) => following(turning(options, emit)),
+      const {},
+    ),
+    (
+      'a ticker in a panel that asks for its room',
+      moves,
+      (options, emit) => measuring(turning(options, emit)),
       const {},
     ),
     (
@@ -157,6 +172,11 @@ void main() {
   for (final (name, mount, example) in <(String, Mount, Json)>[
     ('what does not move', (_, _) => box('control'), const {}),
     ('an open panel', (_, _) => following(box('panel')), const {}),
+    (
+      'an open panel that asks for its room',
+      (_, _) => measuring(box('panel')),
+      const {},
+    ),
     ('what moves for ever and says so', turning, const {'moves': true}),
     (
       'what has moved and arrived',

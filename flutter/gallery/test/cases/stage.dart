@@ -1,8 +1,8 @@
 // The clock and the ears of a case: it draws frames, lets time go on, and listens for what is
 // announced meanwhile.
 
-import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/src/theme/looping.dart';
 
@@ -96,9 +96,13 @@ class Stage {
   int get tickers {
     var portals = 0;
     void visit(RenderObject object) {
-      // The names of both are private, and that of the first is also that of a LayoutBuilder.
-      if ('${object.runtimeType}' == '_RenderLayoutBuilder' &&
-          '${object.parent.runtimeType}' == '_RenderDeferredLayoutBox') {
+      // Its class is private, but nothing else is laid out with the place of a child. That is what sets it
+      // apart from a LayoutBuilder, whose render object has the same name.
+      if (object
+          is RenderAbstractLayoutBuilderMixin<
+            OverlayChildLayoutInfo,
+            RenderBox
+          >) {
         portals++;
       }
       object.visitChildren(visit);
