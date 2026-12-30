@@ -6,7 +6,6 @@ import 'package:pickman/pickman.dart';
 import 'package:pickman/src/shared/panel.dart';
 import 'package:pickman/src/shared/panel_stack.dart';
 
-import '../shared/stage.dart';
 import 'application.dart';
 
 void main() {

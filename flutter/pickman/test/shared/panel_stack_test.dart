@@ -20,6 +20,9 @@ class Trial implements StackedPanel {
   @override
   bool hasFocus = false;
 
+  @override
+  StackedPanel? outer;
+
   var asked = 0;
 
   @override

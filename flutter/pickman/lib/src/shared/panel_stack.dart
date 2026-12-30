@@ -5,6 +5,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'panel_presses.dart';
+
 /// The kinds of panels, from the bottom to the top. One that opens stands above all of its own kind and
 /// below all of a later one.
 enum PanelKind {
@@ -31,23 +33,31 @@ abstract interface class StackedPanel {
   /// Whether the focus is in it, or in a panel that opened from inside it.
   bool get hasFocus;
 
+  /// The panel that it stands in, or null for one of the page.
+  StackedPanel? get outer;
+
   /// The user wants it closed.
   void askToClose();
 }
 
-/// The open panels of the application. One that leaves is no longer among them.
+/// The open panels of the application. One that begins to leave is no longer among them, and neither is any
+/// panel that stands in it. What went down in one of them then presses nothing there any more.
 final panelStack = PanelStack();
 
 class PanelStack with WidgetsBindingObserver {
   final _open = <StackedPanel>[];
 
   /// From the bottom to the top.
-  List<StackedPanel> get panels => List.unmodifiable(_open);
+  List<StackedPanel> get panels => List.unmodifiable(_open.where(_isIn));
 
-  bool get hasModal => _open.any((panel) => panel.isModal);
+  /// A panel leaves with the one that it stands in, which may be some moments ahead.
+  bool _isIn(StackedPanel panel) =>
+      _open.contains(panel) && (panel.outer == null || _isIn(panel.outer!));
+
+  bool get hasModal => panels.any((panel) => panel.isModal);
 
   /// The one that Escape, Back and a press outside close, or null when there is none.
-  StackedPanel? get top => _open
+  StackedPanel? get top => panels
       .where((panel) => panel.kind != PanelKind.toast && !panel.isCovered)
       .lastOrNull;
 
@@ -63,7 +73,9 @@ class PanelStack with WidgetsBindingObserver {
   }
 
   void remove(StackedPanel panel) {
-    if (!_open.remove(panel) || _open.isNotEmpty) return;
+    if (!_open.remove(panel)) return;
+    _presses.end((other) => _isWithin(other, panel));
+    if (_open.isNotEmpty) return;
     FocusManager.instance.removeEarlyKeyEventHandler(_onKeyElsewhere);
     WidgetsBinding.instance.removeObserver(this);
   }
@@ -105,10 +117,33 @@ class PanelStack with WidgetsBindingObserver {
   @override
   Future<bool> didPopRoute() async => goBack();
 
-  int? _taken;
+  final _presses = PanelPresses();
 
-  /// The pointer that went down now closes a panel, and means nothing to what lies under it.
-  void take(int pointer) => _taken = pointer;
+  /// A finger or a mouse goes down while [panel] is open: in it, on its trigger, or outside of it. The
+  /// panels hear of it from the top to the bottom, and the first one to say what it means is right. Outside
+  /// of the topmost panel it closes that one, if it still is the topmost once it is a press.
+  void goDown(
+    PointerDownEvent down,
+    StackedPanel panel, {
+    required bool isOutside,
+  }) {
+    if (_presses.isTaken(down.pointer)) return;
+    if (!isOutside) {
+      _presses.within(panel, down);
+    } else if (panel == top) {
+      _presses.outside(
+        panel,
+        down,
+        onPress: (panel) {
+          if (panel == top) panel.askToClose();
+        },
+      );
+    }
+  }
 
-  bool hasTaken(int pointer) => pointer == _taken;
+  /// Whether this pointer only closes a panel, and means nothing to what lies under it.
+  bool hasTaken(int pointer) => _presses.isOutside(pointer);
+
+  static bool _isWithin(StackedPanel? panel, StackedPanel outer) =>
+      panel != null && (panel == outer || _isWithin(panel.outer, outer));
 }

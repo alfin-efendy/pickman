@@ -2,9 +2,8 @@
 library;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../behavior/presence.dart';
@@ -13,6 +12,7 @@ import '../theme/report.dart';
 import '../theme/theme.dart';
 import 'field_scope.dart';
 import 'moving_presence.dart';
+import 'panel_scope.dart';
 import 'panel_stack.dart';
 import 'trigger_scope.dart';
 
@@ -22,8 +22,10 @@ class PanelScene {
     required this.trigger,
     required this.window,
     required this.presence,
+    required StackedPanel panel,
     required FocusNode focus,
-  }) : _focus = focus;
+  }) : _panel = panel,
+       _focus = focus;
 
   /// Where the trigger stands now, wherever the page has scrolled it.
   final Rect trigger;
@@ -34,6 +36,7 @@ class PanelScene {
   /// How far each of the moves is that the panel was given.
   final MovingPresence presence;
 
+  final StackedPanel _panel;
   final FocusNode _focus;
 }
 
@@ -88,7 +91,6 @@ class _PanelState extends State<Panel>
     ..addListener(_moved);
   late final _controls = TriggerControls()..addListener(_controlsChanged);
   late final _back = _BackEntry();
-  late final _outside = _PressOutside(debugOwner: this)..onPress = askToClose;
 
   /// Around all that stands in the panel. Tab stops at its ends, and does not come in from the page.
   late final _scope = FocusScopeNode(
@@ -124,6 +126,9 @@ class _PanelState extends State<Panel>
   /// The page or the dialog that it stands in, and those around that.
   List<ModalRoute<Object?>> _routes = const [];
 
+  /// The panel that it stands in.
+  PanelScope? _outer;
+
   /// The nearest state around it.
   State? _around;
 
@@ -142,6 +147,9 @@ class _PanelState extends State<Panel>
 
   @override
   bool get isCovered => _routes.any((route) => !route.isCurrent);
+
+  @override
+  StackedPanel? get outer => _outer?.panel;
 
   @override
   bool get hasFocus => _scope.hasFocus;
@@ -169,6 +177,7 @@ class _PanelState extends State<Panel>
     _hasOverlay = Overlay.maybeOf(context, rootOverlay: true) != null;
     _isMuted = !TickerMode.valuesOf(context).enabled;
     _around = context.findAncestorStateOfType<State>();
+    _outer = PanelScope.maybeOf(context);
 
     final routes = <ModalRoute<Object?>>[];
     BuildContext? at = context;
@@ -221,10 +230,12 @@ class _PanelState extends State<Panel>
     );
   }
 
-  /// A page that the user has left, or that is not to be seen, takes its trigger along. The panel stands in
-  /// the overlay of the whole application, which would go on showing it.
+  /// A page that the user has left, or that is not to be seen, takes its trigger along, and so does a panel
+  /// around it that leaves. The panel stands in the overlay of the whole application, which would go on
+  /// showing it.
   void _checkPage() {
-    final isLeft = _routes.any((page) => !page.isActive);
+    final isLeft =
+        !(_outer?.isIn ?? true) || _routes.any((page) => !page.isActive);
     final isCoveredWithin = _routes.length > 1 && !_routes.first.isCurrent;
     if (isLeft || isCoveredWithin || !Visibility.of(context)) {
       _loseTrigger();
@@ -371,14 +382,17 @@ class _PanelState extends State<Panel>
   );
 
   void _goDown(PointerDownEvent event) {
-    if (panelStack.top != this || panelStack.hasTaken(event.pointer)) return;
-    // The trigger closes the panel itself.
     final hit = HitTestResult();
     WidgetsBinding.instance.hitTestInView(hit, event.position, event.viewId);
+    // The trigger closes the panel itself.
     final trigger = _triggerKey.currentContext?.findRenderObject();
-    if (hit.path.any((entry) => entry.target == trigger)) return;
-    panelStack.take(event.pointer);
-    _outside.addPointer(event);
+    final isWithin = hit.path.any(
+      (entry) => switch (entry.target) {
+        RenderMetaData(:final metaData) when metaData == this => true,
+        final target => target == trigger,
+      },
+    );
+    panelStack.goDown(event, this, isOutside: !isWithin);
   }
 
   @override
@@ -393,7 +407,6 @@ class _PanelState extends State<Panel>
     _watchPages(false);
     _presence.dispose();
     _controls.dispose();
-    _outside.dispose();
     _scope.dispose();
     _self.dispose();
     if (wasOpen) _tellThatItWent(widget.onOpenChange, _around);
@@ -451,25 +464,24 @@ class _PanelState extends State<Panel>
       trigger: _place!,
       window: Rect.fromLTRB(0, 0, width, height - keyboard),
       presence: _presence,
+      panel: this,
       focus: _self,
     );
     final isIn = _presence.isIn;
     return IgnorePointer(
       ignoring: !isIn,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // It hears of a press outside, and lets the page scroll.
-          Listener(
-            behavior: HitTestBehavior.translucent,
-            onPointerDown: _goDown,
-          ),
-          ExcludeSemantics(
-            excluding: !isIn,
-            child: Actions(
-              actions: _tabs,
-              child: FocusScope.withExternalFocusNode(
-                focusScopeNode: _scope,
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: _goDown,
+        child: ExcludeSemantics(
+          excluding: !isIn,
+          child: Actions(
+            actions: _tabs,
+            child: FocusScope.withExternalFocusNode(
+              focusScopeNode: _scope,
+              child: PanelScope(
+                panel: this,
+                isIn: isIn,
                 // What is said to the trigger is not meant for what stands in the panel.
                 child: FieldScope(
                   child: TriggerScope.none(
@@ -481,7 +493,7 @@ class _PanelState extends State<Panel>
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -517,6 +529,7 @@ class PanelBody extends StatelessWidget {
         explicitChildNodes: true,
         properties: semantics,
         child: MetaData(
+          metaData: scene._panel,
           behavior: HitTestBehavior.opaque,
           // The theme may stand below the overlay, and its reach with it.
           child: PressReach(child: child),
@@ -548,48 +561,4 @@ class _Never implements ValueListenable<bool> {
 
   @override
   void removeListener(VoidCallback listener) {}
-}
-
-/// A press outside a panel, wherever it ends. A mouse means it when it goes down. A finger means it when it
-/// lifts, because until then it may begin to scroll the page. Nothing else gets the press.
-class _PressOutside extends PrimaryPointerGestureRecognizer {
-  _PressOutside({super.debugOwner})
-    : super(
-        // Before anything on the page takes it for a long press: that waits as long, and began later.
-        deadline: kLongPressTimeout,
-        preAcceptSlopTolerance: null,
-        postAcceptSlopTolerance: null,
-        allowedButtonsFilter: _every,
-      );
-
-  static bool _every(int buttons) => true;
-
-  VoidCallback? onPress;
-
-  static bool _isMouse(PointerEvent event) =>
-      event.kind == PointerDeviceKind.mouse;
-
-  @override
-  void addAllowedPointer(PointerDownEvent event) {
-    super.addAllowedPointer(event);
-    if (!_isMouse(event)) return;
-    resolve(GestureDisposition.accepted);
-    onPress?.call();
-  }
-
-  @override
-  void handlePrimaryPointer(PointerEvent event) {
-    if (event is PointerCancelEvent) {
-      resolve(GestureDisposition.rejected);
-    } else if (event is PointerUpEvent && !_isMouse(event)) {
-      resolve(GestureDisposition.accepted);
-      onPress?.call();
-    }
-  }
-
-  @override
-  void didExceedDeadline() => resolve(GestureDisposition.accepted);
-
-  @override
-  String get debugDescription => 'press outside a panel';
 }
