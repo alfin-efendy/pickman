@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'clipboard_watch.dart';
 import 'selection_drag.dart';
 import 'selection_layer.dart';
+import 'selection_system_menu.dart';
 import 'selection_toolbar.dart';
 import 'selection_turn.dart';
 
@@ -105,7 +106,14 @@ class SelectionToolsState extends State<SelectionTools> {
   /// is read only.
   bool get _usesSystemMenu => _hasSystemMenu && !widget.readOnly;
   var _hasSystemMenu = false;
-  SystemContextMenuController? _systemMenu;
+
+  late final _systemMenu = SelectionSystemMenu(
+    onGone: () {
+      // It may have copied something.
+      _clipboard.ask();
+      hideToolbar();
+    },
+  );
 
   /// Whether the toolbar is there, or would be if it were not for a finger or a scroll.
   bool get hasToolbar => _isOn && _hasToolbar;
@@ -185,7 +193,7 @@ class SelectionToolsState extends State<SelectionTools> {
       GestureBinding.instance.pointerRouter.removeRoute(pointer, _onFinger);
     }
     _clipboard.isOn = false;
-    _systemMenu?.dispose();
+    _systemMenu.dispose();
     _drag.dispose();
     super.dispose();
   }
@@ -242,7 +250,7 @@ class SelectionToolsState extends State<SelectionTools> {
     if (!hasToolbar) return;
     if (!_hasSelection) return hide();
     _hasToolbar = false;
-    _systemMenu?.hide();
+    _systemMenu.hide();
     _change();
   }
 
@@ -253,7 +261,7 @@ class SelectionToolsState extends State<SelectionTools> {
     _turns.next();
     _elsewhere.clear();
     _onTools.clear();
-    _systemMenu?.hide();
+    _systemMenu.hide();
     if (!_isEscapeDown) {
       FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
     }
@@ -530,40 +538,18 @@ class SelectionToolsState extends State<SelectionTools> {
     ),
   };
 
-  /// Shows the menu of the system, or takes it away.
+  /// Shows the menu of the system, or takes it away, as things stand after the frame. The field has the focus for
+  /// one frame longer than its node when it gets another one, and by then may have lost the keyboard.
   void _followSystemMenu() {
     if (!mounted) return;
-    final around = _view?.around;
-    if (!_usesSystemMenu || !_showsToolbar || around == null) {
-      _systemMenu?.hide();
-      return;
-    }
     final editable = widget.editable.currentState!;
-    final words = WidgetsLocalizations.of(context);
-    final menu = _systemMenu ??= SystemContextMenuController(
-      onSystemHide: () {
-        _hasToolbar = false;
-        _change();
-      },
-    );
-    unawaited(
-      menu.showWithItems(around, [
-        for (final deed in _deeds)
-          switch (deed) {
-            SelectionDeed.cut => const IOSSystemContextMenuItemCut(),
-            SelectionDeed.copy => const IOSSystemContextMenuItemCopy(),
-            SelectionDeed.paste => const IOSSystemContextMenuItemPaste(),
-            SelectionDeed.selectAll =>
-              const IOSSystemContextMenuItemSelectAll(),
-          }.getData(words),
-        if (editable.lookUpEnabled)
-          const IOSSystemContextMenuItemLookUp().getData(words),
-        if (editable.searchWebEnabled)
-          const IOSSystemContextMenuItemSearchWeb().getData(words),
-        if (editable.shareEnabled)
-          const IOSSystemContextMenuItemShare().getData(words),
-      ]),
-    );
+    final around = _view?.around;
+    _usesSystemMenu &&
+            _showsToolbar &&
+            around != null &&
+            editable.widget.focusNode.hasFocus
+        ? _systemMenu.show(editable, around, _deeds)
+        : _systemMenu.hide();
   }
 
   void _seen(SelectionView view) {
@@ -581,7 +567,7 @@ class SelectionToolsState extends State<SelectionTools> {
 
   @override
   Widget build(BuildContext context) {
-    if (_hasSystemMenu && (_isOn || _systemMenu != null)) {
+    if (_systemMenu.isShown || _usesSystemMenu && _isOn) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
         _followSystemMenu();
       });

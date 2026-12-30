@@ -22,7 +22,8 @@ void main() {
 }
 
 /// The menu of the system hides because the user has pressed it or something else.
-Future<void> _systemHides(WidgetTester tester) async {
+Future<void> _systemHides(WidgetTester tester, Clip clip) async {
+  clip.menu = null;
   await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
     SystemChannels.platform.name,
     SystemChannels.platform.codec.encodeMethodCall(
@@ -39,6 +40,7 @@ void _both(Make make) {
     bool readOnly = false,
     bool disabled = false,
     String label = 'Name',
+    FocusNode? focusNode,
     Key? key,
   }) => Builder(
     key: key,
@@ -54,6 +56,7 @@ void _both(Make make) {
             onValueChange: onValueChange,
             readOnly: readOnly,
             disabled: disabled,
+            focusNode: focusNode,
           ),
           start: name,
         ),
@@ -90,9 +93,15 @@ void _both(Make make) {
       'share',
     ]);
 
-    await _systemHides(tester);
+    final asked = clip.menus;
+    await _systemHides(tester, clip);
     expect(tester.handles, hasLength(2), reason: 'the selection stays');
     expect(tester.toolbar, isNull);
+    // It does not come back by itself, whatever is drawn anew.
+    await tester.pumpWidget(page(field()));
+    await tester.settleAll();
+    expect(clip.menu, isNull);
+    expect(clip.menus, asked);
   }, variant: _iPhone);
 
   testWidgets('has the toolbar of the kit where there is no such menu', (
@@ -205,8 +214,68 @@ void _both(Make make) {
     expect(tester.handles, isEmpty);
   }, variant: _iPhone);
 
+  testWidgets('brings the menu back for a handle that is dragged after the '
+      'system has hidden it', (tester) async {
+    final clip = tester.clipboard('copied');
+    await tester.pumpWidget(page(field()));
+    await tester.selectWordAt(2.5);
+    await _systemHides(tester, clip);
+    final finger = await tester.grab(1);
+    await finger.moveBy(const Offset(2 * letter, 0));
+    await finger.up();
+    await tester.settleAll();
+    expect(tester.selected, 'Alfina K');
+    expect(clip.menu!.place.right, tester.letters(0, 8).right);
+  }, variant: _iPhone);
+
+  testWidgets('takes the menu away when the system has none any more', (
+    tester,
+  ) async {
+    final clip = tester.clipboard('copied');
+    await tester.pumpWidget(page(field()));
+    await tester.selectWordAt(2.5);
+    expect(clip.menu, isNotNull);
+    await tester.pumpWidget(page(field(hasMenu: false)));
+    await tester.settleAll();
+    expect(clip.menu, isNull);
+    expect(tester.words, ['Cut', 'Copy', 'Paste', 'Select all']);
+    await tester.pumpWidget(page(field()));
+    await tester.settleAll();
+    expect(clip.menu, isNotNull);
+    expect(tester.toolbar, isNull);
+  }, variant: _iPhone);
+
+  testWidgets(
+    'takes the menu away when it gets another focus node that takes no '
+    'focus',
+    (tester) async {
+      final clip = tester.clipboard('copied');
+      final nodes = [FocusNode(), FocusNode()];
+      addTearDown(() => nodes.forEach((node) => node.dispose()));
+      Widget show(int node, {required bool isExcluded}) => page(
+        ExcludeFocus(
+          excluding: isExcluded,
+          child: field(focusNode: nodes[node]),
+        ),
+      );
+      await tester.pumpWidget(show(0, isExcluded: false));
+      await tester.selectWordAt(2.5);
+      expect(clip.menu, isNotNull);
+      // Another node alone keeps it.
+      await tester.pumpWidget(show(1, isExcluded: false));
+      await tester.settleAll();
+      expect(clip.menu, isNotNull);
+      await tester.pumpWidget(show(0, isExcluded: true));
+      await tester.settleAll();
+      expect(tester.takeException(), isNull);
+      expect(clip.menu, isNull);
+      expect(tester.handles, isEmpty);
+    },
+    variant: _iPhone,
+  );
+
   testWidgets('keeps its handles when the menu selects all', (tester) async {
-    tester.clipboard('copied');
+    final clip = tester.clipboard('copied');
     await tester.pumpWidget(page(field()));
     await tester.selectWordAt(2.5);
     // The system changes the selection itself, and its menu goes.
@@ -216,9 +285,13 @@ void _both(Make make) {
         selection: TextSelection(baseOffset: 0, extentOffset: name.length),
       ),
     );
-    await _systemHides(tester);
+    await tester.pump();
+    final asked = clip.menus;
+    await _systemHides(tester, clip);
     expect(tester.selected, name);
     expect(tester.handles, hasLength(2));
+    expect(clip.menu, isNull);
+    expect(clip.menus, asked);
   }, variant: _iPhone);
 }
 
