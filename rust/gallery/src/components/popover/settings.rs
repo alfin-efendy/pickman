@@ -35,8 +35,10 @@ fn content(ui: &mut Ui) {
     });
 }
 
-/// An area as wide as its parent, with something in its middle.
+/// An area as wide as its parent, with something in its middle. At a zoom factor of 2 a window may be lower than
+/// the area, and then it is as high as the window.
 pub fn middle_of_area(ui: &mut Ui, height: f32, draw: impl FnOnce(&mut Ui)) -> Rect {
+    let height = height.min(ui.ctx().content_rect().height());
     let (_, area) = ui.allocate_space(vec2(ui.available_width(), height));
     let middle = Layout::centered_and_justified(Direction::TopDown);
     draw(&mut ui.new_child(UiBuilder::new().max_rect(area).layout(middle)));

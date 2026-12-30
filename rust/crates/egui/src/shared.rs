@@ -15,10 +15,10 @@ mod kept;
 pub mod look;
 mod names;
 mod panel;
-mod panel_stack;
 mod part;
 mod pill;
 mod press;
+mod remembered;
 mod row_height;
 mod scroll_row;
 mod spinner_ring;
@@ -38,16 +38,18 @@ pub use field_scope::FieldScope;
 pub use focus::{focus_by_pointer, focused_by_key};
 pub use follow::following;
 pub use group::{GroupFocus, group_focus};
-pub use kept::remembered;
 pub(crate) use kept::{keep, kept};
 pub use names::{name_control, needs_a_name, press_control};
-pub use panel::{PanelAnswer, PanelLook, PanelMotion, PanelMovements, PanelOptions, panel};
-pub use panel_stack::{PanelClose, PanelKind, PanelStack, StackedPanel, panel_stack};
+pub use panel::{
+    PanelAnswer, PanelClose, PanelKind, PanelLook, PanelMotion, PanelMovements, PanelOptions, PanelStack,
+    StackedPanel, panel, panel_stack,
+};
 pub(crate) use part::mark;
 pub use part::{Drawn, Part, drawn, part, record_parts, use_as};
 pub use pill::{PillTarget, pill};
 pub use press::{Press, PressOptions, PressScale, TakesFocus, moved, pressable, take_room};
 pub(crate) use press::{bring_into_view, keep_focus};
+pub use remembered::remembered;
 pub use row_height::row_height;
 pub use scroll_row::{ActiveEntries, RowEntry, ring_in_row, scroll_row};
 pub use spinner_ring::spinner_ring;

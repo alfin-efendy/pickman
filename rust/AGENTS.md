@@ -191,11 +191,11 @@ Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Pre
   calls the component at all, but then nothing fires.
 - The size of the content is measured in every frame. When the place changes with it, egui draws the frame once more.
   Where it draws only one pass, the picture is put in its place and takes no press in that frame.
-- A press outside and Escape are looked for once, before anything is drawn, in `panel_stack.rs`. They close the topmost
+- A press outside and Escape are looked for once, before anything is drawn, in `panel/stack.rs`. They close the topmost
   panel of `panel_stack(ctx)`, which holds the open ones of the last frame. A kind that closes otherwise ignores
   `closes`. What the application lays over the panel, such as the list of a ComboBox, belongs to the panel.
 - `PanelKind` gives the place in the stack: dialogs, other panels, tooltips, toasts. A panel stands above the one that
   its trigger stands in, whatever their kinds.
-- What is known of a panel is kept until it is gone, in the plugin of `panel_stack.rs`, and `remembered(ctx)` counts it.
+- What is known of a panel is kept until it is gone, in the plugin of `panel/stack.rs`, and `remembered(ctx)` counts it.
   Nothing of a panel goes into `ctx.data`.
 - egui knows an opacity only for each shape alone. So while a panel fades, a little of its shadow shines through it.

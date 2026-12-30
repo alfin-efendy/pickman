@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use egui::layers::ShapeIdx;
 use egui::{AreaState, Context, Event, Id, Key, LayerId, Order, Plugin, Pos2, Rect, Shape, Ui, ViewportId};
 
-use super::panel::{PanelState, leave};
+use super::{PanelState, leave};
 
 /// What a panel is, from the bottom of the stack to its top.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -145,7 +145,7 @@ pub(super) fn in_window<R>(ctx: &Context, body: impl FnOnce(&mut OfWindow) -> R)
 }
 
 /// How many panels are remembered, in all windows.
-pub(super) fn remembered_panels(ctx: &Context) -> usize {
+pub(in crate::shared) fn remembered_panels(ctx: &Context) -> usize {
     ctx.plugin_opt::<Panels>().map_or(0, |panels| {
         let panels = panels.lock();
         panels.windows.values().map(|window| window.panels.len()).sum()

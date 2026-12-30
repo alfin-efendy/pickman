@@ -1,6 +1,8 @@
 //! The base of every panel that floats over the page: its place, its layer, how it comes and leaves, the focus, and
 //! what closes it. What is special about one kind comes from the component.
 
+mod stack;
+
 use core::time::Duration;
 
 use egui::accesskit::Role;
@@ -19,12 +21,16 @@ use pickman_behavior::spring::Transition;
 use pickman_tokens::{BoxShadow, Color, Colors, Cubic};
 
 use super::look::{Movement, Reduced};
-use super::panel_stack::{Open, PanelClose, PanelKind, each_shape, in_window, set_area};
 use super::part::{hide_parts, marked, part};
 use super::press::keep_focus;
 use super::surface::Surface;
 use super::trigger_scope::Trigger;
 use crate::theme::{Theme, frame_time, soft_shadow};
+
+use stack::{Open, each_shape, in_window, set_area};
+
+pub(super) use stack::remembered_panels;
+pub use stack::{PanelClose, PanelKind, PanelStack, StackedPanel, panel_stack};
 
 /// Sizes and places that differ less are the same.
 const NEAR: f32 = 0.01;

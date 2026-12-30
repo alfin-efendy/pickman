@@ -18,7 +18,22 @@ Not built yet.
 
 ### Rust
 
-Its example is missing: `rust/gallery/src/components/popover/example.rs`.
+Write `use pickman_egui::Popover;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Popover::new("Settings")
+    .open(&mut open)
+    .trigger(|ui| {
+        Button::new("Settings").show(ui);
+    })
+    .show(ui, |ui| {
+        ui.horizontal(|ui| {
+            let reset = Button::new("Reset").variant(ButtonVariant::Outline);
+            reset.size(ButtonSize::Sm).show(ui);
+            Button::new("Apply").size(ButtonSize::Sm).show(ui);
+        });
+    });
+```
 
 ## Parts
 
