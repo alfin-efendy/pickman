@@ -781,3 +781,96 @@ fn what_comes_behind_its_end_reaches_the_rest() {
     assert_eq!(*page.pressed.borrow(), ["after"]);
     assert_eq!(*heard.borrow(), [Key::B, Key::C], "what the panel has not taken");
 }
+
+// The focus of several panels at once, and that of the application.
+
+#[test]
+fn the_innermost_of_several_that_open_at_once_gets_the_focus() {
+    for redraws in 0..=2 {
+        for ms in FRAMES {
+            let (page, outer, inner) = two();
+            let mut stage = page.nested(&outer, &inner);
+            stage.draws_at_most(4);
+            page.redraws.set(redraws);
+            outer.open.set(true);
+            inner.open.set(true);
+            for how in ["at once", "again", "again while they leave"] {
+                stage.frame(ms, Vec::new());
+                stage.frame(ms, Vec::new());
+                let about = format!("{how}, {ms} ms, {redraws} times more");
+                assert_eq!(stage.focus().as_deref(), Some("deep.control"), "{about}");
+                stage.wait(400.0);
+                assert_eq!(stage.focus().as_deref(), Some("deep.control"), "{about}");
+                // The application closes the outer one, and the inner one keeps its value.
+                outer.open.set(false);
+                stage.frame(16.0, Vec::new());
+                if how == "at once" {
+                    stage.wait(400.0);
+                }
+                outer.open.set(true);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_control_that_the_application_gives_the_focus_wins() {
+    for redraws in 0..=2 {
+        for wanted in ["before", "second", "after"] {
+            let (page, one, asks) = (Page::default(), popover(false), Cell::new(false));
+            let mut stage = Stage::open(|ui| {
+                let button = |ui: &mut Ui, name: &str| {
+                    let answer = use_as(ui, name, |ui| Button::new(name).show(ui));
+                    // It asks once, and not again when egui draws the frame anew.
+                    if name == wanted && asks.take() {
+                        answer.response.request_focus();
+                    }
+                };
+                button(ui, "before");
+                one.show(&page, ui, |ui| {
+                    button(ui, "first");
+                    button(ui, "second");
+                });
+                let place = Rect::from_min_size(pos2(600.0, 100.0), vec2(100.0, 40.0));
+                ui.scope_builder(UiBuilder::new().max_rect(place), |ui| button(ui, "after"));
+                page.redraw(ui);
+            });
+            stage.draws_at_most(4);
+            page.redraws.set(redraws);
+            for how in ["its first time", "again"] {
+                asks.set(true);
+                one.open.set(true);
+                stage.frame(16.0, Vec::new());
+                let focus = Some(format!("{wanted}.control"));
+                let about = format!("{how}, {redraws} times more");
+                assert_eq!(stage.focus(), focus, "{about}");
+                stage.wait(400.0);
+                assert_eq!(stage.focus(), focus, "{about}");
+                one.open.set(false);
+                stage.wait(400.0);
+                // To another control, so that the next wish is a change.
+                stage.key(Key::Tab);
+            }
+        }
+    }
+}
+
+/// A press gives a Button the focus too. That is no wish of the application.
+#[test]
+fn a_button_of_the_application_that_opens_it_does_not_keep_the_focus() {
+    let (page, one) = (Page::default(), popover(false));
+    let mut stage = Stage::open(|ui| {
+        if use_as(ui, "opens", |ui| Button::new("Open").show(ui)).pressed() {
+            one.open.set(true);
+        }
+        one.show(&page, ui, |ui| page.button(ui, "first"));
+    });
+    let opens = at(&stage, "opens");
+    for ms in FRAMES {
+        stage.frame(ms, click(opens));
+        stage.wait(400.0);
+        assert_eq!(stage.focus().as_deref(), Some("first.control"), "{ms} ms");
+        stage.key(Key::Escape);
+        stage.wait(400.0);
+    }
+}

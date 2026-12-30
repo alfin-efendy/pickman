@@ -8,7 +8,7 @@ use egui::{
     Sense, Ui, UiBuilder, Vec2, WidgetRect, accesskit,
 };
 
-use super::focus::{focus_by_pointer, focused_by_key};
+use super::focus::{focus_by_key, focus_by_pointer, focused_by_key};
 use super::kept::{keep, kept};
 use super::look::{Movement, States};
 use super::names::pressed_by_label;
@@ -128,7 +128,7 @@ pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Pres
     let fires = takes_press && (!pointer.lifts.is_empty() || by_key || by_label);
     if fires && by_key && may_focus {
         // A panel that opens now gives the focus back to this control.
-        response.request_focus();
+        focus_by_key(ctx, id);
     }
 
     // A press that takes longer is none for egui any more, and then nothing is under the mouse.

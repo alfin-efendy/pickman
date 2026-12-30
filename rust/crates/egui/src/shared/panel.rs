@@ -22,6 +22,7 @@ use pickman_behavior::presence::{Passage, Presence, PresenceStage};
 use pickman_behavior::spring::Transition;
 use pickman_tokens::{BoxShadow, Color, Colors, Cubic};
 
+use super::focus::focused_by_press;
 use super::look::{Movement, Reduced};
 use super::part::{hide_parts, marked, part};
 use super::press::{bring_into_view, keep_focus};
@@ -147,10 +148,20 @@ pub(super) struct PanelState {
     /// How it was drawn last. One that leaves is no more than that, so nobody can press or hear it.
     picture: Picture,
     has_controls: bool,
-    /// Whether the focus still has to move into it.
-    moves_focus: bool,
+    /// While the focus still has to move into it.
+    claim: Option<Claim>,
     /// Whether the focus was in it, or in a panel that was opened from inside it.
     had_focus: bool,
+}
+
+/// A panel that opens takes the focus. In this same frame the application may give it to a control of its own, or a panel
+/// inside this one may have taken it, and then it stays there.
+#[derive(Clone, Copy)]
+struct Claim {
+    /// What had the focus before the frame.
+    before: Option<Id>,
+    /// What this panel has given it to, when egui draws the frame once more.
+    given: Option<Id>,
 }
 
 #[derive(Clone)]
@@ -238,7 +249,7 @@ pub fn panel<R>(
     open.rises = !state.is_open || told.changes.contains(&PanelChange::Opens);
     if open.rises {
         state.is_open = true;
-        state.moves_focus = options.takes_focus();
+        state.claim = options.takes_focus().then(|| Claim::new(ctx));
         state.turn = in_window(ctx, |window| {
             window.gives_back = None;
             told.turn.unwrap_or_else(|| {
@@ -295,6 +306,27 @@ impl PanelOptions<'_> {
             Some(PanelChange::Opens) => true,
             None => self.is_open,
         }
+    }
+}
+
+impl Claim {
+    fn new(ctx: &Context) -> Self {
+        let before = ctx.memory(|memory| {
+            let focused = memory.focused();
+            focused.filter(|focused| memory.had_focus_last_frame(*focused))
+        });
+        Self { before, given: None }
+    }
+
+    fn holds(&self, ctx: &Context, options: &PanelOptions<'_>) -> bool {
+        let Some(focused) = ctx.memory(|memory| memory.focused()) else {
+            return true;
+        };
+        let trigger = options.trigger.and_then(|trigger| trigger.control);
+        let by_key = ctx.memory(|memory| memory.focused_via()) != Some(FocusDirection::None);
+        [self.before, self.given, trigger].contains(&Some(focused))
+            || by_key
+            || focused_by_press(ctx, focused)
     }
 }
 
@@ -368,7 +400,7 @@ impl PanelState {
                 colors: None,
             },
             has_controls: true,
-            moves_focus: false,
+            claim: None,
             had_focus: false,
         }
     }
@@ -462,7 +494,7 @@ impl PanelState {
             if has_focus {
                 scroll_with_keys(ui, id, max_height);
             }
-            if self.moves_focus
+            if self.claim.is_some_and(|claim| claim.holds(ctx, options))
                 && let Some((_, first)) = self.first_focus(ctx, id, options)
             {
                 bring_into_view(ui, first);
@@ -577,13 +609,21 @@ impl PanelState {
             ctx.memory_mut(|memory| memory.request_focus(to));
             ctx.request_repaint();
         };
-        if self.moves_focus {
-            focus(first.unwrap_or(id));
-            self.moves_focus = ctx.will_discard();
-            self.had_focus = true;
+        let focused = ctx.memory(|memory| memory.focused());
+        if let Some(claim) = self.claim.take() {
+            if claim.holds(ctx, options) {
+                let given = first.unwrap_or(id);
+                focus(given);
+                self.claim = ctx.will_discard().then_some(Claim {
+                    given: Some(given),
+                    ..claim
+                });
+                self.had_focus = true;
+            } else {
+                self.had_focus = self.holds_focus(ctx, focused);
+            }
             return None;
         }
-        let focused = ctx.memory(|memory| memory.focused());
         let had_focus = self.had_focus;
         self.had_focus = self.holds_focus(ctx, focused);
         if !had_focus || self.had_focus || !options.takes_focus() {
