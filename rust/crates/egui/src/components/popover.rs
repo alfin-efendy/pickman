@@ -76,6 +76,17 @@ impl<'a> Popover<'a> {
     /// Popover is open again as soon as it is called again. Whoever stops calling it, such as a page that shows
     /// something else, sets the value to false. One that stands in the panel of another Popover is told that it is
     /// closed when that one closes.
+    ///
+    /// To refuse a close, set the value back to true after `show` reports `OpenChange(false)`. Allow a second drawing
+    /// pass (`max_passes` in egui's `Options`, 2 by default). It puts the panel back before egui decides what a press
+    /// or Escape in the next frame reaches. With one pass that can be the page or a panel underneath instead.
+    /// A second pass cannot undo another dismissal in the same frame: two Escapes can close two panels even if the
+    /// application refuses the first close.
+    ///
+    /// The stack decides where a dismissal goes before it knows whether a trigger still takes a press. For example,
+    /// disable the top panel's trigger while the mouse is down on it. If the release and then Escape arrive in one
+    /// frame, the top panel can stay open and Escape can close the panel below or reach the application instead.
+    /// The same limit applies to a press outside after the release. It does not apply in the next frame.
     #[must_use]
     pub fn open(mut self, open: &'a mut bool) -> Self {
         self.open = Some(open);

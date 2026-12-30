@@ -128,6 +128,11 @@ impl<'a> Walk<'a> {
                     *composing = focused.filter(|id| !text.is_empty() && self.in_panel(*id));
                 }
                 Event::Ime(ImeEvent::Commit(_)) => *composing = None,
+                // A letter or a paste replaces the word. An empty paste or the text of Enter does not.
+                Event::Text(ref text) if !matches!(text.as_str(), "" | "\n" | "\r" | "\r\n") => {
+                    *composing = None
+                }
+                Event::Paste(ref text) if !text.is_empty() => *composing = None,
                 Event::Key {
                     key: Key::Tab,
                     pressed: true,

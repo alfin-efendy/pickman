@@ -438,6 +438,135 @@ fn a_press_cannot_go_through_a_panel_that_the_application_keeps_open() {
     }
 }
 
+/// As the documentation of `Popover::open` says: a second pass saves the press of the next frame, and nothing in the frame of
+/// the close itself.
+#[test]
+fn a_second_pass_saves_the_next_press_of_a_panel_that_the_application_keeps_open() {
+    for (passes, in_one_frame, wanted) in [
+        (2, false, &["first"][..]),
+        (1, false, &["below"]),
+        (2, true, &[]),
+        (1, true, &[]),
+    ] {
+        let page = Page::default();
+        let one = One::new("one", pos2(580.0, 40.0));
+        let mut stage = Stage::open(|ui| {
+            page.button_at(ui, "below", pos2(600.0, 100.0));
+            one.show(&page, ui, |ui| page.button(ui, "first"));
+            one.open.set(one.open.get() || !one.events.borrow().is_empty());
+        });
+        stage.draws_at_most(passes);
+        one.opens(&mut stage);
+        let inside = at(&stage, "first");
+        assert!(stage.part("below.control").contains(inside));
+        if in_one_frame {
+            stage.frame(100.0, both(key(Key::Escape), click(inside)));
+        } else {
+            stage.frame(16.0, key(Key::Escape));
+            stage.frame(16.0, click(inside));
+        }
+        stage.wait(400.0);
+        let about = format!("{passes} passes, in one frame: {in_one_frame}");
+        assert_eq!(*page.pressed.borrow(), wanted, "{about}");
+        assert!(one.open.get(), "{about}");
+    }
+}
+
+/// A close in the last pass would leave no pass for the application to refuse it before the next hit test.
+#[test]
+fn a_refused_close_behind_a_trigger_press_does_not_let_the_next_click_through() {
+    let page = Page::default();
+    let lower = One::new("lower", pos2(580.0, 40.0));
+    let upper = One::new("upper", pos2(300.0, 40.0));
+    let mut stage = Stage::open(|ui| {
+        page.button_at(ui, "below", pos2(600.0, 100.0));
+        lower.show(&page, ui, |ui| page.button(ui, "first"));
+        lower
+            .open
+            .set(lower.open.get() || !lower.events.borrow().is_empty());
+        upper.show(&page, ui, |ui| page.button(ui, "second"));
+    });
+    stage.draws_at_most(2);
+    lower.opens(&mut stage);
+    upper.opens(&mut stage);
+    let inside = at(&stage, "first");
+    assert!(stage.part("below.control").contains(inside));
+    let trigger = at(&stage, "upper");
+    stage.press_down(trigger);
+    stage.frame(16.0, both(vec![button(trigger, false)], key(Key::Escape)));
+    stage.frame(16.0, click(inside));
+    assert_eq!(*page.pressed.borrow(), ["upper", "first"]);
+    lower.assert(&stage, &[false], true, "the application kept it open");
+    upper.assert(&stage, &[false], false, "the trigger closed it");
+}
+
+/// A later decision by the application must not turn a completed gesture into a new request to open.
+#[test]
+fn a_trigger_press_behind_escape_cannot_reopen_a_panel_the_application_has_since_closed() {
+    let page = Page::default();
+    let lower = One::new("lower", pos2(580.0, 40.0));
+    let upper = One::new("upper", pos2(300.0, 40.0));
+    let mut stage = Stage::open(|ui| {
+        lower.show(&page, ui, |ui| page.button(ui, "first"));
+        upper.show(&page, ui, |ui| page.button(ui, "second"));
+    });
+    stage.draws_at_most(1);
+    lower.opens(&mut stage);
+    upper.opens(&mut stage);
+    let trigger = at(&stage, "upper");
+    stage.press_down(trigger);
+    let events = [
+        vec![button(trigger, false)],
+        key(Key::Escape),
+        click(at(&stage, "lower")),
+    ];
+    stage.frame(16.0, events.concat());
+    lower.open.set(false);
+    stage.frame(16.0, Vec::new());
+    assert!(!lower.open.get(), "the application closed it");
+    assert_eq!(*lower.events.borrow(), [false, true]);
+    assert_eq!(*upper.events.borrow(), [false]);
+}
+
+#[test]
+fn the_second_escape_of_a_frame_closes_the_panel_below_one_that_the_application_keeps_open() {
+    for passes in [2, 1] {
+        for in_one_frame in [true, false] {
+            let page = Page::default();
+            let lower = One::new("lower", pos2(100.0, 100.0));
+            let upper = One::new("upper", pos2(400.0, 100.0));
+            let keeps = Cell::new(false);
+            let mut stage = Stage::open(|ui| {
+                lower.show(&page, ui, |ui| page.button(ui, "in lower"));
+                upper.show(&page, ui, |ui| page.button(ui, "in upper"));
+                upper.open.set(upper.open.get() || keeps.get());
+            });
+            stage.draws_at_most(passes);
+            lower.opens(&mut stage);
+            upper.opens(&mut stage);
+            keeps.set(true);
+            let escape = || key(Key::Escape);
+            if in_one_frame {
+                stage.frame(100.0, both(escape(), escape()));
+            } else {
+                stage.frame(16.0, escape());
+                stage.frame(16.0, escape());
+            }
+            stage.wait(400.0);
+            let about = format!("{passes} passes, in one frame: {in_one_frame}");
+            // Only a second pass tells the stack in time that the upper one is still there.
+            let is_saved = passes == 2 && !in_one_frame;
+            let of_lower: &[bool] = if is_saved { &[] } else { &[false] };
+            lower.assert(&stage, of_lower, is_saved, &about);
+            assert!(upper.open.get(), "{about}");
+            if passes == 2 {
+                let of_upper: &[bool] = if is_saved { &[false, false] } else { &[false] };
+                upper.assert(&stage, of_upper, true, &about);
+            }
+        }
+    }
+}
+
 /// It says that the user has closed it, and the application does not follow.
 #[test]
 fn a_panel_that_the_application_keeps_open_stays_the_topmost() {
@@ -1018,6 +1147,68 @@ fn escape_after_the_application_ends_a_composition_closes_the_panel() {
     stage.wait(400.0);
     one.assert(&stage, &[false], false, "the application ended the composition");
     assert_eq!(*text.borrow(), "new");
+}
+
+#[test]
+fn an_empty_paste_or_text_does_not_end_a_composition_for_escape() {
+    for empty in [
+        Event::Paste(String::new()),
+        Event::Text(String::new()),
+        Event::Text("\n".into()),
+        Event::Text("\r".into()),
+        Event::Text("\r\n".into()),
+    ] {
+        let (text, page, one) = (RefCell::new(String::new()), Page::default(), popover(false));
+        let mut stage = Stage::open(|ui| {
+            one.show(&page, ui, |ui| {
+                Input::new(&mut text.borrow_mut()).label("Name").show(ui);
+            });
+        });
+        one.opens(&mut stage);
+        let word = egui::ImeEvent::Preedit {
+            text: "ni".into(),
+            active_range_chars: None,
+        };
+        stage.frame(16.0, vec![Event::Ime(word)]);
+        assert_eq!(*text.borrow(), "ni");
+        stage.frame(16.0, both(vec![empty.clone()], key(Key::Escape)));
+        one.assert(&stage, &[], true, &format!("{empty:?}"));
+        assert_eq!(*text.borrow(), "");
+    }
+}
+
+/// A letter or a paste takes the place of the unfinished word. So the word is over, and Escape belongs to the panel.
+#[test]
+fn escape_after_a_text_in_place_of_a_word_closes_the_panel() {
+    for (typed, value) in [(Event::Text("a".into()), "a"), (Event::Paste("x".into()), "x")] {
+        // In one frame, in two that follow each other, and with a quiet one between them.
+        for frames in [
+            vec![both(vec![typed.clone()], key(Key::Escape))],
+            vec![vec![typed.clone()], key(Key::Escape)],
+            vec![vec![typed.clone()], Vec::new(), key(Key::Escape)],
+        ] {
+            let (text, page, one) = (RefCell::new(String::new()), Page::default(), popover(false));
+            let mut stage = Stage::open(|ui| {
+                one.show(&page, ui, |ui| {
+                    Input::new(&mut text.borrow_mut()).label("Name").show(ui);
+                });
+            });
+            one.opens(&mut stage);
+            let preedit = egui::ImeEvent::Preedit {
+                text: "ni".into(),
+                active_range_chars: None,
+            };
+            stage.frame(16.0, vec![Event::Ime(preedit)]);
+            let about = format!("{frames:?}");
+            for events in frames {
+                stage.frame(16.0, events);
+            }
+            stage.wait(400.0);
+            one.assert(&stage, &[false], false, &about);
+            assert_eq!(*text.borrow(), value, "{about}");
+            assert_eq!(stage.focus().as_deref(), Some("one.control"), "{about}");
+        }
+    }
 }
 
 /// The Input of the kit goes through the events by itself.

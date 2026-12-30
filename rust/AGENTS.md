@@ -201,13 +201,20 @@ Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Pre
   press on the trigger and Escape is one opening and one closing. Whether a trigger is pressed it asks the shared
   press, which gives the events by their index. What a new kind of panel does with a key or a press belongs there, and
   nowhere else.
+- The walk goes by the last frame. Only when the trigger is drawn does the stack know whether it still takes a press.
+  If the trigger was disabled while held, a dismissal after the release in the same frame can therefore go to the
+  panel below or to the application, leaving the top panel open. `Popover::open` names this limit. Waiting to answer
+  until the next pass leaves no pass for an application to refuse a close before the next hit test.
 - A test of this gives the events of a frame itself, as `tests/it/panel_events.rs` does. `Stage::click` and `Stage::key`
   put quiet frames behind each step, and those hide what goes wrong between two frames.
 - A panel that the user closes gets its content once more in that frame, with the input as if the frame had ended
   there (`panel/until.rs`), and is out of `panel_stack` behind it. The rest of the window gets the whole frame. The
-  panel asks for a second pass so that an application that keeps it open can say so before the next press. Where
-  the application allows only one pass, that press can reach the page instead. A component that knows beforehand
-  that it stays open says so with `stays_open`, so that it is in the stack without a gap. A modal one needs that.
+  panel asks for a second pass so that an application that keeps it open can say so before the press or the Escape of the
+  next frame. Where the application allows only one pass (`max_passes` of egui, 2 by default), that can reach the page or
+  the panel below instead.
+  The second pass saves nothing in the frame of the close itself: with two Escapes in one frame, the second one closes
+  the panel below, also when the application refuses the first. A component that knows beforehand that it stays open says
+  so with `stays_open`, so that it is in the stack without a gap. A modal one needs that.
 - Where another panel is open inside one that the application closes, `draw` is called once more, without any event
   and in a pass that egui throws away: only so does the inner one tell that it is closed too.
 - egui may draw each frame more than once, and only the first pass has the events. What a component keeps has to be
@@ -278,8 +285,9 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   the place of a middle paste and what a screen reader replaces, and gives every event back afterwards. A new way
   to bring in a text goes through `on_one_line` too.
 - `Composition` follows the word of an input method. It ends with a `Commit`, and also when its letters are no longer
-  selected, when the application sets another text and when the field becomes read-only. The first Enter behind its end
-  in the same frame, and each one while it goes on, belongs to it: it submits nothing and adds no line.
+  selected, when the application sets another text and when the field becomes read-only. Enter during a composition or
+  just after its commit in the same frame belongs to the word: it submits nothing and adds no line. A letter or paste
+  that replaces the word ends it instead: the next Enter belongs to the field and Escape to the panel, even in that frame.
 - egui gives a `TextEdit` a pointer that is a little beside it. `Pointer` says whether it is in the press area, and hides
   it from egui when it is not. Nobody asks `hovered()` before `Pointer::correct`.
 - The kit lets the caret blink itself, from the focus on, and paints that of a read-only field, which egui does not. The
@@ -289,6 +297,12 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   and is not since the text has other rows. What the wheel has taken away stays away. The rows are cut at the
   padding behind the drawing, because the clip of egui is also the place that takes a press.
 - egui drops the focus with Enter in a `singleline`, unless `return_key` is None.
+- `TextEdit` reads its keys with the focus it has when it is drawn. In one slow frame a click elsewhere can lose even
+  the letters typed before it. After Tab or Shift+Tab the old field can still read the letters of that frame. A field
+  that a click brings up or a Label gives the focus may first read text in the next frame. A screen reader can move
+  the focus before drawing, so the new field gets the whole frame's text. `Input` and `Textarea` name these limits.
+  Do not move events to a later frame: a click can then hit another control. Giving the old field the focus just while
+  drawing it can copy text into two fields and put the input method on the wrong one, even over a password.
 
 ## Input Group and Field of egui
 
