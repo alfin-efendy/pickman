@@ -751,6 +751,42 @@ test.describe("in the time of the browser", () => {
     expect(await farthest(page, 50)).toBeLessThan(1)
   })
 
+  test("the trigger is measured once per frame when two areas scroll and the page changes", async ({
+    fromServer,
+  }) => {
+    const { page, wake } = await fromServer("popovers")
+    await wake()
+    const { reads, distances } = await page.evaluate(async () => {
+      const area = document.body.appendChild(document.createElement("div"))
+      area.style.cssText = "height: 80px; width: 80px; overflow: auto"
+      area.innerHTML = "<div>text</div>".repeat(1000)
+      document.body.style.height = "2000px"
+      const trigger = document.querySelector("#bottom [data-part=trigger]")!
+      const panel = document.querySelector("#bottom [data-part=panel]")!
+      const bounds = trigger.getBoundingClientRect.bind(trigger)
+      const counts = new Map<CSSNumberish | null, number>()
+      trigger.getBoundingClientRect = () => {
+        const frame = document.timeline.currentTime
+        counts.set(frame, (counts.get(frame) ?? 0) + 1)
+        return bounds()
+      }
+      const distances = []
+      for (let step = 1; step <= 8; step++) {
+        for (const child of area.children) child.setAttribute("title", String(step))
+        area.scrollTop += 10
+        window.scrollTo(0, 2 * step)
+        await new Promise((next) => requestAnimationFrame(() => setTimeout(next)))
+        distances.push(panel.getBoundingClientRect().top - bounds().bottom)
+      }
+      return { reads: [...counts.values()], distances }
+    })
+    expect(
+      distances.every((one) => near(one, APART)),
+      JSON.stringify(distances),
+    ).toBe(true)
+    expect(Math.max(...reads)).toBe(1)
+  })
+
   test("a panel at rest asks for no frame, whatever fades or turns on the page", async ({ fromServer }) => {
     const { page, wake } = await fromServer("popovers")
     await wake()

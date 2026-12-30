@@ -10,9 +10,9 @@ import { on } from "svelte/events"
 
 import { holds, rootsOf } from "./roots"
 
-/** What happens in the page before it is drawn: the look comes in time for the same frame. */
-const AT_ONCE = ["scroll"]
+/** What happens in the page before it is drawn: one look in the next frame takes in all of it. */
 const SOON = [
+  "scroll",
   // An image has got its size, and a field its new lines.
   "load",
   "input",
@@ -32,7 +32,7 @@ const NOT_A_PROPERTY = ["offset", "computedOffset", "easing", "composite"]
  * Calls `look` each time that something may have happened to `element`, until what this gives back is called. What
  * happens in `own`, which goes where the element goes, does not count.
  */
-export function whereabouts(element: HTMLElement, own: Element, look: () => void): () => void {
+export function whereabouts(element: HTMLElement, own: Element, look: (at: DOMRect) => void): () => void {
   const { ownerDocument: document } = element
   const window = document.defaultView!
   const roots = rootsOf(element)
@@ -42,10 +42,8 @@ export function whereabouts(element: HTMLElement, own: Element, look: () => void
   let stopped = false
 
   function check(): void {
-    // An intersection already queued when another observer took the panel away can still arrive.
-    if (stopped) return
-    look()
-    const { left, top, right, bottom } = element.getBoundingClientRect()
+    const at = element.getBoundingClientRect()
+    const { left, top, right, bottom } = at
     const { clientWidth, clientHeight } = document.documentElement
     // How far it is from each side of the window.
     const now = [top, clientWidth - right, clientHeight - bottom, left]
@@ -60,13 +58,17 @@ export function whereabouts(element: HTMLElement, own: Element, look: () => void
     // What has moved may go on doing so. The observer comes when it rests, and nothing gets lost before that.
     if (hasMoved || isCarried()) soon()
     else leaves ??= tellsWhenItLeaves(now)
+    look(at)
   }
 
-  const soon = () =>
-    void (frame ??= window.requestAnimationFrame(() => {
+  function soon(): void {
+    // An intersection already queued when another observer took the panel away can still arrive.
+    if (stopped || frame !== undefined) return
+    frame = window.requestAnimationFrame(() => {
       frame = undefined
       check()
-    }))
+    })
+  }
 
   /** Whether an animation runs that may take the element along. One that scrolls with the page tells by itself. */
   const isCarried = () =>
@@ -85,7 +87,7 @@ export function whereabouts(element: HTMLElement, own: Element, look: () => void
 
   /** An element can only be observed as it leaves an area, so the area is just as large as the element. */
   function tellsWhenItLeaves(rootMargin: string): IntersectionObserver {
-    const leaves = new IntersectionObserver(check, {
+    const leaves = new IntersectionObserver(soon, {
       root: document,
       rootMargin,
       // Where something hides a piece of it, it is never all there.
@@ -105,11 +107,10 @@ export function whereabouts(element: HTMLElement, own: Element, look: () => void
     () => leaves?.disconnect(),
     () => sizes.disconnect(),
     () => changes.disconnect(),
-    on(window, "resize", check),
+    on(window, "resize", soon),
   ]
   for (const root of roots) {
     changes.observe(root, { subtree: true, childList: true, characterData: true, attributes: true })
-    for (const name of AT_ONCE) ends.push(on(root as Document, name, check, { capture: true, passive: true }))
     for (const name of SOON) ends.push(on(root as Document, name, soon, { capture: true, passive: true }))
   }
   check()

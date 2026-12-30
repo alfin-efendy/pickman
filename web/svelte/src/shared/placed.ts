@@ -64,8 +64,8 @@ const TURNED = { start: "100%", center: "50%", end: "0%" } as const
 const middleOf = ({ left, top, right, bottom }: DOMRect) => ({ x: (left + right) / 2, y: (top + bottom) / 2 })
 
 /** The side on which a box stands, of the two that it may have. */
-function sideOf(box: HTMLElement, trigger: HTMLElement, asked: Side): Side {
-  const [there, here] = [middleOf(box.getBoundingClientRect()), middleOf(trigger.getBoundingClientRect())]
+function sideOf(box: HTMLElement, trigger: DOMRect, asked: Side): Side {
+  const [there, here] = [middleOf(box.getBoundingClientRect()), middleOf(trigger)]
   if (asked === "top" || asked === "bottom") return there.y < here.y ? "top" : "bottom"
   return there.x < here.x ? "left" : "right"
 }
@@ -77,7 +77,9 @@ const isThere = (element: HTMLElement) =>
 /** The place beside a trigger. */
 export function placed(trigger: Trigger, side: Side, align: Align): Place {
   /** Works out anew where all of it stands, and says whether something has changed. */
-  let arrange: (() => boolean) | undefined
+  let arrange: ((at?: DOMRect) => boolean) | undefined
+  // What the browser found beside the mark belongs to these bounds, even if the trigger has moved again.
+  let marked: DOMRect | undefined
   const isBeside = side === "left" || side === "right"
 
   /**
@@ -118,7 +120,8 @@ export function placed(trigger: Trigger, side: Side, align: Align): Place {
     } as HTMLAttributes<HTMLElement>,
 
     growth(box) {
-      const now = trigger.element ? sideOf(box, trigger.element, side) : side
+      const at = marked ?? trigger.element?.getBoundingClientRect()
+      const now = at ? sideOf(box, at, side) : side
       const edge = OPPOSITE[now]
       const isFromRight = !isBeside && getComputedStyle(box).direction === "rtl"
       const along = (isFromRight ? TURNED : SHARE)[align]
@@ -142,11 +145,12 @@ export function placed(trigger: Trigger, side: Side, align: Align): Place {
       let last = ""
 
       // It reads everything before it writes anything, so a page that scrolls is laid out once for each frame.
-      arrange = () => {
+      arrange = (at = element.getBoundingClientRect()) => {
         // While it is hidden it is nowhere.
         if (!room.firstElementChild?.isConnected || element.getClientRects().length === 0) return false
-        const [at, zoom, window] = [element.getBoundingClientRect(), zoomOf(layer), windowAround(layer)]
+        const [zoom, window] = [zoomOf(layer), windowAround(layer)]
         if (!window) return false
+        marked = at
         const isIn =
           at.bottom > 0 && at.top < window.height * zoom && at.right > 0 && at.left < window.width * zoom
         const lengths = {
@@ -170,9 +174,9 @@ export function placed(trigger: Trigger, side: Side, align: Align): Place {
         return true
       }
 
-      const stop = whereabouts(element, layer, () => {
+      const stop = whereabouts(element, layer, (at) => {
         there?.(isThere(trigger.control ?? element))
-        if (arrange!()) moved()
+        if (arrange!(at)) moved()
       })
       return () => {
         arrange = undefined
