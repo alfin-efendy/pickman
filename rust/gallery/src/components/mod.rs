@@ -51,7 +51,9 @@ pub mod checkbox {
 // end of Field
 
 // Input
-// not built yet
+pub mod input {
+    pub mod example;
+}
 // end of Input
 
 // Input Group
@@ -115,7 +117,9 @@ pub mod tabs {
 // end of Tabs
 
 // Textarea
-// not built yet
+pub mod textarea {
+    pub mod example;
+}
 // end of Textarea
 
 // Toast

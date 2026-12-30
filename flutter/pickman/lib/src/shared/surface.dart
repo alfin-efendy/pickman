@@ -5,8 +5,10 @@ import 'package:flutter/widgets.dart';
 
 import '../behavior/spring.dart';
 import '../theme/moving.dart';
+import '../theme/shadow.dart';
 import '../theme/theme.dart';
 import '../tokens/tokens.dart';
+import '../tokens/value.dart';
 
 const _nothing = Color(0x00000000);
 
@@ -16,18 +18,19 @@ final _fade = PmTimed(
   curve: PmMotion.base.curveStandard,
 );
 
-/// The ground of a part: its [fill], its [line] inside the edge and its focus line, the [ring],
-/// outside it. None of them takes room. A colour that is null is not drawn. The fill and the line fade
+/// The ground of a part: its [shadow], its [fill], its [line] inside the edge and its focus line, the
+/// [ring], outside it. None of them takes room. A colour that is null is not drawn. The fill and the line fade
 /// to their next colour, and the ring is there at once.
 class Surface extends StatefulWidget {
   const Surface({
     super.key,
     required this.radius,
+    this.shadow,
     this.fill,
     this.fillMotion,
     this.line,
     this.lineMotion,
-    this.lineWidth = 0,
+    this.lineWidth = 1,
     this.ring,
     this.ringWidth = 0,
     this.ringGap = 0,
@@ -35,6 +38,7 @@ class Surface extends StatefulWidget {
   });
 
   final double radius;
+  final PmBoxShadow? shadow;
   final Color? fill;
 
   /// How the fill fades, when the contract gives it a movement of its own.
@@ -45,7 +49,9 @@ class Surface extends StatefulWidget {
   /// The same for the line.
   final PmTransition? lineMotion;
 
+  /// 1 where the contract does not say it.
   final double lineWidth;
+
   final Color? ring;
   final double ringWidth;
 
@@ -98,22 +104,33 @@ class _SurfacePainter extends CustomPainter {
   final MovingColor line;
 
   @override
-  void paint(Canvas canvas, Size size) => paintGround(
-    canvas,
-    size,
-    radius: surface.radius,
-    fill: fill.value,
-    line: line.value,
-    lineWidth: surface.lineWidth,
-    ring: surface.ring,
-    ringWidth: surface.ringWidth,
-    ringGap: surface.ringGap,
-  );
+  void paint(Canvas canvas, Size size) {
+    if (surface.shadow case final shadow?) {
+      final edge = RRect.fromRectAndRadius(
+        Offset.zero & size,
+        Radius.circular(surface.radius),
+      );
+      final BoxShadow(:offset, :spreadRadius, :toPaint) = boxShadow(shadow);
+      canvas.drawRRect(edge.shift(offset).inflate(spreadRadius), toPaint());
+    }
+    paintGround(
+      canvas,
+      size,
+      radius: surface.radius,
+      fill: fill.value,
+      line: line.value,
+      lineWidth: surface.lineWidth,
+      ring: surface.ring,
+      ringWidth: surface.ringWidth,
+      ringGap: surface.ringGap,
+    );
+  }
 
   // A fade asks for a new picture by itself.
   @override
   bool shouldRepaint(_SurfacePainter before) =>
       surface.radius != before.surface.radius ||
+      surface.shadow != before.surface.shadow ||
       surface.lineWidth != before.surface.lineWidth ||
       surface.ring != before.surface.ring ||
       surface.ringWidth != before.surface.ringWidth ||

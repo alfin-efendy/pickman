@@ -168,3 +168,51 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
 - The colour of a line fades in d160, and with `line_motion` of `Surface` as the contract has it.
 - `Stage` in `rust/crates/egui/tests/it/stage.rs` is a window with a mouse, a keyboard and a clock for the
   tests of a control. It gives the parts, the rectangles and the texts as they are seen, with their scale.
+
+## The text fields of egui
+
+They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, and `input_group_scope.rs`.
+
+- `text_frame(ui, state, draw)` draws the frame of Input, Textarea, Input Group, Select and Combobox. `state` has the
+  id, the place, the states that are known before, and `look`, which gives the look of the caller for some states. Its
+  `radius` has a value for each corner; one for all of them is `.into()`.
+  `draw` gets `&mut States` and writes into them what it finds out, such as a focus that came with this very press.
+  The line is painted behind it, so it is right in the same frame. The error moves all that `draw` has painted in this
+  layer.
+- Disabled, the frame gives `draw` a `Ui` with that opacity. What only `draw` finds out holds from the next pass on,
+  which the frame asks for. Nothing in it dims itself: a control gets a `FieldScope` with `disabled`. One that has
+  something on a fill calls `dimmed_with(ui, field.disabled)` on its `Surface`, as Button does. Then it is dimmed as one
+  piece, and the fill does not shine through.
+- `InputGroupScope::new(texts)`, then `group.show(ui, …)` around the Input, then `group.said()`: its id, focus, error
+  and `disabled`, already in this frame. What is drawn before the Input knows only those of the last one.
+  `press_control(ctx, said.id)` puts the caret into the Input.
+- `TextField` is the `TextEdit` of Input and Textarea. It gets a `Style` of its own, because nothing of the style of the
+  application may show, and one of its `StyleProvider`s could only make it higher. Only whether the caret blinks comes
+  from there: the harness of the tests switches it off by that, so the sweep for rest sees no request of it.
+- egui keeps a `TextEditState` by its id in all windows and for ever, and in its undo stands every text as it was typed,
+  a password too. So `Memory` keeps it for one field in one window, and egui has it only while the field is drawn.
+  `TextEditState::load(ctx, id)` finds nothing of a field of the kit. A field that is not drawn in a frame has lost it, and
+  so has one that takes one line or several, becomes a password or none, has another name behind an automatic id, or
+  shows another text from elsewhere in memory. One whose `label` changes while the user types needs an `.id(…)`, and
+  so do two that follow each other in one place with a copy of their text.
+- An application that switches accounts in place must give each account's password a distinct `.id(…)`, even
+  when the passwords are equal. With the same automatic id, label, kind, `String` and text in consecutive frames,
+  the editor treats them as one field. Only typing at the end of a password can then be undone: removing or
+  replacing letters ends the history, even by undo. An explicit id allows full undo and redo. Setting a different
+  password from the application ends the history with either kind of id, but keeps the caret.
+- What the user does comes out as a list of `Step`s, in its order: egui goes through the events by itself, and `Buffer`
+  notes the text behind each. `change_events` takes out what the field must not see, marks an Enter that submits,
+  the place of a middle paste and what a screen reader replaces, and gives every event back afterwards. A new way
+  to bring in a text goes through `on_one_line` too.
+- `Composition` follows the word of an input method. It ends with a `Commit`, and also when its letters are no longer
+  selected, when the application sets another text and when the field becomes read-only. The first Enter behind its end
+  in the same frame, and each one while it goes on, belongs to it: it submits nothing and adds no line.
+- egui gives a `TextEdit` a pointer that is a little beside it. `Pointer` says whether it is in the press area, and hides
+  it from egui when it is not. Nobody asks `hovered()` before `Pointer::correct`.
+- The kit lets the caret blink itself, from the focus on, and paints that of a read-only field, which egui does not. The
+  placeholder is not the `hint_text` of egui, which would stand for one frame in the place of the first letter.
+- When a Textarea gets another height or follows its caret, it asks for a second pass, so nobody sees the frame
+  before. A test of it draws one frame and looks, without `rest()`. It follows a caret that moves, and one that was seen
+  and is not since the text has other rows. What the wheel has taken away stays away. The rows are cut at the
+  padding behind the drawing, because the clip of egui is also the place that takes a press.
+- egui drops the focus with Enter in a `singleline`, unless `return_key` is None.

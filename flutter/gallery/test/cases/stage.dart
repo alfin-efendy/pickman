@@ -2,6 +2,7 @@
 // announced meanwhile.
 
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/src/theme/looping.dart';
 
@@ -88,13 +89,33 @@ class Stage {
   }
 
   /// Whether something moves that comes to an end. Each ticker asks for one call in each frame.
-  bool get _moves =>
-      SchedulerBinding.instance.transientCallbackCount > LoopingValue.moving;
+  bool get _moves => tickers > LoopingValue.moving;
+
+  /// How many callbacks wait for the next frame. Not among them is that of an open `OverlayPortal`, which
+  /// looks in each frame where its child stands and asks for none itself.
+  int get tickers {
+    var portals = 0;
+    void visit(RenderObject object) {
+      // Its class is private, but nothing else is laid out with the place of a child. That is what sets it
+      // apart from a LayoutBuilder, whose render object has the same name.
+      if (object
+          is RenderAbstractLayoutBuilderMixin<
+            OverlayChildLayoutInfo,
+            RenderBox
+          >) {
+        portals++;
+      }
+      object.visitChildren(visit);
+    }
+
+    tester.binding.renderViews.forEach(visit);
+    return SchedulerBinding.instance.transientCallbackCount - portals;
+  }
 
   /// Whether anything still asks for another frame. Under the binding for devices the system asks
   /// for frames too, so there only tickers count.
   bool get asksForFrames =>
-      SchedulerBinding.instance.transientCallbackCount > 0 ||
+      tickers > 0 ||
       (tester.binding is AutomatedTestWidgetsFlutterBinding &&
           SchedulerBinding.instance.hasScheduledFrame);
 

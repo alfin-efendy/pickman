@@ -79,7 +79,10 @@ import 'components/label/with_radio_group.dart' as labelPage;
 // end of Label
 
 // Popover
-// not built yet
+import 'components/popover/example.dart' as popoverPage;
+import 'components/popover/settings.dart' as popoverPage;
+import 'components/popover/text.dart' as popoverPage;
+import 'components/popover/rules.dart' as popoverPage;
 // end of Popover
 
 // Radio Group
@@ -399,7 +402,24 @@ Widget mountLabel(
 // end of Label
 
 // Popover
-// not built yet
+/// Popover with the options of a case.
+Widget mountPopover(
+  Map<String, Object?> options,
+  Emit emit, {
+  required Widget trigger,
+  required Widget content,
+}) {
+  final given = CaseOptions(options);
+  return PmPopover(
+    open: given.flag('open') ?? false,
+    onOpenChange: (bool value) => emit('onOpenChange', value),
+    trigger: trigger,
+    label: given.needed('label', given.text('label')),
+    content: content,
+    side: given.choice('side', PmPopoverSide.values) ?? PmPopoverSide.bottom,
+    align: given.choice('align', PmPopoverAlign.values) ?? PmPopoverAlign.start,
+  );
+}
 // end of Popover
 
 // Radio Group
@@ -694,7 +714,14 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Label
 
   // Popover
-  // not built yet
+  'popover': MountedComponent(
+    example: popoverPage.example,
+    fixtures: {
+      'settings': popoverPage.settingsFixture,
+      'text': popoverPage.textFixture,
+      'rules': popoverPage.rulesFixture,
+    },
+  ),
   // end of Popover
 
   // Radio Group
