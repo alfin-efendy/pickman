@@ -109,7 +109,8 @@ export async function readTree(page: Page, contract: Contract): Promise<Tree> {
         return one !== undefined && roleOf(one) !== undefined
       })
       const one = inside.length === 1 ? announced.get(inside[0]!.backendNodeId) : own
-      if (one) return read(one)
+      // Of several, none speaks for the part.
+      if (one || inside.length > 0) return read(one)
       // Or one that is nothing to a screen reader: the first text in it speaks for it, as for a component.
       for (const { backendNodeId } of outermost(part, contract, (node) =>
         announced.has(node.backendNodeId),

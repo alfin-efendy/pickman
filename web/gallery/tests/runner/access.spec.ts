@@ -270,6 +270,16 @@ test("a part that has a role of its own in the contract does not stand for the c
 test("a part is announced as the one element in it, unless that is a part of its own", async ({ run }) => {
   const accessOf = { panel: { role: "button" } } as const
   expect(await run('<div data-part="panel"><button>Go</button></div>', { accessOf })).toEqual([])
+  // Of several it is none, in a box that the browser leaves out as well.
+  for (const style of ["", ' style="display: inline-flex"'])
+    expect(
+      await run(`<span data-part="panel"${style}><button>Go</button><button>Stop</button></span>`, {
+        accessOf: { panel: { role: "button", name: "Go" } },
+      }),
+    ).toEqual([
+      'accessOf: panel: role: expected "button", found nothing',
+      'accessOf: panel: name: expected "Go", found nothing',
+    ])
   const own = '<div data-part="panel"><button data-part="control">Go</button></div>'
   expect(await run(own, { accessOf })).toEqual(['accessOf: panel: role: expected "button", found nothing'])
   const brought = '<div data-part="panel"><button data-part="button">Go</button></div>'
