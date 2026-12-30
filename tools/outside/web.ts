@@ -36,6 +36,10 @@ function install(source: Source, place: string, dependencies: object, devDepende
   const manifest = { name: "outside", private: true, type: "module", dependencies, devDependencies }
   write(place, "package.json", JSON.stringify(manifest, null, 2))
   cpSync(join(source.root, "bunfig.toml"), join(place, "bunfig.toml"))
+  // `bun test` loads what these settings name, so it has to stand here too. An older tag names nothing.
+  const settings = Bun.TOML.parse(readFileSync(join(place, "bunfig.toml"), "utf8"))
+  const { test } = settings as { test?: { preload?: string[] } }
+  for (const file of test?.preload ?? []) cpSync(join(source.root, file), join(place, file))
   // A tag has to come from where it stands now, and not from what Bun kept of an earlier one.
   const env = source.git && { BUN_INSTALL_CACHE_DIR: join(place, "..", "cache of bun") }
   step([BUN, "install"], place, env)

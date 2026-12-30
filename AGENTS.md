@@ -63,6 +63,8 @@ it was asked for something that is no part.
   `bun:test`. A browser test is called `*.spec.ts`, stands in `web/gallery/tests/` and imports from
   `@playwright/test`. The folder decides which runner starts a test: `bunfig.toml` keeps Bun out of
   `web/gallery/tests/`, and Playwright looks nowhere else. No list names a test.
+- A test or a hook without a limit of its own may take 60 s, by `tools/check/limit.ts`, and a browser test
+  120 s, by `playwright.config.ts`. A test that starts a slow tool passes `SLOW` from `tools/check/slow.ts`.
 - A test that calls a tool which may be missing is written with `testNeeding("flutter")` from
   `tools/check/needs.ts`. Without the tool it shows as skipped, under a name that says which one is
   missing.
