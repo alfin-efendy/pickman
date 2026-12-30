@@ -8,13 +8,16 @@ import 'trigger_scope.dart';
 
 /// Knows the places that the focus can have in a panel and at its trigger. A `Panel` makes one for itself.
 class PanelFocus {
-  PanelFocus({required String name, required this.controls})
-    : scope = FocusScopeNode(
-        debugLabel: name,
-        skipTraversal: true,
-        traversalEdgeBehavior: TraversalEdgeBehavior.stop,
-        onKeyEvent: (_, event) => panelStack.onKey(event),
-      );
+  PanelFocus({
+    required String name,
+    required this.controls,
+    required this.close,
+  }) : scope = FocusScopeNode(
+         debugLabel: name,
+         skipTraversal: true,
+         traversalEdgeBehavior: TraversalEdgeBehavior.stop,
+         onKeyEvent: (_, event) => panelStack.onKey(event),
+       );
 
   /// Around all that stands in the panel. Tab stops at its ends, and does not come in from the page.
   final FocusScopeNode scope;
@@ -27,6 +30,9 @@ class PanelFocus {
 
   /// The controls in the trigger.
   final TriggerControls controls;
+
+  /// Asks the application to close the panel.
+  final VoidCallback close;
 
   /// The one that opened the panel.
   FocusNode? opener;
@@ -49,14 +55,16 @@ class PanelFocus {
     null => null,
   };
 
-  /// Goes to the first control, or to the panel itself when there is none.
-  void enter() {
+  /// Goes to the control that [choose] gives, or to the panel itself when that gives none. Without [choose]
+  /// it stays where it is.
+  void enter(FocusNode? Function(PanelFocus focus)? choose) {
     if (scope.context == null) return;
     scope.canRequestFocus = true;
+    if (choose == null) return;
     // As with Tab, what has to be scrolled to comes into view. That ends at the panel, which stands in none
     // of the lists of the page.
     _policy!.requestFocusCallback(
-      firstControl ?? self,
+      choose(this) ?? self,
       alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
     );
   }
@@ -72,8 +80,8 @@ class PanelFocus {
     return now == null || (forward ? now.nextFocus() : now.previousFocus());
   }
 
-  /// Goes out of the panel: on after the trigger, or back to the trigger itself. From one that cannot have
-  /// the focus it goes on as if it stood there.
+  /// Goes out of the panel and closes it: on after the trigger, or back to the trigger itself. From one that
+  /// cannot have the focus it goes on as if it stood there.
   void leave({required bool forward}) {
     final home = _home;
     final canStay = home != null && home.canRequestFocus;
@@ -84,6 +92,7 @@ class PanelFocus {
     } else if (!canStay) {
       from.previousFocus();
     }
+    close();
   }
 
   void dispose() {

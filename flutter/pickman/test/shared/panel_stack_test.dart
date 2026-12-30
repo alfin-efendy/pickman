@@ -6,13 +6,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/src/shared/panel_stack.dart';
 
 class Trial implements StackedPanel {
-  Trial(this.kind, {this.isModal = false, this.isCovered = false});
+  Trial(
+    this.kind, {
+    this.isModal = false,
+    this.isCovered = false,
+    this.closesOutside = true,
+  });
 
   @override
   final PanelKind kind;
 
   @override
   final bool isModal;
+
+  @override
+  final bool closesOutside;
 
   @override
   bool isCovered;
@@ -35,8 +43,18 @@ class Trial implements StackedPanel {
 void main() {
   late PanelStack stack;
   final added = <Trial>[];
-  Trial add(PanelKind kind, {bool isModal = false, bool isCovered = false}) {
-    final panel = Trial(kind, isModal: isModal, isCovered: isCovered);
+  Trial add(
+    PanelKind kind, {
+    bool isModal = false,
+    bool isCovered = false,
+    bool closesOutside = true,
+  }) {
+    final panel = Trial(
+      kind,
+      isModal: isModal,
+      isCovered: isCovered,
+      closesOutside: closesOutside,
+    );
     stack.add(panel);
     added.add(panel);
     return panel;
@@ -80,6 +98,18 @@ void main() {
     expect(stack.top, menu, reason: 'a toast goes by itself');
     menu.isCovered = true;
     expect(stack.top, dialog);
+  });
+
+  testWidgets('a press outside is for the topmost that closes with it, and '
+      'passes no modal one', (_) async {
+    expect(stack.topForPress, isNull);
+    final popover = add(PanelKind.panel);
+    final tooltip = add(PanelKind.tooltip, closesOutside: false);
+    expect([stack.top, stack.topForPress], [tooltip, popover]);
+    final alert = add(PanelKind.panel, isModal: true, closesOutside: false);
+    expect(stack.topForPress, isNull);
+    alert.isCovered = true;
+    expect(stack.topForPress, popover);
   });
 
   testWidgets('Escape and Back close one, wherever the focus is', (

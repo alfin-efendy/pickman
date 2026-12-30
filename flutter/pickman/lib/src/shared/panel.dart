@@ -64,6 +64,9 @@ class Panel extends StatefulWidget {
     this.kind = PanelKind.panel,
     this.isModal = false,
     required this.moves,
+    required this.firstFocus,
+    required this.onTabPastEnd,
+    required this.closesOutside,
     required this.trigger,
     required this.builder,
   });
@@ -84,6 +87,17 @@ class Panel extends StatefulWidget {
   /// What of it moves, by the names that [builder] asks the presence for.
   final Map<Object, PresenceMove> moves;
 
+  /// Which control has the focus first, once the panel is laid out. The panel itself has it when that gives
+  /// none. Without this it leaves the focus where it is, as a tooltip does.
+  final FocusNode? Function(PanelFocus focus)? firstFocus;
+
+  /// What Tab does past the last control, and Shift+Tab before the first one. Without this the focus stays.
+  final void Function(PanelFocus focus, {required bool forward})? onTabPastEnd;
+
+  /// Whether a press outside closes it. One that is not modal lets the press through otherwise, to a panel
+  /// below or to the page.
+  final bool closesOutside;
+
   final Widget trigger;
   final Widget Function(BuildContext context, PanelScene scene) builder;
 
@@ -99,7 +113,11 @@ class _PanelState extends State<Panel>
   late final _controls = TriggerControls()..addListener(_controlsChanged);
   late final _back = _BackEntry();
 
-  late final _focus = PanelFocus(name: widget.name, controls: _controls);
+  late final _focus = PanelFocus(
+    name: widget.name,
+    controls: _controls,
+    close: askToClose,
+  );
 
   var _portal = OverlayPortalController();
   final _triggerKey = GlobalKey();
@@ -144,6 +162,9 @@ class _PanelState extends State<Panel>
 
   @override
   bool get isModal => widget.isModal;
+
+  @override
+  bool get closesOutside => widget.closesOutside;
 
   @override
   bool get isCovered => _routes.any((route) => !route.isCurrent);
@@ -326,7 +347,7 @@ class _PanelState extends State<Panel>
   }
 
   void _takeFocus() {
-    if (_presence.isIn && !isCovered) _focus.enter();
+    if (_presence.isIn && !isCovered) _focus.enter(widget.firstFocus);
   }
 
   void _giveFocusBack(bool leavesAlone) {
@@ -338,12 +359,9 @@ class _PanelState extends State<Panel>
     });
   }
 
-  /// Tab goes on in the panel. Past its end it closes the panel and goes on after the trigger, and before its
-  /// start to the trigger itself.
   void _goOn({required bool forward}) {
     if (_focus.goOn(forward: forward)) return;
-    _focus.leave(forward: forward);
-    askToClose();
+    widget.onTabPastEnd?.call(_focus, forward: forward);
   }
 
   late final _tabs = <Type, Action<Intent>>{
@@ -361,7 +379,8 @@ class _PanelState extends State<Panel>
   OverlayState? _teller;
 
   void _joinBack() {
-    if (_hearsBack) return;
+    // A toast goes by itself, so Back is not for it.
+    if (_hearsBack || kind == PanelKind.toast) return;
     _hearsBack = true;
     for (final route in _routes) {
       route.registerPopEntry(_back);
@@ -405,7 +424,7 @@ class _PanelState extends State<Panel>
   /// The trigger keeps all of its press area while the panel is open. What lies under the topmost panel is
   /// for that one to say.
   bool _leavesPress(RenderPressArea control) {
-    if (panelStack.top != this) return true;
+    if (panelStack.topForPress != this) return true;
     final trigger = _triggerKey.currentContext?.findRenderObject();
     RenderObject? at = control;
     while (at != null && at != trigger) {

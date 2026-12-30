@@ -27,6 +27,9 @@ abstract interface class StackedPanel {
   /// Whether the rest of the page takes no input while it is open.
   bool get isModal;
 
+  /// Whether a press outside closes it.
+  bool get closesOutside;
+
   /// Whether a page or a dialog of the application lies over it. It then hears nothing.
   bool get isCovered;
 
@@ -59,10 +62,21 @@ class PanelStack with WidgetsBindingObserver {
 
   bool get hasModal => panels.any((panel) => panel.isModal);
 
-  /// The one that Escape, Back and a press outside close, or null when there is none.
+  /// The one that Escape and Back close, or null when there is none.
   StackedPanel? get top => panels
       .where((panel) => panel.kind != PanelKind.toast && !panel.isCovered)
       .lastOrNull;
+
+  /// The one that a press outside closes, or null when there is none. One that such a press does not close
+  /// lets it through to those below, unless it is modal.
+  StackedPanel? get topForPress {
+    for (final panel in panels.reversed) {
+      if (panel.isCovered || panel.kind == PanelKind.toast) continue;
+      if (panel.closesOutside) return panel;
+      if (panel.isModal) break;
+    }
+    return null;
+  }
 
   void add(StackedPanel panel) {
     if (_open.isEmpty) {
@@ -124,7 +138,7 @@ class PanelStack with WidgetsBindingObserver {
 
   /// A finger or a mouse goes down while [panel] is open: in it, on its trigger, or outside of it. The
   /// panels hear of it from the top to the bottom, and the first one to say what it means is right. Outside
-  /// of the topmost panel it closes that one, if it still is the topmost once it is a press.
+  /// of the one that it is for it closes that, if it still is for that one once it is a press.
   void goDown(
     PointerDownEvent down,
     StackedPanel panel, {
@@ -133,22 +147,22 @@ class PanelStack with WidgetsBindingObserver {
     if (_presses.isTaken(down.pointer)) return;
     if (!isOutside) {
       _presses.within(panel, down);
-    } else if (panel == top) {
+    } else if (panel == topForPress) {
       _presses.outside(
         panel,
         down,
         onPress: (panel) {
-          if (panel == top) panel.askToClose();
+          if (panel == topForPress) panel.askToClose();
         },
       );
     }
   }
 
   /// A screen reader presses [control], which stands in the panel [around] or on the page, and which no
-  /// pointer went down on. Outside of the topmost panel that closes this one, as with a finger. Says whether
-  /// it did so, because it then means nothing to the control.
+  /// pointer went down on. Outside of the panel that a press is for that closes this one, as with a finger.
+  /// Says whether it did so, because it then means nothing to the control.
   bool closeForPress(FocusNode control, {required StackedPanel? around}) {
-    final top = this.top;
+    final top = topForPress;
     if (top == null || top.isTrigger(control)) return false;
     // What stands above it, such as a toast, is not outside of it.
     if (panels.indexOf(top) <= (around == null ? -1 : panels.indexOf(around))) {

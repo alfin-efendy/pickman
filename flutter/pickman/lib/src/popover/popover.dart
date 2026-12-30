@@ -74,6 +74,9 @@ class PmPopover extends StatelessWidget {
     open: open,
     onOpenChange: onOpenChange,
     moves: _moves,
+    firstFocus: (focus) => focus.firstControl,
+    onTabPastEnd: (focus, {required forward}) => focus.leave(forward: forward),
+    closesOutside: true,
     trigger: Part('trigger', child: trigger),
     builder: _panel,
   );
