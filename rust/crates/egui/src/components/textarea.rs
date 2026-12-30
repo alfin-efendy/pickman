@@ -12,6 +12,15 @@ use look::{TextareaAnswer, TextareaEvent};
 /// Several lines of text, as in `Textarea::new(&mut notes).label("Notes").show(ui)`.
 ///
 /// It is as wide as its parent allows and grows with its text. Beyond `max_rows` it scrolls.
+///
+/// As with egui's `TextEdit`, if a frame contains typing and a click elsewhere, the letters can be lost, even those
+/// typed before the click. This includes a paste or a replacement from a screen reader. The field that receives the
+/// click, directly or through a label, may not read text until the next frame. The same applies to a newly drawn field.
+/// In an already focused field, the click moves the caret after the field reads the frame's text.
+///
+/// With Tab or Shift+Tab, letters typed after the key in the same frame can still go to the old field, even when the
+/// next field is a password. When a screen reader moves the focus before drawing, the new field can receive the whole
+/// frame's text. The application hears about changes and presses in the order in which it draws the controls.
 #[derive(Debug)]
 pub struct Textarea<'a> {
     value: &'a mut String,
@@ -129,7 +138,9 @@ impl<'a> Textarea<'a> {
                 placeholder: look::placeholder_text(self.mono),
                 placeholder_color: look::placeholder_color(&theme.colors),
                 caret: look::caret_color(&theme.colors),
+                caret_width: look::caret_width(),
                 selection: look::selection_fill(&theme.colors),
+                press_area: look::press_area(),
             },
             frame,
         };

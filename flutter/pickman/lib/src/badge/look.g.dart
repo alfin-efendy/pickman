@@ -78,8 +78,8 @@ class BadgeLook {
 
   double spinnerSize() => 12.0 * iconScale;
 
-  /// `label.y`. When the old label or variant leaves.
-  static final LookMotion labelYWhenTheOldLabelOrVariantLeavesMotion = LookMotion(
+  /// `label.y`. When the old label leaves.
+  static final LookMotion labelYWhenTheOldLabelLeavesMotion = LookMotion(
     unit: LookUnit.px,
     reduced: LookReduced.jump,
     transition: PmTimed(duration: PmMotion.base.durationD120, curve: PmMotion.base.curveOut),
@@ -87,13 +87,31 @@ class BadgeLook {
     to: -8.0,
   );
 
-  /// `label.y`. When the new label or variant enters.
-  static final LookMotion labelYWhenTheNewLabelOrVariantEntersMotion = LookMotion(
+  /// `label.y`. When the new label enters.
+  static final LookMotion labelYWhenTheNewLabelEntersMotion = LookMotion(
     unit: LookUnit.px,
     reduced: LookReduced.jump,
     transition: PmSpring(stiffness: PmMotion.base.springSwapStiffness, damping: PmMotion.base.springSwapDamping, mass: PmMotion.base.springSwapMass),
     from: 8.0,
     to: 0.0,
+  );
+
+  /// `label.opacity`. When the old label leaves.
+  static final LookMotion labelOpacityWhenTheOldLabelLeavesMotion = LookMotion(
+    unit: LookUnit.none,
+    reduced: LookReduced.jump,
+    transition: PmTimed(duration: PmMotion.base.durationD120, curve: PmMotion.base.curveOut),
+    from: 1.0,
+    to: 0.0,
+  );
+
+  /// `label.opacity`. When the new label enters.
+  static final LookMotion labelOpacityWhenTheNewLabelEntersMotion = LookMotion(
+    unit: LookUnit.none,
+    reduced: LookReduced.keep,
+    transition: PmSpring(stiffness: PmMotion.base.springSwapStiffness, damping: PmMotion.base.springSwapDamping, mass: PmMotion.base.springSwapMass),
+    from: 0.0,
+    to: 1.0,
   );
 
   /// `badge.width`. When the label changes.

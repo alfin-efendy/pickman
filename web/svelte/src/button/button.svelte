@@ -7,6 +7,7 @@
   import { cutText } from "../shared/cut-text"
   import { fade } from "../shared/fade"
   import { describedBy, fieldScope } from "../shared/field-scope"
+  import { fieldsetAround } from "../shared/fieldset.svelte"
   import { pressable } from "../shared/press.svelte"
   import type { Props, Rest } from "../shared/rest"
   import Spinner from "../spinner/spinner.svelte"
@@ -39,7 +40,10 @@
   const { controlScale, controlFill, spinnerWidth, spinnerScale } = buttonMotion
 
   const field = fieldScope({})
-  const isOff = $derived(disabled || field.disabled === true)
+  const fieldset = fieldsetAround()
+  /** Whether it dims itself. A Field dims all that stands in it. */
+  const isDimmed = $derived((disabled || fieldset.isDisabled) && !field.disabled)
+  const isOff = $derived(isDimmed || field.disabled === true)
   /** In the icon sizes the label is not drawn. */
   const isIcon = $derived(size === "iconSm" || size === "icon" || size === "iconLg")
 
@@ -56,11 +60,28 @@
 
   /** What makes it a button, or a link that leads somewhere only while it can be pressed. */
   const own = $derived.by(() => {
-    if (href === undefined) return { type, disabled: isOff }
-    return isOff || loading ? { role: "link", "aria-disabled": isOff || undefined } : { href }
+    if (href === undefined) return { type, disabled: disabled || field.disabled === true }
+    // Whatever the application says of the order of Tab, a disabled link has no place in it, as no disabled button has.
+    if (isOff) return { role: "link", "aria-disabled": true, tabindex: undefined }
+    return loading ? { role: "link" } : { href }
   })
 
   const cut = cutText(() => label)
+
+  // A Field may be required, but ARIA knows no button and no link that is.
+  const attributes = $derived({
+    "data-part": "control",
+    ...press.control,
+    ...(rest satisfies Rest<ButtonOptions, Attributes>),
+    ...describedBy({ ...field, required: false }, rest),
+    ...own,
+    class: ["pm-button pm-button-control", rest.class],
+    "data-variant": variant,
+    "data-size": size,
+    "data-state-disabled": isDimmed || undefined,
+    "aria-label": accessibleName ?? (isIcon ? label : rest["aria-label"]),
+    "aria-busy": loading || undefined,
+  })
 
   // How much of the Spinner is there, from none to all of it, and its scale.
   const end = (movement: { from: number; to: number }) => (loading ? movement.to : movement.from)
@@ -76,6 +97,11 @@
     if (control) gap = parseFloat(getComputedStyle(control).columnGap) || 0
     width.to(end(spinnerWidth), spinnerWidth.transition)
     scale.to(end(spinnerScale), spinnerScale.transition)
+  })
+
+  // A browser takes the focus from a disabled button, and not every one from a link that leads nowhere any more.
+  $effect(() => {
+    if (isOff && href !== undefined) control?.blur()
   })
 
   $effect(() => {
@@ -109,25 +135,7 @@
   {/if}
 {/snippet}
 
-<!-- A Field may be required, but ARIA knows no button and no link that is. -->
-<svelte:element
-  this={href === undefined ? "button" : "a"}
-  bind:this={control}
-  data-part="control"
-  {...press.control}
-  {...rest satisfies Rest<ButtonOptions, Attributes>}
-  {...describedBy({ ...field, required: false }, rest)}
-  {...own}
-  class={["pm-button pm-button-control", rest.class]}
-  data-variant={variant}
-  data-size={size}
-  data-state-disabled={(disabled && !field.disabled) || undefined}
-  aria-label={accessibleName ?? (isIcon ? label : rest["aria-label"])}
-  aria-busy={loading || undefined}
-  style:--pm-press-scale={press.scale}
-  style:--pm-button-fade={fade(controlFill.transition)}
-  {@attach press.shrinks}
->
+{#snippet content()}
   {#if isIcon}
     <span class="square">
       <span class="pm-button-icon place">
@@ -143,7 +151,33 @@
     </span>
     {#if iconEnd !== undefined}{@render drawn(iconEnd)}{/if}
   {/if}
-</svelte:element>
+{/snippet}
+
+<!-- Two elements, and not one <svelte:element>: the oldest Svelte puts that in once more when the scripts take
+     over a page from a server, and the control loses the focus. -->
+{#if href === undefined}
+  <button
+    bind:this={control}
+    {...attributes}
+    style:--pm-press-scale={press.scale}
+    style:--pm-button-fade={fade(controlFill.transition)}
+    {@attach press.shrinks}
+    {@attach fieldset.watches}
+  >
+    {@render content()}
+  </button>
+{:else}
+  <a
+    bind:this={control}
+    {...attributes}
+    style:--pm-press-scale={press.scale}
+    style:--pm-button-fade={fade(controlFill.transition)}
+    {@attach press.shrinks}
+    {@attach fieldset.watches}
+  >
+    {@render content()}
+  </a>
+{/if}
 
 <style>
   @layer pickman {

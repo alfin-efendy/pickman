@@ -312,6 +312,7 @@ Switches between parts of one page.
 | mark of the chosen tab | a pill in `primary.fill`, text `primary.on` | a line 1 high in `primary.outline` on the lower edge, text `foreground` |
 
 - The mark glides on the spring `pill`. In `pill`, the text changes its colour exactly at its edge.
+- The panel stands 24 below the list, and 16 below the breakpoint `compact` and in Flutter.
 - The new panel enters with opacity and 4 to 0 from below, in `d200` on `out`. The old one goes at once.
 - When the tabs do not fit, the list scrolls sideways and keeps the chosen tab in view.
 - Keys as in a group in a row, with `loop`. Moving also chooses. Tab goes from the list into the panel.
@@ -348,7 +349,8 @@ It is 24 high, with padding 8, gap 6, icon 12, radius `full` and text `micro`.
 | `success`, `warning`, `destructive` | `tint` of the family | `tintHover` of the family | `text` of the family |
 
 - `loading` shows a Spinner of 12 in place of the icon, and the badge's opacity goes from 1 to 0.6 and back every 1.6 s on `inOut`. Under reduced motion the opacity stays at 1.
-- On a new label or variant, the old text leaves in `d120`, 8 upwards, and the new one enters from 8 below on `swap`. The width follows on `glide`, and the colours take `d300`. On the web both texts blur by 3 while they pass.
+- On a new label, the old text leaves in `d120`, 8 upwards, and the new one enters from 8 below on `swap`. Each fades with its movement: the opacity of the old one goes from 1 to 0, and that of the new one from 0 to 1 and never above. The width follows on `glide`. On the web both texts blur by 3 while they pass. Under reduced motion the old text is gone at once, and only the new one fades in, in its place and without blur.
+- On a new variant only the colours move, in `d300`. A label that stays the same stands still. When both change, both happen.
 - It is announced as plain text. With `live` it has the role status, so that a new label is announced by itself. A Badge that shows the state of a connection is `live`, one that names a category is not.
 
 Cases:
@@ -484,7 +486,7 @@ Event: `onSubmit`, on Enter. It carries no value, and it does not fire while the
 |---|---|
 | control | height `control.md`, padding 16, radius `full`, no fill |
 | line | `border`; `borderStrong` under the pointer; focus: 2 wide in `ring`; error: 1 wide in `destructive.outline`, plus a ring of 2 outside it in `destructive.tintHover`; focus and error: 2 wide in `destructive.outline`, plus that ring |
-| text | `body` in `foreground`, placeholder in `mutedForeground`, caret in `foreground`, selected text on `selection` |
+| text | `body` in `foreground`, placeholder in `mutedForeground`, caret 1 wide in `foreground`, selected text on `selection` |
 
 - When the error appears, the control moves sideways through 0, −6, 6, −4, 4, −2, 0 in 450 ms, evenly. A change of the error text does not repeat it. Every control with the frame of an Input does the same: Textarea, Input Group, Select and Combobox.
 - On the web, on devices whose main pointer is a finger, the text is 16 on a line of 24, also with `mono`, because Safari on iOS zooms the page for smaller text.
@@ -545,7 +547,7 @@ Ties a label, a control, a help text and an error together.
 | Option | Type | Default | Notes |
 |---|---|---|---|
 | `label` | text | required | Becomes the name of the control. Checkbox, Switch and Toggle keep their own label as their name. |
-| `control` | content | required | Any control of the kit. |
+| `control` | content | required | Any control of the kit but Tabs, which switch between parts of a page and have no `disabled` of their own. |
 | `description` | text | none | |
 | `error` | text | none | Takes the place of the description and makes the control invalid. |
 | `required` | yes or no | no | Announced only. |
@@ -702,7 +704,7 @@ Entries of `items`:
 - Enter, Space and ArrowDown on the trigger open it with the first row active, ArrowUp with the last. The arrow keys move with `loop`. Enter and Space press the active row. Type-ahead works. Tab closes the menu and moves on.
 - An action closes the menu. Check rows and radio rows leave it open.
 - The row of a submenu carries the icon `chevron`, 16, turned to the end. The submenu opens 100 ms after the pointer rests on that row, or with ArrowRight, Enter or Space. It stands beside the row, 8 from the panel it came from. ArrowLeft or Escape closes it. It stays open for 300 ms while the pointer moves towards it over other rows.
-- **Flutter**: the menu stays at its trigger. A submenu takes the place of the list, with a row to go back that carries the submenu's name and the icon `chevron`, turned to the start. That row is announced with the word `back` and the name: "Back, Share".
+- **Flutter**: the menu stays at its trigger. A submenu takes the place of the list, with a row to go back that carries the submenu's name and the icon `chevron`, turned to the start. That row is announced with the word `back` and the name: "Back, Share". After ArrowRight, Enter or Space, the first row of the submenu itself is active, and not the row to go back.
 - Roles menu, menuitem, menuitemcheckbox, menuitemradio. The trigger has the state expanded.
 
 Cases:
@@ -768,7 +770,7 @@ Says that something happened, without a question. The kit has one place for toas
 - The time stops while the pointer is over the toast, while it has the focus, and while a modal panel is open. Under a modal panel, no toast can be pressed.
 - It enters with opacity and 8 from below in `d200` on `out`. It leaves the same way in `d160`.
 - A swipe sideways or down closes it past 48, or when it ends faster than 500 per second. It leaves in the direction of the swipe. Neither a swipe nor Escape closes a `loading` Toast.
-- An update changes the content like a Badge does, and starts the time again.
+- An update changes the content like a Badge does, with the same opacity and also under reduced motion, and starts the time again.
 - F6 moves the focus to the action of the front toast, or to the toast itself when it has none. A second F6 returns it. Escape closes the toast that has the focus, and the focus returns.
 - Role status, and alert for `error`. It announces its title and its description, not its action. The place is announced as "Notifications".
 
@@ -820,7 +822,7 @@ It closes the same way back, in `d160` on `out` instead of the spring. Opened fr
 - `loading` shows a Spinner of 16 instead of the chevron. The trigger keeps the focus and does not open.
 - Closed: Enter, Space, ArrowDown and ArrowUp open it. The active row is the chosen one, else the first, and with ArrowUp the last. A letter opens it and moves by type-ahead.
 - Open: the arrow keys move without `loop`, Home and End go to the ends, PageUp and PageDown move by ten rows. Enter and Space choose and close. Escape closes without a change. Tab closes without a change and moves on.
-- The focus moves to the active row and returns to the trigger on closing. It is the real focus and not an active descendant, because VoiceOver on iOS does not read that one. On opening, the chosen row is in view.
+- The focus moves to the active row and returns to the trigger on closing. It is the real focus and not an active descendant, because VoiceOver on iOS does not read that one. On opening, the chosen row is in view. Without an option, the open list itself has the focus, and shows no focus line.
 - Roles combobox with the state expanded for the trigger, listbox, and option with the state selected.
 - **Flutter**: a card from the bottom with padding 8. Its first row is `label` in `subheading`, with the height and padding of a row. The rows follow.
 - **egui**: the list's height is calculated from its rows and passed in. It is never read back from the popup, because egui remembers the size of the first opening (egui issue 5225).

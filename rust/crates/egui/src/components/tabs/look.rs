@@ -20,7 +20,7 @@
 
 use core::time::Duration;
 use pickman_behavior::spring::{Spring, Transition};
-use pickman_tokens::{Color, Colors, Control, Motion, Opacity, Radius, Space};
+use pickman_tokens::{Breakpoint, Color, Colors, Control, Motion, Opacity, Radius, Space};
 use crate::shared::look::{Choices, Content, IconOption, Movement, MovementUnit, Reduced, States, Timing};
 use crate::theme::TextStyle;
 
@@ -115,6 +115,15 @@ impl TabsAnswer {
     #[must_use]
     pub fn changed(&self) -> bool {
         self.events.iter().any(|event| matches!(event, TabsEvent::ValueChange(_)))
+    }
+}
+
+/// Root: The list, and the panel of the chosen tab below it.
+pub fn root_gap(window_width: f32) -> f32 {
+    if window_width < Breakpoint::BASE.compact {
+        Space::BASE.s16
+    } else {
+        Space::BASE.s24
     }
 }
 

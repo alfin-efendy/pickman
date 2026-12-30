@@ -22,6 +22,8 @@ const IN_EACH = [
   "reset.spec.ts",
   "row.spec.ts",
   "scroll-bars.spec.ts",
+  "held-press.spec.ts",
+  "moved.spec.ts",
   "text-fields.spec.ts",
   "runner/steps.spec.ts",
 ]

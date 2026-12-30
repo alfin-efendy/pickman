@@ -5,6 +5,7 @@
 
   import { fade } from "../shared/fade"
   import { describedBy, fieldScope } from "../shared/field-scope"
+  import { fieldsetAround } from "../shared/fieldset.svelte"
   import { pressable } from "../shared/press.svelte"
   import { onReset } from "../shared/reset"
   import type { InAForm, Props, Rest } from "../shared/rest"
@@ -29,7 +30,10 @@
     },
     takesFor: true,
   })
-  const isOff = $derived(disabled || field.disabled === true)
+  const fieldset = fieldsetAround()
+  /** Whether it dims itself. A Field dims all that stands in it. */
+  const isDimmed = $derived((disabled || fieldset.isDisabled) && !field.disabled)
+  const isOff = $derived(isDimmed || field.disabled === true)
 
   const press = pressable({
     get disabled() {
@@ -60,14 +64,15 @@
   {...describedBy(field, rest)}
   type="button"
   role="switch"
-  disabled={isOff}
+  disabled={disabled || field.disabled === true}
   class={["pm-switch pm-switch-track", rest.class]}
   data-choice-checked={checked || undefined}
-  data-state-disabled={(disabled && !field.disabled) || undefined}
+  data-state-disabled={isDimmed || undefined}
   aria-checked={checked}
   aria-label={label}
   style:--pm-switch-fade={fade(trackFill.transition)}
   {@attach resets}
+  {@attach fieldset.watches}
 >
   <span
     data-part="thumb"
@@ -78,7 +83,7 @@
     {@attach press.shrinks}
   ></span>
   {#if name !== undefined && checked}
-    <input type="hidden" {name} form={rest.form} value="on" disabled={isOff} />
+    <input type="hidden" {name} form={rest.form} value="on" disabled={disabled || field.disabled === true} />
   {/if}
 </button>
 

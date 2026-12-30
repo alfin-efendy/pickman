@@ -45,6 +45,7 @@ In the middle of the window, as wide as `maxWidth`. When it is higher than the w
 | Corner radius | web and egui: `radius.panel`<br>Flutter: `radius.container` |
 | Fill | `color.background` |
 | Line | `color.border` |
+| Line width | 1 |
 | Shadow | `shadow.dialog` |
 
 ### `texts`

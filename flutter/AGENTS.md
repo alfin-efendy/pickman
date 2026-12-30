@@ -258,6 +258,11 @@ gets, such as handles or a toolbar, the other gets there too.
   - undo, redo and the exchange of two letters change a text that is read only. `_changes` shuts them, and `_NoHistory`
     the undo of an iPhone, which asks no action.
 - A press area of 48 stands around the control, for a Textarea of one row.
+- `EditableText` gives room to its caret beside the text and scrolls by it, so another `cursorWidth` than its 2 moves
+  letters. It keeps the 2, in the colour `Caret.hidden`, and `Caret` draws ours on its place: from the edge of a letter on,
+  or up to it where one reads from right to left. Ours is whole where the text is cut at an edge, and may reach out by a
+  part of a pixel there. A test that hides or finds a caret has to know both.
+  While a finger on the space bar of an iPhone moves the caret, Flutter draws it, and the grey one in the text, in its 2.
 - `TextFrame` is the frame of everything that looks like an Input. Its caller hands it a `TextFrameLook` from its look
   file and the states focus, error and disabled. It finds hover out by itself, moves when an error appears, dims once,
   and not inside a Field that is disabled.

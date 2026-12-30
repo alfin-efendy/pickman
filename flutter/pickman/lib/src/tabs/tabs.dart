@@ -18,13 +18,7 @@ import '../shared/surface.dart';
 import '../shared/text_style.dart';
 import '../theme/moving.dart';
 import '../theme/theme.dart';
-import '../tokens/tokens.dart';
 import 'look.g.dart';
-
-/// Between the list and the panel. The contract names no distance and leaves it to each platform. This is
-/// the one between the tabs and the first card in `mockups/settings-phone.png`, and it keeps the press
-/// area of a control at the top of the panel away from that of the tabs.
-final _panelGap = PmSpace.base.s16;
 
 /// Switches between parts of one page, as in:
 /// ```dart
@@ -116,36 +110,39 @@ class _PmTabsState extends State<PmTabs> {
       for (final PmTabsItem(:value, :disabled) in items)
         (value: value, disabled: disabled),
     ]);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // The panel is as wide as the parent allows, and the list as wide as its tabs.
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          heightFactor: 1,
-          child: GroupFocus(
-            entries: entries,
-            direction: GroupDirection.row,
-            chosen: [if (chosen != null) entries[chosen].id],
-            onMove: _choose,
-            builder: (context, group) =>
-                Part('list', child: _list(look, chosen, entries, group)),
-          ),
-        ),
-        if (chosen != null) ...[
-          SizedBox(height: _panelGap),
-          Part(
-            'panel/${items[chosen].value}',
-            child: _Panel(
-              look: look,
-              value: items[chosen].value,
-              label: items[chosen].label,
-              child: items[chosen].content,
+    return Part(
+      'root',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The panel is as wide as the parent allows, and the list as wide as its tabs.
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            heightFactor: 1,
+            child: GroupFocus(
+              entries: entries,
+              direction: GroupDirection.row,
+              chosen: [if (chosen != null) entries[chosen].id],
+              onMove: _choose,
+              builder: (context, group) =>
+                  Part('list', child: _list(look, chosen, entries, group)),
             ),
           ),
+          if (chosen != null) ...[
+            SizedBox(height: look.rootGap()),
+            Part(
+              'panel/${items[chosen].value}',
+              child: _Panel(
+                look: look,
+                value: items[chosen].value,
+                label: items[chosen].label,
+                child: items[chosen].content,
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 

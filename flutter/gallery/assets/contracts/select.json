@@ -101,7 +101,7 @@
       "color": "{color.mutedForeground}"
     },
     "empty": {
-      "about": "The word `noResults` when there is no option.",
+      "about": "The word `noResults` when there is no option. While the list is open then, it has the focus itself and shows no focus line.",
       "on": "list",
       "height": { "device": { "pointer": "{control.pointer.row}", "touch": "{control.touch.row}" } },
       "paddingX": "{space.s12}",
@@ -118,6 +118,7 @@
       "radius": "{radius.container}",
       "fill": "{color.background}",
       "line": "{color.border}",
+      "lineWidth": 1,
       "shadow": "{shadow.dialog}"
     },
     "cardTitle": {
@@ -263,7 +264,7 @@
       "it": "opens without an option and shows No results, and Enter then does nothing",
       "with": { "label": "Size", "options": [] },
       "do": [{ "focus": "trigger" }, { "key": "Enter" }, { "key": "Enter" }],
-      "expect": { "options": { "open": true, "value": null }, "events": [["onOpenChange", true]], "visible": { "empty": true } }
+      "expect": { "options": { "open": true, "value": null }, "events": [["onOpenChange", true]], "focus": "list", "visible": { "empty": true } }
     },
     {
       "it": "does not open while loading",

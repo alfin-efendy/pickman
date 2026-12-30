@@ -77,8 +77,9 @@
 </script>
 
 <div
+  data-part="root"
   {...rest satisfies Rest<TabsOptions>}
-  class={["pm-tabs", rest.class]}
+  class={["pm-tabs pm-tabs-root", rest.class]}
   data-variant={variant}
   data-stretch={stretch || undefined}
   style:--pm-tabs-fade={fade(tabColor.transition)}
@@ -131,15 +132,6 @@
       display: flex;
       flex-direction: column;
       width: 100%;
-      /* The distance to the panel, which is that between two cards of a page. */
-      gap: var(--pm-space-s24);
-    }
-
-    /* Below the breakpoint `compact`. */
-    @media (width < 640px) {
-      .pm-tabs {
-        gap: var(--pm-space-s16);
-      }
     }
 
     .list {

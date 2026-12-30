@@ -146,7 +146,7 @@ The label of a group of options.
 
 ### `empty`
 
-The word `noResults` when there is no option.
+The word `noResults` when there is no option. While the list is open then, it has the focus itself and shows no focus line.
 
 | Property | Value |
 |---|---|
@@ -175,6 +175,7 @@ Only in Flutter: the card from the bottom that holds the list.
 | Corner radius | `radius.container` |
 | Fill | `color.background` |
 | Line | `color.border` |
+| Line width | 1 |
 | Shadow | `shadow.dialog` |
 
 ### `cardTitle`

@@ -11,6 +11,7 @@ use pickman_egui::shared::{
     PanelClose, PanelFocus, PanelKind, PanelLook, PanelMotion, PanelMovements, PanelOptions, Trigger,
     TriggerScope, panel, panel_stack, remembered, use_as,
 };
+use pickman_egui::theme::color32;
 use pickman_tokens::{Colors, Radius, Shadow, Space};
 
 use crate::stage::{Stage, button, key_event};
@@ -22,6 +23,7 @@ struct One {
     is_modal: bool,
     focus: PanelFocus,
     stays_open: bool,
+    line_width: f32,
     /// Its place on the page, from left to right.
     column: f32,
     open: Cell<bool>,
@@ -40,6 +42,7 @@ impl One {
                 PanelFocus::Stays
             },
             stays_open: false,
+            line_width: 1.0,
             column,
             open: Cell::new(false),
             closed: RefCell::default(),
@@ -78,6 +81,7 @@ impl One {
             look: PanelLook {
                 fill: colors.background,
                 line: colors.border,
+                line_width: self.line_width,
                 shadow: Shadow::BASE.panel,
                 radius: Radius::BASE.panel,
                 padding: vec2(space.s8, space.s8),
@@ -152,6 +156,21 @@ fn from_the_bottom_to_the_top_stand_dialogs_other_panels_tooltips_and_toasts() {
     let wanted = ["dialog", "menu", "popover", "tooltip", "toast"].map(Id::unique);
     assert_eq!(stack(&stage), wanted);
     assert_eq!(painted(&stage), wanted);
+}
+
+#[test]
+fn a_panel_has_the_line_that_its_component_gives_it() {
+    for width in [1.0, 3.0] {
+        let one = One {
+            line_width: width,
+            ..One::new("one", PanelKind::Panel, 0.0)
+        };
+        one.open.set(true);
+        let mut stage = Stage::open(|ui| one.show(ui));
+        stage.rest();
+        let line = stage.line(color32(Colors::LIGHT.border));
+        assert_eq!(line.expect("a line").line.width, width);
+    }
 }
 
 #[test]

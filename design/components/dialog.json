@@ -30,6 +30,7 @@
       "radius": { "device": { "pointer": "{radius.panel}", "touch": "{radius.container}" } },
       "fill": "{color.background}",
       "line": "{color.border}",
+      "lineWidth": 1,
       "shadow": "{shadow.dialog}"
     },
     "texts": { "about": "The title, and the description below it.", "on": "card", "gap": "{space.s4}" },

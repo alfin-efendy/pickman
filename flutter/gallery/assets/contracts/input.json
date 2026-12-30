@@ -43,7 +43,7 @@
     },
     "text": { "on": "control", "text": { "mono": { "true": "{text.code}", "false": "{text.body}" } }, "color": "{color.foreground}" },
     "placeholder": { "on": "control", "text": { "mono": { "true": "{text.code}", "false": "{text.body}" } }, "color": "{color.mutedForeground}" },
-    "caret": { "on": "control", "color": "{color.foreground}" },
+    "caret": { "on": "control", "width": 1, "color": "{color.foreground}" },
     "selection": { "about": "Behind the selected text.", "fill": "{color.selection}" },
     "handle": { "about": "Only in Flutter: the two handles of a selection, drops of 20.", "size": 20, "fill": "{color.primary.outline}" },
     "toolbar": {
@@ -56,6 +56,7 @@
       "radius": "{radius.panel}",
       "fill": "{color.background}",
       "line": "{color.border}",
+      "lineWidth": 1,
       "shadow": "{shadow.panel}"
     },
     "toolbarItem": {
@@ -84,7 +85,7 @@
   "keys": [
     { "key": "Enter", "does": "Fires `onSubmit`, unless the Input is `readOnly`." }
   ],
-  "access": { "role": "textbox", "name": "label", "states": ["invalid", "required", "disabled"] },
+  "access": { "role": "textbox", "name": "label", "states": ["invalid", "required", "disabled"], "press": { "device": { "pointer": 24, "touch": 48 } } },
   "cases": [
     { "it": "is announced as a text field with its label", "with": { "label": "Name" }, "do": [], "expect": { "access": { "role": "textbox", "name": "Name" } } },
     {
@@ -132,7 +133,10 @@
     }
   ],
   "differences": {
-    "web": ["On devices whose main pointer is a finger, the text is 16 on a line of 24, also with `mono`, because Safari on iOS zooms the page for smaller text."],
+    "web": [
+      "On devices whose main pointer is a finger, the text is 16 on a line of 24, also with `mono`, because Safari on iOS zooms the page for smaller text.",
+      "A browser draws its own caret. The kit gives it only the colour, and not the width of the part `caret`."
+    ],
     "flutter": [
       "Flutter has no text field outside Material and Cupertino, so the kit builds it on `EditableText`: tap, double tap and long press, two handles, and a toolbar with \"Cut\", \"Copy\", \"Paste\" and \"Select all\". A magnifier is left out.",
       "The toolbar shows only what can act: \"Copy\" and \"Select all\" while `readOnly`, neither \"Cut\" nor \"Copy\" for a password, and no \"Paste\" with an empty clipboard.",

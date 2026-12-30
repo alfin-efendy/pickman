@@ -1,11 +1,15 @@
 // What the cases of design/components/badge.json cannot say.
 
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
 import 'package:pickman/src/behavior/curve.dart';
 import 'package:pickman/src/behavior/spring.dart';
+import 'package:pickman/src/shared/exchange.dart';
+import 'package:pickman/src/shared/part.dart';
 import 'package:pickman/src/shared/spinner_ring.dart';
 
 import '../shared/stage.dart';
@@ -43,6 +47,13 @@ void main() {
   );
 
   Rect of(WidgetTester tester, String text) => tester.getRect(find.text(text));
+
+  /// How much of a label is seen, by all that it stands in.
+  double seen(WidgetTester tester, String text) => tester
+      .widgetList<Opacity>(
+        find.ancestor(of: find.text(text), matching: find.byType(Opacity)),
+      )
+      .fold(1, (all, one) => all * one.opacity);
 
   group('a new label', () {
     const red = Color(0xFFB00020);
@@ -87,6 +98,50 @@ void main() {
       expect(tester.getSize(badge).height, 24);
     });
 
+    testWidgets('fades with its movement, and so does the old one', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app(const PmBadge(label: 'Off')));
+      expect(seen(tester, 'Off'), 1);
+      await tester.pumpWidget(app(const PmBadge(label: 'On')));
+      for (var at = 0; at < 120; at += 30) {
+        if (at > 0) await tester.pump(const Duration(milliseconds: 30));
+        final left = curveAt(motion.curveOut, at / 120);
+        expect(seen(tester, 'Off'), closeTo(1 - left, 0.001), reason: '$at');
+        expect(seen(tester, 'On'), closeTo(swap(at + 0.0), 0.001));
+      }
+      await tester.pump(const Duration(milliseconds: 30));
+      expect(find.text('Off'), findsNothing);
+
+      // The spring goes further than its end, and the opacity does not.
+      var furthest = 0.0;
+      for (var at = 140; at < 600; at += 20) {
+        await tester.pump(const Duration(milliseconds: 20));
+        furthest = math.max(furthest, swap(at + 0.0));
+        expect(seen(tester, 'On'), inInclusiveRange(0, 1));
+      }
+      expect(furthest, greaterThan(1));
+      await tester.pumpAndSettle();
+      expect(seen(tester, 'On'), 1);
+    });
+
+    for (final reduced in [false, true]) {
+      testWidgets('lets the old one leave each time, also the next one'
+          '${reduced ? ', at once under reduced motion' : ''}', (tester) async {
+        Widget at(String label) => app(PmBadge(label: label), reduced: reduced);
+        await tester.pumpWidget(at('One'));
+        for (final (old, label) in [('One', 'Two'), ('Two', 'Three')]) {
+          await tester.pumpWidget(at(label));
+          if (reduced) expect(find.text(old), findsNothing);
+          await tester.pump(ms60);
+          expect(seen(tester, label), inExclusiveRange(0, 1));
+          if (!reduced) expect(seen(tester, old), inExclusiveRange(0, 1));
+          await tester.pumpAndSettle();
+          expect(find.byType(Text), findsOneWidget);
+        }
+      });
+    }
+
     testWidgets('is cut off at the edges of the badge while it comes', (
       tester,
     ) async {
@@ -103,6 +158,107 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets(
+      'and the old one stay in the place of the label while a Spinner '
+      'or an icon comes or goes',
+      (tester) async {
+        const not = PmBadge(
+          label: 'Not connected',
+          variant: PmBadgeVariant.destructive,
+        );
+        const loads = PmBadge(label: 'Connecting…', loading: true);
+        const done = PmBadge(
+          label: 'Connected',
+          variant: PmBadgeVariant.success,
+        );
+        const shows = PmBadge(
+          label: 'On',
+          variant: PmBadgeVariant.success,
+          icon: PmIcon(PmIcons.check),
+        );
+        for (final (from, to) in [
+          (not, loads),
+          (loads, not),
+          (loads, done),
+          (not, shows),
+          (shows, not),
+          (shows, loads),
+        ]) {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(app(from));
+          await tester.pumpWidget(app(to));
+          var passed = 0;
+          for (var at = 0; at < 400; at += 15) {
+            if (at > 0) await tester.pump(const Duration(milliseconds: 15));
+            final place = tester.getRect(badge);
+            // What one sees of the Spinner and of the icon, each in the room that it has so far.
+            final fronts = find.descendant(
+              of: badge,
+              matching: find.byWidgetPredicate(
+                (part) =>
+                    part is Part &&
+                    (part.name == 'spinner' || part.name == 'icon'),
+              ),
+            );
+            var start = place.left + 8;
+            for (final front in fronts.evaluate()) {
+              final slot = tester.getRect(
+                find
+                    .ancestor(
+                      of: find.byElementPredicate((one) => one == front),
+                      matching: find.byType(ClipRect),
+                    )
+                    .first,
+              );
+              start = math.max(start, slot.right);
+            }
+            final room = tester.getRect(find.byType(Exchange));
+            final texts = find
+                .descendant(of: badge, matching: find.byType(Text))
+                .evaluate();
+            passed += texts.length - 1;
+            expect(
+              room.left,
+              greaterThan(start - 0.01),
+              reason: 'after $at ms',
+            );
+            expect(room.right, lessThan(place.right - 8 + 0.01));
+            // On its way each of them is cut at the edges of that room.
+            final box = tester.renderObject(
+              find
+                  .descendant(
+                    of: find.byType(Exchange),
+                    matching: find.byWidgetPredicate(
+                      (one) => one is MultiChildRenderObjectWidget,
+                    ),
+                  )
+                  .first,
+            );
+            for (final text in texts) {
+              final shown = tester.getRect(
+                find.byElementPredicate((one) => one == text),
+              );
+              final isInside =
+                  shown.left > room.left - 0.01 &&
+                  shown.right < room.right + 0.01;
+              RenderObject child = text.renderObject!;
+              while (child.parent != box) {
+                child = child.parent!;
+              }
+              final cut = box.describeApproximatePaintClip(child);
+              expect(
+                isInside ||
+                    (cut != null && (cut.width - room.width).abs() < 0.01),
+                isTrue,
+                reason: '${to.label} after $at ms: $shown in $room, cut $cut',
+              );
+            }
+          }
+          expect(passed, greaterThan(5), reason: to.label);
+        }
+      },
+    );
+
     testWidgets('wins over one that has not ended yet, and nothing piles up', (
       tester,
     ) async {
@@ -110,7 +266,11 @@ void main() {
       await tester.pumpWidget(app(const PmBadge(label: 'Two')));
       await tester.pump(ms16);
       final at = of(tester, 'Two').top;
+      final before = seen(tester, 'Two');
+      expect(before, inExclusiveRange(0, 0.5));
       await tester.pumpWidget(app(const PmBadge(label: 'Three')));
+      expect(seen(tester, 'Two'), closeTo(before, 0.001), reason: 'no flash');
+      expect(seen(tester, 'Three'), 0);
       expect(find.text('One'), findsNothing);
       expect(of(tester, 'Two').top, closeTo(at, 0.001), reason: 'no jump');
       expect(find.text('Three'), findsOneWidget);
@@ -158,17 +318,45 @@ void main() {
       expect(tester.hasRunningAnimations, isFalse);
     });
 
-    testWidgets('is there at once under reduced motion', (tester) async {
-      await tester.pumpWidget(app(const PmBadge(label: 'Off'), reduced: true));
-      await tester.pumpWidget(
-        app(const PmBadge(label: 'Switched on'), reduced: true),
-      );
-      expect(find.text('Off'), findsNothing);
-      final text = of(tester, 'Switched on');
-      expect(text.center, tester.getCenter(badge));
-      expect(tester.getSize(badge).width, text.width + 16);
-      expect(tester.hasRunningAnimations, isFalse);
-    });
+    testWidgets(
+      'fades in in its place under reduced motion, and the old one is gone at '
+      'once',
+      (tester) async {
+        await tester.pumpWidget(
+          app(const PmBadge(label: 'Off'), reduced: true),
+        );
+        await tester.pumpWidget(
+          app(const PmBadge(label: 'Switched on'), reduced: true),
+        );
+        for (final at in [0, 60]) {
+          if (at > 0) await tester.pump(ms60);
+          final text = of(tester, 'Switched on');
+          expect(text.center, tester.getCenter(badge));
+          expect(tester.getSize(badge).width, text.width + 16);
+          expect(find.text('Off'), findsNothing);
+          expect(seen(tester, 'Switched on'), closeTo(swap(at + 0.0), 0.001));
+        }
+        await tester.pumpAndSettle();
+        expect(seen(tester, 'Switched on'), 1);
+      },
+    );
+
+    testWidgets(
+      'goes on when the user asks for reduced motion, and the old one '
+      'is gone',
+      (tester) async {
+        await tester.pumpWidget(app(const PmBadge(label: 'Off')));
+        await tester.pumpWidget(app(const PmBadge(label: 'On')));
+        await tester.pump(ms60);
+        final before = seen(tester, 'On');
+        await tester.pumpWidget(app(const PmBadge(label: 'On'), reduced: true));
+        expect(of(tester, 'On').center.dy, tester.getCenter(badge).dy);
+        expect(seen(tester, 'On'), closeTo(before, 0.001));
+        expect(find.text('Off'), findsNothing);
+        await tester.pumpAndSettle();
+        expect(seen(tester, 'On'), 1);
+      },
+    );
 
     testWidgets('does not move when the text size changes', (tester) async {
       Widget at(double scale) => app(

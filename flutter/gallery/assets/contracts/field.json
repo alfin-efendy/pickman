@@ -15,7 +15,7 @@
   },
   "options": {
     "label": { "type": "string", "required": true, "about": "Becomes the name of the control. Checkbox, Switch and Toggle keep their own label as their name." },
-    "control": { "type": "content", "required": true, "about": "Any control of the kit." },
+    "control": { "type": "content", "required": true, "about": "Any control of the kit but Tabs, which switch between parts of a page and have no `disabled` of their own." },
     "description": { "type": "string", "about": "A help text below the control." },
     "error": { "type": "string", "about": "Takes the place of the description and makes the control invalid." },
     "required": { "type": "boolean", "default": false, "about": "Announced only." },

@@ -683,6 +683,63 @@ test.describe("a page from a server whose scripts come late", () => {
   })
 })
 
+for (const svelte of ["newest", "oldest"] as const)
+  test.describe(`with the ${svelte} Svelte, a page from a server whose scripts come late`, () => {
+    test.use({ svelte })
+
+    for (const id of ["button", "link", "in-a-card"])
+      test(`keeps the focus on #${id}`, async ({ asleep: { page, wake } }) => {
+        const control = page.locator(`#${id}`)
+        await control.focus()
+        await control.evaluate((it) => {
+          const told: string[] = []
+          for (const type of ["focus", "blur"]) it.addEventListener(type, () => told.push(type))
+          Object.assign(window, { focused: { it, told } })
+        })
+        await wake()
+        await expect(control).toBeFocused()
+        expect(
+          await control.evaluate((it) => {
+            const { focused } = window as never as { focused: { it: Element; told: string[] } }
+            return { isSame: focused.it === it, told: focused.told }
+          }),
+        ).toEqual({ isSame: true, told: [] })
+      })
+
+    test("has disabled what stands in a disabled fieldset, and dims it with the scripts", async ({
+      asleep: { page, wake },
+    }) => {
+      const look = (id: string) =>
+        page.locator(`#off-${id}`).evaluate((it) => ({
+          disabled: it.matches(":disabled, [aria-disabled=true]:not([href])"),
+          opacity: getComputedStyle(it).opacity,
+          states: it.getAttributeNames().filter((name) => name.startsWith("data-state-")),
+        }))
+      const all = ["toggle", "button", "switch"]
+      // No server knows of the fieldset. The browser disables what is no link.
+      for (const id of all) expect(await look(id), id).toEqual({ disabled: true, opacity: "1", states: [] })
+      await wake()
+      for (const id of [...all, "link"]) {
+        await page.locator(`#off-${id}`).hover({ force: true })
+        await expect(page.locator(`#off-${id}`), id).toHaveCSS("opacity", "0.5")
+        expect((await look(id)).disabled, id).toBe(true)
+        expect((await look(id)).states, id).toEqual(["data-state-disabled"])
+      }
+    })
+
+    for (const [what, text] of [
+      ["#text", "Shown in shared sessions."],
+      ["#card [data-part=title]", "Account"],
+    ] as const)
+      test(`keeps the text selected in ${what}`, async ({ asleep: { page, wake } }) => {
+        const selected = () => page.evaluate(() => String(getSelection()).trim())
+        await page.locator(what).evaluate((it) => getSelection()!.selectAllChildren(it))
+        expect(await selected()).toBe(text)
+        await wake()
+        expect(await selected()).toBe(text)
+      })
+  })
+
 test.describe("a control in the document of another window", () => {
   /** The control in the frame, once it is drawn with its styles, and where its middle is on the page. */
   async function controlIn(page: Page, width: string) {
@@ -808,6 +865,38 @@ test("a control that is disabled loses the focus and its line, and has neither w
     expect(await statesOf(page)).toEqual([])
   })
 })
+
+for (const tabindex of [0, undefined, 2])
+  test(`a disabled link has no focus and no place in the order of Tab, when the application says ${tabindex ?? "nothing"}`, async ({
+    open,
+  }) => {
+    const given = tabindex === undefined ? {} : { tabindex }
+    const link = (page: Page) => page.locator("a[data-pressable]")
+    const isFocused = (page: Page) => link(page).evaluate((it) => it === document.activeElement)
+    for (const [name, options, off] of [
+      ["in-a-fieldset", { kind: "link", ...given }, "fieldset"],
+      ["in-a-fieldset", { kind: "link", ...given }, "disabled"],
+      ["in-a-field", { control: "button", own: { label: "Help", href: "#help", ...given } }, "disabled"],
+    ] as const)
+      await open(name, { with: options }, async (page) => {
+        const how = `${name}, ${off}`
+        await page.keyboard.press("Tab")
+        await draw(page)
+        expect(await isFocused(page), how).toBe(true)
+        // It gives up the focus that it has, and gets none until it is enabled again.
+        await set(page, { [off]: true })
+        await settle(page)
+        expect(await isFocused(page), how).toBe(false)
+        await page.keyboard.press("Tab")
+        await page.keyboard.press("Shift+Tab")
+        expect(await isFocused(page), how).toBe(false)
+        expect(await link(page).getAttribute("tabindex"), how).toBe(null)
+        await set(page, { [off]: false })
+        await settle(page)
+        expect(await isFocused(page), how).toBe(false)
+        expect(await link(page).getAttribute("tabindex"), how).toBe(String(tabindex ?? 0))
+      })
+  })
 
 test("a control inside its label is pressed once, by the text and by itself", async ({ open }) => {
   await open("with-a-label", {}, async (page) => {

@@ -11,12 +11,11 @@ use core::time::Duration;
 use egui::accesskit::Role;
 use egui::emath::{GuiRounding as _, TSTransform};
 use egui::epaint::ClippedShape;
-use egui::epaint::shape_transform::adjust_colors;
 use egui::scroll_area::{self, ScrollArea};
 use egui::style::{FadeOut, ScrollFadeStyle, ScrollStyle};
 use egui::{
-    Align as Along, Color32, Context, Event, FocusDirection, HighlightState, Id, Key, LayerId, Layout, Pos2,
-    Rect, Sense, Shape, Ui, UiBuilder, Vec2, pos2, vec2,
+    Align as Along, Context, Event, FocusDirection, HighlightState, Id, Key, LayerId, Layout, Pos2, Rect,
+    Sense, Shape, Ui, UiBuilder, Vec2, pos2, vec2,
 };
 use pickman_behavior::placement::{Align, PanelSize, Place, Placed, Side, grows_from, place_panel_on_screen};
 use pickman_behavior::presence::{Passage, Presence, PresenceStage};
@@ -24,6 +23,7 @@ use pickman_behavior::spring::Transition;
 use pickman_tokens::{BoxShadow, Color, Colors, Cubic};
 
 use super::drawn_late::in_tab_order;
+use super::exchange::fade;
 use super::focus::focused_by_press;
 use super::look::{Movement, Reduced};
 use super::part::{hide_parts, marked, part};
@@ -40,9 +40,6 @@ pub use stack::{PanelClose, PanelKind, PanelStack, StackedPanel, panel_stack};
 
 /// Sizes and places that differ less are the same.
 const NEAR: f32 = 0.01;
-
-/// How wide the line of a panel is, as section 1 of the components says where a contract gives no width.
-const LINE: f32 = 1.0;
 
 /// What a component says of its panel, in every frame.
 #[derive(Clone, Copy, Debug)]
@@ -89,6 +86,7 @@ pub enum PanelFocus {
 pub struct PanelLook {
     pub fill: Color,
     pub line: Color,
+    pub line_width: f32,
     pub shadow: BoxShadow,
     pub radius: f32,
     pub padding: Vec2,
@@ -505,7 +503,7 @@ impl PanelState {
         if let Some(size) = self.size {
             // It would stand out of the round corners.
             let place = Rect::from_min_size(corner, vec2(size.x, size.y.min(max_height)));
-            area = area.scroll_bar_rect(place.shrink2(vec2(LINE, look.radius)));
+            area = area.scroll_bar_rect(place.shrink2(vec2(look.line_width, look.radius)));
         }
         let spacing = ui.spacing().clone();
         ui.spacing_mut().scroll = ScrollStyle {
@@ -540,7 +538,7 @@ impl PanelState {
             radius: look.radius,
             fill: Some(look.fill),
             line: Some(look.line),
-            line_width: LINE,
+            line_width: look.line_width,
             ..Surface::default()
         };
         surface.paint_at(&ui, place, [below, above]);
@@ -602,14 +600,7 @@ impl PanelState {
             return;
         }
         each_shape(ctx, self.layer, |clipped| {
-            if opacity < 1.0 {
-                adjust_colors(&mut clipped.shape, move |color: &mut Color32| {
-                    // The letters of a text have none yet. They get that of the whole text.
-                    if *color != Color32::PLACEHOLDER {
-                        *color = color.gamma_multiply(opacity);
-                    }
-                });
-            }
+            fade(&mut clipped.shape, opacity);
             // egui puts each shape on whole pixels first. After it was moved, it would jump from one to the next.
             clipped.clip_rect = transform.mul_rect(clipped.clip_rect);
             clipped.transform_after_tessellation = transform * clipped.transform_after_tessellation;

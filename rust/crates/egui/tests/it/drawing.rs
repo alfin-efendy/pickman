@@ -275,6 +275,7 @@ fn a_component_to_come_draws_a_pill_and_an_exchange_as_its_ticket_calls_them() {
             origin: rect.min,
             leaves: &WAY,
             enters: &WAY,
+            fades: None,
         };
         let drawn = exchange(ui, Id::unique("exchange"), key, |ui| {
             ui.painter().rect_filled(rect, 0.0, Color32::BLUE);

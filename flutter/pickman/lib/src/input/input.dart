@@ -80,6 +80,7 @@ class PmInput extends StatelessWidget {
         placeholder: look.placeholderText(mono: mono),
         placeholderColor: look.placeholderColor(),
         caret: look.caretColor(),
+        caretWidth: look.caretWidth(),
         selection: look.selectionFill(),
       ),
       label: label,
@@ -90,6 +91,7 @@ class PmInput extends StatelessWidget {
       invalid: invalid,
       disabled: disabled,
       focusNode: focusNode,
+      pressArea: look.pressArea(),
       keyboard: switch (kind) {
         PmInputKind.text ||
         PmInputKind.password ||

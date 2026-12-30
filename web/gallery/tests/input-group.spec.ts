@@ -383,6 +383,20 @@ test.describe("a disabled Input Group", () => {
     })
   })
 
+  test("takes a link out of the order of Tab, whatever place the application gave it", async ({ open }) => {
+    const endButtons = [{ ...RESET, href: "#reset", tabindex: 0 }]
+    await open(GROUP, { with: { endButtons } }, async (page) => {
+      await part(page, "button/Reset").focus()
+      await set(page, { own: { disabled: true } })
+      expect(await isFocused(page, "button/Reset")).toBe(false)
+      await part(page, "button/Reset").evaluate((element) => element.focus())
+      expect(await isFocused(page, "button/Reset")).toBe(false)
+      await part(page, "other").focus()
+      await page.keyboard.press("Tab")
+      expect(await page.locator(":focus").textContent()).toBe("Behind")
+    })
+  })
+
   test("dims a Button that is disabled alone, and readOnly disables none", async ({ open }) => {
     const endButtons = [{ ...RESET, disabled: true }, { label: "Go" }]
     await open(GROUP, { with: { endButtons, own: { readOnly: true } } }, async (page) => {

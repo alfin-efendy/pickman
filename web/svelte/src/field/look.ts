@@ -6,7 +6,7 @@ import type { Snippet } from "svelte"
 export type FieldOptions = {
   /** Becomes the name of the control. Checkbox, Switch and Toggle keep their own label as their name. */
   label: string
-  /** Any control of the kit. */
+  /** Any control of the kit but Tabs, which switch between parts of a page and have no `disabled` of their own. */
   children: Snippet
   /** A help text below the control. */
   description?: string | undefined

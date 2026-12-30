@@ -257,6 +257,22 @@ void main() {
     });
   });
 
+  testWidgets('hides the caret that a text field of the kit draws', (
+    tester,
+  ) async {
+    final seen = await see(
+      tester,
+      exampleOf((_, _) => const PmTextarea(label: 'Notes'), const {
+        'do': [
+          {'focus': 'control'},
+        ],
+      }),
+    );
+    // Where the first letter would be, inside its padding.
+    const inside = Rect.fromLTWH(_edge + 8, _edge + 12, 20, 16);
+    expect(seen.colorsIn(inside), {PmColors.light.background});
+  });
+
   for (final (name, mount, steps, reason)
       in <(String, Mount, List<Json>, String)>[
         (
