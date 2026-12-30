@@ -136,7 +136,9 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
 - A press belongs to its control and not to its place. It is over, and does not come back, when the control is disabled,
   has moved away from under the pointer or is gone. What the user saw in the last frame decides what a press meets. So a
   control whose id may be automatic calls `pressable_as` with `name_of(self.id, label, &field)`: another one that gets its
-  id with its place has another name. What only shows behind a control ends its press with `end_press`.
+  id with its place has another name. That name leaves out the digits, because a label may count something while it is
+  held. So two controls whose labels differ only in a number need an `.id(…)`, or the press goes from one to the other.
+  What only shows behind a control ends its press with `end_press`.
 - Only the first pass of a frame gets its events, and only the last one counts. So what a pass finds out about a state is
   kept beside how the last frame ended, and the next pass begins with that again. What only a discarded pass has kept is
   gone.

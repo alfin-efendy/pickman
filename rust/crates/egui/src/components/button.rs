@@ -91,7 +91,9 @@ impl<'a> Button<'a> {
         self
     }
 
-    /// Its id in egui, such as for a Label that names it. Without one, its place in the window gives it.
+    /// Its id in egui, such as for a Label that names it. Without one, its place in the window gives it. Buttons of a
+    /// list whose labels differ only in a number, such as "Delete 1" and "Delete 2", need one: a press that is held on
+    /// the first would else go to the second when that comes to its place.
     #[must_use]
     pub fn id(mut self, id: Id) -> Self {
         self.id = Some(id);
