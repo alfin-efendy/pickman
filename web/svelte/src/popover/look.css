@@ -8,7 +8,7 @@
 
     .pm-popover-panel:where(:scope, :scope *) {
       box-sizing: border-box;
-      box-shadow: inset 0 0 0 1px var(--pm-popover-panel-line), var(--pm-popover-panel-shadow);
+      box-shadow: inset 0 0 0 var(--pm-popover-panel-line-width) var(--pm-popover-panel-line), var(--pm-popover-panel-shadow);
       --pm-popover-panel-offset: 8px;
       max-width: 320px;
       padding-inline: var(--pm-space-s16);
@@ -16,6 +16,7 @@
       border-radius: var(--pm-radius-panel);
       background-color: var(--pm-color-background);
       --pm-popover-panel-line: var(--pm-color-border);
+      --pm-popover-panel-line-width: 1px;
       --pm-popover-panel-shadow: var(--pm-shadow-panel);
     }
   }
