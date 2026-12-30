@@ -26,7 +26,7 @@ fn panel(ui: &mut Ui, options: &mut Options, _: &mut Emit<'_>) {
     let is_open = options.flag("open") == Some(true);
     let openings = openings(ui, is_open);
     let leaves = options.text("leaves").unwrap_or_default();
-    if is_open {
+    if is_open && leaves != "out the panel" {
         let id = Id::unique("panel");
         let id = if leaves == "a layer" {
             id.with(openings)
@@ -36,7 +36,7 @@ fn panel(ui: &mut Ui, options: &mut Options, _: &mut Emit<'_>) {
         Area::new(id).order(Order::Foreground).show(ui.ctx(), |ui| {
             piece(ui, "panel", SIZE, Sense::click());
         });
-        if leaves == "a value" {
+        if leaves == "a value" || leaves == "a value now and then" && openings % 3 == 0 {
             ui.data_mut(|data| data.insert_temp(id.with(openings), openings));
         }
     } else if leaves == "a request" && openings > 100 {
@@ -62,6 +62,20 @@ fn a_panel_that_keeps_one_value_for_each_opening_is_found() {
         "{said}"
     );
     assert!(!said.contains("layers"), "{said}");
+}
+
+#[test]
+fn a_panel_that_keeps_a_value_only_at_every_third_opening_is_found() {
+    let said = swept("a value now and then");
+    assert!(said.contains("after 200 openings egui remembers "), "{said}");
+}
+
+#[test]
+fn a_page_on_which_nothing_opens_is_found() {
+    assert_eq!(
+        swept("out the panel"),
+        "trial, panel: nothing opens when `open` is set"
+    );
 }
 
 #[test]

@@ -107,7 +107,7 @@ two sweeps go over every page with it, so a new page needs no line there.
   own, to scale it, ties the two with `ctx.set_sublayer`.
 - `sweeps::every_page_that_opens_leaves_nothing_behind` takes one example of each page whose contract has the option
   `open`, opens and closes it 200 times, and counts the values of egui, those of the kit and the layers. It sets
-  `open` in the options, so the example has to be one that the gallery mounts.
+  `open` in the options, so the example has to be one that the gallery mounts. It fails when nothing opens.
 - `49-rust-sweeps.ts` names the page and the example. In `rust/`, `cargo test --package pickman-gallery
   --test it sweeps::every` runs all of them.
 - The first example of a page is written by hand, so no step of it can be `set`.
@@ -196,6 +196,13 @@ Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Pre
   `closes`. What the application lays over the panel, such as the list of a ComboBox, belongs to the panel.
 - `PanelKind` gives the place in the stack: dialogs, other panels, tooltips, toasts. A panel stands above the one that
   its trigger stands in, whatever their kinds.
+- What is special about a kind comes from the component: `focus` says which control gets the focus first,
+  `closes_with_tab` what Tab does, `role` what it is. Closing gives the focus back to the trigger, unless that is
+  disabled.
+- A panel is placed in `content_rect` of egui, which leaves out what a notch or a status bar covers.
 - What is known of a panel is kept until it is gone, in the plugin of `panel/stack.rs`, and `remembered(ctx)` counts it.
-  Nothing of a panel goes into `ctx.data`.
+  In `ctx.data` stands only how far egui has scrolled it, and that is taken away when it opens anew.
+- On the live page of the gallery everything starts closed, because open examples would take each other's presses. Alone,
+  for the cases, the pictures and the sweeps, an example stands as `design/gallery/` says. `mounted` sees to that, and an
+  example that a person writes asks `starts_open(ui)` from `pages.rs` for the first value of `open`.
 - egui knows an opacity only for each shape alone. So while a panel fades, a little of its shadow shines through it.

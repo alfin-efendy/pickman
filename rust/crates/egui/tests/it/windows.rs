@@ -9,7 +9,7 @@ use egui::{
 };
 use pickman_egui::shared::{Part, PressOptions, drawn, part, pressable, record_parts};
 use pickman_egui::{
-    Button, Checkbox, Item, Label, Separator, SeparatorOrientation, Tabs, TabsItem, ToggleGroup,
+    Button, Checkbox, Item, Label, Popover, Separator, SeparatorOrientation, Tabs, TabsItem, ToggleGroup,
     ToggleGroupItem, Typography,
 };
 
@@ -339,4 +339,34 @@ fn a_part_of_one_window_is_not_one_of_the_other() {
         first.iter().map(|part| part.rect.width()).collect::<Vec<_>>(),
         [40.0]
     );
+}
+
+#[test]
+fn a_panel_opens_in_one_window_only_and_closes_there() {
+    let id = Id::unique("same");
+    let mut windows = Windows::open(|ui, _| {
+        ui.add_space(100.0);
+        let popover = Popover::new("Settings").id(id).trigger(|ui| {
+            Button::new("Settings").show(ui);
+        });
+        popover.show(ui, |ui| {
+            Button::new("Inside").show(ui);
+        });
+    });
+    let is_open = |parts: &[Vec<Part>; 2]| {
+        [0, 1].map(|window: usize| parts[window].iter().any(|part| part.name == "panel"))
+    };
+    let at = windows.part(0, "trigger").center();
+    windows.press(at, Vec2::ZERO, 1);
+    windows.wait(30);
+    assert_eq!(is_open(&windows.parts), [true, false]);
+    // A key and a press in the other window are not meant for it.
+    let escape = || vec![key_event(Key::Escape, true, false)];
+    windows.frames([Vec::new(), escape()]);
+    windows.frames([Vec::new(), vec![button(pos2(500.0, 500.0), true)]]);
+    windows.wait(3);
+    assert_eq!(is_open(&windows.parts), [true, false]);
+    windows.frames([escape(), Vec::new()]);
+    windows.wait(30);
+    assert_eq!(is_open(&windows.parts), [false, false]);
 }

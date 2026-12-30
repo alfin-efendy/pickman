@@ -141,14 +141,14 @@ pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Pres
         scale.motion.toward(ui.ctx(), id.with("scale"), target)
     });
     let trigger = Trigger {
-        control: may_focus.then_some(id),
+        control: (may_focus && response.enabled()).then_some(id),
         place: rect,
         area: response.interact_rect,
         layer: response.layer_id,
         states,
         fires,
     };
-    TriggerScope::tell(ui, trigger);
+    TriggerScope::tell(ui, id, trigger);
     Press {
         response,
         states,

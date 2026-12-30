@@ -103,8 +103,8 @@ pub(super) struct OfWindow {
     last: Vec<Open>,
     /// What the user has closed in this pass.
     closed: Vec<(Id, PanelClose)>,
-    /// A finger that went down beside a panel, and has not moved away since.
-    finger: Option<(Id, Pos2)>,
+    /// A finger that went down beside a panel, and has not moved away since. With the turn of that panel.
+    finger: Option<(u64, Pos2)>,
     /// A control that has got the focus back while the pointer was still down. egui takes it again when the
     /// pointer lets go elsewhere.
     pub gives_back: Option<Id>,
@@ -222,10 +222,10 @@ impl OfWindow {
                 } => {
                     let beside = beside(ctx, &open, pos);
                     // A finger may still scroll the page.
-                    self.finger = beside.filter(|_| is_finger).map(|panel| (panel, pos));
+                    self.finger = beside.filter(|_| is_finger).map(|panel| (panel.turn, pos));
                     beside
                         .filter(|_| !is_finger)
-                        .map(|panel| (panel, PanelClose::Outside))
+                        .map(|panel| (panel.layer.id, PanelClose::Outside))
                 }
                 Event::PointerMoved(pos) => {
                     self.finger = self.finger.filter(|(_, from)| from.distance(pos) <= most);
@@ -236,7 +236,10 @@ impl OfWindow {
                 } => {
                     let finger = self.finger.take();
                     let lifted = finger.filter(|(_, from)| from.distance(pos) <= most);
-                    lifted.map(|(panel, _)| (panel, PanelClose::Outside))
+                    // Another panel may have opened since, or this one have closed.
+                    let top = closing_with_a_press(&open);
+                    let top = top.filter(|top| lifted.is_some_and(|(turn, _)| turn == top.turn));
+                    top.map(|top| (top.layer.id, PanelClose::Outside))
                 }
                 Event::PointerGone => {
                     self.finger = None;
@@ -273,12 +276,17 @@ impl OfWindow {
     }
 }
 
-/// The topmost panel that closes with a press, when the pointer goes down beside it.
-fn beside(ctx: &Context, open: &[Open], at: Pos2) -> Option<Id> {
-    let top = open.iter().rfind(|open| open.kind <= PanelKind::Panel)?;
-    let id = Some(top.layer.id);
+/// The topmost panel that a press beside it closes. That is no Tooltip and no Toast.
+fn closing_with_a_press(open: &[Open]) -> Option<Open> {
+    let mut open = open.iter();
+    open.rfind(|open| open.kind <= PanelKind::Panel).copied()
+}
+
+/// The same when the pointer goes down beside it.
+fn beside(ctx: &Context, open: &[Open], at: Pos2) -> Option<Open> {
+    let top = closing_with_a_press(open)?;
     let Some(layer) = ctx.layer_id_at(at) else {
-        return id;
+        return Some(top);
     };
     if let Some((trigger, area)) = top.trigger
         && trigger == layer
@@ -296,7 +304,7 @@ fn beside(ctx: &Context, open: &[Open], at: Pos2) -> Option<Id> {
             layer.order >= top.layer.order && place(layer) > place(top.layer)
         })
     };
-    id.filter(|_| !is_inside)
+    (!is_inside).then_some(top)
 }
 
 /// Those that were drawn, from the bottom to the top. A panel stands above all of its kind that were opened before

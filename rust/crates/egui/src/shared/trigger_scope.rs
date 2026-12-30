@@ -25,7 +25,8 @@ pub struct TriggerScope {
 /// The trigger of a panel, as it was drawn in this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Trigger {
-    /// The control in it, which gets the focus back. None when no control of the kit stands there.
+    /// The control in it, which gets the focus back. None when no control of the kit stands there, and when it is
+    /// disabled or takes no focus.
     pub control: Option<Id>,
     /// Where it stands in the window.
     pub place: Rect,
@@ -79,13 +80,11 @@ impl TriggerScope {
     }
 
     /// Tells every panel around `ui` what its trigger does. Of several controls the first one is the trigger.
-    pub(super) fn tell(ui: &Ui, trigger: Trigger) {
+    pub(super) fn tell(ui: &Ui, control: Id, trigger: Trigger) {
         for scope in Self::around(ui) {
             scope.told.lock().get_or_insert(trigger);
         }
-        if let (Some(control), Some(expanded)) =
-            (trigger.control, Self::around(ui).find_map(|scope| scope.expanded))
-        {
+        if let Some(expanded) = Self::around(ui).find_map(|scope| scope.expanded) {
             ui.ctx()
                 .accesskit_node_builder(control, |node| node.set_expanded(expanded));
         }

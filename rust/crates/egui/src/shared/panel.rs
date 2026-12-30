@@ -9,11 +9,11 @@ use egui::accesskit::Role;
 use egui::emath::{GuiRounding as _, TSTransform};
 use egui::epaint::ClippedShape;
 use egui::epaint::shape_transform::adjust_colors;
-use egui::scroll_area::ScrollArea;
+use egui::scroll_area::{self, ScrollArea};
 use egui::style::{ScrollAnimation, ScrollFadeStyle, ScrollStyle};
 use egui::{
-    Align as Along, Color32, Context, Event, FocusDirection, Id, Key, LayerId, Layout, Pos2, Rect, Sense,
-    Shape, Ui, UiBuilder, Vec2, pos2, vec2,
+    Align as Along, Color32, Context, Event, FocusDirection, Id, IdSalt, Key, LayerId, Layout, Pos2, Rect,
+    Sense, Shape, Ui, UiBuilder, Vec2, pos2, vec2,
 };
 use pickman_behavior::placement::{Align, PanelSize, Place, Placed, Side, grows_from, place_panel};
 use pickman_behavior::presence::{Passage, Presence, PresenceStage};
@@ -22,7 +22,7 @@ use pickman_tokens::{BoxShadow, Color, Colors, Cubic};
 
 use super::look::{Movement, Reduced};
 use super::part::{hide_parts, marked, part};
-use super::press::keep_focus;
+use super::press::{bring_into_view, keep_focus};
 use super::surface::Surface;
 use super::trigger_scope::Trigger;
 use crate::theme::{Theme, frame_time, soft_shadow};
@@ -54,12 +54,22 @@ pub struct PanelOptions<'a> {
     pub trigger: Option<Trigger>,
     pub side: Side,
     pub align: Align,
-    /// Whether opening moves the focus into the panel, and closing gives it back.
-    pub takes_focus: bool,
+    pub focus: PanelFocus,
     /// Whether Tab closes it when that leads out of it.
     pub closes_with_tab: bool,
     pub look: PanelLook,
     pub motion: PanelMotion,
+}
+
+/// Where the focus goes when a panel opens. When it closes, the trigger gets it back.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PanelFocus {
+    /// It stays where it is, as with a Tooltip.
+    Stays,
+    /// To the first control in the panel, or to the panel itself when there is none.
+    FirstControl,
+    /// To this control in the panel. When it is not there, as with `FirstControl`.
+    On(Id),
 }
 
 /// From the look of the component.
@@ -177,7 +187,7 @@ pub fn panel<R>(
     let rises = !state.is_open;
     if rises {
         state.is_open = true;
-        state.moves_focus = options.takes_focus;
+        state.moves_focus = options.takes_focus();
         state.turn = in_window(ctx, |window| {
             window.turns += 1;
             window.turns
@@ -209,6 +219,12 @@ pub fn panel<R>(
     PanelAnswer {
         closes,
         inner: Some(inner),
+    }
+}
+
+impl PanelOptions<'_> {
+    fn takes_focus(&self) -> bool {
+        self.focus != PanelFocus::Stays
     }
 }
 
@@ -316,7 +332,7 @@ impl PanelState {
         let corner = corner_of(ctx, placed);
 
         // It takes the focus itself when nothing in it does. It keeps the focus when a control comes along.
-        let takes_focus = options.takes_focus && !self.has_controls;
+        let takes_focus = options.takes_focus() && !self.has_controls;
         let has_focus = ctx.memory(|memory| memory.has_focus(id));
         let sense = if takes_focus || has_focus {
             Sense::click()
@@ -332,18 +348,22 @@ impl PanelState {
             .accessibility_role(options.role)
             .accessibility_label(options.name);
         let mut ui = Ui::new(ctx.clone(), id, builder);
-        ui.set_clip_rect(window);
+        // Its shadow may reach below what covers the edges of the window.
+        ui.set_clip_rect(ctx.viewport_rect());
 
         let [shadow, below] = [(); 2].map(|()| ui.painter().add(Shape::Noop));
+        // egui itself keeps one state for all windows.
+        let salt = ("panel", ctx.viewport_id());
         let mut area = ScrollArea::both()
-            // egui itself keeps one state for all windows.
-            .id_salt(("panel", ctx.viewport_id()))
+            .id_salt(salt)
             .max_height(max_height)
             .min_scrolled_width(0.0)
             .min_scrolled_height(0.0)
             .content_margin(0.0);
         if is_new {
-            area = area.scroll_offset(Vec2::ZERO);
+            // Neither the place nor the speed of an earlier panel with this id counts.
+            let scrolled = ui.make_persistent_id(IdSalt::new(salt));
+            ctx.data_mut(|data| data.remove::<scroll_area::State>(scrolled));
         }
         if let Some(size) = self.size {
             // It would stand out of the round corners.
@@ -371,6 +391,11 @@ impl PanelState {
             ui.expand_to_include_rect(inside.min_rect().expand2(look.padding));
             if has_focus {
                 scroll_with_keys(ui, id, max_height);
+            }
+            if self.moves_focus
+                && let Some((_, first)) = self.first_focus(ctx, id, options)
+            {
+                bring_into_view(ui, first);
             }
             drawn
         });
@@ -460,13 +485,23 @@ impl PanelState {
         });
     }
 
+    /// The control in it that takes the focus when it opens, and its place.
+    fn first_focus(&self, ctx: &Context, id: Id, options: &PanelOptions<'_>) -> Option<(Id, Rect)> {
+        ctx.viewport(|viewport| {
+            let widgets = viewport.this_pass.widgets.get_layer(self.layer);
+            let controls = widgets.filter(|one| one.id != id && one.enabled && one.sense.is_focusable());
+            let controls: Vec<_> = controls.collect();
+            let wanted = controls
+                .iter()
+                .find(|one| options.focus == PanelFocus::On(one.id));
+            let control = wanted.or(controls.first())?;
+            Some((control.id, control.rect))
+        })
+    }
+
     /// Moves the focus into a panel that opens, and says when Tab has led out of it.
     fn move_focus(&mut self, ctx: &Context, id: Id, options: &PanelOptions<'_>) -> Option<PanelClose> {
-        let first = ctx.viewport(|viewport| {
-            let mut widgets = viewport.this_pass.widgets.get_layer(self.layer);
-            let first = widgets.find(|one| one.id != id && one.enabled && one.sense.is_focusable());
-            first.map(|first| first.id)
-        });
+        let first = self.first_focus(ctx, id, options).map(|(control, _)| control);
         self.has_controls = first.is_some();
         let focus = |to: Id| {
             ctx.memory_mut(|memory| memory.request_focus(to));
@@ -481,7 +516,7 @@ impl PanelState {
         let focused = ctx.memory(|memory| memory.focused());
         let had_focus = self.had_focus;
         self.had_focus = self.holds_focus(ctx, focused);
-        if !had_focus || self.had_focus || !options.takes_focus {
+        if !had_focus || self.had_focus || !options.takes_focus() {
             return None;
         }
         let via = ctx.memory(|memory| memory.focused_via());
@@ -548,7 +583,7 @@ fn give_focus_back(ctx: &Context, options: &PanelOptions<'_>, state: &PanelState
         None => state.had_focus,
     };
     let control = options.trigger.and_then(|trigger| trigger.control);
-    if let Some(control) = control.filter(|_| has_focus && options.takes_focus) {
+    if let Some(control) = control.filter(|_| has_focus && options.takes_focus()) {
         ctx.memory_mut(|memory| memory.request_focus(control));
         ctx.request_repaint();
         if ctx.input(|input| input.pointer.any_down()) {

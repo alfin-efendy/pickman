@@ -8,8 +8,8 @@ use egui::{Id, Key, Rect, Ui, UiBuilder, pos2, vec2};
 use pickman_behavior::placement::{Align, Side};
 use pickman_egui::Button;
 use pickman_egui::shared::{
-    PanelClose, PanelKind, PanelLook, PanelMotion, PanelMovements, PanelOptions, Trigger, TriggerScope,
-    panel, panel_stack, remembered, use_as,
+    PanelClose, PanelFocus, PanelKind, PanelLook, PanelMotion, PanelMovements, PanelOptions, Trigger,
+    TriggerScope, panel, panel_stack, remembered, use_as,
 };
 use pickman_tokens::{Colors, Radius, Shadow, Space};
 
@@ -20,7 +20,7 @@ struct One {
     name: &'static str,
     kind: PanelKind,
     is_modal: bool,
-    takes_focus: bool,
+    focus: PanelFocus,
     /// Its place on the page, from left to right.
     column: f32,
     open: Cell<bool>,
@@ -33,7 +33,11 @@ impl One {
             name,
             kind,
             is_modal: false,
-            takes_focus: kind <= PanelKind::Panel,
+            focus: if kind <= PanelKind::Panel {
+                PanelFocus::FirstControl
+            } else {
+                PanelFocus::Stays
+            },
             column,
             open: Cell::new(false),
             closed: RefCell::default(),
@@ -65,7 +69,7 @@ impl One {
             trigger,
             side: Side::Bottom,
             align: Align::Start,
-            takes_focus: self.takes_focus,
+            focus: self.focus,
             closes_with_tab: true,
             look: PanelLook {
                 fill: colors.background,
@@ -249,6 +253,33 @@ fn a_panel_that_takes_no_focus_leaves_it_where_it_is() {
     stage.key(Key::Escape);
     assert_eq!(stage.focus().as_deref(), Some("tooltip.control"));
     assert_eq!(*tooltip.closed.borrow(), [PanelClose::Escape]);
+}
+
+#[test]
+fn the_component_says_which_control_gets_the_focus_first() {
+    let wanted = Id::unique("wanted");
+    let is_there = Cell::new(true);
+    let one = One {
+        focus: PanelFocus::On(wanted),
+        ..One::new("one", PanelKind::Dialog, 0.0)
+    };
+    let mut stage = Stage::open(|ui| {
+        one.show_with(ui, |ui| {
+            named(ui, "second");
+            if is_there.get() {
+                use_as(ui, "wanted", |ui| Button::new("Wanted").id(wanted).show(ui));
+            }
+        });
+    });
+    for (there, name) in [(true, "wanted.control"), (false, "in one.control")] {
+        is_there.set(there);
+        one.open.set(true);
+        stage.rest();
+        assert_eq!(stage.focus().as_deref(), Some(name));
+        one.open.set(false);
+        stage.wait(400.0);
+        assert_eq!(stage.focus().as_deref(), Some("one.control"));
+    }
 }
 
 #[test]

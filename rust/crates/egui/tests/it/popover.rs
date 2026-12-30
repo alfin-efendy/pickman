@@ -8,14 +8,14 @@ use egui::{
     UiBuilder, Vec2, pos2, vec2,
 };
 use pickman_behavior::spring::{MotionStart, Transition, transition_at};
-use pickman_egui::shared::{FieldScope, panel_stack, use_as};
+use pickman_egui::shared::{FieldScope, PressOptions, panel_stack, part, pressable, take_room, use_as};
 use pickman_egui::theme::color32;
 use pickman_egui::{
     Button, ButtonSize, Mode, MotionPreference, Popover, PopoverAlign, PopoverEvent, PopoverSide, Theme,
 };
 use pickman_tokens::{Colors, Motion};
 
-use crate::stage::{Seen, Stage, assert_near, assert_same_place, button, light, tab_back};
+use crate::stage::{Seen, Stage, assert_near, assert_same_place, button, key_event, light, tab_back};
 
 const MOTION: Motion = Motion::BASE;
 const WINDOW: Rect = Rect::from_min_max(Pos2::ZERO, pos2(800.0, 600.0));
@@ -716,7 +716,7 @@ fn tab_past_its_last_control_goes_on_behind_the_trigger() {
         stage.key(Key::Tab);
         assert_eq!(stage.focus().as_deref(), Some("control 1.control"));
         assert!(held.open.get());
-        stage.frame(frame, vec![crate::stage::key_event(Key::Tab, true, false)]);
+        stage.frame(frame, vec![key_event(Key::Tab, true, false)]);
         held.assert_closed_once();
         stage.frame(frame, Vec::new());
         assert_eq!(stage.focus().as_deref(), Some("after.control"));
@@ -822,7 +822,7 @@ fn the_focus_moves_in_the_same_way_at_every_frame_rate() {
             stage.frame(ms, Vec::new());
             stage.focus().unwrap_or_default()
         };
-        let down = |key| crate::stage::key_event(key, true, false);
+        let down = |key| key_event(key, true, false);
         let went = [
             press(down(Key::Tab)),
             press(down(Key::Tab)),
@@ -1156,4 +1156,326 @@ fn it_stands_in_the_window() {
     let held = Held::default();
     let stage = held.opened();
     assert!(WINDOW.shrink(8.0).contains_rect(stage.part("panel")));
+}
+
+// What the reviews of the other platforms and of Input have found.
+
+#[test]
+fn it_keeps_its_distance_to_what_covers_the_edges_of_the_window() {
+    let held = Held::default();
+    held.controls.set(20);
+    held.side.set(PopoverSide::Right);
+    let mut stage = held.opened();
+    stage.covers(egui::epaint::MarginF32 {
+        left: 0.0,
+        right: 0.0,
+        top: 50.0,
+        bottom: 30.0,
+    });
+    let place = stage.part("panel");
+    assert_near(place.top(), 58.0, 0.01);
+    assert_near(place.bottom(), 562.0, 0.01);
+}
+
+#[test]
+fn a_press_that_began_in_it_presses_nothing_while_it_leaves() {
+    for opens_again in [false, true] {
+        let held = Held::default();
+        // The Button behind lies under the panel.
+        held.at.set(pos2(580.0, 40.0));
+        let mut stage = held.opened();
+        let inside = stage.part("control 0.control").center();
+        assert!(stage.part("after.control").contains(inside));
+        stage.press_down(inside);
+        stage.frame(16.0, vec![key_event(Key::Escape, true, false)]);
+        stage.wait(32.0);
+        if opens_again {
+            held.open.set(true);
+            stage.wait(32.0);
+        }
+        stage.let_go(inside);
+        stage.wait(400.0);
+        assert!(held.pressed.borrow().is_empty(), "{:?}", held.pressed.borrow());
+        assert_eq!(*held.events.borrow(), [PopoverEvent::OpenChange(false)]);
+        assert_eq!(held.open.get(), opens_again);
+    }
+}
+
+#[test]
+fn an_inner_one_goes_with_the_outer_one_and_takes_nothing_any_more() {
+    let (outer, inner) = (Held::default(), Held::default());
+    let mut stage = nested(&outer, &inner);
+    inner.pressed.borrow_mut().clear();
+    let inside = stage.part("control 0.control").center();
+    outer.open.set(false);
+    stage.frame(0.0, Vec::new());
+    assert!(panel_stack(&stage.ctx).panels.is_empty());
+    assert!(stage.nodes(Role::Dialog).is_empty());
+    stage.click(inside);
+    stage.key(Key::Escape);
+    assert!(inner.events.borrow().is_empty() && outer.events.borrow().is_empty());
+    assert!(inner.pressed.borrow().is_empty());
+    stage.wait(400.0);
+    assert!(surface(&stage).is_none());
+}
+
+#[test]
+fn its_first_control_comes_into_view_and_the_page_stays() {
+    let held = Held::default();
+    let mut stage = Stage::open(|ui| {
+        ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            let mut open = held.open.get();
+            Popover::new("Settings")
+                .open(&mut open)
+                .trigger(|ui| held.button(ui, "trigger"))
+                .show(ui, |ui| {
+                    ui.allocate_space(vec2(100.0, 900.0));
+                    held.button(ui, "first");
+                });
+            held.open.set(open);
+            ui.add_space(3000.0);
+        });
+    });
+    let trigger = stage.part("trigger.control");
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("trigger.control"));
+    stage.key(Key::Enter);
+    stage.wait(400.0);
+    assert_eq!(stage.focus().as_deref(), Some("first.control"));
+    let seen = stage.seen("first.control").expect("it is in view");
+    // With its focus line.
+    assert_same_place(seen, stage.part("first.control"));
+    assert!(seen.bottom() + 4.0 <= stage.part("panel").bottom());
+    assert_same_place(stage.part("trigger.control"), trigger);
+}
+
+/// A trigger that can be disabled, between two Buttons.
+fn with_disabled<'a>(held: &'a Held, disabled: &'a Cell<bool>) -> Stage<'a> {
+    Stage::open(|ui| {
+        held.button_at(ui, "before", pos2(100.0, 100.0));
+        let mut open = held.open.get();
+        let place = UiBuilder::new().max_rect(Rect::from_min_size(held.at.get(), vec2(200.0, 40.0)));
+        let answer = ui.scope_builder(place, |ui| {
+            let trigger = |ui: &mut Ui| {
+                let button = Button::new("Settings").disabled(disabled.get());
+                use_as(ui, "trigger", |ui| button.show(ui));
+            };
+            let popover = Popover::new("Settings").open(&mut open).trigger(trigger);
+            popover.show(ui, |ui| held.content(ui))
+        });
+        held.open.set(open);
+        held.events.borrow_mut().extend(answer.inner.events);
+        held.button_at(ui, "after", pos2(600.0, 100.0));
+    })
+}
+
+#[test]
+fn tab_leads_out_of_it_also_when_its_trigger_was_disabled_meanwhile() {
+    let ways: [(&[Event], Option<&str>); 3] = [
+        (
+            &[key_event(Key::Tab, true, false), key_event(Key::Tab, true, false)],
+            Some("after.control"),
+        ),
+        // A disabled trigger is skipped, as Shift and Tab do it everywhere.
+        (&[tab_back()], Some("before.control")),
+        (&[key_event(Key::Escape, true, false)], None),
+    ];
+    for (keys, wanted) in ways {
+        let (held, disabled) = (Held::default(), Cell::new(false));
+        let mut stage = with_disabled(&held, &disabled);
+        held.open.set(true);
+        stage.wait(400.0);
+        disabled.set(true);
+        stage.rest();
+        assert_eq!(stage.focus().as_deref(), Some("control 0.control"));
+        for key in keys {
+            stage.frame(16.0, vec![key.clone()]);
+            stage.rest();
+        }
+        held.assert_closed_once();
+        stage.wait(400.0);
+        assert_eq!(stage.focus().as_deref(), wanted);
+        assert_eq!(stage.node_of("trigger.control").is_expanded(), Some(false));
+    }
+}
+
+#[test]
+fn the_press_area_of_a_small_trigger_is_the_trigger() {
+    let (held, id) = (Held::default(), Id::unique("small"));
+    let mut stage = Stage::open(|ui| {
+        let mut open = held.open.get();
+        let trigger = |ui: &mut Ui| {
+            let rect = take_room(ui, vec2(12.0, 12.0));
+            let press = pressable(ui, id, rect, PressOptions::new(24.0));
+            part(ui, "small", &press.response);
+        };
+        let popover = Popover::new("Settings").open(&mut open).trigger(trigger);
+        let answer = popover.show(ui, |ui| held.content(ui));
+        held.open.set(open);
+        held.events.borrow_mut().extend(answer.events);
+    });
+    let small = stage.part("small");
+    let beside = small.right_center() + vec2(4.0, 0.0);
+    assert!(!small.contains(beside));
+    stage.click(beside);
+    stage.wait(400.0);
+    assert!(held.open.get());
+    held.events.borrow_mut().clear();
+    stage.press_down(beside);
+    assert!(held.open.get(), "not before the pointer lets go");
+    stage.let_go(beside);
+    stage.wait(400.0);
+    held.assert_closed_once();
+}
+
+#[test]
+fn two_fingers_close_one_panel_once() {
+    let held = Held::default();
+    let mut stage = held.opened();
+    let at = pos2(500.0, 450.0);
+    // Of two fingers, the first one is the pointer of egui.
+    let second = |phase| Event::Touch {
+        device_id: TouchDeviceId(0),
+        id: TouchId(2),
+        phase,
+        pos: at + vec2(60.0, 0.0),
+        force: None,
+    };
+    stage.frame(0.0, touch(at, TouchPhase::Start));
+    stage.frame(16.0, vec![second(TouchPhase::Start)]);
+    assert!(held.open.get());
+    stage.frame(16.0, touch(at, TouchPhase::End));
+    stage.frame(16.0, vec![second(TouchPhase::End)]);
+    stage.rest();
+    held.assert_closed_once();
+}
+
+#[test]
+fn a_finger_that_went_down_before_something_else_happened_closes_nothing() {
+    let nowhere = pos2(120.0, 450.0);
+    // The inner one has opened since.
+    let (outer, inner) = (Held::default(), Held::default());
+    let mut stage = nested(&outer, &inner);
+    inner.open.set(false);
+    stage.wait(400.0);
+    stage.frame(0.0, touch(nowhere, TouchPhase::Start));
+    inner.open.set(true);
+    stage.wait(48.0);
+    stage.frame(0.0, touch(nowhere, TouchPhase::End));
+    stage.rest();
+    assert!(outer.open.get() && inner.open.get());
+
+    // Escape has closed the inner one since, and it may even have opened again.
+    for opens_again in [false, true] {
+        let (outer, inner) = (Held::default(), Held::default());
+        let mut stage = nested(&outer, &inner);
+        stage.frame(0.0, touch(nowhere, TouchPhase::Start));
+        stage.key(Key::Escape);
+        inner.assert_closed_once();
+        inner.open.set(opens_again);
+        stage.wait(32.0);
+        stage.frame(0.0, touch(nowhere, TouchPhase::End));
+        stage.rest();
+        assert_eq!((outer.open.get(), inner.open.get()), (true, opens_again));
+        assert!(outer.events.borrow().is_empty());
+        assert_eq!(inner.events.borrow().len(), 1);
+    }
+}
+
+#[test]
+fn several_presses_and_keys_in_one_frame_count_one_after_the_other() {
+    let (outer, inner) = (Held::default(), Held::default());
+    let mut stage = nested(&outer, &inner);
+    let nowhere = pos2(120.0, 450.0);
+    // The first press closes the inner one, the key the outer one, and the last press nothing.
+    let events = vec![
+        Event::PointerMoved(nowhere),
+        button(nowhere, true),
+        button(nowhere, false),
+        key_event(Key::Escape, true, false),
+        button(nowhere, true),
+        button(nowhere, false),
+    ];
+    stage.frame(200.0, events);
+    stage.rest();
+    inner.assert_closed_once();
+    outer.assert_closed_once();
+}
+
+#[test]
+fn a_pointer_a_little_beside_a_control_or_the_panel_is_not_on_it() {
+    let held = Held::default();
+    let mut stage = held.opened();
+    // egui itself looks some points around the pointer for something to press.
+    let control = stage.part("control 0.control");
+    stage.point(control.right_center() + vec2(3.0, 0.0));
+    stage.wait(200.0);
+    let fill = stage.fill_of(control).fill;
+    assert_eq!(fill, color32(Colors::LIGHT.primary_fill), "no hover");
+    stage.click(stage.part("panel").right_center() + vec2(2.0, 0.0));
+    held.assert_closed_once();
+    assert!(held.pressed.borrow().is_empty());
+}
+
+#[test]
+fn a_disabled_button_in_it_has_the_colours_that_it_has_on_the_page() {
+    let mut open = true;
+    let mut stage = Stage::open(|ui| {
+        let button = || Button::new("Off").disabled(true);
+        button().show(ui);
+        Popover::new("Settings")
+            .open(&mut open)
+            .trigger(|ui| {
+                Button::new("Settings").show(ui);
+            })
+            .show(ui, |ui| {
+                button().show(ui);
+            });
+    });
+    stage.wait(400.0);
+    let texts = stage.texts().into_iter();
+    let texts = texts.filter(|text| text.text == "Off");
+    let colors: Vec<_> = texts.map(|text| text.color).collect();
+    assert_eq!(colors.len(), 2);
+    assert_eq!(colors[0], colors[1]);
+}
+
+/// A panel that is gone leaves nothing to the next one with the same id, such as how fast it scrolled.
+#[test]
+fn the_next_panel_with_the_same_id_begins_anew() {
+    let held = Held::default();
+    held.controls.set(0);
+    held.more.set(2000.0);
+    let mut stage = held.opened();
+    let at = stage.part("panel").center();
+    // The second finger throws it upwards. egui learns from the first one that there is a touch screen.
+    for _ in 0..2 {
+        stage.frame(0.0, touch(at, TouchPhase::Start));
+        for step in 1..6_u8 {
+            let way = vec2(0.0, -20.0 * f32::from(step));
+            stage.frame(16.0, touch(at + way, TouchPhase::Move));
+        }
+        stage.frame(16.0, touch(at + vec2(0.0, -100.0), TouchPhase::End));
+    }
+    let hidden = |stage: &Stage<'_>| {
+        let layer = egui::LayerId::new(egui::Order::Foreground, stage.id_of("panel"));
+        let top = stage.ctx.viewport(|viewport| {
+            let widgets = viewport.prev_pass.widgets.get_layer(layer);
+            widgets
+                .filter(|widget| widget.rect.is_positive())
+                .map(|widget| widget.rect.top())
+                .fold(f32::INFINITY, f32::min)
+        });
+        stage.part("panel").top() - top
+    };
+    stage.frame(16.0, Vec::new());
+    assert!(hidden(&stage) > 20.0, "it has scrolled: {}", hidden(&stage));
+    held.open.set(false);
+    stage.wait(400.0);
+    held.open.set(true);
+    stage.rest();
+    for _ in 0..10 {
+        stage.frame(16.0, Vec::new());
+        assert_near(hidden(&stage), 0.0, 0.01);
+    }
 }

@@ -65,10 +65,10 @@ impl Count {
 /// Opens and closes an example, as the application does it.
 pub fn leaves_nothing_behind(shown: &Shown) -> Result<(), Fault> {
     let mut stage = shown.start(&shown.setting()?, |harness| harness);
-    turn(&mut stage);
+    turn(&mut stage)?;
     let first = Count::of(&stage);
     for _ in 1..TIMES {
-        turn(&mut stage);
+        turn(&mut stage)?;
     }
     let last = Count::of(&stage);
     let grown = [
@@ -90,8 +90,10 @@ pub fn leaves_nothing_behind(shown: &Shown) -> Result<(), Fault> {
     rests(&mut stage).map_err(|fault| format!("after {TIMES} openings {fault}"))
 }
 
-/// It opens, turns round twice while it leaves, and closes.
-fn turn(stage: &mut Stage) {
+/// It opens, turns round twice while it leaves, and closes. When nothing stands over the page while it is open,
+/// the whole sweep would say nothing.
+fn turn(stage: &mut Stage) -> Result<(), Fault> {
+    let mut shown = Vec::new();
     for (is_open, ms) in [
         (true, LONG),
         (false, 3.0 * FRAME),
@@ -103,5 +105,11 @@ fn turn(stage: &mut Stage) {
         stage.frame(FRAME, Vec::new());
         stage.frame(ms, Vec::new());
         stage.frame(FRAME, Vec::new());
+        shown.push(Count::of(stage).visible);
     }
+    let closed = shown.last().copied().unwrap_or_default();
+    if shown.first().is_none_or(|open| *open <= closed) {
+        return Err("nothing opens when `open` is set".into());
+    }
+    Ok(())
 }

@@ -9,7 +9,8 @@ use pickman_behavior::placement::{Align, Side};
 
 use crate::shared::look::Content;
 use crate::shared::{
-    PanelKind, PanelLook, PanelMotion, PanelMovements, PanelOptions, TriggerScope, keep, kept, mark, panel,
+    PanelFocus, PanelKind, PanelLook, PanelMotion, PanelMovements, PanelOptions, TriggerScope, keep, kept,
+    mark, panel,
 };
 use crate::theme::{Theme, report};
 use look::{PopoverAlign, PopoverAnswer, PopoverEvent, PopoverSide};
@@ -149,7 +150,7 @@ impl<'a> Popover<'a> {
                 PopoverAlign::Center => Align::Center,
                 PopoverAlign::End => Align::End,
             },
-            takes_focus: true,
+            focus: PanelFocus::FirstControl,
             closes_with_tab: true,
             look: PanelLook {
                 fill: look::panel_fill(&theme.colors),

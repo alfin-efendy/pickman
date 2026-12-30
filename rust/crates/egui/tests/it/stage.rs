@@ -8,10 +8,10 @@ use std::sync::Arc;
 
 use egui::accesskit::{Node, NodeId, Role};
 use egui::emath::TSTransform;
-use egui::epaint::{ClippedShape, ColorMode, RectShape, TextShape};
+use egui::epaint::{ClippedShape, ColorMode, MarginF32, RectShape, TextShape};
 use egui::{
     Color32, Context, Event, Galley, Id, Key, Modifiers, OutputCommand, PointerButton, Pos2, RawInput, Rect,
-    Shape, Stroke, Ui, UiBuilder, Vec2, ViewportId, pos2, vec2,
+    SafeAreaInsets, Shape, Stroke, Ui, UiBuilder, Vec2, ViewportId, pos2, vec2,
 };
 use pickman_egui::shared::{drawn, record_parts};
 use pickman_egui::{Mode, Theme};
@@ -36,6 +36,8 @@ pub struct Stage<'a> {
     now: f64,
     is_active: bool,
     size: Vec2,
+    /// What a notch or a status bar takes of the window.
+    insets: MarginF32,
     shapes: Vec<ClippedShape>,
     nodes: Vec<(NodeId, Node)>,
     copied: Option<String>,
@@ -98,6 +100,7 @@ impl<'a> Stage<'a> {
             now: 0.0,
             is_active: true,
             size: vec2(800.0, 600.0),
+            insets: MarginF32::ZERO,
             shapes: Vec::new(),
             nodes: Vec::new(),
             copied: None,
@@ -118,6 +121,7 @@ impl<'a> Stage<'a> {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
             events,
             focused: self.is_active,
+            safe_area_insets: Some(SafeAreaInsets(self.insets)),
             ..RawInput::default()
         };
         let draw = &mut self.draw;
@@ -142,6 +146,12 @@ impl<'a> Stage<'a> {
     /// Makes the window as large as this.
     pub fn resize(&mut self, size: Vec2) {
         self.size = size;
+        self.rest();
+    }
+
+    /// Something of the device covers the edges of the window.
+    pub fn covers(&mut self, insets: MarginF32) {
+        self.insets = insets;
         self.rest();
     }
 
