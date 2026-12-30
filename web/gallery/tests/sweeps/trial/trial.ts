@@ -17,7 +17,7 @@ const contract: Contract = {
     html: { type: "string" },
     start: { type: "string" },
     checked: { type: "boolean" },
-    open: { type: "boolean", event: "onOpenChange" },
+    open: { type: "boolean", default: false, event: "onOpenChange" },
     opens: { type: "string" },
   },
   parts: { control: {}, panel: {}, row: {} },
