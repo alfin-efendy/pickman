@@ -259,8 +259,9 @@ uses it.
 - `setTriggerScope({ … })` around a trigger is all that a Button needs: `pressable` reads it with `triggerScope()`, writes
   `aria-expanded`, `aria-haspopup` and `aria-controls`, and tells of each press whether a key made it. A scope hides the one
   around it. Whoever wants both, such as a Tooltip around the Button of a Popover, reads the outer one first and hands it on.
-- `Panel` empties the scope of a Field and of a trigger for what stands in it. A new scope around a control gets its
-  line there too. A `<fieldset disabled>` around the trigger still reaches the panel, because HTML does that.
+- `Panel` empties the scope of a Field, of an Input Group and of a trigger for what stands in it. A new scope around
+  a control gets its line there too. A `<fieldset disabled>` around the trigger still reaches the panel, because HTML does
+  that.
 - What no browser tells, or what a page without scripts cannot do, is a limit. An application has to know these:
   - Before the scripts run, an open panel that a server has rendered stands in the page and not over it. An element of
     the application with `overflow: hidden` and a `transform`, or whatever else holds what is `fixed`, then cuts it off.

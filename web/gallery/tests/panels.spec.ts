@@ -938,7 +938,7 @@ test.describe("the focus and the keys in a panel", () => {
       })
   })
 
-  for (const what of ["input", "textarea"] as const)
+  for (const what of ["Input", "Textarea", "input", "textarea"] as const)
     test(`a word in work in a text field takes Escape for itself, and so does the application: ${what}`, async ({
       open,
     }) => {
@@ -973,7 +973,7 @@ test.describe("the focus and the keys in a panel", () => {
       })
     })
 
-  for (const what of ["input", "textarea"] as const)
+  for (const what of ["Input", "Textarea", "input", "textarea"] as const)
     test(`the arrows, Home and End stay in a text field: ${what}`, async ({ open }) => {
       await open("popover-with-a-field", withAField(what), async (page) => {
         await openByKey(page)
@@ -1043,6 +1043,85 @@ test.describe("the focus and the keys in a panel", () => {
         ["onPress", true],
         ["onPress", false],
       ])
+    })
+  })
+
+  test("a composition in a text field of the kit ends with its Escape, and the panel with the next one", async ({
+    open,
+    browserName,
+  }) => {
+    test.skip(browserName !== "chromium", "only Chromium lets a test compose a text")
+    for (const what of ["Input", "Textarea"])
+      await open("popover-with-a-field", withAField(what), async (page) => {
+        await openByKey(page)
+        const session = await page.context().newCDPSession(page)
+        const compose = (text: string) =>
+          session.send("Input.imeSetComposition", { text, selectionStart: 1, selectionEnd: 1 })
+        const text = () => page.evaluate(() => (stage.partCalled("first") as HTMLInputElement).value)
+        await compose("か")
+        await draw(page)
+        expect(await text()).toContain("か")
+        await session.send("Input.dispatchKeyEvent", {
+          type: "rawKeyDown",
+          key: "Escape",
+          code: "Escape",
+          windowsVirtualKeyCode: 229,
+        })
+        await settle(page)
+        expect(await isThere(page), what).toBe(true)
+        await compose("")
+        await settle(page)
+        expect(await events(page), what).toEqual([["onPress", true]])
+        await key(page, "Escape")
+        await settle(page)
+        expect(await events(page), what).toEqual([
+          ["onPress", true],
+          ["onPress", false],
+        ])
+      })
+  })
+
+  test("a press in a text field of the kit gives it the focus and closes nothing", async ({ open }) => {
+    for (const what of ["Input", "Textarea"])
+      await open("popover-with-a-field", withAField(what), async (page) => {
+        await press(page, "control")
+        await settle(page)
+        // Beside its text, where only the frame of the field is.
+        const { left, top, height } = await boxOf(page, "first")
+        await page.mouse.click(left + 3, top + height / 2)
+        await settle(page)
+        await page.keyboard.type("x")
+        await settle(page)
+        expect(await focusedPart(page), what).toBe("first")
+        const text = await page.evaluate(() => (stage.partCalled("first") as HTMLInputElement).value)
+        expect(text, what).toContain("x")
+        expect(await events(page), what).toEqual([["onPress", true]])
+        await page.mouse.click(590, 390)
+        await settle(page)
+        expect((await events(page)).slice(1), what).toEqual([["onPress", false]])
+      })
+  })
+
+  test("a text field in a panel is no part of the Input Group around the trigger", async ({ open }) => {
+    await open("popover-in-a-group", { window: WINDOW }, async (page) => {
+      const ofTheGroup = () => page.evaluate(() => stage.partCalled("reset")!.textContent)
+      const frameOf = (part: string) =>
+        page.evaluate((part) => {
+          const field = stage.partCalled(part)!
+          return [field.classList.contains("pm-input-control"), field.getAttribute("aria-describedby")]
+        }, part)
+      expect(await ofTheGroup()).toBe("false false")
+      expect(await frameOf("label")).toEqual([false, "in-front"])
+      await openByKey(page)
+      expect(await focusedPart(page)).toBe("first")
+      // Its error, its focus and its frame are its own, and the text of the group is not read out with it.
+      expect(await frameOf("first")).toEqual([true, null])
+      expect(await ofTheGroup()).toBe("false false")
+      await key(page, "Escape")
+      await settle(page)
+      await page.locator("input[data-part=label]").focus()
+      await draw(page)
+      expect(await ofTheGroup()).toBe("true false")
     })
   })
 })

@@ -22,6 +22,7 @@
   import { moving } from "../theme/moving"
   import { setFieldScope } from "./field-scope"
   import { asWritten } from "./as-written"
+  import { setInputGroupScope } from "./input-group-scope"
   import { bringIntoView, canHaveFocus, focusedAround, keepsFocus } from "./keep-focus"
   import { windowAround, zoomOf } from "./lengths"
   import { panelStack, type PanelKind } from "./panel-stack"
@@ -66,8 +67,9 @@
     ...rest
   }: Props = $props()
 
-  // What a Field or a trigger around the panel gives is not meant for what stands in it.
+  // What a Field, an Input Group or a trigger around the panel gives is not meant for what stands in it.
   setFieldScope({})
+  setInputGroupScope(undefined)
   setTriggerScope({})
 
   /** What a panel knows of one that stands in it, and that one of the panel around it. */
