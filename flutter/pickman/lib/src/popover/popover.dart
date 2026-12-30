@@ -113,6 +113,7 @@ class PmPopover extends StatelessWidget {
                 behavior: ScrollConfiguration.of(context)
                     .copyWith(overscroll: false),
                 child: SingleChildScrollView(
+                  controller: scene.scroll,
                   primary: false,
                   padding: EdgeInsets.symmetric(
                     horizontal: look.panelPaddingX(),

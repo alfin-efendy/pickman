@@ -172,6 +172,127 @@ void main() {
     });
   });
 
+  group('Escape leaves the focus nowhere', () {
+    /// Tab has been on Before, and then on the trigger, which opened its panel.
+    Future<void> openByKey(WidgetTester tester, Widget Function() end) async {
+      final isOn = ValueNotifier(true);
+      addTearDown(isOn.dispose);
+      await tester.pumpWidget(
+        page(
+          Column(
+            children: [
+              const PmButton(label: 'Before'),
+              PmPopover(
+                trigger: ValueListenableBuilder(
+                  valueListenable: isOn,
+                  builder: (_, isOn, _) =>
+                      isOn ? const PmButton(label: 'Settings') : end(),
+                ),
+                label: 'Settings panel',
+                content: const PmButton(label: 'Inside'),
+              ),
+              const SizedBox(height: 200),
+              const PmButton(label: 'After'),
+            ],
+          ),
+        ),
+      );
+      await tab(tester);
+      await tab(tester);
+      expect(focusedLabel(tester), 'Settings');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(focusedLabel(tester), 'Inside');
+      isOn.value = false;
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('when the trigger became disabled', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await openByKey(
+        tester,
+        () => const PmButton(label: 'Settings', disabled: true),
+      );
+      await pressEscape(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(PanelBody), findsNothing);
+      expect(focusedLabel(tester), isNull);
+      semantics.dispose();
+    });
+
+    testWidgets('and so does a trigger that goes', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await openByKey(tester, () => const SizedBox());
+      expect(find.byType(PanelBody), findsNothing);
+      expect(focusedLabel(tester), isNull);
+      semantics.dispose();
+    });
+  });
+
+  group('a panel that has the focus itself', () {
+    late ScrollController pageScroll;
+
+    Future<ScrollPosition> openOne(
+      WidgetTester tester, {
+      required bool reduced,
+    }) async {
+      pageScroll = ScrollController(initialScrollOffset: 100);
+      addTearDown(pageScroll.dispose);
+      await tester.pumpWidget(
+        page(
+          SingleChildScrollView(
+            controller: pageScroll,
+            child: SizedBox(
+              height: 3000,
+              child: at(100, 250, Setting(open: true, content: box(100, 2000))),
+            ),
+          ),
+          reduced: reduced,
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byType(PanelBody),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position;
+    }
+
+    for (final reduced in [false, true]) {
+      testWidgets('scrolls with the keys, and the page stays'
+          '${reduced ? ', at once under reduced motion' : ''}', (tester) async {
+        final inside = await openOne(tester, reduced: reduced);
+        Future<double> by(LogicalKeyboardKey key) async {
+          final before = inside.pixels;
+          await tester.sendKeyEvent(key);
+          if (reduced) {
+            await tester.pump();
+            expect(tester.hasRunningAnimations, isFalse);
+          }
+          await tester.pumpAndSettle();
+          return inside.pixels - before;
+        }
+
+        expect(await by(LogicalKeyboardKey.arrowDown), greaterThan(0));
+        expect(await by(LogicalKeyboardKey.arrowUp), lessThan(0));
+        expect(inside.pixels, 0);
+        final paged = await by(LogicalKeyboardKey.pageDown);
+        expect(paged, closeTo(inside.viewportDimension * 0.8, 0.01));
+        expect(await by(LogicalKeyboardKey.pageUp), closeTo(-paged, 0.01));
+        await by(LogicalKeyboardKey.end);
+        expect(inside.pixels, inside.maxScrollExtent);
+        await by(LogicalKeyboardKey.arrowDown);
+        expect(inside.pixels, inside.maxScrollExtent);
+        await by(LogicalKeyboardKey.home);
+        expect(inside.pixels, 0);
+        expect(pageScroll.offset, 100);
+      });
+    }
+  });
+
   testWidgets('the place of a trigger is no stop for Tab', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(

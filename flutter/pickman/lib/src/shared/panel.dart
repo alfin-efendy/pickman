@@ -29,7 +29,7 @@ class PanelScene {
     required this.screen,
     required this.presence,
     required StackedPanel panel,
-    required FocusNode focus,
+    required PanelFocus focus,
   }) : _panel = panel,
        _focus = focus;
 
@@ -46,7 +46,10 @@ class PanelScene {
   final MovingPresence presence;
 
   final StackedPanel _panel;
-  final FocusNode _focus;
+  final PanelFocus _focus;
+
+  /// For what scrolls in the panel. The keys move it while the panel itself has the focus.
+  ScrollController get scroll => _focus.scroll;
 }
 
 /// Shows a panel above the page while [open], and [trigger] where it stands itself.
@@ -347,9 +350,9 @@ class _PanelState extends State<Panel>
   void _giveFocusBack(bool leavesAlone) {
     if (_presence.isIn) return;
     if (!leavesAlone && !isCovered) _focus.goBack();
-    // The focus moves at the end of this turn. What is left of it in the panel goes to the page then.
+    // The focus moves at the end of this turn.
     Future.microtask(() {
-      if (mounted && !_presence.isIn) _focus.scope.canRequestFocus = false;
+      if (mounted && !_presence.isIn) _focus.shut();
     });
   }
 
@@ -475,7 +478,7 @@ class _PanelState extends State<Panel>
       screen: screen,
       presence: _presence,
       panel: this,
-      focus: _focus.self,
+      focus: _focus,
     );
     final isIn = _presence.isIn;
     return IgnorePointer(
@@ -524,27 +527,31 @@ class PanelBody extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Focus(
-    focusNode: scene._focus,
-    includeSemantics: false,
-    child: ListenableBuilder(
-      listenable: scene._focus,
-      builder: (context, child) => Semantics(
-        container: true,
-        focusable: true,
-        focused: scene._focus.hasPrimaryFocus,
-        child: child,
-      ),
-      child: Semantics.fromProperties(
-        explicitChildNodes: true,
-        properties: semantics,
-        child: MetaData(
-          metaData: scene._panel,
-          behavior: HitTestBehavior.opaque,
-          // The theme may stand below the overlay, and its reach with it.
-          child: PressReach(child: child),
+  Widget build(BuildContext context) {
+    final reduced = PmTheme.of(context).reduced;
+    return Focus(
+      focusNode: scene._focus.self,
+      includeSemantics: false,
+      onKeyEvent: (_, event) => scene._focus.scrollBy(event, reduced: reduced),
+      child: ListenableBuilder(
+        listenable: scene._focus.self,
+        builder: (context, child) => Semantics(
+          container: true,
+          focusable: true,
+          focused: scene._focus.self.hasPrimaryFocus,
+          child: child,
+        ),
+        child: Semantics.fromProperties(
+          explicitChildNodes: true,
+          properties: semantics,
+          child: MetaData(
+            metaData: scene._panel,
+            behavior: HitTestBehavior.opaque,
+            // The theme may stand below the overlay, and its reach with it.
+            child: PressReach(child: child),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

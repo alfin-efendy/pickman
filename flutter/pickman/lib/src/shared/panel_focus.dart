@@ -1,6 +1,8 @@
 /// The focus of a panel: how it comes in, where Tab leads it, and how it goes back.
 library;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'panel_stack.dart';
@@ -24,6 +26,9 @@ class PanelFocus {
 
   /// The panel itself, for one without a control.
   final self = FocusNode(skipTraversal: true);
+
+  /// For what scrolls in the panel, which the keys then move while the panel itself has the focus.
+  final scroll = ScrollController();
 
   /// Around the trigger, to go on from there when no control in it can have the focus. Tab passes it by.
   final place = FocusNode(skipTraversal: true);
@@ -80,6 +85,69 @@ class PanelFocus {
     if (scope.hasFocus) _home?.requestFocus();
   }
 
+  /// Takes no focus any more, because the panel leaves. What is left of it in there goes to no control: only
+  /// the application knows a good one.
+  void shut() {
+    if (scope.hasFocus) scope.unfocus();
+    scope.canRequestFocus = false;
+  }
+
+  static final _ways = {
+    LogicalKeyboardKey.arrowUp: const ScrollIntent(direction: AxisDirection.up),
+    LogicalKeyboardKey.arrowDown: const ScrollIntent(
+      direction: AxisDirection.down,
+    ),
+    LogicalKeyboardKey.arrowLeft: const ScrollIntent(
+      direction: AxisDirection.left,
+    ),
+    LogicalKeyboardKey.arrowRight: const ScrollIntent(
+      direction: AxisDirection.right,
+    ),
+    LogicalKeyboardKey.pageUp: const ScrollIntent(
+      direction: AxisDirection.up,
+      type: ScrollIncrementType.page,
+    ),
+    LogicalKeyboardKey.pageDown: const ScrollIntent(
+      direction: AxisDirection.down,
+      type: ScrollIncrementType.page,
+    ),
+  };
+
+  /// A key scrolls the panel that has the focus itself, by as much as Flutter does it elsewhere, and at once
+  /// under [reduced] motion. A control in the panel has its keys for itself.
+  KeyEventResult scrollBy(KeyEvent event, {required bool reduced}) {
+    if (!self.hasPrimaryFocus || !scroll.hasClients) {
+      return KeyEventResult.ignored;
+    }
+    final position = scroll.position;
+    final ScrollPosition(:minScrollExtent, :maxScrollExtent) = position;
+    if (maxScrollExtent <= minScrollExtent) return KeyEventResult.ignored;
+    bool isKey(LogicalKeyboardKey key) =>
+        SingleActivator(key).accepts(event, HardwareKeyboard.instance);
+
+    final way = _ways.entries.where((way) => isKey(way.key)).firstOrNull?.value;
+    if (isKey(LogicalKeyboardKey.home)) {
+      position.jumpTo(minScrollExtent);
+    } else if (isKey(LogicalKeyboardKey.end)) {
+      position.jumpTo(maxScrollExtent);
+    } else if (way != null) {
+      final inside = position.context.notificationContext!;
+      if (reduced) {
+        final by = ScrollAction.getDirectionalIncrement(
+          Scrollable.of(inside),
+          way,
+        );
+        final to = position.pixels + by;
+        position.jumpTo(clampDouble(to, minScrollExtent, maxScrollExtent));
+      } else {
+        ScrollAction().invoke(way, inside);
+      }
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
   /// Tab goes on in the panel. Says whether there was somewhere to go.
   bool goOn({required bool forward}) {
     final now = FocusManager.instance.primaryFocus;
@@ -104,6 +172,7 @@ class PanelFocus {
   void dispose() {
     scope.dispose();
     self.dispose();
+    scroll.dispose();
     place.dispose();
   }
 }

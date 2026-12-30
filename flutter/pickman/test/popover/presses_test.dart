@@ -205,6 +205,53 @@ void main() {
   });
 
   group('a press outside', () {
+    for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
+      testWidgets('on the trigger of the outer of two panels closes the inner '
+          'one alone: ${kind.name}', (tester) async {
+        await show(
+          tester,
+          page(
+            at(
+              100,
+              50,
+              Setting(
+                open: true,
+                name: 'Outer',
+                content: Setting(
+                  open: true,
+                  name: 'Inner',
+                  content: box(50, 50),
+                ),
+              ),
+            ),
+          ),
+        );
+        final (outer, inner) = (
+          called(tester, 'Outer'),
+          called(tester, 'Inner'),
+        );
+        await tester.tap(button('Outer'), kind: kind, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(
+          [outer.told, inner.told, panels()],
+          [
+            isEmpty,
+            [false],
+            1,
+          ],
+        );
+        await tester.tap(button('Outer'), kind: kind);
+        await tester.pumpAndSettle();
+        expect(
+          [outer.told, panels()],
+          [
+            [false],
+            0,
+          ],
+        );
+      });
+    }
+
     testWidgets('counts for each finger by itself', (tester) async {
       await show(tester, over(Beside('Other', told)));
       final first = await tester.startGesture(const Offset(5, 5));
