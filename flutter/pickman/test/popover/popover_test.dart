@@ -267,6 +267,33 @@ void main() {
       expect(opacity(tester), 1);
     });
 
+    testWidgets('has the setting of the frame in which it opens', (
+      tester,
+    ) async {
+      Widget show({required bool open, required bool reduced}) => page(
+        at(
+          200,
+          100,
+          PmPopover(
+            open: open,
+            trigger: const PmButton(label: 'Settings'),
+            label: 'Settings panel',
+            content: box(168, 68),
+          ),
+        ),
+        reduced: reduced,
+      );
+      await tester.pumpWidget(show(open: false, reduced: true));
+      await tester.pumpWidget(show(open: true, reduced: false));
+      expect(panel(tester).size, const Size(200 * 0.94, 100 * 0.94));
+      await tester.pumpAndSettle();
+      expect(panel(tester).size, const Size(200, 100));
+      await tester.pumpWidget(show(open: false, reduced: true));
+      await tester.pump(ms60);
+      expect(opacity(tester), inExclusiveRange(0, 1));
+      expect(panel(tester).width, 200 * 0.97, reason: 'at its end at once');
+    });
+
     testWidgets('jumps to its place when reduced motion comes on the way', (
       tester,
     ) async {

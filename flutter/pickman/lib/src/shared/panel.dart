@@ -175,11 +175,7 @@ class _PanelState extends State<Panel>
       if (_presence.isIn) _joinBack();
     }
 
-    _presence.reduced = PmTheme.of(context).reduced;
     _checkPage();
-    _follow();
-    if (_isMuted) _presence.finish();
-    _removeSoon();
   }
 
   @override
@@ -191,7 +187,6 @@ class _PanelState extends State<Panel>
       _isTriggerGone = false;
     }
     _checkPage();
-    _follow();
   }
 
   /// A page says nothing by itself when the user leaves it, only its animation turns round.
@@ -205,7 +200,7 @@ class _PanelState extends State<Panel>
 
   void _pageMoves(AnimationStatus status) {
     if (_routes.every((page) => page.isActive)) return;
-    _afterFrame(() => setState(_checkPageAndFollow));
+    _afterFrame(() => setState(_checkPage));
   }
 
   void _reportOverlay() {
@@ -231,7 +226,7 @@ class _PanelState extends State<Panel>
   void _controlsChanged() {
     if (!_controls.isEmpty) {
       _hadControl = true;
-      if (_isTriggerGone) _afterFrame(() => setState(_checkPageAndFollow));
+      if (_isTriggerGone) _afterFrame(() => setState(_checkPage));
     } else {
       // In the same frame, another one may take its place.
       _afterFrame(() {
@@ -240,23 +235,14 @@ class _PanelState extends State<Panel>
     }
   }
 
-  void _checkPageAndFollow() {
-    _checkPage();
-    _follow();
-  }
-
   /// Closes the panel without the application, which is told once.
   void _loseTrigger() {
     if (_isTriggerGone) return;
     _isTriggerGone = true;
-    if (!widget.open || !_presence.isIn) return;
-    final hasAsked = _asked == false;
-    _follow();
-    if (!hasAsked) {
-      _afterFrame(() {
-        if (widget.open) widget.onOpenChange?.call(false);
-      });
-    }
+    if (!widget.open || !_presence.isIn || _asked == false) return;
+    _afterFrame(() {
+      if (widget.open) widget.onOpenChange?.call(false);
+    });
   }
 
   void _afterFrame(VoidCallback run) => SchedulerBinding.instance
@@ -265,7 +251,7 @@ class _PanelState extends State<Panel>
     })
     ..ensureVisualUpdate();
 
-  /// Enters or leaves, as the application wants it now.
+  /// Enters or leaves, as the application wants it in this frame.
   void _follow() {
     if (_wanted == _presence.isIn) return;
     if (_wanted) {
@@ -275,7 +261,7 @@ class _PanelState extends State<Panel>
           if (_presence.isIn) _portal.show();
         });
       } else {
-        // The page may be built right now, and only a new one can be shown then.
+        // Only a new one can be shown while the page is built.
         _portal = OverlayPortalController()..show();
       }
       _keepsPlace = false;
@@ -289,15 +275,6 @@ class _PanelState extends State<Panel>
       _leaveBack();
       final leavesFocusAlone = _isTriggerGone;
       _afterFrame(() => _giveFocusBack(leavesFocusAlone));
-    }
-    if (_isMuted) _presence.finish();
-    _removeSoon();
-  }
-
-  /// For one that is gone without a frame in which it moved. The page may be built right now.
-  void _removeSoon() {
-    if (_presence.state == PresenceState.gone && _portal.isShowing) {
-      _afterFrame(_removeIfGone);
     }
   }
 
@@ -424,6 +401,13 @@ class _PanelState extends State<Panel>
   @override
   Widget build(BuildContext context) {
     _asked = null;
+    _presence.reduced = PmTheme.of(context).reduced;
+    _follow();
+    if (_isMuted) _presence.finish();
+    // One that is gone without a frame in which it moved.
+    if (_presence.state == PresenceState.gone && _portal.isShowing) {
+      _afterFrame(_removeIfGone);
+    }
     final trigger = TriggerScope(
       expanded: _presence.isIn,
       onPress: _pressTrigger,
