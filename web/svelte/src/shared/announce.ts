@@ -37,6 +37,12 @@ function regionOf(role: Role): HTMLElement {
   return region
 }
 
+/**
+ * Puts the region of a role on the page, where it has to stand before its first text: one that comes together with
+ * a text says nothing in some browsers. For what may have to say something later.
+ */
+export const standBy = (role: Role): void => void regionOf(role)
+
 /** Has a screen reader say `text` by itself. Texts that come one right after the other are all said. */
 export function announce(text: string, role: Role): void {
   const region = regionOf(role)

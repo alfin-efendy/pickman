@@ -20,6 +20,7 @@
   import { fade } from "./fade"
   import { fieldScope } from "./field-scope"
   import { growsByItself } from "./field-sizing"
+  import { standsIn } from "./roots"
 
   type Props = {
     /** The class that brings the look. Its variables hold the colour and the width of the line. */
@@ -117,8 +118,9 @@
 
   const listens: Attachment<HTMLElement> = (element) => {
     const page = element.ownerDocument
-    const enter = ({ pointerType }: PointerEvent) => {
-      if (pointerType !== "touch") isHovered = true
+    const enter = ({ pointerType, target }: PointerEvent) => {
+      if (pointerType === "touch") return
+      isHovered = standsIn(element, target as Element)
     }
 
     // On a page from a server the mouse may have been there first. A finger leaves a hover behind that is none.

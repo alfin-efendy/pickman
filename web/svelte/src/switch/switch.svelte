@@ -24,7 +24,12 @@
 
   const { thumbX, thumbScale, trackFill } = switchMotion
 
-  const field = fieldScope()
+  const field = fieldScope({
+    get id() {
+      return id
+    },
+    takesFor: true,
+  })
   const fieldset = fieldsetAround()
   /** Whether it dims itself. A Field dims all that stands in it. */
   const isDimmed = $derived((disabled || fieldset.isDisabled) && !field.disabled)

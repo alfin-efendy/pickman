@@ -39,7 +39,7 @@
 
   const { controlScale, controlFill, spinnerWidth, spinnerScale } = buttonMotion
 
-  const field = fieldScope()
+  const field = fieldScope({})
   const fieldset = fieldsetAround()
   /** Whether it dims itself. A Field dims all that stands in it. */
   const isDimmed = $derived((disabled || fieldset.isDisabled) && !field.disabled)
@@ -73,7 +73,7 @@
     "data-part": "control",
     ...press.control,
     ...(rest satisfies Rest<ButtonOptions, Attributes>),
-    ...describedBy({ description: field.description, error: field.error }, rest),
+    ...describedBy({ ...field, required: false }, rest),
     ...own,
     class: ["pm-button pm-button-control", rest.class],
     "data-variant": variant,

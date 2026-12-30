@@ -5,7 +5,10 @@ import type { Component } from "svelte"
 
 import { kit } from "../../src/components"
 import { openStage } from "../runner/page"
+import AField from "./a-field.svelte"
 import AGroup from "./a-group.svelte"
+import AHeldRow from "./a-held-row.svelte"
+import AnInputGroup from "./an-input-group.svelte"
 import APopover from "./a-popover.svelte"
 import Announces from "./announces.svelte"
 import Beside from "./beside.svelte"
@@ -13,6 +16,9 @@ import ByHand from "./by-hand.svelte"
 import ChoicesInAForm from "./choices-in-a-form.svelte"
 import Cut from "./cut.svelte"
 import DropZone from "./drop-zone.svelte"
+import FieldsInACard from "./fields-in-a-card.svelte"
+import FieldsInAForm from "./fields-in-a-form.svelte"
+import FieldsInAList from "./fields-in-a-list.svelte"
 import IconInAPill from "./icon-in-a-pill.svelte"
 import InAField from "./in-a-field.svelte"
 import InAFieldset from "./in-a-fieldset.svelte"
@@ -47,7 +53,10 @@ import WhileHeld from "./while-held.svelte"
 import WithALabel from "./with-a-label.svelte"
 
 const compositions: { [name: string]: Component<any> } = {
+  "a-field": AField,
   "a-group": AGroup,
+  "a-held-row": AHeldRow,
+  "an-input-group": AnInputGroup,
   "a-popover": APopover,
   announces: Announces,
   beside: Beside,
@@ -55,6 +64,9 @@ const compositions: { [name: string]: Component<any> } = {
   "choices-in-a-form": ChoicesInAForm,
   cut: Cut,
   "drop-zone": DropZone,
+  "fields-in-a-card": FieldsInACard,
+  "fields-in-a-form": FieldsInAForm,
+  "fields-in-a-list": FieldsInAList,
   "icon-in-a-pill": IconInAPill,
   "in-a-field": InAField,
   "in-a-fieldset": InAFieldset,

@@ -3,7 +3,7 @@
   "name": "InputGroup",
   "use": "An Input with something in front of or behind the text, in one frame.",
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": true,
 

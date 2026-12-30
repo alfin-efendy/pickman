@@ -162,9 +162,12 @@ the component starts.
 - `cutText(() => label)` in `cut-text.ts` ends a text of one line with an ellipsis: `{...cut.attributes}` on the
   element that holds nothing but the text. The box around it is a grid with the column `minmax(0, max-content)`,
   or a long text makes a grid of the application wider than its parent.
-- `fieldScope()` in `field-scope.ts` is what a Field around the control sets, and is empty without one. `label`,
-  `description` and `error` are ids of elements. `{...describedBy(field, rest)}` behind `{...rest}` announces
-  them. Whoever holds a second control beside the one of the Field calls `setFieldScope` for it.
+- `fieldScope({ … })` in `field-scope.ts` is what a Field around the control sets, and is empty without one. The
+  control says with it what it is: its own `id`, whether the label names it in `for` (`takesFor`) and whether that is
+  its name (`takesLabel`). What only asks calls it without anything. `label`, `description` and `error` are ids of
+  elements. `{...describedBy(field, rest)}` behind `{...rest}` announces them and marks the control for its Field, and
+  `namedBy(field, rest)` is its `aria-labelledby`. Whoever holds a second control beside the one of the Field calls
+  `setFieldScope` for it.
 - `fade(…)` in `fade.ts` is the time and the curve of a CSS transition for a colour, d160 without an argument.
 - No `<svelte:element>` stands where the focus or a selection can be: the oldest Svelte puts it in once more when
   the scripts take over a page from a server, and both are lost. Button, Typography and Card write their elements.
@@ -330,3 +333,51 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
 - `asleep` gives a page from a server, with the newest Svelte or, after `test.use({ svelte: "oldest" })`, with the oldest.
 - `web/gallery/tests/text-fields.spec.ts` runs in three browsers. `text-input.spec.ts` holds what only Chromium
   lets a test do: the tree for screen readers, a composition, the clipboard, a drag and a field filled in by the browser.
+
+## Input Group and Field on the web
+
+- A Field finds its control by `data-field-control`, wherever it stands, and at the moment of a press or of the focus:
+  another one may be there by then. What the page of a server needs, the `for` of the label and the gap, the control
+  tells while it starts (`join`), and the Field is drawn once more.
+- On a server, what comes from `bind:` in the markup, such as `control`, `input` or `found`, is right only when it is
+  read in the markup or in a function. A `$derived` is not worked out again for the second drawing.
+- `errorSaid` in `field-error.ts` decides who says an error. It waits two frames for the focus, because an application
+  may move that in a callback of the next frame. What speaks is the region of `announce`, which `standBy` puts on the
+  page before; the text that one sees has `aria-live="off"`. A focus counts when it comes into the control, not when it
+  was there or goes from one entry to the next.
+- `held-press.ts` keeps one record of the gestures of each root, from the moment that a pointer or a key goes down until the
+  browser has sent its click, also while Fields and groups come and go. Never listen for a pointer beside it: a holder that
+  is new sees only half of a press. `heldPress(area, find)` asks it: `find` names what a press is for, first the element
+  and then all that makes it that one, and `allows(event, target)` says whether the event may press that now.
+  - A press is called off, and stays so until the next one, when what it is for is disabled, another one, gone, or away from
+    where it was, also by scrolling. Nothing is watched while nothing is held.
+  - What makes a control that one is the `id` of the application, or without one its name for a screen reader. So a Button
+    whose label counts seconds keeps its press only with an `id`. An `id` on another element is another control.
+  - A click that belongs to no gesture counts: that of a `<label>`, of a script and of a screen reader.
+  - Before the first group, Field or Label is on the page, nobody keeps a record.
+- `leadsTo(find, isDisabled)` in `label-press.ts` is the press on a label, for a Label and for the label of a Field alike. It
+  asks the same record.
+- In an Input Group, the Buttons of both ends stand in the row of the frame itself, with `display: contents` around them,
+  so that the widest of all gets narrower first. Between them stands one box with the rest, which begins with a third of the
+  room. `flex: 10000 0 0px` with `max-width: max-content` is what fills them up from nothing, all alike.
+- `setTightRoom()` in `cut-text.ts` keeps room for the ellipsis of each Button in there. `cutText(text, true)` is for a
+  text that may have less than a letter and the ellipsis. Both then show the ellipsis alone, which no browser does by itself.
+- A press beside the Input prevents `mousedown`, or the Input would lose the focus for a moment. So a selection cannot
+  begin on a text of the group; one that begins elsewhere takes it along.
+- A panel on a Button of a group stands in the frame on the page, but takes nothing from it: `<Panel>` empties the scopes
+  and ends the tight room of the texts, and what reads the pointer, a key or a press in the frame asks `standsIn(area, element)`
+  of `roots.ts`, which leaves out what stands in `[popover]`.
+- Where the Buttons need more than there is, the frame scrolls while one of them has the focus, and only then
+  (`:has([data-buttons] :focus)`), so the row is back by itself. A browser scrolls to what is out of sight and not to what is
+  cut, so a script shows all of the Button that a key reaches. A frame narrower than its own paddings, which is 32 without
+  Buttons, is wider than its parent: a limit.
+- A server cannot count the elements at an end, so there each Button tells itself through the `join` of its Field scope. What
+  is no control of the kit is not counted before the scripts run. A Button before the Input is drawn anew when they come, and
+  the group gives its successor the focus that it had.
+- What a `ResizeObserver` does may not change the size of what it watches: the browser tells of an error of the page then.
+  So the ellipsis alone lies over the letters, and asks for no room.
+- `field.spec.ts` and `input-group.spec.ts` run in three browsers. `fields-told.spec.ts` holds the tree for screen readers,
+  a finger and an Input that the browser has filled in, which only Chromium lets a test do. `group-presses.spec.ts` has a
+  table of what may change under a press, for each way to press. `a-field.svelte`,
+  `an-input-group.svelte` and `fields-in-a-list.svelte` are the applications around them. `panels-and-fields.spec.ts` tries
+  both together with a Popover.

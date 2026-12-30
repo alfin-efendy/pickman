@@ -10,7 +10,13 @@ An Input with something in front of or behind the text, in one frame.
 
 ### Svelte
 
-Not built yet.
+Write `import { InputGroup, InputGroupStartButtons, InputGroupEndButtons } from "@pickman/svelte/input-group"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<InputGroup start="$" end="per day">
+  <Input label="Daily limit" kind="decimal" bind:value={limit} />
+</InputGroup>
+```
 
 ### Dart
 
