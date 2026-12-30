@@ -16,6 +16,7 @@ import '../theme/theme.dart';
 import 'caret.dart';
 import 'entry_report.dart';
 import 'field_scope.dart';
+import 'held_enter.dart';
 import 'input_group_scope.dart';
 import 'label_name.dart';
 import 'look.dart';
@@ -45,7 +46,7 @@ typedef Rows = ({int least, int most});
 /// - the text of the application: what the user changes is told, and the next frame shows [value] again;
 /// - a press, a double and a triple one, a long one and a drag, anywhere in the frame;
 /// - the name and the states for a screen reader, with what a Field, a Label and an Input Group say;
-/// - Enter, which submits, and on a computer only ends the composition of an input method;
+/// - Enter, which submits once for each press, and on a computer only ends the composition of an input method;
 /// - the focus and the keyboard, which stay when it gets another focus node or a text of another kind;
 /// - a text that is read only for undo as well.
 ///
@@ -148,7 +149,11 @@ class _EditableFieldState extends State<EditableField>
   void initState() {
     super.initState();
     _focus.addListener(_changed);
+    HeldEnter.watch(_takesEnter);
   }
+
+  /// Whether an Enter that goes down now is one of this field.
+  bool _takesEnter() => widget.rows == null && _focus.hasFocus;
 
   @override
   void didChangeDependencies() {
@@ -187,6 +192,7 @@ class _EditableFieldState extends State<EditableField>
     // Deactivation alone may just move the group with this same Input. A different group is handled
     // in didChangeDependencies, and a replacement Input tells the group itself.
     _group?.leave(this);
+    HeldEnter.unwatch(_takesEnter);
     _focus.removeListener(_changed);
     if (UndoManager.client == _noHistory) UndoManager.client = null;
     _own?.dispose();
@@ -282,6 +288,7 @@ class _EditableFieldState extends State<EditableField>
     final composing = _text.value.composing;
     final isComposing = composing.isValid && !composing.isCollapsed;
     _text.clearComposing();
+    if (!HeldEnter.takes()) return;
     // It has only ended the composition.
     if (isComposing && !_submitsWhileComposing) return;
     if (_isOnPhone) {
