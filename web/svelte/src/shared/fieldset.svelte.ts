@@ -31,6 +31,21 @@ const disables = (fieldset: HTMLFieldSetElement, element: Element) =>
 /** Finds the controls in a part of the page that has changed. */
 const WATCHED = "data-hears-fieldset"
 
+// A fieldset can be disabled and enabled again before the observer runs. Then nothing has to change its
+// look, but a press that was on its way is still lost, also on an entry of a group.
+const stops = new WeakMap<Element, () => void>()
+
+export function onFieldsetStop(element: Element, stop: () => void): () => void {
+  stops.set(element, stop)
+  return () => void stops.delete(element)
+}
+
+function stopHeldPress(fieldset: Element) {
+  const legend = fieldset.querySelector(":scope > legend")
+  for (const control of fieldset.querySelectorAll("[data-pressable]"))
+    if (!legend?.contains(control)) stops.get(control)?.()
+}
+
 /** All controls in one document or shadow root. They share one observer, so a page of many hears a change once. */
 type Watch = {
   readonly looks: Map<Element, () => void>
@@ -53,6 +68,18 @@ function watchOf(root: Node): Watch {
   const away = new ResizeObserver(returned)
   const links = new IntersectionObserver(returned)
   const observer = new MutationObserver((changes) => {
+    const turned = new Set<Element>()
+    for (const { type, target } of changes) {
+      if (
+        type !== "attributes" ||
+        !isElement(target) ||
+        !isFieldset(target) ||
+        target.hasAttribute("disabled")
+      )
+        continue
+      if (turned.has(target)) stopHeldPress(target)
+      turned.add(target)
+    }
     const places = new Set(changes.flatMap(placesOf))
     const found = new Set([...places].flatMap((place) => [place, ...place.querySelectorAll(`[${WATCHED}]`)]))
     for (const element of found) looks.get(element)?.()

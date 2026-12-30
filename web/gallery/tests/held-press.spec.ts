@@ -208,6 +208,33 @@ test("a script presses a control that is enabled, whatever a pointer has done, a
     })
 })
 
+test("a fieldset that is disabled and enabled in one turn cancels a press outside its first legend", async ({
+  open,
+}) => {
+  for (const kind of ["button", "link", "switch"] as const)
+    for (const inLegend of [false, true])
+      await open("while-held", { with: { kind } }, async (page) => {
+        const fieldset = page.locator("fieldset")
+        if (inLegend)
+          await fieldset.evaluate((it) => {
+            const legend = document.createElement("legend")
+            legend.append(...it.childNodes)
+            it.append(legend)
+          })
+        await mouseTo(page, await middle(page))
+        await page.mouse.down()
+        await fieldset.evaluate((it: HTMLFieldSetElement) => {
+          it.disabled = true
+          it.disabled = false
+        })
+        await draw(page)
+        expect.soft(await isPressed(page), kind).toBe(inLegend)
+        await page.mouse.up()
+        if (inLegend) expect(await events(page)).toEqual(DOES[kind])
+        else await expectOnlyTheNext(page, kind, "one turn")
+      })
+})
+
 test("a click by script on mouseup does not let a cancelled press send the form too", async ({ open }) => {
   await open("while-held", {}, async (page) => {
     await mouseTo(page, await middle(page))

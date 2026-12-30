@@ -14,6 +14,7 @@ import { on } from "svelte/events"
 
 import type { Transition } from "../behavior/spring"
 import { moving } from "../theme/moving"
+import { onFieldsetStop } from "./fieldset.svelte"
 import { rootsOf } from "./roots"
 import { triggerScope } from "./trigger-scope"
 
@@ -83,18 +84,19 @@ export function pressable(options: PressOptions): Pressable {
       if (pointer === undefined) forgetPointer()
     }
 
-    let waitsForDown = false
+    let waitsForDown = $state(false)
     function goUp(event: PointerEvent) {
       if (waitsForDown && event.isPrimary && event.button === 0) lostAt = event.timeStamp
     }
 
+    function stop() {
+      hasStopped = waitsForDown = true
+      pointer = held = undefined
+      forgetPointer()
+    }
+
     $effect(() => {
-      if (!takesPress) {
-        hasStopped = waitsForDown = true
-        pointer = held = undefined
-        forgetPointer()
-        return
-      }
+      if (!takesPress) return stop()
       if (!waitsForDown) return
       // Only until the next press. An application may stop either pointer event before the control hears it,
       // and the browser still sends the click. A new press anywhere, also on a label, ends the wait.
@@ -234,6 +236,9 @@ export function pressable(options: PressOptions): Pressable {
     isHovered = element.matches(":hover") && !windowOf(element).matchMedia(mayBeTouch).matches
 
     const ends = [
+      onFieldsetStop(element, () => {
+        if (pointer !== undefined || held !== undefined) stop()
+      }),
       on(element, "pointerenter", enter),
       on(element, "pointerleave", leave),
       on(element, "pointermove", enter),
