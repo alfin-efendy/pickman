@@ -7,8 +7,8 @@ use pickman_tokens::Color;
 
 use crate::shared::look::{Choices, States};
 use crate::shared::{
-    ChoiceLook, ChoiceRow, FieldScope, PressOptions, PressScale, Surface, faint, keep, kept, moved, part,
-    pressable, take_room,
+    ChoiceLook, ChoiceRow, FieldScope, PressOptions, PressScale, Surface, faint, keep, kept, moved, name_of,
+    part, pressable_as, take_room,
 };
 use crate::theme::{Theme, color32};
 use look::{CheckboxAnswer, CheckboxEvent};
@@ -123,7 +123,8 @@ impl<'a> Checkbox<'a> {
             by_label: true,
             ..PressOptions::new(look::press_area())
         };
-        let press = pressable(ui, id, place, options);
+        let name = name_of(self.id, Some(&self.label), &field);
+        let press = pressable_as(ui, id, place, options, name);
         let mut response = press.response;
         let events = if press.fires { self.press() } else { Vec::new() };
         if !events.is_empty() {

@@ -123,6 +123,12 @@ impl Memory {
         }
     }
 
+    /// Leaves the caret where it is.
+    pub fn select_nothing(&mut self) {
+        let caret = self.edit.cursor.char_range().map(|range| range.primary);
+        self.edit.cursor.set_char_range(caret.map(CCursorRange::one));
+    }
+
     /// Ends a composition that the input method has not ended. Its letters stay where they are, and the caret stands
     /// at their end.
     pub fn interrupt(&mut self, ctx: &Context) {

@@ -6,7 +6,7 @@ use core::num::NonZeroUsize;
 use core::time::Duration;
 use std::sync::Arc;
 
-use egui::accesskit::{Node, NodeId, Role};
+use egui::accesskit::{Live, Node, NodeId, Role};
 use egui::emath::TSTransform;
 use egui::epaint::{ClippedShape, ColorMode, MarginF32, RectShape, TextShape};
 use egui::{
@@ -303,6 +303,39 @@ impl<'a> Stage<'a> {
             place.unwrap_or_else(|| panic!("a text that stands nowhere in the tree"))
         });
         nodes
+    }
+
+    /// What a screen reader comes by from the first node to the last: the role and the name of each one that says
+    /// something.
+    pub fn read(&self) -> Vec<(Role, String)> {
+        fn visit(nodes: &[(NodeId, Node)], id: NodeId, read: &mut Vec<(Role, String)>) {
+            let Some((_, node)) = nodes.iter().find(|(other, _)| *other == id) else {
+                return;
+            };
+            let name = node.label().or_else(|| node.value());
+            if let Some(name) = name.filter(|_| node.role() != Role::TextRun) {
+                read.push((node.role(), name.to_owned()));
+            }
+            for child in node.children() {
+                visit(nodes, *child, read);
+            }
+        }
+        let is_child = |id: &NodeId| self.nodes.iter().any(|(_, node)| node.children().contains(id));
+        let mut read = Vec::new();
+        for (root, _) in self.nodes.iter().filter(|(id, _)| !is_child(id)) {
+            visit(&self.nodes, *root, &mut read);
+        }
+        read
+    }
+
+    /// What a screen reader has said by itself: the text of each live node, in the order of the tree.
+    pub fn said(&self) -> Vec<(NodeId, String)> {
+        let said = [Role::Status, Role::Alert].map(|role| self.live(role)).concat();
+        let is_live = |id: &NodeId| {
+            let mut nodes = self.nodes.iter();
+            nodes.any(|(other, node)| other == id && node.live().is_some_and(|live| live != Live::Off))
+        };
+        said.into_iter().filter(|(id, _)| is_live(id)).collect()
     }
 
     pub fn has_node(&self, id: NodeId) -> bool {

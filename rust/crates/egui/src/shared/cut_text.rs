@@ -13,6 +13,9 @@ use crate::theme::{TextStyle, color32};
 /// table `post`: 348 of 2048.
 const UNDERLINE: f32 = 348.0 / 2048.0;
 
+/// How much wider than its room egui may make a text. An ellipsis alone is wider than a smaller room in any case.
+const LET_OUT: f32 = 0.5;
+
 /// A text on one line, laid out and not painted yet.
 #[derive(Clone, Debug)]
 pub struct CutText {
@@ -39,7 +42,11 @@ pub fn cut_job(ui: &Ui, mut job: LayoutJob, width: f32) -> CutText {
     let mut galley = ui.painter().layout_job(job.clone());
     if galley.size().x > width {
         job.wrap = TextWrapping::truncate_at_width(width);
-        galley = ui.painter().layout_job(job);
+        galley = ui.painter().layout_job(job.clone());
+        if galley.size().x > width {
+            job.wrap = TextWrapping::truncate_at_width((width - LET_OUT).max(0.0));
+            galley = ui.painter().layout_job(job);
+        }
     }
     let is_cut = galley.elided;
     let own = galley.size().x;
