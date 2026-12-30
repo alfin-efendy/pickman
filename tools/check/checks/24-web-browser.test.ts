@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test"
 
-import { removeSandboxes, runCheck, runIn, said, sandbox } from "../sandbox"
-import { fromPlaywright } from "./24-web-browser"
+import { removeSandboxes, runCheck, runCheckWith, runIn, sandbox } from "../sandbox"
+import { fromReport } from "./24-web-browser"
+import type { Report } from "./24-web-browser"
 
 afterEach(removeSandboxes)
 
@@ -76,6 +77,99 @@ describe("the check for the browser tests of the web gallery", () => {
   }, 300_000)
 })
 
+test("a Playwright that breaks down before its report fails the check with what it said, not with an old report", () => {
+  const old: Report = { config: { rootDir: "" }, suites: [], errors: [{ message: "of an earlier run" }] }
+  const write = {
+    "web/gallery/tests/trial.spec.ts": passing,
+    "web/gallery/playwright.config.ts": 'throw new Error("no settings today")\n',
+    "build/browser-tests.json": JSON.stringify(old),
+  }
+  const ran = runCheck(place(write), "web")
+  expect(ran.code).toBe(1)
+  expect(ran.text).toContain("web/gallery: playwright test ended with 1: ")
+  expect(ran.text).toContain("no settings today")
+  expect(ran.text).not.toContain("of an earlier run")
+}, 300_000)
+
+/** Tests that fail in the ways in which a message could mislead the check, or say too much. */
+const MARKER = "marker-of-a-secret"
+const misleading = String.raw`import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { expect, test } from "@playwright/test"
+
+test("is refused", async ({ request }) => {
+  await request.get("http://127.0.0.1:9/", { headers: { Authorization: "Bearer ${MARKER}" } })
+})
+test("has steps", () => {
+  throw new Error("These steps failed:\n1) was not visible\n2) was not focusable")
+})
+test("has no name", () => {
+  throw Object.assign(new Error("1) no button"), { name: "" })
+})
+test("throws a text", () => {
+  throw "only a text"
+})
+test.describe("a group", () => {
+  test("differs", () => {
+    const same = { a: "the same", b: "the same", c: "the same", d: "the same", e: "the same", f: "the same" }
+    const long = Object.fromEntries(Object.keys(same).map((key) => [key.repeat(40), "the same"]))
+    expect([{ ...long, z: 1 }]).toEqual([{ ...long, z: 2 }])
+  })
+})
+test("misses a file", () => {
+  readFileSync(join(import.meta.dirname, "nowhere.txt"))
+})
+test("fails twice", () => {
+  expect.soft(1).toBe(2)
+  // The report has the code of this error in its message.
+  expect.soft(3, "Bearer ${MARKER}".slice(0, 6)).toBe(4)
+})
+`
+
+describe("what the check says of tests that fail in Playwright", () => {
+  for (const colour of ["0", "1"])
+    test(`is the reason of each, and nothing of a log or of another test, with FORCE_COLOR=${colour}`, () => {
+      const where = place({ "web/gallery/tests/trial.spec.ts": misleading })
+      const ran = runCheckWith(
+        where,
+        { ...(process.env as Record<string, string>), FORCE_COLOR: colour },
+        "web",
+      )
+      const lines = ran.text.split(/\r?\n/).map((line) => line.trim())
+      const said = (name: string) => {
+        const own = lines.filter((line) => line.includes(`the browser test "${name}" fails in chromium`))
+        return own.map((line) => line.slice(line.indexOf(" in chromium") + " in chromium".length))
+      }
+      const short = said("a group › differs")[0] ?? ""
+      expect({
+        code: ran.code,
+        marker: ran.text.includes(MARKER),
+        refused: said("is refused"),
+        steps: said("has steps"),
+        nameless: said("has no name"),
+        text: said("throws a text"),
+        differs: [/- "z": 2, \/ \+ "z": 1,/.test(short), short.length < 420],
+        file: said("misses a file"),
+        twice: said("fails twice"),
+        count: ran.text.includes("7 failures in"),
+      }).toEqual({
+        code: 1,
+        marker: false,
+        // On Bun and on Node, Playwright names the call in two ways.
+        refused: [expect.stringMatching(/^: Error: \S*get: connect ECONNREFUSED 127\.0\.0\.1:9$/)],
+        steps: [": Error: These steps failed: / 1) was not visible / 2) was not focusable"],
+        nameless: [": 1) no button"],
+        text: [": 'only a text'"],
+        differs: [true, true],
+        file: [": Error: ENOENT: no such file or directory, open 'web/gallery/tests/nowhere.txt'"],
+        twice: [
+          ": Error: expect(received).toBe(expected) // Object.is equality / Expected: 2 / Received: 1 / Error: Bearer / expect(received).toBe(expected) // Object.is equality / Expected: 4 / Received: 3",
+        ],
+        count: true,
+      })
+    }, 300_000)
+})
+
 describe("the two runners of the web, side by side", () => {
   const write = { "web/svelte/src/behavior/trial.test.ts": ofBun }
 
@@ -134,83 +228,139 @@ describe("the two runners of the web, side by side", () => {
   }, 300_000)
 })
 
-describe("what Playwright writes of a failing test", () => {
-  const named = (line: string) =>
-    fromPlaywright(
-      said(1, `\nRunning 1 test using 1 worker\n\n  1) ${line} ────────\n\n    Error: no\n\n  1 failed\n`),
+describe("what the report of Playwright says", () => {
+  type Test = Report["suites"][number]["specs"][number]["tests"][number]
+  const ROOT = "C:\\two words\\pickman"
+  /** A report with one failing test in `button.spec.ts`, as Windows writes it. */
+  const report = (test: Partial<Test> = {}, errors: Report["errors"] = []): Report => ({
+    config: { rootDir: "C:/two words/pickman/web/gallery/tests" },
+    suites: [
+      {
+        title: "cases/button.spec.ts",
+        specs: [],
+        suites: [
+          {
+            title: "Button",
+            specs: [
+              {
+                title: "is pressed",
+                file: "cases/button.spec.ts",
+                line: 12,
+                column: 3,
+                tests: [
+                  {
+                    projectName: "firefox",
+                    status: "unexpected",
+                    expectedStatus: "passed",
+                    results: [],
+                    ...test,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    errors,
+  })
+  /** What the check says of a test with these errors. The report has the first without its code as well. */
+  const reasonOf = (first: string, ...others: string[]) => {
+    const errors = [first, ...others].map((message) => ({ message }))
+    const [failure] = fromReport(report({ results: [{ error: { message: first }, errors }] }), ROOT)
+    return failure?.reason.replace('the browser test "Button › is pressed" fails in firefox', "")
+  }
+
+  test("is one failure for each browser, at the place of the test and under its whole name", () => {
+    const place = "web/gallery/tests/cases/button.spec.ts:12:3"
+    expect(fromReport(report(), ROOT)).toEqual([
+      { place, reason: 'the browser test "Button › is pressed" fails in firefox' },
+    ])
+    expect(fromReport(report({ projectName: "" }), ROOT)).toEqual([
+      { place, reason: 'the browser test "Button › is pressed" fails' },
+    ])
+    const linux = { ...report(), config: { rootDir: "/home/me/pickman/web/gallery/tests" } }
+    expect(fromReport(linux, "/home/me/pickman")[0]?.place).toBe(place)
+  })
+
+  test("is nothing for a test that passes or is skipped", () => {
+    for (const status of ["expected", "skipped", "flaky"])
+      expect(fromReport(report({ status }), ROOT)).toEqual([])
+  })
+
+  test("is the first error and the second, without the code and the stack", () => {
+    const code = "\n\n  2 | import a\n> 3 |   secret()\n    |   ^\n    at C:\\elsewhere\\a.ts:3:3"
+    expect(
+      reasonOf(
+        "\u001b[2K\u001b[31mTest timeout of 300ms exceeded.\u001b[39m\u0007",
+        `Error: no${code}`,
+        "third",
+      ),
+    ).toBe(": Test timeout of 300ms exceeded. / Error: no")
+    expect(reasonOf("Error: one", "Error: two\n    at run (C:\\elsewhere\\a.ts:3:3)")).toBe(
+      ": Error: one / Error: two",
     )
+  })
 
-  test("is read as Linux writes it, with the name of the browser in front", () => {
-    expect(named("[chromium] › tests/cases/button.spec.ts:12:3 › Button › is pressed")).toEqual([
+  test("ends before a log, whose lines hold the headers of a request", () => {
+    const log = "\u001b[2m  - Authorization: Bearer marker\u001b[22m"
+    for (const title of ["Call log:", "Call Log:", "Browser logs:"])
+      expect(reasonOf(`Error: refused\n${title}\n${log}`, `Error: closed\n${title}\n${log}`)).toBe(
+        ": Error: refused / Error: closed",
+      )
+  })
+
+  test("keeps the lines of a message that begin with a number", () => {
+    expect(reasonOf("Error: failed:\n1) not visible\n2 of 3 rows")).toBe(
+      ": Error: failed: / 1) not visible / 2 of 3 rows",
+    )
+  })
+
+  test("keeps what changed when a difference is too long, and not what stands around it", () => {
+    const around = Array.from({ length: 30 }, (_, at) => `      "same ${at}": 1,`)
+    const lines = [
+      "- Expected  - 1",
+      "+ Received  + 1",
+      "",
+      "@@ -5,8 +5,8 @@",
+      ...around,
+      "-  a: 2",
+      "+  a: 1",
+    ]
+    expect(reasonOf(["Error: not equal", "", ...lines, "      - a dash"].join("\n"))).toBe(
+      ": Error: not equal / - Expected - 1 / + Received + 1 / - a: 2 / + a: 1",
+    )
+    expect(reasonOf(`Error: ${"long ".repeat(200)}`)).toEndWith("…")
+  })
+
+  test("names a file of the repository by its path from the root", () => {
+    const message =
+      "Error: no 'C:\\two words\\pickman\\web\\a.ts', c:/two words/pickman/web/b.ts or C:\\else\\c.ts"
+    expect(reasonOf(message)).toBe(": Error: no 'web/a.ts', web/b.ts or C:\\else\\c.ts")
+    expect(reasonOf("Error: file:///C:/two words/pickman/web/a.ts")).toBe(": Error: web/a.ts")
+  })
+
+  test("is that a test passes which is meant to fail", () => {
+    const meant = report({ expectedStatus: "failed", results: [{ status: "passed", errors: [] }] })
+    expect(fromReport(meant, ROOT)[0]?.reason).toEndWith(
+      "fails in firefox: it is meant to be failed, and is passed",
+    )
+  })
+
+  test("is an error outside every test too, beside the failures", () => {
+    const file = "C:\\two words\\pickman\\web\\gallery\\tests\\a.spec.ts"
+    const errors = [
+      { message: `SyntaxError: ${file}: no end`, location: { file, line: 6, column: 2 } },
+      { message: "Error: the worker went away", location: { file: "<anonymous>", line: 1, column: 1 } },
+      { value: "'a text'" },
+    ]
+    expect(fromReport(report({}, errors), ROOT).slice(1)).toEqual([
       {
-        place: "web/gallery/tests/cases/button.spec.ts:12:3",
-        reason: 'the browser test "Button › is pressed" fails in chromium: Error: no',
+        place: "web/gallery/tests/a.spec.ts:6:2",
+        reason: "outside every test: SyntaxError: web/gallery/tests/a.spec.ts: no end",
       },
+      { place: "web/gallery", reason: "outside every test: Error: the worker went away" },
+      { place: "web/gallery", reason: "outside every test: 'a text'" },
     ])
-  })
-
-  test("is read as Windows writes it, also with a space in the path", () => {
-    expect(named("[firefox] › tests\\two words\\button.spec.ts:12:3 › Button")).toEqual([
-      {
-        place: "web/gallery/tests/two words/button.spec.ts:12:3",
-        reason: 'the browser test "Button" fails in firefox: Error: no',
-      },
-    ])
-  })
-
-  test("is read without the name of a browser too", () => {
-    expect(named("tests/button.spec.ts:12:3 › Button")).toEqual([
-      {
-        place: "web/gallery/tests/button.spec.ts:12:3",
-        reason: 'the browser test "Button" fails: Error: no',
-      },
-    ])
-  })
-
-  test("says why each test fails, without the code and the stack", () => {
-    const text = [
-      "  1) [chromium] › tests/gallery.spec.ts:174:1 › two galleries ─────",
-      "",
-      "    Test timeout of 30000ms exceeded.",
-      "",
-      "    Error: apiRequestContext.get: Request context disposed.",
-      "",
-      "      176 |   try {",
-      "    > 178 |     expect(await status()).toBe(200)",
-      "          |            ^",
-      "        at web/gallery/tests/gallery.spec.ts:178:59",
-      "",
-      "  2) [chromium] › tests/a.spec.ts:3:1 › every folder ─────",
-      "",
-      "    Test timeout of 30000ms exceeded.",
-      "",
-      "    Error Context: test-results/every-folder/error-context.md",
-      "",
-      "  2 failed",
-      "",
-    ].join("\n")
-    const late = "fails in chromium: Test timeout of 30000ms exceeded."
-    expect(fromPlaywright(said(1, text)).map(({ reason }) => reason)).toEqual([
-      `the browser test "two galleries" ${late} / Error: apiRequestContext.get: Request context disposed.`,
-      `the browser test "every folder" ${late}`,
-    ])
-  })
-
-  test("an error outside every test is listed beside the failures", () => {
-    const text = [
-      "  1) [chromium] › tests/button.spec.ts:12:3 › Button ─────",
-      "",
-      "Error: the worker went away",
-      "",
-      "  1 error was not a part of any test, see above for details",
-      "  1 failed",
-      "",
-    ].join("\n")
-    const failures = fromPlaywright(said(1, text))
-    expect(failures.map((failure) => failure.place)).toEqual([
-      "web/gallery/tests/button.spec.ts:12:3",
-      "web/gallery",
-    ])
-    expect(failures[1]?.reason).toContain("the worker went away")
   })
 })

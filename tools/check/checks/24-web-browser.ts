@@ -5,12 +5,11 @@
 // The folder web/gallery/tests is Playwright's alone: bunfig.toml keeps Bun's own runner out of it,
 // and playwright.config.ts collects every name in it that Bun would take for a test elsewhere.
 
-import { existsSync, readdirSync, rmSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 
-import { placeIn } from "../place"
+import { placeIn, placesIn } from "../place"
 import { BUN, brokeDownReason, missingReason, notInstalled, start } from "../tool"
-import type { Ran } from "../tool"
 import type { CheckInput, CheckResult, Failure } from "../types"
 
 export const part = "web"
@@ -23,36 +22,104 @@ const holdsFiles = (folder: string): boolean =>
   existsSync(folder) &&
   readdirSync(folder, { recursive: true, withFileTypes: true }).some((entry) => entry.isFile())
 
-/**
- * What Playwright says below the name of a failed test, up to the code, the stack or the next failure,
- * and no more of it than one can take in at a glance.
- */
-function reasonBelow(lines: string[]): string {
-  const end = lines.findIndex((line) => /^(> )?\d+( |\))|^at |^Error Context:/.test(line))
-  const said = lines.slice(0, end < 0 ? undefined : end).filter((line) => line !== "")
-  return said.slice(0, 8).join(" / ").slice(0, 400)
+/** What Playwright says is wrong. What was thrown and is no Error has a `value`. */
+type Wrong = {
+  message?: string
+  value?: string
+  location?: { file: string; line: number; column: number }
 }
 
-/**
- * The line reporter writes "  1) [chromium] › tests/a.spec.ts:3:1 › the name of the test ────" for
- * each failure, with the path as the system writes it, and what went wrong outside every test
- * without a number of its own.
- */
-export function fromPlaywright(ran: Ran): Failure[] {
+type Suite = {
+  /** The name of a group of tests, or of the file for the suite around them all. */
+  title: string
+  specs: {
+    title: string
+    file: string
+    line: number
+    column: number
+    /** The test in each browser. */
+    tests: {
+      projectName: string
+      status: string
+      expectedStatus: string
+      /** `error` is the first of `errors`, whose messages have the code and the stack behind them. */
+      results: { status?: string; error?: Wrong; errors: Wrong[] }[]
+    }[]
+  }[]
+  suites?: Suite[]
+}
+
+/** What the check reads of the report that Playwright writes with `json`. */
+export type Report = { config: { rootDir: string }; suites: Suite[]; errors: Wrong[] }
+
+/** As much of one error as one can take in at a glance. */
+const MOST_LETTERS = 400
+
+/** Without colours and whatever else moves a terminal. */
+const plain = (text = "") => Bun.stripANSI(text).replaceAll(/[^\P{Cc}\n\t]/gu, "")
+
+/** What an error says, on one line. A log holds the headers of a request, so nothing of it is said. */
+function messageOf(error: Wrong | undefined, root: string): string {
+  const text = plain(error?.message ?? error?.value).split(/^\s*(?:Call|Browser) logs?:/im)[0]!
+  const lines = placesIn(root, text).split("\n")
+  const inOne = (some: string[]) =>
+    some
+      .map((line) => line.trim().replaceAll(/\s+/g, " "))
+      .filter((line) => line !== "")
+      .join(" / ")
+  const whole = inOne(lines)
+  if (whole.length <= MOST_LETTERS) return whole
+  // Of a difference, what changed is said, and not the lines that stand around it.
+  const from = lines.findIndex((line) => line.startsWith("- Expected"))
+  const short = inOne(from < 0 ? lines : lines.filter((line, at) => at < from || /^[-+]/.test(line)))
+  return short.length <= MOST_LETTERS ? short : `${short.slice(0, MOST_LETTERS).trimEnd()}…`
+}
+
+/** The report has the second error of a test only with its code and its stack. Both are cut off. */
+const withoutCode = (error: Wrong | undefined): Wrong => ({
+  message: plain(error?.message).split(/^[ >]*\d+ \||^ +at .+:\d+:\d+\)?$/m)[0]!,
+})
+
+/** Each test that failed, once for each browser, and each error outside of every test. */
+export function fromReport({ config, suites, errors }: Report, root: string): Failure[] {
   const failures: Failure[] = []
-  const lines = ran.text.split("\n").map((line) => line.trim())
-  for (const [at, line] of lines.entries()) {
-    const said = /^\d+\) (?:\[([^\]]+)\] › )?(.+?):(\d+):(\d+) › (.+?)(?: ─+)?$/.exec(line)
-    if (!said) continue
-    const why = reasonBelow(lines.slice(at + 1))
+  const walk = ({ specs, suites }: Suite, around: string[]) => {
+    for (const { title, file, line, column, tests } of specs) {
+      for (const { projectName, status, expectedStatus, results } of tests) {
+        if (status !== "unexpected") continue
+        const result = results.find(({ errors }) => errors.length > 0)
+        const said = [messageOf(result?.error, root), messageOf(withoutCode(result?.errors[1]), root)]
+        const ended = results.at(-1)?.status
+        if (!result && ended) said.push(`it is meant to be ${expectedStatus}, and is ${ended}`)
+        const why = said.filter((one) => one !== "").join(" / ")
+        const name = [...around, title].filter((one) => one !== "").join(" › ")
+        failures.push({
+          place: `${placeIn(root, `${config.rootDir}/${file}`)}:${line}:${column}`,
+          reason: `the browser test "${name}" fails${projectName && ` in ${projectName}`}${why && `: ${why}`}`,
+        })
+      }
+    }
+    for (const suite of suites ?? []) walk(suite, [...around, suite.title])
+  }
+  for (const suite of suites) walk(suite, [])
+  for (const error of errors) {
+    const { file = "", line, column } = error.location ?? {}
+    const place = placeIn(root, file)
     failures.push({
-      place: `${placeIn("", said[2] as string, GALLERY)}:${said[3]}:${said[4]}`,
-      reason: `the browser test "${said[5]}" fails${said[1] === undefined ? "" : ` in ${said[1]}`}${why === "" ? "" : `: ${why}`}`,
+      place: place.startsWith(`${GALLERY}/`) ? `${place}:${line}:${column}` : GALLERY,
+      reason: `outside every test: ${messageOf(error, root)}`,
     })
   }
-  if (failures.length === 0 || /not a part of any test/.test(ran.text))
-    failures.push({ place: GALLERY, reason: brokeDownReason("playwright test", ran) })
   return failures
+}
+
+/** What the report in this file says, or nothing when Playwright broke down before it wrote one. */
+function failuresIn(file: string, root: string): Failure[] {
+  try {
+    return fromReport(JSON.parse(readFileSync(file, "utf8")) as Report, root)
+  } catch {
+    return []
+  }
 }
 
 export function run(input: CheckInput): CheckResult {
@@ -72,12 +139,22 @@ export function run(input: CheckInput): CheckResult {
     return { failures: [{ place: `${GALLERY}/playwright.config.ts`, reason }], notes: [] }
   }
 
-  const ran = start([BUN, "run", "playwright", "test"], { cwd: where })
+  // Beside the lines for a person, a report whose fields the check reads. An old one must not stand for it.
+  const report = join(input.root, "build", "browser-tests.json")
+  rmSync(report, { force: true })
+  const ran = start([BUN, "run", "playwright", "test", "--add-reporter=json"], {
+    cwd: where,
+    env: { ...(process.env as Record<string, string>), PLAYWRIGHT_JSON_OUTPUT_FILE: report },
+  })
   if (ran.missing) {
     return {
       failures: [{ place: "playwright", reason: missingReason("Playwright", input.versions.playwright) }],
       notes: [],
     }
   }
-  return { failures: ran.code === 0 ? [] : fromPlaywright(ran), notes: [] }
+  if (ran.code === 0) return { failures: [], notes: [] }
+  const failures = failuresIn(report, input.root)
+  if (failures.length === 0)
+    failures.push({ place: GALLERY, reason: brokeDownReason("playwright test", ran) })
+  return { failures, notes: [] }
 }
