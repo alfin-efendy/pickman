@@ -1,5 +1,5 @@
-//! The one place that goes through what the user did in a frame, in its order, and knows behind each event which panels
-//! are open then. It does so before anything is drawn, with what the last frame has left.
+//! The one place that goes through what the user did in a frame, in its order, and knows behind each event which
+//! panels are open then. It does so before anything is drawn, with what the last frame has left.
 
 use egui::accesskit::{Action, TreeId};
 use egui::{AreaState, Context, Event, Id, Key, LayerId, Modifiers, Pos2};

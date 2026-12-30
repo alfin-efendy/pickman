@@ -151,8 +151,8 @@ pub fn place_panel(trigger: Place, panel: PanelSize, window: Place, side: Side, 
     }
 }
 
-/// The same on a screen of which something covers the edges, such as a notch or an on-screen keyboard. `window` is what is
-/// free of that. A trigger that is only covered has not left, so its panel stays at the edge that is free.
+/// The same on a screen of which something covers the edges, such as a notch or an on-screen keyboard. `window` is
+/// what is free of that. A trigger that is only covered has not left, so its panel stays at the edge that is free.
 #[must_use]
 pub fn place_panel_on_screen(
     trigger: Place,
@@ -167,8 +167,8 @@ pub fn place_panel_on_screen(
     place_panel(across.0.with(down.0), panel, across.1.with(down.1), side, align)
 }
 
-/// Where a trigger and its window are for the panel, in one direction. One that is covered stands at the edge that is free.
-/// One that is out of the screen has gone past that edge, so the window reaches as far there.
+/// Where a trigger and its window are for the panel, in one direction. One that is covered stands at the edge that is
+/// free. One that is out of the screen has gone past that edge, so the window reaches as far there.
 fn seen_from(trigger: Span, window: Span, screen: Span) -> (Span, Span) {
     let gone = trigger.beyond(screen);
     if gone == 0.0 {

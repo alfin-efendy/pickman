@@ -360,8 +360,8 @@ impl OfWindow {
         walk.taken
     }
 
-    /// The application shows a panel once more that the user has closed in the last frame. So it never was closed, and
-    /// what the user does in this frame is meant for it.
+    /// The application shows a panel once more that the user has closed in the last frame. So it never was closed,
+    /// and what the user does in this frame is meant for it.
     pub fn stays(&mut self, ctx: &Context, id: Id) {
         let is_it = |panel: &Open| panel.layer.id == id && panel.left.is_some();
         let Some(at) = self.closed.iter().position(is_it) else {
@@ -375,8 +375,8 @@ impl OfWindow {
         }
     }
 
-    /// The content of a panel is drawn from here on. With an `end`, the panel is closed behind so many events. What was
-    /// opened from inside it hears that it is closed too.
+    /// The content of a panel is drawn from here on. With an `end`, the panel is closed behind so many events. What
+    /// was opened from inside it hears that it is closed too.
     pub fn enters(&mut self, panel: LayerId, end: Option<usize>) -> Option<Until> {
         let end = end?;
         self.leaving.push(panel);

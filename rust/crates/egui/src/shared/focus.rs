@@ -58,8 +58,8 @@ pub(super) fn leave_arrows(ctx: &Context, id: Id) {
     source.windows.entry(ctx.viewport_id()).or_default().leaves_arrows = Some(id);
 }
 
-/// Whether an arrow key is free while this control has the focus: egui does not use it. When the control itself does, it
-/// takes the key out of the events.
+/// Whether an arrow key is free while this control has the focus: egui does not use it. When the control itself does,
+/// it takes the key out of the events.
 pub(super) fn leaves_arrows(ctx: &Context, id: Id) -> bool {
     let source = ctx.plugin_opt::<Source>();
     source.is_some_and(|source| {

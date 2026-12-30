@@ -67,8 +67,8 @@ impl PanelState {
     }
 }
 
-/// Brings a control into view again that a new layout has hidden, as when the window gets lower. One that the user has
-/// scrolled away stays where it is.
+/// Brings a control into view again that a new layout has hidden, as when the window gets lower. One that the user
+/// has scrolled away stays where it is.
 fn follow(ui: &Ui, focused: &WidgetRect, view: Rect, last: Option<Followed>) -> Followed {
     let place = with_line(ui, focused.rect);
     let all = ui.min_rect();
@@ -106,8 +106,8 @@ fn follow(ui: &Ui, focused: &WidgetRect, view: Rect, last: Option<Followed>) -> 
     }
 }
 
-/// Scrolls with the keys that neither the control with the focus nor egui has used. A control of the kit takes a key out of
-/// the events when it uses it.
+/// Scrolls with the keys that neither the control with the focus nor egui has used. A control of the kit takes a key
+/// out of the events when it uses it.
 fn scroll_with_keys(ui: &Ui, focused: Id, view: Rect) {
     let ctx = ui.ctx();
     // A text field uses every one of them, and leaves them in the events.

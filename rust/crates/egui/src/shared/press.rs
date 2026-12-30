@@ -220,7 +220,8 @@ pub(super) fn own_place(ctx: &Context, id: Id) -> Option<Rect> {
     kept::<OwnPlace>(ctx, id).map(|OwnPlace(place)| place)
 }
 
-/// The pointer went down on a control, and has not let go yet. One that was not there in the last frame holds nothing.
+/// The pointer went down on a control, and has not let go yet. One that was not there in the last frame holds
+/// nothing.
 #[derive(Clone, Copy)]
 struct Held {
     /// Whether it was over the control then, and nothing covered it.
@@ -239,8 +240,8 @@ impl Held {
     }
 }
 
-/// Which events of this frame are lifts of the pointer that press a control. It goes by what the last frame has drawn,
-/// so it is known before this one draws anything.
+/// Which events of this frame are lifts of the pointer that press a control. It goes by what the last frame has
+/// drawn, so it is known before this one draws anything.
 pub(super) fn presses_by_pointer(ctx: &Context, id: Id) -> Vec<usize> {
     let widget = ctx.viewport(|viewport| viewport.prev_pass.widgets.get(id).copied());
     let Some(widget) = widget.filter(|widget| widget.enabled) else {

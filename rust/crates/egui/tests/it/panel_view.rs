@@ -248,7 +248,9 @@ fn at_button(held: &Held, index: usize) -> Stage<'_> {
 /// Whether all of the control with the focus is in view, with its line.
 #[track_caller]
 fn assert_in_view(stage: &Stage<'_>, about: &str) {
-    let name = stage.focus().expect("a focus");
+    let Some(name) = stage.focus() else {
+        panic!("{about}: nothing has the focus");
+    };
     let place = stage.part(&name);
     assert_eq!(stage.seen(&name), Some(place), "{about}: {name}");
     let panel = stage.part("panel");
@@ -260,7 +262,8 @@ fn assert_in_view(stage: &Stage<'_>, about: &str) {
 
 #[test]
 fn the_control_with_the_focus_stays_in_view_when_the_panel_changes() {
-    let changes: [(&str, usize, fn(&Held, &mut Stage<'_>)); 5] = [
+    type Change = fn(&Held, &mut Stage<'_>);
+    let changes: [(&str, usize, Change); 5] = [
         ("the window gets lower", 4, |_, stage| {
             stage.size(vec2(800.0, 290.0));
         }),
@@ -322,7 +325,8 @@ fn wheel(way: f32) -> Event {
 
 #[test]
 fn a_control_that_the_user_has_scrolled_away_stays_away() {
-    let ways: [(&str, fn(&mut Stage<'_>)); 2] = [
+    type Scrolls = fn(&mut Stage<'_>);
+    let ways: [(&str, Scrolls); 2] = [
         ("the wheel", |stage| {
             stage.point(stage.part("panel").center());
             stage.frame(16.0, vec![wheel(-900.0)]);

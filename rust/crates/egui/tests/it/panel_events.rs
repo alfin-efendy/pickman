@@ -140,6 +140,9 @@ impl Page {
     }
 }
 
+/// What the user does in one frame, as the window stands then.
+type Does = fn(&Stage<'_>) -> Vec<Event>;
+
 /// Whether a panel is open: a screen reader finds it, and it stands in the stack.
 #[track_caller]
 fn is_shown(stage: &Stage<'_>, name: &str) -> bool {
@@ -204,18 +207,18 @@ fn popover(is_own: bool) -> One {
 
 #[test]
 fn it_stays_closed_when_egui_draws_the_frame_again() {
-    let ways: [(&str, fn(&Stage<'_>) -> Vec<Event>, usize); 6] = [
-        ("Escape", |_| key(Key::Escape), 1),
-        ("the trigger", |stage| click(at(stage, "one")), 1),
-        ("outside", |_| click(NOWHERE), 1),
-        ("Tab", |_| key(Key::Tab), 2),
-        ("Shift and Tab", |_| vec![tab_back()], 1),
-        ("no trigger", |_| Vec::new(), 1),
+    let ways: [((&str, Does), usize); 6] = [
+        (("Escape", |_| key(Key::Escape)), 1),
+        (("the trigger", |stage| click(at(stage, "one"))), 1),
+        (("outside", |_| click(NOWHERE)), 1),
+        (("Tab", |_| key(Key::Tab)), 2),
+        (("Shift and Tab", |_| vec![tab_back()]), 1),
+        (("no trigger", |_| Vec::new()), 1),
     ];
     for is_own in [true, false] {
         for redraws in 0..=2 {
             for ms in [0.0, 60.0] {
-                for (name, events, times) in &ways {
+                for ((name, events), times) in &ways {
                     let (page, one) = (Page::default(), popover(is_own));
                     let mut stage = page.stage(&one);
                     stage.draws_at_most(4);
@@ -331,10 +334,10 @@ fn two() -> (Page, One, One) {
 
 #[test]
 fn what_closes_a_panel_in_the_next_frame_closes_the_next_one() {
-    let ways: [(&str, fn() -> Vec<Event>); 3] = [
-        ("Escape", || key(Key::Escape)),
-        ("a click", || click(NOWHERE)),
-        ("a finger", || tap(NOWHERE)),
+    let ways: [(&str, Does); 3] = [
+        ("Escape", |_| key(Key::Escape)),
+        ("a click", |_| click(NOWHERE)),
+        ("a finger", |_| tap(NOWHERE)),
     ];
     for ms in FRAMES {
         for redraws in 0..=1 {
@@ -344,11 +347,13 @@ fn what_closes_a_panel_in_the_next_frame_closes_the_next_one() {
                     let mut stage = both_open(&page, &outer, &inner);
                     page.redraws.set(redraws);
                     let about = format!("{first}, then {then}, {ms} ms, {redraws} times more");
-                    stage.frame(ms, one());
+                    let events = one(&stage);
+                    stage.frame(ms, events);
                     let stacked = ["outer", "inner"].map(|name| is_stacked(&stage, name));
                     assert_eq!(stacked, [true, false], "it is out at once: {about}");
                     assert_eq!(*inner.events.borrow(), [false], "{about}");
-                    stage.frame(ms, other());
+                    let events = other(&stage);
+                    stage.frame(ms, events);
                     assert!(panel_stack(&stage.ctx).panels.is_empty(), "{about}");
                     stage.wait(400.0);
                     inner.assert(&stage, &[false], false, &about);
@@ -362,9 +367,9 @@ fn what_closes_a_panel_in_the_next_frame_closes_the_next_one() {
 
 #[test]
 fn its_trigger_opens_it_again_in_the_next_frame_and_it_takes_the_focus() {
-    let ways: [(&str, fn(Pos2) -> Vec<Event>); 4] = [
-        ("a click", click),
-        ("a finger", tap),
+    let ways: [(&str, Does); 4] = [
+        ("a click", |stage| click(at(stage, "one"))),
+        ("a finger", |stage| tap(at(stage, "one"))),
         ("Space", |_| key(Key::Space)),
         ("Enter", |_| key(Key::Enter)),
     ];
@@ -374,8 +379,8 @@ fn its_trigger_opens_it_again_in_the_next_frame_and_it_takes_the_focus() {
             let mut stage = page.stage(&one);
             one.opens(&mut stage);
             stage.frame(ms, key(Key::Escape));
-            let trigger = at(&stage, "one");
-            stage.frame(ms, opens(trigger));
+            let events = opens(&stage);
+            stage.frame(ms, events);
             let about = format!("Escape, then {name}, {ms} ms");
             one.assert(&stage, &[false, true], true, &about);
             assert_eq!(stage.focus().as_deref(), Some("first.control"), "{about}");
@@ -434,12 +439,7 @@ fn a_panel_that_the_application_keeps_open_stays_the_topmost() {
 }
 
 /// What the user does in one frame, what the Popover tells, and what has the focus in the end.
-type Slow = (
-    &'static str,
-    fn(&Stage<'_>) -> Vec<Event>,
-    &'static [bool],
-    &'static str,
-);
+type Slow = (&'static str, Does, &'static [bool], &'static str);
 
 #[track_caller]
 fn in_one_frame(is_open: bool, cases: &[Slow]) {
@@ -641,11 +641,7 @@ fn a_trigger_and_a_dismissal_find_the_panel_that_is_open_then() {
 }
 
 /// What the user does in one frame with an open panel, and what is pressed by it.
-type Behind = (
-    &'static str,
-    fn(&Stage<'_>) -> Vec<Event>,
-    &'static [&'static str],
-);
+type Behind = (&'static str, Does, &'static [&'static str]);
 
 // What comes behind the end of a panel.
 
@@ -879,8 +875,8 @@ fn a_button_of_the_application_that_opens_it_does_not_keep_the_focus() {
 
 #[test]
 fn an_inner_one_is_told_once_when_the_outer_one_begins_to_leave() {
-    type Way = (&'static str, fn(&One, &mut Stage<'_>, f64), &'static [bool]);
-    let ways: [Way; 3] = [
+    type Closes = fn(&One, &mut Stage<'_>, f64);
+    let ways: [(&str, Closes, &[bool]); 3] = [
         (
             "the application",
             |outer, stage, ms| {
@@ -987,7 +983,8 @@ fn all_values(stage: &Stage<'_>) -> [usize; 2] {
 
 #[test]
 fn a_panel_and_what_was_held_down_in_it_leave_nothing_behind() {
-    let places: [(&str, fn(&Stage<'_>) -> Pos2); 3] = [
+    type Place = fn(&Stage<'_>) -> Pos2;
+    let places: [(&str, Place); 3] = [
         ("nowhere", |_| NOWHERE),
         ("a control", |stage| at(stage, "control")),
         ("the scroll bar", |stage| {

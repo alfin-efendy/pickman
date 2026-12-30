@@ -68,13 +68,14 @@ impl<'a> Popover<'a> {
 
     /// Whether it is open. Without it, the Popover knows that by itself.
     ///
-    /// What the user does changes the value while `show` runs, and the answer tells of each change. So call the Popover in
-    /// every frame, also while it is closed, and also when its trigger is not there: then it closes, sets the value to
-    /// false and says so.
+    /// What the user does changes the value while `show` runs, and the answer tells of each change. So call the
+    /// Popover in every frame, also while it is closed, and also when its trigger is not there: then it closes, sets
+    /// the value to false and says so.
     ///
-    /// An application that stops calling it hears nothing more. The panel leaves, but the value stays true, and the Popover
-    /// is open again as soon as it is called again. Whoever stops calling it, such as a page that shows something else,
-    /// sets the value to false.
+    /// An application that stops calling it hears nothing more. The panel leaves, but the value stays true, and the
+    /// Popover is open again as soon as it is called again. Whoever stops calling it, such as a page that shows
+    /// something else, sets the value to false. One that stands in the panel of another Popover is told that it is
+    /// closed when that one closes.
     #[must_use]
     pub fn open(mut self, open: &'a mut bool) -> Self {
         self.open = Some(open);

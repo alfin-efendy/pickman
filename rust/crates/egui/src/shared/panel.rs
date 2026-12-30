@@ -160,8 +160,8 @@ pub(super) struct PanelState {
     scrolls: Option<Id>,
 }
 
-/// A panel that opens takes the focus. In this same frame the application may give it to a control of its own, or a panel
-/// inside this one may have taken it, and then it stays there.
+/// A panel that opens takes the focus. In this same frame the application may give it to a control of its own, or a
+/// panel inside this one may have taken it, and then it stays there.
 #[derive(Clone, Copy)]
 struct Claim {
     /// What had the focus before the frame.
@@ -318,7 +318,7 @@ pub fn panel<R>(
     PanelAnswer {
         changes,
         closes,
-        inner: Some(inner).filter(|_| !is_last),
+        inner: (!is_last).then_some(inner),
     }
 }
 
@@ -752,8 +752,8 @@ pub(super) fn leave(ctx: &Context, state: &mut PanelState) -> bool {
     true
 }
 
-/// Behind the last frame of a panel: egui itself would keep for ever how far it was scrolled, and the next panel with this
-/// id would go on from there.
+/// Behind the last frame of a panel: egui itself would keep for ever how far it was scrolled, and the next panel with
+/// this id would go on from there.
 pub(super) fn forget(ui: &Ui, state: &PanelState) {
     let Some(scrolls) = state.scrolls else {
         return;

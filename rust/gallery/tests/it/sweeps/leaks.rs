@@ -1,9 +1,9 @@
 //! A panel that has opened and closed many times leaves no more behind than after the first time: no value in the
 //! memory of egui or of the kit, no layer, and nobody who asks for a frame.
 //!
-//! egui itself keeps the place of an area under its id for ever, and offers no way to take it back. So a layer counts for
-//! itself, apart from the values: a panel with another id at each opening is found by it. An example of the gallery
-//! has one id.
+//! egui itself keeps the place of an area under its id for ever, and offers no way to take it back. So a layer counts
+//! for itself, apart from the values: a panel with another id at each opening is found by it. An example of the
+//! gallery has one id.
 
 use eframe::egui::{Id, Order};
 use pickman_egui::shared::{drawn, panel_stack, remembered};
@@ -132,8 +132,8 @@ fn set(stage: &mut Stage, is_open: bool, ms: f64) {
     stage.frame(FRAME, Vec::new());
 }
 
-/// The topmost panel in the stack, when it is a part that can be seen, in a layer of its own. The kit gives that part and
-/// the layer the id of the panel.
+/// The topmost panel in the stack, when it is a part that can be seen, in a layer of its own. The kit gives that part
+/// and the layer the id of the panel.
 fn open_panel(stage: &Stage) -> Option<Id> {
     let ctx = &stage.window.ctx;
     let panel = panel_stack(ctx).top()?.id;
