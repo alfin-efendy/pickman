@@ -756,6 +756,8 @@ test.describe("in the time of the browser", () => {
   }) => {
     const { page, wake } = await fromServer("popovers")
     await wake()
+    // In the first frame, the browser tells of the size that each panel begins with, and that is one more look.
+    await farthest(page, 100)
     const { reads, distances } = await page.evaluate(async () => {
       const area = document.body.appendChild(document.createElement("div"))
       area.style.cssText = "height: 80px; width: 80px; overflow: auto"
