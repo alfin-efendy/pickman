@@ -1,6 +1,7 @@
 // What the cases of design/components/textarea.json cannot say. What a Textarea shares with an Input stands
 // in test/shared/editable_field_test.dart.
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,6 +98,75 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.writing.told, ['one\ntwo']);
     expect(height(tester), line + 24);
+  });
+
+  group('one row', () {
+    /// In the middle of the window, with room around it.
+    Widget row({bool disabled = false}) => page(
+      SizedBox(
+        width: 300,
+        child: PmTextarea(
+          label: 'Notes',
+          value: 'first second',
+          minRows: 1,
+          maxRows: 1,
+          disabled: disabled,
+        ),
+      ),
+    );
+    bool hasFocus(WidgetTester tester) =>
+        tester.editable.widget.focusNode.hasFocus;
+
+    testWidgets('takes a press in the 48 around its middle, and looks as '
+        'before', (tester) async {
+      await tester.pumpWidget(row());
+      final place = tester.getRect(control);
+      expect(place.size, const Size(300, line + 24));
+      expect(
+        drawnBy(control).first.shape.outerRect.size,
+        const Size(299, line + 23),
+      );
+      for (final (beside, isIn) in [
+        (23.5, true),
+        (-23.5, true),
+        (24.5, false),
+        (-24.5, false),
+      ]) {
+        for (final x in [place.left + 1, place.center.dx, place.right - 1]) {
+          await tester.tapAt(Offset(x, place.center.dy + beside));
+          await tester.pump(kDoubleTapTimeout);
+          expect(hasFocus(tester), isIn, reason: '$beside beside, at $x');
+          expect(tester.testTextInput.isVisible, isIn);
+          FocusManager.instance.primaryFocus!.unfocus();
+          await tester.pump();
+        }
+      }
+    });
+
+    testWidgets('takes every gesture there as on the text', (tester) async {
+      await tester.pumpWidget(row());
+      final below = Offset(0, tester.getSize(control).height / 2 + 1);
+      await tester.tapAt(tester.letterAt(3.2) + below);
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.shown.selection, const TextSelection.collapsed(offset: 3));
+      await tester.longPressAt(tester.letterAt(8.5) + below);
+      await tester.pumpAndSettle();
+      expect(tester.selected, 'second');
+      // It is no press outside, which a mouse takes the focus away with.
+      await tester.tapAt(
+        tester.letterAt(1.2) + below,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump(kDoubleTapTimeout);
+      expect(hasFocus(tester), isTrue);
+    }, variant: TargetPlatformVariant.all());
+
+    testWidgets('takes none there while it is disabled', (tester) async {
+      await tester.pumpWidget(row(disabled: true));
+      await tester.tapAt(tester.getCenter(control) + const Offset(0, 23));
+      await tester.pump(kDoubleTapTimeout);
+      expect(hasFocus(tester), isFalse);
+    });
   });
 
   testWidgets('rows that cannot be are reported, and it goes on', (

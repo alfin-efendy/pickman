@@ -10,7 +10,9 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../theme/press_reach.dart';
 import '../theme/theme.dart';
+import '../tokens/tokens.dart';
 import 'entry_report.dart';
 import 'field_scope.dart';
 import 'input_group_scope.dart';
@@ -102,6 +104,9 @@ class EditableField extends StatefulWidget {
   @override
   State<EditableField> createState() => _EditableFieldState();
 }
+
+/// The smallest press area, in both directions. A Textarea of one row is drawn lower.
+final _pressArea = PmControl.base.touchMd;
 
 class _EditableFieldState extends State<EditableField>
     implements TextSelectionGestureDetectorBuilderDelegate {
@@ -383,34 +388,40 @@ class _EditableFieldState extends State<EditableField>
 
     return Part(
       'control',
-      child: NamedByLabel(
+      child: PressArea(
+        least: _pressArea,
         control: widget.focusNode,
-        properties: SemanticsProperties(
-          label: name,
-          hint: field.hint,
-          isRequired: field.required ? true : null,
-          validationResult: isInvalid
-              ? SemanticsValidationResult.invalid
-              : SemanticsValidationResult.none,
-        ),
-        child: Semantics(
-          enabled: !_isDisabled,
-          onTap: _isDisabled ? null : _takeCaret,
-          onFocus: _isDisabled ? null : _takeCaret,
-          child: TextFieldTapRegion(
-            child: IgnorePointer(
-              ignoring: _isDisabled,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.text,
-                child: _gestures.buildGestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  child: group == null
-                      ? TextFrame(look: frame, states: states, child: content)
-                      // Its press area is as high as the frame of the group.
-                      : ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: frame.height),
-                          child: content,
-                        ),
+        child: NamedByLabel(
+          control: widget.focusNode,
+          properties: SemanticsProperties(
+            label: name,
+            hint: field.hint,
+            isRequired: field.required ? true : null,
+            validationResult: isInvalid
+                ? SemanticsValidationResult.invalid
+                : SemanticsValidationResult.none,
+          ),
+          child: Semantics(
+            enabled: !_isDisabled,
+            onTap: _isDisabled ? null : _takeCaret,
+            onFocus: _isDisabled ? null : _takeCaret,
+            child: TextFieldTapRegion(
+              child: IgnorePointer(
+                ignoring: _isDisabled,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.text,
+                  child: _gestures.buildGestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    child: group == null
+                        ? TextFrame(look: frame, states: states, child: content)
+                        // Its press area is as high as the frame of the group.
+                        : ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: frame.height,
+                            ),
+                            child: content,
+                          ),
+                  ),
                 ),
               ),
             ),
