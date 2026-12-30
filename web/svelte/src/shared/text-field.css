@@ -1,0 +1,44 @@
+@layer pickman {
+  /* Nothing of what a browser draws by itself. look.css says what stands there instead. */
+  :where([data-text-field]) {
+    display: block;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background: none;
+    outline: none;
+    appearance: none;
+  }
+
+  [data-text-field] {
+    caret-color: var(--pm-color-foreground);
+    /* Safari has a colour of its own for what is disabled. */
+    -webkit-text-fill-color: currentcolor;
+  }
+
+  [data-text-field]::placeholder {
+    color: var(--pm-color-muted-foreground);
+    /* Firefox makes it paler. */
+    opacity: 1;
+  }
+
+  [data-text-field]::selection {
+    background-color: var(--pm-color-selection);
+  }
+
+  /* For a finger that is held down. Of a mouse, only a script keeps the selection away. */
+  [data-text-field]:disabled {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Safari on iOS zooms the page to a smaller text that gets the focus. With the element, the rule counts more
+     than the text style of look.css. */
+  @media (pointer: coarse) {
+    :is(input, textarea)[data-text-field] {
+      font-size: var(--pm-text-field-finger-size);
+      line-height: var(--pm-text-field-finger-line);
+    }
+  }
+}

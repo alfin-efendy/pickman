@@ -10,7 +10,7 @@ Several lines of text.
 
 ### Svelte
 
-Not built yet.
+Its example is missing: `web/gallery/src/components/textarea/example.svelte`.
 
 ### Dart
 

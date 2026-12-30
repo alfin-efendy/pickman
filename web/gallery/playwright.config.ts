@@ -14,6 +14,7 @@ const IN_EACH = [
   "groups.spec.ts",
   "label.spec.ts",
   "row.spec.ts",
+  "text-fields.spec.ts",
   "runner/steps.spec.ts",
 ]
 

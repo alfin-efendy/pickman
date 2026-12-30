@@ -21,13 +21,18 @@ import InAList from "./in-a-list.svelte"
 import InANarrowRoom from "./in-a-narrow-room.svelte"
 import InRows from "./in-rows.svelte"
 import InShadowRoots from "./in-shadow-roots.svelte"
+import InputInAGroup from "./input-in-a-group.svelte"
 import Labels from "./labels.svelte"
 import MovingEntries from "./moving-entries.svelte"
 import OtherContents from "./other-contents.svelte"
 import OwnIcons from "./own-icons.svelte"
 import PanelThatChanges from "./panel-that-changes.svelte"
 import Panels from "./panels.svelte"
+import Rewritten from "./rewritten.svelte"
+import Rooms from "./rooms.svelte"
+import ShownLater from "./shown-later.svelte"
 import StretchedItem from "./stretched-item.svelte"
+import TextsInAForm from "./texts-in-a-form.svelte"
 import WithALabel from "./with-a-label.svelte"
 
 const compositions: { [name: string]: Component<any> } = {
@@ -47,13 +52,18 @@ const compositions: { [name: string]: Component<any> } = {
   "in-a-narrow-room": InANarrowRoom,
   "in-rows": InRows,
   "in-shadow-roots": InShadowRoots,
+  "input-in-a-group": InputInAGroup,
   labels: Labels,
   "moving-entries": MovingEntries,
   "other-contents": OtherContents,
   "own-icons": OwnIcons,
   "panel-that-changes": PanelThatChanges,
   panels: Panels,
+  rewritten: Rewritten,
+  rooms: Rooms,
+  "shown-later": ShownLater,
   "stretched-item": StretchedItem,
+  "texts-in-a-form": TextsInAForm,
   "with-a-label": WithALabel,
 }
 

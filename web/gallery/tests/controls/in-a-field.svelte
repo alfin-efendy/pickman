@@ -2,15 +2,25 @@
   // What a Field gives to the control in it, set by hand, because Field itself comes later.
   import { Button } from "@pickman/svelte/button"
   import { Checkbox } from "@pickman/svelte/checkbox"
+  import { Input } from "@pickman/svelte/input"
   import { RadioGroup } from "@pickman/svelte/radio-group"
   import { Switch } from "@pickman/svelte/switch"
+  import { Textarea } from "@pickman/svelte/textarea"
   import { Toggle } from "@pickman/svelte/toggle"
   import { ToggleGroup } from "@pickman/svelte/toggle-group"
 
   import { setFieldScope } from "../../../svelte/src/shared/field-scope"
 
   type Props = {
-    control?: "switch" | "button" | "toggle" | "toggle-group" | "checkbox" | "radio-group"
+    control?:
+      | "switch"
+      | "button"
+      | "toggle"
+      | "toggle-group"
+      | "checkbox"
+      | "radio-group"
+      | "input"
+      | "textarea"
     description?: boolean
     error?: boolean
     required?: boolean
@@ -62,6 +72,10 @@
   <Checkbox label="Reduce motion" {...own} />
 {:else if control === "radio-group"}
   <RadioGroup label="Its own label" {items} value="less" {...own} />
+{:else if control === "input"}
+  <Input {...own} />
+{:else if control === "textarea"}
+  <Textarea {...own} />
 {:else}
   <Button label="Choose a folder" {...own} />
 {/if}

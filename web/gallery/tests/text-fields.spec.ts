@@ -1,0 +1,907 @@
+// What a case of Input and Textarea cannot say: the frame and its movement, what typing does beside an
+// application that changes the text itself, forms, and how a Textarea grows. It runs in three browsers,
+// because each edits a text in its own way. What only Chromium lets a test do stands in text-input.spec.ts.
+
+import type { Page } from "@playwright/test"
+
+import { decode } from "../../../tools/pictures/png"
+import {
+  boxOf,
+  colorOf,
+  draw,
+  events,
+  expect,
+  FINGER,
+  middleOf,
+  mouseTo,
+  optionsNow,
+  set,
+  settle,
+  statesOf,
+  styleOf,
+  test,
+  wait,
+  type Open,
+} from "./controls/controls"
+import type { InDevelopment } from "./controls/texts-in-development"
+import { test as onServer } from "./gallery-server"
+
+const BOTH = ["Input", "Textarea"] as const
+const label = "Name"
+
+const field = (page: Page, part = "control") => page.locator(`[data-part="${part}"]`).first()
+
+/** What a text field holds, and where its caret or its selection is. */
+const held = (page: Page) =>
+  field(page).evaluate((element: HTMLInputElement) => {
+    const { value, selectionStart, selectionEnd } = element
+    return { value, from: selectionStart, to: selectionEnd }
+  })
+
+const isFocused = (page: Page, part = "control") =>
+  field(page, part).evaluate((element) => document.activeElement === element)
+
+/** A press of the mouse in the middle of a part. */
+async function click(page: Page, part = "control") {
+  const { x, y } = await middleOf(page, part)
+  await page.mouse.click(x, y)
+  await draw(page)
+}
+
+const type = async (page: Page, text: string) => {
+  await page.keyboard.type(text)
+  await draw(page)
+}
+
+/** Pastes a text, as from another program. A key would need the clipboard of this machine, which others use too. */
+const paste = async (page: Page, text: string) => {
+  const isDone = await page.evaluate((text) => document.execCommand("insertText", false, text), text)
+  await draw(page)
+  return isDone
+}
+
+/** The frame as it is drawn. */
+async function frameOf(page: Page, part = "control") {
+  const [line, ringStyle, ringWidth, ringGap, ring] = await styleOf(
+    page,
+    part,
+    "box-shadow",
+    "outline-style",
+    "outline-width",
+    "outline-offset",
+    "outline-color",
+  )
+  return { line, ring: [ringStyle, ringWidth, ringGap, ring].join(" ") }
+}
+
+const lineIn = async (page: Page, token: string, width: number) =>
+  `${await colorOf(page, token)} 0px 0px 0px ${width}px inset`
+
+const NO_RING = "solid 2px 0px rgba(0, 0, 0, 0)"
+const ringIn = async (page: Page, token: string) => `solid 2px 0px ${await colorOf(page, token)}`
+
+for (const name of BOTH) {
+  test.describe(`the frame of ${name === "Input" ? "an Input" : "a Textarea"}`, () => {
+    test("shows the pointer, the focus, an error, and an error with the focus", async ({ open }) => {
+      await open(name, { with: { label } }, async (page) => {
+        const rest = { line: await lineIn(page, "border", 1), ring: NO_RING }
+        expect(await frameOf(page)).toEqual(rest)
+        await mouseTo(page, await middleOf(page, "control"))
+        await settle(page)
+        expect(await frameOf(page)).toEqual({ line: await lineIn(page, "border-strong", 1), ring: NO_RING })
+        // A press brings the line too, and the pointer still there changes nothing of it.
+        await click(page)
+        await settle(page)
+        expect(await isFocused(page)).toBe(true)
+        expect(await frameOf(page)).toEqual({ line: await lineIn(page, "ring", 2), ring: NO_RING })
+        await set(page, { invalid: true })
+        await settle(page)
+        const ring = await ringIn(page, "destructive-tint-hover")
+        expect(await frameOf(page)).toEqual({ line: await lineIn(page, "destructive-outline", 2), ring })
+        await page.keyboard.press("Tab")
+        await settle(page)
+        expect(await isFocused(page)).toBe(false)
+        expect(await frameOf(page)).toEqual({ line: await lineIn(page, "destructive-outline", 1), ring })
+        await set(page, { invalid: false })
+        await mouseTo(page, { x: 5, y: 5 })
+        await settle(page)
+        expect(await frameOf(page)).toEqual(rest)
+      })
+    })
+
+    test("fades to its line and its ring, and back, in 160 ms", async ({ open }) => {
+      await open(name, { with: { label } }, async (page) => {
+        const rest = await frameOf(page)
+        await set(page, { invalid: true })
+        await wait(page, 80)
+        const half = await frameOf(page)
+        await wait(page, 80)
+        const ended = {
+          line: await lineIn(page, "destructive-outline", 1),
+          ring: await ringIn(page, "destructive-tint-hover"),
+        }
+        expect(await frameOf(page)).toEqual(ended)
+        for (const part of ["line", "ring"] as const) expect([rest[part], ended[part]]).not.toContain(half[part])
+        await set(page, { invalid: false })
+        await wait(page, 80)
+        const back = await frameOf(page)
+        for (const part of ["line", "ring"] as const) expect([rest[part], ended[part]]).not.toContain(back[part])
+        await wait(page, 80)
+        expect(await frameOf(page)).toEqual(rest)
+      })
+    })
+
+    test("shows no pointer of a finger", async ({ open }) => {
+      await open(name, { with: { label }, user: FINGER }, async (page) => {
+        const { x, y } = await middleOf(page, "control")
+        await page.touchscreen.tap(x, y)
+        await draw(page)
+        expect(await statesOf(page)).toEqual(["focus"])
+      })
+    })
+
+    test("keeps the line while the user is in another window", async ({ open }) => {
+      await open(name, { with: { label } }, async (page) => {
+        await click(page)
+        // The browser tells so when the window goes to the back, and the field stays the active one.
+        await field(page).evaluate((element) => element.dispatchEvent(new FocusEvent("blur")))
+        await draw(page)
+        expect(await statesOf(page)).toEqual(["focus", "hover"])
+      })
+    })
+
+    test("has no focus any more when it is put in elsewhere", async ({ open }) => {
+      await open(name, { with: { label } }, async (page) => {
+        await field(page).focus()
+        await draw(page)
+        expect(await statesOf(page)).toEqual(["focus"])
+        await field(page).evaluate((element) => {
+          const place = element.parentElement!
+          element.remove()
+          place.append(element)
+        })
+        await draw(page)
+        expect(await isFocused(page)).toBe(false)
+        expect(await statesOf(page)).toEqual([])
+      })
+    })
+  })
+
+  test.describe(`an error of ${name === "Input" ? "an Input" : "a Textarea"}`, () => {
+    /** How far the control is from its place. */
+    const offset = async (page: Page) => {
+      const [moved] = await styleOf(page, "control", "translate")
+      return moved === "none" ? 0 : parseFloat(moved!)
+    }
+
+    /** The place at each of the seven moments, 75 ms apart, from now on. */
+    async function places(page: Page) {
+      const seen = [await offset(page)]
+      for (let moment = 1; moment < 7; moment++) {
+        await wait(page, 75)
+        seen.push(await offset(page))
+      }
+      return seen.map((place) => Math.round(place * 100) / 100)
+    }
+
+    const PLACES = [0, -6, 6, -4, 4, -2, 0]
+    const STILL = PLACES.map(() => 0)
+
+    test("moves it through the seven places in 450 ms, each time that one appears", async ({ open }) => {
+      await open(name, { with: { label } }, async (page) => {
+        const { left } = await boxOf(page, "control")
+        await set(page, { invalid: true })
+        await wait(page, 75)
+        expect((await boxOf(page, "control")).left - left).toBeCloseTo(-6, 2)
+        // Halfway between two places it is halfway: it goes evenly.
+        await wait(page, 37.5)
+        expect(await offset(page)).toBeCloseTo(0, 2)
+        await settle(page)
+        await set(page, { invalid: false })
+        expect(await places(page)).toEqual(STILL)
+        await set(page, { invalid: true })
+        expect(await places(page)).toEqual(PLACES)
+        await wait(page, 100)
+        expect(await offset(page)).toBe(0)
+      })
+    })
+
+    test("starts the movement again when a new one appears meanwhile", async ({ open }) => {
+      await open(name, { with: { label, invalid: false } }, async (page) => {
+        await set(page, { invalid: true })
+        await wait(page, 150)
+        expect(await offset(page)).toBeCloseTo(6, 2)
+        await set(page, { invalid: false })
+        await set(page, { invalid: true })
+        expect(await places(page)).toEqual(PLACES)
+      })
+    })
+
+    test("does not move one that starts with it, nor anything under reduced motion", async ({ open }) => {
+      await open(name, { with: { label, invalid: true } }, async (page) =>
+        expect(await places(page)).toEqual(STILL),
+      )
+      await open(name, { with: { label }, motion: "reduced" }, async (page) => {
+        await set(page, { invalid: true })
+        expect(await places(page)).toEqual(STILL)
+        expect(await statesOf(page)).toEqual(["error"])
+      })
+    })
+
+    test("moves it for that of a Field, and once when its own and that of the Field follow", async ({
+      open,
+    }) => {
+      await open("in-a-field", { with: { control: name.toLowerCase() } }, async (page) => {
+        await set(page, { error: true })
+        expect(await places(page)).toEqual(PLACES)
+        await set(page, { own: { invalid: true }, error: false })
+        expect(await places(page)).toEqual(STILL)
+        await set(page, { own: { invalid: true }, error: true })
+        expect(await places(page)).toEqual(STILL)
+      })
+    })
+
+    test("leaves the control where the application has moved it", async ({ open }) => {
+      await open(name, { with: { label, style: "translate: 20px 3px" } }, async (page) => {
+        await set(page, { invalid: true })
+        await wait(page, 75)
+        expect(await styleOf(page, "control", "translate")).toEqual(["20px 3px"])
+      })
+    })
+  })
+
+  test.describe(`the text of ${name === "Input" ? "an Input" : "a Textarea"}`, () => {
+    const kind = name.toLowerCase()
+
+    test("is that of the application, which hears of each change by the user once", async ({ open }) => {
+      await open("rewritten", { with: { kind, text: "ab" } }, async (page) => {
+        await field(page).focus()
+        await page.keyboard.press("End")
+        await type(page, "c")
+        expect(await paste(page, "de")).toBe(true)
+        await page.keyboard.press("Backspace")
+        await page.keyboard.press("ControlOrMeta+z")
+        await draw(page)
+        const all = (await events(page)).map(([, text]) => text)
+        expect(all.slice(0, 3)).toEqual(["abc", "abcde", "abcd"])
+        // How much one undo takes back is up to the browser.
+        expect(all.length).toBe(4)
+        expect(all[3]).toBe((await held(page)).value)
+        await expect(page.locator("output")).toHaveText(String(all[3]))
+      })
+    })
+
+    test("is changed under the caret of the user, who hears nothing of it", async ({ open }) => {
+      await open("rewritten", { with: { kind, text: "one two" } }, async (page) => {
+        await field(page).focus()
+        await field(page).evaluate((element: HTMLInputElement) => element.setSelectionRange(3, 3))
+        await set(page, { text: "One, two and three" })
+        expect(await held(page)).toEqual({ value: "One, two and three", from: 3, to: 3 })
+        await field(page).evaluate((element: HTMLInputElement) => element.setSelectionRange(4, 9))
+        await set(page, { text: "One two" })
+        expect(await held(page)).toEqual({ value: "One two", from: 4, to: 7 })
+        await set(page, { text: "On" })
+        expect(await held(page)).toEqual({ value: "On", from: 2, to: 2 })
+        expect(await events(page)).toEqual([])
+        expect(await isFocused(page)).toBe(true)
+      })
+    })
+
+    test("does not take the focus when the application changes it", async ({ open }) => {
+      await open("rewritten", { with: { kind, text: "one" } }, async (page) => {
+        await set(page, { text: "two" })
+        expect((await held(page)).value).toBe("two")
+        expect(await isFocused(page)).toBe(false)
+      })
+    })
+
+    test("is what the application makes of it, with the caret behind the new letter", async ({ open }) => {
+      await open("rewritten", { with: { kind, how: "capitals", text: "ACE" } }, async (page) => {
+        await field(page).focus()
+        await field(page).evaluate((element: HTMLInputElement) => element.setSelectionRange(1, 1))
+        await type(page, "b")
+        expect(await held(page)).toEqual({ value: "ABCE", from: 2, to: 2 })
+      })
+      await open("rewritten", { with: { kind, how: "digits", text: "12" } }, async (page) => {
+        await field(page).focus()
+        await page.keyboard.press("End")
+        // The value stays as it was, so nothing tells the control that it has to go back.
+        await type(page, "a")
+        expect(await held(page)).toEqual({ value: "12", from: 2, to: 2 })
+        await type(page, "3")
+        expect(await held(page)).toEqual({ value: "123", from: 3, to: 3 })
+      })
+    })
+
+    test("is not written again while the user composes, when it is the same", async ({ open }) => {
+      await open(name, { with: { label } }, async (page) => {
+        const written = await field(page).evaluateHandle((element: HTMLInputElement) => {
+          const all: string[] = []
+          const prototype = Object.getPrototypeOf(element) as object
+          const { get, set } = Object.getOwnPropertyDescriptor(prototype, "value")!
+          Object.defineProperty(element, "value", {
+            get: () => get!.call(element) as string,
+            set: (value: string) => (all.push(value), set!.call(element, value)),
+          })
+          return all
+        })
+        await field(page).focus()
+        await page.evaluate(() => {
+          const element = document.activeElement as HTMLInputElement
+          element.dispatchEvent(new CompositionEvent("compositionstart"))
+          element.setRangeText("k")
+          element.dispatchEvent(new InputEvent("input", { isComposing: true, bubbles: true }))
+        })
+        await draw(page)
+        // The application answers with the same text.
+        await set(page, { value: "k" })
+        expect(await written.jsonValue()).toEqual([])
+        await set(page, { value: "か" })
+        expect(await written.jsonValue()).toEqual(["か"])
+      })
+    })
+
+    test("can be selected and copied while it is readOnly, and stays", async ({ open }) => {
+      await open(name, { with: { label, value: "one two", readOnly: true } }, async (page) => {
+        await field(page).focus()
+        await page.keyboard.press("End")
+        await page.keyboard.press("Shift+ArrowLeft")
+        await page.keyboard.press("ArrowLeft")
+        expect(await held(page)).toEqual({ value: "one two", from: 6, to: 6 })
+        await page.keyboard.press("ControlOrMeta+a")
+        const copied = await page.evaluate(() => {
+          let text = ""
+          const hear = () => (text = getSelection()!.toString())
+          addEventListener("copy", hear)
+          document.execCommand("copy")
+          return text
+        })
+        expect(copied).toBe("one two")
+        await page.keyboard.press("Delete")
+        await type(page, "x")
+        await paste(page, "y")
+        await page.keyboard.press("Enter")
+        await draw(page)
+        expect((await held(page)).value).toBe("one two")
+        expect(await events(page)).toEqual([])
+      })
+    })
+
+    test("can be neither focused nor selected while it is disabled", async ({ open }) => {
+      await open(name, { with: { label, value: "one two", disabled: true } }, async (page) => {
+        const { left, top } = await boxOf(page, "control")
+        await page.mouse.dblclick(left + 24, top + 20)
+        await page.mouse.move(left + 18, top + 20)
+        await page.mouse.down()
+        await page.mouse.move(left + 60, top + 20, { steps: 4 })
+        await page.mouse.up()
+        await draw(page)
+        const selected = await field(page).evaluate((element: HTMLInputElement) => ({
+          onPage: getSelection()!.toString(),
+          inside: element.selectionEnd! - element.selectionStart!,
+        }))
+        expect(selected).toEqual({ onPage: "", inside: 0 })
+        expect(await isFocused(page)).toBe(false)
+        expect(await statesOf(page)).toEqual(["disabled"])
+        expect(await styleOf(page, "control", "opacity")).toEqual(["0.5"])
+      })
+    })
+
+    test("is no longer edited when it is disabled meanwhile, and has no line when it is back", async ({
+      open,
+    }) => {
+      await open(name, { with: { label } }, async (page) => {
+        await field(page).focus()
+        await type(page, "a")
+        await set(page, { disabled: true })
+        await settle(page)
+        expect(await statesOf(page)).toEqual(["disabled"])
+        await page.keyboard.type("b")
+        expect((await held(page)).value).toBe("a")
+        await set(page, { disabled: false })
+        await settle(page)
+        expect(await statesOf(page)).toEqual((await isFocused(page)) ? ["focus"] : [])
+      })
+    })
+
+    test("hides its placeholder as soon as there is a text, and not before", async ({ open }) => {
+      await open(name, { with: { label, placeholder: "An example" } }, async (page) => {
+        const isThere = () =>
+          field(page).evaluate((element) => element.matches(":placeholder-shown"))
+        await field(page).focus()
+        expect(await isThere()).toBe(true)
+        const [color, opacity] = await field(page).evaluate((element) => {
+          const style = getComputedStyle(element, "::placeholder")
+          return [style.color, style.opacity]
+        })
+        expect(color).toBe(await colorOf(page, "muted-foreground"))
+        expect(opacity).toBe("1")
+        await type(page, "a")
+        expect(await isThere()).toBe(false)
+        await page.keyboard.press("Backspace")
+        await draw(page)
+        expect(await isThere()).toBe(true)
+      })
+    })
+  })
+
+  test(`${name} gives what it does not know to its element, and its options never`, async ({ open }) => {
+    const own = { autocomplete: "off", maxlength: 3, spellcheck: "false", class: "mine", style: "margin-top: 3px" }
+    await open(name, { with: { label, id: "own", readOnly: true, mono: true, ...own } }, async (page) => {
+      const attributes = await field(page).evaluate((element) =>
+        Object.fromEntries([...element.attributes].map(({ name, value }) => [name, value])),
+      )
+      expect(attributes).toMatchObject({ id: "own", autocomplete: "off", maxlength: "3", spellcheck: "false" })
+      for (const option of ["mono", "invalid", "label", "kind", "minrows"])
+        expect(attributes).not.toHaveProperty(option)
+      expect(attributes["class"]!.split(" ")).toContain("mine")
+      expect(await styleOf(page, "control", "margin-top")).toEqual(["3px"])
+    })
+  })
+
+  test(`${name} is as wide as its parent allows, and 208 where that sets no limit`, async ({ open }) => {
+    await open("rooms", { with: { kind: name.toLowerCase() } }, async (page) => {
+      const boxes = await page
+        .locator(name === "Input" ? "input" : "textarea")
+        .evaluateAll((all) => all.map((one) => [one.id, Math.round(one.getBoundingClientRect().width)]))
+      const button = await page.locator("#button").evaluate((one) => one.getBoundingClientRect().width)
+      expect(Object.fromEntries(boxes)).toEqual({
+        wide: 500,
+        narrow: 120,
+        "inline-block": 208,
+        "max-content": 208,
+        beside: Math.round(400 - button),
+        "in-a-row": 150,
+        "in-a-grid": 150,
+        stretched: 400,
+      })
+      const high = await page.locator("#stretched").evaluate((one) => one.getBoundingClientRect().height)
+      expect(high).toBe(name === "Input" ? 40 : 64)
+    })
+  })
+
+  test(`${name} has a text of 16 on a line of 24 for a finger, also with mono`, async ({ open }) => {
+    const height = name === "Input" ? 40 : 2 * 24 + 2 * 12
+    for (const mono of [false, true])
+      await open(name, { with: { label, mono }, user: FINGER }, async (page) => {
+        expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true)
+        expect(await styleOf(page, "control", "font-size", "line-height")).toEqual(["16px", "24px"])
+        expect((await boxOf(page, "control")).height).toBe(height)
+      })
+    await open(name, { with: { label } }, async (page) =>
+      expect(await styleOf(page, "control", "font-size", "line-height")).toEqual(["14px", "20px"]),
+    )
+    await open(name, { with: { label, mono: true } }, async (page) =>
+      expect(await styleOf(page, "control", "font-size")).toEqual(["13px"]),
+    )
+  })
+}
+
+test.describe("an Input", () => {
+  test("takes a pasted text without its line ends", async ({ open }) => {
+    await open("Input", { with: { label } }, async (page) => {
+      await field(page).focus()
+      await paste(page, "one\ntwo\r\nthree")
+      const { value } = await held(page)
+      expect(value).not.toMatch(/[\r\n]/)
+      expect(value.replaceAll(" ", "")).toBe("onetwothree")
+      expect(await events(page)).toEqual([["onValueChange", value]])
+    })
+  })
+
+  test("shows a value with line ends without them, and tells no change of it", async ({ open }) => {
+    await open("Input", { with: { label, value: "one\ntwo" } }, async (page) => {
+      expect((await held(page)).value).toBe("onetwo")
+      expect(await events(page)).toEqual([])
+    })
+  })
+
+  const KEYBOARDS = {
+    text: null,
+    password: null,
+    email: "email",
+    url: "url",
+    search: "search",
+    tel: "tel",
+    decimal: "decimal",
+  }
+
+  test("asks for the keyboard of its kind, and stays a text field", async ({ open }) => {
+    for (const [kind, keyboard] of Object.entries(KEYBOARDS))
+      await open("Input", { with: { label, kind } }, async (page) => {
+        expect(await field(page).getAttribute("inputmode"), kind).toBe(keyboard)
+        expect(await field(page).evaluate((element: HTMLInputElement) => element.type), kind).toBe(
+          kind === "password" ? "password" : "text",
+        )
+        await field(page).focus()
+        await type(page, "1,5")
+        expect(await optionsNow(page), kind).toMatchObject({ value: "1,5" })
+      })
+  })
+
+  test("does not submit while a text is composed, and does so once with the next Enter", async ({ open }) => {
+    await open("Input", { with: { label } }, async (page) => {
+      await field(page).focus()
+      const enter = (how: KeyboardEventInit) =>
+        field(page).evaluate(
+          (element, how) =>
+            void element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, ...how })),
+          how,
+        )
+      await enter({ isComposing: true, keyCode: 229 } as KeyboardEventInit)
+      // Safari tells of the end of the composition first, and then of the key that ended it.
+      await enter({ isComposing: false, keyCode: 229 } as KeyboardEventInit)
+      expect(await events(page)).toEqual([])
+      await page.keyboard.press("Enter")
+      expect(await events(page)).toEqual([["onSubmit"]])
+      // A key that is held down is one press.
+      await enter({ repeat: true, keyCode: 13 } as KeyboardEventInit)
+      expect(await events(page)).toEqual([["onSubmit"]])
+    })
+  })
+
+  test("cuts a long text at its padding, at both ends", async ({ open }) => {
+    const value = "WWWWWWWWWW".repeat(8)
+    await open("Input", { with: { label, value }, window: { width: 240, height: 200 } }, async (page) => {
+      await page.addStyleTag({ content: "input { color: rgb(255, 0, 0) !important; caret-color: transparent !important }" })
+      const { left, right } = await boxOf(page, "control")
+      const inked = async () => {
+        const { width, height, data } = decode(await page.screenshot())
+        const columns = new Set<number>()
+        for (let y = 0; y < height; y++)
+          for (let x = 0; x < width; x++) {
+            const at = (y * width + x) * 4
+            if (data[at]! > 200 && data[at + 1]! < 120) columns.add(x)
+          }
+        return [Math.min(...columns), Math.max(...columns) + 1]
+      }
+      for (const key of ["Home", "End"]) {
+        await field(page).focus()
+        await page.keyboard.press(key)
+        await settle(page)
+        const [first, last] = await inked()
+        expect(first, key).toBeGreaterThanOrEqual(left + 16 - 0.5)
+        expect(last, key).toBeLessThanOrEqual(right - 16 + 0.5)
+      }
+    })
+  })
+})
+
+test.describe("a Textarea", () => {
+  const LINES = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+
+  /** A Textarea that a browser of January 2026 grows by itself, or one that it does not. */
+  for (const isOld of [false, true]) {
+    const how = isOld ? "in a browser that does not grow it" : "as this browser has it"
+
+    const openIt = (open: Open, own: Record<string, unknown>, use: (page: Page) => Promise<void>) =>
+      open("shown-later", { with: { own } }, async (page) => {
+        if (isOld) await page.addStyleTag({ content: "textarea { field-sizing: fixed !important }" })
+        await set(page, { isShown: true })
+        await use(page)
+      })
+
+    test(`is two rows high, 20 higher with each line, and scrolls from the ninth on, ${how}`, async ({
+      open,
+    }) => {
+      await openIt(open, {}, async (page) => {
+        const high = async () => (await boxOf(page, "control")).height
+        const at = () =>
+          field(page).evaluate(({ scrollTop, scrollHeight, clientHeight }) => ({
+            // A browser scrolls to the caret, which is a little lower than its line, and not to the padding of 12.
+            isAtEnd: scrollTop + clientHeight >= scrollHeight - 12 - 3,
+            scrolls: scrollHeight > clientHeight,
+          }))
+        await field(page).focus()
+        expect(await high()).toBe(2 * 20 + 24)
+        for (const [index, line] of LINES.entries()) {
+          if (index > 0) await page.keyboard.press("Enter")
+          await type(page, line)
+          expect(await high(), `line ${line}`).toBe(Math.min(8, Math.max(2, index + 1)) * 20 + 24)
+          expect((await at()).scrolls, `line ${line}`).toBe(index === 8)
+        }
+        expect((await at()).isAtEnd).toBe(true)
+        await page.keyboard.press("ControlOrMeta+a")
+        await page.keyboard.press("Delete")
+        await draw(page)
+        expect(await high()).toBe(2 * 20 + 24)
+      })
+    })
+
+    test(`grows by a line that wraps, by a new width and by a larger text, ${how}`, async ({ open }) => {
+      const value = "Answer in Indonesian. Say what you will change before you change it."
+      await openIt(open, { value, minRows: 1 }, async (page) => {
+        const rows = async () => ((await boxOf(page, "control")).height - 24) / 20
+        /** What the text needs, by the letters as they stand in an element of the same width. */
+        const needed = () =>
+          field(page).evaluate((element: HTMLTextAreaElement) => {
+            const copy = document.createElement("div")
+            const { font, letterSpacing, width, paddingInline, lineHeight } = getComputedStyle(element)
+            Object.assign(copy.style, { font, letterSpacing, width, paddingInline, boxSizing: "border-box" })
+            Object.assign(copy.style, { whiteSpace: "pre-wrap", overflowWrap: "break-word", position: "absolute" })
+            copy.textContent = element.value
+            document.body.append(copy)
+            const { height } = copy.getBoundingClientRect()
+            copy.remove()
+            return Math.round(height / parseFloat(lineHeight))
+          })
+        const wide = await needed()
+        expect(wide).toBeGreaterThan(1)
+        expect(await rows()).toBe(wide)
+        await set(page, { width: 160 })
+        await settle(page)
+        const narrow = await needed()
+        expect(narrow).toBeGreaterThan(wide)
+        expect(await rows()).toBe(narrow)
+        await set(page, { width: 300 })
+        await page.evaluate(() => (document.documentElement.style.fontSize = "150%"))
+        await settle(page)
+        const large = await needed()
+        expect(large).toBeGreaterThan(wide)
+        expect(((await boxOf(page, "control")).height - 24) / 30).toBe(large)
+      })
+    })
+
+    test(`keeps to its own rows, ${how}`, async ({ open }) => {
+      await openIt(open, { minRows: 4, maxRows: 5, value: LINES.join("\n") }, async (page) => {
+        expect((await boxOf(page, "control")).height).toBe(5 * 20 + 24)
+        await set(page, { own: { minRows: 4, maxRows: 5, value: "" } })
+        expect((await boxOf(page, "control")).height).toBe(4 * 20 + 24)
+        await set(page, { own: { minRows: 4, maxRows: 2, value: LINES.join("\n") } })
+        expect((await boxOf(page, "control")).height).toBe(4 * 20 + 24)
+      })
+    })
+
+    test(`does not move the page when it grows at its end, ${how}`, async ({ open }) => {
+      await openIt(open, { value: LINES.slice(0, 6).join("\n") }, async (page) => {
+        await page.addStyleTag({ content: "body { padding-top: 1500px; height: auto }" })
+        await field(page).focus()
+        await page.keyboard.press("ControlOrMeta+End")
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+        const before = await page.evaluate(() => scrollY)
+        expect(before).toBeGreaterThan(500)
+        await type(page, "a")
+        expect(await page.evaluate(() => scrollY)).toBe(before)
+      })
+    })
+  }
+
+  test("adds a line with Enter, tells it once, and goes on with Tab", async ({ open }) => {
+    await open("texts-in-a-form", {}, async (page) => {
+      await field(page, "other").focus()
+      await page.keyboard.press("ControlOrMeta+End")
+      await page.keyboard.press("Enter")
+      await draw(page)
+      expect(await events(page)).toEqual([["onPress", "one\ntwo\n"]])
+      await page.keyboard.press("Tab")
+      expect(await page.evaluate(() => document.activeElement!.textContent!.trim())).toBe("Save")
+      await page.keyboard.press("Shift+Tab")
+      expect(await isFocused(page, "other")).toBe(true)
+      expect(await events(page)).toHaveLength(1)
+    })
+  })
+
+  test("takes a value with the line ends of Windows as one of its own", async ({ open }) => {
+    await open("Textarea", { with: { label, value: "one\r\ntwo" } }, async (page) => {
+      await field(page).focus()
+      await field(page).evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(5, 5))
+      await set(page, { placeholder: "An example" })
+      expect(await held(page)).toEqual({ value: "one\ntwo", from: 5, to: 5 })
+      expect(await events(page)).toEqual([])
+    })
+  })
+})
+
+test.describe("a form", () => {
+  const START = { address: "harbour at example.com", notes: "one\ntwo" }
+
+  /** What HTML sends has the line ends of Windows. */
+  const sent = async (page: Page) => {
+    await page.getByRole("button", { name: "Save" }).click()
+    const [, all] = (await events(page)).filter(([name]) => name === "onSubmit").at(-1)!
+    const texts = Object.entries(all as Record<string, string>)
+    return Object.fromEntries(texts.map(([name, text]) => [name, text.replaceAll("\r\n", "\n")]))
+  }
+  const shown = async (page: Page) => JSON.parse(await page.locator("output").innerText()) as string[]
+
+  test("sends their texts, also a wrong address, and a reset brings back the first ones", async ({ open }) => {
+    await open("texts-in-a-form", {}, async (page) => {
+      expect(await sent(page)).toEqual(START)
+      await field(page).focus()
+      await page.keyboard.press("End")
+      await type(page, "!")
+      await field(page, "other").focus()
+      await page.keyboard.press("ControlOrMeta+End")
+      await page.keyboard.press("Enter")
+      await type(page, "3")
+      const changed = { address: "harbour at example.com!", notes: "one\ntwo\n3" }
+      expect(await sent(page)).toEqual(changed)
+      const told = (await events(page)).length
+      await click(page, "reset")
+      expect(await shown(page)).toEqual(Object.values(START))
+      expect((await held(page)).value).toBe(START.address)
+      expect((await boxOf(page, "other")).height).toBe(64)
+      // As with a control of HTML, nobody is told of a reset.
+      expect((await events(page)).length).toBe(told)
+      expect(await sent(page)).toEqual(START)
+    })
+  })
+
+  test("is refused a reset by the application, and keeps the texts", async ({ open }) => {
+    await open("texts-in-a-form", {}, async (page) => {
+      await page.evaluate(() =>
+        document.querySelector("form")!.addEventListener("reset", (event) => event.preventDefault()),
+      )
+      await field(page).focus()
+      await page.keyboard.press("End")
+      await type(page, "!")
+      await click(page, "reset")
+      expect((await shown(page))[0]).toBe(`${START.address}!`)
+      expect((await held(page)).value).toBe(`${START.address}!`)
+    })
+  })
+
+  test("sends nothing of one that is disabled", async ({ open }) => {
+    await open("texts-in-a-form", { with: { disabled: true } }, async (page) => {
+      expect(await sent(page)).toEqual({})
+    })
+  })
+})
+
+test.describe("an Input in an Input Group", () => {
+  /** The frame belongs to the group, which stands as `other` around the Input. */
+  const inside = (page: Page) =>
+    styleOf(page, "control", "box-shadow", "outline-style", "padding-left", "padding-right", "opacity", "translate")
+  const NOTHING = ["none", "none", "0px", "0px", "1", "none"]
+
+  test("draws no frame and no padding, and hands its focus to the group", async ({ open }) => {
+    await open("input-in-a-group", {}, async (page) => {
+      expect(await inside(page)).toEqual(NOTHING)
+      expect(await styleOf(page, "control", "background-color")).toEqual(["rgba(0, 0, 0, 0)"])
+      expect(await boxOf(page, "other")).toMatchObject({ height: 40 })
+      expect(await statesOf(page, "other")).toEqual([])
+      await click(page)
+      await settle(page)
+      expect(await isFocused(page)).toBe(true)
+      expect(await inside(page)).toEqual(NOTHING)
+      expect(await frameOf(page, "other")).toEqual({ line: await lineIn(page, "ring", 2), ring: NO_RING })
+      // The line of the group follows the Input alone. The pointer still counts for all of it.
+      await page.keyboard.press("Tab")
+      await draw(page)
+      expect(await isFocused(page, "reset")).toBe(true)
+      expect(await statesOf(page, "other")).toEqual(["hover"])
+    })
+  })
+
+  test("hands its error to the group, its own and that of a Field, and does not move itself", async ({
+    open,
+  }) => {
+    for (const error of [{ own: { invalid: true } }, { fieldError: true }])
+      await open("input-in-a-group", {}, async (page) => {
+        const [frame, input] = [await boxOf(page, "other"), await boxOf(page, "control")]
+        await set(page, error)
+        expect(await statesOf(page, "other")).toEqual(["error"])
+        await wait(page, 75)
+        expect((await boxOf(page, "other")).left - frame.left).toBeCloseTo(-6, 2)
+        // It moves as a part of the group, and no further.
+        expect((await boxOf(page, "control")).left - input.left).toBeCloseTo(-6, 2)
+        expect(await inside(page)).toEqual(NOTHING)
+        expect(await field(page).getAttribute("aria-invalid")).toBe("true")
+      })
+  })
+
+  test("hands `disabled` to the group, which dims once, or not at all in a Field that does", async ({
+    open,
+  }) => {
+    await open("input-in-a-group", { with: { own: { disabled: true } } }, async (page) => {
+      expect(await inside(page)).toEqual(NOTHING)
+      expect(await styleOf(page, "other", "opacity")).toEqual(["0.5"])
+      await click(page, "label")
+      expect(await isFocused(page)).toBe(false)
+      await click(page, "reset")
+      expect(await events(page)).toEqual([])
+    })
+    await open("input-in-a-group", { with: { fieldDisabled: true } }, async (page) => {
+      expect(await field(page).isDisabled()).toBe(true)
+      expect(await inside(page)).toEqual(NOTHING)
+      expect(await styleOf(page, "other", "opacity")).toEqual(["1"])
+    })
+  })
+
+  test("gets the focus with its caret by a press on a text of the group", async ({ open }) => {
+    await open("input-in-a-group", {}, async (page) => {
+      await field(page).focus()
+      await field(page).evaluate((element: HTMLInputElement) => element.setSelectionRange(2, 2))
+      await page.keyboard.press("Tab")
+      await click(page, "label")
+      expect(await isFocused(page)).toBe(true)
+      expect(await held(page)).toEqual({ value: "25.00", from: 2, to: 2 })
+      await type(page, "9")
+      expect((await held(page)).value).toBe("259.00")
+    })
+  })
+})
+
+test.describe("a page from a server whose scripts come late", () => {
+  const look = (page: Page, id: string) =>
+    page.locator(`#${id}`).evaluate((element: HTMLInputElement) => {
+      const { boxShadow, outlineStyle, outlineColor, opacity } = getComputedStyle(element)
+      const { width, height } = element.getBoundingClientRect()
+      return { value: element.value, width, height, boxShadow, outlineStyle, outlineColor, opacity }
+    })
+
+  test("has the text, the frame, the height and the error from the start", async ({ asleep: { page, wake } }) => {
+    const ids = ["input", "invalid", "textarea", "group > div"]
+    const before = await Promise.all(ids.map((id) => look(page, id)))
+    expect(before[0]).toMatchObject({ value: "Alfina", height: 40, boxShadow: await lineIn(page, "border", 1) })
+    expect(before[1]).toMatchObject({
+      value: "-5",
+      boxShadow: await lineIn(page, "destructive-outline", 1),
+      outlineColor: await colorOf(page, "destructive-tint-hover"),
+    })
+    // It begins with an empty line.
+    expect(before[2]).toMatchObject({ value: "\none\ntwo\nthree", height: 4 * 20 + 24 })
+    // The frame of a group stands before the Input that tells it all this.
+    expect(before[3]).toMatchObject({
+      opacity: "0.5",
+      boxShadow: await lineIn(page, "destructive-outline", 1),
+    })
+    await wake()
+    expect(await Promise.all(ids.map((id) => look(page, id)))).toEqual(before)
+    expect(JSON.parse(await page.locator("#texts output").innerText())).toEqual({
+      name: "Alfina",
+      notes: "\none\ntwo\nthree",
+      told: [],
+    })
+  })
+
+  test("shows the focus before its scripts and after them", async ({ asleep: { page, wake } }) => {
+    await page.locator("#input").click()
+    const ring = async () => {
+      const { outlineStyle, outlineColor } = await look(page, "input")
+      return `${outlineStyle} ${outlineColor}`
+    }
+    await expect.poll(ring).toBe(`solid ${await colorOf(page, "ring")}`)
+    await wake()
+    await expect(page.locator("#input")).toHaveAttribute("data-state-focus")
+    await expect.poll(async () => (await look(page, "input")).boxShadow).toBe(await lineIn(page, "ring", 2))
+  })
+
+  test("keeps what the user has typed before, tells it once, and a reset brings the first text", async ({
+    asleep: { page, wake },
+  }) => {
+    await page.locator("#input").click()
+    await page.keyboard.press("End")
+    await page.keyboard.type(" K")
+    await page.locator("#textarea").click()
+    await page.keyboard.press("ControlOrMeta+a")
+    await page.keyboard.type("four")
+    await wake()
+    const shown = async () => JSON.parse(await page.locator("#texts output").innerText()) as unknown
+    await expect(page.locator("#input")).toHaveValue("Alfina K")
+    await expect(page.locator("#textarea")).toHaveValue("four")
+    await expect.poll(shown).toEqual({ name: "Alfina K", notes: "four", told: ["Alfina K", "four"] })
+    await page.locator("#texts button").click()
+    await expect(page.locator("#input")).toHaveValue("Alfina")
+    await expect(page.locator("#textarea")).toHaveValue("\none\ntwo\nthree")
+    await expect
+      .poll(shown)
+      .toEqual({ name: "Alfina", notes: "\none\ntwo\nthree", told: ["Alfina K", "four"] })
+  })
+})
+
+onServer("a text field without a name is told in development builds, and no other", async ({ page, gallery }) => {
+  const told: string[] = []
+  page.on("console", (line) => line.type() === "warning" && told.push(line.text()))
+  await page.route("**/trial", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html><title>trial</title><body></body>" }),
+  )
+  for (const isNamed of [true, false]) {
+    await page.goto(`${gallery}/trial`)
+    await page.evaluate((path) => import(path), "/tests/controls/texts-in-development.ts")
+    await page.evaluate((isNamed) => (window as never as InDevelopment).show(isNamed), isNamed)
+    await expect(page.locator("input, textarea")).toHaveCount(isNamed ? 4 : 2)
+    const unnamed = "it has no label, and no Label or Field names it."
+    expect(told).toEqual(isNamed ? [] : [`pickman: Input: ${unnamed}`, `pickman: Textarea: ${unnamed}`])
+  }
+})

@@ -10,7 +10,7 @@ One line of text.
 
 ### Svelte
 
-Not built yet.
+Its example is missing: `web/gallery/src/components/input/example.svelte`.
 
 ### Dart
 

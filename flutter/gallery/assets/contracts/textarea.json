@@ -3,7 +3,7 @@
   "name": "Textarea",
   "use": "Several lines of text.",
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": "Not built yet.",
 

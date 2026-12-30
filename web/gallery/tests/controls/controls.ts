@@ -35,7 +35,7 @@ type Around = Partial<Omit<Case, "it" | "do" | "expect">> &
     user?: BrowserContextOptions
   }
 
-type Open = <Result>(name: string, around: Around, use: (page: Page) => Promise<Result>) => Promise<Result>
+export type Open = <Result>(name: string, around: Around, use: (page: Page) => Promise<Result>) => Promise<Result>
 
 /** A page from a server, and what lets its scripts take it over. Its time is that of the browser. */
 type Sleeping = { page: Page; wake: () => Promise<void> }

@@ -4,7 +4,7 @@
   "use": "One line of text.",
   "wording": ["A placeholder is an example, never the only label."],
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": "Not built yet.",
 
