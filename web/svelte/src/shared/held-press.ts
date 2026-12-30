@@ -65,6 +65,9 @@ const middleOf = (element: Element): Point => {
 const RIGHT_BEHIND = 1000
 
 const known = new WeakMap<Root, Gestures>()
+// If every holder goes, a replacement must still refuse a click from before it came. Keep only
+// the numbers, never the old elements, their listeners or a reference from the window to a shadow root.
+const abandoned = new WeakMap<Root, number[]>()
 
 function gesturesIn(root: Root): Gestures {
   const before = known.get(root)
@@ -73,6 +76,8 @@ function gesturesIn(root: Root): Gestures {
   const finds = new Set<Find>()
   /** By the id of the pointer or the name of the key. */
   const all = new Map<number | string, Gesture>()
+  // The lift may have come while nobody was listening. The next down clears these too.
+  for (const id of abandoned.get(root) ?? []) all.set(id, { liftedAt: Infinity })
   /** The events that belonged to a gesture, with what that was still good for. */
   const judged = new WeakMap<Event, Target | undefined>()
 
@@ -143,12 +148,26 @@ function gesturesIn(root: Root): Gestures {
         changes.observe(one, what)
         return on(one as Document, "scroll", look, { capture: true })
       })
+      // A lift outside the window may be heard only as a pointer returning without a button down.
+      ends.push(
+        on(
+          window,
+          "pointermove",
+          ({ pointerId, buttons }) => {
+            const gesture = all.get(pointerId)
+            if (buttons === 0 && gesture?.target && gesture.liftedAt === undefined) {
+              gesture.target = undefined
+              settle()
+            }
+          },
+          { capture: true },
+        ),
+      )
       stopWatching = () => {
         changes.disconnect()
         ends.forEach((end) => end())
       }
     }
-    leave()
   }
 
   function goDown(event: PointerEvent) {
@@ -183,7 +202,6 @@ function gesturesIn(root: Root): Gestures {
     const [id, { target, find }] = its
     all.delete(id)
     judged.set(event, find && isSame(target, under(event, find)) ? target : undefined)
-    leave()
   }
 
   function key(event: KeyboardEvent) {
@@ -210,8 +228,8 @@ function gesturesIn(root: Root): Gestures {
     on(page, "pointerdown", goDown, first),
     on(page, "click", click as (event: MouseEvent) => void, first),
     on(page, "keydown", key, first),
-    on(page, "keyup", key, first),
-    // Outside of a shadow root too.
+    // Outside of a shadow root too: the focus may have moved between the down and the up.
+    on(window, "keyup", key, first),
     on(window, "pointerup", goUp, first),
     on(window, "pointercancel", ({ pointerId }) => void (all.delete(pointerId) && settle()), first),
     on(window, "blur", goAway),
@@ -219,7 +237,13 @@ function gesturesIn(root: Root): Gestures {
 
   /** A gesture may outlive the group that it began in, and the next one asks for it. */
   function leave() {
-    if (finds.size > 0 || all.size > 0) return
+    if (finds.size > 0) return
+    abandoned.set(
+      root,
+      [...all.keys()].filter((id) => typeof id === "number"),
+    )
+    all.clear()
+    settle()
     ends.forEach((end) => end())
     known.delete(root)
   }

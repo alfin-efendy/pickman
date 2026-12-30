@@ -433,12 +433,44 @@ test("nothing is watched once a press has ended, whatever became of it", async (
     expect.soft(await looks(page), "a press that ends elsewhere").toBe(0)
     await page.mouse.move(at.x, at.y)
     await page.mouse.down()
+    await page.mouse.move(-10, -10)
+    await page.mouse.up()
+    await page.mouse.move(at.x, at.y)
+    expect.soft(await looks(page), "a lift outside the window").toBe(0)
+    await page.mouse.down()
     await page.evaluate(() => window.dispatchEvent(new FocusEvent("blur")))
     expect.soft(await looks(page), "a user who has gone to another window").toBe(0)
     await page.mouse.up()
     await page.locator(BUTTON).focus()
     await page.keyboard.press("Space")
     expect.soft(await looks(page), "a key").toBe(0)
+  })
+})
+
+test("the last group leaves no listeners behind after a lift without a click", async ({ open }) => {
+  await open("fields-in-a-list", { with: { kind: "group" } }, async (page) => {
+    // Playwright installs its own pointer listeners on the first use of a locator.
+    await page.locator("body").boundingBox()
+    await page.evaluate(() => {
+      const listeners = new Set<unknown>()
+      const { addEventListener, removeEventListener } = EventTarget.prototype
+      EventTarget.prototype.addEventListener = function (name, listener, options) {
+        if (this === window && name === "pointerup") listeners.add(listener)
+        addEventListener.call(this, name, listener, options)
+      }
+      EventTarget.prototype.removeEventListener = function (name, listener, options) {
+        if (this === window && name === "pointerup") listeners.delete(listener)
+        removeEventListener.call(this, name, listener, options)
+      }
+      Object.assign(window, { listeners })
+    })
+    const count = () => page.evaluate(() => (window as never as { listeners: Set<unknown> }).listeners.size)
+    await set(page, { rows: [{ id: "blue", label: "Blue", disabled: true }] })
+    const at = await middle(page, BUTTON)
+    await page.mouse.click(at.x, at.y)
+    expect(await count()).toBeGreaterThan(0)
+    await set(page, { rows: [] })
+    expect(await count()).toBe(0)
   })
 })
 
