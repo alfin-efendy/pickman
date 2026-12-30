@@ -119,7 +119,7 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
   neighbour, unless its render object is in the list `_silent` there. So a render object of the kit that
   hears nothing goes into that list, or a Switch beside it has a press area of 28. Where something clips,
   the area ends.
-- `Surface` draws a fill, a line inside the edge and the focus line outside it. `ContentColor` gives texts,
+- `Surface` draws a shadow, a fill, a line inside the edge and the focus line outside it. `ContentColor` gives texts,
   icons and the ring of a Spinner their colour. Both fade by themselves, and jump when the theme changes.
 - `CutText` is a text of one line. `look.labelText(…)?.style` from `text_style.dart` is a style of a contract
   as Flutter takes it.
@@ -150,3 +150,36 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
 - `test/shared/stage.dart` has the application, the pointers and the look at what is drawn for the tests of a
   control. What a case cannot say stands in `test/<component>/`. `shownBy` gives the colours on the
   screen point by point, with each letter as a box in the colour of the text.
+
+## The panels of Flutter
+
+What opens above the page stands on `Panel` in `shared/panel.dart`. Popover shows how the pieces go together.
+`test/shared/panel_test.dart` has a modal panel that does not stand beside its trigger.
+
+- `Panel` has the state, the place in the stack, the press outside, Escape and Back, the focus and its return, the
+  entrance and the exit. It draws nothing. Its `builder` gets a `PanelScene` with the `trigger`, the `window` down to
+  the on-screen keyboard and the `presence`, and draws into the whole window. It puts a `PanelBody` around what the
+  panel itself is, without a scrim: that has the role and the name, and takes the focus when nothing in it can.
+- `Placed` puts a panel beside its trigger with `placePanel` and moves it by the three `PlacedMove`s. A panel that
+  leaves one out has it at rest. `presenceMove(opens, closes)` makes a move out of the two movements of a contract.
+- `placePanel` is given the reading direction, because start and end change sides where text runs to the left. The
+  gap and the distance to the edges come from the contract.
+- `Presence` has no clock and `MovingPresence` has one. Of a panel that only moves, nothing is left to wait for
+  under reduced motion: it is there and gone at once.
+- The panel stands in the overlay of the root Navigator, and in the tree of widgets below its trigger. So it has the
+  theme, the text size and the direction of that place. What a scope says to the trigger is not meant for it: a new
+  scope such as `FieldScope` gets an empty one of its kind in `_buildPanel`.
+- Without an Overlay above it a panel reports that and does not open. `app()` of `test/shared/stage.dart` has none.
+- `panelStack` closes one panel for each Escape, Back and press outside, the topmost. A panel under a route of the
+  application hears nothing. `PanelKind` has the order of the kinds, but a panel is drawn above all that opened
+  before it: a kind that has to stay above what opens later calls `show()` of its portal again.
+- The press outside is taken before anything on the page gets it, and the page still scrolls. What looks at the
+  pointer itself, as `Pressable` does for its pressed look, asks `panelStack.hasTaken(event.pointer)`.
+- A `Pressable` in a `TriggerScope` tells the panel of its press and of its focus node, and is announced as expanded
+  or not. When the last one leaves an open panel, that closes, tells the application once and leaves the focus alone.
+  So it does when its page is left, or hidden by a `Visibility` such as that of an `IndexedStack`.
+- An open panel follows its trigger with a callback in each frame that asks for no frame. `Stage.tickers` leaves it
+  out, so ask that and not `SchedulerBinding.transientCallbackCount`.
+- `flutter/gallery/test/leaks_test.dart` opens and closes the second example of every page whose contract has the
+  option `open`, 200 times. It compares the elements in the tree and what `objectsHeld()` finds in memory: a
+  listener that is left behind is one more `_Closure`. `flutter test test/leaks_test.dart --name popover` runs one.

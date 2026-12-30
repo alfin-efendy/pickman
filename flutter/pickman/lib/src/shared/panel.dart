@@ -178,7 +178,8 @@ class _PanelState extends State<Panel>
     _presence.reduced = PmTheme.of(context).reduced;
     _checkPage();
     _follow();
-    if (_isMuted) _finish();
+    if (_isMuted) _presence.finish();
+    _removeSoon();
   }
 
   @override
@@ -290,12 +291,14 @@ class _PanelState extends State<Panel>
       _afterFrame(() => _giveFocusBack(leavesFocusAlone));
     }
     if (_isMuted) _presence.finish();
-    if (_presence.state == PresenceState.gone) _afterFrame(_removeIfGone);
+    _removeSoon();
   }
 
-  void _finish() {
-    _presence.finish();
-    if (_presence.state == PresenceState.gone) _afterFrame(_removeIfGone);
+  /// For one that is gone without a frame in which it moved. The page may be built right now.
+  void _removeSoon() {
+    if (_presence.state == PresenceState.gone && _portal.isShowing) {
+      _afterFrame(_removeIfGone);
+    }
   }
 
   void _moved() {
