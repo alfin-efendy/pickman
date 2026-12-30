@@ -4,6 +4,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../shared/field_scope.dart';
@@ -76,8 +77,8 @@ class _RenderFieldColumn extends RenderBox
 
   void update(FieldColumn column, TextDirection direction) {
     if (attached && _column.says != column.says) {
-      _column.says.removeListener(markNeedsLayout);
-      column.says.addListener(markNeedsLayout);
+      _column.says.removeListener(_follow);
+      column.says.addListener(_follow);
     }
     _column = column;
     _direction = direction;
@@ -87,15 +88,30 @@ class _RenderFieldColumn extends RenderBox
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
-    // With the layout, the semantics are read again too. The control may also say it while it is laid out:
-    // the gap is read after that.
-    _column.says.addListener(markNeedsLayout);
+    _column.says.addListener(_follow);
   }
 
   @override
   void detach() {
-    _column.says.removeListener(markNeedsLayout);
+    _column.says.removeListener(_follow);
     super.detach();
+  }
+
+  /// Whether the last layout had the gap of a Radio Group.
+  var _isRadioGroup = false;
+
+  /// The control says something else of itself.
+  void _follow() {
+    markNeedsSemanticsUpdate();
+    if (!_column.says.isLate) return markNeedsLayout();
+    // Something in the control is laid out now, and Flutter lets nothing around that be marked. Mostly this
+    // is laid out too, and reads the gap behind the control. But not around a box of a fixed size: there the
+    // gap follows in the next frame.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (attached && _column.says.isRadioGroup != _isRadioGroup) {
+        markNeedsLayout();
+      }
+    });
   }
 
   /// From the top to the bottom.
@@ -136,6 +152,7 @@ class _RenderFieldColumn extends RenderBox
   @override
   void performLayout() {
     final sizes = _measure(constraints, ChildLayoutHelper.layoutChild);
+    _isRadioGroup = _column.says.isRadioGroup;
     size = _sizeOf(sizes, constraints);
     final gap = _gaps / math.max(1, children.length - 1);
     var y = 0.0;

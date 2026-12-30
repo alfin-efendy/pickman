@@ -59,11 +59,16 @@ class FieldScope extends InheritedWidget {
 }
 
 /// What the control in a Field tells the Field about itself, through [TakesFieldLabel]. The control is
-/// anywhere below the Field, also in a widget of the application. It tells while it is built, or laid out, so
-/// a listener may only mark what is laid out or read afterwards.
+/// anywhere below the Field, also in a widget of the application. It tells while it is built, so a listener may
+/// only mark what is laid out or read afterwards. With [isLate] it may mark no layout either.
 class FieldControl extends ChangeNotifier {
   /// Each control that takes the label, and whether it is a Radio Group.
   final _takers = <Object, bool>{};
+
+  /// Whether the last one told while something in the Field was laid out, because a widget such as a
+  /// [LayoutBuilder] builds it only then.
+  bool get isLate => _isLate;
+  var _isLate = false;
 
   /// Whether the label is the name of the control. Else the control has a name of its own.
   bool get takesLabel => _takers.isNotEmpty;
@@ -82,14 +87,17 @@ class FieldControl extends ChangeNotifier {
     return taker != null && _takers.containsKey(taker) ? taker : context;
   }
 
-  void _tell(Object taker, {required bool isRadioGroup}) {
+  void _tell(Object taker, {required bool isRadioGroup, required bool isLate}) {
     if (_takers[taker] == isRadioGroup) return;
     _takers[taker] = isRadioGroup;
+    _isLate = isLate;
     notifyListeners();
   }
 
-  void _leave(Object taker) {
-    if (_takers.remove(taker) != null) notifyListeners();
+  void _leave(Object taker, {required bool isLate}) {
+    if (_takers.remove(taker) == null) return;
+    _isLate = isLate;
+    notifyListeners();
   }
 }
 
@@ -111,21 +119,25 @@ class TakesFieldLabel extends StatefulWidget {
 
 class _TakesFieldLabelState extends State<TakesFieldLabel> {
   FieldControl? _control;
+  var _isLate = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final control = FieldScope.of(context).control;
-    if (control != _control) _control?._leave(this);
+    if (control != _control) _control?._leave(this, isLate: _isLate);
     _control = control;
-    control?._tell(this, isRadioGroup: widget.isRadioGroup);
+    // What builds during the layout has a BuildScope of its own.
+    final field = context.getElementForInheritedWidgetOfExactType<FieldScope>();
+    _isLate = field?.buildScope != (context as Element).buildScope;
+    control?._tell(this, isRadioGroup: widget.isRadioGroup, isLate: _isLate);
   }
 
   /// At once and not in [dispose], which comes after the frame is laid out. Where this only moves to another
   /// place, [didChangeDependencies] follows.
   @override
   void deactivate() {
-    _control?._leave(this);
+    _control?._leave(this, isLate: _isLate);
     _control = null;
     super.deactivate();
   }

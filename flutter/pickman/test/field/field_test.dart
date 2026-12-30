@@ -1134,6 +1134,62 @@ void main() {
       });
     }
 
+    // Flutter lays out nothing around a box of a fixed size when only what is built in there changes. So the
+    // gap follows there one frame later, and the names at once.
+    for (final (name, wrap) in <(String, Widget Function(Widget))>[
+      ('the Field', (child) => child),
+      (
+        'a page that builds late',
+        (child) => LayoutBuilder(builder: (_, _) => child),
+      ),
+    ]) {
+      testWidgets(
+        'follows another control that is built while a box of a fixed '
+        'size is laid out, in $name',
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          final all = controls();
+          const box = ValueKey('box');
+          final turning = GlobalKey<TurningState>();
+          await tester.pumpWidget(
+            show(
+              wrap(
+                nameField(
+                  control: SizedBox(
+                    key: box,
+                    width: 300,
+                    height: 200,
+                    child: Turning([
+                      for (final name in ['Input', 'Radio Group', 'Switch'])
+                        LayoutBuilder(builder: (_, _) => all[name]!),
+                    ], key: turning),
+                  ),
+                ),
+              ),
+            ),
+          );
+          expect(gaps(tester, find.byKey(box)), [6, 6]);
+          for (final (at, room, said) in [
+            (1, 12.0, hint),
+            (2, 6.0, ''),
+            (1, 12.0, hint),
+            (0, 6.0, hint),
+          ]) {
+            turning.currentState!.turn(at);
+            await tester.pump();
+            expect(tester.takeException(), isNull);
+            expect(allAnnouncedAs(tester, 'Name').single.hint, said);
+            expect(tester.binding.hasScheduledFrame, isTrue);
+            await tester.pump();
+            expect(gaps(tester, find.byKey(box)), [room, room]);
+            expect(allAnnouncedAs(tester, 'Name').single.hint, said);
+            expect(tester.binding.hasScheduledFrame, isFalse);
+          }
+          semantics.dispose();
+        },
+      );
+    }
+
     testWidgets('has no gap for a part that is not there', (tester) async {
       await tester.pumpWidget(show(nameField(description: null)));
       expect(tester.getSize(field), const Size(400, 20 + 6 + 48));
