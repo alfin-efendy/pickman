@@ -130,6 +130,26 @@ test.describe("a Button of an Input Group", () => {
         })
     })
 
+  test("an application that changes the action on the key itself cannot press the new one", async ({
+    open,
+  }) => {
+    for (const key of ["Space", "Enter"])
+      await open(ROW, {}, async (page) => {
+        await page.locator(BUTTON).focus()
+        await page.locator(BUTTON).evaluate(
+          (it, type) => {
+            it.addEventListener(type, () => void stage.set({ button: { label: "Wipe" } }), { once: true })
+          },
+          key === "Space" ? "keyup" : "keydown",
+        )
+        await page.keyboard.press(key)
+        await draw(page)
+        expect.soft(await told(page), key).toEqual([])
+        await page.keyboard.press(key)
+        expect.soft(await told(page), `${key}, the next press`).toEqual(["Wipe"])
+      })
+  })
+
   test("a hidden alternative in its name does not count until it is shown", async ({ open }) => {
     for (const hidden of ['aria-hidden="true"', "hidden", 'style="display:none"']) {
       const named = (label: string) => button({ label, "aria-labelledby": "save-name" })

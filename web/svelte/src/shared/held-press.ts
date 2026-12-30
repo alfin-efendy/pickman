@@ -10,7 +10,7 @@
 //   control, which belongs to no gesture.
 // - `element.click()`, a screen reader, a voice: to none. What belongs to none always counts.
 // - A key: Enter clicks each time that it goes down, also when it repeats, and Space when it is let go. So the key is
-//   asked and not its click.
+//   asked, and its default click too: a key handler can change the action before the click.
 // How a gesture ends without a click that counts: the browser takes the pointer away, the user goes to another window,
 // or what it began on is gone, disabled, another one, or no more where it was. It stays called off until the next one.
 
@@ -190,7 +190,19 @@ function gesturesIn(root: Root): Gestures {
     settle()
   }
 
+  // Enter and Space can click as the default action of the key event, never in a later task.
+  let fromKey: { event: KeyboardEvent; target: Target; timer: number } | undefined
+  function forgetKey() {
+    if (fromKey) window.clearTimeout(fromKey.timer)
+    fromKey = undefined
+  }
+
   function click(event: PointerEvent) {
+    if (event.isTrusted && event.detail === 0 && fromKey && event.target === fromKey.target[0]) {
+      if (!fromKey.event.defaultPrevented) judged.set(event, fromKey.target)
+      forgetKey()
+      return
+    }
     // The browser names the pointer that clicked. A script or a screen reader may count clicks too,
     // but must not use up the lift of a real pointer, even one that never got its click.
     if (!event.isTrusted || !event.pointerType || event.detail === 0) return
@@ -207,7 +219,11 @@ function gesturesIn(root: Root): Gestures {
   function key(event: KeyboardEvent) {
     if (event.key !== "Enter" && event.key !== " ") return
     if (event.type === "keydown" && !event.repeat) begin(event.key, event)
-    judged.set(event, all.get(event.key)?.target)
+    const target = all.get(event.key)?.target
+    judged.set(event, target)
+    forgetKey()
+    if (target && event.type === (event.key === "Enter" ? "keydown" : "keyup"))
+      fromKey = { event, target, timer: window.setTimeout(forgetKey, 0) }
     if (event.type === "keyup") all.delete(event.key)
     settle()
   }
@@ -233,6 +249,7 @@ function gesturesIn(root: Root): Gestures {
     on(window, "pointerup", goUp, first),
     on(window, "pointercancel", ({ pointerId }) => void (all.delete(pointerId) && settle()), first),
     on(window, "blur", goAway),
+    forgetKey,
   ]
 
   /** A gesture may outlive the group that it began in, and the next one asks for it. */
