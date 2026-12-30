@@ -35,12 +35,16 @@
   const { controlX: x, controlLine: line, controlRing: ring } = textareaMotion
   const { ownWidth, fingerTextSize, fingerLineHeight } = textareaNumbers
 
-  /** The rows of its text, where the browser does not give it that height by itself. */
-  let counted = $state(untrack(() => linesOf(value)))
+  /** Whether its placeholder shows, which it is as high as then. */
+  const isHint = $derived(value === "" && !!placeholder)
+  /** The rows of what it shows, where the browser does not give it the right height by itself. */
+  let counted = $state(untrack(() => linesOf(value || (placeholder ?? ""))))
   const most = $derived(Math.max(minRows, maxRows))
   const rows = $derived(Math.min(most, Math.max(minRows, counted)))
 
   const count = (element: HTMLTextAreaElement) => void (counted = countRows(element))
+  /** WebKit forgets the padding when it gives a field the height of its placeholder. */
+  const isCounted = (element: HTMLTextAreaElement) => isHint || !growsByItself(element)
 
   const text = textField({
     component: "Textarea",
@@ -69,11 +73,13 @@
       return rest
     },
     onText(element) {
-      if (!growsByItself(element as HTMLTextAreaElement)) count(element as HTMLTextAreaElement)
+      // Another placeholder or another font has other lines.
+      void [placeholder, mono]
+      if (isCounted(element as HTMLTextAreaElement)) count(element as HTMLTextAreaElement)
     },
   })
 
-  const sizes = onNewSize(count)
+  const sizes = onNewSize(isCounted, count)
 
   /** A server writes the text between the tags, where HTML drops one line end at the start. */
   const between = typeof document === "undefined" ? text.start.replace(/^(?=\r?\n)/, "\n") : undefined
@@ -102,7 +108,7 @@
       {placeholder}
       readonly={readOnly}
       {name}
-      style:--pm-textarea-min-rows={minRows}
+      style:--pm-textarea-min-rows={isHint ? rows : minRows}
       style:--pm-textarea-max-rows={most}
       style:--pm-text-field-finger-size={inRem(fingerTextSize)}
       style:--pm-text-field-finger-line={inRem(fingerLineHeight)}

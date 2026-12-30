@@ -228,5 +228,7 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
   `input.focus()` is for a press beside the text. A panel calls `setInputGroupScope(undefined)` for what stands in it.
 - A Textarea grows by `field-sizing`. A browser without it gets the attribute `rows`, which `textarea/rows.ts`
   counts. A test tries that way in every browser with `field-sizing: fixed !important`.
+  Without a text it is as high as its placeholder. Those rows are counted in every browser, because WebKit forgets
+  the padding there. A test waits with `sized`: a browser tells of a new size only after it has drawn.
 - `web/gallery/tests/text-fields.spec.ts` runs in three browsers. `text-input.spec.ts` holds what only Chromium
   lets a test do: the tree for screen readers, a composition, the clipboard, a drag and a field filled in by the browser.

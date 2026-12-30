@@ -53,6 +53,7 @@
     <Input id="input" label="Name" bind:value={name} onValueChange={tell} />
     <Input id="invalid" label="Limit" value="-5" invalid />
     <Textarea id="textarea" label="Notes" bind:value={notes} onValueChange={tell} />
+    <Textarea id="hint" label="More" placeholder={"one\ntwo\nthree"} />
     <output>{JSON.stringify({ name, notes, told })}</output>
     <button type="reset">Reset</button>
   </form>

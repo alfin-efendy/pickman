@@ -10,14 +10,16 @@ export const linesOf = (text: string): number => text.split(/\r\n?|\n/).length
 export const growsByItself = (element: HTMLTextAreaElement): boolean =>
   getComputedStyle(element).getPropertyValue("field-sizing") === "content"
 
-/** How many rows the text of a field takes as it stands on the page. */
+/** How many rows the text of a field takes as it stands on the page, or its placeholder while there is none. */
 export function countRows(element: HTMLTextAreaElement): number {
-  const { paddingTop, paddingBottom, marginBottom, lineHeight } = getComputedStyle(element)
+  const { marginBottom, lineHeight } = getComputedStyle(element)
   // Only a field that is too low tells how high its text is. The room below it keeps the page as high as it
   // was, or that would scroll. A scroll bar would take width from the text.
   const squeezed = {
     "min-height": "0",
     height: "0",
+    // WebKit leaves it out for a placeholder, and nobody else does.
+    "padding-block": "0",
     "margin-bottom": `${parseFloat(marginBottom) + element.offsetHeight}px`,
     overflow: "hidden",
   }
@@ -26,19 +28,22 @@ export function countRows(element: HTMLTextAreaElement): number {
     (name) => [name, style.getPropertyValue(name), style.getPropertyPriority(name)] as const,
   )
   for (const [name, value] of Object.entries(squeezed)) style.setProperty(name, value, "important")
-  const text = element.scrollHeight - parseFloat(paddingTop) - parseFloat(paddingBottom)
+  const text = element.scrollHeight
   for (const [name, value, priority] of before) style.setProperty(name, value, priority)
   return Math.round(text / parseFloat(lineHeight))
 }
 
 /** Calls `count` when the lines may wrap elsewhere: the field is wider or narrower, or its text is larger. */
 export const onNewSize =
-  (count: (element: HTMLTextAreaElement) => void): Attachment<HTMLTextAreaElement> =>
+  (
+    isCounted: (element: HTMLTextAreaElement) => boolean,
+    count: (element: HTMLTextAreaElement) => void,
+  ): Attachment<HTMLTextAreaElement> =>
   (element) => {
-    if (growsByItself(element)) return
     let asked: number | undefined
     // In the next frame, because a size that changes while sizes are told is an error of the page.
     const sizes = new ResizeObserver(() => {
+      if (!isCounted(element)) return
       asked ??= requestAnimationFrame(() => {
         asked = undefined
         count(element)

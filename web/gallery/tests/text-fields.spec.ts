@@ -603,6 +603,12 @@ test.describe("an Input", () => {
 test.describe("a Textarea", () => {
   const LINES = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
 
+  /** A browser tells of a new size only when it has drawn, and the rows are counted in the frame after that. */
+  const sized = async (page: Page) => {
+    await settle(page)
+    await draw(page)
+  }
+
   /** A Textarea that a browser of January 2026 grows by itself, or one that it does not. */
   for (const isOld of [false, true]) {
     const how = isOld ? "in a browser that does not grow it" : "as this browser has it"
@@ -666,13 +672,21 @@ test.describe("a Textarea", () => {
         expect(wide).toBeGreaterThan(1)
         expect(await rows()).toBe(wide)
         await set(page, { width: 160 })
-        await settle(page)
+        await sized(page)
         const narrow = await needed()
         expect(narrow).toBeGreaterThan(wide)
         expect(await rows()).toBe(narrow)
-        await set(page, { width: 300 })
+        await set(page, { width: 200 })
+        await sized(page)
+        const plain = await needed()
+        // The width stays, and the wider letters alone take another row.
+        await set(page, { width: 200, own: { value, minRows: 1, mono: true } })
+        const mono = await needed()
+        expect(mono).toBeGreaterThan(plain)
+        expect(await rows()).toBe(mono)
+        await set(page, { width: 300, own: { value, minRows: 1 } })
         await page.evaluate(() => (document.documentElement.style.fontSize = "150%"))
-        await settle(page)
+        await sized(page)
         const large = await needed()
         expect(large).toBeGreaterThan(wide)
         expect(((await boxOf(page, "control")).height - 24) / 30).toBe(large)
@@ -686,6 +700,43 @@ test.describe("a Textarea", () => {
         expect((await boxOf(page, "control")).height).toBe(4 * 20 + 24)
         await set(page, { own: { minRows: 4, maxRows: 2, value: LINES.join("\n") } })
         expect((await boxOf(page, "control")).height).toBe(4 * 20 + 24)
+      })
+    })
+
+    test(`is as high as its placeholder while it has no text, ${how}`, async ({ open }) => {
+      const high = async (page: Page) => ((await boxOf(page, "control")).height - 24) / 20
+      const lines = (count: number) => LINES.slice(0, count).join("\n")
+      await openIt(open, { placeholder: lines(4) }, async (page) => {
+        expect(await high(page)).toBe(4)
+        await field(page).focus()
+        await type(page, "a")
+        // The text alone counts now, and that is one row of at least two.
+        expect(await high(page)).toBe(2)
+        await page.keyboard.press("Backspace")
+        await draw(page)
+        expect(await high(page)).toBe(4)
+        await set(page, { own: { placeholder: lines(4), value: lines(6) } })
+        expect(await high(page)).toBe(6)
+        await set(page, { own: { placeholder: lines(4), value: "" } })
+        expect(await high(page)).toBe(4)
+        await set(page, { own: { placeholder: lines(3), value: "" } })
+        expect(await high(page)).toBe(3)
+        await set(page, { own: { placeholder: lines(9), value: "" } })
+        expect(await high(page)).toBe(8)
+        await set(page, { own: { value: "" } })
+        expect(await high(page)).toBe(2)
+      })
+      // One line that wraps, in 300 px.
+      const placeholder =
+        "Answer in Indonesian. Say what you will change before you change it. Run the tests afterwards."
+      await openIt(open, { placeholder }, async (page) => {
+        expect(await high(page)).toBe(3)
+        await set(page, { width: 600 })
+        await sized(page)
+        expect(await high(page)).toBe(2)
+        await set(page, { width: 300 })
+        await sized(page)
+        expect(await high(page)).toBe(3)
       })
     })
 
@@ -882,7 +933,7 @@ test.describe("a page from a server whose scripts come late", () => {
   test("has the text, the frame, the height and the error from the start", async ({
     asleep: { page, wake },
   }) => {
-    const ids = ["input", "invalid", "textarea", "group > div"]
+    const ids = ["input", "invalid", "textarea", "group > div", "hint"]
     const before = await Promise.all(ids.map((id) => look(page, id)))
     expect(before[0]).toMatchObject({
       value: "Alfina",
@@ -901,6 +952,8 @@ test.describe("a page from a server whose scripts come late", () => {
       opacity: "0.5",
       boxShadow: await lineIn(page, "destructive-outline", 1),
     })
+    // It has no text, and a placeholder of three lines.
+    expect(before[4]).toMatchObject({ value: "", height: 3 * 20 + 24 })
     await wake()
     expect(await Promise.all(ids.map((id) => look(page, id)))).toEqual(before)
     expect(JSON.parse(await page.locator("#texts output").innerText())).toEqual({
@@ -908,6 +961,16 @@ test.describe("a page from a server whose scripts come late", () => {
       notes: "\none\ntwo\nthree",
       told: [],
     })
+  })
+
+  test("has the height of its lines in a browser that does not grow it, before the scripts too", async ({
+    asleep: { page, wake },
+  }) => {
+    await page.addStyleTag({ content: "textarea { field-sizing: fixed !important }" })
+    const heights = () => Promise.all(["textarea", "hint"].map(async (id) => (await look(page, id)).height))
+    expect(await heights()).toEqual([4 * 20 + 24, 3 * 20 + 24])
+    await wake()
+    expect(await heights()).toEqual([4 * 20 + 24, 3 * 20 + 24])
   })
 
   test("shows the focus before its scripts and after them", async ({ asleep: { page, wake } }) => {
