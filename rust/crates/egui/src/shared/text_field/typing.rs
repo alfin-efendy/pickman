@@ -129,17 +129,17 @@ impl Composition {
 
 /// The text while egui changes it. egui answers only whether a whole frame has changed it.
 pub(super) struct Buffer<'a> {
-    pub text: &'a mut String,
+    pub text: &'a mut dyn TextBuffer,
     pub steps: &'a RefCell<Steps>,
 }
 
 impl TextBuffer for Buffer<'_> {
     fn is_mutable(&self) -> bool {
-        true
+        self.text.is_mutable()
     }
 
     fn as_str(&self) -> &str {
-        self.text
+        self.text.as_str()
     }
 
     fn insert_text(&mut self, text: &str, at: CharIndex) -> usize {
@@ -162,7 +162,7 @@ impl TextBuffer for Buffer<'_> {
                     .galley
                     .as_ref()
                     .map_or(range, |galley| CCursorRange::one(galley.cursor_from_pos(at))),
-                Some(Mark::All) => CCursorRange::select_all_str(self.text),
+                Some(Mark::All) => CCursorRange::select_all_str(self.text.as_str()),
                 Some(Mark::Nothing) => CCursorRange::one(range.primary),
                 None => range,
             };

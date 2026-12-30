@@ -234,10 +234,6 @@ impl TextField<'_> {
 
         let mut steps = steps.into_inner();
         steps.see(self.value);
-        if self.read_only && !lifts.is_empty() {
-            // Such a text takes no mark, and nothing but the selection could come before the press.
-            memory.select_nothing();
-        }
         // For egui, an Enter that submits has changed something too.
         let has_changed = steps.done.iter().any(|step| matches!(step, Step::Change(_)));
         response.flags.set(Flags::CHANGED, has_changed);
@@ -292,15 +288,15 @@ impl TextField<'_> {
             steps.borrow_mut().galley = Some(Arc::clone(&galley));
             galley
         };
-        let (mut unchanged, mut changing);
-        let buffer: &mut dyn TextBuffer = if self.read_only {
+        // Even a read-only buffer needs the mark that ends a selection between two keys.
+        let mut unchanged;
+        let value: &mut dyn TextBuffer = if self.read_only {
             unchanged = self.value.as_str();
             &mut unchanged
         } else {
-            let text = &mut *self.value;
-            changing = Buffer { text, steps };
-            &mut changing
+            self.value
         };
+        let buffer = &mut Buffer { text: value, steps };
         let edit = match lines {
             Lines::One { password, .. } => TextEdit::singleline(buffer)
                 .password(password)
@@ -570,7 +566,7 @@ impl TextField<'_> {
             }
             let is_enter = is_enter(&event);
             changed.push(event);
-            if is_lift && !self.read_only {
+            if is_lift {
                 // Its letters stay, and what still comes of the word does not.
                 memory.composition.is_lost |= memory.composition.letters.is_some();
                 changed.push(steps.mark(Mark::Nothing));

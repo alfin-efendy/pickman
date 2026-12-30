@@ -1374,6 +1374,35 @@ fn a_press_on_its_free_room_selects_nothing_in_a_text_that_is_only_read() {
 }
 
 #[test]
+fn a_read_only_input_ends_the_selection_at_the_press_and_not_after_later_keys() {
+    for passes in [1, 2] {
+        let limit = Limit::default();
+        limit.read_only.set(true);
+        let mut stage = Stage::open(|ui| limit.full(ui));
+        stage.draws_at_most(passes);
+        stage.ctx.memory_mut(|memory| memory.request_focus(Limit::id()));
+        stage.rest();
+        let at = stage.part("endText").center();
+        stage.point(at);
+        stage.frame(
+            10.0,
+            vec![
+                key_event(Key::End, true, false),
+                selecting(Key::Home),
+                button(at, true),
+                button(at, false),
+                Event::Copy,
+                selecting(Key::ArrowRight),
+            ],
+        );
+        assert_eq!(stage.copied(), None, "the press ended the first selection");
+        stage.frame(10.0, vec![Event::Copy]);
+        assert_eq!(stage.copied(), Some("2"), "the next selection stays");
+        assert!(limit.events.take().is_empty());
+    }
+}
+
+#[test]
 fn a_text_of_which_no_letter_fits_shows_the_ellipsis_alone() {
     let mut alone = 0;
     for width in 40..=130 {
