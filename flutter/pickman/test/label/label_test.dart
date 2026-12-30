@@ -164,6 +164,41 @@ void main() {
     expect(told, [true]);
   });
 
+  testWidgets('a press on it counts only when it ends on it', (tester) async {
+    final told = <bool>[];
+    Widget at({double y = 0}) => app(
+      Padding(
+        padding: EdgeInsets.only(top: y),
+        child: named(
+          PmSwitch(label: 'Own', focusNode: node, onCheckedChange: told.add),
+        ),
+      ),
+    );
+    await tester.pumpWidget(at());
+    final edge = tester.getRect(label).centerLeft;
+    var finger = await tester.startGesture(edge + const Offset(2, 0));
+    await finger.moveTo(edge - const Offset(3, 0));
+    await finger.up();
+    await tester.pump();
+    expect(told, isEmpty);
+    expect(node.hasFocus, isFalse);
+
+    // Nor when it has gone away from under the finger.
+    finger = await tester.startGesture(edge + const Offset(2, 0));
+    await tester.pumpWidget(at(y: 200));
+    await finger.up();
+    await tester.pump();
+    expect(told, isEmpty);
+
+    await tester.pumpWidget(at());
+    finger = await tester.startGesture(edge + const Offset(2, 0));
+    await finger.moveTo(edge + const Offset(8, 0));
+    await finger.up();
+    await tester.pump();
+    expect(told, [true]);
+    expect(node.hasFocus, isTrue);
+  });
+
   testWidgets('it does nothing while it or its control is disabled', (
     tester,
   ) async {

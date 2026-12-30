@@ -17,6 +17,11 @@ class GroupedInput extends ChangeNotifier {
   ValueListenable<Set<LookState>?> get states => _states;
   final _states = ValueNotifier<Set<LookState>?>(null);
 
+  /// The same as [isDisabled], which also changes while the Input is built. It shuts the Buttons of the
+  /// group at once.
+  ValueListenable<bool> get isShut => _isShut;
+  final _isShut = ValueNotifier(false);
+
   Object? _input;
   VoidCallback? _takeCaret;
   var _isDisposed = false;
@@ -59,6 +64,7 @@ class GroupedInput extends ChangeNotifier {
     final before = _states.value;
     if (setEquals(states, before)) return;
     _states.value = states;
+    _isShut.value = isDisabled;
     // That an Input is there and nothing holds of it is no news.
     if (setEquals(states ?? const {}, before ?? const {})) return;
     SchedulerBinding.instance
@@ -72,21 +78,43 @@ class GroupedInput extends ChangeNotifier {
   void dispose() {
     _isDisposed = true;
     _states.dispose();
+    _isShut.dispose();
     super.dispose();
   }
 }
 
 /// Tells an Input that an Input Group stands around it. The Input then draws no frame and no padding, does
 /// not move at an error and does not dim itself: the group does all of it, with what [input] says.
+///
+/// One without an [input] is as none. A panel puts it around its content, so that an Input in there is one of
+/// its own.
 class InputGroupScope extends InheritedWidget {
-  const InputGroupScope({super.key, required this.input, required super.child});
+  const InputGroupScope({
+    super.key,
+    required GroupedInput this.input,
+    this.texts,
+    required super.child,
+  });
 
-  final GroupedInput input;
+  const InputGroupScope.none({super.key, required super.child})
+    : input = null,
+      texts = null;
+
+  final GroupedInput? input;
+
+  /// What the group shows before and behind the text of the Input, which is announced with it.
+  final String? texts;
 
   /// The one around [context], or null without an Input Group.
-  static GroupedInput? of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<InputGroupScope>()?.input;
+  static GroupedInput? of(BuildContext context) => _around(context)?.input;
+
+  /// The [texts] of the group around [context].
+  static String? textsAround(BuildContext context) => _around(context)?.texts;
+
+  static InputGroupScope? _around(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<InputGroupScope>();
 
   @override
-  bool updateShouldNotify(InputGroupScope before) => input != before.input;
+  bool updateShouldNotify(InputGroupScope before) =>
+      input != before.input || texts != before.texts;
 }

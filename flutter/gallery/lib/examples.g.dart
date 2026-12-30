@@ -113,7 +113,18 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Dropdown Menu
 
   // Field
-  // not built yet
+  'field': [
+    {'name': 'with-description', 'fixture': 'with-input', 'with': {'label': 'Name', 'description': 'Shown to the agent and in shared sessions.'}},
+    {'name': 'with-error', 'fixture': 'with-input', 'with': {'label': 'Name', 'description': 'Shown to the agent and in shared sessions.', 'error': 'Enter a name.'}},
+    {'name': 'label-only', 'fixture': 'with-input', 'with': {'label': 'Name (optional)'}},
+    {'name': 'around-an-input-group', 'fixture': 'limit', 'with': {'label': 'Daily limit', 'description': 'Sessions stop at this amount.'}},
+    {'name': 'around-a-radio-group', 'fixture': 'with-radio-group', 'with': {'label': 'Where'}},
+    {'name': 'required', 'fixture': 'with-input', 'with': {'label': 'Name', 'description': 'Shown to the agent and in shared sessions.', 'required': true}},
+    {'name': 'disabled', 'fixture': 'with-input', 'with': {'label': 'Name', 'description': 'Shown to the agent and in shared sessions.', 'disabled': true}},
+    {'name': 'disabled-radio-group', 'fixture': 'with-radio-group', 'with': {'label': 'Where', 'disabled': true}},
+    {'name': 'long-text', 'fixture': 'with-input', 'with': {'label': 'The name that stands beside each of your messages', 'description': 'Shown to the agent, in shared sessions and in every report that somebody exports from this project.'}, 'window': {'width': 320, 'height': 300}},
+    {'name': 'large-text', 'fixture': 'with-input', 'with': {'label': 'Name', 'description': 'Shown to the agent and in shared sessions.'}, 'textScale': 2},
+  ],
   // end of Field
 
   // Input
@@ -136,7 +147,24 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Input
 
   // Input Group
-  // not built yet
+  'input-group': [
+    {'name': 'with-both-texts', 'fixture': 'limit', 'with': {'start': '\$', 'end': 'per day'}},
+    {'name': 'with-buttons', 'fixture': 'key'},
+    {'name': 'with-start-text', 'fixture': 'limit', 'with': {'start': '\$'}},
+    {'name': 'with-end-text', 'fixture': 'limit', 'with': {'end': 'per day'}},
+    {'name': 'with-start-icon', 'fixture': 'limit', 'with': {'startIcon': 'search'}},
+    {'name': 'with-end-icon', 'fixture': 'limit', 'with': {'endIcon': 'info'}},
+    {'name': 'with-text-icon-and-button', 'fixture': 'with-button', 'with': {'end': 'per day', 'endIcon': 'info'}},
+    {'name': 'hover', 'fixture': 'limit', 'with': {'start': '\$', 'end': 'per day'}, 'do': [{'hover': 'input.control'}]},
+    {'name': 'focus', 'fixture': 'limit', 'with': {'start': '\$', 'end': 'per day'}, 'do': [{'focus': 'input.control'}]},
+    {'name': 'button-focus', 'fixture': 'with-button', 'with': {'start': '\$', 'end': 'per day'}, 'do': [{'focus': 'reset.control'}]},
+    {'name': 'invalid', 'fixture': 'limit-invalid', 'with': {'start': '\$', 'end': 'per day'}},
+    {'name': 'invalid-focus', 'fixture': 'limit-invalid', 'with': {'start': '\$', 'end': 'per day'}, 'do': [{'focus': 'input.control'}]},
+    {'name': 'disabled', 'fixture': 'with-button-disabled', 'with': {'start': '\$', 'end': 'per day'}},
+    {'name': 'long-text', 'fixture': 'limit', 'with': {'start': '\$', 'end': 'per day, for this project only'}, 'window': {'width': 320, 'height': 200}},
+    {'name': 'large-text', 'fixture': 'limit', 'with': {'start': '\$', 'end': 'per day'}, 'textScale': 2},
+    {'name': 'large-text-with-buttons', 'fixture': 'key', 'textScale': 2},
+  ],
   // end of Input Group
 
   // Item
@@ -378,7 +406,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Dropdown Menu
 
   // Field
-  // not built yet
+  'field': {},
   // end of Field
 
   // Input
@@ -386,7 +414,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Input
 
   // Input Group
-  // not built yet
+  'input-group': {},
   // end of Input Group
 
   // Item

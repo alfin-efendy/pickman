@@ -9,7 +9,7 @@
   "platforms": {
     "web": "Not built yet.",
 
-    "flutter": "Not built yet.",
+    "flutter": true,
 
     "egui": true
   },

@@ -17,18 +17,19 @@ import '../cases/contract.dart';
 import 'alone.dart';
 
 /// The components with one-line texts, which may end with an ellipsis, as section 1 of
-/// docs/specs/2026-12-26-ui-kit-foundation/contracts/components.md names them. Where only one part of
-/// the component is meant, it stands behind the name: the open list of a Select wraps its rows. A
-/// closed Combobox is a closed Select in Flutter.
-const oneLine = {
+/// docs/specs/2026-12-26-ui-kit-foundation/contracts/components.md names them, and Input Group, whose two
+/// texts leave the Input its room. Where only some parts of the component are meant, they stand behind the
+/// name: the open list of a Select wraps its rows. A closed Combobox is a closed Select in Flutter.
+const oneLine = <String, Set<String>?>{
   'Button': null,
   'Toggle': null,
   'ToggleGroup': null,
-  'Tabs': 'tab',
+  'Tabs': {'tab'},
   'Badge': null,
-  'DropdownMenu': 'row',
-  'Select': 'trigger',
-  'Combobox': 'trigger',
+  'InputGroup': {'startText', 'endText'},
+  'DropdownMenu': {'row'},
+  'Select': {'trigger'},
+  'Combobox': {'trigger'},
 };
 
 /// The component whose option `maxLines` lets a text of several lines end with an ellipsis.
@@ -385,12 +386,13 @@ _End _endOf(Element text, CaseContract? contract) {
     }
     final type = '${element.widget.runtimeType}';
     if (type == 'Pm$severalLines') found = _End.onLastLine;
-    for (final MapEntry(key: name, value: part) in oneLine.entries) {
+    for (final MapEntry(key: name, value: meant) in oneLine.entries) {
       if (type == 'Pm$name') {
-        found = oneLineIf(part == null || parts.contains(part));
+        found = oneLineIf(meant == null || meant.any(parts.contains));
       }
     }
     return found == null;
   });
-  return found ?? oneLineIf(parts.contains(oneLine[contract?.name]));
+  return found ??
+      oneLineIf(oneLine[contract?.name]?.any(parts.contains) ?? false);
 }
