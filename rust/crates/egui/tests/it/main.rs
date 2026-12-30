@@ -18,6 +18,7 @@ mod panel_view;
 mod part;
 mod press;
 mod reports;
+mod shares;
 mod stage;
 mod swipe;
 mod text_field;

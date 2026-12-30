@@ -29,6 +29,8 @@ pub(super) struct Pointer {
     /// It is in the press area, or went down there and has not let go yet.
     is_inside: bool,
     is_foreign: bool,
+    /// The `TextEdit` does not get to see it.
+    pub is_hidden: bool,
 }
 
 impl Pointer {
@@ -67,6 +69,7 @@ impl Pointer {
                 area,
                 is_inside: held.map_or(is_over, |press| press.is_inside),
                 is_foreign: held.is_some_and(|press| press.is_foreign),
+                is_hidden: held.is_some_and(|press| press.is_foreign),
             };
             let leaves = match gives_up {
                 SurrenderFocusOn::Presses => input.pointer.any_pressed(),
@@ -116,7 +119,7 @@ impl Pointer {
     /// Draws the `TextEdit`. A pointer that is not meant for it is not there for that long.
     pub fn draw<R>(self, ctx: &Context, draw: impl FnOnce() -> R) -> R {
         let look = ctx.output(|output| output.cursor_icon);
-        let drawn = without_pointer(ctx, self.is_foreign, draw);
+        let drawn = without_pointer(ctx, self.is_hidden, draw);
         if !self.is_inside {
             ctx.output_mut(|output| output.cursor_icon = look);
         }

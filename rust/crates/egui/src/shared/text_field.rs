@@ -2,6 +2,7 @@
 
 mod memory;
 mod pointer;
+mod share;
 mod typing;
 
 use core::ops::Range;
@@ -19,8 +20,8 @@ use egui::text::LayoutJob;
 use egui::text_selection::text_cursor_state::cursor_rect;
 use egui::text_selection::visuals::paint_cursor_end;
 use egui::{
-    Align2, Context, Event, EventFilter, Frame, Galley, Id, Key, KeyboardShortcut, Margin, Modifiers, Rect,
-    Response, ScrollArea, Stroke, Style, TextBuffer, TextEdit, Ui, UiBuilder, Vec2, vec2,
+    Align2, Context, Event, EventFilter, Frame, Galley, Id, Key, KeyboardShortcut, Margin, Modifiers, Pos2,
+    Rect, Response, ScrollArea, Stroke, Style, TextBuffer, TextEdit, Ui, UiBuilder, Vec2, vec2,
 };
 use pickman_tokens::{Color, Colors};
 
@@ -36,6 +37,7 @@ use super::texts::text_job;
 use crate::theme::{TextStyle, Theme, color32};
 use memory::{Follows, Memory, Scrolled, Whose};
 use pointer::Pointer;
+use share::{Share, Turn};
 pub(crate) use typing::Step;
 use typing::{Buffer, Composition, Mark, Steps, changes_the_text, is_enter, is_said_by, marker, on_one_line};
 
@@ -195,7 +197,7 @@ impl TextField<'_> {
     fn edit(&mut self, ui: &mut Ui, id: Id, rect: Rect, mut memory: Memory, states: &mut States) -> Typed {
         let ctx = ui.ctx().clone();
         let mut steps = Steps::new(self.value);
-        let pointer = Pointer::of(ui, id, rect, &mut memory.press);
+        let mut pointer = Pointer::of(ui, id, rect, &mut memory.press);
         let is_editable = !self.disabled && !self.read_only && ui.is_enabled();
         pointer.register_paste(&ctx, id, is_editable);
         let takes_keys = !self.disabled && ui.is_enabled() && ctx.memory(|memory| memory.has_focus(id));
@@ -214,7 +216,12 @@ impl TextField<'_> {
             .flatten();
         let group = InputGroupScope::of(ui);
         let lifts = group.as_ref().map_or(&[][..], |group| group.lifts(id));
-        let events = self.change_events(&inside, id, &mut memory, &mut steps, lifts);
+        let share = inside.is_enabled().then(|| Share::of(&ctx, id)).flatten();
+        let events = self.change_events(&inside, id, &mut memory, &mut steps, lifts, share.as_ref());
+        if let Some(share) = &share {
+            share.begin(&ctx, id);
+            pointer.is_hidden |= share.hides_pointer;
+        }
         let steps = RefCell::new(steps);
         let mut response = match self.lines {
             Lines::One { .. } => {
@@ -225,6 +232,9 @@ impl TextField<'_> {
         };
         if let Some(events) = events {
             ctx.input_mut(|input| input.events = events);
+        }
+        if let Some(share) = share {
+            share.end(&ctx, id);
         }
         if let Some(target) = restore {
             ctx.memory_mut(|memory| memory.request_focus(target));
@@ -487,6 +497,7 @@ impl TextField<'_> {
         memory: &mut Memory,
         steps: &mut Steps,
         lifts: &[usize],
+        share: Option<&Share>,
     ) -> Option<Vec<Event>> {
         if !ui.is_enabled() {
             return None;
@@ -494,11 +505,26 @@ impl TextField<'_> {
         let ctx = ui.ctx();
         let events = ctx.input(|input| input.events.clone());
         let is_one = matches!(self.lines, Lines::One { .. });
-        let mut focused = ctx.memory(|memory| memory.has_focus(id));
+        let has_focus = ctx.memory(|memory| memory.has_focus(id));
+        let mut focused = share.map_or(has_focus, |share| share.had);
         // An Enter that has just brought the focus here was meant for something else.
         let mut submits = is_one && !self.read_only && ctx.memory(|memory| memory.had_focus_last_frame(id));
         let mut changed = Vec::with_capacity(events.len());
+        let from_window = ctx.layer_transform_from_global(ui.layer_id());
+        let origin = memory.origin.unwrap_or(ui.max_rect().min + self.look.padding);
+        let in_text = |at: Pos2| from_window.map_or(at, |transform| transform * at) - origin;
         for (index, event) in events.iter().enumerate() {
+            match share.and_then(|share| share.turn(index)) {
+                Some(turn) if !turn.comes() => focused = false,
+                Some(turn) => {
+                    focused = true;
+                    submits = is_one && !self.read_only;
+                    if let Turn::Press(at) = turn {
+                        changed.push(steps.mark(Mark::Point(in_text(at))));
+                    }
+                }
+                None => {}
+            }
             let is_said = is_said_by(event, events.get(index + 1)) || *event == marker();
             let is_lost = memory.composition.is_lost && matches!(event, Event::Ime(_));
             if is_said || is_lost || self.read_only && changes_the_text(event) {
@@ -523,16 +549,13 @@ impl TextField<'_> {
                     focused = false;
                     continue;
                 }
-                let from_window = ctx.layer_transform_from_global(ui.layer_id());
-                let pos = from_window.map_or(pos, |transform| transform * pos);
-                let origin = memory.origin.unwrap_or(ui.max_rect().min + self.look.padding);
                 ctx.memory_mut(|memory| {
                     memory.request_focus(id);
                     memory.interrupt_ime();
                 });
                 focused = true;
                 submits = is_one;
-                changed.push(steps.mark(Mark::Point(pos - origin)));
+                changed.push(steps.mark(Mark::Point(in_text(pos))));
                 event = Event::Paste(text);
             }
             // egui takes only the last SetValue, before all the keys. With the focus it is a replacement
