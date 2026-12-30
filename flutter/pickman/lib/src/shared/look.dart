@@ -80,4 +80,18 @@ class LookMotion {
 
   /// It begins again at its end. Its curve then runs once between two of [values].
   final bool loop;
+
+  /// Where one of [values] has brought it at a [share] of the way through them all.
+  double valueAt(double share) {
+    final values = this.values!;
+    final last = values.length - 1;
+    double reached(int index) => at?[index] ?? index / last;
+    var index = 0;
+    while (index < last - 1 && share >= reached(index + 1)) {
+      index++;
+    }
+    final part =
+        (share - reached(index)) / (reached(index + 1) - reached(index));
+    return values[index] + (values[index + 1] - values[index]) * part;
+  }
 }

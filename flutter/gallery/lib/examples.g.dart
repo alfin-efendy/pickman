@@ -117,7 +117,22 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Field
 
   // Input
-  // not built yet
+  'input': [
+    {'name': 'with-value', 'with': {'label': 'Name', 'value': 'Alfina'}},
+    {'name': 'empty', 'with': {'label': 'Name'}},
+    {'name': 'with-placeholder', 'with': {'label': 'Your own colour', 'placeholder': '#0285f7'}},
+    {'name': 'password', 'with': {'label': 'Password', 'kind': 'password', 'value': 'secret'}},
+    {'name': 'mono', 'with': {'label': 'Command', 'mono': true, 'value': 'bun run check'}},
+    {'name': 'read-only', 'with': {'label': 'API key', 'mono': true, 'value': 'hk-•••••••••7f2c', 'readOnly': true}},
+    {'name': 'hover', 'with': {'label': 'Name', 'value': 'Alfina'}, 'do': [{'hover': 'control'}]},
+    {'name': 'focus', 'with': {'label': 'Name', 'value': 'Alfina'}, 'do': [{'focus': 'control'}]},
+    {'name': 'invalid', 'with': {'label': 'Daily limit', 'kind': 'decimal', 'value': '-5', 'invalid': true}},
+    {'name': 'invalid-focus', 'with': {'label': 'Daily limit', 'kind': 'decimal', 'value': '-5', 'invalid': true}, 'do': [{'focus': 'control'}]},
+    {'name': 'disabled', 'with': {'label': 'Name', 'value': 'Alfina', 'disabled': true}},
+    {'name': 'selection', 'with': {'label': 'Name', 'value': 'Alfina Kusumawardhani'}, 'do': [{'hold': {'part': 'text', 'ms': 500}}, {'wait': 100}], 'window': {'width': 390, 'height': 300}, 'only': ['flutter']},
+    {'name': 'long-text', 'with': {'label': 'Command', 'mono': true, 'value': 'cargo test --workspace --all-features -- --include-ignored --test-threads=1'}, 'window': {'width': 320, 'height': 200}},
+    {'name': 'large-text', 'with': {'label': 'Name', 'value': 'Alfina'}, 'textScale': 2},
+  ],
   // end of Input
 
   // Input Group
@@ -236,7 +251,21 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Tabs
 
   // Textarea
-  // not built yet
+  'textarea': [
+    {'name': 'with-value', 'with': {'label': 'Instructions for every session', 'value': 'Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.'}},
+    {'name': 'empty', 'with': {'label': 'Instructions for every session'}},
+    {'name': 'with-placeholder', 'with': {'label': 'Instructions for every session', 'placeholder': 'Answer in Indonesian.'}},
+    {'name': 'mono', 'with': {'label': 'Script', 'mono': true, 'value': 'bun install\nbun run check'}},
+    {'name': 'read-only', 'with': {'label': 'Instructions for every session', 'value': 'Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.', 'readOnly': true}},
+    {'name': 'four-rows', 'with': {'label': 'Instructions for every session', 'minRows': 4}},
+    {'name': 'hover', 'with': {'label': 'Instructions for every session', 'value': 'Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.'}, 'do': [{'hover': 'control'}]},
+    {'name': 'focus', 'with': {'label': 'Instructions for every session', 'value': 'Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.'}, 'do': [{'focus': 'control'}]},
+    {'name': 'invalid', 'with': {'label': 'Instructions for every session', 'value': 'Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.', 'invalid': true}},
+    {'name': 'invalid-focus', 'with': {'label': 'Instructions for every session', 'value': 'Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.', 'invalid': true}, 'do': [{'focus': 'control'}]},
+    {'name': 'disabled', 'with': {'label': 'Instructions for every session', 'value': 'Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.', 'disabled': true}},
+    {'name': 'long-text', 'with': {'label': 'Instructions for every session', 'value': 'Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.\nLeave everything under legacy/ as it is.\nRule 1 of this project.\nRule 2 of this project.\nRule 3 of this project.\nRule 4 of this project.\nRule 5 of this project.\nRule 6 of this project.\nRule 7 of this project.\nRule 8 of this project.'}, 'window': {'width': 390, 'height': 400}},
+    {'name': 'large-text', 'with': {'label': 'Instructions for every session', 'value': 'Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.'}, 'textScale': 2},
+  ],
   // end of Textarea
 
   // Toast
@@ -353,7 +382,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Field
 
   // Input
-  // not built yet
+  'input': {'onValueChange': 'value'},
   // end of Input
 
   // Input Group
@@ -397,7 +426,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Tabs
 
   // Textarea
-  // not built yet
+  'textarea': {'onValueChange': 'value'},
   // end of Textarea
 
   // Toast

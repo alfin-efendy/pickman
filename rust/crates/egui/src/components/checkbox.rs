@@ -176,6 +176,7 @@ impl<'a> Checkbox<'a> {
                 ring_gap: look::square_ring_gap(),
                 opacity,
             };
+            let surface = surface.dimmed_with(ui, field.disabled);
             surface.paint(ui, id, square);
             mark(ui, id.with("mark"), square, choices, |choices| {
                 let color = look::mark_color(&theme.colors, choices)?;
