@@ -212,7 +212,9 @@ impl TextField<'_> {
             .is_enabled()
             .then(|| Pointer::before_paste(&ctx, id))
             .flatten();
-        let events = self.change_events(&inside, id, &mut memory, &mut steps);
+        let group = InputGroupScope::of(ui);
+        let lifts = group.as_ref().map_or(&[][..], |group| group.lifts(id));
+        let events = self.change_events(&inside, id, &mut memory, &mut steps, lifts);
         let steps = RefCell::new(steps);
         let mut response = match self.lines {
             Lines::One { .. } => {
@@ -286,15 +288,15 @@ impl TextField<'_> {
             steps.borrow_mut().galley = Some(Arc::clone(&galley));
             galley
         };
-        let (mut unchanged, mut changing);
-        let buffer: &mut dyn TextBuffer = if self.read_only {
+        // Even a read-only buffer needs the mark that ends a selection between two keys.
+        let mut unchanged;
+        let value: &mut dyn TextBuffer = if self.read_only {
             unchanged = self.value.as_str();
             &mut unchanged
         } else {
-            let text = &mut *self.value;
-            changing = Buffer { text, steps };
-            &mut changing
+            self.value
         };
+        let buffer = &mut Buffer { text: value, steps };
         let edit = match lines {
             Lines::One { password, .. } => TextEdit::singleline(buffer)
                 .password(password)
@@ -484,6 +486,7 @@ impl TextField<'_> {
         id: Id,
         memory: &mut Memory,
         steps: &mut Steps,
+        lifts: &[usize],
     ) -> Option<Vec<Event>> {
         if !ui.is_enabled() {
             return None;
@@ -554,11 +557,20 @@ impl TextField<'_> {
                         .set_char_range(Some(egui::text::CCursorRange::one(end)));
                 }
             }
+            let is_lift = lifts.contains(&index);
+            if is_lift && !focused {
+                memory.select_nothing();
+            }
             if !focused || memory.composition.takes(&event) {
                 continue;
             }
             let is_enter = is_enter(&event);
             changed.push(event);
+            if is_lift {
+                // Its letters stay, and what still comes of the word does not.
+                memory.composition.is_lost |= memory.composition.letters.is_some();
+                changed.push(steps.mark(Mark::Nothing));
+            }
             if submits && is_enter {
                 changed.push(steps.mark(Mark::Submit));
             }

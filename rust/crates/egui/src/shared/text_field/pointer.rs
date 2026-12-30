@@ -3,6 +3,8 @@
 use egui::response::Flags;
 use egui::{Context, Event, Id, Pos2, Rect, Response, SurrenderFocusOn, Ui, Vec2};
 
+use super::super::handed_press::without_pointer;
+
 /// Where a middle click will paste. The field with the focus may be drawn before this one.
 #[derive(Clone, Copy)]
 struct PasteArea(Rect);
@@ -110,13 +112,7 @@ impl Pointer {
     /// Draws the `TextEdit`. A pointer that is not meant for it is not there for that long.
     pub fn draw<R>(self, ctx: &Context, draw: impl FnOnce() -> R) -> R {
         let look = ctx.output(|output| output.cursor_icon);
-        let taken = self
-            .is_foreign
-            .then(|| ctx.input_mut(|input| core::mem::take(&mut input.pointer)));
-        let drawn = draw();
-        if let Some(pointer) = taken {
-            ctx.input_mut(|input| input.pointer = pointer);
-        }
+        let drawn = without_pointer(ctx, self.is_foreign, draw);
         if !self.is_inside {
             ctx.output_mut(|output| output.cursor_icon = look);
         }

@@ -22,6 +22,7 @@ use pickman_behavior::presence::{Passage, Presence, PresenceStage};
 use pickman_behavior::spring::Transition;
 use pickman_tokens::{BoxShadow, Color, Colors, Cubic};
 
+use super::drawn_late::in_tab_order;
 use super::exchange::fade;
 use super::focus::focused_by_press;
 use super::look::{Movement, Reduced};
@@ -608,16 +609,17 @@ impl PanelState {
 
     /// The control in it that takes the focus when it opens, and its place.
     fn first_focus(&self, ctx: &Context, id: Id, options: &PanelOptions<'_>) -> Option<(Id, Rect)> {
-        ctx.viewport(|viewport| {
+        let controls: Vec<_> = ctx.viewport(|viewport| {
             let widgets = viewport.this_pass.widgets.get_layer(self.layer);
             let controls = widgets.filter(|one| one.id != id && one.enabled && one.sense.is_focusable());
-            let controls: Vec<_> = controls.collect();
-            let wanted = controls
-                .iter()
-                .find(|one| options.focus == PanelFocus::On(one.id));
-            let control = wanted.or(controls.first())?;
-            Some((control.id, control.rect))
-        })
+            controls.copied().collect()
+        });
+        let controls = in_tab_order(ctx, controls);
+        let wanted = controls
+            .iter()
+            .find(|one| options.focus == PanelFocus::On(one.id));
+        let control = wanted.or(controls.first())?;
+        Some((control.id, control.rect))
     }
 
     /// Moves the focus into a panel that opens, and says when Tab has led out of it.

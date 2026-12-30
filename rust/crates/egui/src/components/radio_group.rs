@@ -8,8 +8,8 @@ use pickman_behavior::group::GroupDirection;
 use crate::shared::look::{Choices, States};
 use crate::shared::{
     ChoiceLook, ChoiceRow, FieldScope, Press, PressOptions, PressScale, Surface, entry_ids, fading, faint,
-    first_with_each_value, following, group_focus, moved, needs_a_name, part, pressable, report_values,
-    take_room,
+    first_with_each_value, following, group_focus, moved, name_of, needs_a_name, part, pressable_as,
+    report_values, take_room,
 };
 use crate::theme::{Theme, color32};
 use look::{RadioGroupAnswer, RadioGroupEvent, RadioGroupItem};
@@ -134,7 +134,7 @@ impl<'a> RadioGroup<'a> {
             ui.ctx()
                 .accesskit_node_builder(id, |node| node.set_invalid(Invalid::True));
         }
-        field.announce(ui, id);
+        field.announce_radio_group(ui, id);
         part(ui, "list", &response);
 
         let places: Vec<_> = rows
@@ -145,6 +145,7 @@ impl<'a> RadioGroup<'a> {
                 Rect::from_min_size(corner, vec2(width, row.size.y.max(least)))
             })
             .collect();
+        let name = name_of(self.id, self.label.as_deref(), &field);
         let presses: Vec<_> = places
             .iter()
             .enumerate()
@@ -159,7 +160,7 @@ impl<'a> RadioGroup<'a> {
                     }),
                     ..PressOptions::new(look::press_area())
                 };
-                pressable(ui, ids[index], *item, options)
+                pressable_as(ui, ids[index], *item, options, name)
             })
             .collect();
         if let Some(pressed) = presses.iter().position(|press| press.fires) {
