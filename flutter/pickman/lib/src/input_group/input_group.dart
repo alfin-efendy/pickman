@@ -122,6 +122,7 @@ class _PmInputGroupState extends State<PmInputGroup> {
                 gap: look.endEntriesGap(hasEndButtons: hasEndButtons),
               ),
               gap: look.frameGap(),
+              radius: look.frameRadius(),
               input: InputGroupScope(
                 input: _input,
                 texts: texts.isEmpty ? null : texts.join(' '),

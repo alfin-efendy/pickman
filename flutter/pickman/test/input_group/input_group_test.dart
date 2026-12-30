@@ -549,14 +549,24 @@ void main() {
                   ),
               ],
             ),
-            width: 80,
+            width: 50,
             direction: direction,
           ),
         );
         final frame = tester.getRect(inputGroup);
         final last = tester.getRect(button('Three'));
         expect(frame.overlaps(last), isFalse);
-        expect((await shownBy(tester)).within(last), {light.background});
+        final shown = await shownBy(tester);
+        expect(shown.within(last), {light.background});
+        // Nor in the corners, which the frame rounds off.
+        final isMirrored = direction == TextDirection.rtl;
+        for (final corner in [
+          isMirrored ? frame.topLeft : frame.topRight,
+          isMirrored ? frame.bottomLeft : frame.bottomRight,
+        ]) {
+          final inwards = (frame.center - corner) / 5;
+          expect(shown.at(corner + inwards), light.background);
+        }
         await tester.tapAt(last.center);
         expect(told, isEmpty);
       }

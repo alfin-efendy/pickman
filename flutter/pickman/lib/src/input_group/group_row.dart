@@ -36,6 +36,7 @@ class GroupRow extends MultiChildRenderObjectWidget {
     required this.start,
     required this.end,
     required this.gap,
+    required this.radius,
   }) : before = [for (final (entry, _) in before) entry],
        behind = [for (final (entry, _) in behind) entry],
        super(
@@ -53,6 +54,9 @@ class GroupRow extends MultiChildRenderObjectWidget {
 
   /// On both sides of the Input, where something stands there.
   final double gap;
+
+  /// That of the frame, at which a row that is too long is cut off.
+  final double radius;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
@@ -299,7 +303,7 @@ class _RenderGroupRow extends RenderBox
   /// Whether the row is longer than its room.
   var _isCut = false;
 
-  final _clip = LayerHandle<ClipRectLayer>();
+  final _clip = LayerHandle<ClipRRectLayer>();
 
   @override
   void dispose() {
@@ -317,10 +321,12 @@ class _RenderGroupRow extends RenderBox
       _clip.layer = null;
       return defaultPaint(context, offset);
     }
-    _clip.layer = context.pushClipRect(
+    final frame = Offset.zero & size;
+    _clip.layer = context.pushClipRRect(
       needsCompositing,
       offset,
-      Offset.zero & size,
+      frame,
+      RRect.fromRectAndRadius(frame, Radius.circular(_row.radius)).scaleRadii(),
       defaultPaint,
       oldLayer: _clip.layer,
     );
