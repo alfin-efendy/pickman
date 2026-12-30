@@ -77,7 +77,12 @@ pub mod label {
 // end of Label
 
 // Popover
-// not built yet
+pub mod popover {
+    pub mod example;
+    pub mod settings;
+    pub mod text;
+    pub mod rules;
+}
 // end of Popover
 
 // Radio Group

@@ -11,6 +11,7 @@ use pickman_egui::{Mode, ModeInForce, Theme};
 use pickman_tokens::{Breakpoint, Colors, Space};
 
 use crate::choices::{ACCENTS, Choice, Choices, MODES, MOTIONS, primary};
+use crate::mounted::on_the_page;
 use crate::pages::PAGES;
 use crate::parts::{Mark, Press, Switch, heading, stack, switches};
 
@@ -93,7 +94,7 @@ impl Gallery {
         for one in page.examples {
             example(ui, |ui| {
                 heading(ui, TextStyle::Heading, 2, one.name);
-                (one.draw)(ui);
+                on_the_page(ui, one.draw);
             });
         }
     }

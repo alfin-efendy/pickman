@@ -7,7 +7,7 @@
 
     "flutter": true,
 
-    "egui": "Not built yet."
+    "egui": true
   },
   "options": {
     "open": { "type": "boolean", "default": false, "event": "onOpenChange" },
