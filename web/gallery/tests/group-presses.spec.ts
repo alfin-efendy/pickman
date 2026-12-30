@@ -164,17 +164,22 @@ test.describe("a press that no pointer makes", () => {
     await open(ROW, { with: button({ id: "it" }) }, async (page) => {
       const other = await middle(page, '[data-part="other"]')
       const outside = await middle(page, '[data-part="outside"]')
+      /** As some screen readers have it: the events of a mouse, for which no pointer goes down. */
+      const asAMouse = () =>
+        page.locator(BUTTON).evaluate((it) => {
+          const { left, top } = it.getBoundingClientRect()
+          const at = { bubbles: true, cancelable: true, detail: 1, clientX: left + 9, clientY: top + 9 }
+          for (const type of ["mousedown", "mouseup", "click"]) it.dispatchEvent(new MouseEvent(type, at))
+        })
       const ways = {
         "a script": () => clickOn(page, BUTTON),
         // The browser makes a second click out of the one on the label.
         "a label of HTML": () => page.mouse.click(outside.x, outside.y),
-        // As some screen readers have it.
-        "the events of a mouse without a pointer": () =>
-          page.locator(BUTTON).evaluate((it) => {
-            const { left, top } = it.getBoundingClientRect()
-            const at = { bubbles: true, cancelable: true, detail: 1, clientX: left + 9, clientY: top + 9 }
-            for (const type of ["mousedown", "mouseup", "click"]) it.dispatchEvent(new MouseEvent(type, at))
-          }),
+        "the events of a mouse": asAMouse,
+        "the same behind the other button of the mouse": async () => {
+          await page.mouse.click(other.x, other.y, { button: "right" })
+          await asAMouse()
+        },
       }
       for (const [name, press] of Object.entries(ways)) {
         const before = (await told(page)).length
@@ -330,46 +335,47 @@ test.describe("a press whose Button stands under the pointer again at the end", 
     })
 })
 
+/** How often the kit asks what stands at a point while the page changes 20 times. */
+const looks = (page: Page) =>
+  page.evaluate(async () => {
+    let count = 0
+    document.elementFromPoint = (x, y) => {
+      count++
+      return Document.prototype.elementFromPoint.call(document, x, y)
+    }
+    const other = document.querySelector('[data-part="other"]')!
+    for (let turn = 0; turn < 20; turn++) {
+      other.textContent = String(turn)
+      await stage.draw()
+    }
+    delete (document as { elementFromPoint?: unknown }).elementFromPoint
+    return count
+  })
+
 test("nothing is watched once a press has ended, whatever became of it", async ({ open }) => {
   await open(ROW, {}, async (page) => {
     const at = await middle(page, BUTTON)
-    /** How often the kit asks what stands at a point while the page changes 20 times. */
-    const looks = () =>
-      page.evaluate(async () => {
-        let count = 0
-        document.elementFromPoint = (x, y) => {
-          count++
-          return Document.prototype.elementFromPoint.call(document, x, y)
-        }
-        const other = document.querySelector('[data-part="other"]')!
-        for (let turn = 0; turn < 20; turn++) {
-          other.textContent = String(turn)
-          await stage.draw()
-        }
-        delete (document as { elementFromPoint?: unknown }).elementFromPoint
-        return count
-      })
-    expect(await looks()).toBe(0)
+    expect(await looks(page)).toBe(0)
     await page.mouse.move(at.x, at.y)
     await page.mouse.down()
     // While it is held, somebody does look. Else the numbers below would say nothing.
-    expect(await looks()).toBeGreaterThan(0)
+    expect(await looks(page)).toBeGreaterThan(0)
     await page.mouse.up()
-    expect.soft(await looks(), "a press").toBe(0)
+    expect.soft(await looks(page), "a press").toBe(0)
     await page.mouse.click(at.x, at.y, { button: "right" })
-    expect.soft(await looks(), "the other button of the mouse").toBe(0)
+    expect.soft(await looks(page), "the other button of the mouse").toBe(0)
     await page.mouse.down()
     await page.mouse.move(at.x + 300, at.y + 200)
     await page.mouse.up()
-    expect.soft(await looks(), "a press that ends elsewhere").toBe(0)
+    expect.soft(await looks(page), "a press that ends elsewhere").toBe(0)
     await page.mouse.move(at.x, at.y)
     await page.mouse.down()
     await page.evaluate(() => window.dispatchEvent(new FocusEvent("blur")))
-    expect.soft(await looks(), "a user who has gone to another window").toBe(0)
+    expect.soft(await looks(page), "a user who has gone to another window").toBe(0)
     await page.mouse.up()
     await page.locator(BUTTON).focus()
     await page.keyboard.press("Space")
-    expect.soft(await looks(), "a key").toBe(0)
+    expect.soft(await looks(page), "a key").toBe(0)
   })
 })
 
@@ -398,5 +404,35 @@ test("a finger at the edge of a Button counts as the browser has it, and not whe
     await send("touchStart", x - 2)
     await send("touchEnd")
     await expectTold(page, before + 1, "begins beside it")
+  })
+})
+
+test("nothing is watched for a finger whose click the application has prevented", async ({
+  open,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", NO_FINGER)
+  await open(ROW, { user: FINGER }, async (page) => {
+    await page.evaluate(() => {
+      document.addEventListener("touchend", (event) => event.preventDefault(), { passive: false })
+      const watching = new Set<MutationObserver>()
+      const { observe, disconnect } = MutationObserver.prototype
+      MutationObserver.prototype.observe = function (target, what) {
+        // Only who holds something wants to hear of each letter of the page.
+        if (target === document && what?.characterData) watching.add(this)
+        observe.call(this, target, what)
+      }
+      MutationObserver.prototype.disconnect = function () {
+        watching.delete(this)
+        disconnect.call(this)
+      }
+      Object.assign(window, { watching })
+    })
+    const watching = () => page.evaluate(() => (window as never as { watching: Set<unknown> }).watching.size)
+    const held = await hold(page, "finger", BUTTON)
+    expect(await watching()).toBe(1)
+    await held.up()
+    expect(await watching()).toBe(0)
+    expect(await told(page)).toEqual([])
   })
 })

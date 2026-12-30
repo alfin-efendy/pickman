@@ -765,7 +765,8 @@ test.describe("the room of an Input Group", () => {
       const [frame, last] = [await boxOf(page, "frame"), await boxOf(page, "button/Replace it")]
       expect(last.left).toBeLessThan(frame.right - 8)
       expect(last.right).toBeGreaterThan(frame.right + 8)
-      await press(page, { x: last.left + 6, y: last.top + last.height / 2 })
+      // The row stands still for a press: here it would take the Button away from under it.
+      await press(page, { x: frame.right - 2, y: last.top + last.height / 2 })
       expect(await pressed(page)).toEqual(["Replace it"])
     })
   })
