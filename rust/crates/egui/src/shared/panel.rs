@@ -40,9 +40,6 @@ pub use stack::{PanelClose, PanelKind, PanelStack, StackedPanel, panel_stack};
 /// Sizes and places that differ less are the same.
 const NEAR: f32 = 0.01;
 
-/// How wide the line of a panel is, as section 1 of the components says where a contract gives no width.
-const LINE: f32 = 1.0;
-
 /// What a component says of its panel, in every frame.
 #[derive(Clone, Copy, Debug)]
 pub struct PanelOptions<'a> {
@@ -88,6 +85,7 @@ pub enum PanelFocus {
 pub struct PanelLook {
     pub fill: Color,
     pub line: Color,
+    pub line_width: f32,
     pub shadow: BoxShadow,
     pub radius: f32,
     pub padding: Vec2,
@@ -504,7 +502,7 @@ impl PanelState {
         if let Some(size) = self.size {
             // It would stand out of the round corners.
             let place = Rect::from_min_size(corner, vec2(size.x, size.y.min(max_height)));
-            area = area.scroll_bar_rect(place.shrink2(vec2(LINE, look.radius)));
+            area = area.scroll_bar_rect(place.shrink2(vec2(look.line_width, look.radius)));
         }
         let spacing = ui.spacing().clone();
         ui.spacing_mut().scroll = ScrollStyle {
@@ -539,7 +537,7 @@ impl PanelState {
             radius: look.radius,
             fill: Some(look.fill),
             line: Some(look.line),
-            line_width: LINE,
+            line_width: look.line_width,
             ..Surface::default()
         };
         surface.paint_at(&ui, place, [below, above]);

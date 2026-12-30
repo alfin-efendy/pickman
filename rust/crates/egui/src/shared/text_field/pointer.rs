@@ -3,10 +3,6 @@
 use egui::response::Flags;
 use egui::{Context, Event, Id, Pos2, Rect, Response, SurrenderFocusOn, Ui, Vec2};
 
-/// The smallest press area of every control, in both directions, as section 1 of the components says. The contracts
-/// of Input and Textarea do not repeat it, because both are larger where they are of any use.
-const LEAST: f32 = 24.0;
-
 /// Where a middle click will paste. The field with the focus may be drawn before this one.
 #[derive(Clone, Copy)]
 struct PasteArea(Rect);
@@ -30,11 +26,11 @@ pub(super) struct Pointer {
 }
 
 impl Pointer {
-    /// `press` stays from frame to frame. A click beside the field takes the focus away from it, as one anywhere
-    /// else.
-    pub fn of(ui: &Ui, id: Id, rect: Rect, press: &mut Option<Press>) -> Self {
+    /// `least` is the smallest press area, in both directions, and `press` stays from frame to frame. A click
+    /// beside the field takes the focus away from it, as one anywhere else.
+    pub fn of(ui: &Ui, id: Id, rect: Rect, least: f32, press: &mut Option<Press>) -> Self {
         let ctx = ui.ctx();
-        let area = Rect::from_center_size(rect.center(), rect.size().max(Vec2::splat(LEAST)));
+        let area = Rect::from_center_size(rect.center(), rect.size().max(Vec2::splat(least)));
         let area = area.intersect(ui.clip_rect());
         let to_window = ctx.layer_transform_to_global(ui.layer_id());
         let area = to_window.map_or(area, |transform| transform * area);

@@ -45,9 +45,6 @@ pub(super) fn is_composing(ctx: &Context, id: Id) -> Option<bool> {
     super::kept::kept::<Memory>(ctx, id).map(|memory| memory.composition.letters.is_some())
 }
 
-/// How wide the caret is. No contract says so, and a line is 1 wide then.
-const CARET: f32 = 1.0;
-
 /// egui puts what it scrolls on whole pixels.
 const NEARLY: f32 = 1.0;
 
@@ -74,7 +71,10 @@ pub(crate) struct TextFieldLook {
     pub placeholder: TextStyle,
     pub placeholder_color: Color,
     pub caret: Color,
+    pub caret_width: f32,
     pub selection: Color,
+    /// The smallest press area, in both directions.
+    pub press_area: f32,
 }
 
 pub(crate) struct TextField<'a> {
@@ -195,7 +195,7 @@ impl TextField<'_> {
     fn edit(&mut self, ui: &mut Ui, id: Id, rect: Rect, mut memory: Memory, states: &mut States) -> Typed {
         let ctx = ui.ctx().clone();
         let mut steps = Steps::new(self.value);
-        let pointer = Pointer::of(ui, id, rect, &mut memory.press);
+        let pointer = Pointer::of(ui, id, rect, self.look.press_area, &mut memory.press);
         let is_editable = !self.disabled && !self.read_only && ui.is_enabled();
         pointer.register_paste(&ctx, id, is_editable);
         let takes_keys = !self.disabled && ui.is_enabled() && ctx.memory(|memory| memory.has_focus(id));
@@ -576,6 +576,7 @@ impl TextField<'_> {
             text_color,
             placeholder_color,
             caret: color,
+            caret_width,
             selection,
             ..
         } = self.look;
@@ -583,7 +584,7 @@ impl TextField<'_> {
         let visuals = &mut style.visuals;
         visuals.text_cursor = TextCursorStyle {
             stroke: if caret.is_on {
-                Stroke::new(CARET, color32(color))
+                Stroke::new(caret_width, color32(color))
             } else {
                 Stroke::NONE
             },

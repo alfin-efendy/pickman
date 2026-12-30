@@ -160,6 +160,7 @@ impl<'a> Popover<'a> {
             look: PanelLook {
                 fill: look::panel_fill(&theme.colors),
                 line: look::panel_line(&theme.colors),
+                line_width: look::panel_line_width(),
                 shadow: look::panel_shadow(),
                 radius: look::panel_radius(),
                 padding: vec2(look::panel_padding_x(), look::panel_padding_y()),
