@@ -452,12 +452,13 @@ class SelectionToolsState extends State<SelectionTools> {
     final down = _drag.tapOf(event);
     if (down == null) return;
     _drag.stop();
-    if (!_pressText(down)) return;
-    // As the binding does behind each press. What hears of every pointer gets this one twice, which changes
-    // nothing: it is down already.
-    GestureBinding.instance
-      ..pointerRouter.route(down.original ?? down)
-      ..gestureArena.close(down.pointer);
+    // This is a tap already, not the beginning of a touch: do not start the long press recognizer, which
+    // needs the original down from the pointer router.
+    final tap = down.original as PointerDownEvent? ?? down;
+    if (!_pressText(tap.copyWith(kind: PointerDeviceKind.unknown))) return;
+    // The text has the down through addPointer. Close its arena before the real up reaches it, without
+    // sending another down to every listener in the application.
+    GestureBinding.instance.gestureArena.close(down.pointer);
   }
 
   /// Gives a press on a handle to the text below it, if there is some.

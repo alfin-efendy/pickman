@@ -127,6 +127,27 @@ void _both(Make make) {
       expectNone(tester);
     }, variant: TargetPlatformVariant.all());
 
+    testWidgets(
+      'a tap reaches the text without a second down in the application',
+      (tester) async {
+        await show(tester);
+        await tester.selectWordAt(2.5);
+        final downs = <int>[];
+        void count(PointerEvent event) {
+          if (event is PointerDownEvent) downs.add(event.pointer);
+        }
+
+        final router = GestureBinding.instance.pointerRouter;
+        router.addGlobalRoute(count);
+        addTearDown(() => router.removeGlobalRoute(count));
+        await tester.tapAt(tester.letterAt(5.8));
+        await tester.settleAll();
+        expectCaret(tester, 6);
+        expect(downs, hasLength(1));
+      },
+      variant: TargetPlatformVariant.all(),
+    );
+
     testWidgets('a third tap selects all of the line', (tester) async {
       await show(tester, start: 'a b c');
       for (final selected in ['', 'b', 'a b c']) {
