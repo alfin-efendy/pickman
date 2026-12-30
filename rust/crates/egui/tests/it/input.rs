@@ -577,9 +577,9 @@ fn read_only_the_text_is_selected_and_copied_and_nothing_changes() {
     assert_eq!(stage.focus().as_deref(), Some("control"));
     assert!(stage.node_of("control").is_read_only());
     assert_eq!(line(&stage).line.width, 2.0);
-    // Nothing blinks, so nobody asks for a frame.
+    // Only the caret asks for a frame.
     stage.wait(300.0);
-    assert!(stage.next_frame().is_none());
+    assert!(stage.is_at_rest() && stage.next_frame().is_some());
 }
 
 #[test]

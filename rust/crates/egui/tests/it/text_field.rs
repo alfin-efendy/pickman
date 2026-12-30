@@ -9,7 +9,9 @@ use egui::{
     Context, CursorIcon, Event, Id, ImeEvent, Key, Modifiers, Pos2, RawInput, Rect, Stroke, Ui, ViewportId,
     ViewportInfo, pos2, vec2,
 };
+use pickman_egui::theme::color32;
 use pickman_egui::{Input, InputEvent, InputKind, Textarea, TextareaEvent};
+use pickman_tokens::Colors;
 
 use crate::stage::{Stage, key_event, light};
 
@@ -640,4 +642,85 @@ fn a_very_narrow_field_has_the_press_area_of_every_control() {
     assert_eq!(stage.focused(), None);
     stage.click(middle + vec2(11.0, 0.0));
     assert_eq!(stage.focus().as_deref(), Some("control"));
+}
+
+// Read-only
+
+/// The place of the caret, from its top to its bottom.
+#[track_caller]
+fn caret(stage: &Stage<'_>) -> Rect {
+    let mut lines = stage.lines().into_iter();
+    let line = lines.find(|line| line.width > 0.0);
+    let line = line.unwrap_or_else(|| panic!("there is no caret"));
+    assert_eq!((line.width, line.color), (1.0, color32(Colors::LIGHT.foreground)));
+    Rect::from_points(&line.points)
+}
+
+#[test]
+fn the_caret_of_a_read_only_field_stands_where_that_of_another_one_does() {
+    let places = |read_only: bool| {
+        let name = Name::default();
+        *name.value.borrow_mut() = "hk-7f2c".to_owned();
+        name.read_only.set(read_only);
+        let mut stage = name.open();
+        let mut places = vec![caret(&stage)];
+        for key in [
+            Key::ArrowLeft,
+            Key::ArrowLeft,
+            Key::Home,
+            Key::ArrowRight,
+            Key::End,
+        ] {
+            stage.key(key);
+            places.push(caret(&stage));
+        }
+        let text = stage.text().rect;
+        stage.click(pos2(text.center().x, text.center().y));
+        places.push(caret(&stage));
+        assert_eq!(*name.value.borrow(), "hk-7f2c");
+        assert_eq!(name.events.take(), []);
+        places
+    };
+    let places_of_it = places(true);
+    assert_eq!(places_of_it, places(false));
+    assert!(places_of_it[1].left() < places_of_it[0].left());
+
+    // In several lines too, where it goes with its row.
+    let rows = |read_only: bool| {
+        let mut value = "one\ntwo\nthree".to_owned();
+        let mut stage = Stage::open(|ui| {
+            let area = Textarea::new(&mut value).label("Notes");
+            area.read_only(read_only).show(ui);
+        });
+        stage.key(Key::Tab);
+        let last = caret(&stage);
+        stage.key(Key::ArrowUp);
+        [last, caret(&stage)]
+    };
+    assert_eq!(rows(true), rows(false));
+}
+
+#[test]
+fn the_caret_of_a_read_only_field_blinks_and_is_gone_without_the_focus() {
+    let name = Name::default();
+    name.read_only.set(true);
+    let mut stage = name.open();
+    // Also without a text.
+    caret(&stage);
+    stage.wait(400.0);
+    assert!(stage.is_at_rest(), "only the caret still asks");
+    caret(&stage);
+    let next = stage.next_frame().unwrap_or_default();
+    stage.frame(next, Vec::new());
+    assert!(!shows_a_caret(&stage));
+    stage.frame(0.0, vec![key_event(Key::ArrowLeft, true, false)]);
+    caret(&stage);
+    stage.activate(false);
+    assert!(!shows_a_caret(&stage), "in a window that the user has left");
+    assert_eq!(stage.next_frame(), None);
+    stage.activate(true);
+    stage.click(pos2(20.0, 20.0));
+    assert!(!shows_a_caret(&stage));
+    stage.wait(250.0);
+    assert_eq!(stage.next_frame(), None);
 }

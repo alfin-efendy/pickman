@@ -16,6 +16,8 @@ use egui::layers::ShapeIdx;
 use egui::response::Flags;
 use egui::style::{ScrollAnimation, ScrollFadeStyle, ScrollStyle, TextCursorStyle};
 use egui::text::LayoutJob;
+use egui::text_selection::text_cursor_state::cursor_rect;
+use egui::text_selection::visuals::paint_cursor_end;
 use egui::{
     Align2, Context, Event, EventFilter, Frame, Galley, Id, Key, KeyboardShortcut, Margin, Modifiers, Rect,
     Response, ScrollArea, Stroke, Style, TextBuffer, TextEdit, Ui, UiBuilder, Vec2, vec2,
@@ -227,7 +229,7 @@ impl TextField<'_> {
             memory.composition = Composition::default();
         }
         memory.caret_since = states.focus.then_some(caret.since);
-        if states.focus && is_editable {
+        if states.focus {
             caret.go_on(&ctx);
         }
         memory.stay(&ctx, id, self.value);
@@ -328,6 +330,21 @@ impl TextField<'_> {
             let row = output.galley.pos_from_cursor(range.primary);
             row.translate(output.galley_pos.to_vec2())
         });
+        if let Some(row) = caret
+            && self.read_only
+            && ctx.memory(|memory| memory.has_focus(id))
+            && ctx.input(|input| input.focused)
+        {
+            // egui paints one only in a text that can be changed. This one stands where that would.
+            let cursor = after.unwrap_or_default().primary;
+            let caret = cursor_rect(&output.galley, &cursor, row.height());
+            let painter = ui.painter_at(output.text_clip_rect.expand(1.0));
+            paint_cursor_end(
+                &painter,
+                ui.visuals(),
+                caret.translate(output.galley_pos.to_vec2()),
+            );
+        }
         if matches!(lines, Lines::Several { .. }) {
             let is_whole = caret.is_some_and(|row| row.intersect(inner).height() > row.height() - NEARLY);
             cut(ui, from, inner, is_whole);
