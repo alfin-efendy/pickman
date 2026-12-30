@@ -245,6 +245,44 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('may become another one in a box that keeps its size', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final turning = GlobalKey<TurningState>();
+      final all = controls();
+      const box = ValueKey('box');
+      await tester.pumpWidget(
+        show(
+          nameField(
+            control: SizedBox(
+              key: box,
+              width: 300,
+              height: 200,
+              child: Center(
+                child: Turning([
+                  all['Switch']!,
+                  all['Radio Group']!,
+                ], key: turning),
+              ),
+            ),
+          ),
+        ),
+      );
+      double gap() =>
+          tester.getTopLeft(find.byKey(box)).dy -
+          tester.getBottomLeft(find.text('Name')).dy;
+      expect(gap(), 6);
+      expect(announcedAs(tester, 'Name').hint, '');
+      for (final (at, room, said) in [(1, 12.0, hint), (0, 6.0, '')]) {
+        turning.currentState!.turn(at);
+        await tester.pump();
+        expect(gap(), room);
+        expect(allAnnouncedAs(tester, 'Name').single.hint, said);
+      }
+      semantics.dispose();
+    });
+
     for (final name in ['Switch', 'Toggle', 'Toggle Group']) {
       testWidgets('$name is invalid and looks as before', (tester) async {
         final semantics = tester.ensureSemantics();
@@ -645,6 +683,20 @@ void main() {
       ear.dispose();
     });
 
+    testWidgets('hears another text with the control when the focus comes with '
+        'that', (tester) async {
+      final ear = Ear(tester);
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      await ear.show(show(nameField(focusNode: focus)));
+      await ear.show(show(nameField(focusNode: focus, error: fault)));
+      WidgetsBinding.instance.addPostFrameCallback((_) => focus.requestFocus());
+      await ear.show(show(nameField(focusNode: focus, error: 'Too long.')));
+      await ear.pass();
+      expect(ear.heard, isEmpty);
+      ear.dispose();
+    });
+
     testWidgets('hears one of two errors with its control, and the other by '
         'itself', (tester) async {
       final ear = Ear(tester);
@@ -896,6 +948,17 @@ void main() {
           direction == TextDirection.ltr
               ? expect(text.left, place.left)
               : expect(text.right, place.right);
+        }
+        await tester.pumpWidget(
+          show(nameField(control: controls()['Switch']), direction: direction),
+        );
+        final short = tester.getRect(field);
+        for (final part in [find.text('Name'), find.byType(PmSwitch)]) {
+          final rect = tester.getRect(part);
+          expect(rect.width, lessThan(100));
+          direction == TextDirection.ltr
+              ? expect(rect.left, short.left)
+              : expect(rect.right, short.right);
         }
       }
     });

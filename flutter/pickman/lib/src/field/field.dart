@@ -81,9 +81,8 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
   /// Whether the error is announced by itself, and not only with the control.
   var _isAnnounced = false;
 
-  /// Whether that is to be decided in this frame, and how often it was open.
+  /// Whether that is to be decided in this frame.
   var _isDue = false;
-  var _turn = 0;
 
   @override
   void initState() {
@@ -97,7 +96,6 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
     final error = widget._error;
     if (error == before._error) return;
     _isAnnounced = _isDue = false;
-    final turn = ++_turn;
     if (error == null) return;
     // Another text of an error that shows already moves nothing.
     if (before._error == null) {
@@ -111,7 +109,7 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
     // Whether the control says it is known one frame later: an application may move the focus there only
     // after the frame that shows the error.
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (mounted && turn == _turn) setState(() => _isDue = true);
+      if (mounted) setState(() => _isDue = true);
     });
   }
 

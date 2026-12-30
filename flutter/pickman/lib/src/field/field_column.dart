@@ -74,35 +74,28 @@ class _RenderFieldColumn extends RenderBox
   FieldColumn _column;
   TextDirection _direction;
 
-  /// While the control is laid out, it may be built and say what it is. The gap is read after that.
-  var _isLayingOut = false;
-
   void update(FieldColumn column, TextDirection direction) {
     if (attached && _column.says != column.says) {
-      _column.says.removeListener(_listen);
-      column.says.addListener(_listen);
+      _column.says.removeListener(markNeedsLayout);
+      column.says.addListener(markNeedsLayout);
     }
     _column = column;
     _direction = direction;
     markNeedsLayout();
-    markNeedsSemanticsUpdate();
   }
 
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
-    _column.says.addListener(_listen);
+    // With the layout, the semantics are read again too. The control may also say it while it is laid out:
+    // the gap is read after that.
+    _column.says.addListener(markNeedsLayout);
   }
 
   @override
   void detach() {
-    _column.says.removeListener(_listen);
+    _column.says.removeListener(markNeedsLayout);
     super.detach();
-  }
-
-  void _listen() {
-    if (!_isLayingOut) markNeedsLayout();
-    markNeedsSemanticsUpdate();
   }
 
   /// From the top to the bottom.
@@ -142,9 +135,7 @@ class _RenderFieldColumn extends RenderBox
 
   @override
   void performLayout() {
-    _isLayingOut = true;
     final sizes = _measure(constraints, ChildLayoutHelper.layoutChild);
-    _isLayingOut = false;
     size = _sizeOf(sizes, constraints);
     final gap = _gaps / math.max(1, children.length - 1);
     var y = 0.0;

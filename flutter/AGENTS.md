@@ -96,8 +96,8 @@ is found by both, and neither has a list to change.
   example has room of 12 on each side in which such a press arrives, on its page and alone. A control
   that stands on `Pressable` gets it there also from a parent that is smaller, such as a `Row` that is
   as low as its Buttons. For anything else, whoever holds it owes that.
-- In an Input Group, the Input and each text or icon hear their own press. One detector around the whole
-  frame is reported as overlapping with the Buttons in it.
+- In an Input Group, one detector lies below all that stands in the frame and hears every press that nothing
+  else takes. One around the whole frame would be reported as overlapping with the Buttons in it.
 - A trial page that breaks one rule stands beside each sweep, in `text_test.dart` and the others.
 
 ## The shared parts of a control in Flutter
@@ -117,14 +117,15 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
   `PressReach` around the application, which brings a press to the nearest control whose area holds it, so
   nobody who holds controls has to do anything. What lies above the control keeps the press, and so does a
   neighbour, unless its render object is in the list `_silent` there. So a render object of the kit that
-  hears nothing goes into that list, or a Switch beside it has a press area of 28. Where something clips,
+  hears nothing implements `HearsNothing`, or a Switch beside it has a press area of 28. Where something clips,
   the area ends.
 - `Surface` draws a fill, a line inside the edge and the focus line outside it. `ContentColor` gives texts,
   icons and the ring of a Spinner their colour. Both fade by themselves, and jump when the theme changes.
 - `CutText` is a text of one line. `look.labelText(…)?.style` from `text_style.dart` is a style of a contract
   as Flutter takes it.
 - `FieldScope.of(context)` is what a Field around the control says, and is empty without one. A control
-  announces its `hint`, `required` and `validation`. Whoever holds a second control beside the one of the
+  announces its `hint`, `required` and `validation`. One that takes its `label` as the name stands in a
+  `TakesFieldLabel`, or a screen reader says the label twice. Whoever holds a second control beside the one of the
   Field, such as the Buttons of an Input Group, puts a scope of its own around that one.
 - A Label and its control were given the same focus node. `LabelName` brings the text of the Label to the control,
   and a `Pressable` takes it by itself, once the component hands it `focusNode`. The Label then says nothing itself.
@@ -192,3 +193,19 @@ gets, such as handles or a toolbar, the other gets there too.
   change there is only painted. A widget that builds from them listens to the `GroupedInput` itself, which tells after
   the frame. `takeCaret()` is the press on a text or an icon of the group, and leaves nothing selected. Another Input in
   the same `GroupedInput` passes through `states` null, on which the frame ends its movement.
+
+## Input Group and Field in Flutter
+
+- `GroupRow` builds the Input before everything else in the group, because what stands beside it asks in the same
+  frame whether the Input is disabled. When an Input changes without the group, or is built only while it is laid
+  out, the Buttons know it one frame later. For that frame `_Gate` keeps every press from them.
+- What a Field gives reaches the Input of a group through the group. The texts of the group come from the
+  `InputGroupScope`, and the Input puts both into its hint. Each Button has a `FieldScope` of its own.
+- The control of a Field is what sees the `FieldScope` of that Field, wherever it stands below it. So the label finds
+  it among the focus nodes, whatever node the application gives, and passes a Button of an Input Group by.
+- The control tells the Field about itself through `TakesFieldLabel`: that it has the label as its name, and that it
+  is a Radio Group. `FieldColumn` lays the control out first and reads both then, so that they hold in the same frame.
+- An error gets its role status one frame after it has appeared. Until then an application may move the focus to the
+  control, and then the control alone says it. A test that listens for an error lets a frame pass.
+- In a case, Tab leaves the last control of the component, as in a browser, and nothing has the focus then. In an
+  application Flutter goes round.

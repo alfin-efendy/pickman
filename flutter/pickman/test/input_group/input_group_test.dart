@@ -872,6 +872,32 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('leaves the focus to a Button between two texts', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        show(PmInputGroup(input: limit, startButtons: [small('Before')])),
+      );
+      await tab(tester);
+      expect(focusedLabel(tester), 'Before');
+      await tester.pumpWidget(
+        show(
+          PmInputGroup(
+            input: limit,
+            startButtons: [small('Before')],
+            start: r'$',
+            end: 'per day',
+            endButtons: [small('Behind')],
+          ),
+          width: 600,
+        ),
+      );
+      await tester.pump();
+      expect(focusedLabel(tester), 'Before');
+      semantics.dispose();
+    });
+
     testWidgets('may be the Input, whose state the frame takes over', (
       tester,
     ) async {
