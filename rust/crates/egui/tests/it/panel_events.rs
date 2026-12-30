@@ -801,13 +801,13 @@ fn the_innermost_of_several_that_open_at_once_gets_the_focus() {
                 assert_eq!(stage.focus().as_deref(), Some("deep.control"), "{about}");
                 stage.wait(400.0);
                 assert_eq!(stage.focus().as_deref(), Some("deep.control"), "{about}");
-                // The application closes the outer one, and the inner one keeps its value.
                 outer.open.set(false);
                 stage.frame(16.0, Vec::new());
                 if how == "at once" {
                     stage.wait(400.0);
                 }
                 outer.open.set(true);
+                inner.open.set(true);
             }
         }
     }
@@ -872,6 +872,109 @@ fn a_button_of_the_application_that_opens_it_does_not_keep_the_focus() {
         assert_eq!(stage.focus().as_deref(), Some("first.control"), "{ms} ms");
         stage.key(Key::Escape);
         stage.wait(400.0);
+    }
+}
+
+// A panel inside one that leaves.
+
+#[test]
+fn an_inner_one_is_told_once_when_the_outer_one_begins_to_leave() {
+    type Way = (&'static str, fn(&One, &mut Stage<'_>, f64), &'static [bool]);
+    let ways: [Way; 3] = [
+        (
+            "the application",
+            |outer, stage, ms| {
+                outer.open.set(false);
+                stage.frame(ms, Vec::new());
+            },
+            &[],
+        ),
+        (
+            "its trigger, from which the focus never went away",
+            |_, stage, ms| {
+                let trigger = stage.id_of("outer.control");
+                stage.ctx.memory_mut(|memory| memory.request_focus(trigger));
+                stage.rest();
+                stage.frame(ms, key(Key::Enter));
+                stage.frame(ms, Vec::new());
+            },
+            &[false],
+        ),
+        (
+            "Tab from its last control",
+            |_, stage, ms| {
+                let last = stage.id_of("last.control");
+                stage.ctx.memory_mut(|memory| memory.request_focus(last));
+                stage.rest();
+                stage.frame(ms, key(Key::Tab));
+                stage.frame(ms, Vec::new());
+            },
+            &[false],
+        ),
+    ];
+    for redraws in 0..=2 {
+        for ms in [0.0, 16.0, 60.0] {
+            for (name, closes, told) in &ways {
+                let (page, outer, inner) = two();
+                let deepest = One {
+                    side: PopoverSide::Right,
+                    ..One::new("deepest", pos2(500.0, 400.0))
+                };
+                let mut stage = Stage::open(|ui| {
+                    outer.show(&page, ui, |ui| {
+                        inner.show(&page, ui, |ui| {
+                            page.button(ui, "deep");
+                            deepest.show(&page, ui, |ui| page.button(ui, "deeper"));
+                        });
+                        page.button(ui, "last");
+                    });
+                    page.redraw(ui);
+                });
+                stage.draws_at_most(4);
+                [&outer, &inner, &deepest]
+                    .iter()
+                    .for_each(|one| one.opens(&mut stage));
+                page.redraws.set(redraws);
+                closes(&outer, &mut stage, ms);
+                let about = format!("{name}, {ms} ms, {redraws} times more");
+                // Already now, and not when they are gone.
+                for one in [&inner, &deepest] {
+                    assert_eq!(*one.events.borrow(), [false], "{}: {about}", one.name);
+                }
+                assert_eq!(*outer.events.borrow(), *told, "{about}");
+                assert!(stage.nodes(Role::Dialog).is_empty(), "{about}");
+                assert!(panel_stack(&stage.ctx).panels.is_empty(), "{about}");
+
+                // It turns round without them.
+                stage.frame(16.0, Vec::new());
+                outer.open.set(true);
+                stage.wait(400.0);
+                outer.assert(&stage, told, true, &about);
+                inner.assert(&stage, &[false], false, &about);
+                deepest.assert(&stage, &[false], false, &about);
+                assert_eq!(stage.focus().as_deref(), Some("inner.control"), "{about}");
+            }
+        }
+    }
+}
+
+/// Its content is asked once more for that, and hears nothing of what the user does meanwhile.
+#[test]
+fn a_content_that_is_drawn_for_the_last_time_gets_no_press() {
+    for passes in [1, 2] {
+        let (page, outer, inner) = two();
+        let mut stage = both_open(&page, &outer, &inner);
+        stage.draws_at_most(passes);
+        page.pressed.borrow_mut().clear();
+        let events = both(click(at(&stage, "first")), key(Key::Enter));
+        outer.open.set(false);
+        stage.frame(16.0, events);
+        stage.wait(400.0);
+        assert!(page.pressed.borrow().is_empty(), "{:?}", page.pressed.borrow());
+        outer.assert(&stage, &[], false, "the application did it");
+        inner.assert(&stage, &[false], false, "with the outer one");
+        assert_eq!(stage.focus().as_deref(), Some("outer.control"));
+        assert!(stage.is_at_rest());
     }
 }
 

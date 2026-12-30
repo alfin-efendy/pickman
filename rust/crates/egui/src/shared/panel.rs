@@ -140,6 +140,8 @@ pub(super) struct PanelState {
     layer: LayerId,
     presence: Presence<3>,
     is_open: bool,
+    /// Whether its content was drawn once more after the application had closed it.
+    was_last: bool,
     /// The last pass that has drawn it open.
     pass: u64,
     turn: u64,
@@ -198,17 +200,28 @@ pub fn panel<R>(
     options: &PanelOptions<'_>,
     draw: impl FnOnce(&mut Ui) -> R,
 ) -> PanelAnswer<R> {
-    let (known, told, until) = in_window(ctx, |window| {
+    let layer = LayerId::new(options.kind.order(), id);
+    let (mut known, told, has_inner) = in_window(ctx, |window| {
         window.pass = Some(ctx.cumulative_pass_nr());
         if options.is_open {
             window.stays(ctx, id);
         }
         let told = window.told(id, options);
-        let until = window.until(&told).filter(|_| options.is_open);
-        (window.panels.remove(&id), told, until)
+        (window.panels.remove(&id), told, window.has_inner(layer))
     });
+    let is_shown = options.is_open || options.ends_open(&told.changes);
+    // The application has closed it. Its content is drawn once more, because a panel in it would not learn of that.
+    let is_last = match &mut known {
+        Some(state) if state.is_open && !is_shown && has_inner && !state.was_last => {
+            state.was_last = true;
+            // Nobody sees this pass. Where egui draws only one, it leaves a frame later.
+            ctx.request_discard("a panel leaves with another one in it");
+            ctx.request_repaint();
+            true
+        }
+        _ => false,
+    };
     let stand = Stand::of(options, known.as_ref());
-    let layer = LayerId::new(options.kind.order(), id);
     let mut open = Open {
         layer,
         kind: options.kind,
@@ -222,14 +235,14 @@ pub fn panel<R>(
         left: None,
     };
     let known = known.map(|mut state| {
-        if state.is_open && !options.is_open {
+        if state.is_open && !options.is_open && !is_last {
             give_focus_back(ctx, options, &state);
             state.is_open = false;
         }
         state.stand = stand.unwrap_or(state.stand);
         state
     });
-    let (Some(stand), true) = (stand, options.is_open || options.ends_open(&told.changes)) else {
+    let (Some(stand), true) = (stand, is_shown || is_last) else {
         if !told.changes.is_empty()
             && options.takes_focus()
             && ctx.memory(|memory| memory.focused().is_none())
@@ -253,6 +266,7 @@ pub fn panel<R>(
     open.rises = !state.is_open || told.changes.contains(&PanelChange::Opens);
     if open.rises {
         state.is_open = true;
+        state.was_last = false;
         state.claim = options.takes_focus().then(|| Claim::new(ctx));
         state.turn = in_window(ctx, |window| {
             window.gives_back = None;
@@ -267,13 +281,24 @@ pub fn panel<R>(
         ctx.request_repaint();
     }
     state.pass = ctx.cumulative_pass_nr();
-    in_window(ctx, |window| window.now.push(open));
+    let end = if is_last {
+        Some(0)
+    } else {
+        told.end.filter(|_| options.is_open)
+    };
+    let until = in_window(ctx, |window| {
+        window.now.push(open);
+        window.enters(layer, end)
+    });
 
     let before = marked(ctx);
     let inner = draw_until(ctx, until, || state.draw(ctx, id, options, draw));
     state.finish(ctx, before);
     // A panel in it may have turned out to be open still. Then a dismissal was meant for that one.
-    let mut changes = in_window(ctx, |window| window.told(id, options)).changes;
+    let mut changes = in_window(ctx, |window| {
+        window.left(layer);
+        window.told(id, options).changes
+    });
     let ends_open = options.ends_open(&changes);
     let by_tab = ends_open.then(|| state.move_focus(ctx, id, options)).flatten();
     changes.extend(by_tab.map(PanelChange::Closes));
@@ -293,7 +318,7 @@ pub fn panel<R>(
     PanelAnswer {
         changes,
         closes,
-        inner: Some(inner),
+        inner: Some(inner).filter(|_| !is_last),
     }
 }
 
@@ -395,6 +420,7 @@ impl PanelState {
             layer,
             presence: Presence::default(),
             is_open: false,
+            was_last: false,
             pass: 0,
             turn: 0,
             stand,

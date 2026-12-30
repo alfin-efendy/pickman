@@ -42,6 +42,8 @@ pub enum PanelClose {
     Tab,
     /// A press on its trigger, where that opens and closes it.
     Trigger,
+    /// The panel that it was opened from has closed.
+    Around,
 }
 
 /// An open panel.
@@ -129,6 +131,8 @@ pub(super) struct OfWindow {
     pub pass: Option<u64>,
     /// Those that were called in this pass and are not open.
     pub now_closed: Vec<Open>,
+    /// Those that are drawn right now, and are closed behind that.
+    leaving: Vec<LayerId>,
     /// Those of the last pass, from the bottom to the top.
     last: Vec<Open>,
     closed: Vec<Open>,
@@ -159,7 +163,7 @@ pub(super) struct Told {
     /// Its turn, when the last one opens it.
     pub turn: Option<u64>,
     /// The event that has closed it first.
-    end: Option<usize>,
+    pub end: Option<usize>,
 }
 
 impl OfWindow {
@@ -196,15 +200,26 @@ impl OfWindow {
         }
         // Such as one by a Label, or on a trigger that was not there in the last frame.
         if is_pressed && !is_known {
-            told.changes.push(press(is_open));
+            is_open = !is_open;
+            told.changes.push(press(!is_open));
             told.turn = None;
+        }
+        let around = options.trigger.map(|trigger| trigger.layer);
+        let leaves = |around| (self.leaving.iter()).any(|panel| self.is_within(around, *panel));
+        if is_open && around.is_some_and(leaves) {
+            told.changes.push(PanelChange::Closes(PanelClose::Around));
         }
         told
     }
 
-    /// What the content of a panel gets of this frame, when the user has closed it in the middle.
-    pub fn until(&self, told: &Told) -> Option<Until> {
-        let end = told.end?;
+    /// Whether a panel that was opened from inside this one is still open.
+    pub fn has_inner(&self, panel: LayerId) -> bool {
+        let mut open = self.last.iter().filter(|open| open.layer != panel);
+        open.any(|open| self.is_within(open.layer, panel))
+    }
+
+    /// What the content of a panel gets of this frame, when it is closed behind so many events.
+    fn until(&self, end: usize) -> Option<Until> {
         let behind = (end..self.events.len()).filter(|index| !self.taken.contains(index));
         Some(Until {
             before: self.before.clone()?,
@@ -283,6 +298,7 @@ impl Plugin for Panels {
             }
             window.now.clear();
             window.now_closed.clear();
+            window.leaving.clear();
             window.hear(ctx);
         }
     }
@@ -357,6 +373,19 @@ impl OfWindow {
         if !self.events.is_empty() {
             self.walk(ctx);
         }
+    }
+
+    /// The content of a panel is drawn from here on. With an `end`, the panel is closed behind so many events. What was
+    /// opened from inside it hears that it is closed too.
+    pub fn enters(&mut self, panel: LayerId, end: Option<usize>) -> Option<Until> {
+        let end = end?;
+        self.leaving.push(panel);
+        self.until(end)
+    }
+
+    /// The same, up to here.
+    pub fn left(&mut self, panel: LayerId) {
+        self.leaving.retain(|leaving| *leaving != panel);
     }
 
     /// The user has closed a panel that this pass has drawn.

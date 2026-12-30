@@ -1247,7 +1247,9 @@ fn an_inner_one_goes_with_the_outer_one_and_takes_nothing_any_more() {
     assert!(stage.nodes(Role::Dialog).is_empty());
     stage.click(inside);
     stage.key(Key::Escape);
-    assert!(inner.events.borrow().is_empty() && outer.events.borrow().is_empty());
+    // It hears once that it is closed, and of nothing else.
+    inner.assert_closed_once();
+    assert!(outer.events.borrow().is_empty());
     assert!(inner.pressed.borrow().is_empty());
     stage.wait(400.0);
     assert!(surface(&stage).is_none());
