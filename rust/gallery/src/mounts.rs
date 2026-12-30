@@ -92,7 +92,16 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Dropdown Menu
 
     // Field
-    // not built yet
+    Mounted {
+        name: "field",
+        mount: None,
+        example: ("with-description", crate::components::field::example::example),
+        fixtures: &[
+            ("with-input", crate::components::field::with_input::with_input),
+            ("limit", crate::components::field::limit::limit),
+            ("with-radio-group", crate::components::field::with_radio_group::with_radio_group),
+        ],
+    },
     // end of Field
 
     // Input
@@ -106,7 +115,21 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Input
 
     // Input Group
-    // not built yet
+    Mounted {
+        name: "input-group",
+        mount: None,
+        example: ("with-both-texts", crate::components::input_group::example::example),
+        fixtures: &[
+            ("limit", crate::components::input_group::limit::limit),
+            ("limit-invalid", crate::components::input_group::limit_invalid::limit_invalid),
+            ("limit-in-a-field", crate::components::input_group::limit_in_a_field::limit_in_a_field),
+            ("with-button", crate::components::input_group::with_button::with_button),
+            ("with-button-disabled", crate::components::input_group::with_button_disabled::with_button_disabled),
+            ("counted", crate::components::input_group::counted::counted),
+            ("counted-disabled", crate::components::input_group::counted_disabled::counted_disabled),
+            ("key", crate::components::input_group::key::key),
+        ],
+    },
     // end of Input Group
 
     // Item
@@ -392,7 +415,25 @@ pub fn emit_checkbox(events: &[CheckboxEvent], emit: &mut Emit<'_>) {
 // end of Dropdown Menu
 
 // Field
-// not built yet
+use pickman_egui::Field;
+
+/// Field with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_field(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>, control: pickman_egui::shared::look::Content<'_>) {
+    let mut component = Field::new(options.needed("label", options.text("label")));
+    if let Some(description) = options.text("description") {
+        component = component.description(description);
+    }
+    if let Some(error) = options.text("error") {
+        component = component.error(error);
+    }
+    if let Some(required) = options.flag("required") {
+        component = component.required(required);
+    }
+    if let Some(disabled) = options.flag("disabled") {
+        component = component.disabled(disabled);
+    }
+    component.show(ui, control);
+}
 // end of Field
 
 // Input
@@ -440,7 +481,31 @@ pub fn emit_input(events: &[InputEvent], emit: &mut Emit<'_>) {
 // end of Input
 
 // Input Group
-// not built yet
+use pickman_egui::InputGroup;
+
+/// InputGroup with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_input_group(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>, input: pickman_egui::shared::look::Content<'_>, start_buttons: Option<pickman_egui::shared::look::Content<'_>>, end_buttons: Option<pickman_egui::shared::look::Content<'_>>) {
+    let mut component = InputGroup::new();
+    if let Some(start) = options.text("start") {
+        component = component.start(start);
+    }
+    if let Some(end) = options.text("end") {
+        component = component.end(end);
+    }
+    if let Some(start_icon) = options.icon("startIcon") {
+        component = component.start_icon(start_icon);
+    }
+    if let Some(end_icon) = options.icon("endIcon") {
+        component = component.end_icon(end_icon);
+    }
+    if let Some(start_buttons) = start_buttons {
+        component = component.start_buttons(start_buttons);
+    }
+    if let Some(end_buttons) = end_buttons {
+        component = component.end_buttons(end_buttons);
+    }
+    component.show(ui, input);
+}
 // end of Input Group
 
 // Item

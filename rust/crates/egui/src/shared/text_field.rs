@@ -113,7 +113,10 @@ impl TextField<'_> {
         };
         let height = self.height(ui, width);
         let rect = take_room(ui, vec2(width, height));
-        let memory = Memory::of(ui.ctx(), id, self.whose(&field), self.value);
+        let mut memory = Memory::of(ui.ctx(), id, self.whose(&field), self.value);
+        if group.as_ref().is_some_and(InputGroupScope::is_pressed) {
+            memory.select_nothing();
+        }
 
         let known = States {
             error: self.invalid,

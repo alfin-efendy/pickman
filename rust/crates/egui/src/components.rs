@@ -43,7 +43,8 @@ pub use checkbox::look::{CheckboxAnswer, CheckboxEvent};
 // end of Dropdown Menu
 
 // Field
-// not built yet
+mod field;
+pub use field::Field;
 // end of Field
 
 // Input
@@ -53,7 +54,8 @@ pub use input::look::{InputAnswer, InputEvent, InputKind};
 // end of Input
 
 // Input Group
-// not built yet
+mod input_group;
+pub use input_group::InputGroup;
 // end of Input Group
 
 // Item

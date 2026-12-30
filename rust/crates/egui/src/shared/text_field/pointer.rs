@@ -3,6 +3,8 @@
 use egui::response::Flags;
 use egui::{Context, Event, Id, Pos2, Rect, Response, SurrenderFocusOn, Ui, Vec2};
 
+use super::super::press::without_pointer;
+
 /// The smallest press area of every control, in both directions, as section 1 of the components says. The contracts
 /// of Input and Textarea do not repeat it, because both are larger where they are of any use.
 const LEAST: f32 = 24.0;
@@ -114,13 +116,7 @@ impl Pointer {
     /// Draws the `TextEdit`. A pointer that is not meant for it is not there for that long.
     pub fn draw<R>(self, ctx: &Context, draw: impl FnOnce() -> R) -> R {
         let look = ctx.output(|output| output.cursor_icon);
-        let taken = self
-            .is_foreign
-            .then(|| ctx.input_mut(|input| core::mem::take(&mut input.pointer)));
-        let drawn = draw();
-        if let Some(pointer) = taken {
-            ctx.input_mut(|input| input.pointer = pointer);
-        }
+        let drawn = without_pointer(ctx, self.is_foreign, draw);
         if !self.is_inside {
             ctx.output_mut(|output| output.cursor_icon = look);
         }

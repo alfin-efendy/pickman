@@ -1,0 +1,395 @@
+#[rustfmt::skip]
+pub(crate) mod look;
+
+use core::fmt;
+
+use egui::{Align, CursorIcon, Id, Layout, Rect, Response, Ui, UiBuilder, Vec2, pos2, vec2};
+use pickman_tokens::Colors;
+
+use crate::shared::look::{Content, IconOption, States};
+use crate::shared::{
+    DrawnLate, FieldScope, InputGroupScope, PressOptions, TakesFocus, TextFrameLook, TextFrameState,
+    cut_text, draw_content, hands_on, known_size, mark, part, press_control, pressable, take_room,
+    text_frame_of, without_pointer,
+};
+use crate::theme::{Theme, color32, paint_icon, report};
+
+/// An Input with something in front of or behind its text, in one frame, as in
+/// `InputGroup::new().end("per day").show(ui, |ui| Input::new(&mut limit).label("Daily limit").show(ui))`.
+///
+/// It is as wide as its parent allows. A press on a text, an icon or the free room puts the caret into the Input. When
+/// the Input is disabled, all of it is.
+pub struct InputGroup<'a> {
+    start: Option<String>,
+    end: Option<String>,
+    start_icon: Option<IconOption<'a>>,
+    end_icon: Option<IconOption<'a>>,
+    start_buttons: Option<Content<'a>>,
+    end_buttons: Option<Content<'a>>,
+}
+
+impl fmt::Debug for InputGroup<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut group = formatter.debug_struct("InputGroup");
+        group.field("start", &self.start).field("end", &self.end);
+        group
+            .field("start_icon", &self.start_icon)
+            .field("end_icon", &self.end_icon);
+        group.finish_non_exhaustive()
+    }
+}
+
+impl Default for InputGroup<'_> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<'a> InputGroup<'a> {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            start: None,
+            end: None,
+            start_icon: None,
+            end_icon: None,
+            start_buttons: None,
+            end_buttons: None,
+        }
+    }
+
+    /// A text before that of the Input, such as a currency. It is announced with the Input.
+    #[must_use]
+    pub fn start(mut self, start: impl Into<String>) -> Self {
+        self.start = Some(start.into());
+        self
+    }
+
+    /// A text behind that of the Input. It is announced with the Input.
+    #[must_use]
+    pub fn end(mut self, end: impl Into<String>) -> Self {
+        self.end = Some(end.into());
+        self
+    }
+
+    /// Before the text of `start`.
+    #[must_use]
+    pub fn start_icon(mut self, icon: impl Into<IconOption<'a>>) -> Self {
+        self.start_icon = Some(icon.into());
+        self
+    }
+
+    /// Behind the text of `end`.
+    #[must_use]
+    pub fn end_icon(mut self, icon: impl Into<IconOption<'a>>) -> Self {
+        self.end_icon = Some(icon.into());
+        self
+    }
+
+    /// Buttons of the size `Sm` or `IconSm`, before everything else. They are disabled when the Input is.
+    #[must_use]
+    pub fn start_buttons(mut self, buttons: impl FnOnce(&mut Ui) + 'a) -> Self {
+        self.start_buttons = Some(Box::new(buttons));
+        self
+    }
+
+    /// The same behind everything else.
+    #[must_use]
+    pub fn end_buttons(mut self, buttons: impl FnOnce(&mut Ui) + 'a) -> Self {
+        self.end_buttons = Some(Box::new(buttons));
+        self
+    }
+
+    /// Draws it around the Input that `input` draws, and gives back what that gives.
+    ///
+    /// Everything belongs to the application in the order in which one sees it, for Tab and for a screen reader. The
+    /// Input is drawn first all the same: only then the Buttons before it know whether they are disabled.
+    pub fn show<R>(self, ui: &mut Ui, input: impl FnOnce(&mut Ui) -> R) -> R {
+        let theme = Theme::of(ui.ctx());
+        let ctx = ui.ctx().clone();
+        let id = ui.next_auto_id();
+        let field = FieldScope::of(ui);
+        let texts = [self.start, self.end].map(|text| text.filter(|text| !text.is_empty()));
+        let icons = [&self.start_icon, &self.end_icon];
+        let buttons = [self.start_buttons, self.end_buttons];
+        let ids = ["start", "end"].map(|side| id.with(side));
+        let known = [0, 1].map(|side| {
+            let is_there = buttons[side].is_some();
+            is_there.then(|| known_size(&ctx, ids[side].with("buttons")))
+        });
+
+        let available = ui.available_width();
+        let width = if available.is_finite() {
+            available
+        } else {
+            look::OWN_WIDTH
+        };
+        let highest = known.iter().flatten().map(|size| size.y).fold(0.0, f32::max);
+        let rect = take_room(ui, vec2(width, look::frame_height().max(highest)));
+
+        let has_buttons = known.map(|size| size.is_some());
+        let mut sides = [
+            Side {
+                padding: look::frame_padding_start(has_buttons[0]),
+                gap: look::start_entries_gap(has_buttons[0]),
+                buttons: known[0],
+                icon: icons[0].as_ref().map(|_| look::start_icon_size()),
+                text: None,
+            },
+            Side {
+                padding: look::frame_padding_end(has_buttons[1]),
+                gap: look::end_entries_gap(has_buttons[1]),
+                buttons: known[1],
+                icon: icons[1].as_ref().map(|_| look::end_icon_size()),
+                text: None,
+            },
+        ];
+        // The texts share half of what the others leave, and the one at the start takes its part first.
+        let taken = |side: &Side, has_text: bool| {
+            Side {
+                text: has_text.then_some(Vec2::ZERO),
+                ..*side
+            }
+            .width()
+        };
+        let others = taken(&sides[0], texts[0].is_some()) + taken(&sides[1], texts[1].is_some());
+        let mut room = ((width - others) / 2.0).max(0.0);
+        let styles = [look::start_text_text(), look::end_text_text()];
+        let cut = [0, 1].map(|side| {
+            let text = cut_text(ui, texts[side].as_deref()?, styles[side], room);
+            // Of a text without any room, egui still gives the ellipsis.
+            let own = text.width().min(room);
+            sides[side].text = Some(vec2(own, text.height()));
+            room -= own;
+            Some(text)
+        });
+
+        let beside: Vec<_> = texts.iter().flatten().map(String::as_str).collect();
+        let beside = (!beside.is_empty()).then(|| beside.join(" "));
+        let state = TextFrameState {
+            id,
+            rect,
+            states: States::default(),
+            look: &|states| frame(&theme.colors, states),
+        };
+        text_frame_of(ui, state, |ui, states| {
+            // All of it that no control stands on.
+            let ground = PressOptions {
+                keys: &[],
+                focus: TakesFocus::Never,
+                ..PressOptions::new(0.0)
+            };
+            let ground = pressable(ui, id.with("ground"), rect, ground);
+            part(ui, "frame", &ground.response);
+            let is_free = is_on_top(ui, ground.response.id);
+            let is_pressed = ground.fires && is_free;
+
+            let colors = [
+                [
+                    look::start_icon_color(&theme.colors),
+                    look::start_text_color(&theme.colors),
+                ],
+                [
+                    look::end_icon_color(&theme.colors),
+                    look::end_text_color(&theme.colors),
+                ],
+            ];
+            let names = [
+                ["startEntries", "startIcon", "startText"],
+                ["endEntries", "endIcon", "endText"],
+            ];
+            let mut cut = cut;
+            let mut draw_side = |ui: &mut Ui, side: usize| {
+                let Entries {
+                    icon, text, whole, ..
+                } = sides[side].entries(rect, side == 1);
+                let [entries, icon_name, text_name] = names[side];
+                let [icon_color, text_color] = colors[side];
+                if whole.is_positive() {
+                    mark(ui, entries, ids[side].with("entries"), whole);
+                }
+                if let (Some(place), Some(icon)) = (icon, icons[side]) {
+                    mark(ui, icon_name, ids[side].with("icon"), place);
+                    match icon {
+                        IconOption::Kit(icon) => paint_icon(ui, *icon, place, icon_color),
+                        IconOption::Own(draw) => {
+                            let mut slot = ui.new_child(UiBuilder::new().max_rect(place));
+                            draw(&mut slot, place, color32(icon_color));
+                        }
+                    }
+                }
+                if let (Some(place), Some(text)) = (text, cut[side].take()) {
+                    let mut slot = ui.new_child(UiBuilder::new().max_rect(place));
+                    slot.shrink_clip_rect(place);
+                    mark(&slot, text_name, ids[side].with("text"), place);
+                    text.paint_in(&slot, place, place.left(), text_color);
+                }
+            };
+            // Each has an id of its own, so what comes and goes beside the Input changes nothing in it.
+            let builder = |id: Id| UiBuilder::new().scope_id(id).max_rect(rect);
+            let mut start = ui.new_child(builder(ids[0]));
+            draw_side(&mut start, 0);
+            let [start_buttons, end_buttons] = buttons;
+            let start_buttons = start_buttons.map(|draw| {
+                let late = DrawnLate::stand_here(&start, ids[0].with("in the order"));
+                (late, draw)
+            });
+
+            let left = rect.left() + sides[0].width();
+            let right = (rect.right() - sides[1].width()).max(left);
+            let place = Rect::from_x_y_ranges(left..=right, rect.y_range());
+            let place = Rect::from_center_size(place.center(), vec2(place.width(), look::frame_height()));
+            let inner = UiBuilder::new().scope_id(id.with("input")).max_rect(place);
+            let mut inner = ui.new_child(inner.layout(Layout::top_down(Align::Min)));
+            let group = InputGroupScope::new(beside).pressed(is_pressed);
+            let hides = hands_on(&ctx, &ground);
+            let drawn = without_pointer(&ctx, hides, || group.show(&mut inner, input));
+            let said = group.said();
+            if said.is_none() {
+                report(&ctx, "InputGroup", "there is no Input in it.");
+            }
+            states.focus = said.is_some_and(|input| input.focus);
+            states.error = said.is_some_and(|input| input.error);
+            states.disabled = said.is_some_and(|input| input.disabled) || field.disabled;
+            states.hover = !states.disabled && is_hovered(ui, &ground.response);
+            let takes_focus = said.filter(|_| !states.disabled && ui.is_enabled());
+            if let Some(input) = takes_focus {
+                if ground.states.hover && is_free {
+                    ctx.set_cursor_icon(CursorIcon::Text);
+                }
+                if is_pressed && !input.focus {
+                    press_control(&ctx, input.id);
+                }
+            }
+
+            // The Buttons get nothing of the Field but that they are disabled.
+            let beside = || FieldScope {
+                disabled: states.disabled,
+                ..FieldScope::default()
+            };
+            let show_buttons = |ui: &mut Ui, side: usize, draw: Content<'_>| {
+                let id = ids[side].with("buttons");
+                let gap = sides[side].gap;
+                let at = sides[side].entries(rect, side == 1).buttons;
+                let draw: Content<'_> = Box::new(move |ui: &mut Ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    draw(ui);
+                });
+                if let Some(at) = at {
+                    beside().show(ui, |ui| draw_content(ui, id, at.min, width, draw));
+                }
+            };
+            if let Some((late, draw)) = start_buttons {
+                let input = takes_focus.map(|input| input.id);
+                late.show(&mut start, input, |ui| show_buttons(ui, 0, draw));
+            }
+            let mut end = ui.new_child(builder(ids[1]));
+            draw_side(&mut end, 1);
+            if let Some(draw) = end_buttons {
+                show_buttons(&mut end, 1, draw);
+            }
+            (drawn, said.map(|input| input.id))
+        })
+    }
+}
+
+/// What stands on one side of the Input, and how wide each is.
+#[derive(Clone, Copy)]
+struct Side {
+    padding: f32,
+    /// Between two of them.
+    gap: f32,
+    buttons: Option<Vec2>,
+    icon: Option<f32>,
+    text: Option<Vec2>,
+}
+
+/// Where they stand. The place of all of them has no size when there is none.
+struct Entries {
+    buttons: Option<Rect>,
+    icon: Option<Rect>,
+    text: Option<Rect>,
+    whole: Rect,
+}
+
+impl Side {
+    /// All of it up to the Input: without anything the padding alone.
+    fn width(&self) -> f32 {
+        let widths = [
+            self.buttons.map(|size| size.x),
+            self.icon,
+            self.text.map(|size| size.x),
+        ];
+        let widths: Vec<_> = widths.into_iter().flatten().collect();
+        let to_the_input = if widths.is_empty() { 0.0 } else { look::frame_gap() };
+        let gaps = self.gap * widths.len().saturating_sub(1) as f32;
+        self.padding + widths.iter().sum::<f32>() + gaps + to_the_input
+    }
+
+    /// Places them in the frame from its edge on: the Buttons, the icon, the text. At the end that goes to the left.
+    fn entries(&self, frame: Rect, is_end: bool) -> Entries {
+        let mut from = self.padding;
+        let mut whole = Rect::NOTHING;
+        let mut next = |size: Option<Vec2>| {
+            let size = size?;
+            let left = if is_end {
+                frame.right() - from - size.x
+            } else {
+                frame.left() + from
+            };
+            from += size.x + self.gap;
+            let place = Rect::from_min_size(pos2(left, frame.center().y - size.y / 2.0), size);
+            whole = whole.union(place);
+            Some(place)
+        };
+        let buttons = next(self.buttons);
+        let icon = next(self.icon.map(Vec2::splat));
+        let text = next(self.text);
+        Entries {
+            buttons,
+            icon,
+            text,
+            whole,
+        }
+    }
+}
+
+/// Whether nothing else lies over the ground where the pointer is, not even a Button that is disabled.
+fn is_on_top(ui: &Ui, ground: Id) -> bool {
+    let from_window = ui.ctx().layer_transform_from_global(ui.layer_id());
+    ui.ctx().viewport(|viewport| {
+        let at = viewport.input.pointer.interact_pos();
+        let at = at.map(|at| from_window.map_or(at, |transform| transform * at));
+        let widgets = viewport.prev_pass.widgets.get_layer(ui.layer_id());
+        let at_it = widgets.filter(|widget| {
+            widget.sense.interactive() && at.is_some_and(|at| widget.interact_rect.contains(at))
+        });
+        at_it.last().is_some_and(|widget| widget.id == ground)
+    })
+}
+
+/// Whether the pointer is in the frame, over whatever stands in it. One that holds something else is not.
+fn is_hovered(ui: &Ui, ground: &Response) -> bool {
+    let from_window = ui.ctx().layer_transform_from_global(ui.layer_id());
+    let is_own = ui.input(|input| {
+        let origin = input.pointer.press_origin().filter(|_| input.pointer.any_down());
+        let origin = origin.map(|at| from_window.map_or(at, |transform| transform * at));
+        !input.any_touches() && origin.is_none_or(|at| ground.rect.contains(at))
+    });
+    is_own && ground.contains_pointer()
+}
+
+fn frame(colors: &Colors, states: States) -> TextFrameLook {
+    TextFrameLook {
+        radius: look::frame_radius().into(),
+        line: look::frame_line(colors, states),
+        line_width: look::frame_line_width(states),
+        line_motion: &look::FRAME_LINE_MOTION,
+        ring: look::frame_ring(colors, states),
+        ring_width: look::frame_ring_width(),
+        ring_gap: look::frame_ring_gap(),
+        ring_motion: &look::FRAME_RING_MOTION,
+        opacity: look::frame_opacity(states),
+        error_motion: &look::FRAME_X_MOTION,
+    }
+}

@@ -7,7 +7,7 @@
 
     "flutter": "Not built yet.",
 
-    "egui": "Not built yet."
+    "egui": true
   },
   "options": {
     "input": { "type": "content", "required": true, "about": "An Input. It is drawn without its own frame." },

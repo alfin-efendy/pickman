@@ -39,7 +39,8 @@ mod checkbox;
 // end of Dropdown Menu
 
 // Field
-// not built yet
+#[path = "field.rs"]
+mod field;
 // end of Field
 
 // Input
@@ -48,7 +49,8 @@ mod input;
 // end of Input
 
 // Input Group
-// not built yet
+#[path = "input_group.rs"]
+mod input_group;
 // end of Input Group
 
 // Item

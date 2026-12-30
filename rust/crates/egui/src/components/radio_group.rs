@@ -134,7 +134,7 @@ impl<'a> RadioGroup<'a> {
             ui.ctx()
                 .accesskit_node_builder(id, |node| node.set_invalid(Invalid::True));
         }
-        field.announce(ui, id);
+        field.announce_radio_group(ui, id);
         part(ui, "list", &response);
 
         let places: Vec<_> = rows

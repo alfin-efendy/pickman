@@ -84,6 +84,16 @@ pub fn text_frame<R>(
     state: TextFrameState<'_>,
     draw: impl FnOnce(&mut Ui, &mut States) -> R,
 ) -> R {
+    text_frame_of(ui, state, |ui, states| (draw(ui, states), None))
+}
+
+/// The same for a frame that belongs to what `draw` finds in it, and gives the id of. Its colours and its error hang
+/// on that one then, so they go with it when it stands elsewhere in the next frame.
+pub(crate) fn text_frame_of<R>(
+    ui: &mut Ui,
+    state: TextFrameState<'_>,
+    draw: impl FnOnce(&mut Ui, &mut States) -> (R, Option<Id>),
+) -> R {
     let TextFrameState {
         id,
         rect,
@@ -105,7 +115,7 @@ pub fn text_frame<R>(
     let opacity = last.map_or_else(|| look(states).opacity, |last| last.opacity);
     let mut inside = ui.new_child(UiBuilder::new().max_rect(rect));
     inside.multiply_opacity(opacity);
-    let drawn = draw(&mut inside, &mut states);
+    let (drawn, owner) = draw(&mut inside, &mut states);
 
     let look = look(states);
     let now = LastDim {
@@ -118,6 +128,7 @@ pub fn text_frame<R>(
         ctx.request_repaint();
     }
     inside.set_opacity(ui.opacity() * look.opacity);
+    let id = owner.map_or(id, |owner| owner.with("frame"));
     let ring = look.ring.unwrap_or(Color::new(0, 0, 0, 0));
     let ring = look.ring_motion.toward(&ctx, id.with("ring"), ring);
     let surface = Surface {

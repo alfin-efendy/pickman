@@ -130,7 +130,21 @@ pub static PAGES: &[Page] = &[
     // end of Dropdown Menu
 
     // Field
-    // not built yet
+    Page {
+        name: "field",
+        examples: &[
+            Example { name: "with-description", moves: false, draw: crate::components::field::example::example },
+            Example { name: "with-error", moves: false, draw: |ui| mounted(ui, "field", "with-error", Some("with-input"), Options::default().with("label", "Name").with("description", "Shown to the agent and in shared sessions.").with("error", "Enter a name.")) },
+            Example { name: "label-only", moves: false, draw: |ui| mounted(ui, "field", "label-only", Some("with-input"), Options::default().with("label", "Name (optional)")) },
+            Example { name: "around-an-input-group", moves: false, draw: |ui| mounted(ui, "field", "around-an-input-group", Some("limit"), Options::default().with("label", "Daily limit").with("description", "Sessions stop at this amount.")) },
+            Example { name: "around-a-radio-group", moves: false, draw: |ui| mounted(ui, "field", "around-a-radio-group", Some("with-radio-group"), Options::default().with("label", "Where")) },
+            Example { name: "required", moves: false, draw: |ui| mounted(ui, "field", "required", Some("with-input"), Options::default().with("label", "Name").with("description", "Shown to the agent and in shared sessions.").with("required", true)) },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "field", "disabled", Some("with-input"), Options::default().with("label", "Name").with("description", "Shown to the agent and in shared sessions.").with("disabled", true)) },
+            Example { name: "disabled-radio-group", moves: false, draw: |ui| mounted(ui, "field", "disabled-radio-group", Some("with-radio-group"), Options::default().with("label", "Where").with("disabled", true)) },
+            Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "field", "long-text", Some("with-input"), Options::default().with("label", "The name that stands beside each of your messages").with("description", "Shown to the agent, in shared sessions and in every report that somebody exports from this project.")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "field", "large-text", Some("with-input"), Options::default().with("label", "Name").with("description", "Shown to the agent and in shared sessions.")) },
+        ],
+    },
     // end of Field
 
     // Input
@@ -155,7 +169,27 @@ pub static PAGES: &[Page] = &[
     // end of Input
 
     // Input Group
-    // not built yet
+    Page {
+        name: "input-group",
+        examples: &[
+            Example { name: "with-both-texts", moves: false, draw: crate::components::input_group::example::example },
+            Example { name: "with-buttons", moves: false, draw: |ui| mounted(ui, "input-group", "with-buttons", Some("key"), Options::default()) },
+            Example { name: "with-start-text", moves: false, draw: |ui| mounted(ui, "input-group", "with-start-text", Some("limit"), Options::default().with("start", "$")) },
+            Example { name: "with-end-text", moves: false, draw: |ui| mounted(ui, "input-group", "with-end-text", Some("limit"), Options::default().with("end", "per day")) },
+            Example { name: "with-start-icon", moves: false, draw: |ui| mounted(ui, "input-group", "with-start-icon", Some("limit"), Options::default().with("startIcon", "search")) },
+            Example { name: "with-end-icon", moves: false, draw: |ui| mounted(ui, "input-group", "with-end-icon", Some("limit"), Options::default().with("endIcon", "info")) },
+            Example { name: "with-text-icon-and-button", moves: false, draw: |ui| mounted(ui, "input-group", "with-text-icon-and-button", Some("with-button"), Options::default().with("end", "per day").with("endIcon", "info")) },
+            Example { name: "hover", moves: false, draw: |ui| mounted(ui, "input-group", "hover", Some("limit"), Options::default().with("start", "$").with("end", "per day")) },
+            Example { name: "focus", moves: false, draw: |ui| mounted(ui, "input-group", "focus", Some("limit"), Options::default().with("start", "$").with("end", "per day")) },
+            Example { name: "button-focus", moves: false, draw: |ui| mounted(ui, "input-group", "button-focus", Some("with-button"), Options::default().with("start", "$").with("end", "per day")) },
+            Example { name: "invalid", moves: false, draw: |ui| mounted(ui, "input-group", "invalid", Some("limit-invalid"), Options::default().with("start", "$").with("end", "per day")) },
+            Example { name: "invalid-focus", moves: false, draw: |ui| mounted(ui, "input-group", "invalid-focus", Some("limit-invalid"), Options::default().with("start", "$").with("end", "per day")) },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "input-group", "disabled", Some("with-button-disabled"), Options::default().with("start", "$").with("end", "per day")) },
+            Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "input-group", "long-text", Some("limit"), Options::default().with("start", "$").with("end", "per day, for this project only")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "input-group", "large-text", Some("limit"), Options::default().with("start", "$").with("end", "per day")) },
+            Example { name: "large-text-with-buttons", moves: false, draw: |ui| mounted(ui, "input-group", "large-text-with-buttons", Some("key"), Options::default()) },
+        ],
+    },
     // end of Input Group
 
     // Item

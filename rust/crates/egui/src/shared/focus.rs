@@ -18,6 +18,23 @@ pub fn focused_by_key(ctx: &Context, id: Id) -> bool {
     focused == Some(id) && !source.is_by_pointer
 }
 
+/// Whether this control has the focus, or something that stands in it, such as an item of a group.
+pub(crate) fn has_focus_inside(ctx: &Context, control: Id) -> bool {
+    let focused = ctx.memory(|memory| memory.focused());
+    ctx.viewport(|viewport| {
+        let mut at = focused;
+        while let Some(id) = at {
+            if id == control {
+                return true;
+            }
+            let parent = viewport.this_pass.widgets.get(id).map(|widget| widget.parent_id);
+            // The outermost one is its own parent.
+            at = parent.filter(|parent| *parent != id);
+        }
+        false
+    })
+}
+
 /// Gives a control the focus because the pointer has pressed it.
 pub fn focus_by_pointer(ctx: &Context, id: Id) {
     ctx.memory_mut(|memory| memory.request_focus(id));

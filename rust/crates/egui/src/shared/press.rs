@@ -146,6 +146,30 @@ pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Pres
     }
 }
 
+/// Whether the pointer has pressed a part in this frame that hands its press on to another control, such as the label
+/// of a Field: while it holds the part, and when it lets go. That control is drawn `without_pointer` then, or egui
+/// would take the focus from it as with every click beside it.
+pub(crate) fn hands_on(ctx: &Context, press: &Press) -> bool {
+    #[derive(Clone, Copy)]
+    struct WasHeld(bool);
+
+    let id = press.response.id;
+    let was_held = kept::<WasHeld>(ctx, id).is_some_and(|WasHeld(was_held)| was_held);
+    let is_held = press.response.is_pointer_button_down_on();
+    keep(ctx, id, WasHeld(is_held));
+    was_held || is_held || press.fires
+}
+
+/// Draws a control from which the pointer is hidden, or not.
+pub(crate) fn without_pointer<R>(ctx: &Context, is_hidden: bool, draw: impl FnOnce() -> R) -> R {
+    let hidden = is_hidden.then(|| ctx.input_mut(|input| core::mem::take(&mut input.pointer)));
+    let drawn = draw();
+    if let Some(pointer) = hidden {
+        ctx.input_mut(|input| input.pointer = pointer);
+    }
+    drawn
+}
+
 /// Where a control takes a press: in its own place, and around it as far as nothing else is pressed or
 /// dragged there. In egui, what is drawn later would take what belongs to its neighbour.
 fn press_area(ui: &Ui, id: Id, rect: Rect, least: f32) -> Rect {

@@ -47,7 +47,12 @@ pub mod checkbox {
 // end of Dropdown Menu
 
 // Field
-// not built yet
+pub mod field {
+    pub mod example;
+    pub mod with_input;
+    pub mod limit;
+    pub mod with_radio_group;
+}
 // end of Field
 
 // Input
@@ -57,7 +62,17 @@ pub mod input {
 // end of Input
 
 // Input Group
-// not built yet
+pub mod input_group {
+    pub mod example;
+    pub mod limit;
+    pub mod limit_invalid;
+    pub mod limit_in_a_field;
+    pub mod with_button;
+    pub mod with_button_disabled;
+    pub mod counted;
+    pub mod counted_disabled;
+    pub mod key;
+}
 // end of Input Group
 
 // Item

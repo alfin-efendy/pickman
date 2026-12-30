@@ -171,6 +171,7 @@ impl<'a> ToggleGroup<'a> {
             opacity: look::list_opacity(dims(self.disabled)),
             ..Surface::default()
         };
+        let ground = ground.dimmed_with(&mut list, field.disabled);
         ground.paint(&list, id, place);
 
         // The focus line reaches out of an item, and has to be seen with it.
