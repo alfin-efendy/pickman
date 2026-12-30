@@ -38,7 +38,7 @@
   // end of Dropdown Menu
 
   // Field
-  // not built yet
+  import { Field } from "@pickman/svelte/field"
   // end of Field
 
   // Input
@@ -46,7 +46,7 @@
   // end of Input
 
   // Input Group
-  // not built yet
+  import { InputGroup, InputGroupStartButtons, InputGroupEndButtons } from "@pickman/svelte/input-group"
   // end of Input Group
 
   // Item
@@ -182,7 +182,15 @@
 <!-- end of Dropdown Menu -->
 
 <!-- Field -->
-<!-- not built yet -->
+<Field
+  label="label"
+  description="description"
+  error="error"
+  required={true}
+  disabled={true}
+>
+  control
+</Field>
 <!-- end of Field -->
 
 <!-- Input -->
@@ -202,7 +210,16 @@
 <!-- end of Input -->
 
 <!-- Input Group -->
-<!-- not built yet -->
+<InputGroup
+  start="start"
+  end="end"
+  startIcon="check"
+  endIcon="check"
+>
+  input
+  <InputGroupStartButtons>startButtons</InputGroupStartButtons>
+  <InputGroupEndButtons>endButtons</InputGroupEndButtons>
+</InputGroup>
 <!-- end of Input Group -->
 
 <!-- Item -->

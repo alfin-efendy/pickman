@@ -38,7 +38,7 @@
 
   const { controlScale, controlFill, spinnerWidth, spinnerScale } = buttonMotion
 
-  const field = fieldScope()
+  const field = fieldScope({})
   const isOff = $derived(disabled || field.disabled === true)
   /** In the icon sizes the label is not drawn. */
   const isIcon = $derived(size === "iconSm" || size === "icon" || size === "iconLg")
@@ -116,7 +116,7 @@
   data-part="control"
   {...press.control}
   {...rest satisfies Rest<ButtonOptions, Attributes>}
-  {...describedBy({ description: field.description, error: field.error }, rest)}
+  {...describedBy({ ...field, required: false }, rest)}
   {...own}
   class={["pm-button pm-button-control", rest.class]}
   data-variant={variant}

@@ -7,7 +7,7 @@
     "An error says what to do: \"Enter an amount of 0 or more.\""
   ],
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": "Not built yet.",
 

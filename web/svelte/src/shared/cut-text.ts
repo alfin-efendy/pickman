@@ -6,6 +6,7 @@
 
 import "./cut-text.css"
 
+import { getContext, setContext } from "svelte"
 import { createAttachmentKey } from "svelte/attachments"
 import type { HTMLAttributes } from "svelte/elements"
 
@@ -21,27 +22,74 @@ export type CutText = {
 /** Less than this is rounding, and no letter. */
 const ROUNDING = 0.1
 
-/** Call it while the component starts. */
-export function cutText(text: () => string): CutText {
+const KEY = Symbol("pickman tight room")
+
+/** For what gives its Buttons less room than they ask for. Each of them keeps room for the ellipsis of its label. */
+export const setTightRoom = (): void => void setContext(KEY, true)
+
+/** A text of one or two letters is hardly wider than an ellipsis, and stays whole. */
+const isShort = (text: string) => [...text].length <= 2
+
+const characters = new Intl.Segmenter()
+
+/** How wide the first units of a text would be without the ellipsis, or all of it. */
+function widthOf(holder: HTMLElement, units?: number): number {
+  const range = document.createRange()
+  range.selectNodeContents(holder)
+  const text = [...holder.childNodes].find((node) => node instanceof Text)
+  if (units !== undefined && text) range.setEnd(text, Math.min(units, text.length))
+  return range.getBoundingClientRect().width
+}
+
+function widthOfEllipsis(holder: HTMLElement): number {
+  const { fontStyle, fontWeight, fontSize, fontFamily } = getComputedStyle(holder)
+  const ruler = document.createElement("canvas").getContext("2d")!
+  ruler.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`
+  return ruler.measureText("\u2026").width
+}
+
+/** Shows the ellipsis alone while the first letter does not fit beside it. A browser would cut off the ellipsis. */
+function watchRoom(holder: HTMLElement, text: string): () => void {
+  const [first] = characters.segment(text)
+  const look = () => {
+    const room = holder.getBoundingClientRect().width + ROUNDING
+    const least = () => widthOf(holder, first?.segment.length ?? 0) + widthOfEllipsis(holder)
+    holder.toggleAttribute("data-dots", widthOf(holder) > room && least() > room)
+  }
+  look()
+  // It hears of a new room before the browser draws it.
+  const sizes = new ResizeObserver(look)
+  sizes.observe(holder)
+  return () => sizes.disconnect()
+}
+
+/**
+ * Call it while the component starts. `isTight` is for a text whose room may be smaller than one letter and the
+ * ellipsis, as in a row where others come first.
+ */
+export function cutText(text: () => string, isTight = false): CutText {
   let element: HTMLElement | undefined
+  const keepsRoom = getContext<boolean | undefined>(KEY) ?? false
   const attributes = {
     "data-cut-text": "",
     [createAttachmentKey()]: (holder: HTMLElement) => {
       element = holder
-      return () => (element = undefined)
+      const end = isTight || keepsRoom ? watchRoom(holder, text()) : undefined
+      return () => {
+        element = undefined
+        end?.()
+      }
     },
   }
   return {
     get text() {
       return text()
     },
-    attributes,
+    get attributes() {
+      return keepsRoom ? { ...attributes, "data-tight": isShort(text()) ? "whole" : "cut" } : attributes
+    },
     get isCut() {
-      if (!element) return false
-      // The browser measures the letters as they would stand without the ellipsis.
-      const letters = document.createRange()
-      letters.selectNodeContents(element)
-      return letters.getBoundingClientRect().width > element.getBoundingClientRect().width + ROUNDING
+      return element !== undefined && widthOf(element) > element.getBoundingClientRect().width + ROUNDING
     },
   }
 }

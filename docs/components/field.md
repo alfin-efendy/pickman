@@ -10,7 +10,13 @@ Ties a label, a control, a help text and an error together.
 
 ### Svelte
 
-Not built yet.
+Write `import { Field } from "@pickman/svelte/field"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Field label="Name" description="Shown to the agent and in shared sessions.">
+  <Input bind:value={name} />
+</Field>
+```
 
 ### Dart
 

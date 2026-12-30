@@ -23,7 +23,12 @@
 
   const { thumbX, thumbScale, trackFill } = switchMotion
 
-  const field = fieldScope()
+  const field = fieldScope({
+    get id() {
+      return id
+    },
+    takesFor: true,
+  })
   const isOff = $derived(disabled || field.disabled === true)
 
   const press = pressable({

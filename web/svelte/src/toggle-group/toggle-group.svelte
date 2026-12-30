@@ -4,7 +4,7 @@
   import { nextInGroup } from "../behavior/group"
   import { isForGroup, reportEntries, withoutRepeats } from "../shared/entries"
   import { fade } from "../shared/fade"
-  import { describedBy, fieldScope } from "../shared/field-scope"
+  import { describedBy, fieldScope, namedBy } from "../shared/field-scope"
   import { fieldsetAround } from "../shared/fieldset.svelte"
   import { gliding } from "../shared/glide.svelte"
   import { keepsFocus } from "../shared/keep-focus"
@@ -30,7 +30,7 @@
 
   const { pillX, pillOpacity, itemColor } = toggleGroupMotion
 
-  const field = fieldScope()
+  const field = fieldScope({ takesLabel: true })
   const fieldset = fieldsetAround()
   /** Whether it dims itself. A Field dims all that stands in it. */
   const isDimmed = $derived((disabled || fieldset.isDisabled) && !field.disabled)
@@ -94,7 +94,7 @@
   data-stretch={stretch || undefined}
   data-state-disabled={isDimmed || undefined}
   aria-label={label}
-  aria-labelledby={field.label ?? rest["aria-labelledby"]}
+  aria-labelledby={namedBy(field, rest)}
   aria-disabled={isOff || undefined}
   style:--pm-toggle-group-fade={fade(itemColor.transition)}
   {@attach fieldset.watches}

@@ -2,7 +2,9 @@
   // Controls that a server renders, and that the scripts of the page take over later.
   import { Button } from "@pickman/svelte/button"
   import { Checkbox } from "@pickman/svelte/checkbox"
+  import { Field } from "@pickman/svelte/field"
   import { Input } from "@pickman/svelte/input"
+  import { InputGroup, InputGroupEndButtons, InputGroupStartButtons } from "@pickman/svelte/input-group"
   import { RadioGroup } from "@pickman/svelte/radio-group"
   import { Switch } from "@pickman/svelte/switch"
   import { Tabs } from "@pickman/svelte/tabs"
@@ -64,4 +66,19 @@
     <Textarea id="long-hint" label="An example" placeholder={Array(15).fill("ab").join("\n")} />
   </form>
   <div id="group"><InputInAGroup own={{ invalid: true, disabled: true }} /></div>
+  <div id="fields">
+    <div id="limit">
+      <Field label="Limit" description="Sessions stop here." error="Enter an amount.">
+        <InputGroup start="$" end="per day" startIcon="search" endIcon="info">
+          <Input value="25.00" />
+          <InputGroupStartButtons><Button label="Look" size="sm" /></InputGroupStartButtons>
+          <InputGroupEndButtons><Button label="Reset" size="sm" /></InputGroupEndButtons>
+        </InputGroup>
+      </Field>
+    </div>
+    <div id="own"><Field label="Own id" description="Help"><Input id="with-its-own" /></Field></div>
+    <div id="where"><Field label="Where"><RadioGroup {items} value="two" /></Field></div>
+    <div id="sounds"><Field label="Sounds"><Switch label="On" /></Field></div>
+    <div id="off"><Field label="Off" description="Not now" disabled required><Input /></Field></div>
+  </div>
 </Theme>

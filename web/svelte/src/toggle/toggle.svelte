@@ -25,7 +25,7 @@
 
   const { controlScale, controlFill } = toggleMotion
 
-  const field = fieldScope()
+  const field = fieldScope({})
   const fieldset = fieldsetAround()
   /** Whether it dims itself. A Field dims all that stands in it. */
   const isDimmed = $derived((disabled || fieldset.isDisabled) && !field.disabled)
@@ -54,7 +54,7 @@
   data-part="control"
   {...press.control}
   {...rest satisfies Rest<ToggleOptions>}
-  {...describedBy({ description: field.description, error: field.error }, rest)}
+  {...describedBy({ ...field, required: false }, rest)}
   type="button"
   disabled={isOff}
   class={["pm-toggle pm-toggle-control", rest.class]}

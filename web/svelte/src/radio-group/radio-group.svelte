@@ -5,7 +5,7 @@
 
   import { nextInGroup } from "../behavior/group"
   import { isForGroup, reportEntries, withoutRepeats } from "../shared/entries"
-  import { describedBy, fieldScope } from "../shared/field-scope"
+  import { describedBy, fieldScope, namedBy } from "../shared/field-scope"
   import { fieldsetAround } from "../shared/fieldset.svelte"
   import { gliding } from "../shared/glide.svelte"
   import { keepsFocus } from "../shared/keep-focus"
@@ -28,7 +28,7 @@
     ...rest
   }: Props<RadioGroupOptions, InAForm> = $props()
 
-  const field = fieldScope()
+  const field = fieldScope({ takesLabel: true, isRadioGroup: true })
   const fieldset = fieldsetAround()
   /** Whether it dims itself. A Field dims all that stands in it. */
   const isDimmed = $derived((disabled || fieldset.isDisabled) && !field.disabled)
@@ -82,7 +82,7 @@
   data-state-disabled={isDimmed || undefined}
   data-state-error={isInvalid || undefined}
   aria-label={label}
-  aria-labelledby={field.label ?? rest["aria-labelledby"]}
+  aria-labelledby={namedBy(field, rest)}
   aria-disabled={isOff || undefined}
   {@attach onReset(() => (value = start))}
   {@attach fieldset.watches}

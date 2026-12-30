@@ -5,4 +5,30 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  /* Where the room is less than the texts ask for: no ellipsis is wider than an em. */
+  [data-tight="cut"] {
+    min-width: 1em;
+  }
+
+  [data-tight="whole"] {
+    min-width: max-content;
+  }
+
+  /* The box around it has the column `minmax(0, max-content)`, and keeps that room too. */
+  :has(> [data-tight][data-tight][data-tight]) {
+    grid-template-columns: minmax(auto, max-content);
+    min-width: auto;
+  }
+
+  /* Its letters stay for a screen reader, which does not hear the ellipsis. */
+  [data-dots] {
+    text-overflow: clip;
+    -webkit-text-fill-color: transparent;
+  }
+
+  [data-dots]::before {
+    content: "\2026" / "";
+    -webkit-text-fill-color: currentcolor;
+  }
 }
