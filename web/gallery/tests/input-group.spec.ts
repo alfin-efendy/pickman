@@ -693,6 +693,31 @@ test.describe("the room of an Input Group", () => {
     })
   })
 
+  const SCALED = { "a zoom of 2": "zoom: 2", "a zoom of a half": "zoom: 0.5", "a scale of 2": "scale: 2" }
+  for (const [name, style] of Object.entries(SCALED))
+    test(`shows the ellipsis alone at the same rooms under ${name} as without it`, async ({ open }) => {
+      const given = { start: "The amount", end: "Several words", endButtons: [{ label: "Wipe files" }] }
+      await open(GROUP, { with: given }, async (page) => {
+        const alone = async () => {
+          const found: string[] = []
+          for (let room = 320; room >= 100; room -= 10) {
+            await set(page, { room: `${room}px` })
+            const words = await page
+              .locator('[data-part="frame"] [data-cut-text]')
+              .evaluateAll((all) => all.map((one) => getComputedStyle(one, "::before").content.includes("…")))
+            found.push(`${room}: ${words.join(" ")}`)
+          }
+          return found
+        }
+        const plain = await alone()
+        expect(new Set(plain.join(" ").match(/true|false/g))).toEqual(new Set(["true", "false"]))
+        await page.locator("fieldset").evaluate((it, style) => {
+          it.setAttribute("style", `${style}; transform-origin: 0 0`)
+        }, style)
+        expect(await alone()).toEqual(plain)
+      })
+    })
+
   for (const dir of ["ltr", "rtl"] as const)
     test(`shows the Button with the focus where there is no room for all of them, ${dir}`, async ({
       open,

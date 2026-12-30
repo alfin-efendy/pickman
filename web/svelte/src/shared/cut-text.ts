@@ -44,11 +44,13 @@ function widthOf(holder: HTMLElement, units?: number): number {
   return range.getBoundingClientRect().width
 }
 
+/** In the window, as the widths above, also where the application zooms or scales what stands around the text. */
 function widthOfEllipsis(holder: HTMLElement): number {
-  const { fontStyle, fontWeight, fontSize, fontFamily } = getComputedStyle(holder)
+  const { fontStyle, fontWeight, fontSize, fontFamily, width } = getComputedStyle(holder)
+  const scale = holder.getBoundingClientRect().width / parseFloat(width) || 1
   const ruler = document.createElement("canvas").getContext("2d")!
   ruler.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`
-  return ruler.measureText("\u2026").width
+  return ruler.measureText("\u2026").width * scale
 }
 
 /** Shows the ellipsis alone while the first letter does not fit beside it. A browser would cut off the ellipsis. */
