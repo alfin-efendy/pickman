@@ -57,7 +57,7 @@ struct Leaving {
 
 /// Draws a content. When `key` names another one than in the last frame, the old one leaves and this one enters.
 /// When it changes again before that has ended, the newest one enters and the one before it leaves: nothing piles
-/// up. Neither is seen outside of what `ui` clips.
+/// up. While they pass, neither is seen outside of the place of `ui`, so not over what stands beside it either.
 ///
 /// The old one is no more than its picture, so nobody can give it other colours. When the theme changes, it is
 /// gone at once, and the new one goes on.
@@ -113,6 +113,7 @@ pub fn exchange<R>(ui: &mut Ui, id: Id, key: ExchangeKey, draw: impl FnOnce(&mut
             shape.translate(way);
             ui.painter().add(shape);
         }
+        cut(ui, layer, from);
         pass(ui, layer, from, away, left.map_or(1.0, |(now, _)| now));
     }
 
@@ -125,6 +126,9 @@ pub fn exchange<R>(ui: &mut Ui, id: Id, key: ExchangeKey, draw: impl FnOnce(&mut
         let shapes = list.flat_map(|list| list.all_entries()).skip(from.0);
         shapes.map(|clipped| clipped.shape.clone()).collect()
     });
+    if y != 0.0 || opacity != 1.0 {
+        cut(ui, layer, from);
+    }
     pass(ui, layer, from, y, opacity);
     let shown = Shown {
         key: content,
@@ -138,6 +142,19 @@ pub fn exchange<R>(ui: &mut Ui, id: Id, key: ExchangeKey, draw: impl FnOnce(&mut
     };
     keep(&ctx, id, shown);
     drawn
+}
+
+/// Shows of everything that was drawn since then only what lies in the place of `ui`.
+fn cut(ui: &Ui, layer: LayerId, from: ShapeIdx) {
+    let to = next_shape(ui.ctx(), layer);
+    ui.ctx().graphics_mut(|graphics| {
+        let shapes = graphics.entry(layer);
+        for index in from.0..to.0 {
+            shapes.mutate_shape(ShapeIdx(index), |clipped| {
+                clipped.clip_rect = clipped.clip_rect.intersect(ui.max_rect());
+            });
+        }
+    });
 }
 
 /// Moves everything that was drawn since then up or down, but not what clips it, and fades it.

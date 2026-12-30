@@ -142,9 +142,19 @@ impl<'a> Badge<'a> {
                 None => {}
             }
         }
+        // Both labels pass in the place of the label. A Spinner or an icon that comes or goes moves it, and neither
+        // of them lies over that.
+        let from = pos2(place.left() + before, place.top());
+        let to = place.right_bottom() - vec2(look::badge_padding_x(), 0.0);
+        let room = Rect::from_min_max(from, to.max(from));
+        let mut slot = inside.new_child(UiBuilder::new().max_rect(room));
+        if label.width() > room.width() + 0.5 {
+            // The Badge is still on its way to its width.
+            slot.shrink_clip_rect(room);
+        }
         let key = ExchangeKey {
             content,
-            origin: place.min,
+            origin: from,
             leaves: &look::LABEL_Y_WHEN_THE_OLD_LABEL_LEAVES_MOTION,
             enters: &look::LABEL_Y_WHEN_THE_NEW_LABEL_ENTERS_MOTION,
             fades: Some(ExchangeFades {
@@ -152,8 +162,8 @@ impl<'a> Badge<'a> {
                 enters: &look::LABEL_OPACITY_WHEN_THE_NEW_LABEL_ENTERS_MOTION,
             }),
         };
-        exchange(&mut inside, id, key, |ui| {
-            let place = label.paint(ui, &response, place.left() + before, color);
+        exchange(&mut slot, id, key, |ui| {
+            let place = label.paint(ui, &response, from.x, color);
             mark(ui, "label", id.with("label"), place);
         });
     }

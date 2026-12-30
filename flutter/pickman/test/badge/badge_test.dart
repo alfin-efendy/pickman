@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
 import 'package:pickman/src/behavior/curve.dart';
 import 'package:pickman/src/behavior/spring.dart';
+import 'package:pickman/src/shared/exchange.dart';
+import 'package:pickman/src/shared/part.dart';
 import 'package:pickman/src/shared/spinner_ring.dart';
 
 import '../shared/stage.dart';
@@ -153,6 +155,107 @@ void main() {
       }
       await tester.pumpAndSettle();
     });
+
+    testWidgets(
+      'and the old one stay in the place of the label while a Spinner '
+      'or an icon comes or goes',
+      (tester) async {
+        const not = PmBadge(
+          label: 'Not connected',
+          variant: PmBadgeVariant.destructive,
+        );
+        const loads = PmBadge(label: 'Connecting…', loading: true);
+        const done = PmBadge(
+          label: 'Connected',
+          variant: PmBadgeVariant.success,
+        );
+        const shows = PmBadge(
+          label: 'On',
+          variant: PmBadgeVariant.success,
+          icon: PmIcon(PmIcons.check),
+        );
+        for (final (from, to) in [
+          (not, loads),
+          (loads, not),
+          (loads, done),
+          (not, shows),
+          (shows, not),
+          (shows, loads),
+        ]) {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(app(from));
+          await tester.pumpWidget(app(to));
+          var passed = 0;
+          for (var at = 0; at < 400; at += 15) {
+            if (at > 0) await tester.pump(const Duration(milliseconds: 15));
+            final place = tester.getRect(badge);
+            // What one sees of the Spinner and of the icon, each in the room that it has so far.
+            final fronts = find.descendant(
+              of: badge,
+              matching: find.byWidgetPredicate(
+                (part) =>
+                    part is Part &&
+                    (part.name == 'spinner' || part.name == 'icon'),
+              ),
+            );
+            var start = place.left + 8;
+            for (final front in fronts.evaluate()) {
+              final slot = tester.getRect(
+                find
+                    .ancestor(
+                      of: find.byElementPredicate((one) => one == front),
+                      matching: find.byType(ClipRect),
+                    )
+                    .first,
+              );
+              start = math.max(start, slot.right);
+            }
+            final room = tester.getRect(find.byType(Exchange));
+            final texts = find
+                .descendant(of: badge, matching: find.byType(Text))
+                .evaluate();
+            passed += texts.length - 1;
+            expect(
+              room.left,
+              greaterThan(start - 0.01),
+              reason: 'after $at ms',
+            );
+            expect(room.right, lessThan(place.right - 8 + 0.01));
+            // On its way each of them is cut at the edges of that room.
+            final box = tester.renderObject(
+              find
+                  .descendant(
+                    of: find.byType(Exchange),
+                    matching: find.byWidgetPredicate(
+                      (one) => one is MultiChildRenderObjectWidget,
+                    ),
+                  )
+                  .first,
+            );
+            for (final text in texts) {
+              final shown = tester.getRect(
+                find.byElementPredicate((one) => one == text),
+              );
+              final isInside =
+                  shown.left > room.left - 0.01 &&
+                  shown.right < room.right + 0.01;
+              RenderObject child = text.renderObject!;
+              while (child.parent != box) {
+                child = child.parent!;
+              }
+              final cut = box.describeApproximatePaintClip(child);
+              expect(
+                isInside ||
+                    (cut != null && (cut.width - room.width).abs() < 0.01),
+                isTrue,
+                reason: '${to.label} after $at ms: $shown in $room, cut $cut',
+              );
+            }
+          }
+          expect(passed, greaterThan(5), reason: to.label);
+        }
+      },
+    );
 
     testWidgets('wins over one that has not ended yet, and nothing piles up', (
       tester,

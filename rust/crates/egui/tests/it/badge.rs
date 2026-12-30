@@ -447,3 +447,75 @@ fn two_announcements_of_one_kind_in_one_frame_are_both_said_in_their_order_and_o
     }
     assert_eq!(said, ["a", "b", "c", "c", "d", "d"]);
 }
+
+#[test]
+fn both_labels_stay_within_the_place_of_the_label_while_a_spinner_or_an_icon_comes_or_goes() {
+    /// A label, and what stands in front of it.
+    type Shows = (&'static str, BadgeVariant, Option<&'static str>);
+    const NOT: Shows = ("Not connected", BadgeVariant::Destructive, None);
+    const LOADS: Shows = ("Connecting…", BadgeVariant::Secondary, Some("spinner"));
+    const DONE: Shows = ("Connected", BadgeVariant::Success, None);
+    const SHOWS: Shows = ("On", BadgeVariant::Success, Some("icon"));
+    let mut wrong = Vec::new();
+    for (from, to) in [
+        (NOT, LOADS),
+        (LOADS, NOT),
+        (LOADS, DONE),
+        (NOT, SHOWS),
+        (SHOWS, NOT),
+        (SHOWS, LOADS),
+    ] {
+        let now = Cell::new(from);
+        let mut stage = Stage::open(|ui| {
+            let (label, variant, front) = now.get();
+            let badge = Badge::new(label)
+                .variant(variant)
+                .loading(front == Some("spinner"));
+            let badge = if front == Some("icon") {
+                badge.icon(Icon::Check)
+            } else {
+                badge
+            };
+            badge.show(ui);
+        });
+        now.set(to);
+        stage.rest();
+        let mut passed = 0;
+        for step in 0..50 {
+            if step > 0 {
+                stage.wait(if step < 10 { 15.0 } else { 30.0 });
+            }
+            let badge = stage.part("badge");
+            let start =
+                to.2.map_or(badge.left() + 8.0, |front| stage.part(front).right() + 6.0);
+            let texts = stage.texts();
+            passed += texts.len() - 1;
+            for text in texts {
+                let is_inside =
+                    text.shown.left() > start - 0.01 && text.shown.right() < badge.right() - 8.0 + 0.6;
+                if text.shown.is_positive() && !is_inside {
+                    wrong.push(format!(
+                        "{} to {}, step {step}: {} at {:?}, and its place is {start}..{}",
+                        from.0,
+                        to.0,
+                        text.text,
+                        text.shown,
+                        badge.right() - 8.0
+                    ));
+                }
+            }
+        }
+        assert!(
+            passed > 5,
+            "{} to {}: both were seen {passed} times",
+            from.0,
+            to.0
+        );
+        // A Badge that loads goes on pulsing.
+        assert!(stage.is_at_rest() || to.2 == Some("spinner"));
+        // At rest nothing is cut.
+        let text = stage.text();
+        assert_eq!(text.shown, text.rect, "{}", to.0);
+    }
+    assert!(wrong.is_empty(), "{} wrong:\n{}", wrong.len(), wrong.join("\n"));
+}

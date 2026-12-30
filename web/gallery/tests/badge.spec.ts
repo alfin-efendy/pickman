@@ -110,6 +110,51 @@ test.describe("a new label", () => {
       })
   })
 
+  test("and the old one stay in the place of the label while a Spinner or an icon comes or goes", async ({
+    open,
+  }) => {
+    const not = { label: "Not connected", variant: "destructive", loading: false, icon: undefined }
+    const loads = { label: "Connecting…", variant: "secondary", loading: true, icon: undefined }
+    const done = { label: "Connected", variant: "success", loading: false, icon: undefined }
+    const shows = { label: "On", variant: "success", loading: false, icon: "check" }
+    for (const [from, to] of [
+      [not, loads],
+      [loads, not],
+      [loads, done],
+      [not, shows],
+      [shows, not],
+      [shows, loads],
+    ] as const)
+      await open("Badge", { with: from }, async (page) => {
+        const { label: _label, ...others } = to
+        await set(page, { label: to.label, ...others })
+        let passed = 0
+        for (let at = 0; at < 400; at += 15) {
+          if (at > 0) await wait(page, 15)
+          const seen = await page.locator("[data-part=badge]").evaluate((badge) => {
+            const front = badge.querySelector("[data-part=spinner], [data-part=icon]")
+            const place = badge.getBoundingClientRect()
+            const start = front ? front.getBoundingClientRect().right + 6 : place.left + 8
+            // What is seen of a text: what no box around it cuts off.
+            const all = [...badge.querySelectorAll("[data-part=label] [data-cut-text]")].map((text) => {
+              let { left, right } = text.getBoundingClientRect()
+              for (let box = text.parentElement!; box !== badge; box = box.parentElement!) {
+                if (getComputedStyle(box).overflowX === "visible") continue
+                const around = box.getBoundingClientRect()
+                ;[left, right] = [Math.max(left, around.left), Math.min(right, around.right)]
+              }
+              return { text: text.textContent, out: [start - left, right - (place.right - 8)] }
+            })
+            return all.map(({ text, out }) => ({ text, out: Math.max(...out) }))
+          })
+          passed += seen.length - 1
+          for (const { text, out } of seen)
+            expect(out, `${from.label} to ${to.label}, ${text} after ${at} ms`).toBeLessThan(0.1)
+        }
+        expect(passed).toBeGreaterThan(5)
+      })
+  })
+
   test("wins over the one before it, and nothing piles up", async ({ open }) => {
     await open("Badge", { with: { label: "First" } }, async (page) => {
       await set(page, { label: "Second" })
