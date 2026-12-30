@@ -148,8 +148,9 @@ function gesturesIn(root: Root): Gestures {
   }
 
   function click(event: PointerEvent) {
-    // A click of a script or a key has the number 0.
-    if (event.detail === 0) return
+    // The browser names the pointer that clicked. A script or a screen reader may count clicks too,
+    // but must not use up the lift of a real pointer, even one that never got its click.
+    if (!event.isTrusted || !event.pointerType || event.detail === 0) return
     const lifted = [...all].filter(([, { liftedAt }]) => liftedAt !== undefined)
     const its =
       lifted.find(([id]) => id === event.pointerId) ??

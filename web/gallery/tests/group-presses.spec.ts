@@ -176,6 +176,13 @@ test.describe("a press that no pointer makes", () => {
         // The browser makes a second click out of the one on the label.
         "a label of HTML": () => page.mouse.click(outside.x, outside.y),
         "the events of a mouse": asAMouse,
+        "the same behind a disabled Button, where no click followed the lift": async () => {
+          await set(page, button({ id: "it", disabled: true }))
+          const at = await middle(page, BUTTON)
+          await page.mouse.click(at.x, at.y)
+          await set(page, button({ id: "it" }))
+          await asAMouse()
+        },
         "the same behind the other button of the mouse": async () => {
           await page.mouse.click(other.x, other.y, { button: "right" })
           await asAMouse()
