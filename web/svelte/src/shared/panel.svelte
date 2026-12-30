@@ -202,12 +202,14 @@
     growth = place.growth(box)
   })
 
+  /** A value, so that nothing else that the application changes puts it into the stack anew, on top of others. */
+  const ownKind = $derived(kind)
   $effect(() => {
     void home
     if (!open || !layer) return
     const element = layer
     return panelStack.add({
-      kind,
+      kind: ownKind,
       element,
       trigger: () => trigger.element,
       onEscape: () => close("escape"),

@@ -87,6 +87,18 @@ test.describe("the panel that has opened last", () => {
     })
   })
 
+  test("stays that when the application changes something about another one", async ({ open }) => {
+    await open("two-panels", { window: WINDOW, with: { first: true, kind: "panel" } }, async (page) => {
+      await set(page, { first: false })
+      await wait(page, 32)
+      await set(page, { second: true })
+      await wait(page, 32)
+      await set(page, { first: true })
+      await key(page, "Escape")
+      expect(await events(page)).toEqual([["onPress", "first escape"]])
+    })
+  })
+
   test("comes to the front without a change of the focus or of what is scrolled in it", async ({ open }) => {
     // A dialog opens below the panel, which is therefore brought to the front again.
     await open("two-panels", { window: WINDOW, with: { first: true, kind: "dialog" } }, async (page) => {
