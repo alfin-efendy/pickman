@@ -99,6 +99,27 @@ function gesturesIn(root: Root): Gestures {
     all.set(id, {})
   }
 
+  // A fieldset may be enabled again before the observer runs. A press through a label or the
+  // ground of a group (whose second element is the control) never reached the control's own listener.
+  function changed(records: MutationRecord[]) {
+    for (const { attributeName, target } of records) {
+      if (attributeName !== "disabled" || !(target instanceof window.Element)) continue
+      for (const gesture of all.values()) {
+        if (!gesture.target || gesture.liftedAt !== undefined) continue
+        const [, control] = gesture.target
+        if (!(control instanceof window.Element)) continue
+        if (
+          target === control ||
+          (target.matches("fieldset") &&
+            target.contains(control) &&
+            !target.querySelector(":scope > legend")?.contains(control))
+        )
+          gesture.target = undefined
+      }
+    }
+    look()
+  }
+
   /** Calls off what is no more as it was when it began. */
   function look() {
     for (const gesture of all.values()) {
@@ -142,7 +163,7 @@ function gesturesIn(root: Root): Gestures {
       stopWatching?.()
       stopWatching = undefined
     } else if (!stopWatching) {
-      const changes = new MutationObserver(look)
+      const changes = new MutationObserver(changed)
       const what = { subtree: true, childList: true, characterData: true, attributes: true }
       const ends = rootsOf(root).map((one) => {
         changes.observe(one, what)

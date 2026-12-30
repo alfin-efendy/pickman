@@ -347,6 +347,34 @@ test.describe("a Label that stands alone", () => {
   })
 })
 
+test("a fieldset disabled for one turn cancels the press through a label or a group text", async ({
+  open,
+}) => {
+  const trials = [
+    { pageName: "labels", control: "switch", at: ".pm-label", wrap: "#it" },
+    { pageName: ROW, control: "switch", at: LABEL, wrap: ".pm-field" },
+    { pageName: ROW, control: "group", at: TEXT, wrap: ".pm-field" },
+  ]
+  for (const { pageName, control, at, wrap } of trials)
+    for (const legend of [true, false])
+      await open(pageName, { with: { control } }, async (page) => {
+        await page.locator(wrap).evaluate((it, legend) => {
+          const fieldset = document.createElement("fieldset")
+          it.before(fieldset)
+          const place = legend ? fieldset.appendChild(document.createElement("legend")) : fieldset
+          place.append(it)
+        }, legend)
+        const held = await hold(page, "mouse", at)
+        await page.locator("fieldset").evaluate((it: HTMLFieldSetElement) => {
+          it.disabled = true
+          it.disabled = false
+        })
+        await draw(page)
+        await held.up()
+        expect.soft(await told(page), `${at}, legend: ${legend}`).toHaveLength(legend ? 1 : 0)
+      })
+})
+
 test("a press on the text of a group belongs to its Input", async ({ open }) => {
   const changes: { [name: string]: Change } = {
     "nothing happens": { steps: [{}], counts: true },
