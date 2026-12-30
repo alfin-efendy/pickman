@@ -1,16 +1,23 @@
 //! Controls that come before another one in the order of Tab and are drawn behind it.
 
-use egui::{Context, FocusDirection, Id, LayerId, Ui};
+use egui::{Context, Event, FocusDirection, Id, Key, LayerId, Ui};
 
+use super::focus::focused_at_start;
 use super::kept::{keep, kept};
 
 /// egui goes with Tab from control to control in the order in which they are drawn. The Buttons before the Input of an
-/// Input Group are drawn behind it, because only then they know whether it is disabled. So they hold their places
-/// in that order before it, by the ids of the last frame.
+/// Input Group are drawn behind it, because only then they know whether it is disabled. Until then nobody knows either
+/// which of them are there. So nothing decides beforehand where Tab leads: a stand-in takes the focus in their place
+/// and hands it on when they are drawn, and a step back is worked out once more behind them.
 pub(crate) struct DrawnLate {
+    /// The id of the stand-in.
     id: Id,
-    /// Those that took the focus in the last frame.
-    stops: Vec<Id>,
+    /// Those that took the focus in the last frame, in their order.
+    last: Vec<Id>,
+    /// Where Tab leads in this pass.
+    way: Option<FocusDirection>,
+    /// What had the focus when this pass began.
+    from: Option<Id>,
 }
 
 /// The controls of the last frame that take the focus with Tab.
@@ -20,42 +27,45 @@ struct Stops(Vec<Id>);
 impl DrawnLate {
     /// Called where the controls stand in the order.
     pub fn stand_here(ui: &Ui, id: Id) -> Self {
-        let stops = kept::<Stops>(ui.ctx(), id).map_or_else(Vec::new, |Stops(stops)| stops);
-        for stop in &stops {
-            stand(ui.ctx(), *stop, ui.layer_id());
+        let ctx = ui.ctx();
+        let late = Self {
+            id,
+            last: kept::<Stops>(ctx, id).map_or_else(Vec::new, |Stops(last)| last),
+            way: tab(ctx),
+            from: focused_at_start(ctx),
+        };
+        let is_back = late.way == Some(FocusDirection::Previous);
+        match focused(ctx) {
+            // Tab has left the control before, or nothing had the focus.
+            None if !is_back => stand(ctx, id, ui.layer_id()),
+            // Nothing had the focus, and in the last frame the stand-in was the last one of the window.
+            Some(focused) if focused == id => {
+                step_back(ctx, id, ui.layer_id());
+                ctx.request_repaint();
+            }
+            // What stands before all of them has just been drawn. When another one of them comes before this one,
+            // it is known behind them.
+            Some(focused) if is_back && late.from == Some(focused) && late.last.contains(&focused) => {
+                stand(ctx, focused, ui.layer_id());
+            }
+            _ => {}
         }
-        Self { id, stops }
+        late
     }
 
     /// Draws them. `before` is the control that they come before, when it takes the focus.
     pub fn show<R>(self, ui: &mut Ui, before: Option<Id>, draw: impl FnOnce(&mut Ui) -> R) -> R {
         let ctx = ui.ctx().clone();
         let layer = ui.layer_id();
-        let focused = || ctx.memory(|memory| memory.focused());
-        let go_on = |from: Id| {
-            // egui gives the focus to the next control that is drawn, when the one that has it meets a Tab.
-            ctx.memory_mut(|memory| memory.move_focus(FocusDirection::Next));
-            stand(&ctx, from, layer);
-        };
-
-        // When Tab has just left the control before, egui waits for the next one, and that is not one of these. It
-        // gives the focus to a stand-in instead, who passes it on afterwards.
-        let stand_in = self.id.with("stand-in");
-        if before.is_some() {
-            stand(&ctx, stand_in, layer);
-        } else if let Some(stop) = focused().filter(|focused| self.stops.contains(focused)) {
-            // Tab has come to one that is disabled in this very frame.
-            let by_tab = ctx.memory(|memory| {
-                let is_new = !memory.had_focus_last_frame(stop);
-                is_new
-                    && memory
-                        .focused_via()
-                        .is_some_and(|via| via != FocusDirection::None)
-            });
-            if by_tab {
-                go_on(stop);
-            }
+        let via = ctx.memory(|memory| memory.focused_via());
+        let enters = focused(&ctx) == Some(self.id) && via == Some(FocusDirection::Next);
+        if enters {
+            step_on(&ctx, self.id, layer);
+        } else if before.is_some() && focused(&ctx).is_none() {
+            // When Tab has just left the control before, egui waits for the next one, and that is none of these.
+            stand(&ctx, self.id, layer);
         }
+        let leaves = !enters && focused(&ctx) == Some(self.id);
 
         let widgets =
             |ctx: &Context| ctx.viewport(|viewport| viewport.this_pass.widgets.get_layer(layer).count());
@@ -67,22 +77,110 @@ impl DrawnLate {
             stops.map(|widget| widget.id).collect()
         });
 
-        let is_gone = |id: &Id| self.stops.contains(id) && !stops.contains(id);
-        if focused() == Some(stand_in) {
-            go_on(stand_in);
-        } else if let Some(before) = before {
-            if focused().as_ref().is_some_and(is_gone) {
-                ctx.memory_mut(|memory| memory.request_focus(before));
+        if let Some(before) = before {
+            let now = focused(&ctx);
+            if enters && now.is_none() {
+                self.enter(&ctx, before, layer);
+            } else if leaves && now == Some(self.id) {
+                self.leave(&ctx, before, layer);
+            } else {
+                self.stay(&ctx, before, &stops, layer);
             }
-            // Shift and Tab go from the next control back to that one, and not to the last of these.
-            stand(&ctx, before, layer);
         }
         keep(&ctx, self.id, Stops(stops));
         drawn
     }
+
+    /// Tab has come, and none of them takes the focus. So it is the turn of the control that they come before. That
+    /// is drawn already, and learns of it in the next pass, as with every step back.
+    fn enter(&self, ctx: &Context, before: Id, layer: LayerId) {
+        stand(ctx, self.id, layer);
+        let from = self.from.unwrap_or(self.id);
+        ctx.memory_mut(|memory| memory.request_focus(from));
+        stand(ctx, before, layer);
+        step_back(ctx, from, layer);
+        stand(ctx, before, layer);
+        ctx.request_repaint();
+    }
+
+    /// Tab goes on from the control before, and must not come back to it.
+    fn leave(&self, ctx: &Context, before: Id, layer: LayerId) {
+        if ctx.memory(|memory| memory.had_focus_last_frame(before)) {
+            step_on(ctx, self.id, layer);
+            stand(ctx, before, layer);
+        } else {
+            stand(ctx, before, layer);
+            step_on(ctx, self.id, layer);
+        }
+    }
+
+    /// The focus is on one of them, on the control before or somewhere else.
+    fn stay(&self, ctx: &Context, before: Id, stops: &[Id], layer: LayerId) {
+        let now = focused(ctx);
+        let is_back = self.way == Some(FocusDirection::Previous);
+        let is_gone = |id: &Id| self.last.contains(id) && !stops.contains(id);
+        if let Some(gone) = now.filter(is_gone) {
+            if !is_back {
+                let mut behind = self.last.iter().skip_while(|stop| **stop != gone);
+                let next = behind.find(|stop| self.way.is_some() && stops.contains(stop));
+                ctx.memory_mut(|memory| {
+                    memory.move_focus(FocusDirection::None);
+                    memory.request_focus(next.copied().unwrap_or(before));
+                });
+            }
+        } else if let Some(now) = now.filter(|now| is_back && self.from == Some(*now)) {
+            // egui took what was drawn last before it.
+            let order = stops.iter().copied().chain([before]);
+            let mut order = order.take_while(|stop| *stop != now);
+            let is_one_of_them = now == before || stops.contains(&now);
+            if let Some(wanted) = order.by_ref().last().filter(|_| is_one_of_them) {
+                stand(ctx, wanted, layer);
+                step_back(ctx, now, layer);
+            }
+        }
+        // Shift and Tab go from the next control back to that one, and not to the last of these.
+        stand(ctx, before, layer);
+    }
+}
+
+fn focused(ctx: &Context) -> Option<Id> {
+    ctx.memory(|memory| memory.focused())
+}
+
+/// Where Tab leads in this pass. As in egui, the last one counts.
+fn tab(ctx: &Context) -> Option<FocusDirection> {
+    ctx.input(|input| {
+        input.events.iter().rev().find_map(|event| match event {
+            Event::Key {
+                key: Key::Tab,
+                pressed: true,
+                modifiers,
+                ..
+            } if !modifiers.any() => Some(FocusDirection::Next),
+            Event::Key {
+                key: Key::Tab,
+                pressed: true,
+                modifiers,
+                ..
+            } if modifiers.shift_only() => Some(FocusDirection::Previous),
+            _ => None,
+        })
+    })
 }
 
 /// Takes a place in the order of Tab.
 fn stand(ctx: &Context, id: Id, layer: LayerId) {
     ctx.memory_mut(|memory| memory.interested_in_focus(id, layer));
+}
+
+/// The focus goes from this one to the next control that is drawn.
+fn step_on(ctx: &Context, from: Id, layer: LayerId) {
+    ctx.memory_mut(|memory| memory.move_focus(FocusDirection::Next));
+    stand(ctx, from, layer);
+}
+
+/// In the next pass, the focus goes from this one to the control that stood before it last.
+fn step_back(ctx: &Context, from: Id, layer: LayerId) {
+    ctx.memory_mut(|memory| memory.move_focus(FocusDirection::Previous));
+    stand(ctx, from, layer);
 }

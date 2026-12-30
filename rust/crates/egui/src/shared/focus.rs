@@ -35,6 +35,13 @@ pub(crate) fn has_focus_inside(ctx: &Context, control: Id) -> bool {
     })
 }
 
+/// What had the focus when this pass began, before any control was drawn and Tab led on from there.
+pub(super) fn focused_at_start(ctx: &Context) -> Option<Id> {
+    let source = ctx.plugin_opt::<Source>()?;
+    let source = source.lock();
+    source.windows.get(&ctx.viewport_id())?.at_start
+}
+
 /// Gives a control the focus because the pointer has pressed it.
 pub fn focus_by_pointer(ctx: &Context, id: Id) {
     ctx.memory_mut(|memory| memory.request_focus(id));
@@ -63,6 +70,8 @@ struct OfWindow {
     focused: Option<Id>,
     /// Whether the pointer brought it there.
     is_by_pointer: bool,
+    /// What had it when this pass began.
+    at_start: Option<Id>,
 }
 
 impl OfWindow {
@@ -84,6 +93,8 @@ impl Plugin for Source {
             self.windows
                 .retain(|window, _| input.raw.viewports.contains_key(window));
         });
+        let (window, focused, _) = now(ui.ctx());
+        self.windows.entry(window).or_default().at_start = focused;
     }
 
     fn on_end_pass(&mut self, ui: &mut Ui) {
