@@ -295,20 +295,42 @@ for (const name of BOTH) {
     })
 
     test("is changed without a caret inside a character that one sees as one", async ({ open }) => {
-      // Two halves, and a family of three with what joins them.
-      for (const [emoji, inside] of [
+      // Two halves, a family of three with what joins them, and a letter with its accent behind it.
+      for (const [letter, inside] of [
         ["😀", 1],
         ["👩‍👩‍👧", 3],
+        ["e\u0301", 1],
       ] as const)
         await open("rewritten", { with: { kind, text: "a".repeat(1 + inside) } }, async (page) => {
           await field(page).focus()
           await page.keyboard.press("End")
-          await set(page, { text: `a${emoji}b` })
-          const behind = 1 + emoji.length
-          expect(await held(page)).toEqual({ value: `a${emoji}b`, from: behind, to: behind })
+          await set(page, { text: `a${letter}b` })
+          expect(await held(page)).toEqual({ value: `a${letter}b`, from: 1, to: 1 })
           await type(page, "x")
-          expect((await held(page)).value).toBe(`a${emoji}xb`)
+          expect((await held(page)).value).toBe(`ax${letter}b`)
         })
+    })
+
+    test("is changed with a selection that begins and ends between two characters", async ({ open }) => {
+      const select = (page: Page, from: number, to: number) =>
+        field(page).evaluate((element: HTMLInputElement, at) => element.setSelectionRange(...at), [
+          from,
+          to,
+        ] as const)
+      await open("rewritten", { with: { kind, text: "aaaaaaaa" } }, async (page) => {
+        await field(page).focus()
+        // Both ends would split one, then only the second, and then none.
+        for (const [from, to, first, last] of [
+          [2, 5, 1, 4],
+          [1, 5, 1, 4],
+          [1, 6, 1, 6],
+        ] as const) {
+          await set(page, { text: "aaaaaaaa" })
+          await select(page, from, to)
+          await set(page, { text: "a😀b😀c" })
+          expect(await held(page)).toEqual({ value: "a😀b😀c", from: first, to: last })
+        }
+      })
     })
 
     for (const change of [{ readOnly: true }, { disabled: true }])

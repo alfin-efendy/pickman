@@ -67,14 +67,11 @@ const hasFocus = (element: Element): boolean => rootOf(element).activeElement ==
 const characters = new Intl.Segmenter()
 
 /**
- * The same place in another text, or behind the character that lies there now, such as an emoji: the next letter
- * would split it. The end when the text is shorter.
+ * The same place in another text, or in front of the character that lies there now, such as an emoji: the next
+ * letter would split it. The end when the text is shorter.
  */
-function placeIn(text: string, at: number): number {
-  const there = characters.segment(text).containing(at)
-  if (!there) return text.length
-  return there.index === at ? at : there.index + there.segment.length
-}
+const placeIn = (text: string, at: number): number =>
+  characters.segment(text).containing(at)?.index ?? text.length
 
 /** Shows a text. The caret of the user stays, or stands at the end when the text is shorter now. */
 function write(element: Field, text: string): void {
