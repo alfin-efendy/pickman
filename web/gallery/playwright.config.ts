@@ -13,6 +13,7 @@ const IN_EACH = [
   "focus.spec.ts",
   "groups.spec.ts",
   "label.spec.ts",
+  "panels.spec.ts",
   "popover.spec.ts",
   "row.spec.ts",
   "runner/steps.spec.ts",

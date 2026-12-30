@@ -6,6 +6,7 @@ import { panelStack, type OpenPanel, type PanelKind } from "./panel-stack"
 function elementIn(window: EventTarget, inside?: HTMLElement): HTMLElement {
   const element = {
     ownerDocument: { defaultView: window },
+    getRootNode: () => ({}),
     around: inside,
     contains(other: { around?: unknown } | undefined): boolean {
       return other !== undefined && (other === element || element.contains(other.around as typeof other))

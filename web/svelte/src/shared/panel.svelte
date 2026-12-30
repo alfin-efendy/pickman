@@ -66,15 +66,27 @@
   setFieldScope({})
   setTriggerScope({})
 
-  /** The panel in which this one stands, if any. */
+  /** What a panel knows of one that stands in it, and that one of the panel around it. */
+  type Other = {
+    readonly isOpen: boolean
+    /** The panels that stand in it, also on their way out. */
+    readonly inside: Set<Other>
+    /** Shows it in front of all others. */
+    comeForward: () => void
+  }
   const AROUND = "pickman panel around"
-  const around = getContext<{ readonly isOpen: boolean } | undefined>(AROUND)
+  const around = getContext<Other | undefined>(AROUND)
   const open = $derived(wanted && (around?.isOpen ?? true))
-  setContext(AROUND, {
+  const self: Other = {
     get isOpen() {
       return open
     },
-  })
+    inside: new Set(),
+    comeForward,
+  }
+  setContext(AROUND, self)
+  around?.inside.add(self)
+  onDestroy(() => around?.inside.delete(self))
 
   const start = (passage: Passage) => untrack(() => startOf(passage, open))
   const { opacity: fades, scale: grows, away: goes } = untrack(() => motion)
@@ -186,16 +198,28 @@
       trigger: () => trigger.element,
       onEscape: () => close("escape"),
       onPressOutside: () => close("outside"),
-      raise: () => {
-        element.hidePopover()
-        element.showPopover()
-      },
+      raise: comeForward,
     })
   })
 
   $effect(() => {
     if (wanted && !open) untrack(() => close("gone"))
   })
+
+  /**
+   * The browser has the panels of the page in the order in which they were shown. So this hides it and shows it
+   * again, before anything is drawn, and takes along what is on its way out in it: the stack knows that no more.
+   */
+  function comeForward() {
+    if (!layer?.isConnected) return
+    const there = focusedAround(layer)
+    const isLined = there?.matches(":focus-visible")
+    layer.hidePopover()
+    layer.showPopover()
+    // An element with `autofocus` takes the focus each time.
+    if (there && focusedAround(layer) !== there) giveFocus(there as HTMLElement, isLined)
+    for (const inner of self.inside) if (!inner.isOpen) inner.comeForward()
+  }
 
   /** Nothing on the page lies over it or cuts it off there. A server and a page without scripts do without. */
   const inTopLayer: Attachment<HTMLElement> = (layer) => {

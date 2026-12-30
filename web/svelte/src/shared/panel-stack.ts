@@ -50,6 +50,26 @@ function set(panels: readonly OpenPanel[]): void {
   for (const update of followers) update()
 }
 
+/** When each panel came to the front of the screen: the later, the further in front. */
+const shown = new WeakMap<HTMLElement, number>()
+let latest = 0
+const cameForward = (element: HTMLElement) => void shown.set(element, ++latest)
+const lastShown = ({ element }: OpenPanel) => shown.get(element) ?? 0
+
+function raise(panel: OpenPanel): void {
+  panel.raise?.()
+  cameForward(panel.element)
+}
+
+/** The screen has them in the order of the stack. Only what lies too far behind comes to the front again. */
+function arrange(): void {
+  let below = 0
+  for (const panel of open) {
+    if (lastShown(panel) < below) raise(panel)
+    below = lastShown(panel)
+  }
+}
+
 /**
  * The panels of all windows of this page. Only a browser adds to it, so on a server it is empty for
  * everybody. What reads it on a page follows it.
@@ -69,12 +89,22 @@ export const panelStack = {
   /** Puts a panel into its place. What it gives back takes the panel out again. */
   add(panel: OpenPanel): () => void {
     set(withOne(open, panel))
-    for (const above of open.slice(open.indexOf(panel) + 1)) above.raise?.()
+    // One that the stack does not know has just been shown. One that turns round lies where it was, maybe
+    // behind another one that is still on its way out.
+    if (!shown.has(panel.element)) cameForward(panel.element)
+    else if (lastShown(panel) < latest) raise(panel)
+    arrange()
     const deafen = listen(panel.element.ownerDocument.defaultView!)
     return () => {
       set(open.filter((other) => other !== panel))
       deafen()
     }
+  },
+
+  /** An element has been shown again after the application moved it, and lies in front of all others. */
+  showed(element: HTMLElement): void {
+    cameForward(element)
+    arrange()
   },
 }
 
