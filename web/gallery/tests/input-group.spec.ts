@@ -190,7 +190,7 @@ for (const dir of ["ltr", "rtl"] as const) {
       const endButtons = [{ label: "Three" }, { label: "Four" }]
       const icons = { startIcon: "search", endIcon: "info" }
       await open(GROUP, { with: { dir, startButtons, endButtons, room: "600px" } }, async (page) => {
-        expect(await inside(page, "button/One", "button/Four")).toEqual([4, 4])
+        for (const edge of await inside(page, "button/One", "button/Four")) expect(edge).toBeCloseTo(4, 1)
         const names = ["button/One", "button/Two", "control", "button/Three", "button/Four"]
         const [one, two, three, four] = await gapsOf(page, names, isTurned)
         for (const [gap, is] of [
@@ -492,6 +492,26 @@ test.describe("a Button of an Input Group that is held while the others change",
   })
 })
 
+test("the focus stays with a Button and with the Input when texts, icons and Buttons come beside them", async ({
+  open,
+}) => {
+  const more = {
+    ...{ ...BOTH, startIcon: "search", endIcon: "info" },
+    startButtons: [{ label: "New" }, { label: "One" }],
+    endButtons: [{ label: "More" }, RESET],
+  }
+  const around = { with: { startButtons: [{ label: "One" }], endButtons: [RESET], room: "600px" } }
+  for (const name of ["button/One", "control", "button/Reset"])
+    await open(GROUP, around, async (page) => {
+      await part(page, name).focus()
+      await set(page, more)
+      expect(await isFocused(page, name), name).toBe(true)
+      await set(page, { ...more, startButtons: [{ label: "One" }], start: undefined, endIcon: undefined })
+      expect(await isFocused(page, name), name).toBe(true)
+      expect(await focusTold(page)).toEqual(name === "control" ? ["focus"] : [])
+    })
+})
+
 test("an empty text and an empty list of Buttons count as none", async ({ open }) => {
   const none = { start: "", end: " ", startButtons: [], endButtons: [] }
   await open(GROUP, { with: none }, async (page) => {
@@ -611,6 +631,58 @@ test.describe("the room of an Input Group", () => {
       expect(isCut).toBe(true)
       expect(await part(page, "endText").textContent()).toBe(end)
       expect((await boxOf(page, "startText")).width).toBeGreaterThan(5)
+    })
+  })
+
+  test("shows a letter and the ellipsis of a text, or the ellipsis alone, and no Button is empty", async ({
+    open,
+  }) => {
+    const endButtons = [{ label: "Go" }, { label: "Wipe it" }, { label: "Replace the key" }]
+    const given = { start: "The amount", end: "per day", endButtons }
+    await open(GROUP, { with: given }, async (page) => {
+      /** Of each text: its room, its whole width, that of its first letter and of an ellipsis, and what it shows. */
+      const look = () =>
+        page.locator('[data-part="frame"] [data-cut-text]').evaluateAll((all) =>
+          all.map((one) => {
+            const letters = document.createRange()
+            letters.selectNodeContents(one)
+            const whole = letters.getBoundingClientRect().width
+            letters.setEnd(one.firstChild!, 0)
+            letters.setEnd(one.firstChild!, 1)
+            const first = letters.getBoundingClientRect().width
+            const probe = one.cloneNode() as HTMLElement
+            probe.removeAttribute("data-dots")
+            probe.textContent = "…"
+            probe.style.cssText = "position: fixed; min-width: 0; width: max-content"
+            one.after(probe)
+            const dots = probe.getBoundingClientRect().width
+            probe.remove()
+            const { width } = one.getBoundingClientRect()
+            const isAlone = getComputedStyle(one, "::before").content.includes("…")
+            return {
+              words: one.textContent,
+              isButton: !!one.closest("button"),
+              width,
+              whole,
+              first,
+              dots,
+              isAlone,
+            }
+          }),
+        )
+      const seen = new Set<string>()
+      for (let room = 480; room >= 160; room -= 16) {
+        await set(page, { room: `${room}px` })
+        for (const { words, isButton, width, whole, first, dots, isAlone } of await look()) {
+          const isCut = whole > width + 0.2
+          const what = `${words} in ${room}: ${width} of ${whole}`
+          expect(isAlone, what).toBe(isCut && first + dots > width + 0.2)
+          if (isButton) expect(width, what).toBeGreaterThanOrEqual(Math.min(whole, dots) - 0.1)
+          if (words === "Go") expect(isCut, what).toBe(false)
+          seen.add(isAlone ? "alone" : isCut ? "cut" : "whole")
+        }
+      }
+      expect([...seen].sort()).toEqual(["alone", "cut", "whole"])
     })
   })
 

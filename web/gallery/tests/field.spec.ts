@@ -207,6 +207,22 @@ test.describe("an error of a Field", () => {
     })
   })
 
+  test("goes on with its movement when the control becomes another one", async ({ open }) => {
+    await open(FIELD, {}, async (page) => {
+      await set(page, { error: ERROR })
+      await wait(page, 48)
+      const before = await drawn(page)
+      await set(page, { control: "switch" })
+      expect(await drawn(page)).toEqual(before)
+      await wait(page, 48)
+      const { opacity } = await drawn(page)
+      expect(opacity).toBeGreaterThan(before.opacity)
+      expect(opacity).toBeLessThan(1)
+      await settle(page)
+      expect(await said(page)).toEqual([ERROR])
+    })
+  })
+
   test("that is empty is none, and so is an empty description", async ({ open }) => {
     await open(FIELD, { with: { error: "", description: "" } }, async (page) => {
       expect([await has(page, "error"), await has(page, "description")]).toEqual([false, false])
@@ -295,12 +311,20 @@ test.describe("a screen reader hears an error", () => {
 
   test("not when it is gone again at once", async ({ open }) => {
     await open(FIELD, {}, async (page) => {
-      await page.evaluate(async (error) => {
-        await stage.set({ error })
-        await stage.set({ error: undefined })
-      }, ERROR)
-      await settle(page)
-      expect(await said(page)).toEqual([])
+      for (const isLater of [false, true]) {
+        await page.evaluate(
+          async ({ error, isLater }) => {
+            await stage.set({ error })
+            const goes = () => stage.set({ error: undefined })
+            if (isLater) requestAnimationFrame(goes)
+            else await goes()
+          },
+          { error: ERROR, isLater },
+        )
+        await settle(page)
+        await expect(part(page, "error")).toHaveCount(0)
+        expect(await said(page)).toEqual([])
+      }
       await set(page, { error: ERROR })
       await settle(page)
       expect(await said(page)).toEqual([ERROR])
@@ -348,6 +372,17 @@ test.describe("a screen reader hears an error", () => {
       await together(page, { error: ERROR, control: "switch" }, "[role=switch]")
       expect(await focused(page)).toBe("switch")
       expect(await said(page)).toEqual([])
+    })
+  })
+
+  test("of each of two Fields: with the one that gets the focus, and of the other by itself", async ({
+    open,
+  }) => {
+    const rows = ["blue", "red"].map((id) => ({ id, label: `Edit ${id}` }))
+    await open("fields-in-a-list", { with: { rows, kind: "group" } }, async (page) => {
+      const wrong = rows.map((row) => ({ ...row, error: `Mend ${row.id}.` }))
+      await together(page, { rows: wrong }, '[data-part="row/blue"] input')
+      expect(await said(page)).toEqual(["Mend red."])
     })
   })
 
@@ -547,9 +582,9 @@ for (const svelte of ["newest", "oldest"] as const)
     test("leaves the focus where it is when its scripts come, and says nothing of its first error", async ({
       asleep: { page, wake },
     }) => {
-      await input(page, "own").click()
+      await input(page, "limit").click()
       await wake()
-      expect(await isThere(page, "own")).toBe(true)
+      expect(await isThere(page, "limit")).toBe(true)
       const regions = page.locator("body > [role=status]")
       await expect(regions).toHaveCount(1)
       // An error that is new would have been said by then.
@@ -617,5 +652,75 @@ test("the texts of a Field have the colours and the sizes of the contract", asyn
     expect(await look("description")).toEqual([await colorOf(page, "muted-foreground"), "12px", "16px"])
     await set(page, { error: ERROR })
     expect(await look("error")).toEqual([await colorOf(page, "destructive-text"), "12px", "16px"])
+  })
+})
+
+test.describe("a list of Fields", () => {
+  const LIST = "fields-in-a-list"
+  const [blue, red] = [
+    { id: "blue", label: "Edit blue" },
+    { id: "red", label: "Edit red" },
+  ]
+  const at = async (page: Page, selector: string) => {
+    const { x, y, width, height } = (await page.locator(selector).boundingBox())!
+    return { x: x + width / 2, y: y + height / 2 }
+  }
+
+  for (const keyed of [true, false])
+    test(`that is turned round while a part of one is held does nothing to another, ${keyed ? "with" : "without"} keys`, async ({
+      open,
+    }) => {
+      const held = [
+        { kind: "switch", what: "label" },
+        { kind: "group", what: '[data-part="startText"]' },
+        // Without a key, the application itself says that the same Button stands there still.
+        ...(keyed ? [{ kind: "group", what: "button" }] : []),
+      ]
+      for (const { kind, what } of held)
+        await open(LIST, { with: { rows: [blue, red], kind, keyed } }, async (page) => {
+          const point = await at(page, `[data-part="row/blue"] ${what}`)
+          await page.mouse.move(point.x, point.y)
+          await page.mouse.down()
+          await set(page, { rows: [red, blue] })
+          await page.mouse.up()
+          await draw(page)
+          expect(await events(page), what).toEqual([])
+          // The next press is one of its own.
+          await page.mouse.click(point.x, point.y)
+          await draw(page)
+          expect(await events(page), what).toEqual([[what.startsWith("[") ? "onOther" : "onPress", "red"]])
+        })
+    })
+
+  test("does nothing with a press that was called off once, though all is as before", async ({ open }) => {
+    for (const { kind, what } of [
+      { kind: "switch", what: "label" },
+      { kind: "group", what: '[data-part="startText"]' },
+      { kind: "group", what: "button" },
+    ])
+      for (const isOffFirst of [false, true])
+        await open(LIST, { with: { rows: [{ ...blue, disabled: isOffFirst }], kind } }, async (page) => {
+          const point = await at(page, `[data-part="row/blue"] ${what}`)
+          await page.mouse.move(point.x, point.y)
+          await page.mouse.down()
+          if (!isOffFirst) await set(page, { rows: [{ ...blue, disabled: true }] })
+          await set(page, { rows: [blue] })
+          await page.mouse.up()
+          await draw(page)
+          expect(await events(page), `${what}, ${isOffFirst}`).toEqual([])
+        })
+  })
+
+  test("takes in another Field with an error, which stands there and is not said", async ({ open }) => {
+    await open(LIST, { with: { rows: [{ ...blue, label: "Name" }] } }, async (page) => {
+      const rows = [
+        { id: "green", label: "Name", error: ERROR },
+        { ...blue, label: "Name" },
+      ]
+      await set(page, { rows })
+      expect(await styleOf(page, "error", "opacity", "translate")).toEqual(["1", "none"])
+      await settle(page)
+      expect(await said(page)).toEqual([])
+    })
   })
 })

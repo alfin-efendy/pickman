@@ -150,6 +150,15 @@ test("both texts of a group are announced with its Input, once and whole, and wi
   })
 })
 
+test("a Button without room for a letter keeps its whole name", async ({ open }) => {
+  const endButtons = [{ label: "Replace the key" }, { label: "Wipe it" }]
+  await open(GROUP, { with: { endButtons, room: "110px" } }, async (page) => {
+    expect(await page.locator("[data-dots]").count()).toBe(2)
+    const names = (await toldOf(page, "button")).map(({ name }) => name)
+    for (const { label } of endButtons) expect(names).toContain(label)
+  })
+})
+
 test.describe("a finger", () => {
   const user = FINGER
   const two = [{ label: "Save" }, { label: "Wipe" }]
@@ -189,6 +198,33 @@ test.describe("a finger", () => {
       expect(await pressed(page)).toEqual([])
       expect(await isFocused(page)).toBe(false)
     })
+  })
+
+  test("that is held on a Field does nothing to another one that comes below it", async ({ open }) => {
+    const [blue, red] = [
+      { id: "blue", label: "Edit blue" },
+      { id: "red", label: "Edit red" },
+    ]
+    for (const keyed of [true, false])
+      for (const { kind, what } of [
+        { kind: "switch", what: "label" },
+        { kind: "group", what: '[data-part="startText"]' },
+        ...(keyed ? [{ kind: "group", what: "button" }] : []),
+      ])
+        await open("fields-in-a-list", { with: { rows: [blue, red], kind, keyed }, user }, async (page) => {
+          const { x, y, width, height } = (await page
+            .locator(`[data-part="row/blue"] ${what}`)
+            .boundingBox())!
+          const touch = await finger(page)
+          await touch.down({ x: x + width / 2, y: y + height / 2 })
+          await set(page, { rows: [red, blue] })
+          await touch.up()
+          await settle(page)
+          expect(await events(page), `${what}, ${keyed}`).toEqual([])
+          await touch.down({ x: x + width / 2, y: y + height / 2 })
+          await touch.up()
+          await expect.poll(async () => (await events(page)).map(([, id]) => id)).toEqual(["red"])
+        })
   })
 
   test("that is held when the group becomes disabled does nothing", async ({ open }) => {

@@ -16,6 +16,7 @@ import Cut from "./cut.svelte"
 import DropZone from "./drop-zone.svelte"
 import FieldsInACard from "./fields-in-a-card.svelte"
 import FieldsInAForm from "./fields-in-a-form.svelte"
+import FieldsInAList from "./fields-in-a-list.svelte"
 import IconInAPill from "./icon-in-a-pill.svelte"
 import InAField from "./in-a-field.svelte"
 import InAFieldset from "./in-a-fieldset.svelte"
@@ -53,6 +54,7 @@ const compositions: { [name: string]: Component<any> } = {
   "drop-zone": DropZone,
   "fields-in-a-card": FieldsInACard,
   "fields-in-a-form": FieldsInAForm,
+  "fields-in-a-list": FieldsInAList,
   "icon-in-a-pill": IconInAPill,
   "in-a-field": InAField,
   "in-a-fieldset": InAFieldset,
