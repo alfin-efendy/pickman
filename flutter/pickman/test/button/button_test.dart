@@ -674,6 +674,51 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('draws the ellipsis alone when not even one letter fits', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      for (final direction in TextDirection.values) {
+        for (final room in [8.0, 14.0, 22.0, 28.0]) {
+          await tester.pumpWidget(
+            app(
+              SizedBox(
+                width: 40 + room,
+                child: const PmButton(label: long),
+              ),
+              direction: direction,
+            ),
+          );
+          final place = tester.getRect(find.text(long));
+          final shown = await shownBy(tester);
+          // Each letter is a square of 14. Below 28 only the ellipsis is drawn.
+          expect(shown.at(place.center), PmColors.light.primaryOn);
+          if (room == 22) {
+            expect(
+              shown.at(place.centerLeft + const Offset(2, 0)),
+              PmColors.light.primaryFill,
+            );
+            expect(
+              shown.at(place.centerRight - const Offset(2, 0)),
+              PmColors.light.primaryFill,
+            );
+          }
+          if (room == 28) {
+            expect(
+              shown.at(place.centerLeft + const Offset(2, 0)),
+              PmColors.light.primaryOn,
+            );
+            expect(
+              shown.at(place.centerRight - const Offset(2, 0)),
+              PmColors.light.primaryOn,
+            );
+          }
+          expect(announced(tester, button).label, long);
+        }
+      }
+      semantics.dispose();
+    });
+
     testWidgets(
       'leaves the Button as wide as its content where there is room',
       (tester) async {

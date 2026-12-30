@@ -441,18 +441,27 @@ void main() {
           (
             'two thirds, with icons that keep their size',
             2,
-            320,
+            390,
             withAll,
-            [(withIcon('Reset'), 200 / 3), (withIcon('Apply'), 200 / 3)],
-            {'USD': 200 / 6, 'day': 0},
-            200 / 6,
+            [(withIcon('Reset'), 90), (withIcon('Apply'), 90)],
+            {'USD': 45, 'day': 0},
+            45,
           ),
           (
-            'more than two thirds only for their paddings and icons',
+            'more than two thirds for paddings, icons and ellipses',
             2,
-            260,
+            320,
             withAll,
-            [(withIcon('Reset'), 58), (withIcon('Apply'), 58)],
+            [(withIcon('Reset'), 82), (withIcon('Apply'), 82)],
+            {'USD': 18, 'day': 0},
+            18,
+          ),
+          (
+            'their least width with a narrow Input beside them',
+            2,
+            308,
+            withAll,
+            [(withIcon('Reset'), 82), (withIcon('Apply'), 82)],
             {'USD': 12, 'day': 0},
             12,
           ),
@@ -499,6 +508,68 @@ void main() {
         });
       }
     }
+
+    testWidgets('keeps the ellipsis of each Button even where the row is cut', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final direction in TextDirection.values) {
+        for (final width in [260.0, 60.0]) {
+          await tester.pumpWidget(
+            show(
+              withAll([withIcon('Reset'), withIcon('Apply')]),
+              width: width,
+              direction: direction,
+            ),
+          );
+          // 24 padding, 28 icon, 6 gap and 24 ellipsis.
+          for (final label in ['Reset', 'Apply']) {
+            expect(tester.getSize(button(label)).width, 82);
+            expect(tester.getSize(find.text(label)).width, 24);
+          }
+          expect(tester.getSize(input).width, 0);
+          expect(tester.getSize(find.text('USD')).width, 0);
+          expect(tester.getSize(find.text('day')).width, 0);
+          expect(tester.takeException(), isNull);
+        }
+      }
+    });
+
+    testWidgets('draws an ellipsis for both a Button and a text beside it', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final direction in TextDirection.values) {
+        for (final width in [240.0, 320.0]) {
+          await tester.pumpWidget(
+            show(
+              withText([small('Go'), small('Replace the key')]),
+              width: width,
+              direction: direction,
+            ),
+          );
+          final shown = await shownBy(tester);
+          expect(
+            shown.at(tester.getCenter(find.text('per day'))),
+            light.mutedForeground,
+          );
+          if (width == 240) {
+            for (final label in ['Go', 'Replace the key']) {
+              expect(
+                shown.at(tester.getCenter(find.text(label))),
+                light.foreground,
+              );
+              expect(allAnnouncedAs(tester, label), hasLength(1));
+            }
+          }
+          expect(announcedAs(tester, 'Daily limit').hint, 'per day');
+        }
+      }
+      semantics.dispose();
+    });
 
     testWidgets('holds all of it at any width and text size', (tester) async {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

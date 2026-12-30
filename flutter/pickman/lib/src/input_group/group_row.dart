@@ -19,7 +19,7 @@ typedef GroupEnd = ({double padding, double gap});
 /// The icons, the paddings and the gaps take what they need. Of the room that they leave:
 ///
 /// - the Buttons take what they need, and together at most two thirds. When that is too little they get
-///   narrower, the widest ones first, but none narrower than its paddings and its icons;
+///   narrower, the widest ones first, but none narrower than its paddings, icons and ellipsis;
 /// - the texts together take at most half of what is left then, the first one first;
 /// - the Input takes all the rest.
 ///
@@ -161,7 +161,8 @@ class _RenderGroupRow extends RenderBox
     ];
     var needed = 0.0;
     for (final button in buttons) {
-      fit(button, room);
+      // Measure it whole: even when the room is zero the Button keeps its least width.
+      fit(button, double.infinity);
       needed += sizes[button]!.width;
     }
     final forButtons = room * _shareOfButtons;

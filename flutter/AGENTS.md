@@ -117,8 +117,9 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
   way. A new scope of this kind gets its `none` in `_drawPanel`, as every scope there.
 - `LeadingPress` is a press that only leads to a control, as that on a Label. Take it and not `onTap` of a
   `GestureDetector`, which also counts when the finger lets go a little outside.
-- `CutText` tells who asks for its least width that it needs none. So `getMinIntrinsicWidth` of a Button is its
-  paddings and icons.
+- `CutText` needs only the width of an ellipsis, or its own width if that is less. So `getMinIntrinsicWidth` of a
+  Button holds its paddings, icons and ellipsis. Where not one letter fits, `CutText` draws the ellipsis alone;
+  the text itself stays whole for a screen reader.
 - A press gives the control the focus, without the focus line. The line shows only when the last thing the
   user touched was a key, so an application or a Label that moves the focus does nothing for it.
 - `PressScale` stands inside the builder, around what shrinks: all of a Button, only the thumb of a Switch.
