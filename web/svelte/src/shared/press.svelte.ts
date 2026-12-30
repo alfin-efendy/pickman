@@ -66,8 +66,6 @@ export function pressable(options: PressOptions): Pressable {
   // every browser tells of a pointer or a key on what is disabled, so from the first time on that it takes no press,
   // only what was seen to go down here counts when it is let go.
   let hasStopped = false
-  /** The pointer that has just let go of the control, when its press counts. */
-  let lifted: number | undefined
   /** The key that went down on the control, until it lets go. */
   let held: string | undefined
   /** When a pointer let go whose press does not count, until its click has come. */
@@ -81,35 +79,53 @@ export function pressable(options: PressOptions): Pressable {
     const hasFocus = () => (element.getRootNode() as Document | ShadowRoot).activeElement === element
 
     function letGo(event: PointerEvent) {
-      if (event.pointerId === pointer) {
-        lifted = pointer
-        pointer = undefined
-      }
+      if (event.pointerId === pointer) pointer = undefined
       if (pointer === undefined) forgetPointer()
     }
 
-    /** Comes behind `letGo`, and right before the click. */
+    let waitsForDown = false
     function goUp(event: PointerEvent) {
-      if (!hasStopped || event.pointerId === lifted) return
-      lostAt = event.timeStamp
-      // One that came from elsewhere gives no click. The next pointer is another press, wherever it goes down.
-      if (pointer !== undefined) return
-      forgetPointer()
-      forgetPointer = on(windowOf(element), "pointerdown", () => (lostAt = undefined), {
-        capture: true,
-        once: true,
-      })
+      if (waitsForDown && event.isPrimary && event.button === 0) lostAt = event.timeStamp
     }
 
     $effect(() => {
-      if (takesPress) return
-      hasStopped = true
-      pointer = lifted = held = undefined
-      forgetPointer()
+      if (!takesPress) {
+        hasStopped = waitsForDown = true
+        pointer = held = undefined
+        forgetPointer()
+        return
+      }
+      if (!waitsForDown) return
+      // Only until the next press. An application may stop either pointer event before the control hears it,
+      // and the browser still sends the click. A new press anywhere, also on a label, ends the wait.
+      const page = windowOf(element)
+      const up = on(
+        page,
+        "pointerup",
+        (event) => {
+          if (event.composedPath().includes(element)) goUp(event)
+        },
+        { capture: true },
+      )
+      const down = on(
+        page,
+        "pointerdown",
+        (event) => {
+          if (!event.isPrimary || event.button !== 0) return
+          waitsForDown = false
+          lostAt = undefined
+          end()
+        },
+        { capture: true },
+      )
+      function end() {
+        up()
+        down()
+      }
+      return end
     })
 
     function goDown(event: PointerEvent) {
-      lifted = lostAt = undefined
       if (givesWay(element, event)) return
       isLined = false
       if (event.button !== 0 || !event.isPrimary || !takesPress) return
@@ -198,7 +214,8 @@ export function pressable(options: PressOptions): Pressable {
       // count them too.
       const isLost = lostAt !== undefined && event.timeStamp - lostAt < RIGHT_BEHIND
       const counts = !(isLost && event.isTrusted && event.detail > 0)
-      lostAt = undefined
+      // A script can click from mouseup, before the click that belongs to that pointer.
+      if (!counts) lostAt = undefined
       if (takesPress && counts) {
         options.onPress?.()
         return trigger.onPress?.(event.detail === 0)

@@ -208,6 +208,36 @@ test("a script presses a control that is enabled, whatever a pointer has done, a
     })
 })
 
+test("a click by script on mouseup does not let a cancelled press send the form too", async ({ open }) => {
+  await open("while-held", {}, async (page) => {
+    await mouseTo(page, await middle(page))
+    await page.mouse.down()
+    await set(page, { loading: true })
+    await set(page, { loading: false })
+    await controlOf(page).evaluate((it: HTMLElement) => {
+      it.addEventListener("mouseup", () => it.click(), { once: true })
+    })
+    await page.mouse.up()
+    await draw(page)
+    expect(await events(page)).toEqual(DOES.button)
+  })
+})
+
+for (const stopped of ["pointerdown", "pointerup"])
+  test(`a form that stops ${stopped} neither takes a press nor restores one`, async ({ open }) => {
+    await open("while-held", {}, async (page) => {
+      await page.locator("form").evaluate((form, stopped) => {
+        form.addEventListener(stopped, (event) => event.stopPropagation(), { capture: true })
+      }, stopped)
+      await mouseTo(page, await middle(page))
+      await page.mouse.down()
+      await set(page, { loading: true })
+      await set(page, { loading: false })
+      await page.mouse.up()
+      await expectOnlyTheNext(page, "button", stopped)
+    })
+  })
+
 test("a cancelled press that ends elsewhere takes nothing from the next one", async ({ open }) => {
   await open("while-held", { with: { kind: "button" } }, async (page) => {
     const { x, y } = await middle(page)
