@@ -15,8 +15,15 @@
 
   type Movement = { readonly from: number; readonly to: number; readonly transition: Transition }
 
-  /** How one of the two passes: from where to where, and with how much blur. It fades where its contract says so. */
-  export type Passing = { readonly y: Movement; readonly blur: Movement; readonly opacity?: Movement }
+  /**
+   * How one of the two passes: from where to where, and with how much blur. It fades where its contract says so, also
+   * under reduced motion, unless that lets it jump.
+   */
+  export type Passing = {
+    readonly y: Movement
+    readonly blur: Movement
+    readonly opacity?: Movement & { readonly reduced: string }
+  }
 
   export const widthOf = (element: HTMLElement | undefined) => element?.getBoundingClientRect().width ?? 0
 </script>
@@ -50,7 +57,7 @@
   const oldY = moving(0, "place")
   const oldBlur = moving(0, "place")
   const opacity = moving(1, "look")
-  const oldOpacity = moving(1, "look")
+  const oldOpacity = moving(1, untrack(() => leave.opacity?.reduced === "jump") ? "place" : "look")
   const width = moving(0, "place")
 
   /** The one that leaves, or has left. */

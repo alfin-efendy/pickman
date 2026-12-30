@@ -349,7 +349,7 @@ It is 24 high, with padding 8, gap 6, icon 12, radius `full` and text `micro`.
 | `success`, `warning`, `destructive` | `tint` of the family | `tintHover` of the family | `text` of the family |
 
 - `loading` shows a Spinner of 12 in place of the icon, and the badge's opacity goes from 1 to 0.6 and back every 1.6 s on `inOut`. Under reduced motion the opacity stays at 1.
-- On a new label, the old text leaves in `d120`, 8 upwards, and the new one enters from 8 below on `swap`. Each fades with its movement: the opacity of the old one goes from 1 to 0, and that of the new one from 0 to 1 and never above. The width follows on `glide`. On the web both texts blur by 3 while they pass.
+- On a new label, the old text leaves in `d120`, 8 upwards, and the new one enters from 8 below on `swap`. Each fades with its movement: the opacity of the old one goes from 1 to 0, and that of the new one from 0 to 1 and never above. The width follows on `glide`. On the web both texts blur by 3 while they pass. Under reduced motion the old text is gone at once, and only the new one fades in, in its place and without blur.
 - On a new variant only the colours move, in `d300`. A label that stays the same stands still. When both change, both happen.
 - It is announced as plain text. With `live` it has the role status, so that a new label is announced by itself. A Badge that shows the state of a connection is `live`, one that names a category is not.
 
@@ -770,7 +770,7 @@ Says that something happened, without a question. The kit has one place for toas
 - The time stops while the pointer is over the toast, while it has the focus, and while a modal panel is open. Under a modal panel, no toast can be pressed.
 - It enters with opacity and 8 from below in `d200` on `out`. It leaves the same way in `d160`.
 - A swipe sideways or down closes it past 48, or when it ends faster than 500 per second. It leaves in the direction of the swipe. Neither a swipe nor Escape closes a `loading` Toast.
-- An update changes the content like a Badge does, and starts the time again.
+- An update changes the content like a Badge does, with the same opacity and also under reduced motion, and starts the time again.
 - F6 moves the focus to the action of the front toast, or to the toast itself when it has none. A second F6 returns it. Escape closes the toast that has the focus, and the focus returns.
 - Role status, and alert for `error`. It announces its title and its description, not its action. The place is announced as "Notifications".
 
@@ -822,7 +822,7 @@ It closes the same way back, in `d160` on `out` instead of the spring. Opened fr
 - `loading` shows a Spinner of 16 instead of the chevron. The trigger keeps the focus and does not open.
 - Closed: Enter, Space, ArrowDown and ArrowUp open it. The active row is the chosen one, else the first, and with ArrowUp the last. A letter opens it and moves by type-ahead.
 - Open: the arrow keys move without `loop`, Home and End go to the ends, PageUp and PageDown move by ten rows. Enter and Space choose and close. Escape closes without a change. Tab closes without a change and moves on.
-- The focus moves to the active row and returns to the trigger on closing. It is the real focus and not an active descendant, because VoiceOver on iOS does not read that one. On opening, the chosen row is in view. Without an option, the open list itself has the focus.
+- The focus moves to the active row and returns to the trigger on closing. It is the real focus and not an active descendant, because VoiceOver on iOS does not read that one. On opening, the chosen row is in view. Without an option, the open list itself has the focus, and shows no focus line.
 - Roles combobox with the state expanded for the trigger, listbox, and option with the state selected.
 - **Flutter**: a card from the bottom with padding 8. Its first row is `label` in `subheading`, with the height and padding of a row. The rows follow.
 - **egui**: the list's height is calculated from its rows and passed in. It is never read back from the popup, because egui remembers the size of the first opening (egui issue 5225).

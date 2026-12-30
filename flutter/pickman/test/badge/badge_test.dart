@@ -127,13 +127,15 @@ void main() {
 
     for (final reduced in [false, true]) {
       testWidgets('lets the old one leave each time, also the next one'
-          '${reduced ? ' under reduced motion' : ''}', (tester) async {
+          '${reduced ? ', at once under reduced motion' : ''}', (tester) async {
         Widget at(String label) => app(PmBadge(label: label), reduced: reduced);
         await tester.pumpWidget(at('One'));
         for (final (old, label) in [('One', 'Two'), ('Two', 'Three')]) {
           await tester.pumpWidget(at(label));
+          if (reduced) expect(find.text(old), findsNothing);
           await tester.pump(ms60);
-          expect(seen(tester, old), inExclusiveRange(0, 1));
+          expect(seen(tester, label), inExclusiveRange(0, 1));
+          if (!reduced) expect(seen(tester, old), inExclusiveRange(0, 1));
           await tester.pumpAndSettle();
           expect(find.byType(Text), findsOneWidget);
         }
@@ -317,7 +319,8 @@ void main() {
     });
 
     testWidgets(
-      'is in its place at once under reduced motion, and only fades',
+      'fades in in its place under reduced motion, and the old one is gone at '
+      'once',
       (tester) async {
         await tester.pumpWidget(
           app(const PmBadge(label: 'Off'), reduced: true),
@@ -330,33 +333,30 @@ void main() {
           final text = of(tester, 'Switched on');
           expect(text.center, tester.getCenter(badge));
           expect(tester.getSize(badge).width, text.width + 16);
-          expect(of(tester, 'Off').center.dy, text.center.dy - 8);
-          final left = curveAt(motion.curveOut, at / 120);
-          expect(seen(tester, 'Off'), closeTo(1 - left, 0.001));
+          expect(find.text('Off'), findsNothing);
           expect(seen(tester, 'Switched on'), closeTo(swap(at + 0.0), 0.001));
         }
-        await tester.pump(ms60);
-        expect(find.text('Off'), findsNothing);
         await tester.pumpAndSettle();
         expect(seen(tester, 'Switched on'), 1);
       },
     );
 
-    testWidgets('and the old one go on when the user asks for reduced motion', (
-      tester,
-    ) async {
-      await tester.pumpWidget(app(const PmBadge(label: 'Off')));
-      await tester.pumpWidget(app(const PmBadge(label: 'On')));
-      await tester.pump(ms60);
-      final before = seen(tester, 'Off');
-      await tester.pumpWidget(app(const PmBadge(label: 'On'), reduced: true));
-      expect(of(tester, 'On').center.dy, tester.getCenter(badge).dy);
-      expect(seen(tester, 'Off'), closeTo(before, 0.001));
-      await tester.pump(ms60);
-      expect(find.text('Off'), findsNothing);
-      await tester.pumpAndSettle();
-      expect(seen(tester, 'On'), 1);
-    });
+    testWidgets(
+      'goes on when the user asks for reduced motion, and the old one '
+      'is gone',
+      (tester) async {
+        await tester.pumpWidget(app(const PmBadge(label: 'Off')));
+        await tester.pumpWidget(app(const PmBadge(label: 'On')));
+        await tester.pump(ms60);
+        final before = seen(tester, 'On');
+        await tester.pumpWidget(app(const PmBadge(label: 'On'), reduced: true));
+        expect(of(tester, 'On').center.dy, tester.getCenter(badge).dy);
+        expect(seen(tester, 'On'), closeTo(before, 0.001));
+        expect(find.text('Off'), findsNothing);
+        await tester.pumpAndSettle();
+        expect(seen(tester, 'On'), 1);
+      },
+    );
 
     testWidgets('does not move when the text size changes', (tester) async {
       Widget at(double scale) => app(

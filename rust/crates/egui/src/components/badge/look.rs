@@ -172,7 +172,7 @@ pub const LABEL_OPACITY_WHEN_THE_OLD_LABEL_LEAVES_MOTION: Movement = Movement {
     }),
     delay: Duration::ZERO,
     repeats: false,
-    reduced: Reduced::Keep,
+    reduced: Reduced::Jump,
 };
 
 /// `label.opacity`, when: the new label enters.

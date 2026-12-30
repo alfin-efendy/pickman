@@ -399,8 +399,15 @@ describe("a Badge", () => {
       ["the new label enters", 0, 1],
     ] as const) {
       const { what: _what, from: _from, to: _to, ...way } = movement(badge, "label.y", when)
-      expect(movement(badge, "label.opacity", when)).toEqual({ what: "label.opacity", from, to, ...way })
+      const { reduced: _reduced, ...fades } = movement(badge, "label.opacity", when)
+      expect(fades).toEqual({ what: "label.opacity", from, to, ...way })
     }
+  })
+
+  test("lets the old label go at once under reduced motion, and the new one fade in", () => {
+    const badge = contract("Badge")
+    expect(movement(badge, "label.opacity", "the old label leaves").reduced).toBe("jump")
+    expect(movement(badge, "label.opacity", "the new label enters").reduced).toBe(undefined)
   })
 
   test("moves only its colours to another variant", () => {
@@ -433,7 +440,7 @@ describe("a Toast", () => {
       const { what: _what, when: _when, ...rest } = movement(one, what, when)
       return rest
     }
-    for (const property of ["y", "blur"]) {
+    for (const property of ["y", "opacity", "blur"]) {
       expect(way(toast, `content.${property}`, "an update takes the old content away")).toEqual(
         way(badge, `label.${property}`, "the old label leaves"),
       )
@@ -456,6 +463,14 @@ test("an empty Select shows the words of an empty Combobox", () => {
   expect(word).toContain("`noResults`")
   expect(other).toContain("`noResults`")
   expect(select).toEqual(combobox)
+})
+
+test("the list of a Select has the focus itself without an option, and shows no line for it", () => {
+  const { list, empty } = contract("Select").parts
+  expect(empty!.about).toContain(
+    "While the list is open then, it has the focus itself and shows no focus line.",
+  )
+  expect(list).not.toHaveProperty("ring")
 })
 
 test("Enter and Space leave a Select open when there is no active row", () => {

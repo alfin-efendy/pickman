@@ -54,7 +54,7 @@ export const badgeMotion = {
     from: 1,
     to: 0,
     transition: { duration: 120, curve: [0.16, 1, 0.3, 1] },
-    reduced: "keep",
+    reduced: "jump",
   },
   /** `label.opacity`, when the new label enters. */
   labelOpacityWhenTheNewLabelEnters: {

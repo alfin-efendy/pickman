@@ -175,17 +175,17 @@ test.describe("a new label", () => {
     })
   })
 
-  test("is in its place at once under reduced motion, and only fades", async ({ open }) => {
+  test("fades in in its place under reduced motion, and the old one is gone at once", async ({ open }) => {
     await open("Badge", { with: { label: "One" }, motion: "reduced" }, async (page) => {
       await set(page, { label: "Another one" })
       const { width } = await boxOf(page, "badge")
       for (const [index, at] of [0, 60].entries()) {
         if (index > 0) await wait(page, 60)
-        const [coming, leaving] = await texts(page)
+        const [coming, ...others] = await texts(page)
+        expect(others).toEqual([])
         expect(coming).toMatchObject({ text: "Another one", y: 0, blur: 0, isHeard: true })
-        expect(leaving).toMatchObject({ text: "One", y: -8, blur: 3, isHeard: false })
         expect(coming!.opacity).toBeCloseTo(1 - swap(1, at), 2)
-        expect(leaving!.opacity).toBeCloseTo(1 - out(at / 120), 2)
+        expect((await boxOf(page, "badge")).width).toBe(width)
       }
       await settle(page)
       expect(await texts(page)).toEqual([{ text: "Another one", y: 0, blur: 0, opacity: 1, isHeard: true }])

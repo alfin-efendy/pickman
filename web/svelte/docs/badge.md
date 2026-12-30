@@ -114,7 +114,7 @@ It reacts to no key.
 |---|---|---|---|---|---|
 | `label.y` | the old label leaves | from 0 to -8 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
 | `label.y` | the new label enters | from 8 to 0 px | spring `motion.spring.swap` | jumps to its end | all |
-| `label.opacity` | the old label leaves | from 1 to 0 | `motion.duration.d120` on `motion.curve.out` | keeps moving | all |
+| `label.opacity` | the old label leaves | from 1 to 0 | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
 | `label.opacity` | the new label enters | from 0 to 1 | spring `motion.spring.swap` | keeps moving | all |
 | `label.blur` | the old label leaves | from 0 to 3 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | web |
 | `label.blur` | the new label enters | from 3 to 0 px | spring `motion.spring.swap` | jumps to its end | web |

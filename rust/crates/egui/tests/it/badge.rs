@@ -182,7 +182,7 @@ fn the_same_label_moves_nothing_and_a_new_variant_only_the_colours() {
 }
 
 #[test]
-fn under_reduced_motion_only_the_colours_and_the_opacity_take_their_time() {
+fn under_reduced_motion_the_old_label_is_gone_at_once_and_the_new_one_fades_in() {
     let theme = Theme {
         motion: MotionPreference::Reduced,
         ..light()
@@ -192,22 +192,17 @@ fn under_reduced_motion_only_the_colours_and_the_opacity_take_their_time() {
     let before = stage.text().rect;
     held.set("Connected", BadgeVariant::Success);
     stage.frame(0.0, Vec::new());
+    assert!(find(&stage.texts(), "Not connected").is_none());
     stage.wait(60.0);
     let texts = stage.texts();
+    assert_eq!(texts.len(), 1);
     let new = find(&texts, "Connected").expect("the new label");
     assert_eq!(new.rect.min, before.min);
     assert_near(stage.part("badge").width(), new.rect.width() + 16.0, 0.01);
     let ink = fading(LIGHT.destructive_text, LIGHT.success_text, 60.0);
     let fades = on_its_way(SWAP, 0.0, 1.0, 60.0);
     assert_eq!(new.color, ink.gamma_multiply(fades));
-    // It has jumped to the end of its way.
-    let old = find(&texts, "Not connected").expect("the old label");
-    assert_eq!(old.rect.min, before.min - vec2(0.0, 8.0));
-    let fades = on_its_way(D120, 1.0, 0.0, 60.0);
-    assert_eq!(old.color, color32(LIGHT.destructive_text).gamma_multiply(fades));
-    stage.wait(60.0);
-    assert_eq!(stage.texts().len(), 1);
-    stage.wait(600.0);
+    stage.wait(660.0);
     assert_eq!(stage.text().color, color32(LIGHT.success_text));
     assert!(stage.is_at_rest());
 }

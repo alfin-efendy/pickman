@@ -99,7 +99,7 @@ class BadgeLook {
   /// `label.opacity`. When the old label leaves.
   static final LookMotion labelOpacityWhenTheOldLabelLeavesMotion = LookMotion(
     unit: LookUnit.none,
-    reduced: LookReduced.keep,
+    reduced: LookReduced.jump,
     transition: PmTimed(duration: PmMotion.base.durationD120, curve: PmMotion.base.curveOut),
     from: 1.0,
     to: 0.0,

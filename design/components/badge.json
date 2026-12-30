@@ -69,7 +69,7 @@
   "motion": [
     { "what": "label.y", "when": "the old label leaves", "from": 0, "to": -8, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
     { "what": "label.y", "when": "the new label enters", "from": 8, "to": 0, "spring": "{motion.spring.swap}" },
-    { "what": "label.opacity", "when": "the old label leaves", "from": 1, "to": 0, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "label.opacity", "when": "the old label leaves", "from": 1, "to": 0, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}", "reduced": "jump" },
     { "what": "label.opacity", "when": "the new label enters", "from": 0, "to": 1, "spring": "{motion.spring.swap}" },
     {
       "what": "label.blur",

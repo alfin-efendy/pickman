@@ -35,7 +35,8 @@ class Exchange extends StatefulWidget {
 
   final LookMotion width;
 
-  /// The opacity of the old content and of the new one, or null where the contract names none.
+  /// The opacity of the old content and of the new one, or null where the contract names none. Under reduced
+  /// motion the old one is gone at once where its movement jumps then.
   final ({LookMotion leave, LookMotion enter})? fades;
 
   final double room;
@@ -50,8 +51,13 @@ class _ExchangeState extends State<Exchange> with TickerProviderStateMixin {
     ..addListener(_left);
   late final _entering = MovingValue(this, widget.enter.to!, MovingKind.place);
   late final _width = MovingValue(this, 0, MovingKind.place);
-  late final _fadingOut = MovingValue(this, 1, MovingKind.look)
-    ..addListener(_left);
+  late final _fadingOut = MovingValue(
+    this,
+    1,
+    widget.fades?.leave.reduced == LookReduced.jump
+        ? MovingKind.place
+        : MovingKind.look,
+  )..addListener(_left);
   late final _fadingIn = MovingValue(this, 1, MovingKind.look);
 
   /// How many contents there have been. Each keeps its element while it leaves.
@@ -82,8 +88,9 @@ class _ExchangeState extends State<Exchange> with TickerProviderStateMixin {
     _entering
       ..jump(widget.enter.from!)
       ..to(widget.enter.to!, widget.enter.transition!);
-    // Only now: what is set above tells [_left] of the end that the last one had come to.
-    _old = before.child;
+    // Only now: what is set above tells [_left] of the end that the last one had come to. Under reduced motion
+    // it may be gone already.
+    _old = _leaving.isMoving || _fadingOut.isMoving ? before.child : null;
   }
 
   void _left() {
@@ -108,8 +115,10 @@ class _ExchangeState extends State<Exchange> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final reduced = PmTheme.of(context).reduced;
-    if (reduced && !_leaving.reduced && !_fadingOut.isMoving) _old = null;
-    for (final value in [_leaving, _entering, _width]) {
+    final staysToFade =
+        _fadingOut.isMoving && _fadingOut.kind == MovingKind.look;
+    if (reduced && !_leaving.reduced && !staysToFade) _old = null;
+    for (final value in [_leaving, _entering, _width, _fadingOut]) {
       value.reduced = reduced;
     }
     return _ExchangeBox(
