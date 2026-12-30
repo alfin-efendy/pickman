@@ -77,16 +77,16 @@ impl<'a> Popover<'a> {
     /// something else, sets the value to false. One that stands in the panel of another Popover is told that it is
     /// closed when that one closes.
     ///
-    /// An application that may refuse a close sets the value back to true when the answer says no. For that it needs a
-    /// second drawing pass: `max_passes` of 2 or more in the `Options` of egui, which has 2 by default. Then a press
-    /// or Escape in the next frame still meets the panel. With one pass, it can go to what lies below. No pass brings back
-    /// what came in the same frame as the close: a press on the panel does nothing there, and a second Escape closes the
-    /// next panel.
+    /// To refuse a close, set the value back to true after `show` reports `OpenChange(false)`. Allow a second drawing
+    /// pass (`max_passes` in egui's `Options`, 2 by default). It puts the panel back before egui decides what a press
+    /// or Escape in the next frame reaches. With one pass that can be the page or a panel underneath instead.
+    /// A second pass cannot undo another dismissal in the same frame: two Escapes can close two panels even if the
+    /// application refuses the first close.
     ///
-    /// A slow frame may hold a press on a trigger and behind it something that closes a panel, such as Escape. Which
-    /// panel that is depends on whether the trigger still takes the press. So a Popover that is drawn before that trigger
-    /// closes one frame later, or in the second pass, and its content gets nothing of what came behind. When the trigger
-    /// no longer takes the press and its panel is the only one, Escape closes it and reaches the application too.
+    /// The stack decides where a dismissal goes before it knows whether a trigger still takes a press. For example,
+    /// disable the top panel's trigger while the mouse is down on it. If the release and then Escape arrive in one
+    /// frame, the top panel can stay open and Escape can close the panel below or reach the application instead.
+    /// The same limit applies to a press outside after the release. It does not apply in the next frame.
     #[must_use]
     pub fn open(mut self, open: &'a mut bool) -> Self {
         self.open = Some(open);

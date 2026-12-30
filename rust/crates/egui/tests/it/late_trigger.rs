@@ -299,38 +299,6 @@ fn frames(lift: Vec<Event>, then: Vec<Event>) -> [Vec<Vec<Event>>; 3] {
     ]
 }
 
-#[test]
-fn a_dismissal_behind_the_lift_on_a_trigger_that_takes_none_closes_the_topmost_panel_alone() {
-    for stand in STANDS {
-        for (is_reversed, passes) in [(false, 2), (false, 1), (true, 1)] {
-            let app = App::new(stand, is_reversed);
-            let wanted = [format!("{}=false", NAMES[app.top()])];
-            let (mut stage, at) = app.stage(passes);
-            for held in &HOLDS {
-                for turns in TAKES_NONE {
-                    // A key has no place: it presses the trigger, wherever and whatever that is by now. A finger is
-                    // a mouse here.
-                    if held.name != "the mouse" && turns != Turns::Disabled {
-                        continue;
-                    }
-                    for (name, then) in [("Escape", key(Key::Escape)), ("beside", click(NOWHERE))] {
-                        for frames in frames((held.lift)(at), then) {
-                            let about = format!(
-                                "{stand:?}, {}, {turns:?}, then {name}, reversed: {is_reversed}, {passes} \
-                                 passes, {} frames",
-                                held.name,
-                                frames.len()
-                            );
-                            let heard = app.after(&mut stage, held, turns, &frames);
-                            assert_eq!(heard, wanted, "{about}");
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 /// With the trigger as it was, or gone, the topmost panel closes by the lift. Then the dismissal closes the next one.
 #[test]
 fn a_dismissal_behind_a_lift_that_closes_the_topmost_panel_closes_the_next_one() {
@@ -363,86 +331,27 @@ fn a_dismissal_behind_a_lift_that_closes_the_topmost_panel_closes_the_next_one()
     }
 }
 
-/// A click on the trigger itself opens its panel again. The order of what the user did stays, also where a panel has
-/// to wait for a trigger that is drawn behind it.
+/// The limit in `Popover::open` is confined to one frame. As soon as the next one begins the stack knows that
+/// the trigger took no press, even without a quiet frame between the lift and the dismissal.
 #[test]
-fn a_press_on_a_trigger_behind_a_dismissal_that_waits_comes_behind_it() {
+fn a_cancelled_press_leaves_its_panel_on_top_for_the_next_frame() {
     for passes in [2, 1] {
         let app = App::new(Stand::Beside(2), false);
         let (mut stage, at) = app.stage(passes);
-        let lower = stage.part("left.control").center();
-        for (turns, wanted) in [
-            // Escape closes the lower one, and its trigger opens it again.
-            (Turns::Stays, vec!["middle=false", "left=false", "left=true"]),
-            // Escape closes the upper one, and the trigger closes the lower one.
-            (Turns::Disabled, vec!["middle=false", "left=false"]),
-        ] {
-            let lift = (HOLDS[0].lift)(at);
-            let events = [lift, key(Key::Escape), click(lower)].concat();
-            let mut heard = app.after(&mut stage, &HOLDS[0], turns, &[events]);
-            // The lower one is drawn first. Where it does not wait, it is told first.
-            heard.sort_by_key(|said| !said.starts_with("middle"));
-            assert_eq!(heard, wanted, "{turns:?}, {passes} passes");
-        }
-        // Escape for the upper one, and a letter: nobody types.
-        let events = [
-            (HOLDS[0].lift)(at),
-            key(Key::Escape),
-            vec![Event::Text("x".to_owned())],
-        ];
-        let heard = app.after(&mut stage, &HOLDS[0], Turns::Disabled, &[events.concat()]);
-        assert_eq!(heard, ["middle=false"], "{passes} passes");
-        assert_eq!(*app.text.borrow(), "", "{passes} passes");
-    }
-}
-
-/// While a panel waits for a trigger that is drawn behind it, nothing in it is pressed that may come behind its end. When it
-/// turns out to be open still, that press is lost. A panel behind the trigger does not have to wait.
-#[test]
-fn a_press_behind_what_may_have_closed_a_panel_does_not_reach_its_content() {
-    for passes in [2, 1] {
-        for (turns, is_reversed, wanted) in [
-            (Turns::Stays, false, vec!["left=false", "middle=false"]),
-            (Turns::Stays, true, vec!["left=false", "middle=false"]),
-            (Turns::Disabled, false, vec!["middle=false"]),
-            (Turns::Disabled, true, vec!["in left", "middle=false"]),
-        ] {
-            let app = App::new(Stand::Beside(2), is_reversed);
-            let (mut stage, at) = app.stage(passes);
-            let inside = stage.part("in left.control").center();
-            let events = [(HOLDS[0].lift)(at), key(Key::Escape), click(inside)].concat();
-            let mut heard = app.after(&mut stage, &HOLDS[0], turns, &[events]);
-            heard.sort();
-            assert_eq!(
-                heard, wanted,
-                "{turns:?}, reversed: {is_reversed}, {passes} passes"
-            );
+        let mouse = &HOLDS[0];
+        for turns in TAKES_NONE {
+            for then in [key(Key::Escape), click(NOWHERE)] {
+                let lift = (mouse.lift)(at);
+                let heard = app.after(&mut stage, mouse, turns, &[lift, then]);
+                assert_eq!(heard, ["middle=false"], "{turns:?}, {passes} passes");
+            }
         }
     }
 }
 
-/// A finger closes the panel that was the topmost when it went down (P18), and that is the one whose trigger took nothing.
+/// Who gets Escape is settled before the trigger is drawn, as if it took the press. `Popover::open` says so.
 #[test]
-fn a_finger_beside_behind_such_a_lift_closes_the_topmost_panel_when_it_is_lifted() {
-    let finger = &HOLDS[1];
-    for passes in [2, 1] {
-        for (turns, wanted) in [
-            (Turns::Disabled, vec!["middle=false"]),
-            (Turns::Stays, vec!["middle=false", "left=false"]),
-        ] {
-            let app = App::new(Stand::Beside(2), false);
-            let (mut stage, at) = app.stage(passes);
-            let first = [(finger.lift)(at), (finger.down)(NOWHERE)].concat();
-            let frames = [first, (finger.lift)(NOWHERE)];
-            let heard = app.after(&mut stage, finger, turns, &frames);
-            assert_eq!(heard, wanted, "{turns:?}, {passes} passes");
-        }
-    }
-}
-
-/// Who gets Escape is settled before the trigger is drawn, as if that took the press. `Popover::open` says so.
-#[test]
-fn escape_that_closes_a_lone_panel_behind_such_a_lift_reaches_the_application_too() {
+fn escape_behind_a_lift_on_the_only_trigger_reaches_the_application() {
     for passes in [2, 1] {
         for (stand, turns, wanted) in [
             (Stand::Beside(1), Turns::Disabled, 1),
@@ -478,27 +387,5 @@ fn escape_behind_such_a_lift_asks_a_panel_that_the_application_keeps_open_once_m
             "{passes} passes"
         );
         assert!(app.open[0].get());
-    }
-}
-
-/// A key with Shift is no dismissal, so it takes no panel away before the lift.
-#[test]
-fn a_shortcut_before_the_lift_closes_nothing() {
-    for passes in [2, 1] {
-        for stand in STANDS {
-            let app = App::new(stand, false);
-            let (mut stage, at) = app.stage(passes);
-            let shortcut = [true, false].map(|pressed| Event::Key {
-                key: Key::Escape,
-                physical_key: None,
-                pressed,
-                repeat: false,
-                modifiers: egui::Modifiers::SHIFT,
-            });
-            let events = [shortcut.to_vec(), (HOLDS[0].lift)(at), key(Key::Escape)].concat();
-            let heard = app.after(&mut stage, &HOLDS[0], Turns::Disabled, &[events]);
-            let wanted = [format!("{}=false", NAMES[app.top()])];
-            assert_eq!(heard, wanted, "{stand:?}, {passes} passes");
-        }
     }
 }

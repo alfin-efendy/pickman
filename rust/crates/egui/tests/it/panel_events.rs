@@ -472,6 +472,62 @@ fn a_second_pass_saves_the_next_press_of_a_panel_that_the_application_keeps_open
     }
 }
 
+/// A close in the last pass would leave no pass for the application to refuse it before the next hit test.
+#[test]
+fn a_refused_close_behind_a_trigger_press_does_not_let_the_next_click_through() {
+    let page = Page::default();
+    let lower = One::new("lower", pos2(580.0, 40.0));
+    let upper = One::new("upper", pos2(300.0, 40.0));
+    let mut stage = Stage::open(|ui| {
+        page.button_at(ui, "below", pos2(600.0, 100.0));
+        lower.show(&page, ui, |ui| page.button(ui, "first"));
+        lower
+            .open
+            .set(lower.open.get() || !lower.events.borrow().is_empty());
+        upper.show(&page, ui, |ui| page.button(ui, "second"));
+    });
+    stage.draws_at_most(2);
+    lower.opens(&mut stage);
+    upper.opens(&mut stage);
+    let inside = at(&stage, "first");
+    assert!(stage.part("below.control").contains(inside));
+    let trigger = at(&stage, "upper");
+    stage.press_down(trigger);
+    stage.frame(16.0, both(vec![button(trigger, false)], key(Key::Escape)));
+    stage.frame(16.0, click(inside));
+    assert_eq!(*page.pressed.borrow(), ["upper", "first"]);
+    lower.assert(&stage, &[false], true, "the application kept it open");
+    upper.assert(&stage, &[false], false, "the trigger closed it");
+}
+
+/// A later decision by the application must not turn a completed gesture into a new request to open.
+#[test]
+fn a_trigger_press_behind_escape_cannot_reopen_a_panel_the_application_has_since_closed() {
+    let page = Page::default();
+    let lower = One::new("lower", pos2(580.0, 40.0));
+    let upper = One::new("upper", pos2(300.0, 40.0));
+    let mut stage = Stage::open(|ui| {
+        lower.show(&page, ui, |ui| page.button(ui, "first"));
+        upper.show(&page, ui, |ui| page.button(ui, "second"));
+    });
+    stage.draws_at_most(1);
+    lower.opens(&mut stage);
+    upper.opens(&mut stage);
+    let trigger = at(&stage, "upper");
+    stage.press_down(trigger);
+    let events = [
+        vec![button(trigger, false)],
+        key(Key::Escape),
+        click(at(&stage, "lower")),
+    ];
+    stage.frame(16.0, events.concat());
+    lower.open.set(false);
+    stage.frame(16.0, Vec::new());
+    assert!(!lower.open.get(), "the application closed it");
+    assert_eq!(*lower.events.borrow(), [false, true]);
+    assert_eq!(*upper.events.borrow(), [false]);
+}
+
 #[test]
 fn the_second_escape_of_a_frame_closes_the_panel_below_one_that_the_application_keeps_open() {
     for passes in [2, 1] {

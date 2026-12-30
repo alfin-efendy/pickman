@@ -201,14 +201,10 @@ Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Pre
   press on the trigger and Escape is one opening and one closing. Whether a trigger is pressed it asks the shared
   press, which gives the events by their index. What a new kind of panel does with a key or a press belongs there, and
   nowhere else.
-- The walk goes by the last frame, so it only foretells that a trigger takes a press. `panel/stack.rs` has it go once more
-  for each way in which the presses on triggers may turn out, up to four of them. When a trigger is drawn, the ways that
-  are wrong drop out. A panel is told at once what all that are left have in common. The rest it is told in the next
-  pass, which the stack asks for: by then every trigger has been drawn. Until then its content gets nothing from behind
-  the event that may have closed it, also when that turns out to have closed another panel.
-- Which events the application no longer gets is settled before all of that, by the first way: all presses count. So
-  with one lone panel, whose trigger no longer takes the press, Escape behind that closes it and reaches the application
-  too.
+- The walk goes by the last frame. Only when the trigger is drawn does the stack know whether it still takes a press.
+  If the trigger was disabled while held, a dismissal after the release in the same frame can therefore go to the
+  panel below or to the application, leaving the top panel open. `Popover::open` names this limit. Waiting to answer
+  until the next pass leaves no pass for an application to refuse a close before the next hit test.
 - A test of this gives the events of a frame itself, as `tests/it/panel_events.rs` does. `Stage::click` and `Stage::key`
   put quiet frames behind each step, and those hide what goes wrong between two frames.
 - A panel that the user closes gets its content once more in that frame, with the input as if the frame had ended

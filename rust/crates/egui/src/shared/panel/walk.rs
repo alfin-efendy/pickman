@@ -44,8 +44,6 @@ struct Focus {
 
 pub(super) struct Walk<'a> {
     ctx: &'a Context,
-    /// The presses on a trigger that count for nothing: the panel, and the place among the events.
-    refused: Vec<(Id, usize)>,
     /// From the bottom to the top.
     open: Vec<Open>,
     closed: Vec<Open>,
@@ -89,7 +87,6 @@ impl<'a> Walk<'a> {
         }
         Self {
             ctx,
-            refused: Vec::new(),
             open,
             closed,
             focus,
@@ -101,17 +98,7 @@ impl<'a> Walk<'a> {
     }
 
     /// Each dismissal closes one panel at most, the topmost, and each press on a trigger opens or closes its panel.
-    /// `due` is what the last pass has left to do, and comes before all events. With presses that are `refused`, this
-    /// is only a trial and changes nothing in egui.
-    pub fn go(
-        &mut self,
-        refused: &[(Id, usize)],
-        due: &[Step],
-        events: &mut [Event],
-        focused: Option<Id>,
-        composing: &mut Option<Id>,
-    ) {
-        self.refused = refused.to_vec();
+    pub fn go(&mut self, events: &mut [Event], focused: Option<Id>, composing: &mut Option<Id>) {
         *composing = composing.filter(|id| {
             let escape = events.iter().any(|event| {
                 matches!(
@@ -132,18 +119,6 @@ impl<'a> Walk<'a> {
             return;
         }
         let lifts = self.lifts(events);
-        for step in due {
-            match step.what {
-                What::Closes(how) => {
-                    let mut open = self.open.iter();
-                    if let Some(panel) = open.find(|open| open.layer.id == step.panel).copied() {
-                        self.closes(panel, how, 0);
-                    }
-                }
-                What::Press { .. } => self.press(step.panel, 0, true),
-                What::TabAtEnd => {}
-            }
-        }
         let most = self.ctx.options(|options| options.input_options.max_click_dist);
         let touches = self.ctx.input(egui::InputState::any_touches);
         let is_finger = touches || events.iter().any(|event| matches!(event, Event::Touch { .. }));
@@ -180,12 +155,10 @@ impl<'a> Walk<'a> {
                     // egui has already dropped the focus for this key. Give it back, and tell the field to
                     // clear only the unfinished word, just as the input method itself would.
                     if let Some(field) = composing.take().filter(|id| self.in_panel(*id)) {
-                        if self.refused.is_empty() {
-                            self.ctx.memory_mut(|memory| {
-                                memory.request_focus(field);
-                                memory.interrupt_ime();
-                            });
-                        }
+                        self.ctx.memory_mut(|memory| {
+                            memory.request_focus(field);
+                            memory.interrupt_ime();
+                        });
                         *event = Event::Ime(ImeEvent::Commit(String::new()));
                         continue;
                     }
@@ -336,9 +309,6 @@ impl<'a> Walk<'a> {
         let Some(trigger) = panel.trigger.filter(|trigger| !self.has_left(trigger.layer)) else {
             return;
         };
-        if self.refused.contains(&(id, at)) {
-            return;
-        }
         self.focus = Some(Focus {
             control: trigger.control,
             layer: trigger.layer,

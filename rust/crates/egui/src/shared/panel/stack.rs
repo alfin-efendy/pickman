@@ -142,16 +142,7 @@ pub(super) struct OfWindow {
     events: Vec<Event>,
     /// Those of the events that nobody else hears.
     taken: Vec<usize>,
-    /// The presses on a trigger in this pass. The walk foretells them from the last frame, and only the trigger itself
-    /// knows whether it still takes them. That stands in `took`, as soon as the trigger is drawn.
-    presses: Vec<Step>,
-    took: HashMap<(Id, usize), bool>,
-    /// What the user has done if some of the presses are none. In the first one all of them count.
-    ways: Vec<Way>,
-    /// The panels that hang on a trigger that is drawn only behind them, and how many steps each was told.
-    waits: Vec<(Id, usize)>,
-    /// What those have missed. The next pass begins with it.
-    due: Vec<Step>,
+    steps: Vec<Step>,
     finger: Finger,
     /// The same before this pass.
     last_finger: Finger,
@@ -169,16 +160,6 @@ pub(super) struct OfWindow {
     pub panels: HashMap<Id, PanelState>,
 }
 
-/// What the user has done, where some presses on a trigger are none.
-struct Way {
-    refused: Vec<(Id, usize)>,
-    steps: Vec<Step>,
-    finger: Finger,
-}
-
-/// So many presses on triggers in one frame may turn out to be none. Those behind them count as foretold.
-const MOST_IN_DOUBT: usize = 4;
-
 /// What the user has done with one panel.
 #[derive(Default)]
 pub(super) struct Told {
@@ -187,84 +168,11 @@ pub(super) struct Told {
     pub turn: Option<u64>,
     /// The event that has closed it first.
     pub end: Option<usize>,
-    /// The event that may have closed it. The next pass tells, and until then its content hears nothing behind that.
-    pub may_end: Option<usize>,
 }
 
 impl OfWindow {
-    /// The trigger of this panel is drawn, so it is known which of the presses it has taken.
-    pub fn knows(&mut self, id: Id, options: &PanelOptions<'_>) {
-        let was_open = self.was_open(id);
-        for press in self.presses.iter().filter(|press| press.panel == id) {
-            let What::Press { by_key } = press.what else {
-                continue;
-            };
-            let took = options.trigger.map_or(was_open, |trigger| {
-                trigger.fires || by_key && trigger.keys.is_some()
-            });
-            self.took.insert((id, press.at), took);
-        }
-    }
-
-    /// Before this pass. With its trigger, an open panel goes too, so a press on that has closed it all the same.
-    fn was_open(&self, id: Id) -> bool {
-        self.last.iter().any(|open| open.layer.id == id)
-    }
-
-    /// Those of the ways that are still possible, the foretold one first.
-    fn possible(&self) -> impl Iterator<Item = &Way> {
-        let is_so = |way: &&Way| {
-            let mut known = self.took.iter();
-            known.all(|(press, took)| way.refused.contains(press) != *took)
-        };
-        self.ways.iter().filter(is_so)
-    }
-
-    /// The steps with this panel on which all possible ways agree. Behind them, whether some way goes on, and with
-    /// which step the foretold one does.
-    fn agreed(&self, id: Id) -> (Vec<Step>, bool, Option<Step>) {
-        let of = |way: &Way| -> Vec<Step> {
-            let steps = way.steps.iter().filter(|step| step.panel == id);
-            steps.copied().collect()
-        };
-        let ways: Vec<_> = self.possible().map(of).collect();
-        let first = ways.first().cloned().unwrap_or_default();
-        let is_same = |at: &usize| {
-            let step = |way: &Vec<Step>| way.get(*at).map(|step| (step.what, step.at));
-            *at < first.len() && ways.iter().all(|way| step(way) == step(&first))
-        };
-        let length = (0..).take_while(is_same).count();
-        let goes_on = ways.iter().any(|way| way.len() > length);
-        (first[..length].to_vec(), goes_on, first.get(length).copied())
-    }
-
-    /// Behind a pass, every trigger has been drawn. What a panel before its trigger has missed comes in the next pass.
-    fn settle(&mut self, ctx: &Context) {
-        for press in &self.presses {
-            // One that was not drawn at all has gone.
-            let was_open = self.was_open(press.panel);
-            self.took.entry((press.panel, press.at)).or_insert(was_open);
-        }
-        let mut waits = core::mem::take(&mut self.waits);
-        let way = self.possible().next();
-        let (steps, finger) = way.map_or((Vec::new(), self.finger), |way| (way.steps.clone(), way.finger));
-        self.finger = finger;
-        self.due = steps;
-        self.due.retain(|step| {
-            let Some((_, told)) = waits.iter_mut().find(|(id, _)| *id == step.panel) else {
-                return false;
-            };
-            let is_told = *told > 0;
-            *told = told.saturating_sub(1);
-            !is_told && step.what != What::TabAtEnd
-        });
-        if !self.due.is_empty() {
-            ctx.request_repaint();
-        }
-    }
-
     /// What the user has done with this panel. `options` say how it was before.
-    pub fn told(&mut self, id: Id, options: &PanelOptions<'_>) -> Told {
+    pub fn told(&self, id: Id, options: &PanelOptions<'_>) -> Told {
         // Only now is it known whether the trigger is still there, and takes a press.
         let trigger = options.trigger.filter(|_| options.toggles);
         let is_pressed = trigger.is_some_and(|trigger| trigger.fires);
@@ -273,13 +181,9 @@ impl OfWindow {
             true => PanelChange::Closes(PanelClose::Trigger),
             false => PanelChange::Opens,
         };
-        let (steps, waits, next) = self.agreed(id);
-        self.waits.retain(|(other, _)| *other != id);
-        self.waits.extend(waits.then_some((id, steps.len())));
         let mut told = Told::default();
-        let mut is_open = options.is_open;
-        let mut is_known = self.presses.iter().any(|press| press.panel == id);
-        for step in &steps {
+        let (mut is_open, mut is_known) = (options.is_open, false);
+        for step in self.steps.iter().filter(|step| step.panel == id) {
             let change = match step.what {
                 What::Press { by_key } => {
                     is_known = true;
@@ -305,8 +209,6 @@ impl OfWindow {
             told.turn = is_open.then_some(step.turn);
             told.changes.push(change);
         }
-        let closes = next.filter(|step| is_open && matches!(step.what, What::Closes(_)));
-        told.may_end = closes.map(|step| step.at);
         // Such as one by a Label, or on a trigger that was not there in the last frame.
         if is_pressed && !is_known {
             is_open = !is_open;
@@ -416,7 +318,6 @@ impl Plugin for Panels {
     fn on_end_pass(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx();
         if let Some(window) = self.windows.get_mut(&ctx.viewport_id()) {
-            window.settle(ctx);
             window.stack(ctx);
             window.give_back(ctx);
             window.focused = ctx.memory(|memory| memory.focused());
@@ -444,8 +345,6 @@ impl OfWindow {
 
     /// Goes through what the user did, before anything is drawn.
     fn hear(&mut self, ctx: &Context) {
-        self.took.clear();
-        self.waits.clear();
         self.events = ctx.input(|input| input.events.clone());
         self.last_finger = self.finger;
         self.taken = self.walk(ctx);
@@ -466,37 +365,13 @@ impl OfWindow {
 
     /// Gives the events that nobody else may hear.
     fn walk(&mut self, ctx: &Context) -> Vec<usize> {
-        let (last, closed, due) = (&self.last, &self.closed, &self.due);
-        let (finger, turns, focused) = (self.last_finger, self.turns, self.focused);
-        let go = |refused: &[(Id, usize)], events: &mut [Event], composing: &mut Option<Id>| {
-            let mut walk = Walk::new(ctx, last.clone(), closed.clone(), finger, turns);
-            walk.go(refused, due, events, focused, composing);
-            (walk.steps, walk.finger, walk.turns, walk.taken)
-        };
-        let mut composing = self.composing;
-        let (steps, finger, turns, taken) = go(&[], &mut self.events, &mut composing);
-        let presses = steps
-            .iter()
-            .filter(|step| matches!(step.what, What::Press { .. }));
-        self.presses = presses.take(MOST_IN_DOUBT).copied().collect();
-        self.ways = vec![Way {
-            refused: Vec::new(),
-            steps,
-            finger,
-        }];
-        for some in 1..1 << self.presses.len() {
-            let presses = self.presses.iter().enumerate();
-            let refused = presses.filter(|(bit, _)| some >> bit & 1 == 1);
-            let refused: Vec<_> = refused.map(|(_, step)| (step.panel, step.at)).collect();
-            let (steps, finger, ..) = go(&refused, &mut self.events.clone(), &mut self.composing.clone());
-            self.ways.push(Way {
-                refused,
-                steps,
-                finger,
-            });
-        }
-        (self.finger, self.turns, self.composing) = (finger, turns, composing);
-        taken
+        let (last, closed) = (self.last.clone(), self.closed.clone());
+        let mut walk = Walk::new(ctx, last, closed, self.last_finger, self.turns);
+        walk.go(&mut self.events, self.focused, &mut self.composing);
+        self.finger = walk.finger;
+        self.turns = walk.turns;
+        self.steps = walk.steps;
+        walk.taken
     }
 
     /// The application shows a panel once more that the user has closed in the last frame. So it never was closed,
@@ -515,10 +390,11 @@ impl OfWindow {
     }
 
     /// The content of a panel is drawn from here on. With an `end`, the panel is closed behind so many events. What
-    /// was opened from inside it hears that it is closed too. When it only `may_end`, that hears nothing yet.
-    pub fn enters(&mut self, panel: LayerId, end: Option<usize>, may_end: Option<usize>) -> Option<Until> {
-        self.leaving.extend(end.map(|_| panel));
-        self.until(end.or(may_end)?)
+    /// was opened from inside it hears that it is closed too.
+    pub fn enters(&mut self, panel: LayerId, end: Option<usize>) -> Option<Until> {
+        let end = end?;
+        self.leaving.push(panel);
+        self.until(end)
     }
 
     /// The same, up to here.
