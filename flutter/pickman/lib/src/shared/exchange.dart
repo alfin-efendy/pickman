@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -8,8 +9,8 @@ import '../theme/theme.dart';
 import 'look.dart';
 
 /// Shows [child] and lets it give way to the next one: as soon as [id] is another, the old content leaves
-/// upwards, the new one enters from below, and the width follows. What changes in it without another [id]
-/// moves nothing. At most two contents are there: the newest one, and the one before it while it leaves.
+/// upwards, the new one enters from below, and the width follows. With [fades], each fades with its movement.
+/// What changes in it without another [id] moves nothing. At most two contents are there: the newest one, and the one before it while it leaves.
 ///
 /// Both moving contents are cut off at its sides, and [room] above and below it. A screen reader gets both,
 /// so whoever uses it says what there is to say and hides this from it.
@@ -20,6 +21,7 @@ class Exchange extends StatefulWidget {
     required this.leave,
     required this.enter,
     required this.width,
+    this.fades,
     this.room = 0,
     required this.child,
   });
@@ -31,6 +33,10 @@ class Exchange extends StatefulWidget {
   final LookMotion enter;
 
   final LookMotion width;
+
+  /// The opacity of the old content and of the new one, or null where the contract names none.
+  final ({LookMotion leave, LookMotion enter})? fades;
+
   final double room;
   final Widget child;
 
@@ -43,6 +49,9 @@ class _ExchangeState extends State<Exchange> with TickerProviderStateMixin {
     ..addListener(_left);
   late final _entering = MovingValue(this, widget.enter.to!, MovingKind.place);
   late final _width = MovingValue(this, 0, MovingKind.place);
+  late final _fadingOut = MovingValue(this, 1, MovingKind.look)
+    ..addListener(_left);
+  late final _fadingIn = MovingValue(this, 1, MovingKind.look);
 
   /// How many contents there have been. Each keeps its element while it leaves.
   var _count = 0;
@@ -55,20 +64,31 @@ class _ExchangeState extends State<Exchange> with TickerProviderStateMixin {
     super.didUpdateWidget(before);
     if (before.id == widget.id) return;
     _count++;
-    if (_leaving.reduced) return;
+    final fades = widget.fades;
+    if (_leaving.reduced && fades == null) return;
     // It leaves from where it is, also when it was still on its way.
-    _old = before.child;
+    if (fades != null) {
+      _fadingOut
+        ..jump(_seen(_fadingIn.value))
+        ..to(fades.leave.to!, fades.leave.transition!);
+      _fadingIn
+        ..jump(fades.enter.from!)
+        ..to(fades.enter.to!, fades.enter.transition!);
+    }
     _leaving
       ..jump(_entering.value)
       ..to(widget.leave.to!, widget.leave.transition!);
     _entering
       ..jump(widget.enter.from!)
       ..to(widget.enter.to!, widget.enter.transition!);
+    // Only now: what is set above tells [_left] of the end that the last one had come to.
+    _old = before.child;
   }
 
   void _left() {
     if (_old != null &&
         !_leaving.isMoving &&
+        !_fadingOut.isMoving &&
         _leaving.value == widget.leave.to) {
       setState(() => _old = null);
     }
@@ -79,13 +99,15 @@ class _ExchangeState extends State<Exchange> with TickerProviderStateMixin {
     _leaving.dispose();
     _entering.dispose();
     _width.dispose();
+    _fadingOut.dispose();
+    _fadingIn.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final reduced = PmTheme.of(context).reduced;
-    if (reduced && !_leaving.reduced) _old = null;
+    if (reduced && !_leaving.reduced && !_fadingOut.isMoving) _old = null;
     for (final value in [_leaving, _entering, _width]) {
       value.reduced = reduced;
     }
@@ -98,12 +120,31 @@ class _ExchangeState extends State<Exchange> with TickerProviderStateMixin {
       room: widget.room,
       direction: Directionality.of(context),
       children: [
-        KeyedSubtree(key: ValueKey(_count), child: widget.child),
+        _Fading(key: ValueKey(_count), opacity: _fadingIn, child: widget.child),
         if (_old case final old?)
-          KeyedSubtree(key: ValueKey(_count - 1), child: old),
+          _Fading(key: ValueKey(_count - 1), opacity: _fadingOut, child: old),
       ],
     );
   }
+}
+
+/// A spring goes a little further than its end, and no opacity does.
+double _seen(double opacity) => clampDouble(opacity, 0, 1);
+
+/// One of the two contents. It keeps its element when it changes from the new one to the old one.
+class _Fading extends StatelessWidget {
+  const _Fading({super.key, required this.opacity, required this.child});
+
+  final MovingValue opacity;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: opacity,
+    builder: (context, child) =>
+        Opacity(opacity: _seen(opacity.value), child: child),
+    child: child,
+  );
 }
 
 class _ExchangeBox extends MultiChildRenderObjectWidget {
