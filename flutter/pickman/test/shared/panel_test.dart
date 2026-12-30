@@ -1,6 +1,7 @@
 // The base of a panel under one that does not stand beside its trigger, such as a card from the bottom.
 
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
@@ -324,6 +325,152 @@ void main() {
       final hit = tester.hitTestOnBinding(tester.getCenter(panel));
       return hit.path.any((entry) => entry.target == target);
     }
+
+    testWidgets('a lower panel cannot take a press above it even in the frame '
+        'in which it opens', (tester) async {
+      final told = <String>[];
+      Widget show(bool open) => page(
+        Column(
+          children: [
+            Special(
+              open: true,
+              closesOutside: true,
+              content: Beside('Upper', told),
+            ),
+            Special(
+              open: open,
+              kind: PanelKind.dialog,
+              closesOutside: true,
+              content: Beside('Lower', told),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(show(false));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(show(true));
+      expect(panelStack.top!.kind, PanelKind.panel);
+      await tester.tapAt(tester.getCenter(button('Upper')));
+      expect(told, ['Upper']);
+      await tester.pumpAndSettle();
+      expect(body, findsNWidgets(2));
+      await tester.tapAt(tester.getCenter(button('Upper')));
+      expect(told, ['Upper', 'Upper']);
+    });
+
+    testWidgets('the lower panel takes no key meant for the upper one', (
+      tester,
+    ) async {
+      final told = <String>[];
+      Widget show(bool open) => page(
+        Column(
+          children: [
+            Special(
+              open: true,
+              firstFocus: (focus) => focus.firstControl,
+              closesOutside: true,
+              content: Beside('Upper', told),
+            ),
+            Special(
+              open: open,
+              kind: PanelKind.dialog,
+              firstFocus: (focus) => focus.firstControl,
+              closesOutside: true,
+              content: Beside('Lower', told),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(show(false));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(show(true));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(told, ['Upper']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(told, ['Upper', 'Upper']);
+    });
+
+    testWidgets('bringing one back above a dialog leaves a newer one on top', (
+      tester,
+    ) async {
+      final told = <String>[];
+      Widget show(bool open) => page(
+        Column(
+          children: [
+            Special(
+              open: true,
+              closesOutside: true,
+              content: Beside('First', told),
+            ),
+            Special(open: open, kind: PanelKind.dialog, closesOutside: true),
+            Special(
+              open: open,
+              closesOutside: true,
+              content: Beside('Last', told),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(show(false));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(show(true));
+      await tester.pumpAndSettle();
+      expect(body, findsNWidgets(3));
+      await tester.tapAt(tester.getCenter(button('Last')));
+      expect(told, ['Last']);
+    });
+
+    testWidgets(
+      'the one that turns round gets the first press above its neighbour',
+      (tester) async {
+        final told = <String>[];
+        final first = GlobalKey<SettingState>();
+        final next = GlobalKey<SettingState>();
+        await tester.pumpWidget(
+          page(
+            Stack(
+              children: [
+                at(
+                  100,
+                  100,
+                  Setting(
+                    key: first,
+                    name: 'First',
+                    open: true,
+                    content: Beside('One', told),
+                  ),
+                ),
+                at(
+                  100,
+                  100,
+                  Setting(
+                    key: next,
+                    name: 'Next',
+                    content: Beside('Two', told),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final control = tester.element(button('One'));
+        final trigger = tester.element(button('First'));
+        first.currentState!.set(open: false);
+        next.currentState!.set(open: true);
+        await tester.pump();
+        await tester.pump(ms40);
+        first.currentState!.set(open: true);
+        await tester.pump();
+        expect(tester.element(button('First')), same(trigger));
+        expect(tester.element(button('One')), same(control));
+        await tester.tapAt(tester.getCenter(button('One')));
+        expect(told, ['One']);
+        await tester.pumpAndSettle();
+        expect(body, findsNWidgets(2));
+      },
+    );
 
     testWidgets('one that opens comes under those of a later kind', (
       tester,

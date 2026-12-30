@@ -126,7 +126,13 @@ class _PanelState extends State<Panel>
   );
 
   var _portal = OverlayPortalController();
+  Key? _portalKey;
   final _triggerKey = GlobalKey();
+  final _bodyKey = GlobalKey();
+
+  /// The first frame of one that opens under a panel of a later kind. The latter can only rise after the
+  /// build, so until then this one is laid out, but neither painted nor pressed above it.
+  var _waitsForOrder = false;
 
   /// Whether the panel stays where the trigger was, because no control is left in it.
   var _keepsPlace = false;
@@ -312,18 +318,12 @@ class _PanelState extends State<Panel>
   void _follow() {
     if (_wanted == _presence.isIn) return;
     if (_wanted) {
-      if (_portal.isShowing) {
-        // It was on its way out. It comes above what has opened since.
-        rise();
-      } else {
-        // Only a new one can be shown while the page is built.
-        _portal = OverlayPortalController()..show();
-      }
+      _showInOrder();
       _keepsPlace = false;
       _presence.enter();
       panelStack.add(this);
       _keepBack();
-      _afterFrame(_takeFocus);
+      if (!_waitsForOrder) _afterFrame(_takeFocus);
     } else {
       _presence.leave();
       panelStack.remove(this);
@@ -331,6 +331,27 @@ class _PanelState extends State<Panel>
       final leavesFocusAlone = _isTriggerGone;
       _afterFrame(() => _giveFocusBack(leavesFocusAlone));
     }
+  }
+
+  void _showInOrder() {
+    final others = panelStack.panels.where((one) => !one.isCovered);
+    final wasLeaving = _portal.isShowing;
+    if (!wasLeaving || others.any((one) => one.kind.index <= kind.index)) {
+      // Only a new portal can rise during build. When it turns round above a neighbour, the trigger and
+      // the body keep their keys, so neither loses its state when it moves into that portal.
+      if (wasLeaving) _portalKey = UniqueKey();
+      _portal = OverlayPortalController()..show();
+      if (others.any((one) => one.kind.index > kind.index)) {
+        _waitsForOrder = true;
+        _afterFrame(() {
+          setState(() => _waitsForOrder = false);
+          _afterFrame(_takeFocus);
+        });
+      }
+    }
+    // A neighbour may already have been told to rise this frame. Rise after it but before any that
+    // the stack puts above this one.
+    if (wasLeaving || others.isNotEmpty) rise();
   }
 
   void _moved() {
@@ -344,7 +365,16 @@ class _PanelState extends State<Panel>
   }
 
   void _takeFocus() {
-    if (_presence.isIn && !isCovered) _focus.enter(widget.firstFocus);
+    if (!_presence.isIn || isCovered) return;
+    // A panel opening underneath another one cannot take its keys. A tooltip takes none itself.
+    final first = panelStack.panels.reversed
+        .whereType<_PanelState>()
+        .firstWhere(
+          (one) =>
+              one == this || !one.isCovered && one.widget.firstFocus != null,
+          orElse: () => this,
+        );
+    _focus.enter(first == this ? widget.firstFocus : null);
   }
 
   void _giveFocusBack(bool leavesAlone) {
@@ -449,6 +479,7 @@ class _PanelState extends State<Panel>
       return trigger;
     }
     return OverlayPortal.overlayChildLayoutBuilder(
+      key: _portalKey,
       controller: _portal,
       overlayLocation: OverlayChildLocation.rootOverlay,
       overlayChildBuilder: _buildPanel,
@@ -459,10 +490,14 @@ class _PanelState extends State<Panel>
   Widget _buildPanel(BuildContext context, OverlayChildLayoutInfo info) {
     if (_hadControl && _controls.isEmpty) _keepsPlace = true;
     _place.see(info, stays: _keepsPlace);
-    return ListenableBuilder(
-      listenable: _place.moves,
-      builder: (context, _) =>
-          _drawPanel(context, Offset.zero & info.overlaySize),
+    return Offstage(
+      key: _bodyKey,
+      offstage: _waitsForOrder,
+      child: ListenableBuilder(
+        listenable: _place.moves,
+        builder: (context, _) =>
+            _drawPanel(context, Offset.zero & info.overlaySize),
+      ),
     );
   }
 

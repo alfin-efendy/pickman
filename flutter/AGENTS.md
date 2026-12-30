@@ -184,9 +184,9 @@ things of its focus than Popover does.
 - Without an Overlay above it a panel reports that and does not open. `app()` of `test/shared/stage.dart` has none,
   `page()` of `test/popover/application.dart` has one.
 - `panelStack` closes one panel for each Escape, Back and press outside, the topmost. A panel under a route of the
-  application hears nothing. `PanelKind` has the order of the kinds, in the stack and on the screen: when one opens, those
-  of a later kind `rise` above it again, one frame later. The stack tells its listeners after the frame in which a panel
-  came or went, so a widget may build then.
+  application hears nothing. `PanelKind` has the order of the kinds, in the stack and on the screen. A new panel that
+  belongs below another waits offstage until that one can `rise` after the build. The stack tells its listeners after
+  the frame in which a panel came or went, so a widget may build then.
 - A panel that begins to leave is out of the stack at once, with every panel that stands in it: `PanelScope` tells
   those, and each closes as if its trigger had gone. No press, no key and no screen reader reaches any of them.
 - Each pointer belongs to the panel that it went down for: in it, on its trigger, or outside of it. When that panel
