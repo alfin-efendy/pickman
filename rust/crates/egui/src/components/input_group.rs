@@ -12,16 +12,17 @@ use pickman_tokens::Colors;
 use crate::shared::look::{Content, IconOption, States};
 use crate::shared::{
     ButtonRoom, ButtonWidth, DrawnLate, FieldScope, InputGroupScope, MeantFor, Press, PressOptions,
-    TakesFocus, TextFrameLook, TextFrameState, cut_text, draw_content, expect_size, hand_on, hands_on, keep,
-    kept, known_size, mark, part, pressable, stood_for, take_room, text_frame_of, widest_that_fits,
-    without_pointer,
+    RowInFrame, RowSight, TakesFocus, TextFrameLook, TextFrameState, buttons_since, cut_text, draw_content,
+    expect_size, hand_on, hands_on, keep, kept, known_size, mark, part, pressable, stood_for, take_room,
+    text_frame_of, widest_that_fits, widgets_until_now, without_pointer,
 };
 use crate::theme::{Theme, color32, paint_icon, report};
 
 /// An Input with something in front of or behind its text, in one frame, as in
 /// `InputGroup::new().end("per day").show(ui, |ui| Input::new(&mut limit).label("Daily limit").show(ui))`.
 ///
-/// It is as wide as its parent allows. Buttons that find no room get narrower, the widest first. A press on a text, an
+/// It is as wide as its parent allows. Buttons that find no room get narrower, the widest first. Where even that is not
+/// enough, the row ends at the frame, and moves as far as it takes to show the one with the focus. A press on a text, an
 /// icon or the free room puts the caret into the Input. When the Input is disabled, all of it is.
 ///
 /// A press belongs to the control on which it began. In a list whose order may change, give each Input an id, so that
@@ -206,6 +207,11 @@ impl<'a> InputGroup<'a> {
             Some(text)
         });
 
+        // What has no room ends at the frame, and the row shows the Button with the focus.
+        let over = (sides[0].width() + sides[1].width() - width).max(0.0);
+        let at = RowSight::at(&ctx, id, over);
+        let frames = [-at, over - at].map(|way| rect.translate(vec2(way, 0.0)));
+
         let beside: Vec<_> = texts.iter().flatten().map(String::as_str).collect();
         let beside = (!beside.is_empty()).then(|| beside.join(" "));
         let state = TextFrameState {
@@ -245,7 +251,7 @@ impl<'a> InputGroup<'a> {
             let mut draw_side = |ui: &mut Ui, side: usize| {
                 let Entries {
                     icon, text, whole, ..
-                } = sides[side].entries(rect, side == 1);
+                } = sides[side].entries(frames[side], side == 1);
                 let [entries, icon_name, text_name] = names[side];
                 let [icon_color, text_color] = colors[side];
                 if whole.is_positive() {
@@ -284,8 +290,8 @@ impl<'a> InputGroup<'a> {
             let late = (has_buttons[0] || !row.widths[0].is_empty())
                 .then(|| DrawnLate::stand_here(&start, ids[0].with("in the order")));
 
-            let left = rect.left() + sides[0].width();
-            let right = (rect.right() - sides[1].width()).max(left);
+            let left = frames[0].left() + sides[0].width();
+            let right = (frames[1].right() - sides[1].width()).max(left);
             let place = Rect::from_x_y_ranges(left..=right, rect.y_range());
             let place = Rect::from_center_size(place.center(), vec2(place.width(), look::frame_height()));
             let inner = UiBuilder::new().scope_id(id.with("input")).max_rect(place);
@@ -318,6 +324,7 @@ impl<'a> InputGroup<'a> {
                 hand_on(&ctx, &ground, of, takes_focus.is_some(), |_| !input.focus);
             }
 
+            let until_now = widgets_until_now(ui);
             // The Buttons get nothing of the Field but that they are disabled.
             let beside = || FieldScope {
                 disabled: states.disabled,
@@ -326,7 +333,7 @@ impl<'a> InputGroup<'a> {
             let show_buttons = |ui: &mut Ui, side: usize, draw: Content<'_>| -> Vec<ButtonWidth> {
                 let id = ids[side].with("buttons");
                 let gap = sides[side].gap;
-                let at = sides[side].entries(rect, side == 1).buttons;
+                let at = sides[side].entries(frames[side], side == 1).buttons;
                 let draw: Content<'_> = Box::new(move |ui: &mut Ui| {
                     ui.spacing_mut().item_spacing.x = gap;
                     draw(ui);
@@ -336,7 +343,9 @@ impl<'a> InputGroup<'a> {
                 };
                 let row = |ui: &mut Ui| draw_content(ui, id, at.min, width, draw);
                 let whose = Id::unique((said.map(|input| input.id), &field.label));
-                beside().show(ui, |ui| ButtonRoom::show(ui, most, whose, row)).1
+                beside()
+                    .show(ui, |ui| ButtonRoom::show(ui, most, whose, rect, row))
+                    .1
             };
             let mut widths = [Vec::new(), Vec::new()];
             if let Some(late) = late {
@@ -350,6 +359,14 @@ impl<'a> InputGroup<'a> {
             if let Some(draw) = end_buttons {
                 widths[1] = show_buttons(&mut end, 1, draw);
             }
+            let row_in_frame = RowInFrame {
+                frame: rect,
+                over,
+                at,
+                buttons: &buttons_since(ui, until_now),
+                input: said.map(|input| (input.id, place.x_range().expand(look::frame_gap()))),
+            };
+            RowSight::follow(ui, id, &row_in_frame);
             let mut pairs = widths.iter().zip(&row.widths);
             let is_same = pairs.all(|(now, last)| {
                 now.len() == last.len() && now.iter().zip(last).all(|(now, last)| now.is_as(last))

@@ -264,6 +264,26 @@ pub(super) fn is_within<'a>(
     core::iter::successors(Some(layer), around).any(|layer| layer == panel)
 }
 
+/// The triggers of the panels that this control stands in, from the innermost one on.
+pub(in crate::shared) fn triggers_to(ctx: &Context, control: Id) -> Vec<Id> {
+    let widget = ctx.viewport(|viewport| {
+        let passes = [&viewport.this_pass, &viewport.prev_pass].into_iter();
+        let mut widgets = passes.filter_map(|pass| pass.widgets.get(control));
+        widgets.next().copied()
+    });
+    let Some(widget) = widget else {
+        return Vec::new();
+    };
+    in_window(ctx, |window| {
+        let trigger = |layer: LayerId| {
+            let mut open = window.now.iter().chain(&window.now_closed).chain(&window.last);
+            open.find(|open| open.layer == layer)?.trigger
+        };
+        let ways = core::iter::successors(trigger(widget.layer_id), |last| trigger(last.layer));
+        ways.filter_map(|trigger| trigger.control).collect()
+    })
+}
+
 /// Reads or changes what is known of the panels of this window. Nothing in `body` may ask for a panel, because they
 /// are locked meanwhile.
 pub(super) fn in_window<R>(ctx: &Context, body: impl FnOnce(&mut OfWindow) -> R) -> R {

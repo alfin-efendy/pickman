@@ -36,8 +36,8 @@ use stack::{Left, Open, each_shape, in_window, set_area};
 use until::draw_until;
 use view::Followed;
 
-pub(super) use stack::remembered_panels;
 pub use stack::{PanelClose, PanelKind, PanelStack, StackedPanel, panel_stack};
+pub(super) use stack::{remembered_panels, triggers_to};
 
 /// Sizes and places that differ less are the same.
 const NEAR: f32 = 0.01;

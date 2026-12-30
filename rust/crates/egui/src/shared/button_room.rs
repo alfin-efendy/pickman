@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use egui::mutex::Mutex;
-use egui::{Id, Ui, UiBuilder, UiStackInfo};
+use egui::{Id, Rect, Ui, UiBuilder, UiStackInfo};
 
 /// The name of the room among the tags that a `Ui` of egui carries.
 const TAG: &str = "pickman room for buttons";
@@ -39,6 +39,8 @@ pub(crate) struct ButtonRoom {
     /// What the row belongs to, such as an Input Group. It tells its Buttons from those of another one that has its
     /// place in the next frame.
     pub whose: Id,
+    /// What the row is seen in. It brings the Button with the focus into sight itself.
+    pub frame: Rect,
     seen: Arc<Mutex<Vec<ButtonWidth>>>,
 }
 
@@ -60,12 +62,14 @@ impl ButtonRoom {
         ui: &mut Ui,
         most: f32,
         whose: Id,
+        frame: Rect,
         draw: impl FnOnce(&mut Ui) -> R,
     ) -> (R, Vec<ButtonWidth>) {
         let seen = Arc::<Mutex<Vec<ButtonWidth>>>::default();
         let room = Self {
             most,
             whose,
+            frame,
             seen: Arc::clone(&seen),
         };
         let info = UiStackInfo::default().with_tag_value(TAG, room);

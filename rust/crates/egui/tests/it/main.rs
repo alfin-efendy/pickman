@@ -6,6 +6,7 @@ mod drawing;
 mod field_scope;
 mod fonts;
 mod frames;
+mod group_row;
 mod held_press;
 mod late_buttons;
 mod late_trigger;

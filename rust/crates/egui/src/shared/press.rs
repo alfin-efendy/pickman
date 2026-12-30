@@ -8,6 +8,7 @@ use egui::{
     Sense, Ui, UiBuilder, Vec2, WidgetRect, accesskit,
 };
 
+use super::button_room::ButtonRoom;
 use super::field_scope::FieldScope;
 use super::focus::{focus_by_key, focus_by_pointer, focused_by_key, leave_arrows};
 use super::kept::{forget, keep, kept};
@@ -163,7 +164,9 @@ pub(crate) fn pressable_as(
         ..States::default()
     };
     if states.focus && response.gained_focus() {
-        bring_into_view(ui, rect);
+        let frame = ButtonRoom::of(ui).map(|room| room.frame);
+        let place = |frame: Rect| Rect::from_min_max(frame.clamp(rect.min), frame.clamp(rect.max));
+        bring_into_view(ui, frame.map_or(rect, place));
     }
     let scale = options.scale.map_or(1.0, |scale| {
         let target = (scale.of)(states);
