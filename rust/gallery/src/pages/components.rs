@@ -134,7 +134,24 @@ pub static PAGES: &[Page] = &[
     // end of Field
 
     // Input
-    // not built yet
+    Page {
+        name: "input",
+        examples: &[
+            Example { name: "with-value", moves: false, draw: crate::components::input::example::example },
+            Example { name: "empty", moves: false, draw: |ui| mounted(ui, "input", "empty", None, Options::default().with("label", "Name")) },
+            Example { name: "with-placeholder", moves: false, draw: |ui| mounted(ui, "input", "with-placeholder", None, Options::default().with("label", "Your own colour").with("placeholder", "#0285f7")) },
+            Example { name: "password", moves: false, draw: |ui| mounted(ui, "input", "password", None, Options::default().with("label", "Password").with("kind", "password").with("value", "secret")) },
+            Example { name: "mono", moves: false, draw: |ui| mounted(ui, "input", "mono", None, Options::default().with("label", "Command").with("mono", true).with("value", "bun run check")) },
+            Example { name: "read-only", moves: false, draw: |ui| mounted(ui, "input", "read-only", None, Options::default().with("label", "API key").with("mono", true).with("value", "hk-•••••••••7f2c").with("readOnly", true)) },
+            Example { name: "hover", moves: false, draw: |ui| mounted(ui, "input", "hover", None, Options::default().with("label", "Name").with("value", "Alfina")) },
+            Example { name: "focus", moves: false, draw: |ui| mounted(ui, "input", "focus", None, Options::default().with("label", "Name").with("value", "Alfina")) },
+            Example { name: "invalid", moves: false, draw: |ui| mounted(ui, "input", "invalid", None, Options::default().with("label", "Daily limit").with("kind", "decimal").with("value", "-5").with("invalid", true)) },
+            Example { name: "invalid-focus", moves: false, draw: |ui| mounted(ui, "input", "invalid-focus", None, Options::default().with("label", "Daily limit").with("kind", "decimal").with("value", "-5").with("invalid", true)) },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "input", "disabled", None, Options::default().with("label", "Name").with("value", "Alfina").with("disabled", true)) },
+            Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "input", "long-text", None, Options::default().with("label", "Command").with("mono", true).with("value", "cargo test --workspace --all-features -- --include-ignored --test-threads=1")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "input", "large-text", None, Options::default().with("label", "Name").with("value", "Alfina")) },
+        ],
+    },
     // end of Input
 
     // Input Group
@@ -264,7 +281,34 @@ pub static PAGES: &[Page] = &[
     // end of Tabs
 
     // Textarea
-    // not built yet
+    Page {
+        name: "textarea",
+        examples: &[
+            Example { name: "with-value", moves: false, draw: crate::components::textarea::example::example },
+            Example { name: "empty", moves: false, draw: |ui| mounted(ui, "textarea", "empty", None, Options::default().with("label", "Instructions for every session")) },
+            Example { name: "with-placeholder", moves: false, draw: |ui| mounted(ui, "textarea", "with-placeholder", None, Options::default().with("label", "Instructions for every session").with("placeholder", "Answer in Indonesian.")) },
+            Example { name: "mono", moves: false, draw: |ui| mounted(ui, "textarea", "mono", None, Options::default().with("label", "Script").with("mono", true).with("value", "bun install
+bun run check")) },
+            Example { name: "read-only", moves: false, draw: |ui| mounted(ui, "textarea", "read-only", None, Options::default().with("label", "Instructions for every session").with("value", "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.").with("readOnly", true)) },
+            Example { name: "four-rows", moves: false, draw: |ui| mounted(ui, "textarea", "four-rows", None, Options::default().with("label", "Instructions for every session").with("minRows", Value::Number(4.0))) },
+            Example { name: "hover", moves: false, draw: |ui| mounted(ui, "textarea", "hover", None, Options::default().with("label", "Instructions for every session").with("value", "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.")) },
+            Example { name: "focus", moves: false, draw: |ui| mounted(ui, "textarea", "focus", None, Options::default().with("label", "Instructions for every session").with("value", "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.")) },
+            Example { name: "invalid", moves: false, draw: |ui| mounted(ui, "textarea", "invalid", None, Options::default().with("label", "Instructions for every session").with("value", "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.").with("invalid", true)) },
+            Example { name: "invalid-focus", moves: false, draw: |ui| mounted(ui, "textarea", "invalid-focus", None, Options::default().with("label", "Instructions for every session").with("value", "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.").with("invalid", true)) },
+            Example { name: "disabled", moves: false, draw: |ui| mounted(ui, "textarea", "disabled", None, Options::default().with("label", "Instructions for every session").with("value", "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.").with("disabled", true)) },
+            Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "textarea", "long-text", None, Options::default().with("label", "Instructions for every session").with("value", "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.
+Leave everything under legacy/ as it is.
+Rule 1 of this project.
+Rule 2 of this project.
+Rule 3 of this project.
+Rule 4 of this project.
+Rule 5 of this project.
+Rule 6 of this project.
+Rule 7 of this project.
+Rule 8 of this project.")) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "textarea", "large-text", None, Options::default().with("label", "Instructions for every session").with("value", "Answer in Indonesian. Say what you will change before you change it, and run the tests afterwards.")) },
+        ],
+    },
     // end of Textarea
 
     // Toast
