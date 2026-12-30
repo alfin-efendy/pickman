@@ -3,7 +3,12 @@
 //
 //   $effect(() => (open ? panelStack.add({ kind: "panel", element, … }) : undefined))
 
+import { on } from "svelte/events"
 import { createSubscriber } from "svelte/reactivity"
+
+import { focusedAround } from "./keep-focus"
+import { holds, isShadow, rootsOf } from "./roots"
+import { isOnScrollBar } from "./scroll-bar"
 
 /** From the bottom to the top, as section 2 of the components has them. */
 const KINDS = ["dialog", "panel", "tooltip", "toast"] as const
@@ -29,11 +34,9 @@ export type OpenPanel = {
 /** One that opens from inside another stands above that, whatever its kind is. */
 function withOne(panels: readonly OpenPanel[], one: OpenPanel): OpenPanel[] {
   const rank = ({ kind }: OpenPanel) => KINDS.indexOf(kind)
-  const above = panels.findLastIndex(
-    (other) => rank(other) <= rank(one) || other.element.contains(one.element),
-  )
+  const above = panels.findLastIndex((other) => rank(other) <= rank(one) || holds(other.element, one.element))
   // On a page that starts with both of them open, the inner one comes first.
-  const inside = panels.findIndex((other) => one.element.contains(other.element))
+  const inside = panels.findIndex((other) => holds(one.element, other.element))
   const at = inside < 0 ? above + 1 : Math.min(above + 1, inside)
   return panels.toSpliced(at, 0, one)
 }
@@ -94,7 +97,7 @@ export const panelStack = {
     if (!shown.has(panel.element)) cameForward(panel.element)
     else if (lastShown(panel) < latest) raise(panel)
     arrange()
-    const deafen = listen(panel.element.ownerDocument.defaultView!)
+    const deafen = listen(panel)
     return () => {
       set(open.filter((other) => other !== panel))
       deafen()
@@ -108,63 +111,127 @@ export const panelStack = {
   },
 }
 
-/** Every window with an open panel listens once, however many are open in it. */
-const listening = new Map<Window, { panels: number; end: AbortController }>()
+type Listening = { panels: number; end: AbortController; hearInRoot: (event: PointerEvent) => void }
 
-function listen(window: Window): () => void {
-  const now = listening.get(window) ?? { panels: 0, end: new AbortController() }
-  if (now.panels++ === 0) {
-    listening.set(window, now)
-    hear(window, now.end.signal)
+/** Every window with an open panel listens once, however many are open in it. */
+const listening = new Map<Window, Listening>()
+
+function listen(panel: OpenPanel): () => void {
+  const window = panel.element.ownerDocument.defaultView!
+  let now = listening.get(window)
+  if (!now) {
+    const end = new AbortController()
+    listening.set(window, (now = { panels: 0, end, hearInRoot: hear(window, end.signal) }))
   }
+  const { end, hearInRoot } = now
+  now.panels++
+  const ends = shadowsAround(panel).map((root) =>
+    on(root, "pointerdown", (event) => hearInRoot(event as PointerEvent), { capture: true }),
+  )
   return () => {
+    ends.forEach((end) => end())
     if (--now.panels > 0) return
     listening.delete(window)
-    now.end.abort()
+    end.abort()
   }
 }
 
-function hear(window: Window, signal: AbortSignal): void {
+/** The shadow roots in which a panel and its trigger stand. Only there does an event tell of what is in them. */
+const shadowsAround = (panel: OpenPanel): ShadowRoot[] => [
+  ...new Set([panel.element, triggerOf(panel)].map((one) => one.getRootNode()).filter(isShadow)),
+]
+
+const triggerOf = ({ element, trigger }: OpenPanel): Element => trigger?.() ?? element
+
+/** Whether an event is in a shadow root, or in what holds it, and nobody can tell which from out here. */
+const isVeiled = (root: ShadowRoot, path: EventTarget[]): boolean =>
+  !path.includes(root) && rootsOf(root).some((one) => isShadow(one) && path.includes(one.host))
+
+/** Gives what a shadow root around a panel tells of each press in it. */
+function hear(window: Window, signal: AbortSignal): (event: PointerEvent) => void {
   const topmost = (takes: "onEscape" | "onPressOutside") =>
     open.findLast((panel) => panel[takes] && panel.element.ownerDocument.defaultView === window)
 
-  /** A finger that is down, what it went down on, and the panel that was on top then. */
-  let finger: { id: number; path: EventTarget[]; panel: OpenPanel | undefined } | undefined
+  /** What has gone down, until it is known whether it is outside of the panel that was on top then. */
+  let press: { id: number; isMouse: boolean; panel: OpenPanel } | undefined
 
-  function press(panel: OpenPanel | undefined, path: EventTarget[]): void {
-    if (!panel || path.includes(panel.element)) return
-    const trigger = panel.trigger?.()
-    if (!trigger || !path.includes(trigger)) panel.onPressOutside!()
+  /** One press closes one panel. Meanwhile that may have closed, or another one opened: it meant neither. */
+  function closeFor(panel: OpenPanel): void {
+    press = undefined
+    if (panel === topmost("onPressOutside")) panel.onPressOutside!()
   }
 
+  /** Looks at a press where the event comes by. A mouse closes as soon as it is certain that it is outside. */
+  function look(event: PointerEvent): void {
+    if (press?.id !== event.pointerId) return
+    const { panel, isMouse } = press
+    const path = event.composedPath()
+    const isInside = path.includes(panel.element) || path.includes(triggerOf(panel))
+    if (isInside || isOnScrollBar(event)) press = undefined
+    // What a closed root holds may be the panel itself. The listener in there sees that a moment later.
+    else if (isMouse && !shadowsAround(panel).some((root) => isVeiled(root, path))) closeFor(panel)
+  }
+
+  /** The press was on what holds a closed root, so nobody in there has heard of it. */
+  function ends(): void {
+    if (press?.isMouse) closeFor(press.panel)
+  }
+
+  const heard = { capture: true, signal }
   window.addEventListener(
     "pointerdown",
     (event) => {
-      const [panel, path] = [topmost("onPressOutside"), event.composedPath()]
-      if (event.pointerType === "mouse") return press(panel, path)
-      // It may be about to scroll the page, and the browser then takes it over.
-      if (event.isPrimary) finger = { id: event.pointerId, path, panel }
+      const isMouse = event.pointerType === "mouse"
+      if (!isMouse && !event.isPrimary) return
+      const panel = topmost("onPressOutside")
+      press = panel && { id: event.pointerId, isMouse, panel }
+      look(event)
     },
-    { capture: true, signal },
+    heard,
   )
+  window.addEventListener("pointerdown", ends, { signal })
+  // The application may have stopped that event on its way.
+  window.addEventListener("mousedown", ends, heard)
+  // A finger may be about to scroll the page, and the browser then takes it over.
   window.addEventListener(
     "pointerup",
     ({ pointerId }) => {
-      const lifted = finger
-      if (lifted?.id !== pointerId) return
-      finger = undefined
-      // Meanwhile that one may have closed, or another one opened. The finger meant neither.
-      if (lifted.panel === topmost("onPressOutside")) press(lifted.panel, lifted.path)
+      if (press?.id === pointerId) closeFor(press.panel)
     },
-    { capture: true, signal },
+    heard,
   )
   window.addEventListener(
     "pointercancel",
     ({ pointerId }) => {
-      if (finger?.id === pointerId) finger = undefined
+      if (press?.id === pointerId) press = undefined
     },
-    { capture: true, signal },
+    heard,
   )
+
+  // Of a press into a frame nobody here hears, but the window loses the focus to it. A key may do so too.
+  let isTabbing = false
+  let asks: number | undefined
+  const rests = () => void (isTabbing = false)
+  window.addEventListener("keydown", ({ key }) => void (isTabbing = key === "Tab"), heard)
+  window.addEventListener("keyup", rests, heard)
+  window.addEventListener("focus", rests, { signal })
+  window.addEventListener(
+    "blur",
+    () => {
+      const panel = topmost("onPressOutside")
+      if (!panel || isTabbing) return
+      window.clearTimeout(asks)
+      // Firefox does not know yet who has the focus.
+      asks = window.setTimeout(() => {
+        let there = focusedAround(panel.element)
+        while (there?.shadowRoot?.activeElement) there = there.shadowRoot.activeElement
+        const isFrame = there?.localName === "iframe"
+        if (isFrame && !holds(panel.element, there) && !holds(triggerOf(panel), there)) closeFor(panel)
+      })
+    },
+    { signal },
+  )
+  signal.addEventListener("abort", () => asks !== undefined && window.clearTimeout(asks))
 
   // What stands in the panel gets the key first, and may need it for itself.
   window.addEventListener(
@@ -178,4 +245,5 @@ function hear(window: Window, signal: AbortSignal): void {
     },
     { signal },
   )
+  return look
 }

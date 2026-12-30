@@ -14,6 +14,7 @@ import { on } from "svelte/events"
 
 import type { Transition } from "../behavior/spring"
 import { moving } from "../theme/moving"
+import { rootsOf } from "./roots"
 import { triggerScope } from "./trigger-scope"
 
 export type PressOptions = {
@@ -224,12 +225,6 @@ export function pressable(options: PressOptions): Pressable {
 
 /** The one in which the control stands. An application may draw into another one than that of its script. */
 const windowOf = (element: Element) => element.ownerDocument.defaultView!
-
-/** The document or the shadow root in which the control stands, and then each one around that. */
-function rootsOf(element: Element): Node[] {
-  const root = element.getRootNode()
-  return [root, ...("host" in root ? rootsOf((root as ShadowRoot).host) : [])]
-}
 
 const isIn = ({ left, top, right, bottom }: DOMRect, { clientX: x, clientY: y }: MouseEvent) =>
   x >= left && x < right && y >= top && y < bottom

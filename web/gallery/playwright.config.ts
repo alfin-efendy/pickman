@@ -16,6 +16,7 @@ const IN_EACH = [
   "panels.spec.ts",
   "popover.spec.ts",
   "row.spec.ts",
+  "scroll-bars.spec.ts",
   "runner/steps.spec.ts",
 ]
 
