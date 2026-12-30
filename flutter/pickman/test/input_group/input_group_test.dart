@@ -360,32 +360,226 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('holds its Buttons at 200% in a narrow window', (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 2;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final all = [small('Go'), small('Replace the key')];
-      await tester.pumpWidget(
-        page(Row(mainAxisSize: MainAxisSize.min, children: [all.first])),
-      );
-      final natural = tester.getSize(button('Go')).width;
-      await tester.pumpWidget(
-        show(
-          PmInputGroup(
-            input: limit,
-            endIcon: icon,
-            end: 'per day',
-            endButtons: all,
+    // A letter is as wide as the text is high: 14 in the texts and 12 in a Button, whose paddings take 24, and
+    // an icon in it 14 with a gap of 6. The room is the frame without its paddings, gaps and icons. The Buttons
+    // have at most two thirds of it, the texts at most half of what these leave, and the Input the rest.
+    PmButton withIcon(String label) =>
+        PmButton(label: label, icon: icon, size: PmButtonSize.sm);
+    const eye = PmButton(label: 'Eye', icon: icon, size: PmButtonSize.iconSm);
+    const long = 'Apply this setting to all workspaces';
+    PmInputGroup withText(List<Widget> all) => PmInputGroup(
+      input: limit,
+      end: 'per day',
+      endIcon: icon,
+      endButtons: all,
+    );
+    PmInputGroup withAll(List<Widget> all) => PmInputGroup(
+      input: limit,
+      startIcon: icon,
+      start: 'USD',
+      end: 'day',
+      endIcon: icon,
+      endButtons: all,
+    );
+    for (final (name, scale, width, group, buttons, texts, own)
+        in <
+          (
+            String,
+            double,
+            double,
+            PmInputGroup Function(List<Widget> buttons),
+            List<(PmButton, double)>,
+            Map<String, double>,
+            double,
+          )
+        >[
+          (
+            'all that they need, where that is less',
+            1,
+            700,
+            withText,
+            [(small('Go'), 48), (small('Replace the key'), 204)],
+            {'per day': 98},
+            644 - 252 - 98,
           ),
-          width: 240,
+          (
+            'two thirds, of which the widest one gives way',
+            2,
+            320,
+            withText,
+            [(small('Go'), 72), (small('Replace the key'), 248 * 2 / 3 - 72)],
+            {'per day': 248 / 6},
+            248 / 6,
+          ),
+          (
+            'two thirds, of which both give way',
+            2,
+            240,
+            withText,
+            [(small('Go'), 56), (small('Replace the key'), 56)],
+            {'per day': 28},
+            28,
+          ),
+          (
+            'two thirds, also a single one',
+            1,
+            320,
+            (all) => PmInputGroup(input: limit, endButtons: all),
+            [(small(long), 292 * 2 / 3)],
+            {},
+            292 / 3,
+          ),
+          (
+            'two thirds, and one that shows only an icon keeps its size',
+            2,
+            208,
+            (all) => PmInputGroup(input: limit, startButtons: all),
+            [(eye, 40), (small('Replace the key'), 176 * 2 / 3 - 40)],
+            {},
+            176 / 3,
+          ),
+          (
+            'two thirds, with icons that keep their size',
+            2,
+            320,
+            withAll,
+            [(withIcon('Reset'), 200 / 3), (withIcon('Apply'), 200 / 3)],
+            {'USD': 200 / 6, 'day': 0},
+            200 / 6,
+          ),
+          (
+            'more than two thirds only for their paddings and icons',
+            2,
+            260,
+            withAll,
+            [(withIcon('Reset'), 58), (withIcon('Apply'), 58)],
+            {'USD': 12, 'day': 0},
+            12,
+          ),
+        ]) {
+      for (final direction in TextDirection.values) {
+        testWidgets('has for the Buttons $name, ${direction.name}', (
+          tester,
+        ) async {
+          final semantics = tester.ensureSemantics();
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await tester.pumpWidget(
+            show(
+              group([for (final (button, _) in buttons) button]),
+              width: width,
+              direction: direction,
+            ),
+          );
+          expect(tester.takeException(), isNull);
+          double widthOf(Finder part) => tester.getSize(part).width;
+          for (final (one, room) in buttons) {
+            expect(
+              widthOf(button(one.label)),
+              closeTo(room, 0.01),
+              reason: one.label,
+            );
+          }
+          for (final MapEntry(key: text, value: room) in texts.entries) {
+            expect(widthOf(find.text(text)), closeTo(room, 0.01), reason: text);
+          }
+          expect(widthOf(input), closeTo(own, 0.01));
+          expect(widthOf(caret), greaterThan(0));
+          // It can be found by a screen reader, and pressed.
+          expect(
+            tester.semantics.simulatedAccessibilityTraversal().map(
+              (node) => node.label,
+            ),
+            contains('Daily limit'),
+          );
+          await tester.tap(input);
+          await tester.pump();
+          expect(hasFocus(tester), isTrue);
+          semantics.dispose();
+        });
+      }
+    }
+
+    testWidgets('holds all of it at any width and text size', (tester) async {
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final scale in [1.0, 2.0, 3.0]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        for (var width = 20.0; width < 500; width += 13) {
+          for (final (atStart, atEnd) in [
+            (null, [withIcon('Reset'), small('Apply')]),
+            ([eye, small(long)], [small('Go')]),
+          ]) {
+            await tester.pumpWidget(
+              show(
+                PmInputGroup(
+                  input: limit,
+                  start: 'USD',
+                  startIcon: icon,
+                  startButtons: atStart,
+                  end: 'per day',
+                  endButtons: atEnd,
+                ),
+                width: width,
+              ),
+            );
+            final reason = '$width at $scale';
+            expect(tester.takeException(), isNull, reason: reason);
+            expect(tester.getSize(inputGroup).width, width);
+          }
+        }
+      }
+    });
+
+    testWidgets('draws nothing outside its frame where nothing fits', (
+      tester,
+    ) async {
+      final told = <String>[];
+      for (final direction in TextDirection.values) {
+        await tester.pumpWidget(
+          show(
+            PmInputGroup(
+              input: limit,
+              endButtons: [
+                for (final name in ['One', 'Two', 'Three'])
+                  PmButton(
+                    label: name,
+                    icon: icon,
+                    size: PmButtonSize.sm,
+                    onPress: () => told.add(name),
+                  ),
+              ],
+            ),
+            width: 80,
+            direction: direction,
+          ),
+        );
+        final frame = tester.getRect(inputGroup);
+        final last = tester.getRect(button('Three'));
+        expect(frame.overlaps(last), isFalse);
+        expect((await shownBy(tester)).within(last), {light.background});
+        await tester.tapAt(last.center);
+        expect(told, isEmpty);
+      }
+    });
+
+    testWidgets('has as much as its Buttons need where it may choose', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        page(
+          IntrinsicWidth(
+            child: PmInputGroup(
+              input: const PmInput(label: 'One', value: '1'),
+              endButtons: [small('Replace the key')],
+            ),
+          ),
         ),
       );
-      expect(tester.takeException(), isNull);
-      final frame = tester.getRect(inputGroup);
-      // The short one keeps its width, and the long one gives way.
-      expect(tester.getSize(button('Go')).width, natural);
-      expect(tester.getRect(button('Go')).left, greaterThan(frame.left));
-      expect(tester.getRect(button('Replace the key')).right, frame.right - 4);
-      expect(tester.getSize(button('Replace the key')).width, greaterThan(48));
+      expect(
+        tester.getSize(button('Replace the key')).width,
+        closeTo(204, 0.01),
+      );
+      expect(tester.getSize(input).width, greaterThanOrEqualTo(101.9));
     });
 
     testWidgets('may be asked for before it is laid out', (tester) async {

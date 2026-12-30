@@ -3,6 +3,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -15,9 +16,14 @@ typedef GroupEnd = ({double padding, double gap});
 /// Lays out an Input with what stands before it and behind it, as wide as the parent allows and in the
 /// middle of the height.
 ///
-/// Icons and Buttons take what they need. The texts together take at most half of what these, the paddings
-/// and the gaps leave, the first one first, and the Input takes all the rest. Buttons that find no room get
-/// narrower, the widest ones first.
+/// The icons, the paddings and the gaps take what they need. Of the room that they leave:
+///
+/// - the Buttons take what they need, and together at most two thirds. When that is too little they get
+///   narrower, the widest ones first, but none narrower than its paddings and its icons;
+/// - the texts together take at most half of what is left then, the first one first;
+/// - the Input takes all the rest.
+///
+/// Where not even the paddings and the icons fit, the row is cut off at its end.
 class GroupRow extends MultiChildRenderObjectWidget {
   /// [before] and [behind] go outwards from the Input.
   ///
@@ -101,6 +107,33 @@ class _RenderGroupRow extends RenderBox
     return side(start, before.length) + side(end, behind.length);
   }
 
+  /// How much of the room the Buttons have at most, so that the Input can be used beside them.
+  static const _shareOfButtons = 2 / 3;
+
+  /// The width that no Button may exceed, so that together they have this [room]. One that cannot get as
+  /// narrow is wider all the same. When all of them need more than the [room], this is 0.
+  static double _limitOf(
+    List<({double least, double most})> buttons,
+    double room,
+  ) {
+    var limit = 0.0;
+    var used = buttons.fold(0.0, (sum, one) => sum + one.least);
+    if (used >= room) return limit;
+    final steps = [
+      for (final (:least, :most) in buttons) ...[least, most],
+    ]..sort();
+    for (final step in steps) {
+      // Between two steps, the same ones get wider with the limit.
+      final growing = buttons.where(
+        (one) => one.least <= limit && limit < one.most,
+      );
+      final next = used + growing.length * (step - limit);
+      if (next >= room) return limit + (room - used) / growing.length;
+      (limit, used) = (step, next);
+    }
+    return limit;
+  }
+
   /// Finds a place for each child in a row of this [width], from the start to the end.
   List<_Placed> _place(
     double width,
@@ -110,28 +143,42 @@ class _RenderGroupRow extends RenderBox
     void fit(RenderBox child, double room) =>
         sizes[child] = layout(child, BoxConstraints(maxWidth: room));
 
-    var room = math.max(0.0, width - _empty);
+    var room = width - _empty;
     for (final (entry, child) in _others) {
       if (entry != GroupEntry.icon) continue;
-      fit(child, room);
+      fit(child, double.infinity);
       room -= sizes[child]!.width;
     }
+    room = math.max(0, room);
 
     final buttons = [
       for (final (entry, child) in _others)
         if (entry == GroupEntry.button) child,
     ];
+    var needed = 0.0;
     for (final button in buttons) {
       fit(button, room);
+      needed += sizes[button]!.width;
     }
-    // The narrowest one first. Each may take an equal share of what the ones before it have left.
-    final byWidth = [...buttons]
-      ..sort((one, other) => sizes[one]!.width.compareTo(sizes[other]!.width));
-    for (final (index, button) in byWidth.indexed) {
-      final share = room / (byWidth.length - index);
-      if (sizes[button]!.width > share) fit(button, share);
+    final forButtons = room * _shareOfButtons;
+    if (needed > forButtons) {
+      final widths = [
+        for (final button in buttons)
+          (
+            least: button.getMinIntrinsicWidth(double.infinity),
+            most: sizes[button]!.width,
+          ),
+      ];
+      final limit = _limitOf(widths, forButtons);
+      for (final (index, button) in buttons.indexed) {
+        final (:least, :most) = widths[index];
+        if (most > limit) fit(button, math.max(least, limit));
+      }
+    }
+    for (final button in buttons) {
       room -= sizes[button]!.width;
     }
+    room = math.max(0, room);
 
     var forTexts = room / 2;
     for (final (entry, child) in _others) {
@@ -181,6 +228,8 @@ class _RenderGroupRow extends RenderBox
     assert(constraints.hasBoundedWidth, 'the frame around it has a width');
     final placed = _place(constraints.maxWidth, ChildLayoutHelper.layoutChild);
     size = _sizeOf(placed, constraints);
+    final last = placed.last;
+    _isCut = last.from + last.size.width > size.width + precisionErrorTolerance;
     for (final (:child, size: own, :from) in placed) {
       (child.parentData! as _GroupData).offset = Offset(switch (_direction) {
         TextDirection.ltr => from,
@@ -206,15 +255,25 @@ class _RenderGroupRow extends RenderBox
   @override
   double computeMaxIntrinsicWidth(double height) {
     var fixed = _empty;
+    var buttons = 0.0;
     var texts = 0.0;
     for (final (entry, child) in _others) {
       final width = child.getMaxIntrinsicWidth(height);
-      entry == GroupEntry.text ? texts += width : fixed += width;
+      switch (entry) {
+        case GroupEntry.text:
+          texts += width;
+        case GroupEntry.button:
+          buttons += width;
+        case GroupEntry.icon || GroupEntry.input:
+          fixed += width;
+      }
     }
-    // The texts get no more than the Input.
+    // The texts get no more than the Input, and both of them no less than their share beside the Buttons.
+    final rest =
+        texts + math.max(texts, firstChild!.getMaxIntrinsicWidth(height));
     return fixed +
-        texts +
-        math.max(texts, firstChild!.getMaxIntrinsicWidth(height));
+        buttons +
+        math.max(rest, buttons / _shareOfButtons - buttons);
   }
 
   double _intrinsicHeight(double width) => _place(
@@ -237,7 +296,33 @@ class _RenderGroupRow extends RenderBox
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
       defaultHitTestChildren(result, position: position);
 
+  /// Whether the row is longer than its room.
+  var _isCut = false;
+
+  final _clip = LayerHandle<ClipRectLayer>();
+
   @override
-  void paint(PaintingContext context, Offset offset) =>
-      defaultPaint(context, offset);
+  void dispose() {
+    _clip.layer = null;
+    super.dispose();
+  }
+
+  @override
+  Rect? describeApproximatePaintClip(RenderObject child) =>
+      _isCut ? Offset.zero & size : null;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (!_isCut) {
+      _clip.layer = null;
+      return defaultPaint(context, offset);
+    }
+    _clip.layer = context.pushClipRect(
+      needsCompositing,
+      offset,
+      Offset.zero & size,
+      defaultPaint,
+      oldLayer: _clip.layer,
+    );
+  }
 }
