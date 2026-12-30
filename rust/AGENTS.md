@@ -239,9 +239,11 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
 - A gap that depends on the control is that of the last pass, and a change asks for a second one.
 - The label of a Field is a text of its own for a screen reader only when the control does not have it as its name. The
   Field looks at the node of the control for that.
-- `ButtonRoom` tells the Buttons of a group how wide the widest may be, and each says how wide it wants to be. The Input
-  keeps as much as the group is high. `expect_size` says beforehand how wide `draw_content` will find them, so a
+- `ButtonRoom` tells the Buttons of a group how wide the widest may be, and each says how wide it wants to be. Together
+  they take two thirds of the room at most, and the texts half of the rest. `expect_size` says beforehand how wide `draw_content` will find them, so a
   group that gets another width is right at once. An icon Button gets no narrower: what has no room ends at the frame.
+- A Button without an `.id(…)` in a group that takes the place of another one while the pointer holds that takes no press.
+  It is told by its label.
 - What has something on a fill and can stand in a disabled Field calls `dimmed_with(ui, field.disabled)`, as Toggle Group
   does. Badge and Tabs do not: they are no control of a Field, and egui dims each of their shapes alone there.
 - The number of widgets that a component takes in its own `Ui` never depends on its options. Else everything behind it

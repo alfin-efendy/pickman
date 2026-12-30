@@ -139,6 +139,7 @@ impl<'a> Button<'a> {
         let most = row.as_ref().map_or(f32::INFINITY, |row| row.most);
         let label_in = |room: f32| style.map(|style| cut_text(ui, &self.label, style, room - around));
         let label = label_in(ui.available_width().min(most));
+        let is_in_a_row = row.is_some();
         if let Some(row) = row {
             let width = |label: Option<CutText>| label.map_or(height, |label| around + label.width());
             let natural = width(label_in(f32::INFINITY));
@@ -166,7 +167,10 @@ impl<'a> Button<'a> {
             }),
             ..PressOptions::new(look::press_area())
         };
-        let press = pressable(ui, id, rect, options);
+        let mut press = pressable(ui, id, rect, options);
+        if is_in_a_row && self.id.is_none() {
+            ButtonRoom::check(ui, id, &self.label, &mut press);
+        }
         let (response, states) = (press.response, press.states);
         let name = self.accessible_name.as_ref().unwrap_or(&self.label);
         response.widget_info(|| WidgetInfo::labeled(Role::Button, response.enabled(), name));

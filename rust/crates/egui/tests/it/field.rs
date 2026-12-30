@@ -1220,3 +1220,146 @@ fn a_screen_reader_gets_the_label_once() {
         assert_eq!(read, names);
     }
 }
+
+#[test]
+fn a_press_on_the_label_counts_only_when_it_ends_there() {
+    let checked = Cell::new(false);
+    let mut stage = Stage::open(|ui| {
+        Name::default().show(ui, |ui| {
+            let mut value = checked.get();
+            Switch::new("Own", &mut value).show(ui);
+            checked.set(value);
+        });
+    });
+    let label = stage.part("label");
+    let from = label.left_center() + vec2(1.0, 0.0);
+    for (to, counts) in [
+        (from - vec2(4.0, 0.0), false),
+        (stage.part("track").center(), false),
+        (label.right_center() + vec2(2.0, 0.0), false),
+        (label.right_center() - vec2(1.0, 0.0), true),
+    ] {
+        for is_slow in [false, true] {
+            checked.set(false);
+            stage.ctx.memory_mut(|memory| memory.stop_text_input());
+            stage.point(from);
+            let ends = vec![Event::PointerMoved(to), button(to, false)];
+            if is_slow {
+                let mut events = vec![button(from, true)];
+                events.extend(ends);
+                stage.frame(20.0, events);
+            } else {
+                stage.frame(20.0, vec![button(from, true)]);
+                stage.frame(20.0, ends);
+            }
+            stage.rest();
+            assert_eq!(checked.get(), counts, "to {to}, slow: {is_slow}");
+            assert_eq!(stage.focus().is_some(), counts);
+        }
+    }
+}
+
+#[test]
+fn an_error_that_comes_with_another_control_and_its_focus_is_said_once() {
+    // The Input has the focus, and the application puts a Switch in its place, with an error and the focus.
+    for (takes_focus, wanted) in [(true, vec![]), (false, vec![WRONG])] {
+        let field = Name::default();
+        let is_switch = Cell::new(false);
+        let mut stage = Stage::open(|ui| {
+            field.show(ui, |ui| {
+                if is_switch.get() {
+                    Switch::new("Own", &mut false).id(Id::unique("switch")).show(ui);
+                } else {
+                    Input::new(&mut String::new()).id(Name::input()).show(ui);
+                }
+            });
+            if is_switch.get() && takes_focus && field.error.get().is_some() {
+                let is_new = ui.memory(|memory| !memory.has_focus(Id::unique("switch")));
+                if is_new {
+                    ui.memory_mut(|memory| memory.request_focus(Id::unique("switch")));
+                }
+            }
+        });
+        stage.key(Key::Tab);
+        assert_eq!(stage.focused(), Some(Name::input()));
+        is_switch.set(true);
+        field.error.set(Some(WRONG));
+        let mut heard = Heard::default();
+        heard.frames(&mut stage, vec![vec![]]);
+        heard.rest(&mut stage);
+        let focused = takes_focus.then(|| Id::unique("switch"));
+        assert_eq!(stage.focused(), focused);
+        assert_eq!(heard.texts(), wanted, "with the focus: {takes_focus}");
+    }
+}
+
+#[test]
+fn an_error_that_a_focus_has_said_in_passing_is_not_said_once_more() {
+    // Tab brings the focus together with the error, and the next Tab takes it away in the next frame.
+    for (name, _, control) in [CONTROLS[0], CONTROLS[3], CONTROLS[5]] {
+        let field = Name::default();
+        let mut stage = Stage::open(|ui| {
+            field.show(ui, control);
+            Button::new("Send").id(Id::unique("send")).show(ui);
+        });
+        let mut heard = Heard::default();
+        field.error.set(Some(WRONG));
+        heard.frames(&mut stage, vec![vec![tab()]]);
+        assert!(
+            stage.focused().is_some_and(|id| id != Id::unique("send")),
+            "{name}"
+        );
+        heard.frames(&mut stage, vec![vec![tab()]]);
+        assert_eq!(stage.focused(), Some(Id::unique("send")), "{name}");
+        heard.rest(&mut stage);
+        assert!(heard.texts().is_empty(), "{name}");
+    }
+}
+
+#[test]
+fn a_focus_that_the_application_brings_behind_the_field_counts_also_when_it_goes_on_at_once() {
+    let field = Name::default();
+    let brings = Cell::new(false);
+    let mut stage = Stage::open(|ui| {
+        field.around_an_input(ui);
+        if brings.take() {
+            ui.memory_mut(|memory| memory.request_focus(Name::input()));
+        }
+        Button::new("Send").id(Id::unique("send")).show(ui);
+    });
+    let mut heard = Heard::default();
+    field.error.set(Some(WRONG));
+    brings.set(true);
+    heard.frames(&mut stage, vec![vec![], vec![tab()]]);
+    assert_eq!(stage.focused(), Some(Id::unique("send")));
+    heard.rest(&mut stage);
+    assert!(heard.texts().is_empty());
+}
+
+#[test]
+fn an_error_of_the_frame_in_which_reduced_motion_ends_enters_from_above() {
+    let field = Name::default();
+    let reduced = Theme {
+        motion: MotionPreference::Reduced,
+        ..light()
+    };
+    let full = Theme {
+        motion: MotionPreference::System,
+        ..light()
+    };
+    let mut stage = Stage::with(&reduced, |ui| field.around_an_input(ui));
+    let place = text(&stage, HELP).rect;
+    stage.apply(&full);
+    field.error.set(Some(WRONG));
+    stage.frame(0.0, Vec::new());
+    stage.frame(100.0, Vec::new());
+    let half = 1.0 - curve_at(Motion::BASE.curve_out, 0.5) as f32;
+    assert_near(entrance(&stage, place).1, 4.0 * half, 0.05);
+
+    // And one on its way stands in its place at once when reduced motion begins.
+    stage.apply(&reduced);
+    stage.frame(0.0, Vec::new());
+    let (share, above) = entrance(&stage, place);
+    assert_near(share, 1.0 - half, 0.01);
+    assert_eq!(above, 0.0);
+}

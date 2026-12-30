@@ -3,7 +3,10 @@ pub(crate) mod look;
 
 use core::fmt;
 
-use egui::{Align, CursorIcon, Id, Layout, Rect, Response, Ui, UiBuilder, Vec2, pos2, vec2};
+use egui::{
+    Align, CursorIcon, Event, Id, Layout, PointerButton, Pos2, Rect, Response, Ui, UiBuilder, Vec2, pos2,
+    vec2,
+};
 use pickman_tokens::Colors;
 
 use crate::shared::look::{Content, IconOption, States};
@@ -146,8 +149,8 @@ impl<'a> InputGroup<'a> {
         for side in [0, 1] {
             sides[side].text = texts[side].as_ref().map(|_| Vec2::ZERO);
         }
-        // The Buttons may take everything but a piece for the Input that is as wide as the group is high. Where that
-        // is not enough, the widest gets narrower.
+        // The Buttons take at most two thirds of what the paddings, the icons and the gaps leave. Where that is not
+        // enough, the widest gets narrower.
         let row = kept::<ButtonsOfGroup>(&ctx, id).unwrap_or_default();
         let without: f32 = [0, 1]
             .map(|side| {
@@ -162,7 +165,7 @@ impl<'a> InputGroup<'a> {
             })
             .iter()
             .sum();
-        let room = (width - without - look::frame_height()).max(0.0);
+        let room = (width - without).max(0.0) * MOST_FOR_BUTTONS;
         let most = widest_that_fits(&row.widths.concat(), room);
         for side in [0, 1] {
             let wider: f32 = row.widths[side].iter().map(|one| one.at(most) - one.now).sum();
@@ -174,7 +177,7 @@ impl<'a> InputGroup<'a> {
 
         // The texts share half of what the others leave, and the one at the start takes its part first.
         let others = sides[0].width() + sides[1].width();
-        let mut room = ((width - others) / 2.0).max(0.0);
+        let mut room = (width - others).max(0.0) * MOST_FOR_TEXTS;
         let styles = [look::start_text_text(), look::end_text_text()];
         let cut = [0, 1].map(|side| {
             let text = cut_text(ui, texts[side].as_deref()?, styles[side], room);
@@ -202,8 +205,10 @@ impl<'a> InputGroup<'a> {
             };
             let ground = pressable(ui, id.with("ground"), rect, ground);
             part(ui, "frame", &ground.response);
-            let is_free = is_on_top(ui, ground.response.id);
-            let is_pressed = ground.fires && is_free;
+            let pieces = [0, 1].map(|side| sides[side].entries(rect, side == 1));
+            let pieces: Vec<_> = pieces.iter().flat_map(|side| [side.icon, side.text]).collect();
+            let way = Way::of(ui, ground.response.id, &pieces);
+            let is_pressed = ground.fires && way.ends_where_it_began;
 
             let colors = [
                 [
@@ -281,7 +286,7 @@ impl<'a> InputGroup<'a> {
             states.hover = !states.disabled && is_hovered(ui, &ground.response);
             let takes_focus = said.filter(|_| !states.disabled && ui.is_enabled());
             if let Some(input) = takes_focus {
-                if ground.states.hover && is_free {
+                if ground.states.hover && way.is_on_the_ground {
                     ctx.set_cursor_icon(CursorIcon::Text);
                 }
                 if is_pressed && !input.focus {
@@ -332,6 +337,10 @@ impl<'a> InputGroup<'a> {
         })
     }
 }
+
+/// How much the Buttons and the texts may take of what is left for them, so that the Input always has room.
+const MOST_FOR_BUTTONS: f32 = 2.0 / 3.0;
+const MOST_FOR_TEXTS: f32 = 1.0 / 2.0;
 
 /// How wide the Buttons on each side may be, as the last pass has found it.
 #[derive(Clone, Default)]
@@ -400,18 +409,66 @@ impl Side {
     }
 }
 
-/// Whether nothing else lies over the ground where the pointer is, not even a Button that is disabled.
-fn is_on_top(ui: &Ui, ground: Id) -> bool {
-    let from_window = ui.ctx().layer_transform_from_global(ui.layer_id());
-    ui.ctx().viewport(|viewport| {
-        let at = viewport.input.pointer.interact_pos();
-        let at = at.map(|at| from_window.map_or(at, |transform| transform * at));
-        let widgets = viewport.prev_pass.widgets.get_layer(ui.layer_id());
-        let at_it = widgets.filter(|widget| {
-            widget.sense.interactive() && at.is_some_and(|at| widget.interact_rect.contains(at))
+/// What the pointer does on the ground of a group: on a text, an icon or the free room.
+struct Way {
+    /// Nothing else lies over the ground where it is, not even a Button that is disabled.
+    is_on_the_ground: bool,
+    /// It has let go in this frame, on the piece on which it went down.
+    ends_where_it_began: bool,
+}
+
+impl Way {
+    /// `pieces` are the places of the icons and the texts. Every other place on the ground belongs to the free room.
+    fn of(ui: &Ui, ground: Id, pieces: &[Option<Rect>]) -> Self {
+        /// The piece on which the pointer went down, which is none on a control.
+        #[derive(Clone, Copy, PartialEq)]
+        struct Began(Option<Piece>);
+
+        /// A text or an icon by its number, or the free room.
+        type Piece = Option<usize>;
+
+        let ctx = ui.ctx();
+        let from_window = ctx.layer_transform_from_global(ui.layer_id());
+        let last = kept::<Began>(ctx, ground);
+        let (is_on_the_ground, began, ends_where_it_began) = ctx.viewport(|viewport| {
+            let piece_at = |at: Pos2| -> Option<Piece> {
+                let at = from_window.map_or(at, |transform| transform * at);
+                let widgets = viewport.prev_pass.widgets.get_layer(ui.layer_id());
+                let widgets =
+                    widgets.filter(|widget| widget.sense.interactive() && widget.interact_rect.contains(at));
+                let is_on_top = widgets.last().is_some_and(|widget| widget.id == ground);
+                let is_there = |piece: &Option<Rect>| piece.is_some_and(|piece| piece.contains(at));
+                is_on_top.then(|| pieces.iter().position(is_there))
+            };
+            let mut began = last;
+            let mut ends_where_it_began = false;
+            for event in &viewport.input.events {
+                if let &Event::PointerButton {
+                    pos,
+                    button: PointerButton::Primary,
+                    pressed,
+                    ..
+                } = event
+                {
+                    let piece = piece_at(pos);
+                    if pressed {
+                        began = Some(Began(piece));
+                    } else {
+                        ends_where_it_began = piece.is_some() && began.take() == Some(Began(piece));
+                    }
+                }
+            }
+            let at = viewport.input.pointer.interact_pos();
+            (at.and_then(piece_at).is_some(), began, ends_where_it_began)
         });
-        at_it.last().is_some_and(|widget| widget.id == ground)
-    })
+        if let Some(began) = began {
+            keep(ctx, ground, began);
+        }
+        Self {
+            is_on_the_ground,
+            ends_where_it_began,
+        }
+    }
 }
 
 /// Whether the pointer is in the frame, over whatever stands in it. One that holds something else is not.

@@ -3,7 +3,7 @@
 use std::cell::{Cell, RefCell};
 
 use egui::accesskit::{Action, ActionRequest, Invalid, Role, TreeId};
-use egui::{Color32, Event, Id, Key, Rect, Stroke, Ui, UiBuilder, pos2, vec2};
+use egui::{Color32, Event, Id, Key, Rect, Stroke, TouchPhase, Ui, UiBuilder, pos2, vec2};
 use pickman_egui::shared::use_as;
 use pickman_egui::theme::color32;
 use pickman_egui::{
@@ -278,6 +278,16 @@ fn a_button_that_is_disabled_alone_dims_itself_and_read_only_disables_none() {
     assert_eq!(color("25.00"), Some(color32(LIGHT.foreground)));
 }
 
+fn touch(phase: TouchPhase, pos: egui::Pos2) -> Event {
+    Event::Touch {
+        device_id: egui::TouchDeviceId(1),
+        id: egui::TouchId(1),
+        phase,
+        pos,
+        force: None,
+    }
+}
+
 /// The two Buttons of a group, pressed by a screen reader in one frame. It can do so in any frame, also in the first.
 fn both() -> Vec<Event> {
     ["Paste", "Reset"]
@@ -310,8 +320,8 @@ fn no_button_of_a_disabled_group_fires_in_the_very_first_frame() {
 fn no_button_fires_in_the_frame_in_which_the_group_becomes_disabled() {
     for name in ["Paste", "Reset"] {
         for becomes_disabled in [false, true] {
-            // The pointer lets go, or a key goes down, or a screen reader presses.
-            for way in 0..3 {
+            // The pointer lets go, or a key goes down, or a screen reader presses, or a finger lets go.
+            for way in 0..4 {
                 let limit = Limit::default();
                 let mut stage = Stage::open(|ui| limit.full(ui));
                 let at = stage.part(&format!("{name}.control")).center();
@@ -327,7 +337,12 @@ fn no_button_fires_in_the_frame_in_which_the_group_becomes_disabled() {
                         stage.rest();
                         vec![key_event(Key::Enter, true, false)]
                     }
-                    _ => vec![click_of_a_screen_reader(Id::unique(name))],
+                    2 => vec![click_of_a_screen_reader(Id::unique(name))],
+                    _ => {
+                        stage.frame(0.0, vec![touch(TouchPhase::Start, at), button(at, true)]);
+                        stage.frame(20.0, Vec::new());
+                        vec![touch(TouchPhase::End, at), button(at, false), Event::PointerGone]
+                    }
                 };
                 limit.disabled.set(becomes_disabled);
                 stage.frame(0.0, events);
@@ -335,6 +350,8 @@ fn no_button_fires_in_the_frame_in_which_the_group_becomes_disabled() {
                 let presses = limit.take_presses();
                 let wanted = if becomes_disabled { vec![] } else { vec![name] };
                 assert_eq!(presses, wanted, "{name}, way {way}");
+                let focused = (!becomes_disabled).then(|| format!("{name}.control"));
+                assert_eq!(stage.focus(), focused, "{name}, way {way}");
             }
         }
     }
@@ -979,17 +996,18 @@ fn buttons_without_room_get_narrower_the_widest_first() {
     let natural = ["Eye", long, short].map(|name| width_of(&wide, name));
     assert!(cut_names(&wide).is_empty());
 
-    // The Input is as wide as the group is high, and the widest Button gives the rest.
-    let stage = with_buttons(240.0, &[], &["Eye", "Copy the whole key", "Reset"]);
+    // The Buttons have two thirds of what the paddings and the gaps leave, and the widest gives the rest.
+    let stage = with_buttons(280.0, &[], &["Eye", "Copy the whole key", "Reset"]);
+    let room = 280.0 - 16.0 - 8.0 - 2.0 * 4.0 - 4.0;
     assert_eq!(cut_names(&stage), [long]);
     assert_eq!(
         [width_of(&stage, "Eye"), width_of(&stage, short)],
         [natural[0], natural[2]]
     );
-    assert_near(stage.part("input.control").width(), 40.0, 0.1);
+    assert_near(stage.part("input.control").width(), room / 3.0, 0.1);
     assert_near(
         width_of(&stage, long),
-        240.0 - 16.0 - 40.0 - 8.0 - natural[0] - natural[2] - 2.0 * 4.0 - 4.0,
+        room * 2.0 / 3.0 - natural[0] - natural[2],
         0.1,
     );
     let last = stage.part(&format!("{short}.control"));
@@ -1003,7 +1021,9 @@ fn buttons_without_room_get_narrower_the_widest_first() {
     let [one, two] = ["Paste from elsewhere", long].map(|name| width_of(&stage, name));
     assert_near(one, two, 0.1);
     assert_eq!(cut_names(&stage).len(), 2);
-    assert_near(stage.part("input.control").width(), 40.0, 0.1);
+    let room = 210.0 - 2.0 * (4.0 + 8.0);
+    assert_near(one + two, room * 2.0 / 3.0, 0.1);
+    assert_near(stage.part("input.control").width(), room / 3.0, 0.1);
 }
 
 #[test]
@@ -1035,7 +1055,8 @@ fn a_button_that_gets_narrower_is_right_from_the_first_frame_on_and_goes_back() 
         assert!(stage.seen("copy.control").is_some(), "{next}: it is seen at once");
         let input = stage.part("input.control");
         assert_near(input.left() - copy.right(), 8.0, 0.1);
-        assert!(input.width() >= 40.0 - 0.1, "{next}: {input}");
+        let least = (next - 4.0 - 8.0 - 16.0) / 3.0;
+        assert!(input.width() >= least - 0.1, "{next}: {input}");
         assert_near(stage.part("frame").width(), next, 0.05);
         widths.push(copy.width());
     }
@@ -1078,4 +1099,162 @@ fn nothing_of_a_group_is_seen_or_pressed_outside_of_its_frame_also_when_doubled(
             }
         }
     }
+}
+
+#[test]
+fn the_input_keeps_a_sixth_of_the_room_beside_buttons_icons_and_texts_that_want_all() {
+    let long = "per day, for this project only and in no other one";
+    for width in [260.0, 320.0, 480.0] {
+        let stage = places(width, move |group| {
+            let group = group.start(long).end(long);
+            let group = group.start_icon(Icon::Search).end_icon(Icon::Info);
+            group.end_buttons(|ui| {
+                for name in ["Replace the whole key", "Bring back the last one of this project"] {
+                    Button::new(name).size(ButtonSize::Sm).show(ui);
+                }
+            })
+        });
+        // The paddings, the icons, and the gaps: at the start one, at the end three, and one on each side of the Input.
+        let room = width - (16.0 + 4.0) - 2.0 * 16.0 - (8.0 + 3.0 * 4.0) - 2.0 * 8.0;
+        let input = stage.part("input.control");
+        assert_near(input.width(), room / 6.0, 0.2);
+        let texts = ["startText", "endText"].map(|name| stage.part(name).width());
+        assert_near(texts[0] + texts[1], room / 6.0, 0.2);
+        // It stays where it stands for whoever reads or goes with Tab.
+        let read: Vec<_> = stage.read().into_iter().map(|(_, name)| name).collect();
+        assert_eq!(read[0], "Daily limit");
+        assert_eq!(read.len(), 3);
+    }
+}
+
+#[test]
+fn a_press_counts_only_when_it_ends_on_what_it_began_on() {
+    let limit = Limit::default();
+    let mut stage = Stage::open(|ui| limit.full(ui));
+    let frame = stage.part("frame");
+    let [text, icon, reset, input] =
+        ["endText", "endIcon", "Reset.control", "input.control"].map(|name| stage.part(name));
+    let gap = text.left_center() - vec2(4.0, 0.0);
+    let edge = frame.left_center() + vec2(2.0, 0.0);
+    let ways = [
+        // From the free room to its other end: it is one piece.
+        (gap, frame.left_center() + vec2(3.0, 0.0), true),
+        (text.center(), text.left_center() + vec2(1.0, 0.0), true),
+        (edge, edge - vec2(4.0, 0.0), false),
+        (text.left_center() + vec2(1.0, 0.0), gap, false),
+        (icon.center(), text.center(), false),
+        (gap, reset.center(), false),
+        (gap, input.center(), false),
+        (reset.center(), gap, false),
+    ];
+    for (from, to, counts) in ways {
+        for is_slow in [false, true] {
+            stage.ctx.memory_mut(|memory| memory.stop_text_input());
+            stage.rest();
+            stage.point(from);
+            let ends = vec![Event::PointerMoved(to), button(to, false)];
+            if is_slow {
+                let mut events = vec![button(from, true)];
+                events.extend(ends);
+                stage.frame(20.0, events);
+            } else {
+                stage.frame(20.0, vec![button(from, true)]);
+                stage.frame(20.0, ends);
+            }
+            stage.rest();
+            let is_focused = stage.focus().as_deref() == Some("input.control");
+            assert_eq!(is_focused, counts, "from {from} to {to}, slow: {is_slow}");
+        }
+    }
+    assert!(limit.take_presses().is_empty());
+}
+
+#[test]
+fn a_button_that_another_one_replaces_while_it_is_held_does_nothing() {
+    // The Buttons have no id of the application, so the second one gets the id of the first.
+    for at_the_start in [true, false] {
+        let names = RefCell::new(vec!["Save", "Wipe"]);
+        let presses = RefCell::new(Vec::new());
+        let mut stage = Stage::open(|ui| {
+            let buttons = |ui: &mut Ui| {
+                for name in names.borrow().iter() {
+                    let button = Button::new(*name).size(ButtonSize::Sm);
+                    if use_as(ui, name, |ui| button.show(ui)).pressed() {
+                        presses.borrow_mut().push(*name);
+                    }
+                }
+            };
+            let group = InputGroup::new();
+            let group = if at_the_start {
+                group.start_buttons(buttons)
+            } else {
+                group.end_buttons(buttons)
+            };
+            group.show(ui, |ui| {
+                Input::new(&mut String::new()).label("Key").show(ui);
+            });
+        });
+        let at = stage.part("Save.control").left_center() + vec2(6.0, 0.0);
+        let held = |stage: &mut Stage<'_>| {
+            stage.point(at);
+            stage.frame(20.0, vec![button(at, true)]);
+            stage.frame(20.0, Vec::new());
+        };
+        held(&mut stage);
+        stage.frame(20.0, vec![button(at, false)]);
+        assert_eq!(presses.take(), ["Save"], "it is the one that was held");
+
+        for is_at_once in [false, true] {
+            *names.borrow_mut() = vec!["Save", "Wipe"];
+            stage.rest();
+            held(&mut stage);
+            *names.borrow_mut() = vec!["Wipe"];
+            if !is_at_once {
+                stage.rest();
+            }
+            let at = if at_the_start {
+                at
+            } else {
+                stage.part("Wipe.control").center()
+            };
+            stage.frame(20.0, vec![Event::PointerMoved(at), button(at, false)]);
+            stage.rest();
+            assert!(presses.take().is_empty(), "at once: {is_at_once}");
+        }
+        // The next press is one of its own.
+        let at = stage.part("Wipe.control").center();
+        stage.click(at);
+        assert_eq!(presses.take(), ["Wipe"]);
+    }
+}
+
+#[test]
+fn a_button_that_moves_away_while_it_is_held_does_nothing() {
+    let has_more = Cell::new(false);
+    let presses = Cell::new(0);
+    let mut stage = Stage::open(|ui| {
+        let group = InputGroup::new().end_buttons(|ui| {
+            let save = Button::new("Save").size(ButtonSize::Sm).id(Id::unique("save"));
+            let answer = use_as(ui, "save", |ui| save.show(ui));
+            presses.set(presses.get() + u32::from(answer.pressed()));
+            if has_more.get() {
+                let more = Button::new("More of it")
+                    .size(ButtonSize::Sm)
+                    .id(Id::unique("more"));
+                let answer = more.show(ui);
+                presses.set(presses.get() + 100 * u32::from(answer.pressed()));
+            }
+        });
+        group.show(ui, |ui| {
+            Input::new(&mut String::new()).label("Key").show(ui);
+        });
+    });
+    let at = stage.part("save.control").center();
+    stage.press_down(at);
+    has_more.set(true);
+    stage.frame(20.0, Vec::new());
+    assert!(!stage.part("save.control").contains(at));
+    stage.frame(20.0, vec![button(at, false)]);
+    stage.rest();
+    assert_eq!(presses.get(), 0);
 }

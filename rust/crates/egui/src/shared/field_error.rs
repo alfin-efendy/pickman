@@ -52,6 +52,8 @@ struct Waits {
     since: u64,
     /// Whether the control had the focus before.
     had_focus: bool,
+    /// Whether the focus has come to it with the error. It may be gone again by now.
+    has_said_it: bool,
 }
 
 /// What a Field remembers. A frame can be drawn several times, and only the last time counts. So each pass begins
@@ -94,7 +96,14 @@ pub(crate) fn follow_error(
     let last = kept::<Last>(ctx, key(of.control)).or_else(|| {
         // Another control in the same Field.
         let place = kept::<Place>(ctx, of.field)?;
-        kept::<Last>(ctx, key(place.control)).filter(|_| place.label == of.label)
+        let last = kept::<Last>(ctx, key(place.control)).filter(|_| place.label == of.label)?;
+        // The focus was on that one, and never on this one.
+        let now = Stand {
+            has_focus: false,
+            has_just_left: false,
+            ..last.now
+        };
+        Some(Last { now, ..last })
     });
     let is_again = last.as_ref().is_some_and(|last| last.frame == frame);
     let (before, had_focus, earlier) = match last {
@@ -125,6 +134,7 @@ pub(crate) fn follow_error(
             now.waits = Some(Waits {
                 since: frame,
                 had_focus,
+                has_said_it: has_focus && !had_focus,
             });
         }
     }
@@ -143,7 +153,10 @@ pub(crate) fn follow_error(
             // An earlier pass of this frame may have done it already.
             let is_done =
                 earlier.is_some_and(|earlier| earlier.waits.is_none() && earlier.error == now.error);
-            if !is_done && (waits.had_focus || !has_focus) {
+            // It may also have come at the end of the frame before, and have gone on with this one.
+            let was_there = ctx.memory(|memory| memory.had_focus_last_frame(of.control));
+            let comes = !waits.had_focus && (has_focus || was_there);
+            if !(is_done || waits.has_said_it || comes) {
                 announce(ctx, text, Announcement::Status);
             }
         }

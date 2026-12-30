@@ -3,7 +3,10 @@
 use std::sync::Arc;
 
 use egui::mutex::Mutex;
-use egui::{Ui, UiBuilder, UiStackInfo};
+use egui::{Id, Ui, UiBuilder, UiStackInfo};
+
+use super::kept::{keep, kept};
+use super::press::Press;
 
 /// The name of the room among the tags that a `Ui` of egui carries.
 const TAG: &str = "pickman room for buttons";
@@ -50,6 +53,26 @@ impl ButtonRoom {
     /// The Button says how wide it may be.
     pub fn say(&self, width: ButtonWidth) {
         self.seen.lock().push(width);
+    }
+
+    /// Takes the press from a Button that has taken the place of another one while the pointer held that. Without an id
+    /// of the application, both have the same.
+    pub fn check(ui: &Ui, id: Id, label: &str, press: &mut Press) {
+        #[derive(Clone)]
+        struct HeldAs(String);
+
+        let ctx = ui.ctx();
+        let held_as = kept::<HeldAs>(ctx, id);
+        let is_another = held_as.as_ref().is_some_and(|HeldAs(held)| held != label);
+        if ctx.input(|input| input.pointer.primary_down())
+            && let Some(held_as) = held_as.or_else(|| press.states.pressed.then(|| HeldAs(label.to_owned())))
+        {
+            keep(ctx, id, held_as);
+        }
+        if is_another {
+            press.states.pressed = false;
+            press.fires &= !ctx.input(|input| input.pointer.primary_released());
+        }
     }
 
     /// Draws Buttons that are at most this wide, and gives how wide each may be, in their order.
