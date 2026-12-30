@@ -171,7 +171,8 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
   its ends, so `ring_in_row` paints the focus line behind it. `pill(ui, id, target, draw)` has its look in `target`.
 - `following(ui, id, cause, target, movement)` glides when `cause` is another one, and jumps when only the target
   is, as when the window changes. `exchange(ui, id, key, draw)` lets one content give way to the next; `key` names
-  the content, its place and its movements. When the theme changes, the old content is gone at once.
+  the content, its place and its movements. On their way, both are cut at the edges of `ui`, so give it one that has
+  the place of the content alone. When the theme changes, the old content is gone at once.
 - A part whose size only the application knows is drawn with `draw_content`, and laid out before that with
   `known_size`. When both differ, egui draws the frame once more. Where it draws no further pass, the content is
   not painted and takes no press in this frame, and `is_shown` says so.

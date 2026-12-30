@@ -56,7 +56,7 @@ const stopsOf = (kind: Kind) =>
 for (const kind of KINDS) {
   test(`a ${kind} that is disabled and enabled while the mouse holds it does nothing`, async ({ open }) => {
     for (const off of stopsOf(kind)) {
-      await open("held", { with: { kind } }, async (page) => {
+      await open("while-held", { with: { kind } }, async (page) => {
         const { x, y } = await middle(page)
         await mouseTo(page, { x, y })
         await page.mouse.down()
@@ -70,7 +70,7 @@ for (const kind of KINDS) {
         await page.mouse.up()
         await expectOnlyTheNext(page, kind, off)
       })
-      await open("held", { with: { kind, [off]: true } }, async (page) => {
+      await open("while-held", { with: { kind, [off]: true } }, async (page) => {
         await mouseTo(page, await middle(page))
         await page.mouse.down()
         await set(page, { [off]: false })
@@ -85,7 +85,7 @@ for (const kind of KINDS) {
     test(`a ${kind} that is disabled and enabled while ${key} holds it does nothing`, async ({ open }) => {
       for (const off of stopsOf(kind))
         for (const isOffFirst of [false, true])
-          await open("held", { with: { kind } }, async (page) => {
+          await open("while-held", { with: { kind } }, async (page) => {
             const how = `${off}${isOffFirst ? ", down while it is" : ""}`
             const focus = () => controlOf(page).evaluate((it: HTMLElement) => it.focus())
             await focus()
@@ -124,7 +124,7 @@ test("a control that is disabled and enabled while a finger holds it does nothin
   for (const kind of KINDS)
     for (const off of stopsOf(kind))
       for (const isOffFirst of [false, true])
-        await open("held", { with: { kind, [off]: isOffFirst }, user: FINGER }, async (page) => {
+        await open("while-held", { with: { kind, [off]: isOffFirst }, user: FINGER }, async (page) => {
           const how = `${kind}, ${off}${isOffFirst ? ", down while it is" : ""}`
           const touch = await finger(page)
           const at = await middle(page)
@@ -186,7 +186,7 @@ test("a script presses a control that is enabled, whatever a pointer has done, a
   open,
 }) => {
   for (const kind of KINDS)
-    await open("held", { with: { kind } }, async (page) => {
+    await open("while-held", { with: { kind } }, async (page) => {
       const click = () => controlOf(page).evaluate((it: HTMLElement) => it.click())
       await mouseTo(page, await middle(page))
       await page.mouse.down()
@@ -209,7 +209,7 @@ test("a script presses a control that is enabled, whatever a pointer has done, a
 })
 
 test("a cancelled press that ends elsewhere takes nothing from the next one", async ({ open }) => {
-  await open("held", { with: { kind: "button" } }, async (page) => {
+  await open("while-held", { with: { kind: "button" } }, async (page) => {
     const { x, y } = await middle(page)
     await mouseTo(page, { x, y })
     await page.mouse.down()

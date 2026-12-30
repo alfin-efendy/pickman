@@ -517,7 +517,7 @@ class _EditableFieldState extends State<EditableField>
 
   Widget _editable(BuildContext context) {
     final EditableField(:rows, :look, :isObscured, :isCorrected) = widget;
-    final editable = EditableText(
+    final text = EditableText(
       key: editableTextKey,
       controller: _text,
       focusNode: _focus,
@@ -559,18 +559,17 @@ class _EditableFieldState extends State<EditableField>
     );
     // Flutter takes the line ends out of a text of one line before it asks any other formatter, and two
     // words would grow together. This one has to come before that.
-    if (rows == null) editable.inputFormatters!.insert(0, _oneLine);
+    if (rows == null) text.inputFormatters!.insert(0, _oneLine);
+    final editable = Caret(
+      editable: editableTextKey,
+      width: look.caretWidth,
+      color: look.caret,
+      child: text,
+    );
     return Actions(
       actions: widget.readOnly ? _changes : const {},
       // The caret blinks without drawing the page again.
-      child: RepaintBoundary(
-        child: Caret(
-          editable: editableTextKey,
-          width: look.caretWidth,
-          color: look.caret,
-          child: editable,
-        ),
-      ),
+      child: RepaintBoundary(child: editable),
     );
   }
 }
