@@ -150,3 +150,45 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
 - `test/shared/stage.dart` has the application, the pointers and the look at what is drawn for the tests of a
   control. What a case cannot say stands in `test/<component>/`. `shownBy` gives the colours on the
   screen point by point, with each letter as a box in the colour of the text.
+
+## The text fields of Flutter
+
+Input and Textarea are both `EditableField` in `shared/editable_field.dart`: Flutter's `EditableText`, the gestures of
+`TextSelectionGestureDetectorBuilder` around the whole frame, and the words for a screen reader. What one of them
+gets, such as handles or a toolbar, the other gets there too.
+
+- The text belongs to the application. A change is told, and the next build shows `value` again. Only a text that is
+  another one is written into the field, so a composition with the same text stays whole.
+- `EditableText` needs an `Overlay` above it, also without a toolbar. In a test, `page()` of `test/shared/text_stage.dart`
+  has one, and `app()` has none.
+- The focus stands around all of the control. So the part `text` cannot hold the `EditableText`: it lies on it, as
+  large as the text, and takes no pointer.
+- `EditableText` takes the line ends out of one line before any formatter of ours. The one that makes spaces of them is
+  therefore put in front of its list afterwards. No class of our own derives from `EditableText`, because
+  `tester.enterText` finds only that very type.
+- An Enter that arrives while a word is in composition submits on Android, iOS and Fuchsia, and only ends the
+  composition on Windows, macOS and Linux. The user decided so on 2026-12-30: keyboards such as Gboard keep ordinary
+  words in composition, so that otherwise the first "Done" might do nothing. It stands in `_submitsWhileComposing`
+  alone, and Flutter does not say what an input method does with its own Enter.
+- After an Enter that submits, the kit leaves the focus alone and puts the keyboard of a phone away. An iPhone answers
+  that with `onConnectionClosed`, on which Flutter takes the focus away too. In a test nobody answers: do it with
+  `tester.testTextInput.closeConnection()`.
+- `_Gestures` changes two gestures of Flutter: a tap puts the caret at the finger also on an iPhone, and a long press
+  selects a word also in a text that has the focus on an iPhone and a Mac. Another change of a gesture belongs there.
+- `EditableText` leaves these to its caller, and nothing fails when they are forgotten:
+  - without `enableSuggestions`, an Android phone shows the keyboard of a password in place of the one for the kind.
+    Only a password turns it off. A test of the keyboard compares the whole request, with `request()` of `text_stage.dart`;
+  - another kind of keyboard reaches a field that has the focus only through a new connection. `_kind` holds what asks
+    for one, so a new option that the keyboard is chosen by goes in there;
+  - another focus node does not take the focus over, and the old connection goes on typing. `_moveFocus` sees to both;
+  - undo, redo and the exchange of two letters change a text that is read only. `_changes` shuts them, and `_NoHistory`
+    the undo of an iPhone, which asks no action.
+- A press area of 48 stands around the control, for a Textarea of one row.
+- `TextFrame` is the frame of everything that looks like an Input. Its caller hands it a `TextFrameLook` from its look
+  file and the states focus, error and disabled. It finds hover out by itself, moves when an error appears, dims once,
+  and not inside a Field that is disabled.
+- An Input Group makes a `GroupedInput`, gives it to its `TextFrame` as `input` and puts an `InputGroupScope` with it
+  around the Input alone. The frame then has the states of the Input in the same frame, because everything that they
+  change there is only painted. A widget that builds from them listens to the `GroupedInput` itself, which tells after
+  the frame. `takeCaret()` is the press on a text or an icon of the group, and leaves nothing selected. Another Input in
+  the same `GroupedInput` passes through `states` null, on which the frame ends its movement.

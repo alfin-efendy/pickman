@@ -28,6 +28,9 @@ export default defineConfig({
   // The check is the only place these run, so a failure never waits for a person.
   forbidOnly: true,
   retries: 0,
+  // Several tests start one or two galleries. That takes up to 20 s, and far longer while other builds
+  // keep the machine busy.
+  timeout: 120_000,
   reporter: [["line"]],
   use: {
     // For a page that a test opens itself. A case and a picture have 1200 by 800, or a window of their own.

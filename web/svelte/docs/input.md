@@ -18,7 +18,15 @@ Write `import { Input } from "@pickman/svelte/input"` and use it inside the `<Th
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmInput(
+  label: 'Name',
+  value: name,
+  onValueChange: (value) => setState(() => name = value),
+);
+```
 
 ### Rust
 
