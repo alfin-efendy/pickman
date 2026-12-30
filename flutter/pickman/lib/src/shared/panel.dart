@@ -92,7 +92,7 @@ class Panel extends StatefulWidget {
 }
 
 class _PanelState extends State<Panel>
-    with SingleTickerProviderStateMixin
+    with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin
     implements StackedPanel {
   late final _presence = MovingPresence(this, widget.moves)
     ..addListener(_moved);
@@ -107,6 +107,10 @@ class _PanelState extends State<Panel>
   /// Where the trigger was seen last, and whether the panel stays there because no control is left in it.
   Rect? _place;
   var _keepsPlace = false;
+
+  /// What scrolls around the trigger, and how far that had scrolled when the trigger was seen last.
+  List<ScrollableState> _scrolls = const [];
+  var _scrolled = Offset.zero;
 
   /// What the user asked for last, until the next frame shows whether the application follows.
   bool? _asked;
@@ -150,6 +154,10 @@ class _PanelState extends State<Panel>
   @override
   bool get hasFocus => _focus.scope.hasFocus;
 
+  /// A list that builds only what is near its window keeps the row of an open panel.
+  @override
+  bool get wantKeepAlive => _presence.state != PresenceState.gone;
+
   @override
   bool isTrigger(FocusNode control) => _controls.contains(control);
 
@@ -177,6 +185,14 @@ class _PanelState extends State<Panel>
     _isMuted = !TickerMode.valuesOf(context).enabled;
     _around = context.findAncestorStateOfType<State>();
     _outer = PanelScope.maybeOf(context);
+    _scrolls = [
+      for (
+        var scroll = Scrollable.maybeOf(context);
+        scroll != null;
+        scroll = Scrollable.maybeOf(scroll.context)
+      )
+        scroll,
+    ];
 
     final routes = <ModalRoute<Object?>>[];
     BuildContext? at = context;
@@ -304,9 +320,9 @@ class _PanelState extends State<Panel>
   }
 
   void _removeIfGone() {
-    if (_presence.state == PresenceState.gone && _portal.isShowing) {
-      setState(_portal.hide);
-    }
+    if (_presence.state != PresenceState.gone || !_portal.isShowing) return;
+    setState(_portal.hide);
+    updateKeepAlive();
   }
 
   void _takeFocus() {
@@ -425,6 +441,7 @@ class _PanelState extends State<Panel>
     _asked = null;
     _presence.reduced = PmTheme.of(context).reduced;
     _follow();
+    super.build(context);
     if (_isMuted) _presence.finish();
     // One that is gone without a frame in which it moved.
     if (_presence.state == PresenceState.gone && _portal.isShowing) {
@@ -454,17 +471,50 @@ class _PanelState extends State<Panel>
 
   Widget _buildPanel(BuildContext context, OverlayChildLayoutInfo info) {
     if (_hadControl && _controls.isEmpty) _keepsPlace = true;
-    if (_place == null || !_keepsPlace) {
+    // A row that its list only keeps, and does not lay out, has no place.
+    final isSeen = info.childPaintTransform.determinant() != 0;
+    if (isSeen && (_place == null || !_keepsPlace)) {
       _place = MatrixUtils.transformRect(
         info.childPaintTransform,
         Offset.zero & info.childSize,
       );
+      _scrolled = _scrolledNow();
     }
-    final screen = Offset.zero & info.overlaySize;
+    // Then the panel goes on from where that was, as far as the lists scroll.
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        if (!isSeen)
+          for (final scroll in _scrolls) scroll.position,
+      ]),
+      builder: (context, _) {
+        final since = isSeen ? Offset.zero : _scrolledNow() - _scrolled;
+        final trigger = (_place ?? Rect.zero).shift(since);
+        return _drawPanel(context, trigger, info.overlaySize);
+      },
+    );
+  }
+
+  /// How far the lists around the trigger have moved it.
+  Offset _scrolledNow() {
+    var moved = Offset.zero;
+    for (final ScrollableState(:position) in _scrolls) {
+      final pixels = position.hasPixels ? position.pixels : 0.0;
+      moved += switch (position.axisDirection) {
+        AxisDirection.down => Offset(0, -pixels),
+        AxisDirection.up => Offset(0, pixels),
+        AxisDirection.right => Offset(-pixels, 0),
+        AxisDirection.left => Offset(pixels, 0),
+      };
+    }
+    return moved;
+  }
+
+  Widget _drawPanel(BuildContext context, Rect trigger, Size window) {
+    final screen = Offset.zero & window;
     final safe = MediaQuery.viewPaddingOf(context);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final scene = PanelScene._(
-      trigger: _place!,
+      trigger: trigger,
       // The keyboard covers the lower safe area.
       window: safe
           .copyWith(bottom: math.max(safe.bottom, keyboard))

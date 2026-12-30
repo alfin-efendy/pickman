@@ -32,6 +32,11 @@ class PmPopover extends StatelessWidget {
 
   /// Is told what the user wants: yes for a press on the trigger, and no for another one, a press outside,
   /// Escape, Back and Tab past an end. It is also told no when the trigger goes while the panel is open.
+  ///
+  /// When the whole Popover is taken out of the tree while it is open, it is told so only if the widget with a
+  /// state that stands nearest around it is still there. Without that nobody can know whether the owner of
+  /// this callback still lives, so an application that takes the two away together sets [open] to no itself.
+  /// An open Popover keeps its row in a list that builds only some of them, so scrolling does not close it.
   final ValueChanged<bool>? onOpenChange;
 
   /// A Button, which needs no `onPress` of its own.
