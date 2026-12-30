@@ -6,7 +6,8 @@ use egui::{Id, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2};
 
 use crate::shared::look::{IconOption, Movement, Reduced, Timing};
 use crate::shared::{
-    ExchangeKey, Surface, cut_job, digits, exchange, following, mark, part, spinner_ring, take_room,
+    ExchangeFades, ExchangeKey, Surface, cut_job, digits, exchange, following, mark, part, spinner_ring,
+    take_room,
 };
 use crate::theme::{Loop, Theme, Transition, color32, looping, paint_icon};
 use look::BadgeVariant;
@@ -144,8 +145,12 @@ impl<'a> Badge<'a> {
         let key = ExchangeKey {
             content,
             origin: place.min,
-            leaves: &look::LABEL_Y_WHEN_THE_OLD_LABEL_OR_VARIANT_LEAVES_MOTION,
-            enters: &look::LABEL_Y_WHEN_THE_NEW_LABEL_OR_VARIANT_ENTERS_MOTION,
+            leaves: &look::LABEL_Y_WHEN_THE_OLD_LABEL_LEAVES_MOTION,
+            enters: &look::LABEL_Y_WHEN_THE_NEW_LABEL_ENTERS_MOTION,
+            fades: Some(ExchangeFades {
+                leaves: &look::LABEL_OPACITY_WHEN_THE_OLD_LABEL_LEAVES_MOTION,
+                enters: &look::LABEL_OPACITY_WHEN_THE_NEW_LABEL_ENTERS_MOTION,
+            }),
         };
         exchange(&mut inside, id, key, |ui| {
             let place = label.paint(ui, &response, place.left() + before, color);

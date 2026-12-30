@@ -36,7 +36,7 @@ pub use content::{DrawnContent, draw_content, known_size};
 pub use cut_text::{CutText, cut_job, cut_text};
 pub use digits::digits;
 pub use entries::{Entry, EntryInk, EntryLook, EntryRow, entry_ids, first_with_each_value, report_values};
-pub use exchange::{ExchangeKey, exchange};
+pub use exchange::{ExchangeFades, ExchangeKey, exchange};
 pub use field_scope::FieldScope;
 pub use focus::{focus_by_pointer, focused_by_key};
 pub use follow::following;
