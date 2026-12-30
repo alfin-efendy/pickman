@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:pickman/pickman.dart';
 
+import '../../live_page.dart';
 import 'area.dart';
 
 Widget example(BuildContext context) => const _Settings();
@@ -14,7 +15,7 @@ class _Settings extends StatefulWidget {
 }
 
 class _SettingsState extends State<_Settings> {
-  var open = true;
+  late var open = LivePage.opensPanels(context);
 
   @override
   Widget build(BuildContext context) => Area(

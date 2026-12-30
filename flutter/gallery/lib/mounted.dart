@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'live_page.dart';
 import 'mounts.g.dart';
 
 /// Holds the options of a component as an application does: a value that the component changes goes
@@ -16,7 +17,7 @@ class Mounted extends StatefulWidget {
   /// The component alone, or in a fixture.
   final Mount mount;
 
-  /// What the options are at the start, as JSON holds them.
+  /// What the options are at the start, as JSON holds them. On a [LivePage], `open` is then no.
   final Map<String, Object?> options;
 
   /// The option that each event changes, as in `componentChanges`.
@@ -31,7 +32,10 @@ class Mounted extends StatefulWidget {
 
 class MountedState extends State<Mounted> {
   /// The options now.
-  late Map<String, Object?> options = widget.options;
+  late Map<String, Object?> options = {
+    ...widget.options,
+    if (widget.options['open'] == true) 'open': LivePage.opensPanels(context),
+  };
 
   /// Changes options from outside the component, which fires nothing.
   void set(Map<String, Object?> changes) =>
