@@ -95,7 +95,11 @@ for (const { kind, part } of ROWS)
               const entry = document.querySelector<HTMLElement>("[data-entry]")!
               const area = entry.parentElement!
               entry.focus()
-              if (how !== "scroll") entry.dispatchEvent(new Event(how, { bubbles: true }))
+              // The one of a pointer has a place, as in every browser.
+              const { left: clientX, top: clientY } = entry.getBoundingClientRect()
+              if (how === "pointerdown")
+                entry.dispatchEvent(new PointerEvent(how, { bubbles: true, clientX, clientY }))
+              else if (how !== "scroll") entry.dispatchEvent(new Event(how, { bubbles: true }))
               area.scrollLeft = left
               area.dispatchEvent(new Event("scroll"))
               return area.scrollLeft
