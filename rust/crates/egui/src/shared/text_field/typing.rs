@@ -4,6 +4,7 @@ use core::any::TypeId;
 use core::ops::Range;
 use std::cell::RefCell;
 
+use egui::accesskit::{ActionData, ActionRequest};
 use egui::text::{CCursorRange, CharIndex};
 use egui::{Event, ImeEvent, Key, TextBuffer};
 
@@ -180,17 +181,45 @@ pub(super) fn changes_the_text(event: &Event) -> bool {
     }
 }
 
-/// The same event for a field of one line: each end of a line becomes one space, so that two words do not grow
-/// together. egui makes two of `\r\n`, and none of a text that is typed or composed.
-pub(super) fn on_one_line(event: &Event) -> Event {
+/// The same event for a field of one line, and none for one that is only the end of a line. Each end of a line in a
+/// text becomes one space, so that two words do not grow together. egui makes two of `\r\n`, and none of a text that
+/// is typed or composed.
+pub(super) fn on_one_line(event: &Event) -> Option<Event> {
     let join = |text: &str| text.replace("\r\n", " ").replace(['\r', '\n'], " ");
-    match event {
+    // It comes with the key Enter.
+    let is_end = |text: &str| matches!(text, "\n" | "\r" | "\r\n");
+    Some(match event {
+        Event::Text(text) | Event::Ime(ImeEvent::Commit(text) | ImeEvent::Preedit { text, .. })
+            if is_end(text) =>
+        {
+            return None;
+        }
+        Event::Text(text) => Event::Text(join(text)),
         Event::Paste(text) => Event::Paste(join(text)),
-        // egui leaves out one that is nothing else, because it comes with the key Enter.
-        Event::Text(text) if !matches!(text.as_str(), "\n" | "\r" | "\r\n") => Event::Text(join(text)),
-        Event::Ime(ImeEvent::Commit(text)) if !matches!(text.as_str(), "\n" | "\r") => {
-            Event::Ime(ImeEvent::Commit(join(text)))
+        Event::MiddleClickPaste { pos, text } => Event::MiddleClickPaste {
+            pos: *pos,
+            text: join(text),
+        },
+        Event::Ime(ImeEvent::Commit(text)) => Event::Ime(ImeEvent::Commit(join(text))),
+        Event::Ime(ImeEvent::Preedit {
+            text,
+            active_range_chars,
+        }) => Event::Ime(ImeEvent::Preedit {
+            text: join(text),
+            active_range_chars: active_range_chars.clone(),
+        }),
+        Event::AccessKitActionRequest(
+            request @ ActionRequest {
+                data: Some(ActionData::Value(text)),
+                ..
+            },
+        ) => {
+            let data = Some(ActionData::Value(join(text).into()));
+            Event::AccessKitActionRequest(ActionRequest {
+                data,
+                ..request.clone()
+            })
         }
         other => other.clone(),
-    }
+    })
 }

@@ -195,9 +195,8 @@ impl TextField<'_> {
         inside.disabled = self.disabled;
         let mut inside = ui.new_child(inside);
 
-        let events = takes_keys
-            .then(|| self.change_events(&ctx, id, &mut memory.composition))
-            .flatten();
+        let keys = takes_keys.then_some(&mut memory.composition);
+        let events = self.change_events(&ctx, id, keys);
         let mut response = match self.lines {
             Lines::One { .. } => self.text_edit(&mut inside, id, rect, &mut memory, &steps).0,
             Lines::Several { .. } => self.scrolled(&mut inside, id, rect, &mut memory, &steps),
@@ -412,7 +411,15 @@ impl TextField<'_> {
 
     /// Takes out of the events of this frame what this field must not see, or not so, and marks each Enter that
     /// submits. Gives back what they were, because they belong to everybody.
-    fn change_events(&self, ctx: &Context, id: Id, composition: &mut Composition) -> Option<Vec<Event>> {
+    ///
+    /// Without the focus, there is no composition. A text can still come from a screen reader, and from a press with
+    /// the wheel of a mouse.
+    fn change_events(
+        &self,
+        ctx: &Context,
+        id: Id,
+        mut composition: Option<&mut Composition>,
+    ) -> Option<Vec<Event>> {
         let events = ctx.input(|input| input.events.clone());
         let is_one = matches!(self.lines, Lines::One { .. });
         // An Enter that has just brought the focus here was meant for something else.
@@ -420,13 +427,25 @@ impl TextField<'_> {
         let mut changed = Vec::with_capacity(events.len());
         for (index, event) in events.iter().enumerate() {
             let is_said = is_said_by(event, events.get(index + 1)) || *event == submit();
-            let is_lost = composition.is_lost && matches!(event, Event::Ime(_));
+            let is_lost = composition
+                .as_ref()
+                .is_some_and(|composition| composition.is_lost);
+            let is_lost = is_lost && matches!(event, Event::Ime(_));
             if is_said || is_lost || self.read_only && changes_the_text(event) {
                 continue;
             }
-            let event = if is_one { on_one_line(event) } else { event.clone() };
-            let is_of_a_word = composition.takes(&event);
-            if is_of_a_word {
+            let event = if is_one {
+                on_one_line(event)
+            } else {
+                Some(event.clone())
+            };
+            let Some(event) = event else {
+                continue;
+            };
+            if composition
+                .as_mut()
+                .is_some_and(|composition| composition.takes(&event))
+            {
                 continue;
             }
             let is_enter = is_enter(&event);

@@ -3,6 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 
+use egui::accesskit::{Action, ActionData, ActionRequest, TreeId};
 use egui::text_edit::TextEditState;
 use egui::{
     Context, Event, Id, ImeEvent, Key, Modifiers, Pos2, RawInput, Rect, Ui, ViewportId, ViewportInfo, vec2,
@@ -480,4 +481,69 @@ fn an_enter_that_a_textarea_does_not_take_stays_there_for_the_application() {
     stage.frame(0.0, vec![preedit("ni")]);
     stage.frame(0.0, vec![commit("に"), enter()]);
     assert_eq!((notes.value.borrow().as_str(), seen.get()), ("に", 1));
+}
+
+// One line
+
+fn by_a_reader(action: Action, id: Id, text: &str) -> Event {
+    Event::AccessKitActionRequest(ActionRequest {
+        action,
+        target_tree: TreeId::ROOT,
+        target_node: id.accesskit_id(),
+        data: Some(ActionData::Value(text.into())),
+    })
+}
+
+type Way<'a> = &'a dyn Fn(&Stage<'_>) -> Event;
+
+#[test]
+fn no_way_brings_the_end_of_a_line_into_an_input() {
+    let lines = "one\r\ntwo\nthree\rfour";
+    let joined = "one two three four";
+    let middle = |stage: &Stage<'_>| Event::MiddleClickPaste {
+        pos: stage.part("control").center(),
+        text: lines.to_owned(),
+    };
+    let set = |stage: &Stage<'_>| by_a_reader(Action::SetValue, stage.id_of("control"), lines);
+    let replace = |stage: &Stage<'_>| by_a_reader(Action::ReplaceSelectedText, stage.id_of("control"), lines);
+    let ways: [(&str, bool, Way<'_>); 7] = [
+        ("a press with the wheel", false, &middle),
+        ("a press with the wheel in the focus", true, &middle),
+        ("a screen reader", false, &set),
+        ("a screen reader in the focus", true, &set),
+        ("a screen reader at the caret", true, &replace),
+        ("a typed text", true, &|_| text(lines)),
+        ("a word", true, &|_| commit(lines)),
+    ];
+    for (way, has_focus, event) in ways {
+        let name = Name::default();
+        let mut stage = name.open();
+        if !has_focus {
+            stage.click(egui::pos2(20.0, 20.0));
+            assert_eq!(stage.focused(), None);
+        }
+        stage.point(stage.part("control").center());
+        let event = event(&stage);
+        stage.frame(0.0, vec![event]);
+        assert_eq!(*name.value.borrow(), joined, "{way}");
+        assert_eq!(name.events.take(), [changed(joined)], "{way}");
+        stage.rest();
+        assert_eq!(name.events.take(), [], "{way}");
+    }
+}
+
+#[test]
+fn what_comes_with_the_key_enter_is_no_text() {
+    let name = Name::default();
+    let mut stage = name.open();
+    for end in ["\n", "\r", "\r\n"] {
+        stage.frame(0.0, vec![text(end), commit(end)]);
+        assert_eq!(*name.value.borrow(), "", "{end:?}");
+    }
+    assert_eq!(name.events.take(), []);
+    // Nor does a word that is on its way hold one.
+    stage.frame(0.0, vec![preedit("a\r\nb")]);
+    assert_eq!(*name.value.borrow(), "a b");
+    stage.frame(0.0, vec![commit("c")]);
+    assert_eq!(*name.value.borrow(), "c");
 }
