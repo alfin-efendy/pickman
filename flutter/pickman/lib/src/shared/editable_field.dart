@@ -110,6 +110,15 @@ class _EditableFieldState extends State<EditableField>
   FocusNode? _own;
   FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
 
+  /// Whether the last node that was told to this widget had the focus. A node that the application has
+  /// disposed does not say so any more.
+  var _hadFocus = false;
+
+  /// Whether the focus is on its way from one node to the next, for the frame in which none has it.
+  var _isMoving = false;
+
+  bool get _hasFocus => !_isDisabled && (_focus.hasFocus || _isMoving);
+
   GroupedInput? _group;
   var _isDisabled = false;
 
@@ -140,12 +149,17 @@ class _EditableFieldState extends State<EditableField>
   void didUpdateWidget(EditableField before) {
     super.didUpdateWidget(before);
     if (before.readOnly != widget.readOnly) _guardHistoryAfterFrame();
+    if (before.focusNode != widget.focusNode) {
+      (before.focusNode ?? _own)?.removeListener(_changed);
+      _focus.addListener(_changed);
+      if (_hadFocus) {
+        _isMoving = true;
+        SchedulerBinding.instance.addPostFrameCallback((_) => _moveFocus());
+      }
+    }
     if (before._kind != widget._kind) {
       SchedulerBinding.instance.addPostFrameCallback((_) => _askAnew());
     }
-    if (before.focusNode == widget.focusNode) return;
-    (before.focusNode ?? _own)?.removeListener(_changed);
-    _focus.addListener(_changed);
   }
 
   @override
@@ -164,7 +178,7 @@ class _EditableFieldState extends State<EditableField>
   }
 
   void _changed() {
-    setState(() {});
+    setState(() => _hadFocus = _focus.hasFocus);
     _guardHistoryAfterFrame();
   }
 
@@ -265,22 +279,50 @@ class _EditableFieldState extends State<EditableField>
     TargetPlatform.windows => false,
   };
 
+  /// Gives the new focus node the focus that the old one had. Flutter hears nothing of the change: it would
+  /// go on taking what is typed for a field without the focus.
+  void _moveFocus() {
+    if (!mounted) return;
+    final editable = editableTextKey.currentState!;
+    // It listens to the window from each gain of the focus to the loss, and this loss it has not heard.
+    WidgetsBinding.instance.removeObserver(editable);
+    if (_isDisabled) {
+      _disconnect(editable);
+    } else {
+      // It leaves the selection alone, where a focus from outside may select all.
+      editable.requestKeyboard();
+      FocusManager.instance.applyFocusChangesIfNeeded();
+    }
+    setState(() {
+      _isMoving = false;
+      _hadFocus = _focus.hasFocus;
+    });
+  }
+
   /// Asks the system for its keyboard as if the field had only now got the focus, because it is one of
   /// another kind. Flutter tells the open connection of that, but an Android phone does not listen, and an
   /// iPhone takes over only whether the letters show as dots. So the old keyboard would go on suggesting and
   /// learning in a field that became a password.
   void _askAnew() {
-    if (!mounted || _isDisabled || !_focus.hasFocus) return;
-    // Without a connection there is nothing to renew. Only a Mac has one for a text that is read only.
-    if (widget.readOnly && defaultTargetPlatform != TargetPlatform.macOS) {
-      return;
-    }
+    if (!mounted || !_hasFocus || !_isConnected) return;
     final editable = editableTextKey.currentState!;
-    // The connection that Flutter holds cannot be reached. This one takes its place, so that it is closed.
-    TextInput.attach(editable, editable.textInputConfiguration).close();
+    _disconnect(editable);
     // The input method that composed is gone.
     _text.clearComposing();
     editable.requestKeyboard();
+  }
+
+  /// Whether Flutter holds a connection with the keyboard while the field has the focus. For a text that
+  /// nobody can change it does so only on a Mac.
+  bool get _isConnected =>
+      !_isFixed || defaultTargetPlatform == TargetPlatform.macOS;
+
+  bool get _isFixed => widget.readOnly || _isDisabled;
+
+  /// Ends that connection. It cannot be reached, so another one takes its place and is closed.
+  void _disconnect(EditableTextState editable) {
+    if (!_isConnected) return;
+    TextInput.attach(editable, editable.textInputConfiguration).close();
   }
 
   /// Gives the field the focus with the caret, and brings the keyboard.
@@ -307,7 +349,7 @@ class _EditableFieldState extends State<EditableField>
     );
 
     final states = {
-      if (_focus.hasFocus && !_isDisabled) LookState.focus,
+      if (_hasFocus) LookState.focus,
       if (isInvalid) LookState.error,
       if (_isDisabled) LookState.disabled,
     };
@@ -402,14 +444,14 @@ class _EditableFieldState extends State<EditableField>
       key: editableTextKey,
       controller: _text,
       focusNode: _focus,
-      readOnly: widget.readOnly || _isDisabled,
+      readOnly: _isFixed,
       // Also while it is read only: the caret moves then too.
       showCursor: true,
       style: look.text.style.copyWith(color: look.textColor),
       cursorColor: look.caret,
       // Where the caret was, while a finger on the space bar of an iPhone moves it.
       backgroundCursorColor: look.placeholderColor,
-      selectionColor: _focus.hasFocus ? look.selection : null,
+      selectionColor: _hasFocus ? look.selection : null,
       // As high as its line, as on the web. Flutter leaves the space above the first line out.
       selectionHeightStyle: BoxHeightStyle.max,
       // As wide as its text, and never wider than the room.

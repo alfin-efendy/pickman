@@ -732,6 +732,134 @@ void _both(String component, Finder control, Make make) => group(component, () {
     });
   });
 
+  group('another focus node', () {
+    late FocusNode one;
+    late FocusNode other;
+    setUp(() => (one, other) = (FocusNode(), FocusNode()));
+    tearDown(() {
+      one.dispose();
+      other.dispose();
+    });
+
+    Widget show(FocusNode? node, {bool disabled = false}) =>
+        page(writing(start: '12 34', focusNode: node, disabled: disabled));
+
+    /// With the focus and a part of the text selected.
+    Future<TextSelection> begin(WidgetTester tester, FocusNode? node) async {
+      await tester.pumpWidget(show(node));
+      await tester.tap(control);
+      await tester.pump(kDoubleTapTimeout);
+      const selection = TextSelection(baseOffset: 1, extentOffset: 4);
+      tester.editable.userUpdateTextEditingValue(
+        tester.shown.copyWith(selection: selection),
+        SelectionChangedCause.keyboard,
+      );
+      await tester.pumpAndSettle();
+      return selection;
+    }
+
+    testWidgets('takes the focus over, and all else stays', (tester) async {
+      final selection = await begin(tester, one);
+      final shown = frameOf(control);
+      expect(shown.line, (color: light.ring, width: 2.0));
+      tester.testTextInput.log.clear();
+      await tester.pumpWidget(show(other));
+      // Also in the frame in which it comes.
+      expect(frameOf(control), shown);
+      await tester.pump();
+      expect(frameOf(control), shown);
+      expect(other.hasPrimaryFocus, isTrue);
+      expect(one.hasFocus, isFalse);
+      expect(tester.shown.selection, selection);
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect([
+        for (final call in tester.testTextInput.log) call.method,
+      ], isNot(contains('TextInput.hide')));
+      await tester.write('5');
+      expect(tester.writing.told, ['5']);
+
+      // And it can be left as any other.
+      other.unfocus();
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.hasAnyClients, isFalse);
+      expect(frameOf(control).line, (color: light.border, width: 1.0));
+    }, variant: TargetPlatformVariant.all());
+
+    testWidgets('takes it over from the one of its own, and gives it back', (
+      tester,
+    ) async {
+      final selection = await begin(tester, null);
+      await tester.pumpWidget(show(other));
+      await tester.pump();
+      expect(other.hasPrimaryFocus, isTrue);
+      expect(tester.shown.selection, selection);
+      await tester.pumpWidget(show(null));
+      await tester.pump();
+      expect(other.hasFocus, isFalse);
+      expect(tester.editable.widget.focusNode.hasPrimaryFocus, isTrue);
+      expect(tester.shown.selection, selection);
+    });
+
+    testWidgets('takes it over from one that the application disposed', (
+      tester,
+    ) async {
+      final gone = FocusNode();
+      final selection = await begin(tester, gone);
+      gone.dispose();
+      await tester.pumpWidget(show(other));
+      await tester.pump();
+      expect(other.hasPrimaryFocus, isTrue);
+      expect(tester.shown.selection, selection);
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+    });
+
+    testWidgets('of a field that is disabled with it ends its typing', (
+      tester,
+    ) async {
+      await begin(tester, one);
+      await tester.pumpWidget(show(other, disabled: true));
+      await tester.pumpAndSettle();
+      expect(other.hasFocus, isFalse);
+      expect(tester.testTextInput.hasAnyClients, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+    }, variant: TargetPlatformVariant.all());
+
+    testWidgets('without the focus leaves it where it is', (tester) async {
+      final elsewhere = FocusNode();
+      addTearDown(elsewhere.dispose);
+      Widget beside(FocusNode node) => page(
+        Column(
+          children: [
+            writing(start: '12 34', focusNode: node),
+            PmButton(label: 'Save', focusNode: elsewhere),
+          ],
+        ),
+      );
+      await tester.pumpWidget(beside(one));
+      elsewhere.requestFocus();
+      await tester.pump();
+      await tester.pumpWidget(beside(other));
+      await tester.pump();
+      expect(elsewhere.hasFocus, isTrue);
+      expect(other.hasFocus, isFalse);
+      expect(tester.testTextInput.log, isEmpty);
+    });
+
+    testWidgets('leaves nothing of the field behind when it goes', (
+      tester,
+    ) async {
+      await begin(tester, one);
+      final editable = tester.editable;
+      await tester.pumpWidget(show(other));
+      await tester.pump();
+      await tester.pumpWidget(show(one));
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox.shrink());
+      // It would have been told of each change of the window for ever.
+      expect(tester.binding.removeObserver(editable), isFalse);
+    });
+  });
+
   group('its placeholder', () {
     testWidgets('shows as long as the text is empty, also with the focus', (
       tester,
