@@ -185,6 +185,7 @@ impl Memory {
         self.edit = edit;
         if ctx.memory(|memory| memory.has_focus(id)) {
             TextEditState::default().store(ctx, id);
+            super::super::kept::keep_in_egui::<TextEditState>(ctx, id);
         } else {
             ctx.data_mut(|data| data.remove::<TextEditState>(id));
         }

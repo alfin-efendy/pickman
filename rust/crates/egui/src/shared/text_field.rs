@@ -446,6 +446,7 @@ impl TextField<'_> {
             }
             (response, caret)
         });
+        super::kept::keep_in_egui::<egui::scroll_area::State>(&ctx, shown.id);
         let (response, caret) = shown.inner;
         let now = shown.state.clamped_offset().y;
         memory.scrolled = Scrolled {

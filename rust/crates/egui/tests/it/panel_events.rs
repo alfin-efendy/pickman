@@ -1290,6 +1290,59 @@ fn all_values(stage: &Stage<'_>) -> [usize; 2] {
 }
 
 #[test]
+fn a_focused_input_in_a_panel_leaves_no_marker_behind() {
+    field_leaves_nothing(false);
+}
+
+#[test]
+fn a_focused_textarea_in_a_panel_leaves_no_marker_or_scroll_area_behind() {
+    field_leaves_nothing(true);
+}
+
+fn field_leaves_nothing(multiline: bool) {
+    let (page, open, opening) = (Page::default(), Cell::new(false), Cell::new(0));
+    let text = RefCell::new("Text\n".repeat(20));
+    let mut stage = Stage::open(|ui| {
+        let mut value = open.get();
+        let id = Id::unique(("panel", opening.get()));
+        Popover::new("Settings")
+            .id(id)
+            .open(&mut value)
+            .trigger(|ui| page.button(ui, "trigger"))
+            .show(ui, |ui| {
+                if multiline {
+                    pickman_egui::Textarea::new(&mut text.borrow_mut())
+                        .label("Notes")
+                        .show(ui);
+                } else {
+                    Input::new(&mut text.borrow_mut()).label("Name").show(ui);
+                }
+            });
+        open.set(value);
+    });
+    let before = all_values(&stage);
+    for times in 1..=3 {
+        opening.set(times);
+        open.set(true);
+        stage.wait(400.0);
+        assert!(stage.ctx.text_edit_focused());
+        let field = stage.id_of("control");
+        match times {
+            1 => open.set(false),
+            2 => stage.frame(16.0, key(Key::Escape)),
+            _ => stage.frame(16.0, click(NOWHERE)),
+        }
+        stage.wait(400.0);
+        let marker = egui::text_edit::TextEditState::load(&stage.ctx, field).is_some();
+        assert_eq!(
+            (all_values(&stage), marker),
+            (before, false),
+            "multiline {multiline}, opening {times}"
+        );
+    }
+}
+
+#[test]
 fn a_panel_and_what_was_held_down_in_it_leave_nothing_behind() {
     type Place = fn(&Stage<'_>) -> Pos2;
     let places: [(&str, Place); 3] = [
