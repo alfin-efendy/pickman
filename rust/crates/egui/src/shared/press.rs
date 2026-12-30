@@ -455,9 +455,12 @@ impl Pointer {
             let is_inside = target.is_over && at.is_some_and(is_in_area);
             (is_inside, input.pointer.primary_down(), input.any_touches())
         });
-        // It has moved away from under the pointer, and not the pointer from it.
+        // The pointer may leave a control and come back. But when the control itself leaves its place entirely
+        // (as when two rows change places), the press ends even if the pointer moved in the same frame.
         let at = ctx.input(|input| input.pointer.latest_pos());
-        let has_left = at.is_some_and(|at| seen.contains(in_layer(at)) && !is_in_area(at));
+        let has_left = at.is_some_and(|at| {
+            !is_in_area(at) && (seen.contains(in_layer(at)) || !seen.intersects(target.area))
+        });
         Self {
             goes_down,
             // An application can have taken the lift out of the events.

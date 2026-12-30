@@ -200,6 +200,34 @@ fn a_press_that_is_held_does_nothing_to_another_record_that_comes_under_the_poin
 }
 
 #[test]
+fn a_button_that_moves_to_another_row_and_back_loses_its_press_even_when_the_mouse_moves_too() {
+    for passes in [1, 2] {
+        for moves in [false, true] {
+            let records = Records::new(&["blue", "red"]);
+            let what = What::ButtonWithId;
+            let mut stage = Stage::open(|ui| records.show(ui, what));
+            stage.draws_at_most(passes);
+            let at = Records::point(&stage, what, "blue");
+            stage.press_down(at);
+            if moves {
+                records.names.borrow_mut().reverse();
+            }
+            stage.frame(10.0, vec![Event::PointerMoved(at + vec2(120.0, 0.0))]);
+            if moves {
+                records.names.borrow_mut().reverse();
+            }
+            stage.frame(10.0, Vec::new());
+            stage.point(at);
+            stage.let_go(at);
+            stage.rest();
+            // Leaving and returning to a stationary Button still counts.
+            let wanted: &[&str] = if moves { &[] } else { &["blue"] };
+            assert_eq!(records.take(&stage, what), wanted, "{passes} {moves}");
+        }
+    }
+}
+
+#[test]
 fn a_new_record_takes_no_press_from_the_one_before_that_has_moved_up() {
     // Red stood here, and is drawn before the new one now.
     for passes in [1, 2] {
