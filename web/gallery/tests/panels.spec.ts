@@ -15,6 +15,7 @@ import {
   press,
   SIDES,
   WINDOW,
+  type Side,
 } from "./controls/on-a-popover"
 import type { Stage } from "./runner/page"
 
@@ -762,6 +763,74 @@ test.describe("the place of a panel", () => {
             expect(near(edges.bottom, APART * zoom), `${name}: ${edges.bottom}`).toBe(true)
           })
         }
+  })
+
+  test("keeps the one length to its trigger and the other one to the window, on whichever side", async ({
+    open,
+  }) => {
+    const [offset, edge] = [20, 32]
+    for (const [asked, at, side] of [
+      ["bottom", { top: 120 }, "bottom"],
+      ["bottom", { top: 260 }, "top"],
+      ["top", { top: 260 }, "top"],
+      ["top", { top: 120 }, "bottom"],
+      ["right", { left: 60 }, "right"],
+      ["right", { left: 400 }, "left"],
+      ["left", { left: 400 }, "left"],
+      ["left", { left: 60 }, "right"],
+    ] as const) {
+      const given = { open: true, side: asked, left: 250, ...at, height: 900, width: 240 }
+      await open("a-popover", { window: WINDOW, with: given }, async (page) => {
+        const name = `${asked} ${JSON.stringify(at)}`
+        await page.evaluate(
+          ([offset, edge]) => {
+            const [around, panel] = [".pm-popover", ".pm-popover-panel"].map((name) =>
+              document.querySelector<HTMLElement>(name)!,
+            )
+            around!.style.setProperty("--pm-panel-edge", `${edge}px`)
+            panel!.style.setProperty("--pm-panel-offset", `${offset}px`)
+          },
+          [offset, edge] as const,
+        )
+        await set(page, { height: 901 })
+        await settle(page)
+        const { side: found, distance, panel } = await placeOf(page)
+        expect(found, name).toBe(side)
+        expect(near(distance, offset), `${name}: ${distance} to the trigger`).toBe(true)
+        const edges = edgesOf(panel)
+        for (const one of side === "top" || side === "bottom" ? [side] : (["top", "bottom"] as const))
+          expect(near(edges[one], edge), `${name}: ${edges[one]} to the ${one}`).toBe(true)
+      })
+    }
+    // 205 are left beside the trigger. Both lengths count when it is asked whether that holds the panel.
+    for (const [width, side] of [
+      [205 - 32 - offset - edge, "right"],
+      [205 - 32 - offset - edge + 2, "left"],
+    ] as const)
+      await open("a-popover", { window: WINDOW, with: { side: "right", left: 300, width } }, async (page) => {
+        const lengths = `.pm-popover { --pm-panel-edge: ${edge}px !important }
+          .pm-popover-panel { --pm-panel-offset: ${offset}px !important }`
+        await page.addStyleTag({ content: lengths })
+        await set(page, { open: true })
+        await settle(page)
+        const { side: found, distance } = await placeOf(page)
+        expect([found, near(distance, offset)], `${width}: ${distance}`).toEqual([side, true])
+      })
+  })
+
+  test("is beside a trigger that is ever so far away", async ({ open }) => {
+    for (const side of ["bottom", "right"] as const) {
+      const given = { open: true, side, left: 200, top: 1_350_000, page: 1_370_000 }
+      await open("a-popover", { window: WINDOW, with: given }, async (page) => {
+        const { distance, panel, trigger } = await placeOf(page)
+        expect(near(distance, APART), `${side}: ${distance}`).toBe(true)
+        expect(panel.bottom).toBeGreaterThan(trigger.top - APART - 1)
+        await page.evaluate(() => scrollTo(0, 1_349_800))
+        await draw(page)
+        // It may stay on the side to which it had to go.
+        await expectInPlace(page, (await placeOf(page)).side as Side)
+      })
+    }
   })
 
   test("is the other side for as long as that has room, also when the first one has it again", async ({

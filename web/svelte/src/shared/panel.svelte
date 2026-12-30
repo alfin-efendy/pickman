@@ -361,7 +361,12 @@
     {@attach overTrigger}
     {@attach aboveKeyboard}
   >
-    <div {...place.box} bind:this={box} {@attach asWritten} data-stands={growth?.side}>
+    <div
+      {...place.box}
+      bind:this={box}
+      {@attach asWritten}
+      {...growth?.side && { "data-stands": growth.side }}
+    >
       <div>
         <div
           {...rest}

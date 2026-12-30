@@ -1,7 +1,7 @@
 /* The place of a panel beside its trigger. The caller sets two lengths: `--pm-panel-offset` on the panel, which
    is what lies between it and its trigger, and `--pm-panel-edge` around the place, which is what lies between
-   the panel and the sides of the window. Where the panel is too long for its side, its offset is also what
-   lies between it and the edge that it has reached.
+   the panel and the sides of the window. `data-stands` says at which of its sides which one counts. A browser finds
+   the side by itself, and the script says it then: both together need the same room on either side.
 
    The panel moves along its trigger as far as the sides of the window ask, but never past it: with a trigger
    that has left the window it leaves the window too.
@@ -99,10 +99,10 @@
     /* It does not scroll. Here the script reads both as lengths. */
     scroll-padding-block: var(--pm-safe-top) var(--pm-panel-below);
     /* The edges that hold the panel, see below: none of them does. */
-    --pm-hold-top: -1000000px;
-    --pm-hold-right: -1000000px;
-    --pm-hold-bottom: -1000000px;
-    --pm-hold-left: -1000000px;
+    --pm-hold-top: calc(-infinity * 1px);
+    --pm-hold-right: calc(-infinity * 1px);
+    --pm-hold-bottom: calc(-infinity * 1px);
+    --pm-hold-left: calc(-infinity * 1px);
     --pm-hold-from: var(--pm-hold-left);
     --pm-hold-to: var(--pm-hold-right);
     --pm-panel-from: calc(var(--pm-panel-edge) + var(--pm-safe-left));
@@ -157,8 +157,12 @@
       max-width: calc(var(--pm-panel-window-width, 100dvw) - var(--pm-panel-from) - var(--pm-panel-to));
     }
 
-    & > * > * {
-      margin-block: var(--pm-panel-offset);
+    &[data-stands="top"] > * > * {
+      margin-block: var(--pm-panel-edge) var(--pm-panel-offset);
+    }
+
+    &[data-stands="bottom"] > * > * {
+      margin-block: var(--pm-panel-offset) var(--pm-panel-edge);
     }
 
     &[data-align="start"] {
@@ -240,8 +244,14 @@
       max-height: calc(var(--pm-panel-window-height, 100dvh) - var(--pm-panel-over) - var(--pm-panel-under));
     }
 
-    & > * > * {
-      margin-inline: var(--pm-panel-offset);
+    &[data-stands="left"] > * > * {
+      margin-right: var(--pm-panel-offset);
+      margin-left: var(--pm-panel-edge);
+    }
+
+    &[data-stands="right"] > * > * {
+      margin-right: var(--pm-panel-edge);
+      margin-left: var(--pm-panel-offset);
     }
 
     &[data-align="start"] {
