@@ -146,7 +146,7 @@ The label of a group of options.
 
 ### `empty`
 
-The word `noResults` when there is no option. While the list is open then, it has the focus itself.
+The word `noResults` when there is no option. While the list is open then, it has the focus itself and shows no focus line.
 
 | Property | Value |
 |---|---|

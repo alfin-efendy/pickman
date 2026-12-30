@@ -185,6 +185,8 @@ Below the title. It is announced with it.
 | `toast.scale` | it comes forward | to its new value | spring `motion.spring.glide` | jumps to its end | all |
 | `content.y` | an update takes the old content away | from 0 to -8 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
 | `content.y` | an update brings the new content | from 8 to 0 px | spring `motion.spring.swap` | jumps to its end | all |
+| `content.opacity` | an update takes the old content away | from 1 to 0 | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
+| `content.opacity` | an update brings the new content | from 0 to 1 | spring `motion.spring.swap` | keeps moving | all |
 | `content.blur` | an update takes the old content away | from 0 to 3 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | web |
 | `content.blur` | an update brings the new content | from 3 to 0 px | spring `motion.spring.swap` | jumps to its end | web |
 | `icon.color` | an update changes the variant | to its new value | `motion.duration.d300` on `motion.curve.standard` | keeps moving | all |

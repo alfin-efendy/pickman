@@ -101,7 +101,7 @@
       "color": "{color.mutedForeground}"
     },
     "empty": {
-      "about": "The word `noResults` when there is no option. While the list is open then, it has the focus itself.",
+      "about": "The word `noResults` when there is no option. While the list is open then, it has the focus itself and shows no focus line.",
       "on": "list",
       "height": { "device": { "pointer": "{control.pointer.row}", "touch": "{control.touch.row}" } },
       "paddingX": "{space.s12}",
