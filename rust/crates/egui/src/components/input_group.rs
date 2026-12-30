@@ -8,16 +8,16 @@ use pickman_tokens::Colors;
 
 use crate::shared::look::{Content, IconOption, States};
 use crate::shared::{
-    DrawnLate, FieldScope, InputGroupScope, PressOptions, TakesFocus, TextFrameLook, TextFrameState,
-    cut_text, draw_content, hands_on, known_size, mark, part, press_control, pressable, take_room,
-    text_frame_of, without_pointer,
+    ButtonRoom, ButtonWidth, DrawnLate, FieldScope, InputGroupScope, PressOptions, TakesFocus, TextFrameLook,
+    TextFrameState, cut_text, draw_content, expect_size, hands_on, keep, kept, known_size, mark, part,
+    press_control, pressable, take_room, text_frame_of, widest_that_fits, without_pointer,
 };
 use crate::theme::{Theme, color32, paint_icon, report};
 
 /// An Input with something in front of or behind its text, in one frame, as in
 /// `InputGroup::new().end("per day").show(ui, |ui| Input::new(&mut limit).label("Daily limit").show(ui))`.
 ///
-/// It is as wide as its parent allows. A press on a text, an icon or the free room puts the caret into the Input. When
+/// It is as wide as its parent allows. Buttons that find no room get narrower, the widest first. A press on a text, an icon or the free room puts the caret into the Input. When
 /// the Input is disabled, all of it is.
 pub struct InputGroup<'a> {
     start: Option<String>,
@@ -113,11 +113,11 @@ impl<'a> InputGroup<'a> {
         let icons = [&self.start_icon, &self.end_icon];
         let buttons = [self.start_buttons, self.end_buttons];
         let ids = ["start", "end"].map(|side| id.with(side));
+        let has_buttons = [0, 1].map(|side| buttons[side].is_some());
         let known = [0, 1].map(|side| {
-            let is_there = buttons[side].is_some();
-            is_there.then(|| known_size(&ctx, ids[side].with("buttons")))
+            let size = || known_size(&ctx, ids[side].with("buttons"));
+            has_buttons[side].then(size)
         });
-
         let available = ui.available_width();
         let width = if available.is_finite() {
             available
@@ -127,7 +127,6 @@ impl<'a> InputGroup<'a> {
         let highest = known.iter().flatten().map(|size| size.y).fold(0.0, f32::max);
         let rect = take_room(ui, vec2(width, look::frame_height().max(highest)));
 
-        let has_buttons = known.map(|size| size.is_some());
         let mut sides = [
             Side {
                 padding: look::frame_padding_start(has_buttons[0]),
@@ -144,15 +143,37 @@ impl<'a> InputGroup<'a> {
                 text: None,
             },
         ];
-        // The texts share half of what the others leave, and the one at the start takes its part first.
-        let taken = |side: &Side, has_text: bool| {
-            Side {
-                text: has_text.then_some(Vec2::ZERO),
-                ..*side
+        for side in [0, 1] {
+            sides[side].text = texts[side].as_ref().map(|_| Vec2::ZERO);
+        }
+        // The Buttons may take everything but a piece for the Input that is as wide as the group is high. Where that
+        // is not enough, the widest gets narrower.
+        let row = kept::<ButtonsOfGroup>(&ctx, id).unwrap_or_default();
+        let without: f32 = [0, 1]
+            .map(|side| {
+                let inner = sides[side].gap * row.widths[side].len().saturating_sub(1) as f32;
+                let buttons = known[side].map(|_| Vec2::ZERO);
+                inner
+                    + Side {
+                        buttons,
+                        ..sides[side]
+                    }
+                    .width()
+            })
+            .iter()
+            .sum();
+        let room = (width - without - look::frame_height()).max(0.0);
+        let most = widest_that_fits(&row.widths.concat(), room);
+        for side in [0, 1] {
+            let wider: f32 = row.widths[side].iter().map(|one| one.at(most) - one.now).sum();
+            if let Some(size) = sides[side].buttons.as_mut().filter(|_| wider != 0.0) {
+                size.x += wider;
+                expect_size(&ctx, ids[side].with("buttons"), *size);
             }
-            .width()
-        };
-        let others = taken(&sides[0], texts[0].is_some()) + taken(&sides[1], texts[1].is_some());
+        }
+
+        // The texts share half of what the others leave, and the one at the start takes its part first.
+        let others = sides[0].width() + sides[1].width();
         let mut room = ((width - others) / 2.0).max(0.0);
         let styles = [look::start_text_text(), look::end_text_text()];
         let cut = [0, 1].map(|side| {
@@ -225,9 +246,14 @@ impl<'a> InputGroup<'a> {
                     text.paint_in(&slot, place, place.left(), text_color);
                 }
             };
-            // Each has an id of its own, so what comes and goes beside the Input changes nothing in it.
-            let builder = |id: Id| UiBuilder::new().scope_id(id).max_rect(rect);
-            let mut start = ui.new_child(builder(ids[0]));
+            // Each has an id of its own, so what comes and goes beside the Input changes nothing in it. Where even an
+            // ellipsis finds no room, it ends at the frame.
+            let child = |ui: &mut Ui, id: Id| {
+                let mut child = ui.new_child(UiBuilder::new().scope_id(id).max_rect(rect));
+                child.shrink_clip_rect(rect);
+                child
+            };
+            let mut start = child(ui, ids[0]);
             draw_side(&mut start, 0);
             let [start_buttons, end_buttons] = buttons;
             let start_buttons = start_buttons.map(|draw| {
@@ -241,6 +267,7 @@ impl<'a> InputGroup<'a> {
             let place = Rect::from_center_size(place.center(), vec2(place.width(), look::frame_height()));
             let inner = UiBuilder::new().scope_id(id.with("input")).max_rect(place);
             let mut inner = ui.new_child(inner.layout(Layout::top_down(Align::Min)));
+            inner.shrink_clip_rect(rect);
             let group = InputGroupScope::new(beside).pressed(is_pressed);
             let hides = hands_on(&ctx, &ground);
             let drawn = without_pointer(&ctx, hides, || group.show(&mut inner, input));
@@ -267,7 +294,7 @@ impl<'a> InputGroup<'a> {
                 disabled: states.disabled,
                 ..FieldScope::default()
             };
-            let show_buttons = |ui: &mut Ui, side: usize, draw: Content<'_>| {
+            let show_buttons = |ui: &mut Ui, side: usize, draw: Content<'_>| -> Vec<ButtonWidth> {
                 let id = ids[side].with("buttons");
                 let gap = sides[side].gap;
                 let at = sides[side].entries(rect, side == 1).buttons;
@@ -275,22 +302,41 @@ impl<'a> InputGroup<'a> {
                     ui.spacing_mut().item_spacing.x = gap;
                     draw(ui);
                 });
-                if let Some(at) = at {
-                    beside().show(ui, |ui| draw_content(ui, id, at.min, width, draw));
-                }
+                let Some(at) = at else {
+                    return Vec::new();
+                };
+                let row = |ui: &mut Ui| draw_content(ui, id, at.min, width, draw);
+                beside().show(ui, |ui| ButtonRoom::show(ui, most, row)).1
             };
+            let mut widths = [Vec::new(), Vec::new()];
             if let Some((late, draw)) = start_buttons {
                 let input = takes_focus.map(|input| input.id);
-                late.show(&mut start, input, |ui| show_buttons(ui, 0, draw));
+                widths[0] = late.show(&mut start, input, |ui| show_buttons(ui, 0, draw));
             }
-            let mut end = ui.new_child(builder(ids[1]));
+            let mut end = child(ui, ids[1]);
             draw_side(&mut end, 1);
             if let Some(draw) = end_buttons {
-                show_buttons(&mut end, 1, draw);
+                widths[1] = show_buttons(&mut end, 1, draw);
             }
+            let mut pairs = widths.iter().zip(&row.widths);
+            let is_same = pairs.all(|(now, last)| {
+                now.len() == last.len() && now.iter().zip(last).all(|(now, last)| now.is_as(last))
+            });
+            if !is_same {
+                ctx.request_discard("the Buttons of an Input Group want to be otherwise wide");
+                // Where egui draws no second pass, it is right in the next frame.
+                ctx.request_repaint();
+            }
+            keep(&ctx, id, ButtonsOfGroup { widths });
             (drawn, said.map(|input| input.id))
         })
     }
+}
+
+/// How wide the Buttons on each side may be, as the last pass has found it.
+#[derive(Clone, Default)]
+struct ButtonsOfGroup {
+    widths: [Vec<ButtonWidth>; 2],
 }
 
 /// What stands on one side of the Input, and how wide each is.

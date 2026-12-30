@@ -3,7 +3,7 @@ pub(crate) mod look;
 
 use std::sync::Arc;
 
-use egui::accesskit::Role;
+use egui::accesskit::{Node, Role};
 use egui::{Align, Galley, Id, Layout, Pos2, Rect, Response, Sense, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 use pickman_tokens::Color;
 
@@ -107,10 +107,6 @@ impl Field {
                 ..PressOptions::new(0.0)
             };
             let press = pressable(&mut inside, id.with("label"), place, options);
-            // The control has it as its name, unless it has one of its own.
-            let is_enabled = press.response.enabled();
-            let info = || WidgetInfo::labeled(Role::Label, is_enabled, &self.label);
-            press.response.widget_info(info);
             part(&inside, "label", &press.response);
             inside.painter().galley(place.min, galley, color32(color));
             press
@@ -134,6 +130,18 @@ impl Field {
             && label.fires
         {
             press_control(&ctx, control.id);
+        }
+        if let Some(label) = &label {
+            // A control that keeps its own name has it beside that, as a text. Any other says it itself.
+            let is_said = found.is_some_and(|control| {
+                let is_name = |node: &mut Node| node.label() == Some(&self.label);
+                ctx.accesskit_node_builder(control.id, is_name) == Some(true)
+            });
+            if !is_said {
+                let is_enabled = label.response.enabled();
+                let info = || WidgetInfo::labeled(Role::Label, is_enabled, &self.label);
+                label.response.widget_info(info);
+            }
         }
         let wanted = match found {
             Some(control) if control.is_radio_group => Gap::OfRadioGroup,

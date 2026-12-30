@@ -181,11 +181,7 @@ fn the_name_reaches_the_control_in_the_very_first_frame_and_stands_before_it() {
     stage.draws_at_most(1);
     is_there.set(true);
     stage.frame(0.0, Vec::new());
-    let read = [
-        (Role::Label, "Name"),
-        (Role::TextInput, "Name"),
-        (Role::Label, HELP),
-    ];
+    let read = [(Role::TextInput, "Name"), (Role::Label, HELP)];
     let read = read.map(|(role, name)| (role, name.to_owned()));
     assert_eq!(stage.read(), read);
     assert_eq!(stage.node(Role::TextInput).description(), Some(HELP));
@@ -1194,4 +1190,33 @@ fn where_egui_draws_once_the_gap_is_right_in_the_next_frame() {
     assert!(!stage.is_at_rest(), "it asks for the next frame");
     stage.frame(0.0, Vec::new());
     assert_eq!(gaps(&stage, "list"), [12.0, 12.0]);
+}
+
+#[test]
+fn a_screen_reader_gets_the_label_once() {
+    // A control that keeps its own name has the label beside it, as a text of its own.
+    for (name, role, control) in CONTROLS {
+        let stage = Stage::open(|ui| Name::default().show(ui, control));
+        let read = stage.read();
+        let of_label: Vec<_> = read.iter().filter(|(_, name)| name == "Name").collect();
+        let own = matches!(name, "Checkbox" | "Switch" | "Toggle");
+        let wanted = if own { Role::Label } else { role };
+        assert_eq!(of_label, [&(wanted, "Name".to_owned())], "{name}");
+        if own {
+            assert_eq!(read[0].1, "Name", "{name}: it stands before the control");
+            assert_eq!(read[1], (role, "Own".to_owned()));
+        }
+    }
+    // The same around a Button, and where the Field holds no control at all.
+    let button: Draw = |ui| {
+        Button::new("Choose a folder").show(ui);
+    };
+    for (control, names) in [
+        (button, vec!["Name", "Choose a folder", HELP]),
+        (|_: &mut Ui| (), vec!["Name", HELP]),
+    ] {
+        let stage = Stage::open(|ui| Name::default().show(ui, control));
+        let read: Vec<_> = stage.read().into_iter().map(|(_, name)| name).collect();
+        assert_eq!(read, names);
+    }
 }

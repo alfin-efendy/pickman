@@ -1,6 +1,7 @@
 //! What several components draw alike, such as the focus line, and what their looks are made of.
 
 mod announce;
+mod button_room;
 mod choice_row;
 mod content;
 mod cut_text;
@@ -30,7 +31,9 @@ mod text_row;
 mod texts;
 
 pub use announce::{Announcement, announce};
+pub(crate) use button_room::{ButtonRoom, ButtonWidth, widest_that_fits};
 pub use choice_row::{ChoiceLook, ChoiceRow};
+pub(crate) use content::expect_size;
 pub use content::{DrawnContent, draw_content, known_size};
 pub use cut_text::{CutText, cut_job, cut_text};
 pub use digits::digits;

@@ -5,8 +5,8 @@ use egui::{Id, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2};
 
 use crate::shared::look::{IconOption, States};
 use crate::shared::{
-    FieldScope, PressOptions, PressScale, Surface, cut_text, fading, moved, part, pressable, spinner_ring,
-    take_room,
+    ButtonRoom, ButtonWidth, CutText, FieldScope, PressOptions, PressScale, Surface, cut_text, fading, moved,
+    part, pressable, spinner_ring, take_room,
 };
 use crate::theme::{Theme, color32, paint_icon, report};
 use look::{ButtonAnswer, ButtonEvent, ButtonSize, ButtonVariant};
@@ -135,7 +135,19 @@ impl<'a> Button<'a> {
 
         let height = look::control_height(size);
         let around = 2.0 * look::control_padding_x(size) + start + end;
-        let label = style.map(|style| cut_text(ui, &self.label, style, ui.available_width() - around));
+        let row = ButtonRoom::of(ui);
+        let most = row.as_ref().map_or(f32::INFINITY, |row| row.most);
+        let label_in = |room: f32| style.map(|style| cut_text(ui, &self.label, style, room - around));
+        let label = label_in(ui.available_width().min(most));
+        if let Some(row) = row {
+            let width = |label: Option<CutText>| label.map_or(height, |label| around + label.width());
+            let natural = width(label_in(f32::INFINITY));
+            row.say(ButtonWidth {
+                least: width(label_in(0.0)).min(natural),
+                natural,
+                now: width(label.clone()),
+            });
+        }
         let (content, room) = match &label {
             Some(label) => (
                 start + label.width() + end,

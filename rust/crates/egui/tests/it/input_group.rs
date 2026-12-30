@@ -938,3 +938,144 @@ fn a_pointer_that_holds_something_else_shows_no_hover() {
     stage.wait(200.0);
     assert_eq!(frame(&stage).line.color, color32(LIGHT.border_strong));
 }
+
+/// Buttons of a group that is `width` wide, by their names, those before the Input first.
+fn with_buttons(width: f32, start: &'static [&'static str], end: &'static [&'static str]) -> Stage<'static> {
+    places(width, move |group| {
+        let draw = |names: &'static [&'static str]| {
+            move |ui: &mut Ui| {
+                for name in names {
+                    let mut button = Button::new(*name).size(ButtonSize::Sm);
+                    if *name == "Eye" {
+                        button = button.size(ButtonSize::IconSm).icon(Icon::Eye);
+                    }
+                    use_as(ui, name, |ui| button.show(ui));
+                }
+            }
+        };
+        let group = if start.is_empty() {
+            group
+        } else {
+            group.start_buttons(draw(start))
+        };
+        group.end_buttons(draw(end))
+    })
+}
+
+fn width_of(stage: &Stage<'_>, name: &str) -> f32 {
+    stage.part(&format!("{name}.control")).width()
+}
+
+/// The names whose text ends with an ellipsis.
+fn cut_names(stage: &Stage<'_>) -> Vec<String> {
+    let texts = stage.some_texts().into_iter();
+    texts.filter(|text| text.is_cut).map(|text| text.text).collect()
+}
+
+#[test]
+fn buttons_without_room_get_narrower_the_widest_first() {
+    let (long, short) = ("Copy the whole key", "Reset");
+    let wide = with_buttons(600.0, &[], &["Eye", "Copy the whole key", "Reset"]);
+    let natural = ["Eye", long, short].map(|name| width_of(&wide, name));
+    assert!(cut_names(&wide).is_empty());
+
+    // The Input is as wide as the group is high, and the widest Button gives the rest.
+    let stage = with_buttons(240.0, &[], &["Eye", "Copy the whole key", "Reset"]);
+    assert_eq!(cut_names(&stage), [long]);
+    assert_eq!(
+        [width_of(&stage, "Eye"), width_of(&stage, short)],
+        [natural[0], natural[2]]
+    );
+    assert_near(stage.part("input.control").width(), 40.0, 0.1);
+    assert_near(
+        width_of(&stage, long),
+        240.0 - 16.0 - 40.0 - 8.0 - natural[0] - natural[2] - 2.0 * 4.0 - 4.0,
+        0.1,
+    );
+    let last = stage.part(&format!("{short}.control"));
+    assert_near(stage.part("frame").right() - last.right(), 4.0, 0.1);
+    let mut names: Vec<_> = stage.nodes(Role::Button);
+    names.retain(|node| node.label() == Some(long));
+    assert_eq!(names.len(), 1, "a screen reader gets all of it");
+
+    // On both sides of the Input, and where one alone is not enough, both are equally wide.
+    let stage = with_buttons(210.0, &["Paste from elsewhere"], &["Copy the whole key"]);
+    let [one, two] = ["Paste from elsewhere", long].map(|name| width_of(&stage, name));
+    assert_near(one, two, 0.1);
+    assert_eq!(cut_names(&stage).len(), 2);
+    assert_near(stage.part("input.control").width(), 40.0, 0.1);
+}
+
+#[test]
+fn a_button_that_gets_narrower_is_right_from_the_first_frame_on_and_goes_back() {
+    let (width, is_there) = (Cell::new(240.0), Cell::new(false));
+    let mut stage = Stage::open(|ui| {
+        if !is_there.get() {
+            return;
+        }
+        let place = Rect::from_min_size(ui.max_rect().min, vec2(width.get(), 100.0));
+        ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
+            let group = InputGroup::new().start_buttons(|ui| {
+                let button = Button::new("Copy the whole key and more").size(ButtonSize::Sm);
+                use_as(ui, "copy", |ui| button.show(ui));
+            });
+            group.show(ui, |ui| {
+                use_as(ui, "input", |ui| {
+                    Input::new(&mut "25.00".to_owned()).label("Key").show(ui)
+                });
+            });
+        });
+    });
+    is_there.set(true);
+    let mut widths = Vec::new();
+    for next in [150.0, 151.3, 120.0, 600.0, 150.0] {
+        width.set(next);
+        stage.frame(0.0, Vec::new());
+        let copy = stage.part("copy.control");
+        assert!(stage.seen("copy.control").is_some(), "{next}: it is seen at once");
+        let input = stage.part("input.control");
+        assert_near(input.left() - copy.right(), 8.0, 0.1);
+        assert!(input.width() >= 40.0 - 0.1, "{next}: {input}");
+        assert_near(stage.part("frame").width(), next, 0.05);
+        widths.push(copy.width());
+    }
+    assert!(widths[1] > widths[0] && widths[2] < widths[0] && widths[3] > widths[1]);
+    assert_near(widths[4], widths[0], 0.1);
+    stage.wait(300.0);
+    assert!(stage.is_at_rest());
+}
+
+#[test]
+fn nothing_of_a_group_is_seen_or_pressed_outside_of_its_frame_also_when_doubled() {
+    for zoom in [1.0, 2.0] {
+        for width in [30.0, 90.0, 140.0, 200.0] {
+            let mut stage = with_buttons(width, &["Paste"], &["Eye", "Reset everything"]);
+            stage.ctx.set_zoom_factor(zoom);
+            stage.rest();
+            stage.wait(200.0);
+            let frame = stage.part("frame").expand(0.1);
+            assert_near(frame.width(), width + 0.2, 0.01);
+            for seen in stage.rects() {
+                let seen = seen.rect.intersect(seen.clip);
+                assert!(
+                    !seen.is_positive() || frame.contains_rect(seen),
+                    "{zoom} {width}: {seen}"
+                );
+            }
+            for text in stage.some_texts() {
+                let shown = text.shown;
+                assert!(
+                    !shown.is_positive() || frame.contains_rect(shown),
+                    "{zoom} {width}: {shown}"
+                );
+            }
+            for name in ["Paste.control", "Eye.control", "Reset everything.control"] {
+                let seen = stage.seen(name);
+                assert!(
+                    seen.is_none_or(|seen| frame.contains_rect(seen)),
+                    "{zoom} {width}: {name}"
+                );
+            }
+        }
+    }
+}
