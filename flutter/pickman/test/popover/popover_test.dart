@@ -481,6 +481,31 @@ void main() {
       await tester.tap(button('Other'), warnIfMissed: false);
       expect(pressed, ['Other']);
     });
+
+    testWidgets('also beside a small control, in its press area', (
+      tester,
+    ) async {
+      final pressed = <String>[];
+      await tester.pumpWidget(
+        page(
+          Column(
+            children: [
+              Setting(content: box(100, 40)),
+              const SizedBox(height: 200),
+              Beside('Small', pressed, size: PmButtonSize.sm),
+            ],
+          ),
+        ),
+      );
+      await open(tester);
+      await escape(tester);
+      await tester.pump(ms40);
+      expect(isThere(), isTrue);
+      await tester.tapAt(
+        tester.getRect(button('Small')).bottomCenter + const Offset(0, 3),
+      );
+      expect(pressed, ['Small']);
+    });
   });
 
   group('its place', () {
@@ -808,14 +833,14 @@ void main() {
       );
       final field = find.byKey(const ValueKey('field'));
       await open(tester);
-      await tester.tap(field);
+      await tester.tap(field, warnIfMissed: false);
       await tester.pumpAndSettle();
       expect([heard, isThere()], [isEmpty, isFalse]);
       await open(tester);
-      await tester.longPress(field);
+      await tester.longPress(field, warnIfMissed: false);
       await tester.pumpAndSettle();
       expect([heard, isThere()], [isEmpty, isFalse]);
-      await tester.longPress(field);
+      await tester.longPress(field, warnIfMissed: false);
       expect(heard, ['long press']);
     });
 
@@ -858,6 +883,7 @@ void main() {
       await tester.tapAt(const Offset(5, 5), kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
       expect(isThere(), isFalse);
+      expect(ringOf(trigger), isNull);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(setting(tester).told, [true, false, true]);
     });
@@ -1353,7 +1379,7 @@ void main() {
       tester,
     ) async {
       await openBoth(tester);
-      await tester.tap(button('In the outer'));
+      await tester.tap(button('In the outer'), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(pressed, isEmpty);
       expect(find.byType(Placed), findsOneWidget);
@@ -1645,6 +1671,7 @@ void main() {
     await tester.pump();
     await tester.pump(ms40);
     called('One').set(open: true);
+    await tester.pump();
     await tester.pumpAndSettle();
     expect([isAbove('One'), isAbove('Two')], [true, false]);
     await escape(tester);
@@ -1728,6 +1755,31 @@ void main() {
       );
       await tester.tap(trigger);
       expect(told, ['Settings', 'open']);
+    });
+
+    testWidgets('gets it while the panel is open as well, and the Button '
+        'looks pressed', (tester) async {
+      final told = <String>[];
+      await tester.pumpWidget(
+        page(
+          Center(
+            child: PmPopover(
+              open: true,
+              onOpenChange: (open) => told.add('$open'),
+              trigger: Beside('Settings', told),
+              label: 'Settings panel',
+              content: box(100, 40),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final finger = await tester.startGesture(tester.getCenter(trigger));
+      await tester.pumpAndSettle();
+      expect(fillOf(trigger), light.primaryPressed);
+      expect(told, isEmpty);
+      await finger.up();
+      expect(told, ['Settings', 'false']);
     });
 
     testWidgets('is told when it has no Overlay, and shows the trigger', (

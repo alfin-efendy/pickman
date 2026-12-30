@@ -140,7 +140,8 @@ class RenderPlaced extends RenderShiftedBox {
   @override
   void performLayout() {
     final child = this.child!;
-    // One that never fits goes where there is most room, so no place offers it more than this.
+    // One that never fits goes where there is most room, so this is enough. One that is higher than the
+    // room on its own side goes there too.
     final most = _placeOf(const Size(0, double.infinity)).maxHeight;
     final width = _look.scene.window.width - 2 * _look.edge;
     final room = BoxConstraints(
@@ -149,13 +150,6 @@ class RenderPlaced extends RenderShiftedBox {
     );
     child.layout(room, parentUsesSize: true);
     _place = _placeOf(child.size);
-    if (child.size.height > _place.maxHeight) {
-      child.layout(
-        room.copyWith(maxHeight: _place.maxHeight),
-        parentUsesSize: true,
-      );
-      _place = _placeOf(child.size);
-    }
     (child.parentData! as BoxParentData).offset = _place.position;
   }
 

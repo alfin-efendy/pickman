@@ -1,0 +1,119 @@
+// The order of the open panels, for the kinds that Popover does not have.
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman/src/shared/panel_stack.dart';
+
+class Trial implements StackedPanel {
+  Trial(this.kind, {this.isModal = false, this.isCovered = false});
+
+  @override
+  final PanelKind kind;
+
+  @override
+  final bool isModal;
+
+  @override
+  bool isCovered;
+
+  @override
+  bool hasFocus = false;
+
+  var asked = 0;
+
+  @override
+  void askToClose() => asked++;
+}
+
+void main() {
+  late PanelStack stack;
+  final added = <Trial>[];
+  Trial add(PanelKind kind, {bool isModal = false, bool isCovered = false}) {
+    final panel = Trial(kind, isModal: isModal, isCovered: isCovered);
+    stack.add(panel);
+    added.add(panel);
+    return panel;
+  }
+
+  setUp(() => stack = PanelStack());
+  tearDown(() {
+    added
+      ..forEach(stack.remove)
+      ..clear();
+  });
+
+  testWidgets('dialogs, other panels, tooltips and toasts lie in this order', (
+    _,
+  ) async {
+    final toast = add(PanelKind.toast);
+    final menu = add(PanelKind.panel);
+    final tooltip = add(PanelKind.tooltip);
+    final dialog = add(PanelKind.dialog);
+    final select = add(PanelKind.panel);
+    final alert = add(PanelKind.dialog);
+    expect(stack.panels, [dialog, alert, menu, select, tooltip, toast]);
+    stack.remove(menu);
+    expect(stack.panels, [dialog, alert, select, tooltip, toast]);
+  });
+
+  testWidgets('it knows whether a modal one is among them', (_) async {
+    add(PanelKind.panel);
+    expect(stack.hasModal, isFalse);
+    final dialog = add(PanelKind.dialog, isModal: true);
+    expect(stack.hasModal, isTrue);
+    stack.remove(dialog);
+    expect(stack.hasModal, isFalse);
+  });
+
+  testWidgets('the topmost is the one that the user can close', (_) async {
+    expect(stack.top, isNull);
+    final dialog = add(PanelKind.dialog);
+    final menu = add(PanelKind.panel);
+    add(PanelKind.toast);
+    expect(stack.top, menu, reason: 'a toast goes by itself');
+    menu.isCovered = true;
+    expect(stack.top, dialog);
+  });
+
+  testWidgets('Escape and Back close one, wherever the focus is', (
+    tester,
+  ) async {
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    final heard = <LogicalKeyboardKey>[];
+    await tester.pumpWidget(
+      Focus(
+        focusNode: focus,
+        autofocus: true,
+        onKeyEvent: (_, event) {
+          heard.add(event.logicalKey);
+          return KeyEventResult.ignored;
+        },
+        child: const SizedBox(),
+      ),
+    );
+    final dialog = add(PanelKind.dialog);
+    final menu = add(PanelKind.panel);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+    expect([dialog.asked, menu.asked, heard], [0, 1, isEmpty]);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+    // What has the focus itself hears the key first.
+    heard.clear();
+    menu.hasFocus = true;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+    expect([menu.asked, heard], [1, isNotEmpty]);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    // Each route around the panel hears of the same Back.
+    expect(stack.goBack(), isTrue);
+    expect([dialog.asked, menu.asked], [0, 2]);
+    await tester.pump();
+    stack.goBack();
+    expect(menu.asked, 3);
+    added.forEach(stack.remove);
+    expect(await tester.binding.handlePopRoute(), isFalse);
+  });
+}

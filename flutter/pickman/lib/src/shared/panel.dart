@@ -453,14 +453,17 @@ class _PanelState extends State<Panel>
       focus: _self,
     );
     final isIn = _presence.isIn;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // It hears of a press outside, and lets the page scroll.
-        Listener(behavior: HitTestBehavior.translucent, onPointerDown: _goDown),
-        IgnorePointer(
-          ignoring: !isIn,
-          child: ExcludeSemantics(
+    return IgnorePointer(
+      ignoring: !isIn,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // It hears of a press outside, and lets the page scroll.
+          Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: _goDown,
+          ),
+          ExcludeSemantics(
             excluding: !isIn,
             child: Actions(
               actions: _tabs,
@@ -477,8 +480,8 @@ class _PanelState extends State<Panel>
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
