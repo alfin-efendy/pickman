@@ -82,6 +82,7 @@
     inset: auto;
     /* Until the scripts bring it to the top layer. */
     z-index: 1;
+    position-anchor: var(--pm-panel-mark, var(--pm-panel-trigger));
     position-visibility: always;
     display: flex;
     width: auto;

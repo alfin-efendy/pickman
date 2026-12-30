@@ -21,6 +21,7 @@
   import { Presence, startOf } from "../behavior/presence"
   import { moving } from "../theme/moving"
   import { setFieldScope } from "./field-scope"
+  import { asWritten } from "./as-written"
   import { bringIntoView, canHaveFocus, focusedAround, keepsFocus } from "./keep-focus"
   import { windowAround, zoomOf } from "./lengths"
   import { panelStack, type PanelKind } from "./panel-stack"
@@ -360,7 +361,7 @@
     {@attach overTrigger}
     {@attach aboveKeyboard}
   >
-    <div {...place.box} bind:this={box} data-stands={growth?.side}>
+    <div {...place.box} bind:this={box} {@attach asWritten} data-stands={growth?.side}>
       <div>
         <div
           {...rest}
@@ -373,6 +374,7 @@
             ? undefined
             : `${growth.x * away.value}px ${growth.y * away.value}px`}
           style:transform-origin={growth?.origin}
+          {@attach asWritten}
           {@attach keepsFocus(instead)}
         >
           <!-- Its size tells what the panel would need, also while that is lower and scrolls. -->

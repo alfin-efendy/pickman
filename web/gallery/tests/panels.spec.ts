@@ -13,6 +13,7 @@ import {
   near,
   placeOf,
   press,
+  SIDES,
   WINDOW,
 } from "./controls/on-a-popover"
 import type { Stage } from "./runner/page"
@@ -669,6 +670,31 @@ test.describe("in the time of the browser", () => {
       return asked
     })
     expect(asked).toBe(0)
+  })
+
+  test("a page that refuses style attributes has its panels in place once the scripts run", async ({
+    fromServer,
+  }) => {
+    const policy = `<meta http-equiv="Content-Security-Policy" content="style-src-attr 'none'" />`
+    const places = SIDES.map(
+      (side, at) => `#${side} { position: absolute; left: 400px; top: ${100 + at * 160}px }`,
+    )
+    const { page, wake } = await fromServer("popovers", {}, `${policy}<style>${places.join(" ")}</style>`)
+    await wake()
+    await farthest(page, 100)
+    for (const side of SIDES) {
+      const [panel, trigger] = [
+        (await page.locator(`#${side} [data-part=panel]`).boundingBox())!,
+        (await page.locator(`#${side} [data-part=trigger]`).boundingBox())!,
+      ]
+      const apart = {
+        top: trigger.y - panel.y - panel.height,
+        right: panel.x - trigger.x - trigger.width,
+        bottom: panel.y - trigger.y - trigger.height,
+        left: trigger.x - panel.x - panel.width,
+      }[side]
+      expect(near(apart, APART), `${side}: ${apart}`).toBe(true)
+    }
   })
 })
 

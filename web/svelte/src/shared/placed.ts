@@ -112,7 +112,7 @@ export function placed(trigger: Trigger, side: Side, align: Align): Place {
       class: "pm-placed",
       "data-side": side,
       "data-align": align,
-      style: `position-anchor: var(--pm-panel-mark, ${trigger.anchor})`,
+      style: `--pm-panel-trigger: ${trigger.anchor}`,
     } as HTMLAttributes<HTMLElement>,
 
     growth(box) {

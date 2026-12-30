@@ -3,6 +3,7 @@
 
   import { untrack } from "svelte"
 
+  import { asWritten } from "../shared/as-written"
   import type { Contents as Found } from "../shared/content-scope"
   import Contents from "../shared/contents.svelte"
   import { firstInOrder } from "../shared/keep-focus"
@@ -101,6 +102,7 @@
   {...rest satisfies Rest<PopoverOptions>}
   class={["pm-popover", rest.class]}
   style:--pm-panel-edge="{popoverNumbers.edgeDistance}px"
+  {@attach asWritten}
 >
   <Contents owner="Popover" bind:found {children} />
   <div bind:this={element} data-part="trigger" class="pm-popover-trigger" style:anchor-name={trigger.anchor}>
