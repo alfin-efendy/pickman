@@ -10,6 +10,7 @@ use egui::{
 
 use super::field_scope::FieldScope;
 use super::focus::{focus_by_key, focus_by_pointer, focused_by_key, leave_arrows};
+use super::in_turn::in_turn;
 use super::kept::{forget, keep, kept};
 use super::look::{Movement, States};
 use super::names::pressed_by_label;
@@ -122,6 +123,7 @@ pub(crate) fn pressable_as(
     let mut response = ui.new_child(piece).interact(area, id, sense);
     response.rect = rect;
     let ctx = ui.ctx();
+    in_turn(ctx);
     let may_focus = options.focus != TakesFocus::Never;
     if options.focus == TakesFocus::BesideOrder && response.enabled() {
         // A screen reader may still give it the focus.

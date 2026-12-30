@@ -7,6 +7,7 @@ mod field_scope;
 mod fonts;
 mod frames;
 mod held_press;
+mod in_turn;
 mod late_buttons;
 mod moving;
 mod names;

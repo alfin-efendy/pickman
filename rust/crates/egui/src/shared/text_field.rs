@@ -26,6 +26,7 @@ use pickman_tokens::{Color, Colors};
 
 use super::field_scope::FieldScope;
 use super::focus::focused_by_key;
+use super::in_turn::{text_in_turn, waits};
 use super::input_group_scope::{InputGroupScope, InputInGroup};
 use super::look::States;
 use super::names::needs_a_name;
@@ -101,6 +102,7 @@ pub(crate) struct Typed {
 
 impl TextField<'_> {
     pub fn show(mut self, ui: &mut Ui) -> Typed {
+        text_in_turn(ui.ctx());
         let theme = Theme::of(ui.ctx());
         let field = FieldScope::of(ui);
         let group = InputGroupScope::of(ui);
@@ -214,6 +216,7 @@ impl TextField<'_> {
             .flatten();
         let group = InputGroupScope::of(ui);
         let lifts = group.as_ref().map_or(&[][..], |group| group.lifts(id));
+        let was_lost = memory.composition.is_lost;
         let events = self.change_events(&inside, id, &mut memory, &mut steps, lifts);
         let steps = RefCell::new(steps);
         let mut response = match self.lines {
@@ -253,6 +256,10 @@ impl TextField<'_> {
         if self.id.is_none() {
             memory.forget_removed_password(&steps.done);
         }
+        // What still comes of a word that a press on the group has ended may wait for the next frame.
+        let loses_more = (was_lost || !lifts.is_empty()) && memory.composition.is_lost && waits(&ctx);
+        memory.composition.next_frame();
+        memory.composition.is_lost |= loses_more;
         memory.stay(&ctx, id, self.value);
         Typed {
             response,

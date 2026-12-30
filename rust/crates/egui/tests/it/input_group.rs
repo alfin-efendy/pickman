@@ -1395,6 +1395,8 @@ fn a_read_only_input_ends_the_selection_at_the_press_and_not_after_later_keys() 
                 selecting(Key::ArrowRight),
             ],
         );
+        // What comes behind the press has a frame of its own.
+        stage.rest();
         assert_eq!(stage.copied(), None, "the press ended the first selection");
         stage.frame(10.0, vec![Event::Copy]);
         assert_eq!(stage.copied(), Some("2"), "the next selection stays");

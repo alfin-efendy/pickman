@@ -10,6 +10,7 @@ use egui::{
 use super::until::Until;
 use super::walk::{Finger, Step, Walk, What};
 use super::{PanelChange, PanelOptions, PanelState, forget, leave};
+use crate::shared::in_turn::in_turn;
 use crate::shared::trigger_scope::Trigger;
 
 /// What a panel is, from the bottom of the stack to its top.
@@ -263,6 +264,8 @@ pub(super) fn is_within<'a>(
 /// Reads or changes what is known of the panels of this window. Nothing in `body` may ask for a panel, because they
 /// are locked meanwhile.
 pub(super) fn in_window<R>(ctx: &Context, body: impl FnOnce(&mut OfWindow) -> R) -> R {
+    // First, because egui asks the plugins in the order in which they came, and `input_hook` needs what is left.
+    in_turn(ctx);
     let panels = ctx.plugin_or_default::<Panels>();
     let mut panels = panels.lock();
     body(panels.windows.entry(ctx.viewport_id()).or_default())

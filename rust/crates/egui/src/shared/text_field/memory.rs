@@ -176,7 +176,6 @@ impl Memory {
     /// Keeps it for the next frame.
     pub fn stay(mut self, ctx: &Context, id: Id, value: &str) {
         value.clone_into(&mut self.left);
-        self.composition.next_frame();
         keep(ctx, id, self);
     }
 

@@ -38,6 +38,12 @@ fn hand_on(ctx: &Context, control: Id, or_else: Else) {
     ctx.request_repaint();
 }
 
+/// Whether the press on a Label gives a control of this window the focus in the next frame.
+pub(super) fn gives_focus(ctx: &Context, window: ViewportId) -> bool {
+    let names = ctx.plugin_opt::<Names>();
+    names.is_some_and(|names| names.lock().presses.iter().any(|(of, ..)| *of == window))
+}
+
 /// Whether a control takes a press now, when it is drawn already. A group does when one of its entries does.
 pub(crate) fn takes_press(ctx: &Context, control: Id) -> bool {
     enabled(ctx, control, false).unwrap_or(true)
