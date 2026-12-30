@@ -47,7 +47,9 @@ pub use checkbox::look::{CheckboxAnswer, CheckboxEvent};
 // end of Field
 
 // Input
-// not built yet
+mod input;
+pub use input::Input;
+pub use input::look::{InputAnswer, InputEvent, InputKind};
 // end of Input
 
 // Input Group
@@ -106,7 +108,9 @@ pub use tabs::look::{TabsAnswer, TabsEvent, TabsItem, TabsVariant};
 // end of Tabs
 
 // Textarea
-// not built yet
+mod textarea;
+pub use textarea::Textarea;
+pub use textarea::look::{TextareaAnswer, TextareaEvent};
 // end of Textarea
 
 // Toast

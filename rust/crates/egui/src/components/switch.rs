@@ -94,6 +94,7 @@ impl<'a> Switch<'a> {
                     ..states
                 }),
             };
+            let track = track.dimmed_with(ui, field.disabled);
             track.paint(ui, id, rect);
 
             let side = look::thumb_size();

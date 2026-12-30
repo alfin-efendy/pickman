@@ -96,7 +96,13 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Field
 
     // Input
-    // not built yet
+    Mounted {
+        name: "input",
+        mount: Some(mount_input),
+        example: ("with-value", crate::components::input::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Input
 
     // Input Group
@@ -197,7 +203,13 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Tabs
 
     // Textarea
-    // not built yet
+    Mounted {
+        name: "textarea",
+        mount: Some(mount_textarea),
+        example: ("with-value", crate::components::textarea::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Textarea
 
     // Toast
@@ -393,7 +405,47 @@ pub fn emit_checkbox(events: &[CheckboxEvent], emit: &mut Emit<'_>) {
 // end of Field
 
 // Input
-// not built yet
+use pickman_egui::{Input, InputEvent, InputKind};
+
+/// Input with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_input(ui: &mut egui::Ui, options: &mut Options, emit: &mut Emit<'_>) {
+    let mut value = options.text("value").unwrap_or_default().to_owned();
+    let mut component = Input::new(&mut value);
+    if let Some(label) = options.text("label") {
+        component = component.label(label);
+    }
+    if let Some(placeholder) = options.text("placeholder") {
+        component = component.placeholder(placeholder);
+    }
+    if let Some(kind) = options.text("kind").and_then(InputKind::named) {
+        component = component.kind(kind);
+    }
+    if let Some(mono) = options.flag("mono") {
+        component = component.mono(mono);
+    }
+    if let Some(read_only) = options.flag("readOnly") {
+        component = component.read_only(read_only);
+    }
+    if let Some(invalid) = options.flag("invalid") {
+        component = component.invalid(invalid);
+    }
+    if let Some(disabled) = options.flag("disabled") {
+        component = component.disabled(disabled);
+    }
+    let answer = component.show(ui);
+    options.set("value", value);
+    emit_input(&answer.events, emit);
+}
+
+/// Tells `emit` each event of a Input, in the words of its contract.
+pub fn emit_input(events: &[InputEvent], emit: &mut Emit<'_>) {
+    for event in events {
+        match event {
+            InputEvent::ValueChange(value) => emit("onValueChange", Some(value.clone().into())),
+            InputEvent::Submit => emit("onSubmit", None),
+        }
+    }
+}
 // end of Input
 
 // Input Group
@@ -622,7 +674,49 @@ fn read_tabs_item<'a>(fields: &Options, item_content: Option<&'a dyn Fn(&mut egu
 // end of Tabs
 
 // Textarea
-// not built yet
+use pickman_egui::{Textarea, TextareaEvent};
+
+/// Textarea with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_textarea(ui: &mut egui::Ui, options: &mut Options, emit: &mut Emit<'_>) {
+    let mut value = options.text("value").unwrap_or_default().to_owned();
+    let mut component = Textarea::new(&mut value);
+    if let Some(label) = options.text("label") {
+        component = component.label(label);
+    }
+    if let Some(placeholder) = options.text("placeholder") {
+        component = component.placeholder(placeholder);
+    }
+    if let Some(mono) = options.flag("mono") {
+        component = component.mono(mono);
+    }
+    if let Some(min_rows) = options.number("minRows") {
+        component = component.min_rows(min_rows);
+    }
+    if let Some(max_rows) = options.number("maxRows") {
+        component = component.max_rows(max_rows);
+    }
+    if let Some(read_only) = options.flag("readOnly") {
+        component = component.read_only(read_only);
+    }
+    if let Some(invalid) = options.flag("invalid") {
+        component = component.invalid(invalid);
+    }
+    if let Some(disabled) = options.flag("disabled") {
+        component = component.disabled(disabled);
+    }
+    let answer = component.show(ui);
+    options.set("value", value);
+    emit_textarea(&answer.events, emit);
+}
+
+/// Tells `emit` each event of a Textarea, in the words of its contract.
+pub fn emit_textarea(events: &[TextareaEvent], emit: &mut Emit<'_>) {
+    for event in events {
+        match event {
+            TextareaEvent::ValueChange(value) => emit("onValueChange", Some(value.clone().into())),
+        }
+    }
+}
 // end of Textarea
 
 // Toast
