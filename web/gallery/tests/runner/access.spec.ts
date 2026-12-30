@@ -275,3 +275,19 @@ test("a part is announced as the one element in it, unless that is a part of its
   const brought = '<div data-part="panel"><button data-part="button">Go</button></div>'
   expect(await run(brought, { accessOf })).toEqual([])
 })
+
+test("a part that is no element of its own for a screen reader has the text that stands in it", async ({
+  run,
+}) => {
+  // The browser leaves a box out that only holds others.
+  const box = '<span data-part="panel" style="display: inline-flex"><span><b>0 events</b></span></span>'
+  const accessOf = (name: string) => ({ accessOf: { panel: { role: "none", name } as const } })
+  expect(await run(box, accessOf("0 events"))).toEqual([])
+  expect(await run(box, accessOf("1 event"))).toEqual([
+    'accessOf: panel: name: expected "1 event", found "0 events"',
+  ])
+  const silent = box.replace("<span data-part", '<span aria-hidden="true" data-part')
+  expect(await run(silent, accessOf("0 events"))).toEqual([
+    'accessOf: panel: name: expected "0 events", found nothing',
+  ])
+})
