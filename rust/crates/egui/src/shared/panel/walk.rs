@@ -5,6 +5,7 @@ use egui::accesskit::{Action, TreeId};
 use egui::{AreaState, Context, Event, Id, ImeEvent, Key, LayerId, Modifiers, Pos2};
 
 use super::stack::{Open, PanelClose, PanelKind, is_within, stacked};
+use crate::shared::drawn_late::in_tab_order;
 use crate::shared::press::presses_by_pointer;
 
 /// One thing that the user has done with a panel.
@@ -230,13 +231,14 @@ impl<'a> Walk<'a> {
         else {
             return;
         };
-        let end = self.ctx.viewport(|viewport| {
+        let controls: Vec<_> = self.ctx.viewport(|viewport| {
             let widgets = viewport.prev_pass.widgets.get_layer(layer);
-            let mut controls = widgets.filter(|one| one.enabled && one.sense.is_focusable());
-            let end = if back { controls.next() } else { controls.last() };
-            end.map(|one| one.id)
+            let controls = widgets.filter(|one| one.enabled && one.sense.is_focusable());
+            controls.copied().collect()
         });
-        if end == Some(control) {
+        let controls = in_tab_order(self.ctx, controls);
+        let end = if back { controls.first() } else { controls.last() };
+        if end.is_some_and(|end| end.id == control) {
             self.steps.push(Step {
                 panel: layer.id,
                 what: What::TabAtEnd,

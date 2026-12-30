@@ -47,7 +47,10 @@ fn checkbox() {
 // end of Dropdown Menu
 
 // Field
-// not built yet
+#[test]
+fn field() {
+    crate::run_cases("field");
+}
 // end of Field
 
 // Input
@@ -58,7 +61,10 @@ fn input() {
 // end of Input
 
 // Input Group
-// not built yet
+#[test]
+fn input_group() {
+    crate::run_cases("input-group");
+}
 // end of Input Group
 
 // Item

@@ -94,7 +94,7 @@ two sweeps go over every page with it, so a new page needs no line there.
 - `sweeps::every_page_holds_at_twice_the_size` opens an example at a zoom factor of 2, 16,000 pixels high,
   because a page scrolls. What stands over the page does not scroll with it, so it opens the example in its
   own height too: every panel has to stand in the window there and to scroll to what it does not show.
-- A text may end with an ellipsis in Button, Toggle, Toggle Group, Badge, a tab, a menu row and the closed
+- A text may end with an ellipsis in Button, Toggle, Toggle Group, Badge, Input Group, a tab, a menu row and the closed
   Select, and in a Typography whose example sets `maxLines`. The sweep tells them by the name of the page, by
   `uses` of the fixture and by the role, so `part` and `use_as` have to stand where the contract says. A
   Typography in a fixture counts only when `about` of the fixture names the option behind it, before the next
@@ -133,6 +133,15 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
 - What a component remembers from frame to frame goes through `keep(ctx, id, value)` and `kept(ctx, id)`, never
   through `ctx.data`. It counts for one window, because an application may give a control one id in two of them.
   What a frame does not keep once more is gone, so it has to be kept in every frame.
+- A press belongs to its control and not to its place. It is over, and does not come back, when the control is disabled,
+  has moved away from under the pointer or is gone. What the user saw in the last frame decides what a press meets. So a
+  control whose id may be automatic calls `pressable_as` with `name_of(self.id, label, &field)`: another one that gets its
+  id with its place has another name. That name leaves out the digits, because a label may count something while it is
+  held. So two controls whose labels differ only in a number need an `.id(…)`, or the press goes from one to the other.
+  What only shows behind a control ends its press with `end_press`.
+- Only the first pass of a frame gets its events, and only the last one counts. So what a pass finds out about a state is
+  kept beside how the last frame ended, and the next pass begins with that again. What only a discarded pass has kept is
+  gone.
 - The id is `self.id`, else `ui.next_auto_id()` before the room is taken. Hang every value that moves on
   it, as in `id.with("scale")`.
 - `Surface` paints the fill, the line inside the edge and the focus line, and fades the first two.
@@ -280,3 +289,47 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   and is not since the text has other rows. What the wheel has taken away stays away. The rows are cut at the
   padding behind the drawing, because the clip of egui is also the place that takes a press.
 - egui drops the focus with Enter in a `singleline`, unless `return_key` is None.
+
+## Input Group and Field of egui
+
+`components/input_group.rs` and `components/field.rs`, with `drawn_late.rs`, `field_error.rs` and `field_scope.rs` in
+`shared/`.
+
+- An Input Group draws its Input first. A Button before it calls the application in the moment in which it is drawn, so
+  it has to know by then whether the Input is disabled. `DrawnLate` keeps the order of Tab all the same. Nobody knows
+  before they are drawn which Buttons are there, so nothing goes by those of the last frame: `stand_here` lets a stand-in
+  take the focus, `show` hands it on to the first Button that takes it, and a step back is worked out once more behind
+  them. The order for a screen reader is that in which the `Ui`s are made, not that in which something is drawn in them.
+  Whoever needs the order of Tab, as a panel does, asks `in_tab_order`: egui knows only the order of the drawing.
+- `FieldScope`, `InputGroupScope` and `ButtonRoom` stand in the stack of the `Ui`, so they end at a panel, which has a
+  layer of its own. `tests/it/panel_in_a_group.rs` holds that.
+- The frame of a group and the error of a Field hang on the id of the control, not on their own place. So they go with a
+  control that has an `.id(…)` when a list gets another order. `text_frame_of` takes that id from `draw`.
+- Whatever hands its press on to another control, such as a label or the free room of a group, draws that control in
+  `without_pointer(ctx, hands_on(ctx, &press), …)`. egui takes the focus away with each click beside a control, and the
+  application would be told of a loss that nobody has seen. Behind the control it calls `hand_on`, and never
+  `press_control` itself: the press belongs to the control for which the part stood when the pointer went down.
+- A press on the ground of a group is one of the events of its frame. `InputGroupScope::pressed` takes their numbers, so
+  what was typed before it still replaces the selection, and what comes behind it does not.
+- A Field learns from `FieldScope::announce` who its control is. A new control has to call it, or the label does not press
+  it. `FieldScope::show` closes the scope for this answer too, so a Button beside an Input is never taken for the control.
+- `follow_error` says a new error one frame after it has come, because the focus of a Label and of Shift and Tab comes only
+  then. A Field that is not drawn any more says nothing. Each pass of a frame begins with how the last frame ended, so an
+  error that only a discarded pass has had is none. What it says goes through `announce_at_end`, which only the pass
+  that the user gets says.
+- Another control in the same place, with the same label, is in the same Field: the error goes on as it was. But only
+  when the one before is not drawn any more. Whether it is shows at the end of the pass, and then a second one is asked
+  for. `hand_on` tells the two cases apart in the same way.
+- A gap that depends on the control is that of the last pass, and a change asks for a second one.
+- The label of a Field is a text of its own for a screen reader only when the control does not have it as its name. The
+  Field looks at the node of the control for that.
+- `ButtonRoom` tells the Buttons of a group how wide the widest may be, and each says how wide it wants to be. Together
+  they take two thirds of the room at most, and the texts half of the rest. `expect_size` says beforehand how wide
+  `draw_content` will find them, so a group that gets another width is right at once. It counts only for the pass in which
+  the width changes, because nobody can work out exactly how wide a text gets. An icon Button gets no narrower: what has
+  no room ends at the frame.
+- The Buttons stand in a `Ui` of their own, so an icon or a text that comes beside them leaves their ids alone.
+- What has something on a fill and can stand in a disabled Field calls `dimmed_with(ui, field.disabled)`, as Toggle Group
+  does. Badge and Tabs do not: they are no control of a Field, and egui dims each of their shapes alone there.
+- The number of widgets that a component takes in its own `Ui` never depends on its options. Else everything behind it
+  gets other automatic ids, and an Input there loses its focus and its undo.

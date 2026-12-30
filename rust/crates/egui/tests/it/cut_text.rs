@@ -38,6 +38,18 @@ fn a_text_that_is_wider_than_its_room_is_cut_and_takes_all_of_it() {
 }
 
 #[test]
+fn a_cut_text_is_never_wider_than_its_room() {
+    let ctx = rested();
+    let text = "Replace this entry with a much longer value";
+    let (whole, _) = cut(&ctx, text, f32::INFINITY);
+    let mut room = 20.0;
+    while room < whole - 1.0 {
+        assert_eq!(cut(&ctx, text, room), (room, true));
+        room += 1.0 / 3.0;
+    }
+}
+
+#[test]
 fn a_room_without_any_width_breaks_nothing() {
     let ctx = rested();
     for room in [0.0, -20.0] {

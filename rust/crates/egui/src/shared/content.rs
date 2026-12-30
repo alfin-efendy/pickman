@@ -20,6 +20,8 @@ const STEP: f32 = egui::emath::GUI_ROUNDING;
 struct Known {
     size: Vec2,
     found: Found,
+    /// How much it may differ from the size that is drawn. egui rounds a place, so nobody can work it out exactly.
+    near: f32,
 }
 
 /// How the size of a content was found.
@@ -47,6 +49,14 @@ pub fn known_size(ctx: &Context, id: Id) -> Vec2 {
     kept::<Known>(ctx, id).map_or(Vec2::ZERO, |known| known.size)
 }
 
+/// The content will have this size in this pass, although it had another one in the last. For whoever changes it.
+pub(crate) fn expect_size(ctx: &Context, id: Id, size: Vec2) {
+    if let Some(known) = kept::<Known>(ctx, id) {
+        let near = 2.0 * STEP;
+        keep(ctx, id, Known { size, near, ..known });
+    }
+}
+
 /// Draws a content from `at` on, as a row whose entries are centred. It may be as wide as `width`.
 ///
 /// Whoever draws it has laid out everything with `known_size`. When it has another size now, egui throws the pass
@@ -58,7 +68,7 @@ pub fn draw_content(ui: &mut Ui, id: Id, at: Pos2, width: f32, draw: Content<'_>
     // egui centres each entry in the height of the room, and takes all of that for used. So the room is one step
     // lower than the content was: when it is filled and no more, the content has got lower.
     let room = match last {
-        Some(Known { size, found }) if found != Found::NotYet => (size.y - STEP).max(0.0),
+        Some(Known { size, found, .. }) if found != Found::NotYet => (size.y - STEP).max(0.0),
         _ => 0.0,
     };
     let at = at.round_ui();
@@ -80,11 +90,12 @@ pub fn draw_content(ui: &mut Ui, id: Id, at: Pos2, width: f32, draw: Content<'_>
             (size.y, found) = (highest, Found::ByWidgets);
         }
     }
-    keep(&ctx, id, Known { size, found });
+    let near = NEAR;
+    keep(&ctx, id, Known { size, found, near });
 
     let is_right = !is_filled
         && match last {
-            Some(last) => last.found != Found::NotYet && (size - last.size).abs().max_elem() <= NEAR,
+            Some(last) => last.found != Found::NotYet && (size - last.size).abs().max_elem() <= last.near,
             None => size == Vec2::ZERO,
         };
     if !is_right {
