@@ -344,3 +344,96 @@ fn preedit(text: &str) -> Event {
 fn commit(text: &str) -> Event {
     Event::Ime(ImeEvent::Commit(text.to_owned()))
 }
+
+// An input method
+
+fn shows_a_caret(stage: &Stage<'_>) -> bool {
+    stage.lines().iter().any(|line| line.width > 0.0)
+}
+
+fn release() -> Event {
+    key_event(Key::Enter, false, false)
+}
+
+#[test]
+fn enter_submits_nothing_when_the_application_sets_a_text_while_it_ends_a_composition() {
+    let name = Name::default();
+    let mut stage = name.open();
+    stage.frame(0.0, vec![preedit("ni")]);
+    name.events.take();
+    *name.value.borrow_mut() = "Alfina".to_owned();
+    stage.frame(0.0, vec![preedit(""), commit("に"), enter()]);
+    stage.frame(0.0, vec![release()]);
+    // The word belongs to the text that is no longer there.
+    assert_eq!(*name.value.borrow(), "Alfina");
+    assert_eq!(name.events.take(), []);
+    assert!(shows_a_caret(&stage));
+    // The next word and the next Enter are the user's again.
+    stage.frame(0.0, vec![preedit("ho")]);
+    stage.frame(0.0, vec![preedit(""), commit("ほ"), enter()]);
+    stage.frame(0.0, vec![release()]);
+    assert_eq!(name.value.borrow().replace('ほ', ""), "Alfina");
+    name.events.take();
+    stage.frame(0.0, vec![enter()]);
+    assert_eq!(name.events.take(), [InputEvent::Submit]);
+}
+
+#[test]
+fn a_press_in_the_field_ends_a_composition_and_the_next_enter_submits() {
+    let name = Name::default();
+    let mut stage = name.open();
+    stage.frame(0.0, vec![preedit("ni")]);
+    stage.click(stage.part("control").center());
+    name.events.take();
+    stage.key(Key::Enter);
+    assert_eq!(name.events.take(), [InputEvent::Submit]);
+    stage.frame(0.0, vec![text("k")]);
+    stage.key(Key::Enter);
+    assert_eq!(name.events.take(), [changed("nik"), InputEvent::Submit]);
+}
+
+#[test]
+fn a_composition_ends_when_the_field_becomes_read_only() {
+    let name = Name::default();
+    let mut stage = name.open();
+    stage.frame(0.0, vec![preedit("ni")]);
+    name.events.take();
+    name.read_only.set(true);
+    stage.frame(0.0, vec![preedit(""), commit("に")]);
+    name.read_only.set(false);
+    stage.key(Key::Enter);
+    assert_eq!(name.events.take(), [InputEvent::Submit]);
+    // Its letters are a text like any other now, and nothing is selected.
+    stage.frame(0.0, vec![text("k")]);
+    assert_eq!(name.events.take(), [changed("nik")]);
+}
+
+#[test]
+fn only_the_key_that_ends_a_composition_submits_nothing() {
+    // In one slow frame, a word, its key and another Enter.
+    for (events, fired) in [
+        (vec![enter(), commit("に"), release(), enter()], 1),
+        (vec![commit("に"), enter(), release(), enter()], 1),
+        (vec![commit("に"), enter(), release()], 0),
+        // A letter behind the word: this Enter is one of the user.
+        (vec![commit("に"), text("!"), enter()], 1),
+        // It only chose a word, and the composition goes on.
+        (vec![enter(), release(), enter()], 0),
+    ] {
+        let name = Name::default();
+        let mut stage = name.open();
+        stage.frame(0.0, vec![preedit("ni")]);
+        stage.frame(50.0, events.clone());
+        let submits = name.events.take();
+        let submits = submits
+            .iter()
+            .filter(|event| **event == InputEvent::Submit)
+            .count();
+        assert_eq!(submits, fired, "{events:?}");
+    }
+    // A word without a composition, as some input methods give each letter.
+    let name = Name::default();
+    let mut stage = name.open();
+    stage.frame(50.0, vec![commit("a"), enter()]);
+    assert_eq!(name.events.take(), [changed("a"), InputEvent::Submit]);
+}

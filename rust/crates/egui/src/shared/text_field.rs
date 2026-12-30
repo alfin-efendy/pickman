@@ -13,10 +13,10 @@ use egui::containers::scroll_area::ScrollBarVisibility;
 use egui::epaint::text::PASSWORD_REPLACEMENT_CHAR;
 use egui::response::Flags;
 use egui::style::{ScrollAnimation, ScrollFadeStyle, ScrollStyle, TextCursorStyle};
-use egui::text::{CCursorRange, LayoutJob};
+use egui::text::LayoutJob;
 use egui::{
-    Align2, Context, Event, EventFilter, Frame, Galley, Id, ImeEvent, Key, KeyboardShortcut, Margin,
-    Modifiers, Rect, Response, ScrollArea, Stroke, Style, TextBuffer, TextEdit, Ui, UiBuilder, Vec2, vec2,
+    Align2, Context, Event, EventFilter, Frame, Galley, Id, Key, KeyboardShortcut, Margin, Modifiers, Rect,
+    Response, ScrollArea, Stroke, Style, TextBuffer, TextEdit, Ui, UiBuilder, Vec2, vec2,
 };
 use pickman_tokens::{Color, Colors};
 
@@ -32,7 +32,7 @@ use super::texts::text_job;
 use crate::theme::{TextStyle, Theme, color32};
 use memory::{Memory, Scrolled, Whose};
 pub(crate) use typing::Step;
-use typing::{Buffer, Steps, changes_the_text, is_enter, is_said_by, on_one_line, submit};
+use typing::{Buffer, Composition, Steps, changes_the_text, is_enter, is_said_by, on_one_line, submit};
 
 /// How wide the caret is. No contract says so, and a line is 1 wide then.
 const CARET: f32 = 1.0;
@@ -183,14 +183,18 @@ impl TextField<'_> {
         let steps = RefCell::new(Steps::new(self.value));
         let is_editable = !self.disabled && !self.read_only && ui.is_enabled();
         let takes_keys = !self.disabled && ui.is_enabled() && ctx.memory(|memory| memory.has_focus(id));
-        let submits = is_editable && takes_keys && self.submits(&ctx, id, &mut memory);
+        if !is_editable {
+            memory.interrupt(&ctx);
+        }
 
         let caret = Caret::now(ui, memory.caret_since.filter(|_| takes_keys));
         let mut inside = UiBuilder::new().max_rect(rect).style(self.style(&caret));
         inside.disabled = self.disabled;
         let mut inside = ui.new_child(inside);
 
-        let events = takes_keys.then(|| self.change_events(&ctx, submits)).flatten();
+        let events = takes_keys
+            .then(|| self.change_events(&ctx, id, &mut memory.composition))
+            .flatten();
         let mut response = match self.lines {
             Lines::One { .. } => self.text_edit(&mut inside, id, rect, &mut memory, &steps).0,
             Lines::Several { .. } => self.scrolled(&mut inside, id, rect, &mut memory, &steps),
@@ -207,7 +211,11 @@ impl TextField<'_> {
         states.focus = ctx.memory(|memory| memory.has_focus(id));
         // Like every hover of the kit, it is for a mouse and a pen.
         states.hover = response.hovered() && !ctx.input(egui::InputState::any_touches);
-        memory.composes &= states.focus;
+        if states.focus {
+            memory.end_lost_composition(&ctx, self.value);
+        } else {
+            memory.composition = Composition::default();
+        }
         memory.caret_since = states.focus.then_some(caret.since);
         if states.focus && is_editable {
             caret.go_on(&ctx);
@@ -375,49 +383,25 @@ impl TextField<'_> {
         response
     }
 
-    /// Whether Enter is pressed in this frame, and not in one in which an input method composes a text. Remembers
-    /// whether it still does.
-    fn submits(&self, ctx: &Context, id: Id, memory: &mut Memory) -> bool {
-        let mut composes = memory.composes;
-        if composes && memory.left != *self.value {
-            // The application has set another text. The next letters of the composition must not replace a piece of it.
-            let cursor = &mut memory.edit.cursor;
-            let caret = cursor.char_range().map(|range| range.primary);
-            cursor.set_char_range(caret.map(CCursorRange::one));
-            ctx.memory_mut(egui::Memory::interrupt_ime);
-            composes = false;
-        }
-        let mut is_touched = composes;
-        let mut is_pressed = false;
-        ctx.input(|input| {
-            for event in &input.events {
-                match event {
-                    Event::Ime(ImeEvent::Preedit { text, .. }) => composes = !text.is_empty(),
-                    Event::Ime(ImeEvent::Commit(_)) => composes = false,
-                    event => is_pressed |= is_enter(event),
-                }
-                is_touched |= composes;
-            }
-        });
-        memory.composes = composes;
-        // An Enter that has just brought the focus here was meant for something else.
-        let had_focus = ctx.memory(|memory| memory.had_focus_last_frame(id));
-        is_pressed && had_focus && !is_touched && matches!(self.lines, Lines::One { .. })
-    }
-
     /// Takes out of the events of this frame what this field must not see, or not so, and marks each Enter that
     /// submits. Gives back what they were, because they belong to everybody.
-    fn change_events(&self, ctx: &Context, submits: bool) -> Option<Vec<Event>> {
+    fn change_events(&self, ctx: &Context, id: Id, composition: &mut Composition) -> Option<Vec<Event>> {
         let events = ctx.input(|input| input.events.clone());
         let is_one = matches!(self.lines, Lines::One { .. });
+        // An Enter that has just brought the focus here was meant for something else.
+        let submits = is_one && !self.read_only && ctx.memory(|memory| memory.had_focus_last_frame(id));
         let mut changed = Vec::with_capacity(events.len());
         for (index, event) in events.iter().enumerate() {
             let is_said = is_said_by(event, events.get(index + 1)) || *event == submit();
-            if is_said || self.read_only && changes_the_text(event) {
+            let is_lost = composition.is_lost && matches!(event, Event::Ime(_));
+            if is_said || is_lost || self.read_only && changes_the_text(event) {
                 continue;
             }
-            changed.push(if is_one { on_one_line(event) } else { event.clone() });
-            if submits && is_enter(event) {
+            let event = if is_one { on_one_line(event) } else { event.clone() };
+            let is_of_a_word = composition.takes(&event);
+            let is_enter = is_enter(&event);
+            changed.push(event);
+            if submits && is_enter && !is_of_a_word {
                 changed.push(submit());
             }
         }

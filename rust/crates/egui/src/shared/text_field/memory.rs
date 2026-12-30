@@ -7,10 +7,12 @@
 
 use core::ptr;
 
+use egui::text::CCursorRange;
 use egui::text_edit::TextEditState;
 use egui::{Context, Id};
 
 use super::super::kept::{keep, kept};
+use super::typing::Composition;
 
 /// What tells a field from another one with the same id.
 #[derive(Clone, Debug, PartialEq)]
@@ -50,8 +52,7 @@ pub(super) struct Memory {
     pub left: String,
     /// The caret, the selection and the undo.
     pub edit: TextEditState,
-    /// Whether an input method composes a text.
-    pub composes: bool,
+    pub composition: Composition,
     /// How far a field of several lines is scrolled.
     pub scrolled: Scrolled,
     /// Since when the caret blinks, in seconds.
@@ -69,25 +70,61 @@ pub(super) struct Scrolled {
 impl Memory {
     /// That of the last frame, or a new one for another field.
     pub fn of(ctx: &Context, id: Id, whose: Whose, value: &str) -> Self {
-        let last = kept::<Self>(ctx, id);
-        if let Some(last) = last
-            && whose.is_still(&last.whose, value, &last.left)
+        let mut last = kept::<Self>(ctx, id);
+        if let Some(last) = &mut last
+            && last.left != value
         {
-            return Self { whose, ..last };
+            // The next letters of the composition must not replace a piece of the new text.
+            last.interrupt(ctx);
         }
+        let last = match last {
+            Some(last) if whose.is_still(&last.whose, value, &last.left) => return Self { whose, ..last },
+            Some(mut last) => {
+                last.interrupt(ctx);
+                last.composition
+            }
+            None => Composition::default(),
+        };
         Self {
             whose,
             left: value.to_owned(),
             edit: TextEditState::default(),
-            composes: false,
+            composition: last,
             scrolled: Scrolled::default(),
             caret_since: None,
+        }
+    }
+
+    /// Ends a composition that the input method has not ended. Its letters stay where they are, and the caret stands
+    /// at their end.
+    pub fn interrupt(&mut self, ctx: &Context) {
+        if self.composition.letters.is_none() {
+            return;
+        }
+        let caret = self.edit.cursor.char_range().map(|range| range.primary);
+        // In a state of its own, egui would still take the caret for that of the composition, and not show it.
+        let mut edit = TextEditState::default();
+        edit.set_undoer(self.edit.undoer());
+        edit.cursor.set_char_range(caret.map(CCursorRange::one));
+        self.edit = edit;
+        self.composition = Composition::lost();
+        ctx.memory_mut(egui::Memory::interrupt_ime);
+    }
+
+    /// The same when its letters are no longer what is selected, as behind a press in the text.
+    pub fn end_lost_composition(&mut self, ctx: &Context, value: &str) {
+        let selected = self.edit.cursor.char_range();
+        let selected = selected.map(|range| range.slice_str(value));
+        if selected != self.composition.letters.as_deref() {
+            self.interrupt(ctx);
         }
     }
 
     /// Keeps it for the next frame.
     pub fn stay(mut self, ctx: &Context, id: Id, value: &str) {
         value.clone_into(&mut self.left);
+        self.composition.has_ended = false;
+        self.composition.is_lost = false;
         keep(ctx, id, self);
     }
 

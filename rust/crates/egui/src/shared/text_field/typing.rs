@@ -39,6 +39,67 @@ impl Steps {
     }
 }
 
+/// The word that an input method composes. egui does not tell whether one is on its way.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Composition {
+    /// Its letters while it goes on. They stand in the text, and are selected there.
+    pub letters: Option<String>,
+    /// Whether it has ended in this frame, so that the key that ended it may still come.
+    pub has_ended: bool,
+    /// Whether the application has taken its letters away in this frame. What the input method still says about them
+    /// counts no more.
+    pub is_lost: bool,
+    /// Whether an Enter that belonged to it is still held.
+    holds_enter: bool,
+}
+
+impl Composition {
+    /// One that the input method has not ended. Its key may still come in this frame.
+    pub fn lost() -> Self {
+        Self {
+            has_ended: true,
+            is_lost: true,
+            ..Self::default()
+        }
+    }
+
+    /// What an event does with it. Answers whether that is an Enter which chooses or ends the word, and so is no
+    /// Enter of the text.
+    pub fn takes(&mut self, event: &Event) -> bool {
+        match event {
+            Event::Ime(ImeEvent::Preedit { text, .. }) if !text.is_empty() => {
+                self.letters = Some(text.clone());
+                self.has_ended = false;
+            }
+            Event::Ime(ImeEvent::Preedit { .. } | ImeEvent::Commit(_)) => {
+                self.has_ended |= self.letters.take().is_some();
+            }
+            Event::Key {
+                key: Key::Enter,
+                pressed: true,
+                repeat,
+                ..
+            } => {
+                let has_ended = core::mem::take(&mut self.has_ended);
+                let is_held = *repeat && self.holds_enter;
+                self.holds_enter = is_held || has_ended || self.letters.is_some();
+                return self.holds_enter;
+            }
+            Event::Key {
+                key: Key::Enter,
+                pressed: false,
+                ..
+            } => {
+                self.has_ended = false;
+                self.holds_enter = false;
+            }
+            Event::Key { pressed: true, .. } | Event::Text(_) => self.has_ended = false,
+            _ => (),
+        }
+        false
+    }
+}
+
 /// The text while egui changes it. egui answers only whether a whole frame has changed it.
 pub(super) struct Buffer<'a> {
     pub text: &'a mut String,
