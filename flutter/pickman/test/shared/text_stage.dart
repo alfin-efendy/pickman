@@ -1,5 +1,7 @@
 // What the tests of Input and Textarea share.
 
+import 'dart:async';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -171,6 +173,11 @@ extension Fields on WidgetTester {
               (call.arguments as Map<Object?, Object?>)['text'] as String?;
         case 'Clipboard.getData':
           return {'text': clip.text};
+        case 'Clipboard.hasStrings':
+          clip.asked++;
+          await clip.answers?.future;
+          if (clip.fails) throw PlatformException(code: 'no clipboard');
+          return {'value': clip.text?.isNotEmpty ?? false};
       }
       return null;
     });
@@ -183,6 +190,15 @@ extension Fields on WidgetTester {
 
 class Clip {
   String? text;
+
+  /// How often somebody has asked whether there is a text in it.
+  int asked = 0;
+
+  /// The answer to that waits for this one.
+  Completer<void>? answers;
+
+  /// Whether the system has only an error for an answer.
+  bool fails = false;
 }
 
 /// The line of a frame, and the ring outside it where there is one.
