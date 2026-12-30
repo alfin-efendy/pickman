@@ -52,10 +52,10 @@ for (const control of ["input", "textarea"]) {
       })
       await settle(page)
       // The Field dims all that stands in it, so its control does not.
-      expect(await styleOf(page, "control", "opacity", "outline-color")).toEqual([
-        "1",
-        await colorOf(page, "destructive-tint-hover"),
-      ])
+      expect(await styleOf(page, "control", "opacity")).toEqual(["1"])
+      const ring = control === "input" ? "outline-color" : "box-shadow"
+      const [drawn] = await styleOf(page, "control", ring)
+      expect(drawn).toContain(await colorOf(page, "destructive-tint-hover"))
       expect(await field(page).isDisabled()).toBe(true)
       await set(page, {
         disabled: false,
@@ -218,7 +218,7 @@ test("a field that the browser has filled in keeps its frame, and its text can b
   for (const mode of ["light", "dark"] as const)
     for (const name of ["Input", "Textarea"])
       await open(name, { with: { label: "Name", value: "Alfina" }, theme: { mode } }, async (page) => {
-        const line = await styleOf(page, "control", "box-shadow", "border-radius")
+        const line = await styleOf(page, "control", "box-shadow", "outline", "border-radius")
         const session = await page.context().newCDPSession(page)
         await session.send("DOM.enable")
         await session.send("CSS.enable")
@@ -228,7 +228,7 @@ test("a field that the browser has filled in keeps its frame, and its text can b
         await session.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["autofill"] })
         await settle(page)
         expect(await field(page).evaluate((element) => element.matches(":autofill"))).toBe(true)
-        expect(await styleOf(page, "control", "box-shadow", "border-radius")).toEqual(line)
+        expect(await styleOf(page, "control", "box-shadow", "outline", "border-radius")).toEqual(line)
         const colors = ["color", "caret-color", "-webkit-text-fill-color", "background-color"]
         const [text, caret, letters, ground] = await styleOf(page, "control", ...colors)
         expect([caret, letters]).toEqual([text, text])

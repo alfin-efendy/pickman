@@ -124,9 +124,27 @@
       min-height: calc(var(--pm-textarea-min-rows) * 1lh + 2 * var(--pm-space-s12));
       max-height: calc(var(--pm-textarea-max-rows) * 1lh + 2 * var(--pm-space-s12));
       overflow: hidden auto;
+      /* A browser cuts off what scrolls at the border and not at the padding, where a piece of the next row would
+         show. So the padding above and below is a clear border. An inset shadow would follow that border inwards,
+         so the line is the outline here, inside the edge, and the ring is the shadow around it. */
+      padding-block: 0;
+      border-block: var(--pm-space-s12) solid transparent;
+      outline-color: var(--pm-textarea-control-line);
+      outline-width: var(--pm-textarea-control-line-width);
+      outline-offset: calc(-1 * var(--pm-textarea-control-line-width));
+      /* `ringWidth` of the contract, which look.css gives to the outline alone. */
+      box-shadow: 0 0 0 var(--pm-space-s2) var(--ring);
+      --ring: transparent;
+      transition:
+        outline-color var(--pm-text-frame-line-fade),
+        box-shadow var(--pm-text-frame-ring-fade);
       /* The line of the frame and its corners show below the scroll bar. */
       scrollbar-color: var(--pm-color-outline) transparent;
       resize: none;
+    }
+
+    .pm-textarea[data-state-error] {
+      --ring: var(--pm-color-destructive-tint-hover);
     }
   }
 </style>

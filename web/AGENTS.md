@@ -225,10 +225,13 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
   ran. `defaultValue={text.start}` is what a server renders and what a reset brings back.
 - `inputGroupScope()` in `input-group-scope.ts` tells an Input that a group stands around it. The group puts the
   Input into `<GroupedInput bind:input>` and reads `input.isFocused`, `.isInvalid` and `.isOff`, also on a server.
-  `input.focus()` is for a press beside the text. A panel calls `setInputGroupScope(undefined)` for what stands in it.
+  The frame gets `source={input}` too, so that another Input does not go on with the movement of the one before.
+  `input.focus()` is for a press beside the text, and leaves a caret. A panel calls `setInputGroupScope(undefined)` for what stands in it.
 - A Textarea grows by `field-sizing`. A browser without it gets the attribute `rows`, which `textarea/rows.ts`
   counts. A test tries that way in every browser with `field-sizing: fixed !important`.
   Without a text it is as high as its placeholder. Those rows are counted in every browser, because WebKit forgets
   the padding there. A test waits with `sized`: a browser tells of a new size only after it has drawn.
+- A browser cuts off what scrolls at the border, not at the padding. So the padding above and below a Textarea is a
+  clear border, its line is the outline and its ring the shadow. Everywhere else it is the other way round.
 - `web/gallery/tests/text-fields.spec.ts` runs in three browsers. `text-input.spec.ts` holds what only Chromium
   lets a test do: the tree for screen readers, a composition, the clipboard, a drag and a field filled in by the browser.

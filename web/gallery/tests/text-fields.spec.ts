@@ -5,6 +5,7 @@
 import type { Page } from "@playwright/test"
 
 import { decode } from "../../../tools/pictures/png"
+import { pixelsOf, rgbOf } from "./controls/pixels"
 import {
   boxOf,
   colorOf,
@@ -60,25 +61,29 @@ const paste = async (page: Page, text: string) => {
   return isDone
 }
 
-/** The frame as it is drawn. */
+/**
+ * The frame as it is drawn: a line inside the edge and a ring right outside it. One of them is the shadow and the
+ * other one the outline, and in a Textarea they have changed places.
+ */
 async function frameOf(page: Page, part = "control") {
-  const [line, ringStyle, ringWidth, ringGap, ring] = await styleOf(
-    page,
-    part,
-    "box-shadow",
-    "outline-style",
-    "outline-width",
-    "outline-offset",
-    "outline-color",
-  )
-  return { line, ring: [ringStyle, ringWidth, ringGap, ring].join(" ") }
+  const names = ["box-shadow", "outline-style", "outline-width", "outline-offset", "outline-color"]
+  const [shadow, style, width, offset, color] = (await styleOf(page, part, ...names)) as [string, ...string[]]
+  const [, shade, spread, inset] = /^(.+\)) 0px 0px 0px (\S+?)px( inset)?$/.exec(shadow)!
+  expect(style).toBe("solid")
+  const outline = `${color} ${parseFloat(width!)}`
+  // An outline inside the edge ends right at it.
+  expect(parseFloat(offset!) + 0).toBe(inset ? 0 : -parseFloat(width!))
+  return inset ? { line: `${shade} ${spread}`, ring: outline } : { line: outline, ring: `${shade} ${spread}` }
 }
 
-const lineIn = async (page: Page, token: string, width: number) =>
+const lineIn = async (page: Page, token: string, width: number) => `${await colorOf(page, token)} ${width}`
+const shadowIn = async (page: Page, token: string, width: number) =>
   `${await colorOf(page, token)} 0px 0px 0px ${width}px inset`
 
-const NO_RING = "solid 2px 0px rgba(0, 0, 0, 0)"
-const ringIn = async (page: Page, token: string) => `solid 2px 0px ${await colorOf(page, token)}`
+/** `ringWidth` of both contracts. */
+const RING = 2
+const NO_RING = `rgba(0, 0, 0, 0) ${RING}`
+const ringIn = async (page: Page, token: string) => `${await colorOf(page, token)} ${RING}`
 
 for (const name of BOTH) {
   test.describe(`the frame of ${name === "Input" ? "an Input" : "a Textarea"}`, () => {
@@ -753,6 +758,30 @@ test.describe("a Textarea", () => {
       })
     })
 
+    test(`shows no piece of a row in its padding, and scrolls with the wheel, ${how}`, async ({ open }) => {
+      const value = Array(12).fill("WWWW").join("\n")
+      await openIt(open, { value }, async (page) => {
+        const box = await boxOf(page, "control")
+        const ground = await rgbOf(page, "background")
+        /** Whether a letter stands in a strip that is so far below the upper edge. The line is at most 2 wide. */
+        const isInked = async (top: number, height: number) => {
+          const strip = { left: box.left + 20, top: box.top + top, width: 40, height }
+          return (await pixelsOf(page, strip)).some(({ color }) => color.join() !== ground.join())
+        }
+        const paddings = async () => [await isInked(3, 9), await isInked(box.height - 12, 9)]
+        expect(box.height).toBe(8 * 20 + 24)
+        expect(await isInked(12, 20)).toBe(true)
+        expect(await isInked(box.height - 32, 20)).toBe(true)
+        expect(await paddings()).toEqual([false, false])
+        await page.mouse.move(box.left + 100, box.top + 100)
+        await page.mouse.wheel(0, 30)
+        const scrolled = () => field(page).evaluate((element) => element.scrollTop)
+        await expect.poll(scrolled).toBeGreaterThan(0)
+        await settle(page)
+        expect(await paddings()).toEqual([false, false])
+      })
+    })
+
     test(`keeps to its own rows, ${how}`, async ({ open }) => {
       await openIt(open, { minRows: 4, maxRows: 5, value: LINES.join("\n") }, async (page) => {
         expect((await boxOf(page, "control")).height).toBe(5 * 20 + 24)
@@ -1051,11 +1080,11 @@ test.describe("a page from a server whose scripts come late", () => {
     expect(before[0]).toMatchObject({
       value: "Alfina",
       height: 40,
-      boxShadow: await lineIn(page, "border", 1),
+      boxShadow: await shadowIn(page, "border", 1),
     })
     expect(before[1]).toMatchObject({
       value: "-5",
-      boxShadow: await lineIn(page, "destructive-outline", 1),
+      boxShadow: await shadowIn(page, "destructive-outline", 1),
       outlineColor: await colorOf(page, "destructive-tint-hover"),
     })
     // It begins with an empty line.
@@ -1063,7 +1092,7 @@ test.describe("a page from a server whose scripts come late", () => {
     // The frame of a group stands before the Input that tells it all this.
     expect(before[3]).toMatchObject({
       opacity: "0.5",
-      boxShadow: await lineIn(page, "destructive-outline", 1),
+      boxShadow: await shadowIn(page, "destructive-outline", 1),
     })
     // It has no text, and a placeholder of three lines.
     expect(before[4]).toMatchObject({ value: "", height: 3 * 20 + 24 })
@@ -1095,7 +1124,7 @@ test.describe("a page from a server whose scripts come late", () => {
     await expect.poll(ring).toBe(`solid ${await colorOf(page, "ring")}`)
     await wake()
     await expect(page.locator("#input")).toHaveAttribute("data-state-focus")
-    await expect.poll(async () => (await look(page, "input")).boxShadow).toBe(await lineIn(page, "ring", 2))
+    await expect.poll(async () => (await look(page, "input")).boxShadow).toBe(await shadowIn(page, "ring", 2))
   })
 
   test("keeps what the user has typed before, tells it once, and a reset brings the first text", async ({
