@@ -38,6 +38,76 @@ fn show(ui: &mut Ui, label: &str, kind: InputKind, value: &mut String) -> Vec<In
     Input::new(value).label(label).kind(kind).show(ui).events
 }
 
+/// A letter before a click must never be copied to the field which the click will reach.
+#[test]
+fn a_field_pressed_after_tab_does_not_read_the_letter_before_the_press() {
+    for passes in [1, 2] {
+        let values = ["name", "password", "other"].map(|_| RefCell::new(String::new()));
+        let mut stage = Stage::open(|ui| {
+            for (index, name) in ["name", "password", "other"].into_iter().enumerate() {
+                let mut value = values[index].borrow_mut();
+                let mut input = Input::new(&mut value).label(name).id(Id::unique(name));
+                if index == 1 {
+                    input = input.kind(InputKind::Password);
+                }
+                pickman_egui::shared::use_as(ui, name, |ui| input.show(ui));
+            }
+        });
+        stage.draws_at_most(passes);
+        stage.key(Key::Tab);
+        assert_eq!(stage.focus().as_deref(), Some("name.control"));
+        let at = stage.part("other.control").center();
+        let events = vec![
+            text("a"),
+            key_event(Key::Tab, true, false),
+            key_event(Key::Tab, false, false),
+            text("b"),
+            Event::PointerMoved(at),
+            crate::stage::button(at, true),
+            crate::stage::button(at, false),
+            text("c"),
+        ];
+        stage.frame(16.0, events);
+        assert_eq!(stage.focus().as_deref(), Some("other.control"));
+        assert!(!values[2].borrow().contains('b'), "{passes} passes: {values:?}");
+    }
+}
+
+/// The text field drawn last must not put its own input method over that of the password.
+#[test]
+fn the_input_method_stays_with_the_password_when_the_user_leaves_a_field_below_it() {
+    for passes in [1, 2] {
+        let (password, name) = (RefCell::new(String::new()), RefCell::new(String::new()));
+        let ime = Cell::new(None);
+        let mut stage = Stage::open(|ui| {
+            pickman_egui::shared::use_as(ui, "password", |ui| {
+                show(ui, "Password", InputKind::Password, &mut password.borrow_mut());
+            });
+            pickman_egui::shared::use_as(ui, "name", |ui| {
+                show(ui, "Name", InputKind::Text, &mut name.borrow_mut());
+            });
+            ime.set(ui.output(|output| output.ime.as_ref().map(|ime| ime.rect.center())));
+        });
+        stage.draws_at_most(passes);
+        stage.click(stage.part("name.control").center());
+        let field = stage.part("password.control");
+        let at = field.center();
+        let events = vec![
+            text("a"),
+            Event::PointerMoved(at),
+            crate::stage::button(at, true),
+            crate::stage::button(at, false),
+            text("b"),
+        ];
+        stage.frame(16.0, events);
+        assert_eq!(stage.focus().as_deref(), Some("password.control"));
+        assert!(
+            ime.get().is_some_and(|at| field.contains(at)),
+            "{passes} passes: {ime:?}"
+        );
+    }
+}
+
 // What it remembers
 
 /// Long enough for egui to remember the text for its undo.

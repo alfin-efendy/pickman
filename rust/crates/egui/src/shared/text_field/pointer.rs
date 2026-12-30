@@ -29,10 +29,6 @@ pub(super) struct Pointer {
     /// It is in the press area, or went down there and has not let go yet.
     is_inside: bool,
     is_foreign: bool,
-    /// A field that it is not over loses the focus by it.
-    pub leaves: bool,
-    /// The `TextEdit` does not get to see it.
-    pub is_hidden: bool,
 }
 
 impl Pointer {
@@ -47,7 +43,7 @@ impl Pointer {
         let is_in = |at: Pos2| area.contains(at);
         let gives_up = ctx.options(|options| options.input_options.surrender_focus_on);
 
-        let now = ctx.viewport(|viewport| {
+        let (now, leaves) = ctx.viewport(|viewport| {
             let (input, hits) = (&viewport.input, &viewport.hits);
             let is_hit = [hits.click, hits.drag].iter().flatten().any(|hit| hit.id == id);
             for event in &input.events {
@@ -67,19 +63,19 @@ impl Pointer {
                 *press = None;
             }
             let is_over = input.pointer.interact_pos().is_some_and(is_in);
-            Self {
+            let now = Self {
                 area,
                 is_inside: held.map_or(is_over, |press| press.is_inside),
                 is_foreign: held.is_some_and(|press| press.is_foreign),
-                is_hidden: held.is_some_and(|press| press.is_foreign),
-                leaves: match gives_up {
-                    SurrenderFocusOn::Presses => input.pointer.any_pressed(),
-                    SurrenderFocusOn::Clicks => input.pointer.any_click(),
-                    SurrenderFocusOn::Never => false,
-                },
-            }
+            };
+            let leaves = match gives_up {
+                SurrenderFocusOn::Presses => input.pointer.any_pressed(),
+                SurrenderFocusOn::Clicks => input.pointer.any_click(),
+                SurrenderFocusOn::Never => false,
+            };
+            (now, leaves)
         });
-        if now.is_foreign && now.leaves {
+        if now.is_foreign && leaves {
             ctx.memory_mut(|memory| memory.surrender_focus(id));
         }
         now
@@ -120,7 +116,7 @@ impl Pointer {
     /// Draws the `TextEdit`. A pointer that is not meant for it is not there for that long.
     pub fn draw<R>(self, ctx: &Context, draw: impl FnOnce() -> R) -> R {
         let look = ctx.output(|output| output.cursor_icon);
-        let drawn = without_pointer(ctx, self.is_hidden, draw);
+        let drawn = without_pointer(ctx, self.is_foreign, draw);
         if !self.is_inside {
             ctx.output_mut(|output| output.cursor_icon = look);
         }

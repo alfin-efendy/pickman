@@ -34,8 +34,9 @@ use crate::theme::{Theme, color32, paint_icon, report};
 /// they change. Buttons of another size are not drawn in that frame. No press and no key goes to another control because
 /// of that, and a screen reader gets what holds in this frame.
 ///
-/// A press on a text, an icon or the free room gives the Input the focus in the next frame. What is typed behind it in the
-/// same frame is lost, unless the Input had the focus already.
+/// A press on a text, an icon or the free room gives the Input the focus in the next frame. Unless the Input already
+/// has the focus, text typed after the press in the same frame can be lost. See `Input` for the limits when typing
+/// and a change of focus arrive together.
 pub struct InputGroup<'a> {
     start: Option<String>,
     end: Option<String>,

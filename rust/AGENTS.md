@@ -285,8 +285,9 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   the place of a middle paste and what a screen reader replaces, and gives every event back afterwards. A new way
   to bring in a text goes through `on_one_line` too.
 - `Composition` follows the word of an input method. It ends with a `Commit`, and also when its letters are no longer
-  selected, when the application sets another text and when the field becomes read-only. The first Enter behind its end
-  in the same frame, and each one while it goes on, belongs to it: it submits nothing and adds no line.
+  selected, when the application sets another text and when the field becomes read-only. Enter during a composition or
+  just after its commit in the same frame belongs to the word: it submits nothing and adds no line. A letter or paste
+  that replaces the word ends it instead: the next Enter belongs to the field and Escape to the panel, even in that frame.
 - egui gives a `TextEdit` a pointer that is a little beside it. `Pointer` says whether it is in the press area, and hides
   it from egui when it is not. Nobody asks `hovered()` before `Pointer::correct`.
 - The kit lets the caret blink itself, from the focus on, and paints that of a read-only field, which egui does not. The
@@ -296,16 +297,12 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   and is not since the text has other rows. What the wheel has taken away stays away. The rows are cut at the
   padding behind the drawing, because the clip of egui is also the place that takes a press.
 - egui drops the focus with Enter in a `singleline`, unless `return_key` is None.
-- egui moves the focus only while it draws, and takes it from a `TextEdit` before that has read its events. So
-  `text_field/share.rs` says which part of the frame a field reads, from the events and the places of the last frame: the
-  one that had the focus up to the first press elsewhere or Tab, the one that is pressed or comes behind that Tab from
-  there on. It lends the field the focus for its `TextEdit` and puts it back. It is None in every frame that does not hold
-  both, something typed and something that moves the focus, and then egui does as always. No event is moved to another
-  frame, and no other control gets another input.
-- These are left as limits, and `Input` and `Textarea` say so: what is typed in the same frame behind a press on a Label,
-  on the label of a Field or beside the text of an Input Group, behind Shift and Tab, and for a field that was not there in
-  the last frame. With a Tab behind a press on another field, what follows is lost too. After a press on the field that
-  has the focus already, the caret moves only behind all that was typed in the frame.
+- `TextEdit` reads its keys with the focus it has when it is drawn. In one slow frame a click elsewhere can lose even
+  the letters typed before it. After Tab or Shift+Tab the old field can still read the letters of that frame. A field
+  that a click brings up or a Label gives the focus may first read text in the next frame. A screen reader can move
+  the focus before drawing, so the new field gets the whole frame's text. `Input` and `Textarea` name these limits.
+  Do not move events to a later frame: a click can then hit another control. Giving the old field the focus just while
+  drawing it can copy text into two fields and put the input method on the wrong one, even over a password.
 
 ## Input Group and Field of egui
 
