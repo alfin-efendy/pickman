@@ -303,6 +303,11 @@ pub fn panel<R>(
     let by_tab = ends_open.then(|| state.move_focus(ctx, id, options)).flatten();
     changes.extend(by_tab.map(PanelChange::Closes));
     if !options.ends_open(&changes) {
+        // Only the next call can tell us whether the application accepted the close. Make it in this frame:
+        // egui works out what the next press hits before it calls the application again.
+        if !is_last {
+            ctx.request_discard("the application may keep the panel open");
+        }
         // From now on the pointer goes through it.
         set_area(ctx, layer, state.picture.place, false);
         let left = Left {
@@ -667,8 +672,11 @@ impl PanelState {
             return Some(PanelClose::Tab);
         }
         if focused.is_none() && !by_tab {
-            // The control with the focus is gone, or a press beside it has taken the focus.
-            focus(id);
+            // When a press outside closed an inner panel on the way down, egui can take the focus from its
+            // trigger again on the way up. Give it back before taking it for the outer panel itself.
+            let back = in_window(ctx, |window| window.gives_back);
+            let trigger = back.filter(|id| self.widget(ctx, *id).is_some_and(|widget| widget.enabled));
+            focus(trigger.unwrap_or(id));
             self.had_focus = true;
         }
         None

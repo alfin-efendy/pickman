@@ -61,7 +61,7 @@ impl PanelState {
     }
 
     /// What this pass has drawn under this id in the layer of the panel.
-    fn widget(&self, ctx: &Context, id: Id) -> Option<WidgetRect> {
+    pub(super) fn widget(&self, ctx: &Context, id: Id) -> Option<WidgetRect> {
         let widget = ctx.viewport(|viewport| viewport.this_pass.widgets.get(id).copied());
         widget.filter(|widget| widget.layer_id == self.layer)
     }

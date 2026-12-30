@@ -407,6 +407,37 @@ fn a_press_in_the_next_frame_goes_through_a_panel_that_has_closed() {
     one.assert(&stage, &[false], false, "and it stays closed");
 }
 
+/// The application refuses a close after seeing the answer. What stands below must not get the next press.
+#[test]
+fn a_press_cannot_go_through_a_panel_that_the_application_keeps_open() {
+    for before in [false, true] {
+        let page = Page::default();
+        let one = One::new("one", pos2(580.0, 40.0));
+        let below = |ui: &mut Ui| page.button_at(ui, "below", pos2(600.0, 100.0));
+        let mut stage = Stage::open(|ui| {
+            if before {
+                below(ui);
+            }
+            one.show(&page, ui, |ui| page.button(ui, "first"));
+            if one.events.borrow().last() == Some(&false) {
+                one.open.set(true);
+            }
+            if !before {
+                below(ui);
+            }
+        });
+        one.opens(&mut stage);
+        let inside = at(&stage, "first");
+        assert!(stage.part("below.control").contains(inside));
+        stage.frame(16.0, key(Key::Escape));
+        let still_open = is_stacked(&stage, "one");
+        stage.frame(16.0, click(inside));
+        assert_eq!(*page.pressed.borrow(), ["first"], "drawn before: {before}");
+        assert!(still_open, "it never left the stack");
+        one.assert(&stage, &[false], true, "the application did not close it");
+    }
+}
+
 /// It says that the user has closed it, and the application does not follow.
 #[test]
 fn a_panel_that_the_application_keeps_open_stays_the_topmost() {
