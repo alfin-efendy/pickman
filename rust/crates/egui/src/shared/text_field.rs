@@ -1,5 +1,7 @@
 //! What Input and Textarea have in common: a `TextEdit` of egui in the frame of the kit.
 
+mod memory;
+
 use core::ops::Range;
 use core::time::Duration;
 use std::sync::Arc;
@@ -9,7 +11,6 @@ use egui::containers::scroll_area::ScrollBarVisibility;
 use egui::epaint::text::PASSWORD_REPLACEMENT_CHAR;
 use egui::style::{ScrollAnimation, ScrollFadeStyle, ScrollStyle, TextCursorStyle};
 use egui::text::{CCursorRange, LayoutJob};
-use egui::text_edit::TextEditState;
 use egui::{
     Align2, Context, Event, EventFilter, Frame, Galley, Id, ImeEvent, Key, KeyboardShortcut, Margin,
     Modifiers, Rect, Response, ScrollArea, Stroke, Style, TextBuffer, TextEdit, Ui, UiBuilder, Vec2, vec2,
@@ -19,7 +20,6 @@ use pickman_tokens::{Color, Colors};
 use super::field_scope::FieldScope;
 use super::focus::focused_by_key;
 use super::input_group_scope::{InputGroupScope, InputInGroup};
-use super::kept::{keep, kept};
 use super::look::States;
 use super::names::needs_a_name;
 use super::part::{mark, part};
@@ -27,6 +27,7 @@ use super::press::{bring_into_view, take_room};
 use super::text_frame::{TextFrameLook, TextFrameState, text_frame};
 use super::texts::text_job;
 use crate::theme::{TextStyle, Theme, color32};
+use memory::{Memory, Scrolled, Whose};
 
 /// How wide the caret is. No contract says so, and a line is 1 wide then.
 const CARET: f32 = 1.0;
@@ -100,6 +101,7 @@ impl TextField<'_> {
         };
         let height = self.height(ui, width);
         let rect = take_room(ui, vec2(width, height));
+        let memory = Memory::of(ui.ctx(), id, self.whose(&field), self.value);
 
         let known = States {
             error: self.invalid,
@@ -109,7 +111,7 @@ impl TextField<'_> {
         let mut typed = if let Some(group) = &group {
             let mut states = known;
             let mut inside = ui.new_child(UiBuilder::new().max_rect(rect));
-            let typed = self.edit(&mut inside, id, rect, &mut states);
+            let typed = self.edit(&mut inside, id, rect, memory, &mut states);
             group.say(InputInGroup {
                 id,
                 focus: states.focus,
@@ -125,7 +127,7 @@ impl TextField<'_> {
                 states: known,
                 look: &|states| frame(&theme.colors, states),
             };
-            text_frame(ui, state, |ui, states| self.edit(ui, id, rect, states))
+            text_frame(ui, state, |ui, states| self.edit(ui, id, rect, memory, states))
         };
         typed.response.rect = rect;
         part(ui, "control", &typed.response);
@@ -161,23 +163,33 @@ impl TextField<'_> {
         rows.clamp(min, max.round().max(min)) * line + 2.0 * padding.y
     }
 
+    fn whose(&self, field: &FieldScope) -> Whose {
+        let name = field.label.as_deref().or(self.label);
+        Whose {
+            is_one: matches!(self.lines, Lines::One { .. }),
+            is_password: matches!(self.lines, Lines::One { password: true, .. }),
+            name: name.filter(|_| self.id.is_none()).map(str::to_owned),
+            place: Whose::place_of(self.value),
+        }
+    }
+
     /// Draws the text, and takes what the user types.
-    fn edit(&mut self, ui: &mut Ui, id: Id, rect: Rect, states: &mut States) -> Typed {
+    fn edit(&mut self, ui: &mut Ui, id: Id, rect: Rect, mut memory: Memory, states: &mut States) -> Typed {
         let ctx = ui.ctx().clone();
         let before = self.value.clone();
         let is_editable = !self.disabled && !self.read_only && ui.is_enabled();
         let takes_keys = !self.disabled && ui.is_enabled() && ctx.memory(|memory| memory.has_focus(id));
-        let submitted = is_editable && takes_keys && self.submits(&ctx, id);
+        let submitted = is_editable && takes_keys && self.submits(&ctx, id, &mut memory);
 
-        let caret = Caret::now(ui, id, takes_keys);
+        let caret = Caret::now(ui, memory.caret_since.filter(|_| takes_keys));
         let mut inside = UiBuilder::new().max_rect(rect).style(self.style(&caret));
         inside.disabled = self.disabled;
         let mut inside = ui.new_child(inside);
 
         let events = takes_keys.then(|| self.change_events(&ctx)).flatten();
         let mut response = match self.lines {
-            Lines::One { .. } => self.text_edit(&mut inside, id, rect).0,
-            Lines::Several { .. } => self.scrolled(&mut inside, id, rect),
+            Lines::One { .. } => self.text_edit(&mut inside, id, rect, &mut memory).0,
+            Lines::Several { .. } => self.scrolled(&mut inside, id, rect, &mut memory),
         };
         if let Some(events) = events {
             ctx.input_mut(|input| input.events = events);
@@ -190,12 +202,12 @@ impl TextField<'_> {
         states.focus = ctx.memory(|memory| memory.has_focus(id));
         // Like every hover of the kit, it is for a mouse and a pen.
         states.hover = response.hovered() && !ctx.input(egui::InputState::any_touches);
-        if states.focus {
-            if let Some(Composition(Some(_))) = kept(&ctx, id) {
-                keep(&ctx, id, Composition(Some(self.value.clone())));
-            }
-            caret.go_on(&ctx, id, is_editable);
+        memory.composes &= states.focus;
+        memory.caret_since = states.focus.then_some(caret.since);
+        if states.focus && is_editable {
+            caret.go_on(&ctx);
         }
+        memory.stay(&ctx, id, self.value);
         Typed {
             response,
             changed,
@@ -204,7 +216,7 @@ impl TextField<'_> {
     }
 
     /// The `TextEdit` in all of `ui`, with its text in `place`, and where the caret is in the window.
-    fn text_edit(&mut self, ui: &mut Ui, id: Id, place: Rect) -> (Response, Edited) {
+    fn text_edit(&mut self, ui: &mut Ui, id: Id, place: Rect, memory: &mut Memory) -> (Response, Edited) {
         let TextFieldLook {
             padding,
             text,
@@ -213,7 +225,7 @@ impl TextField<'_> {
         } = self.look;
         let lines = self.lines;
         let theme = Theme::of(ui.ctx());
-        let before = TextEditState::load(ui.ctx(), id).and_then(|state| state.cursor.char_range());
+        let before = memory.edit.cursor.char_range();
 
         let mut lay_out = |ui: &Ui, buffer: &dyn TextBuffer, width: f32| {
             // The letters get their colour when they are painted, so that another theme lays out nothing anew.
@@ -236,6 +248,7 @@ impl TextField<'_> {
                 .desired_rows(1)
                 .return_key(KeyboardShortcut::new(Modifiers::NONE, Key::Enter)),
         };
+        memory.lend(ui.ctx(), id);
         let output = edit
             .id(id)
             .font(theme.format(text, text_color).font_id)
@@ -272,6 +285,7 @@ impl TextField<'_> {
         mark(ui, name, id.with("text"), shown.intersect(inner));
 
         let after = output.state.cursor.char_range();
+        memory.take_back(ui.ctx(), id, output.state);
         let caret = after.map(|range| {
             let row = output.galley.pos_from_cursor(range.primary);
             row.translate(output.galley_pos.to_vec2())
@@ -283,9 +297,8 @@ impl TextField<'_> {
 
     /// The same in a field that scrolls when it is higher than `place`. The row with the caret is in view as soon as
     /// it moves, with the padding above and below it.
-    fn scrolled(&mut self, ui: &mut Ui, id: Id, place: Rect) -> Response {
+    fn scrolled(&mut self, ui: &mut Ui, id: Id, place: Rect, memory: &mut Memory) -> Response {
         let ctx = ui.ctx().clone();
-        let key = id.with("scroll");
         let content = Lines::Several {
             min: 1.0,
             max: f32::INFINITY,
@@ -293,7 +306,7 @@ impl TextField<'_> {
         let lines = core::mem::replace(&mut self.lines, content);
         let hidden = (self.height(ui, place.width()) - place.height()).max(0.0);
         self.lines = lines;
-        let last = kept::<Scrolled>(&ctx, key).unwrap_or_default();
+        let last = memory.scrolled;
         let offset = last.offset.min(hidden);
 
         let padding = self.look.padding.y;
@@ -308,7 +321,7 @@ impl TextField<'_> {
             .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden)
             .vertical_scroll_offset(offset);
         let shown = area.show(ui, |ui| {
-            let (response, edited) = self.text_edit(ui, id, place);
+            let (response, edited) = self.text_edit(ui, id, place, memory);
             let has_come = response.gained_focus() && focused_by_key(ui.ctx(), id);
             let follows = last.follows || edited.has_moved || has_come;
             let caret = edited.caret.filter(|_| follows);
@@ -323,8 +336,7 @@ impl TextField<'_> {
         let now = shown.state.clamped_offset().y;
         // When the field gets higher, the caret is in its new place only in the next pass.
         let follows = caret.is_some() && self.height(ui, place.width()) != place.height();
-        let next = Scrolled { offset: now, follows };
-        keep(&ctx, key, next);
+        memory.scrolled = Scrolled { offset: now, follows };
         if let Some(caret) = caret {
             let way = offset - now;
             // What stands around the field follows the caret too.
@@ -342,19 +354,16 @@ impl TextField<'_> {
 
     /// Whether Enter is pressed in this frame, and not in one in which an input method composes a text. Remembers
     /// whether it still does.
-    fn submits(&self, ctx: &Context, id: Id) -> bool {
-        let mut last = kept::<Composition>(ctx, id).and_then(|Composition(text)| text);
-        if last.as_ref().is_some_and(|text| text != self.value) {
+    fn submits(&self, ctx: &Context, id: Id, memory: &mut Memory) -> bool {
+        let mut composes = memory.composes;
+        if composes && memory.left != *self.value {
             // The application has set another text. The next letters of the composition must not replace a piece of it.
-            if let Some(mut state) = TextEditState::load(ctx, id) {
-                let caret = state.cursor.char_range().map(|range| range.primary);
-                state.cursor.set_char_range(caret.map(CCursorRange::one));
-                state.store(ctx, id);
-            }
+            let cursor = &mut memory.edit.cursor;
+            let caret = cursor.char_range().map(|range| range.primary);
+            cursor.set_char_range(caret.map(CCursorRange::one));
             ctx.memory_mut(egui::Memory::interrupt_ime);
-            last = None;
+            composes = false;
         }
-        let mut composes = last.is_some();
         let mut is_touched = composes;
         let mut is_pressed = false;
         ctx.input(|input| {
@@ -374,7 +383,7 @@ impl TextField<'_> {
                 is_touched |= composes;
             }
         });
-        keep(ctx, id, Composition(composes.then(|| self.value.clone())));
+        memory.composes = composes;
         // An Enter that has just brought the focus here was meant for something else.
         let had_focus = ctx.memory(|memory| memory.had_focus_last_frame(id));
         is_pressed && had_focus && !is_touched && matches!(self.lines, Lines::One { .. })
@@ -468,18 +477,6 @@ struct Edited {
     has_moved: bool,
 }
 
-/// How far a text is scrolled.
-#[derive(Clone, Copy, Default)]
-struct Scrolled {
-    offset: f32,
-    /// Whether the next pass has to bring the caret into view once more.
-    follows: bool,
-}
-
-/// The whole text while an input method composes a piece of it.
-#[derive(Clone)]
-struct Composition(Option<String>);
-
 /// The caret blinks from the moment on in which the field gets the focus, and from each key and press anew. That
 /// of egui does so only after a change of the text, so behind Tab it may be away at first.
 struct Caret {
@@ -491,9 +488,6 @@ struct Caret {
     blinks: bool,
 }
 
-#[derive(Clone, Copy)]
-struct CaretSince(f64);
-
 impl Caret {
     fn cycle() -> Range<f64> {
         let TextCursorStyle {
@@ -504,7 +498,8 @@ impl Caret {
         f64::from(on_duration)..f64::from(on_duration + off_duration)
     }
 
-    fn now(ui: &Ui, id: Id, has_focus: bool) -> Self {
+    /// `since` is that of the last frame, if it had the focus.
+    fn now(ui: &Ui, since: Option<f64>) -> Self {
         let (now, is_touched) = ui.input(|input| {
             let touches = |event: &Event| {
                 matches!(
@@ -515,8 +510,7 @@ impl Caret {
             let is_touched = input.pointer.any_down() || input.events.iter().any(touches);
             (input.time, is_touched)
         });
-        let last = kept::<CaretSince>(ui.ctx(), id).filter(|_| has_focus && !is_touched);
-        let since = last.map_or(now, |CaretSince(since)| since);
+        let since = since.filter(|_| !is_touched).unwrap_or(now);
         let Range { start: off, end } = Self::cycle();
         let blinks = ui.visuals().text_cursor.blink;
         Self {
@@ -528,9 +522,8 @@ impl Caret {
     }
 
     /// Asks for the frame in which it comes or goes next. In a window that the user is not in, it is not there.
-    fn go_on(&self, ctx: &Context, id: Id, is_editable: bool) {
-        keep(ctx, id, CaretSince(self.since));
-        if self.blinks && is_editable && ctx.input(|input| input.focused) {
+    fn go_on(&self, ctx: &Context) {
+        if self.blinks && ctx.input(|input| input.focused) {
             let Range { start: off, end } = Self::cycle();
             let at = (self.now - self.since) % end;
             let next = if self.is_on { off } else { end };

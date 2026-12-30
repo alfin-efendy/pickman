@@ -13,6 +13,7 @@ mod press;
 mod reports;
 mod stage;
 mod swipe;
+mod text_field;
 mod text_frame;
 mod theme;
 mod windows;
