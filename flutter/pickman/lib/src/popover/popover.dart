@@ -14,6 +14,10 @@ import 'look.g.dart';
 /// `PmPopover(trigger: PmButton(label: 'Accent'), label: 'Accent', open: open, onOpenChange: setOpen, …)`.
 ///
 /// It needs an Overlay above it, which every Navigator brings along.
+///
+/// A press outside only closes the panel. This includes a screen reader pressing another control of the
+/// kit. Flutter sends a screen reader's tap action straight to the control, so a control outside the kit
+/// still gets that action and the panel stays open.
 class PmPopover extends StatelessWidget {
   const PmPopover({
     super.key,
