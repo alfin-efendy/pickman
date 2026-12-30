@@ -8,6 +8,8 @@ bun = true
 # The browser tests of the web gallery belong to Playwright, and Bun's runner cannot start them.
 # web/gallery/playwright.config.ts collects in this folder every name Bun would take for a test.
 pathIgnorePatterns = ["web/gallery/tests/**"]
+# The limit of every test that has none of its own.
+preload = ["./tools/check/limit.ts"]
 
 [install]
 # No npm version younger than two days, in seconds.

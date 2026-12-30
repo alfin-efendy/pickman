@@ -43,7 +43,8 @@ export 'checkbox/checkbox.dart' show PmCheckbox;
 // end of Field
 
 // Input
-// not built yet
+export 'input/input.dart' show PmInput;
+export 'input/look.g.dart' show PmInputKind;
 // end of Input
 
 // Input Group
@@ -92,7 +93,7 @@ export 'tabs/look.g.dart' show PmTabsItem, PmTabsVariant;
 // end of Tabs
 
 // Textarea
-// not built yet
+export 'textarea/textarea.dart' show PmTextarea;
 // end of Textarea
 
 // Toast
