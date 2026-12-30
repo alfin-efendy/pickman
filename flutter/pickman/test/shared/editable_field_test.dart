@@ -314,6 +314,64 @@ void _both(String component, Finder control, Make make) => group(component, () {
       expect(tester.writing.told, isEmpty);
     });
 
+    testWidgets('that is another one never has the caret inside a letter', (
+      tester,
+    ) async {
+      await tester.pumpWidget(page(writing(start: 'abcdef')));
+      tester.clipboard('x');
+      await tester.tap(control);
+      await tester.pump(kDoubleTapTimeout);
+      const smile = '\u{1F642}';
+      const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
+      for (final (value, before, after) in [
+        // Two code units, and the caret would stand between them.
+        ('${smile}bc', (1, 1), (0, 0)),
+        // A letter with its accent, and one of eight code units.
+        ('ne\u0301e', (2, 2), (1, 1)),
+        ('a${family}b', (1, 4), (1, 1)),
+        ('a${family}b', (6, 0), (1, 0)),
+        // Behind such a letter it stays.
+        ('${smile}bc', (2, 3), (2, 3)),
+        // And it goes to the end of a text that is shorter.
+        ('a$smile', (5, 6), (3, 3)),
+      ]) {
+        tester.writing.set('abcdef');
+        await tester.pump();
+        tester.editable.userUpdateTextEditingValue(
+          tester.shown.copyWith(
+            selection: TextSelection(
+              baseOffset: before.$1,
+              extentOffset: before.$2,
+            ),
+          ),
+          SelectionChangedCause.keyboard,
+        );
+        tester.writing.set(value);
+        await tester.pump();
+        final TextSelection(:baseOffset, :extentOffset) =
+            tester.shown.selection;
+        expect((baseOffset, extentOffset), after, reason: '$before in $value');
+      }
+    });
+
+    testWidgets('that is another one takes the next letter beside a letter', (
+      tester,
+    ) async {
+      await tester.pumpWidget(page(writing(start: 'abc')));
+      tester.clipboard('x');
+      await tester.tapAt(tester.letterAt(1));
+      await tester.pump(kDoubleTapTimeout);
+      expect(tester.shown.selection.extentOffset, 1);
+      tester.writing.set('\u{1F642}bc');
+      await tester.pump();
+      await tester.strike(
+        LogicalKeyboardKey.keyV,
+        holding: LogicalKeyboardKey.controlLeft,
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.writing.told, ['x\u{1F642}bc']);
+    });
+
     testWidgets('that is the same leaves a composition whole', (tester) async {
       await tester.pumpWidget(page(writing()));
       await tester.tap(control);

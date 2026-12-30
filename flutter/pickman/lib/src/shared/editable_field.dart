@@ -1,7 +1,6 @@
 /// What an Input and a Textarea share: a text that the user edits, which belongs to the application.
 library;
 
-import 'dart:math' as math;
 import 'dart:ui' show BoxHeightStyle;
 
 import 'package:flutter/foundation.dart';
@@ -162,16 +161,20 @@ class _EditableFieldState extends State<EditableField>
       : widget.value;
 
   /// Shows the text of the application, where it is not what stands here. The caret stays where it is, or
-  /// goes to the end of a text that is shorter than that.
+  /// goes to the end of a text that is shorter than that. Where it would stand inside a letter of several
+  /// code units, it goes before that letter: the next one typed would tear it apart.
   void _follow() {
     final value = _valueShown;
     if (value == _text.text) return;
+    final letters = CharacterBoundary(value);
+    // Null for the -1 of a field that had no caret yet.
+    int kept(int offset) => letters.getLeadingTextBoundaryAt(offset) ?? offset;
     final TextSelection(:baseOffset, :extentOffset) = _text.selection;
     _text.value = TextEditingValue(
       text: value,
       selection: TextSelection(
-        baseOffset: math.min(baseOffset, value.length),
-        extentOffset: math.min(extentOffset, value.length),
+        baseOffset: kept(baseOffset),
+        extentOffset: kept(extentOffset),
       ),
     );
   }
