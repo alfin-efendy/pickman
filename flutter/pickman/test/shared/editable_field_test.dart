@@ -3,6 +3,7 @@
 
 import 'dart:ui' show Tristate;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -441,6 +442,85 @@ void _both(String component, Finder control, Make make) => group(component, () {
       expect(tester.shown.text, 'one two');
       expect(tester.writing.told, isEmpty);
     });
+
+    // Only an iPhone also asks the history itself.
+    bool isIPhone() => defaultTargetPlatform == TargetPlatform.iOS;
+
+    /// What the keys for undo, redo and the exchange of two letters do, and undo as an iPhone asks for it.
+    Future<void> edit(WidgetTester tester) async {
+      Actions.invoke(
+        tester.editable.widget.focusNode.context!,
+        const UndoTextIntent(SelectionChangedCause.keyboard),
+      );
+      if (isIPhone()) await tester.phoneUndo('undo');
+      Actions.invoke(
+        tester.editable.widget.focusNode.context!,
+        const RedoTextIntent(SelectionChangedCause.keyboard),
+      );
+      if (isIPhone()) await tester.phoneUndo('redo');
+      Actions.invoke(
+        tester.editable.widget.focusNode.context!,
+        const TransposeCharactersIntent(),
+      );
+      await tester.pump();
+    }
+
+    // The history takes a text after half a second.
+    const historyTime = Duration(seconds: 1);
+
+    testWidgets('undo brings no text back that the application replaced', (
+      tester,
+    ) async {
+      await tester.pumpWidget(page(writing(start: 'old', readOnly: true)));
+      await tester.tap(control);
+      await tester.pump(historyTime);
+      tester.writing.set('fresh');
+      await tester.pump(historyTime);
+      await edit(tester);
+      expect(tester.shown.text, 'fresh');
+      expect(tester.writing.told, isEmpty);
+    }, variant: TargetPlatformVariant.all());
+
+    testWidgets('undo waits until the text may be changed again', (
+      tester,
+    ) async {
+      final told = tester.toldOfUndo();
+      await tester.pumpWidget(page(writing(start: 'a')));
+      await tester.tap(control);
+      await tester.pump(historyTime);
+      await tester.write('abc');
+      await tester.pump(historyTime);
+      if (isIPhone()) {
+        expect(told.last, {'canUndo': true, 'canRedo': false});
+      }
+      tester.writing.told.clear();
+
+      await tester.pumpWidget(page(writing(start: 'a', readOnly: true)));
+      await tester.pump(historyTime);
+      await edit(tester);
+      expect(tester.shown.text, 'abc');
+      expect(tester.writing.told, isEmpty);
+      if (isIPhone()) {
+        // An iPhone offers it no more.
+        expect(told.last, {'canUndo': false, 'canRedo': false});
+      }
+
+      await tester.pumpWidget(page(writing(start: 'a')));
+      await tester.pump(historyTime);
+      if (isIPhone()) {
+        expect(told.last, {'canUndo': true, 'canRedo': false});
+      }
+      isIPhone()
+          ? await tester.phoneUndo('undo')
+          : await tester.strike(
+              LogicalKeyboardKey.keyZ,
+              holding: defaultTargetPlatform == TargetPlatform.macOS
+                  ? LogicalKeyboardKey.metaLeft
+                  : LogicalKeyboardKey.controlLeft,
+            );
+      expect(tester.writing.told, ['a']);
+      expect(tester.shown.text, 'a');
+    }, variant: TargetPlatformVariant.all());
   });
 
   group('selecting', () {

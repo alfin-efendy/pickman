@@ -98,6 +98,37 @@ extension Fields on WidgetTester {
     await pump();
   }
 
+  /// `undo` or `redo` as an iPhone asks for it, with three fingers or by a shake: it comes to the history of
+  /// Flutter itself, and not as a key.
+  Future<void> phoneUndo(String direction) async {
+    const channel = SystemChannels.undoManager;
+    await binding.defaultBinaryMessenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(
+        MethodCall('UndoManagerClient.handleUndo', [direction]),
+      ),
+      null,
+    );
+    await pump();
+  }
+
+  /// What an iPhone is told each time of what it can undo.
+  List<Object?> toldOfUndo() {
+    final told = <Object?>[];
+    final messenger = binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.undoManager, (
+      call,
+    ) async {
+      if (call.method == 'UndoManager.setUndoState') told.add(call.arguments);
+      return null;
+    });
+    addTearDown(
+      () =>
+          messenger.setMockMethodCallHandler(SystemChannels.undoManager, null),
+    );
+    return told;
+  }
+
   /// The clipboard of this test, with [text] in it.
   Clip clipboard([String? text]) {
     final clip = Clip()..text = text;

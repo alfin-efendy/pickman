@@ -4,6 +4,7 @@ library;
 import 'dart:ui' show BoxHeightStyle;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -134,6 +135,7 @@ class _EditableFieldState extends State<EditableField>
   @override
   void didUpdateWidget(EditableField before) {
     super.didUpdateWidget(before);
+    if (before.readOnly != widget.readOnly) _guardHistoryAfterFrame();
     if (before.focusNode == widget.focusNode) return;
     (before.focusNode ?? _own)?.removeListener(_changed);
     _focus.addListener(_changed);
@@ -148,12 +150,57 @@ class _EditableFieldState extends State<EditableField>
   @override
   void dispose() {
     _focus.removeListener(_changed);
+    if (UndoManager.client == _noHistory) UndoManager.client = null;
     _own?.dispose();
     _text.dispose();
     super.dispose();
   }
 
-  void _changed() => setState(() {});
+  void _changed() {
+    setState(() {});
+    _guardHistoryAfterFrame();
+  }
+
+  /// What would change the text although it is read only, because Flutter does not ask that first.
+  static final _changes = <Type, Action<Intent>>{
+    UndoTextIntent: DoNothingAction(),
+    RedoTextIntent: DoNothingAction(),
+    TransposeCharactersIntent: DoNothingAction(),
+  };
+
+  /// An iPhone asks the history of Flutter for undo and redo itself, past every action. While the text is
+  /// read only, [_noHistory] stands in its place, and it waits in [_history].
+  final _noHistory = _NoHistory();
+  UndoManagerClient? _history;
+
+  void _guardHistoryAfterFrame() {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
+    // The history takes its place when it hears of the focus, which may be after this widget.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _guardHistory();
+    });
+  }
+
+  void _guardHistory() {
+    final client = UndoManager.client;
+    final UndoManagerClient? next;
+    if (!_focus.hasFocus) {
+      if (client != _noHistory) return;
+      next = null;
+    } else if (widget.readOnly) {
+      if (client == null || client == _noHistory) return;
+      _history = client;
+      next = _noHistory;
+    } else {
+      if (client != _noHistory) return;
+      next = _history;
+    }
+    UndoManager.client = next;
+    UndoManager.setUndoState(
+      canUndo: next?.canUndo ?? false,
+      canRedo: next?.canRedo ?? false,
+    );
+  }
 
   /// The text of the application, as this field can show it.
   String get _valueShown => widget.rows == null
@@ -367,9 +414,30 @@ class _EditableFieldState extends State<EditableField>
     // Flutter takes the line ends out of a text of one line before it asks any other formatter, and two
     // words would grow together. This one has to come before that.
     if (rows == null) editable.inputFormatters!.insert(0, _oneLine);
-    // The caret blinks without drawing the page again.
-    return RepaintBoundary(child: editable);
+    return Actions(
+      actions: widget.readOnly ? _changes : const {},
+      // The caret blinks without drawing the page again.
+      child: RepaintBoundary(child: editable),
+    );
   }
+}
+
+/// A history in which there is nothing to undo.
+class _NoHistory with UndoManagerClient {
+  @override
+  bool get canUndo => false;
+
+  @override
+  bool get canRedo => false;
+
+  @override
+  void handlePlatformUndo(UndoDirection direction) {}
+
+  @override
+  void undo() {}
+
+  @override
+  void redo() {}
 }
 
 final _lineEnd = RegExp('\r\n|[\n\r\v\f\u0085\u2028\u2029]');
