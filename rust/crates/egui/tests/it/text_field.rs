@@ -505,6 +505,38 @@ fn enter_submits_nothing_when_the_application_sets_a_text_while_it_ends_a_compos
 }
 
 #[test]
+fn a_commit_between_enter_and_its_release_cannot_change_the_replacement_text() {
+    for key_first in [false, true] {
+        let name = Name::default();
+        let mut stage = name.open();
+        stage.frame(0.0, vec![preedit("ni")]);
+        name.events.take();
+        if key_first {
+            stage.frame(0.0, vec![enter()]);
+        }
+        *name.value.borrow_mut() = "Alfina".to_owned();
+        stage.frame(0.0, if key_first { vec![] } else { vec![enter()] });
+        stage.frame(16.0, vec![preedit(""), commit("に"), release()]);
+        assert_eq!(*name.value.borrow(), "Alfina");
+        assert_eq!(name.events.take(), []);
+        stage.frame(16.0, vec![commit("a"), enter()]);
+        assert_eq!(name.events.take(), [changed("Alafina"), InputEvent::Submit]);
+    }
+}
+
+#[test]
+fn enter_then_a_commit_in_the_next_frame_finishes_the_word_only() {
+    let name = Name::default();
+    let mut stage = name.open();
+    stage.frame(0.0, vec![preedit("ni")]);
+    stage.frame(16.0, vec![enter()]);
+    stage.frame(16.0, vec![commit("に"), release()]);
+    assert_eq!(name.events.take(), [changed("ni"), changed("に")]);
+    stage.key(Key::Enter);
+    assert_eq!(name.events.take(), [InputEvent::Submit]);
+}
+
+#[test]
 fn a_press_in_the_field_ends_a_composition_and_the_next_enter_submits() {
     let name = Name::default();
     let mut stage = name.open();

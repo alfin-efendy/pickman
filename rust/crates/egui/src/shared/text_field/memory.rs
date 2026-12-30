@@ -135,7 +135,7 @@ impl Memory {
         edit.set_undoer(self.edit.undoer());
         edit.cursor.set_char_range(caret.map(CCursorRange::one));
         self.edit = edit;
-        self.composition = Composition::lost();
+        self.composition.lose();
         ctx.memory_mut(egui::Memory::interrupt_ime);
     }
 
@@ -170,8 +170,7 @@ impl Memory {
     /// Keeps it for the next frame.
     pub fn stay(mut self, ctx: &Context, id: Id, value: &str) {
         value.clone_into(&mut self.left);
-        self.composition.has_ended = false;
-        self.composition.is_lost = false;
+        self.composition.next_frame();
         keep(ctx, id, self);
     }
 

@@ -67,21 +67,24 @@ pub(super) struct Composition {
     pub letters: Option<String>,
     /// Whether it has ended in this frame, so that the key that ended it may still come.
     pub has_ended: bool,
-    /// Whether the application has taken its letters away in this frame. What the input method still says about them
-    /// counts no more.
+    /// Its letters were taken away this frame, or the key confirming them is still down.
     pub is_lost: bool,
     /// Whether an Enter that belonged to it is still held.
     holds_enter: bool,
 }
 
 impl Composition {
-    /// One that the input method has not ended. Its key may still come in this frame.
-    pub fn lost() -> Self {
-        Self {
-            has_ended: true,
-            is_lost: true,
-            ..Self::default()
-        }
+    /// Its key may still come in this frame, or be down already.
+    pub fn lose(&mut self) {
+        self.letters = None;
+        self.has_ended = true;
+        self.is_lost = true;
+    }
+
+    /// The commit may come in another frame of the same press.
+    pub fn next_frame(&mut self) {
+        self.has_ended = false;
+        self.is_lost &= self.holds_enter;
     }
 
     /// What an event does with it. Answers whether that is an Enter which chooses or ends the word, and so is no
@@ -113,6 +116,7 @@ impl Composition {
             } => {
                 self.has_ended = false;
                 self.holds_enter = false;
+                self.is_lost = false;
             }
             Event::Key { pressed: true, .. } | Event::Text(_) => self.has_ended = false,
             _ => (),
