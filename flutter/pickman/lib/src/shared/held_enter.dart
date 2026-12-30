@@ -3,7 +3,7 @@ library;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 
 /// A text field hears of its Enter from the system, as an action that says nothing of a key. The key itself comes
 /// to the framework before that, each time that the system sends it, and the Enter of a keyboard on the screen comes
@@ -12,8 +12,7 @@ import 'package:flutter/widgets.dart';
 ///
 /// It is one for the application, because a held key goes on in the field that gets the focus meanwhile.
 abstract final class HeldEnter {
-  /// Of each field of one line, whether it has the focus.
-  static final _fields = <ValueGetter<bool>>{};
+  static var _fields = 0;
 
   static AppLifecycleListener? _window;
 
@@ -31,17 +30,15 @@ abstract final class HeldEnter {
   };
 
   /// Listens as long as there is a field.
-  static void watch(ValueGetter<bool> hasFocus) {
-    if (_fields.isEmpty) {
-      HardwareKeyboard.instance.addHandler(_onKey);
-      // Nobody hears that the key is let go while the window is away.
-      _window = AppLifecycleListener(onStateChange: (_) => _forget());
-    }
-    _fields.add(hasFocus);
+  static void watch() {
+    if (_fields++ > 0) return;
+    HardwareKeyboard.instance.addHandler(_onKey);
+    // Nobody hears that the key is let go while the window is away.
+    _window = AppLifecycleListener(onStateChange: (_) => _forget());
   }
 
-  static void unwatch(ValueGetter<bool> hasFocus) {
-    if (!_fields.remove(hasFocus) || _fields.isNotEmpty) return;
+  static void unwatch() {
+    if (--_fields > 0) return;
     HardwareKeyboard.instance.removeHandler(_onKey);
     _window?.dispose();
     _window = null;
@@ -72,11 +69,10 @@ abstract final class HeldEnter {
     switch (event) {
       case KeyDownEvent():
         _forget();
-        _isHeld = true;
-        // One that went down elsewhere, such as on a Button, is none of a field.
-        _isNew = _fields.any((hasFocus) => hasFocus());
+        _isHeld = _isNew = true;
       case KeyRepeatEvent():
         _isHeld = true;
+        // The key went down on something else, such as a Button, or the input method has kept it.
         _isNew = false;
         _open++;
       case KeyUpEvent():

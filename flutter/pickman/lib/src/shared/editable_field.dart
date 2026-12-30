@@ -149,11 +149,8 @@ class _EditableFieldState extends State<EditableField>
   void initState() {
     super.initState();
     _focus.addListener(_changed);
-    HeldEnter.watch(_takesEnter);
+    HeldEnter.watch();
   }
-
-  /// Whether an Enter that goes down now is one of this field.
-  bool _takesEnter() => widget.rows == null && _focus.hasFocus;
 
   @override
   void didChangeDependencies() {
@@ -192,7 +189,7 @@ class _EditableFieldState extends State<EditableField>
     // Deactivation alone may just move the group with this same Input. A different group is handled
     // in didChangeDependencies, and a replacement Input tells the group itself.
     _group?.leave(this);
-    HeldEnter.unwatch(_takesEnter);
+    HeldEnter.unwatch();
     _focus.removeListener(_changed);
     if (UndoManager.client == _noHistory) UndoManager.client = null;
     _own?.dispose();
