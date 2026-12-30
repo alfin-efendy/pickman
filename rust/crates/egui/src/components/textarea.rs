@@ -5,7 +5,7 @@ use egui::{Id, Ui, vec2};
 use pickman_tokens::Colors;
 
 use crate::shared::look::States;
-use crate::shared::{Lines, TextField, TextFieldLook, TextFrameLook};
+use crate::shared::{Lines, Step, TextField, TextFieldLook, TextFrameLook};
 use crate::theme::Theme;
 use look::{TextareaAnswer, TextareaEvent};
 
@@ -112,7 +112,7 @@ impl<'a> Textarea<'a> {
             component: "Textarea",
             id: self.id,
             label: self.label.as_deref(),
-            value: &mut *self.value,
+            value: self.value,
             placeholder: self.placeholder.as_deref(),
             lines: Lines::Several {
                 min: self.min_rows,
@@ -135,9 +135,11 @@ impl<'a> Textarea<'a> {
         };
         let typed = field.show(ui);
         let mut answer = TextareaAnswer::new(typed.response);
-        if typed.changed {
-            answer.events.push(TextareaEvent::ValueChange(self.value.clone()));
-        }
+        let events = typed.steps.into_iter().filter_map(|step| match step {
+            Step::Change(value) => Some(TextareaEvent::ValueChange(value)),
+            Step::Submit => None,
+        });
+        answer.events.extend(events);
         answer
     }
 }

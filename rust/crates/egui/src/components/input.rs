@@ -5,7 +5,7 @@ use egui::{Id, Ui, vec2};
 use pickman_tokens::Colors;
 
 use crate::shared::look::States;
-use crate::shared::{Lines, TextField, TextFieldLook, TextFrameLook};
+use crate::shared::{Lines, Step, TextField, TextFieldLook, TextFrameLook};
 use crate::theme::Theme;
 use look::{InputAnswer, InputEvent, InputKind};
 
@@ -104,7 +104,7 @@ impl<'a> Input<'a> {
             component: "Input",
             id: self.id,
             label: self.label.as_deref(),
-            value: &mut *self.value,
+            value: self.value,
             placeholder: self.placeholder.as_deref(),
             lines: Lines::One {
                 height: look::control_height(),
@@ -127,12 +127,11 @@ impl<'a> Input<'a> {
         };
         let typed = field.show(ui);
         let mut answer = InputAnswer::new(typed.response);
-        if typed.changed {
-            answer.events.push(InputEvent::ValueChange(self.value.clone()));
-        }
-        if typed.submitted {
-            answer.events.push(InputEvent::Submit);
-        }
+        let events = typed.steps.into_iter().map(|step| match step {
+            Step::Change(value) => InputEvent::ValueChange(value),
+            Step::Submit => InputEvent::Submit,
+        });
+        answer.events.extend(events);
         answer
     }
 }

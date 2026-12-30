@@ -1,14 +1,17 @@
 //! What Input and Textarea have in common: a `TextEdit` of egui in the frame of the kit.
 
 mod memory;
+mod typing;
 
 use core::ops::Range;
 use core::time::Duration;
+use std::cell::RefCell;
 use std::sync::Arc;
 
 use egui::accesskit::{self, Invalid};
 use egui::containers::scroll_area::ScrollBarVisibility;
 use egui::epaint::text::PASSWORD_REPLACEMENT_CHAR;
+use egui::response::Flags;
 use egui::style::{ScrollAnimation, ScrollFadeStyle, ScrollStyle, TextCursorStyle};
 use egui::text::{CCursorRange, LayoutJob};
 use egui::{
@@ -28,6 +31,8 @@ use super::text_frame::{TextFrameLook, TextFrameState, text_frame};
 use super::texts::text_job;
 use crate::theme::{TextStyle, Theme, color32};
 use memory::{Memory, Scrolled, Whose};
+pub(crate) use typing::Step;
+use typing::{Buffer, Steps, changes_the_text, is_enter, is_said_by, on_one_line, submit};
 
 /// How wide the caret is. No contract says so, and a line is 1 wide then.
 const CARET: f32 = 1.0;
@@ -76,9 +81,8 @@ pub(crate) struct TextField<'a> {
 /// What the user did in this frame.
 pub(crate) struct Typed {
     pub response: Response,
-    pub changed: bool,
-    /// Enter was pressed in a field of one line, and not to end a composition.
-    pub submitted: bool,
+    /// In their order.
+    pub steps: Vec<Step>,
 }
 
 impl TextField<'_> {
@@ -176,29 +180,30 @@ impl TextField<'_> {
     /// Draws the text, and takes what the user types.
     fn edit(&mut self, ui: &mut Ui, id: Id, rect: Rect, mut memory: Memory, states: &mut States) -> Typed {
         let ctx = ui.ctx().clone();
-        let before = self.value.clone();
+        let steps = RefCell::new(Steps::new(self.value));
         let is_editable = !self.disabled && !self.read_only && ui.is_enabled();
         let takes_keys = !self.disabled && ui.is_enabled() && ctx.memory(|memory| memory.has_focus(id));
-        let submitted = is_editable && takes_keys && self.submits(&ctx, id, &mut memory);
+        let submits = is_editable && takes_keys && self.submits(&ctx, id, &mut memory);
 
         let caret = Caret::now(ui, memory.caret_since.filter(|_| takes_keys));
         let mut inside = UiBuilder::new().max_rect(rect).style(self.style(&caret));
         inside.disabled = self.disabled;
         let mut inside = ui.new_child(inside);
 
-        let events = takes_keys.then(|| self.change_events(&ctx)).flatten();
+        let events = takes_keys.then(|| self.change_events(&ctx, submits)).flatten();
         let mut response = match self.lines {
-            Lines::One { .. } => self.text_edit(&mut inside, id, rect, &mut memory).0,
-            Lines::Several { .. } => self.scrolled(&mut inside, id, rect, &mut memory),
+            Lines::One { .. } => self.text_edit(&mut inside, id, rect, &mut memory, &steps).0,
+            Lines::Several { .. } => self.scrolled(&mut inside, id, rect, &mut memory, &steps),
         };
         if let Some(events) = events {
             ctx.input_mut(|input| input.events = events);
         }
 
-        let changed = *self.value != before;
-        if changed {
-            response.mark_changed();
-        }
+        let mut steps = steps.into_inner();
+        steps.see(self.value);
+        // For egui, an Enter that submits has changed something too.
+        let has_changed = steps.done.iter().any(|step| matches!(step, Step::Change(_)));
+        response.flags.set(Flags::CHANGED, has_changed);
         states.focus = ctx.memory(|memory| memory.has_focus(id));
         // Like every hover of the kit, it is for a mouse and a pen.
         states.hover = response.hovered() && !ctx.input(egui::InputState::any_touches);
@@ -210,13 +215,19 @@ impl TextField<'_> {
         memory.stay(&ctx, id, self.value);
         Typed {
             response,
-            changed,
-            submitted,
+            steps: steps.done,
         }
     }
 
     /// The `TextEdit` in all of `ui`, with its text in `place`, and where the caret is in the window.
-    fn text_edit(&mut self, ui: &mut Ui, id: Id, place: Rect, memory: &mut Memory) -> (Response, Edited) {
+    fn text_edit(
+        &mut self,
+        ui: &mut Ui,
+        id: Id,
+        place: Rect,
+        memory: &mut Memory,
+        steps: &RefCell<Steps>,
+    ) -> (Response, Edited) {
         let TextFieldLook {
             padding,
             text,
@@ -228,14 +239,19 @@ impl TextField<'_> {
         let before = memory.edit.cursor.char_range();
 
         let mut lay_out = |ui: &Ui, buffer: &dyn TextBuffer, width: f32| {
+            // egui does so behind each event that has changed the text.
+            steps.borrow_mut().see(buffer.as_str());
             // The letters get their colour when they are painted, so that another theme lays out nothing anew.
             lay_out(ui, buffer.as_str(), text, lines, width)
         };
-        let mut unchanged = self.value.as_str();
+        let (mut unchanged, mut changing);
         let buffer: &mut dyn TextBuffer = if self.read_only {
+            unchanged = self.value.as_str();
             &mut unchanged
         } else {
-            &mut *self.value
+            let text = &mut *self.value;
+            changing = Buffer { text, steps };
+            &mut changing
         };
         let edit = match lines {
             Lines::One { password, .. } => TextEdit::singleline(buffer)
@@ -297,7 +313,14 @@ impl TextField<'_> {
 
     /// The same in a field that scrolls when it is higher than `place`. The row with the caret is in view as soon as
     /// it moves, with the padding above and below it.
-    fn scrolled(&mut self, ui: &mut Ui, id: Id, place: Rect, memory: &mut Memory) -> Response {
+    fn scrolled(
+        &mut self,
+        ui: &mut Ui,
+        id: Id,
+        place: Rect,
+        memory: &mut Memory,
+        steps: &RefCell<Steps>,
+    ) -> Response {
         let ctx = ui.ctx().clone();
         let content = Lines::Several {
             min: 1.0,
@@ -321,7 +344,7 @@ impl TextField<'_> {
             .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden)
             .vertical_scroll_offset(offset);
         let shown = area.show(ui, |ui| {
-            let (response, edited) = self.text_edit(ui, id, place, memory);
+            let (response, edited) = self.text_edit(ui, id, place, memory, steps);
             let has_come = response.gained_focus() && focused_by_key(ui.ctx(), id);
             let follows = last.follows || edited.has_moved || has_come;
             let caret = edited.caret.filter(|_| follows);
@@ -371,14 +394,7 @@ impl TextField<'_> {
                 match event {
                     Event::Ime(ImeEvent::Preedit { text, .. }) => composes = !text.is_empty(),
                     Event::Ime(ImeEvent::Commit(_)) => composes = false,
-                    Event::Key {
-                        key: Key::Enter,
-                        pressed: true,
-                        repeat: false,
-                        modifiers,
-                        ..
-                    } if modifiers.is_none() => is_pressed = true,
-                    _ => (),
+                    event => is_pressed |= is_enter(event),
                 }
                 is_touched |= composes;
             }
@@ -389,16 +405,22 @@ impl TextField<'_> {
         is_pressed && had_focus && !is_touched && matches!(self.lines, Lines::One { .. })
     }
 
-    /// Takes out of the events of this frame what this field must not see, or not so. Gives back what they were,
-    /// because they belong to everybody.
-    fn change_events(&self, ctx: &Context) -> Option<Vec<Event>> {
+    /// Takes out of the events of this frame what this field must not see, or not so, and marks each Enter that
+    /// submits. Gives back what they were, because they belong to everybody.
+    fn change_events(&self, ctx: &Context, submits: bool) -> Option<Vec<Event>> {
         let events = ctx.input(|input| input.events.clone());
         let is_one = matches!(self.lines, Lines::One { .. });
-        let changed: Vec<_> = events
-            .iter()
-            .filter(|event| !self.read_only || !changes_the_text(event))
-            .map(|event| if is_one { on_one_line(event) } else { event.clone() })
-            .collect();
+        let mut changed = Vec::with_capacity(events.len());
+        for (index, event) in events.iter().enumerate() {
+            let is_said = is_said_by(event, events.get(index + 1)) || *event == submit();
+            if is_said || self.read_only && changes_the_text(event) {
+                continue;
+            }
+            changed.push(if is_one { on_one_line(event) } else { event.clone() });
+            if submits && is_enter(event) {
+                changed.push(submit());
+            }
+        }
         if changed == events {
             return None;
         }
@@ -556,38 +578,4 @@ fn plain_lay_out(ui: &Ui, text: &str, style: TextStyle, lines: Lines, width: f32
     }
     job.keep_trailing_whitespace = true;
     ui.painter().layout_job(job)
-}
-
-/// Whether an event would change the text, or the selection because of that.
-fn changes_the_text(event: &Event) -> bool {
-    match event {
-        Event::Text(_) | Event::Paste(_) | Event::Cut | Event::Ime(_) => true,
-        Event::Key {
-            key,
-            pressed: true,
-            modifiers,
-            ..
-        } => match key {
-            Key::Backspace | Key::Delete | Key::Enter => true,
-            Key::H | Key::K | Key::U | Key::W => modifiers.ctrl,
-            Key::Y | Key::Z => modifiers.command,
-            _ => false,
-        },
-        _ => false,
-    }
-}
-
-/// The same event for a field of one line: each end of a line becomes one space, so that two words do not grow
-/// together. egui makes two of `\r\n`, and none of a text that is typed or composed.
-fn on_one_line(event: &Event) -> Event {
-    let join = |text: &str| text.replace("\r\n", " ").replace(['\r', '\n'], " ");
-    match event {
-        Event::Paste(text) => Event::Paste(join(text)),
-        // egui leaves out one that is nothing else, because it comes with the key Enter.
-        Event::Text(text) if !matches!(text.as_str(), "\n" | "\r" | "\r\n") => Event::Text(join(text)),
-        Event::Ime(ImeEvent::Commit(text)) if !matches!(text.as_str(), "\n" | "\r") => {
-            Event::Ime(ImeEvent::Commit(join(text)))
-        }
-        other => other.clone(),
-    }
 }

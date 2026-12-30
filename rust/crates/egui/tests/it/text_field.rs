@@ -4,8 +4,10 @@
 use std::cell::{Cell, RefCell};
 
 use egui::text_edit::TextEditState;
-use egui::{Context, Event, Id, Key, Modifiers, Pos2, RawInput, Rect, Ui, ViewportId, ViewportInfo, vec2};
-use pickman_egui::{Input, InputEvent, InputKind};
+use egui::{
+    Context, Event, Id, ImeEvent, Key, Modifiers, Pos2, RawInput, Rect, Ui, ViewportId, ViewportInfo, vec2,
+};
+use pickman_egui::{Input, InputEvent, InputKind, Textarea, TextareaEvent};
 
 use crate::stage::{Stage, key_event, light};
 
@@ -217,4 +219,128 @@ fn undo_works_in_a_field_that_stays_also_when_the_application_moves_its_text() {
     stage.wait(SETTLES);
     undo(&mut stage);
     assert_eq!(values.borrow()[0], "one");
+}
+
+// What it fires
+
+fn changed(value: &str) -> InputEvent {
+    InputEvent::ValueChange(value.to_owned())
+}
+
+fn enter() -> Event {
+    key_event(Key::Enter, true, false)
+}
+
+/// An Input "Name" whose value the application holds, with everything that it has fired.
+#[derive(Default)]
+struct Name {
+    value: RefCell<String>,
+    events: RefCell<Vec<InputEvent>>,
+    read_only: Cell<bool>,
+}
+
+impl Name {
+    /// Opens it with the focus.
+    fn open(&self) -> Stage<'_> {
+        let mut stage = Stage::open(|ui| {
+            let mut value = self.value.borrow_mut();
+            let input = Input::new(&mut value).label("Name");
+            let answer = input.read_only(self.read_only.get()).show(ui);
+            let has_changed = answer
+                .events
+                .iter()
+                .any(|event| matches!(event, InputEvent::ValueChange(_)));
+            assert_eq!(answer.response.changed(), has_changed);
+            self.events.borrow_mut().extend(answer.events);
+        });
+        stage.key(Key::Tab);
+        stage
+    }
+}
+
+/// The same for a Textarea.
+#[derive(Default)]
+struct Notes {
+    value: RefCell<String>,
+    events: RefCell<Vec<TextareaEvent>>,
+}
+
+impl Notes {
+    fn open(&self) -> Stage<'_> {
+        let mut stage = Stage::open(|ui| {
+            let mut value = self.value.borrow_mut();
+            let answer = Textarea::new(&mut value).label("Notes").show(ui);
+            self.events.borrow_mut().extend(answer.events);
+        });
+        stage.key(Key::Tab);
+        stage
+    }
+}
+
+#[test]
+fn a_slow_frame_fires_each_change_and_each_enter_in_their_order() {
+    let name = Name::default();
+    let mut stage = name.open();
+    let release = key_event(Key::Enter, false, false);
+    stage.frame(50.0, vec![text("a"), enter(), release, text("b"), enter()]);
+    let events = [
+        changed("a"),
+        InputEvent::Submit,
+        changed("ab"),
+        InputEvent::Submit,
+    ];
+    assert_eq!(name.events.take(), events);
+    // Also when the text is in the end what it was.
+    let back = key_event(Key::Backspace, true, false);
+    stage.frame(50.0, vec![text("c"), back]);
+    assert_eq!(name.events.take(), [changed("abc"), changed("ab")]);
+
+    let notes = Notes::default();
+    let mut stage = notes.open();
+    stage.frame(50.0, vec![text("a"), enter(), text("b")]);
+    let events = ["a", "a\n", "a\nb"].map(|value| TextareaEvent::ValueChange(value.to_owned()));
+    assert_eq!(notes.events.take(), events);
+}
+
+#[test]
+fn what_takes_the_place_of_a_selection_is_one_change() {
+    let name = Name::default();
+    let mut stage = name.open();
+    stage.frame(0.0, vec![text("one")]);
+    name.events.take();
+    let all = || with_command(Key::A);
+    // Enter leaves the selection as it is.
+    stage.frame(0.0, vec![all(), enter(), text("two")]);
+    assert_eq!(name.events.take(), [InputEvent::Submit, changed("two")]);
+    stage.frame(0.0, vec![all(), Event::Paste("three".to_owned())]);
+    assert_eq!(name.events.take(), [changed("three")]);
+    // The same text once more is no change.
+    stage.frame(0.0, vec![all(), Event::Paste("three".to_owned())]);
+    assert_eq!(name.events.take(), []);
+}
+
+#[test]
+fn a_word_that_an_input_method_gives_is_one_change() {
+    let name = Name::default();
+    let mut stage = name.open();
+    stage.frame(0.0, vec![preedit("ni")]);
+    assert_eq!(name.events.take(), [changed("ni")]);
+    // Most of them empty their own text first.
+    stage.frame(0.0, vec![preedit(""), commit("に")]);
+    assert_eq!(name.events.take(), [changed("に")]);
+    stage.frame(0.0, vec![preedit("ho")]);
+    stage.frame(0.0, vec![preedit("")]);
+    assert_eq!(name.events.take(), [changed("にho"), changed("に")]);
+}
+
+fn preedit(text: &str) -> Event {
+    let text = text.to_owned();
+    Event::Ime(ImeEvent::Preedit {
+        text,
+        active_range_chars: None,
+    })
+}
+
+fn commit(text: &str) -> Event {
+    Event::Ime(ImeEvent::Commit(text.to_owned()))
 }

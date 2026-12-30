@@ -1,0 +1,135 @@
+//! What the user types: the events as egui gets them, and what came of each.
+
+use core::any::TypeId;
+use core::ops::Range;
+use std::cell::RefCell;
+
+use egui::text::{CCursorRange, CharIndex};
+use egui::{Event, ImeEvent, Key, TextBuffer};
+
+/// What the user did.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Step {
+    /// The text is another one now.
+    Change(String),
+    /// Enter in a field of one line, and not to end a composition.
+    Submit,
+}
+
+/// Everything that the user did in one frame, in its order. A slow frame holds several keys.
+pub(super) struct Steps {
+    text: String,
+    pub done: Vec<Step>,
+}
+
+impl Steps {
+    pub fn new(text: &str) -> Self {
+        Self {
+            text: text.to_owned(),
+            done: Vec::new(),
+        }
+    }
+
+    /// Notes the text as it stands behind an event.
+    pub fn see(&mut self, text: &str) {
+        if self.text != text {
+            text.clone_into(&mut self.text);
+            self.done.push(Step::Change(text.to_owned()));
+        }
+    }
+}
+
+/// The text while egui changes it. egui answers only whether a whole frame has changed it.
+pub(super) struct Buffer<'a> {
+    pub text: &'a mut String,
+    pub steps: &'a RefCell<Steps>,
+}
+
+impl TextBuffer for Buffer<'_> {
+    fn is_mutable(&self) -> bool {
+        true
+    }
+
+    fn as_str(&self) -> &str {
+        self.text
+    }
+
+    fn insert_text(&mut self, text: &str, at: CharIndex) -> usize {
+        self.text.insert_text(text, at)
+    }
+
+    fn delete_char_range(&mut self, range: Range<CharIndex>) {
+        self.text.delete_char_range(range);
+    }
+
+    fn delete_surrounding_chars(&mut self, range: CCursorRange, before: usize, after: usize) -> CCursorRange {
+        if before == 0 && after == 0 {
+            // It is `submit`, and no event of an input method.
+            self.steps.borrow_mut().done.push(Step::Submit);
+            return range;
+        }
+        self.text.delete_surrounding_chars(range, before, after)
+    }
+
+    fn type_id(&self) -> TypeId {
+        TypeId::of::<Buffer<'static>>()
+    }
+}
+
+/// Stands behind an Enter that submits. egui goes through the events by itself and passes over Enter in a field of
+/// one line. This one deletes nothing on both sides of the caret, and so it reaches the `Buffer` in its turn.
+pub(super) fn submit() -> Event {
+    Event::Ime(ImeEvent::DeleteSurrounding {
+        before_chars: 0,
+        after_chars: 0,
+    })
+}
+
+/// Whether Enter goes down. One that is held presses once, and one with a modifier is a shortcut of the application.
+pub(super) fn is_enter(event: &Event) -> bool {
+    matches!(
+        event,
+        Event::Key { key: Key::Enter, pressed: true, repeat: false, modifiers, .. } if modifiers.is_none()
+    )
+}
+
+/// Whether an event says nothing beside the one behind it. Before most input methods give a word, they empty the
+/// text that they compose. Both are one change.
+pub(super) fn is_said_by(event: &Event, next: Option<&Event>) -> bool {
+    let empties = matches!(event, Event::Ime(ImeEvent::Preedit { text, .. }) if text.is_empty());
+    empties && matches!(next, Some(Event::Ime(ImeEvent::Commit(text))) if !text.is_empty())
+}
+
+/// Whether an event would change the text, or the selection because of that.
+pub(super) fn changes_the_text(event: &Event) -> bool {
+    match event {
+        Event::Text(_) | Event::Paste(_) | Event::Cut | Event::Ime(_) => true,
+        Event::Key {
+            key,
+            pressed: true,
+            modifiers,
+            ..
+        } => match key {
+            Key::Backspace | Key::Delete | Key::Enter => true,
+            Key::H | Key::K | Key::U | Key::W => modifiers.ctrl,
+            Key::Y | Key::Z => modifiers.command,
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// The same event for a field of one line: each end of a line becomes one space, so that two words do not grow
+/// together. egui makes two of `\r\n`, and none of a text that is typed or composed.
+pub(super) fn on_one_line(event: &Event) -> Event {
+    let join = |text: &str| text.replace("\r\n", " ").replace(['\r', '\n'], " ");
+    match event {
+        Event::Paste(text) => Event::Paste(join(text)),
+        // egui leaves out one that is nothing else, because it comes with the key Enter.
+        Event::Text(text) if !matches!(text.as_str(), "\n" | "\r" | "\r\n") => Event::Text(join(text)),
+        Event::Ime(ImeEvent::Commit(text)) if !matches!(text.as_str(), "\n" | "\r") => {
+            Event::Ime(ImeEvent::Commit(join(text)))
+        }
+        other => other.clone(),
+    }
+}

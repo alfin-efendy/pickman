@@ -51,7 +51,7 @@ pub use scroll_row::{ActiveEntries, RowEntry, ring_in_row, scroll_row};
 pub use spinner_ring::spinner_ring;
 pub(crate) use surface::faint;
 pub use surface::{Surface, fading};
-pub(crate) use text_field::{Lines, TextField, TextFieldLook};
+pub(crate) use text_field::{Lines, Step, TextField, TextFieldLook};
 pub use text_frame::{TextFrameLook, TextFrameState, text_frame};
 pub use text_row::{TextRow, TextStyles};
 pub use texts::{plain_text, text_job, wrapped};
