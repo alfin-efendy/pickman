@@ -684,6 +684,29 @@ void main() {
       expectWhole(tester, 'b5');
     });
 
+    testWidgets('Tab goes far in a list that scrolls sideways', (tester) async {
+      await tester.pumpWidget(
+        show(
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                SizedBox(width: 120, child: six(disabled: {...names.take(5)})),
+                const SizedBox(width: 1000),
+              ],
+            ),
+          ),
+          width: 130,
+        ),
+      );
+      final list = tester.getRect(find.byType(SingleChildScrollView).first);
+      await tabTo(tester, 'b5');
+      expectWhole(tester, 'b5');
+      final own = tester.getRect(button('b5'));
+      expect(own.left, greaterThanOrEqualTo(list.left));
+      expect(own.right, lessThanOrEqualTo(list.right));
+    });
+
     testWidgets('Tab brings it into a list that scrolls sideways', (
       tester,
     ) async {

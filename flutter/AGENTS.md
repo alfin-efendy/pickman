@@ -177,6 +177,12 @@ things of its focus than Popover does.
 - Its caller says what is special: `firstFocus` gives the control that has the focus first, or is null for a panel that
   takes none, `onTabPastEnd` says what Tab does at the ends, and `closesOutside` whether a press outside closes it. One
   that does not lets the press through to a panel below, unless `isModal`.
+- A panel opens when `open` becomes true: then it moves and takes the focus. One that is open when it is built first, or
+  that comes back with its page or its tab, stands there at once and leaves the focus alone. So a test that needs the
+  focus in the panel opens it, with `letOpen` of `test/popover/application.dart`. Tab goes from the trigger into a panel
+  that is there without the focus. Shift and Tab from what follows the trigger pass it by, which a browser does not.
+- `panelFocusTurn` moves the focus once for each frame in which panels came or went: those that leave give it back, and
+  then the one that opened takes it. Never move it for a panel in a callback of its own, or the order of the page decides.
 - What scrolls in the panel takes `scene.scroll`: the arrows, Page Up, Page Down, Home and End move it unless a control
   inside takes them. When a panel closes and its trigger cannot have the focus, no control gets it.
 - `Placed` puts a panel beside its trigger with `placePanel` and moves it by the three `PlacedMove`s. A panel that
@@ -282,6 +288,13 @@ gets, such as handles or a toolbar, the other gets there too.
   press does nothing. So one that counts seconds in its text needs a key.
 - The Buttons have at most two thirds of the room, which `GroupRow` says in full. A test of it has to look at the width
   of the Input and at the order of a screen reader, because nothing fails when the Input has no room.
+- Where not even the smallest Buttons have room, `GroupRow` moves so far that what has the focus is in sight, and goes
+  back when the focus has left. Nothing else moves it, and it stands still while a pointer is down in it. It is no
+  `Scrollable`, so that `Scrollable.ensureVisible` of an application finds the list around it. A screen reader gets a
+  node that scrolls, and the Buttons out of sight as hidden ones: an iPhone goes there and calls `showOnScreen`, and
+  Android leaves hidden nodes out and scrolls. All of this is there only while the row is cut off.
+- An Input without any width, in such a group, is the last one that Tab comes to: Flutter sorts by places, and an empty
+  one lies in no line.
 - What a Field gives reaches the Input of a group through the group. The texts of the group come from the
   `InputGroupScope`, and the Input puts both into its hint. Each Button has a `FieldScope` of its own.
 - The control of a Field is what sees the `FieldScope` of that Field, wherever it stands below it. So the label finds

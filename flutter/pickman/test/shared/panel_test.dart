@@ -399,6 +399,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(told, ['Lower']);
+
+      // Unless the user has gone into it.
+      told.clear();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(show(upper: true, lower: false));
+      await tester.tap(button('Upper'));
+      await tester.pumpWidget(show(upper: true, lower: true));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(told, ['Upper', 'Upper']);
     });
 
     testWidgets('bringing one back above a dialog leaves a newer one on top', (

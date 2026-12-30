@@ -401,6 +401,18 @@ void main() {
     await tester.pumpWidget(show(0));
     expect([look(tester), focusedNow()], [first, null]);
     expect(setting(tester).told, [false]);
+
+    // On its way out it does not jump, and it takes no focus either.
+    await tester.pumpWidget(show(1));
+    await tester.pumpWidget(show(1));
+    await tester.pump(ms40);
+    await tester.pumpWidget(show(0));
+    final half = look(tester);
+    expect(half.opacity, inExclusiveRange(0, 1));
+    await tester.pump(ms16);
+    expect(look(tester).opacity, inExclusiveRange(half.opacity, 1));
+    await tester.pumpAndSettle();
+    expect([look(tester), focusedNow()], [first, null]);
   });
 
   testWidgets('an Input in it that wants the focus by itself gets it, and '

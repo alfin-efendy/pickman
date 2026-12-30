@@ -428,8 +428,6 @@ class _PanelState extends State<Panel>
     const tab = SingleActivator(LogicalKeyboardKey.tab);
     final goesIn =
         _presence.isIn &&
-        !hasFocus &&
-        !isCovered &&
         widget.firstFocus != null &&
         (_controls.last?.hasPrimaryFocus ?? false) &&
         tab.accepts(event, HardwareKeyboard.instance);

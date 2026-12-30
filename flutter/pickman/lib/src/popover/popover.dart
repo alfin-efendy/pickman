@@ -32,6 +32,9 @@ class PmPopover extends StatelessWidget {
 
   /// Whether the panel is there. It opens and closes when the application changes this. Without it, the
   /// Popover holds that itself.
+  ///
+  /// One that is open when it comes onto the page stands there at once and leaves the focus where it is. It
+  /// moves and takes the focus each time that this becomes true.
   final bool? open;
 
   /// Is told what the user wants: yes for a press on the trigger, and no for another one, a press outside,
