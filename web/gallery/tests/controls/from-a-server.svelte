@@ -2,13 +2,22 @@
   // Controls that a server renders, and that the scripts of the page take over later.
   import { Button } from "@pickman/svelte/button"
   import { Checkbox } from "@pickman/svelte/checkbox"
+  import { Input } from "@pickman/svelte/input"
   import { RadioGroup } from "@pickman/svelte/radio-group"
   import { Switch } from "@pickman/svelte/switch"
   import { Tabs } from "@pickman/svelte/tabs"
+  import { Textarea } from "@pickman/svelte/textarea"
   import { Theme } from "@pickman/svelte/theme"
   import { ToggleGroup } from "@pickman/svelte/toggle-group"
 
+  import InputInAGroup from "./input-in-a-group.svelte"
   import OwnDrawing from "./own-drawing.svelte"
+
+  let name = $state("Alfina")
+  let notes = $state("\none\ntwo\nthree")
+  let old = $state("\rfirst\rsecond")
+  const told = $state<string[]>([])
+  const tell = (value: string) => void told.push(value)
 
   const items = [
     { value: "one", label: "One" },
@@ -41,4 +50,18 @@
   <div id="line"><Tabs label="Lines" {items} value="two" variant="line" /></div>
   <div id="checkbox"><Checkbox label="Read files" checked /></div>
   <div id="radio-group"><RadioGroup label="Where" {items} value="two" /></div>
+  <form id="texts">
+    <Input id="input" label="Name" bind:value={name} onValueChange={tell} />
+    <Input id="invalid" label="Limit" value="-5" invalid />
+    <Textarea id="textarea" label="Notes" bind:value={notes} onValueChange={tell} />
+    <Textarea id="hint" label="More" placeholder={"one\ntwo\nthree"} />
+    <output>{JSON.stringify({ name, notes, told })}</output>
+    <button type="reset">Reset</button>
+  </form>
+  <form id="old-lines">
+    <Textarea id="old" label="From an old file" bind:value={old} />
+    <output>{JSON.stringify(old)}</output>
+    <Textarea id="long-hint" label="An example" placeholder={Array(15).fill("ab").join("\n")} />
+  </form>
+  <div id="group"><InputInAGroup own={{ invalid: true, disabled: true }} /></div>
 </Theme>
