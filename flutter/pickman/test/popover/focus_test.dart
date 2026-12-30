@@ -293,6 +293,94 @@ void main() {
     }
   });
 
+  group('with the focus on a control in a long panel', () {
+    for (final reduced in [false, true]) {
+      testWidgets('keys the control leaves alone scroll the panel'
+          '${reduced ? ' at once under reduced motion' : ''}', (tester) async {
+        final focus = FocusNode();
+        addTearDown(focus.dispose);
+        final pageScroll = ScrollController(initialScrollOffset: 100);
+        addTearDown(pageScroll.dispose);
+        final content = Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PmButton(label: 'Go', focusNode: focus),
+            box(100, 2000),
+          ],
+        );
+        await tester.pumpWidget(
+          page(
+            SingleChildScrollView(
+              controller: pageScroll,
+              child: SizedBox(
+                height: 3000,
+                child: at(100, 250, Setting(open: true, content: content)),
+              ),
+            ),
+            reduced: reduced,
+          ),
+        );
+        await tester.pumpAndSettle();
+        final inside = Scrollable.of(tester.element(button('Go'))).position;
+        Future<double> by(LogicalKeyboardKey key) async {
+          expect(focus.hasPrimaryFocus, isTrue);
+          final before = inside.pixels;
+          await tester.sendKeyEvent(key);
+          if (reduced) {
+            await tester.pump();
+            expect(tester.hasRunningAnimations, isFalse);
+          }
+          await tester.pumpAndSettle();
+          return inside.pixels - before;
+        }
+
+        await by(LogicalKeyboardKey.end);
+        expect(inside.pixels, inside.maxScrollExtent);
+        await by(LogicalKeyboardKey.home);
+        expect(inside.pixels, 0);
+        expect(await by(LogicalKeyboardKey.arrowDown), greaterThan(0));
+        expect(await by(LogicalKeyboardKey.arrowUp), lessThan(0));
+        final paged = await by(LogicalKeyboardKey.pageDown);
+        expect(paged, closeTo(inside.viewportDimension * 0.8, 0.01));
+        expect(await by(LogicalKeyboardKey.pageUp), closeTo(-paged, 0.01));
+        expect(pageScroll.offset, 100);
+      });
+    }
+
+    testWidgets('a key the control takes does not scroll the panel', (
+      tester,
+    ) async {
+      var taken = 0;
+      final content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Focus(
+            onKeyEvent: (_, event) {
+              if (event is KeyDownEvent &&
+                  event.logicalKey == LogicalKeyboardKey.end) {
+                taken++;
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: box(100, 40),
+          ),
+          box(100, 2000),
+        ],
+      );
+      await tester.pumpWidget(
+        page(Center(child: Setting(open: true, content: content))),
+      );
+      await tester.pumpAndSettle();
+      final inside = Scrollable.of(tester.element(find.byWidget(content)))
+          .position;
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pumpAndSettle();
+      expect(taken, 1);
+      expect(inside.pixels, 0);
+    });
+  });
+
   testWidgets('the place of a trigger is no stop for Tab', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(

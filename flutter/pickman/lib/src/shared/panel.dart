@@ -48,7 +48,7 @@ class PanelScene {
   final StackedPanel _panel;
   final PanelFocus _focus;
 
-  /// For what scrolls in the panel. The keys move it while the panel itself has the focus.
+  /// For what scrolls in the panel. The keys move it unless a control inside takes them.
   ScrollController get scroll => _focus.scroll;
 }
 

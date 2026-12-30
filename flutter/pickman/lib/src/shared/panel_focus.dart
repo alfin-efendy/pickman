@@ -27,7 +27,7 @@ class PanelFocus {
   /// The panel itself, for one without a control.
   final self = FocusNode(skipTraversal: true);
 
-  /// For what scrolls in the panel, which the keys then move while the panel itself has the focus.
+  /// For what scrolls in the panel, which the keys move unless a control inside takes them.
   final scroll = ScrollController();
 
   /// Around the trigger, to go on from there when no control in it can have the focus. Tab passes it by.
@@ -113,12 +113,10 @@ class PanelFocus {
     ),
   };
 
-  /// A key scrolls the panel that has the focus itself, by as much as Flutter does it elsewhere, and at once
-  /// under [reduced] motion. A control in the panel has its keys for itself.
+  /// A key that no control inside has taken scrolls the panel, by as much as Flutter does it elsewhere,
+  /// and at once under [reduced] motion.
   KeyEventResult scrollBy(KeyEvent event, {required bool reduced}) {
-    if (!self.hasPrimaryFocus || !scroll.hasClients) {
-      return KeyEventResult.ignored;
-    }
+    if (!scroll.hasClients) return KeyEventResult.ignored;
     final position = scroll.position;
     final ScrollPosition(:minScrollExtent, :maxScrollExtent) = position;
     if (maxScrollExtent <= minScrollExtent) return KeyEventResult.ignored;

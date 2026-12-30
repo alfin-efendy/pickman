@@ -166,8 +166,8 @@ things of its focus than Popover does.
 - Its caller says what is special: `firstFocus` gives the control that has the focus first, or is null for a panel that
   takes none, `onTabPastEnd` says what Tab does at the ends, and `closesOutside` whether a press outside closes it. One
   that does not lets the press through to a panel below, unless `isModal`.
-- What scrolls in the panel takes `scene.scroll`: while the panel itself has the focus, the arrows, Page Up, Page Down,
-  Home and End move it. When a panel closes and its trigger cannot have the focus, no control gets it.
+- What scrolls in the panel takes `scene.scroll`: the arrows, Page Up, Page Down, Home and End move it unless a control
+  inside takes them. When a panel closes and its trigger cannot have the focus, no control gets it.
 - `Placed` puts a panel beside its trigger with `placePanel` and moves it by the three `PlacedMove`s. A panel that
   leaves one out has it at rest. `presenceMove(opens, closes)` makes a move out of the two movements of a contract.
 - `placePanel` is given the reading direction, because start and end change sides where text runs to the left. The
