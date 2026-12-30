@@ -89,9 +89,16 @@ export function pressable(options: PressOptions): Pressable {
     }
 
     /** Comes behind `letGo`, and right before the click. */
-    const goUp = (event: PointerEvent) => {
-      const isLost = hasStopped && event.pointerId !== lifted
-      lostAt = isLost ? event.timeStamp : undefined
+    function goUp(event: PointerEvent) {
+      if (!hasStopped || event.pointerId === lifted) return
+      lostAt = event.timeStamp
+      // One that came from elsewhere gives no click. The next pointer is another press, wherever it goes down.
+      if (pointer !== undefined) return
+      forgetPointer()
+      forgetPointer = on(windowOf(element), "pointerdown", () => (lostAt = undefined), {
+        capture: true,
+        once: true,
+      })
     }
 
     $effect(() => {

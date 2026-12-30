@@ -163,6 +163,25 @@ test("a press on the Label counts after a cancelled one on the control", async (
       })
 })
 
+test("a press on the Label counts right after a mouse that came from elsewhere has let go on the control", async ({
+  open,
+}) => {
+  await open("labels", { with: { kind: "switch" } }, async (page) => {
+    await set(page, { own: { disabled: true } })
+    await set(page, { own: { disabled: false } })
+    const { x, y, width, height } = (await page.locator("[data-pressable]").boundingBox())!
+    const label = (await page.locator("label").boundingBox())!
+    await page.mouse.move(2, 2)
+    await page.mouse.down()
+    await page.mouse.move(x + width / 2, y + height / 2)
+    await page.mouse.up()
+    expect(await events(page)).toEqual([])
+    await page.mouse.click(label.x + 5, label.y + label.height / 2)
+    await draw(page)
+    expect(await events(page)).toEqual([["onPress", true]])
+  })
+})
+
 test("a script presses a control that is enabled, whatever a pointer has done, as a screen reader does", async ({
   open,
 }) => {
