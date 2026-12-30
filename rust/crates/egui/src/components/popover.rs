@@ -19,7 +19,7 @@ use look::{PopoverAlign, PopoverAnswer, PopoverEvent, PopoverSide};
 /// `Popover::new("Settings").trigger(|ui| { Button::new("Settings").show(ui); }).show(ui, |ui| { … })`.
 ///
 /// It opens and closes with a press on the trigger. Escape, a press beside it and Tab past its last control close it
-/// too. An application that no longer shows its Popover closes it as well, but hears nothing of that.
+/// too. An application that no longer shows its Popover closes it as well, but hears nothing of that: see `open`.
 pub struct Popover<'a> {
     label: String,
     trigger: Option<Content<'a>>,
@@ -67,6 +67,14 @@ impl<'a> Popover<'a> {
     }
 
     /// Whether it is open. Without it, the Popover knows that by itself.
+    ///
+    /// What the user does changes the value while `show` runs, and the answer tells of each change. So call the Popover in
+    /// every frame, also while it is closed, and also when its trigger is not there: then it closes, sets the value to
+    /// false and says so.
+    ///
+    /// An application that stops calling it hears nothing more. The panel leaves, but the value stays true, and the Popover
+    /// is open again as soon as it is called again. Whoever stops calling it, such as a page that shows something else,
+    /// sets the value to false.
     #[must_use]
     pub fn open(mut self, open: &'a mut bool) -> Self {
         self.open = Some(open);
