@@ -401,7 +401,9 @@ class _EditableFieldState extends State<EditableField>
       keyboardAppearance: PmTheme.of(context).mode,
       obscureText: isObscured,
       autocorrect: isCorrected,
-      enableSuggestions: isCorrected,
+      // Not together with the correction: without suggestions, an Android phone shows the keyboard of a
+      // password in place of the one for an address.
+      enableSuggestions: !isObscured,
       smartDashesType: isCorrected ? null : SmartDashesType.disabled,
       smartQuotesType: isCorrected ? null : SmartQuotesType.disabled,
       enableIMEPersonalizedLearning: !isObscured,

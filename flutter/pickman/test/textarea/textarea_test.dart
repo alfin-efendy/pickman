@@ -175,9 +175,21 @@ void main() {
     await tester.pumpWidget(page(notes()));
     await tester.tap(control);
     await tester.pump();
-    final asked = tester.testTextInput.setClientArgs!;
-    expect(asked['inputType'], TextInputType.multiline.toJson());
-    expect(asked['inputAction'], '${TextInputAction.newline}');
+    expect(
+      tester.testTextInput.setClientArgs,
+      request(type: TextInputType.multiline, action: TextInputAction.newline),
+    );
+    await tester.pumpWidget(page(const PmTextarea(label: 'It', mono: true)));
+    await tester.tap(control);
+    await tester.pump();
+    expect(
+      tester.testTextInput.setClientArgs,
+      request(
+        type: TextInputType.multiline,
+        action: TextInputAction.newline,
+        isCorrected: false,
+      ),
+    );
   });
 
   testWidgets('a pasted text keeps its lines', (tester) async {

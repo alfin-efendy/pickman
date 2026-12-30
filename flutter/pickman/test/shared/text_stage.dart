@@ -23,6 +23,37 @@ Widget page(Widget child, {bool reduced = false, PmMode mode = PmMode.light}) =>
       mode: mode,
     );
 
+/// All that a field asks of the keyboard of the system.
+Map<String, dynamic> request({
+  required TextInputType type,
+  TextInputAction action = TextInputAction.done,
+  bool isCorrected = true,
+  bool isSuggested = true,
+  bool isObscured = false,
+}) => {
+  'viewId': 0,
+  'inputType': type.toJson(),
+  'inputAction': '$action',
+  'actionLabel': null,
+  'readOnly': false,
+  'obscureText': isObscured,
+  'autocorrect': isCorrected,
+  'enableSuggestions': isSuggested,
+  'enableIMEPersonalizedLearning': !isObscured,
+  // The numbers of the two enums, in which 1 stands for what corrects.
+  'smartDashesType': isCorrected ? '1' : '0',
+  'smartQuotesType': isCorrected ? '1' : '0',
+  'enableInlinePrediction': null,
+  'enableInteractiveSelection': true,
+  'textCapitalization': 'TextCapitalization.none',
+  'keyboardAppearance': 'Brightness.light',
+  'contentCommitMimeTypes': <String>[],
+  // It names itself, and says nothing of what it is for.
+  'autofill': containsPair('hints', isEmpty),
+  'enableDeltaModel': false,
+  'hintLocales': null,
+};
+
 /// Holds a text, as an application does.
 class Writing extends StatefulWidget {
   const Writing(this.field, {super.key, this.start = '', this.takes = _asItIs});

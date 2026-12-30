@@ -65,17 +65,20 @@ void main() {
   });
 
   group('its keyboard', () {
-    for (final (kind, type, action) in [
-      (PmInputKind.text, TextInputType.text, TextInputAction.done),
-      (PmInputKind.password, TextInputType.text, TextInputAction.done),
-      (PmInputKind.email, TextInputType.emailAddress, TextInputAction.done),
-      (PmInputKind.url, TextInputType.url, TextInputAction.done),
-      (PmInputKind.search, TextInputType.text, TextInputAction.search),
-      (PmInputKind.tel, TextInputType.phone, TextInputAction.done),
+    // What an Android phone makes of it stands in TextInputPlugin.inputTypeFromTextInputType, and an iPhone in
+    // configureWithDictionary of FlutterTextInputPlugin. On Android, a text without suggestions gets the
+    // keyboard of a password that can be seen, in place of the one for an address: only a password may ask
+    // for none.
+    for (final (kind, type) in [
+      (PmInputKind.text, TextInputType.text),
+      (PmInputKind.password, TextInputType.text),
+      (PmInputKind.email, TextInputType.emailAddress),
+      (PmInputKind.url, TextInputType.url),
+      (PmInputKind.search, TextInputType.text),
+      (PmInputKind.tel, TextInputType.phone),
       (
         PmInputKind.decimal,
         const TextInputType.numberWithOptions(decimal: true),
-        TextInputAction.done,
       ),
     ]) {
       testWidgets('is the one for ${kind.name}', (tester) async {
@@ -83,11 +86,33 @@ void main() {
         await tester.tap(control);
         await tester.pump();
         expect(tester.testTextInput.isVisible, isTrue);
-        final asked = tester.testTextInput.setClientArgs!;
-        expect(asked['inputType'], type.toJson());
-        expect(asked['inputAction'], '$action');
+        final isPassword = kind == PmInputKind.password;
+        expect(
+          tester.testTextInput.setClientArgs,
+          request(
+            type: type,
+            action: kind == PmInputKind.search
+                ? TextInputAction.search
+                : TextInputAction.done,
+            isCorrected: kind == PmInputKind.text || kind == PmInputKind.search,
+            isSuggested: !isPassword,
+            isObscured: isPassword,
+          ),
+        );
       });
     }
+
+    testWidgets('leaves the dashes and the quotes of a command alone', (
+      tester,
+    ) async {
+      await tester.pumpWidget(page(const PmInput(label: 'It', mono: true)));
+      await tester.tap(control);
+      await tester.pump();
+      expect(
+        tester.testTextInput.setClientArgs,
+        request(type: TextInputType.text, isCorrected: false),
+      );
+    });
 
     testWidgets('leaves a decimal as it was typed', (tester) async {
       await tester.pumpWidget(page(name(kind: PmInputKind.decimal)));
@@ -98,38 +123,6 @@ void main() {
       }
       expect(tester.writing.told, ['1', '1,', '1,5']);
       expect(tester.shown.text, '1,5');
-    });
-
-    for (final (kind, helps) in [
-      (PmInputKind.text, true),
-      (PmInputKind.password, false),
-    ]) {
-      testWidgets(
-        '${helps ? 'corrects and suggests' : 'neither corrects nor suggests'} '
-        'for ${kind.name}',
-        (tester) async {
-          await tester.pumpWidget(page(name(kind: kind)));
-          await tester.tap(control);
-          await tester.pump();
-          final asked = tester.testTextInput.setClientArgs!;
-          expect(asked['obscureText'], !helps);
-          expect(asked['autocorrect'], helps);
-          expect(asked['enableSuggestions'], helps);
-          expect(asked['enableIMEPersonalizedLearning'], helps);
-        },
-      );
-    }
-
-    testWidgets('leaves the dashes and the quotes of a command alone', (
-      tester,
-    ) async {
-      await tester.pumpWidget(page(const PmInput(label: 'It', mono: true)));
-      await tester.tap(control);
-      await tester.pump();
-      final asked = tester.testTextInput.setClientArgs!;
-      expect(asked['smartDashesType'], '${SmartDashesType.disabled.index}');
-      expect(asked['smartQuotesType'], '${SmartQuotesType.disabled.index}');
-      expect(asked['autocorrect'], isFalse);
     });
   });
 
