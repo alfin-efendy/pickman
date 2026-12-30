@@ -267,15 +267,7 @@ fn tab_goes_through_a_group_in_a_panel_as_one_sees_it() {
         stage.key(Key::Enter);
         stage.wait(300.0);
         events.borrow_mut().clear();
-        let first = stage.focus();
-        assert!(
-            matches!(first.as_deref(), Some("paste.control" | "input.control")),
-            "{first:?}"
-        );
-        if first.as_deref() == Some("input.control") {
-            let before = focus_after(&mut stage, tab_back());
-            assert_eq!(before.as_deref(), Some("paste.control"), "{passes}");
-        }
+        assert_eq!(stage.focus().as_deref(), Some("paste.control"), "{passes}");
         let next = focus_after(&mut stage, key_event(Key::Tab, true, false));
         assert_eq!(next.as_deref(), Some("input.control"), "{passes}");
         assert!(
@@ -298,5 +290,38 @@ fn tab_goes_through_a_group_in_a_panel_as_one_sees_it() {
         }
         assert_eq!(events.take(), [PopoverEvent::OpenChange(false)], "{passes}");
         assert_eq!(stage.focus().as_deref(), Some("trigger.control"), "{passes}");
+    }
+}
+
+#[test]
+fn a_key_behind_a_step_back_out_of_a_panel_presses_no_button_before_an_input_in_it() {
+    // The Button is drawn last and yet comes first, so this Tab leads out of the panel.
+    for passes in [2, 1] {
+        let (is_open, presses) = (Cell::new(true), Cell::new(0));
+        let mut stage = Stage::open(|ui| {
+            let mut open = is_open.get();
+            let popover = Popover::new("Limits").open(&mut open);
+            let trigger = |ui: &mut Ui| {
+                Button::new("Limits").show(ui);
+            };
+            popover.trigger(trigger).show(ui, |ui| {
+                let group = InputGroup::new().start_buttons(|ui| {
+                    let paste = Button::new("Paste").size(ButtonSize::Sm).id(Id::unique("paste"));
+                    presses.set(presses.get() + u32::from(paste.show(ui).pressed()));
+                });
+                group.show(ui, |ui| {
+                    Input::new(&mut String::new()).label("Limit").show(ui);
+                });
+            });
+            is_open.set(open);
+        });
+        stage.draws_at_most(passes);
+        stage.wait(300.0);
+        let paste = Id::unique("paste");
+        stage.ctx.memory_mut(|memory| memory.request_focus(paste));
+        stage.rest();
+        stage.frame(10.0, vec![tab_back(), key_event(Key::Enter, true, false)]);
+        stage.wait(300.0);
+        assert_eq!((presses.get(), is_open.get()), (0, false), "{passes}");
     }
 }

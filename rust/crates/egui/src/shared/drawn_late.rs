@@ -1,6 +1,6 @@
 //! Controls that come before another one in the order of Tab and are drawn behind it.
 
-use egui::{Context, Event, FocusDirection, Id, Key, LayerId, Ui};
+use egui::{Context, Event, FocusDirection, Id, Key, LayerId, Ui, WidgetRect};
 
 use super::focus::focused_at_start;
 use super::kept::{keep, kept};
@@ -23,6 +23,24 @@ pub(crate) struct DrawnLate {
 /// The controls of the last frame that take the focus with Tab.
 #[derive(Clone)]
 struct Stops(Vec<Id>);
+
+/// The controls that come before this one in the order of Tab, although they are drawn behind it.
+#[derive(Clone)]
+struct ComeBefore(Vec<Id>);
+
+/// Controls in the order in which Tab goes through them. egui knows only that in which they were drawn.
+pub(super) fn in_tab_order(ctx: &Context, drawn: Vec<WidgetRect>) -> Vec<WidgetRect> {
+    let mut order: Vec<WidgetRect> = Vec::with_capacity(drawn.len());
+    let mut left = drawn;
+    while !left.is_empty() {
+        let next = left.remove(0);
+        if let Some(ComeBefore(late)) = kept::<ComeBefore>(ctx, next.id) {
+            order.extend(left.extract_if(.., |widget| late.contains(&widget.id)));
+        }
+        order.push(next);
+    }
+    order
+}
 
 impl DrawnLate {
     /// Called where the controls stand in the order.
@@ -86,6 +104,7 @@ impl DrawnLate {
             } else {
                 self.stay(&ctx, before, &stops, layer);
             }
+            keep(&ctx, before, ComeBefore(stops.clone()));
         }
         keep(&ctx, self.id, Stops(stops));
         drawn
