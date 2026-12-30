@@ -1,10 +1,12 @@
 //! Which part of a frame a text field reads. A slow frame may hold letters, a press on something else and letters again.
 //! egui moves the focus only while it draws, so a `TextEdit` would lose them or give them to the wrong field.
 
-use egui::{Context, Event, FocusDirection, Id, Key, Modifiers, Pos2, SurrenderFocusOn, WidgetRect};
+use egui::{Context, Event, FocusDirection, Id, Key, Modifiers, Pos2, WidgetRect};
 
 use super::super::focus::{focus_by_pointer, focused_at_start};
 use super::super::kept::{keep, kept};
+use super::pointer::Pointer;
+use super::typing::changes_the_text;
 
 /// An event that moves the focus, for one field.
 #[derive(Clone, Copy, PartialEq)]
@@ -50,29 +52,19 @@ impl Share {
     /// It goes by the places of the last frame, which the user has seen. A press on a Label or on the text of an Input
     /// Group gives the focus only in the next frame, and so does Shift and Tab: what comes behind it in this one is
     /// read by nobody.
-    pub fn of(ctx: &Context, id: Id) -> Option<Self> {
+    pub fn of(ctx: &Context, id: Id, pointer: Pointer) -> Option<Self> {
         let events = ctx.input(|input| input.events.clone());
         let tab = kept::<TabbedAt>(ctx, Id::unique("pickman tab"));
         let tab = tab.filter(|TabbedAt(pass, _)| *pass == ctx.cumulative_pass_nr());
         let now = ctx.memory(|memory| memory.focused());
-        let gives_up = ctx.options(|options| options.input_options.surrender_focus_on);
         let is_over = ctx.interaction_snapshot(|now| now.hovered.contains(&id));
         let (is_press, is_click, is_touch) = ctx.input(|input| {
-            let pointer = &input.pointer;
-            (
-                pointer.any_pressed(),
-                pointer.any_click(),
-                input.has_touch_screen(),
-            )
+            let (is_press, is_click) = (input.pointer.any_pressed(), input.pointer.any_click());
+            (is_press, is_click, input.has_touch_screen())
         });
         // A finger that goes down may still scroll.
         let counts = is_click || !is_touch;
-        let surrenders = !is_over
-            && match gives_up {
-                SurrenderFocusOn::Presses => is_press,
-                SurrenderFocusOn::Clicks => is_click,
-                SurrenderFocusOn::Never => false,
-            };
+        let surrenders = pointer.leaves && !is_over;
         let had = now == Some(id) || focused_at_start(ctx) == Some(id);
         let reads = now == Some(id) && !surrenders;
 
@@ -167,17 +159,11 @@ impl Share {
 
 /// Whether a text field does something with an event.
 fn is_typed(event: &Event) -> bool {
-    matches!(
+    let is_other = matches!(
         event,
-        Event::Key { pressed: true, .. }
-            | Event::Text(_)
-            | Event::Paste(_)
-            | Event::Copy
-            | Event::Cut
-            | Event::Ime(_)
-            | Event::AccessKitActionRequest(_)
-            | Event::MiddleClickPaste { .. }
-    )
+        Event::Key { pressed: true, .. } | Event::Copy | Event::AccessKitActionRequest(_)
+    );
+    is_other || changes_the_text(event) || matches!(event, Event::MiddleClickPaste { .. })
 }
 
 /// What the user has seen in this place that takes a press.

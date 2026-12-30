@@ -29,6 +29,8 @@ pub(super) struct Pointer {
     /// It is in the press area, or went down there and has not let go yet.
     is_inside: bool,
     is_foreign: bool,
+    /// A field that it is not over loses the focus by it.
+    pub leaves: bool,
     /// The `TextEdit` does not get to see it.
     pub is_hidden: bool,
 }
@@ -45,7 +47,7 @@ impl Pointer {
         let is_in = |at: Pos2| area.contains(at);
         let gives_up = ctx.options(|options| options.input_options.surrender_focus_on);
 
-        let (now, leaves) = ctx.viewport(|viewport| {
+        let now = ctx.viewport(|viewport| {
             let (input, hits) = (&viewport.input, &viewport.hits);
             let is_hit = [hits.click, hits.drag].iter().flatten().any(|hit| hit.id == id);
             for event in &input.events {
@@ -65,20 +67,19 @@ impl Pointer {
                 *press = None;
             }
             let is_over = input.pointer.interact_pos().is_some_and(is_in);
-            let now = Self {
+            Self {
                 area,
                 is_inside: held.map_or(is_over, |press| press.is_inside),
                 is_foreign: held.is_some_and(|press| press.is_foreign),
                 is_hidden: held.is_some_and(|press| press.is_foreign),
-            };
-            let leaves = match gives_up {
-                SurrenderFocusOn::Presses => input.pointer.any_pressed(),
-                SurrenderFocusOn::Clicks => input.pointer.any_click(),
-                SurrenderFocusOn::Never => false,
-            };
-            (now, leaves)
+                leaves: match gives_up {
+                    SurrenderFocusOn::Presses => input.pointer.any_pressed(),
+                    SurrenderFocusOn::Clicks => input.pointer.any_click(),
+                    SurrenderFocusOn::Never => false,
+                },
+            }
         });
-        if now.is_foreign && leaves {
+        if now.is_foreign && now.leaves {
             ctx.memory_mut(|memory| memory.surrender_focus(id));
         }
         now

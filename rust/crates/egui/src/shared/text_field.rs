@@ -216,7 +216,10 @@ impl TextField<'_> {
             .flatten();
         let group = InputGroupScope::of(ui);
         let lifts = group.as_ref().map_or(&[][..], |group| group.lifts(id));
-        let share = inside.is_enabled().then(|| Share::of(&ctx, id)).flatten();
+        let share = inside
+            .is_enabled()
+            .then(|| Share::of(&ctx, id, pointer))
+            .flatten();
         let events = self.change_events(&inside, id, &mut memory, &mut steps, lifts, share.as_ref());
         let mut pointer = pointer;
         if let Some(share) = &share {
