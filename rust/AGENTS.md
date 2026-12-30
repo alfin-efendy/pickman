@@ -298,6 +298,9 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   before they are drawn which Buttons are there, so nothing goes by those of the last frame: `stand_here` lets a stand-in
   take the focus, `show` hands it on to the first Button that takes it, and a step back is worked out once more behind
   them. The order for a screen reader is that in which the `Ui`s are made, not that in which something is drawn in them.
+  Whoever needs the order of Tab, as a panel does, asks `in_tab_order`: egui knows only the order of the drawing.
+- `FieldScope`, `InputGroupScope` and `ButtonRoom` stand in the stack of the `Ui`, so they end at a panel, which has a
+  layer of its own. `tests/it/panel_in_a_group.rs` holds that.
 - The frame of a group and the error of a Field hang on the id of the control, not on their own place. So they go with a
   control that has an `.id(…)` when a list gets another order. `text_frame_of` takes that id from `draw`.
 - Whatever hands its press on to another control, such as a label or the free room of a group, draws that control in
