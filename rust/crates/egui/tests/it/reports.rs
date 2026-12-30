@@ -7,8 +7,8 @@ use egui::{Context, Id, Ui};
 use pickman_egui::shared::FieldScope;
 use pickman_egui::theme::report;
 use pickman_egui::{
-    Button, ButtonSize, Color, Fonts, Icon, Label, RadioGroup, RadioGroupItem, Tabs, TabsItem, Theme, Toggle,
-    ToggleGroup, ToggleGroupItem,
+    Button, ButtonSize, Color, Fonts, Icon, Input, Label, RadioGroup, RadioGroupItem, Tabs, TabsItem,
+    Textarea, Theme, Toggle, ToggleGroup, ToggleGroupItem,
 };
 
 use crate::frames::{frame, rested};
@@ -134,6 +134,14 @@ fn a_group_without_a_name_is_one_line_unless_a_field_or_a_label_names_it() {
             let items = vec![ToggleGroupItem::new("a", "A")];
             ToggleGroup::new(items, &mut None).id(Id::unique(id)).show(ui);
         };
+        let text = |ui: &mut Ui, id: &str| {
+            Input::new(&mut String::new())
+                .id(Id::unique(("input", id)))
+                .show(ui);
+            Textarea::new(&mut String::new())
+                .id(Id::unique(("area", id)))
+                .show(ui);
+        };
         // These are named: by a Field, by a Label before them and by one after them.
         for ms in [16.0, 32.0] {
             frame(&ctx, ms, |ui| {
@@ -142,6 +150,7 @@ fn a_group_without_a_name_is_one_line_unless_a_field_or_a_label_names_it() {
                     ..FieldScope::default()
                 };
                 field.clone().show(ui, |ui| radio(ui, "in a field"));
+                field.clone().show(ui, |ui| text(ui, "in a field"));
                 field.show(ui, |ui| toggle(ui, "in a field too"));
                 Label::new("Speed").control(Id::unique("behind")).show(ui);
                 radio(ui, "behind");
@@ -154,6 +163,7 @@ fn a_group_without_a_name_is_one_line_unless_a_field_or_a_label_names_it() {
             frame(&ctx, ms, |ui| {
                 radio(ui, "alone");
                 toggle(ui, "alone too");
+                text(ui, "alone");
             });
         }
     });
@@ -164,6 +174,8 @@ fn a_group_without_a_name_is_one_line_unless_a_field_or_a_label_names_it() {
             "pickman: up to here nothing was wrong",
             "pickman: RadioGroup: it has no `label`, and neither a Field nor a Label names it.",
             "pickman: ToggleGroup: it has no `label`, and neither a Field nor a Label names it.",
+            "pickman: Input: it has no `label`, and neither a Field nor a Label names it.",
+            "pickman: Textarea: it has no `label`, and neither a Field nor a Label names it.",
         ]
     );
 }

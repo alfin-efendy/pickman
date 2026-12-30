@@ -182,6 +182,7 @@ impl<'a> Button<'a> {
                     ..states
                 }),
             };
+            let surface = surface.dimmed_with(ui, field.disabled);
             surface.paint(ui, id, rect);
 
             let own = look::label_color(&theme.colors, variant, states);
