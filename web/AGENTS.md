@@ -334,9 +334,16 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
   may move that in a callback of the next frame. What speaks is the region of `announce`, which `standBy` puts on the
   page before; the text that one sees has `aria-live="off"`. A focus counts when it comes into the control, not when it
   was there or goes from one entry to the next.
-- `heldPress` in `held-press.ts` binds a press to the element and to the name of what it began on, and calls it off when
-  that is disabled, renamed, moved from under the pointer or gone. `keepsPress` does so for Buttons, keys too. A click
-  without a pointer, as a script or a screen reader makes it, counts.
+- `held-press.ts` keeps one record of the gestures of each root, from the moment that a pointer or a key goes down until the
+  browser has sent its click, also while Fields and groups come and go. Never listen for a pointer beside it: a holder that
+  is new sees only half of a press. `heldPress(area, find)` asks it: `find` names what a press is for, first the element
+  and then all that makes it that one, and `allows(event, target)` says whether the event may press that now.
+  - A press is called off, and stays so until the next one, when what it is for is disabled, another one, gone, or away from
+    where it was, also by scrolling. Nothing is watched while nothing is held.
+  - What makes a control that one is the `id` of the application, or without one its name for a screen reader. So a Button
+    whose label counts seconds keeps its press only with an `id`. An `id` on another element is another control.
+  - A click that belongs to no gesture counts: that of a `<label>`, of a script and of a screen reader.
+  - Before the first group or Field is on the page, nobody keeps a record.
 - In an Input Group, the Buttons of both ends stand in the row of the frame itself, with `display: contents` around them,
   so that the widest of all gets narrower first. Between them stands one box with the rest, which begins with a third of the
   room. `flex: 10000 0 0px` with `max-width: max-content` is what fills them up from nothing, all alike.
@@ -344,11 +351,20 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
   text that may have less than a letter and the ellipsis. Both then show the ellipsis alone, which no browser does by itself.
 - A press beside the Input prevents `mousedown`, or the Input would lose the focus for a moment. So a selection cannot
   begin on a text of the group; one that begins elsewhere takes it along.
-- A panel on a Button of a group stands in the frame on the page, but takes nothing from it: `<Panel>` empties the scopes,
-  and what reads the pointer or a press in the frame leaves out what stands in `[popover]` or below `[data-buttons]`.
+- A panel on a Button of a group stands in the frame on the page, but takes nothing from it: `<Panel>` empties the scopes
+  and ends the tight room of the texts, and what reads the pointer, a key or a press in the frame asks `standsIn(area, element)`
+  of `roots.ts`, which leaves out what stands in `[popover]`.
+- Where the Buttons need more than there is, the frame scrolls while one of them has the focus, and only then
+  (`:has([data-buttons] :focus)`), so the row is back by itself. A browser scrolls to what is out of sight and not to what is
+  cut, so a script shows all of the Button that a key reaches. A frame narrower than its own paddings, which is 32 without
+  Buttons, is wider than its parent: a limit.
+- A server cannot count the elements at an end, so there each Button tells itself through the `join` of its Field scope. What
+  is no control of the kit is not counted before the scripts run. A Button before the Input is drawn anew when they come, and
+  the group gives its successor the focus that it had.
 - What a `ResizeObserver` does may not change the size of what it watches: the browser tells of an error of the page then.
   So the ellipsis alone lies over the letters, and asks for no room.
 - `field.spec.ts` and `input-group.spec.ts` run in three browsers. `fields-told.spec.ts` holds the tree for screen readers,
-  a finger and an Input that the browser has filled in, which only Chromium lets a test do. `a-field.svelte`,
+  a finger and an Input that the browser has filled in, which only Chromium lets a test do. `group-presses.spec.ts` has a
+  table of what may change under a press, for each way to press. `a-field.svelte`,
   `an-input-group.svelte` and `fields-in-a-list.svelte` are the applications around them. `panels-and-fields.spec.ts` tries
   both together with a Popover.
