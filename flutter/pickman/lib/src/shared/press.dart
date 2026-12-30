@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -300,11 +300,20 @@ class _PressableState extends State<Pressable> with FocusFromKey {
 /// A press on [child] that only leads to a control elsewhere, as one on a Label does. It counts when it ends
 /// on this too, where a new press would come to it then: not beside it, and not on something that lies over
 /// it, such as a Button. A list that scrolls takes it over. It is nothing to a screen reader.
+///
+/// It may also end on a [MetaData] with the same [piece], such as the Input beside a text of its group.
 class LeadingPress extends StatelessWidget {
-  const LeadingPress({super.key, required this.onPress, this.child});
+  const LeadingPress({
+    super.key,
+    required this.onPress,
+    this.piece,
+    this.child,
+  });
 
   /// Null while a press does nothing.
   final VoidCallback? onPress;
+
+  final Object? piece;
 
   final Widget? child;
 
@@ -320,7 +329,7 @@ class LeadingPress extends StatelessWidget {
     child: child,
   );
 
-  static bool _isMetAt(BuildContext context, Offset position) {
+  bool _isMetAt(BuildContext context, Offset position) {
     final result = HitTestResult();
     WidgetsBinding.instance.hitTestInView(
       result,
@@ -328,7 +337,12 @@ class LeadingPress extends StatelessWidget {
       View.of(context).viewId,
     );
     final own = context.findRenderObject();
-    return result.path.any((entry) => entry.target == own);
+    return result.path.any(
+      (entry) => switch (entry.target) {
+        RenderMetaData(:final metaData?) when metaData == piece => true,
+        final target => target == own,
+      },
+    );
   }
 }
 

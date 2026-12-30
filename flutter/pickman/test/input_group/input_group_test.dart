@@ -750,11 +750,13 @@ void main() {
           final frame = tester.getRect(inputGroup);
           final text = tester.getRect(find.text('per day'));
           final reset = tester.getRect(button('Reset'));
+          final first = tester.getRect(iconFound);
+          final letters = tester.getRect(caret);
           final isMirrored = direction == TextDirection.rtl;
-          final first = isMirrored ? frame.centerRight : frame.centerLeft;
+          final edge = isMirrored ? frame.centerRight : frame.centerLeft;
           final out = isMirrored ? const Offset(1, 0) : const Offset(-1, 0);
           for (final (name, from, to, counts) in [
-            ('out of the padding', first - out * 2, first + out * 3, false),
+            ('out of the padding', edge - out * 2, edge + out * 3, false),
             (
               'up from above a text',
               Offset(text.center.dx, frame.top + 2),
@@ -772,6 +774,12 @@ void main() {
               (isMirrored ? text.centerLeft : text.centerRight) + out * 2,
               (isMirrored ? reset.centerRight : reset.centerLeft) - out * 2,
               false,
+            ),
+            (
+              'from an icon to the letters of the Input',
+              (isMirrored ? first.centerLeft : first.centerRight) + out * 2,
+              (isMirrored ? letters.centerRight : letters.centerLeft) - out * 4,
+              true,
             ),
             (
               'from a text to the free room',

@@ -126,7 +126,8 @@ class _PmInputGroupState extends State<PmInputGroup> {
               input: InputGroupScope(
                 input: _input,
                 texts: texts.isEmpty ? null : texts.join(' '),
-                child: widget.input,
+                // A press on the ground may end on it too.
+                child: MetaData(metaData: _input, child: widget.input),
               ),
               before: [
                 if (start != null)
@@ -252,7 +253,7 @@ class _Ground extends StatelessWidget {
     listenable: input,
     builder: (context, _) => MouseRegion(
       cursor: input.isDisabled ? MouseCursor.defer : SystemMouseCursors.text,
-      child: LeadingPress(onPress: input.takeCaret),
+      child: LeadingPress(onPress: input.takeCaret, piece: input),
     ),
   );
 }
