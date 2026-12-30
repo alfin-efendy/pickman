@@ -170,7 +170,9 @@ gets, such as handles or a toolbar, the other gets there too.
   composition on Windows, macOS and Linux. The user decided so on 2026-12-30: keyboards such as Gboard keep ordinary
   words in composition, so that otherwise the first "Done" might do nothing. It stands in `_submitsWhileComposing`
   alone, and Flutter does not say what an input method does with its own Enter.
-- Enter leaves the focus, and puts the keyboard of a phone away.
+- After an Enter that submits, the kit leaves the focus alone and puts the keyboard of a phone away. An iPhone answers
+  that with `onConnectionClosed`, on which Flutter takes the focus away too. In a test nobody answers: do it with
+  `tester.testTextInput.closeConnection()`.
 - `TextFrame` is the frame of everything that looks like an Input. Its caller hands it a `TextFrameLook` from its look
   file and the states focus, error and disabled. It finds hover out by itself, moves when an error appears, dims once,
   and not inside a Field that is disabled.

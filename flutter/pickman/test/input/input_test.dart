@@ -336,23 +336,52 @@ void main() {
       expect(tester.writing.told, ['かな', '仮名']);
     }, variant: TargetPlatformVariant.all());
 
-    testWidgets('puts the keyboard of a phone away and leaves the focus', (
-      tester,
-    ) async {
+    /// How often the keyboard was put away.
+    int hides(WidgetTester tester) => tester.testTextInput.log
+        .where((call) => call.method == 'TextInput.hide')
+        .length;
+
+    // FlutterTextInputPlugin.mm answers a hide: the view gives up its place, and FlutterEngine.mm sends
+    // onConnectionClosed, on which Flutter takes the focus away. TextInputPlugin.java answers nothing.
+    testWidgets('puts the keyboard of a phone away, with which an iPhone takes '
+        'the focus', (tester) async {
       final focus = FocusNode();
       addTearDown(focus.dispose);
       await begin(tester, focusNode: focus);
       expect(tester.testTextInput.isVisible, isTrue);
       await tester.enter();
+      expect(submits, 1);
+      expect(hides(tester), 1);
       expect(tester.testTextInput.isVisible, isFalse);
+      // The kit itself leaves the focus alone.
       expect(focus.hasFocus, isTrue);
+      final isIPhone = defaultTargetPlatform == TargetPlatform.iOS;
+      if (isIPhone) {
+        tester.testTextInput.closeConnection();
+        await tester.pumpAndSettle();
+      }
+      expect(focus.hasFocus, !isIPhone);
+      expect(frameOf(control).line.width, isIPhone ? 1 : 2);
+
       await tester.pump(kDoubleTapTimeout);
       await tester.tap(control);
       await tester.pump();
+      expect(focus.hasFocus, isTrue);
       expect(tester.testTextInput.isVisible, isTrue);
       await tester.write('more');
       expect(tester.writing.told, ['more']);
     }, variant: TargetPlatformVariant.mobile());
+
+    testWidgets('that only ends a composition puts nothing away', (
+      tester,
+    ) async {
+      await begin(tester);
+      await tester.write('かな', composing: const TextRange(start: 0, end: 2));
+      await tester.enter();
+      // One that submits puts the keyboard of a phone away, and a computer has none.
+      expect(hides(tester), whileComposing());
+      expect(tester.testTextInput.isVisible, whileComposing() == 0);
+    }, variant: TargetPlatformVariant.all());
 
     testWidgets('keeps the focus on a computer too', (tester) async {
       final focus = FocusNode();

@@ -267,7 +267,8 @@ class _EditableFieldState extends State<EditableField>
     // It has only ended the composition.
     if (isComposing && !_submitsWhileComposing) return;
     if (_isOnPhone) {
-      // As the platform does it. A press on the field brings the keyboard back.
+      // The focus stays with an Android phone. An iPhone answers that its keyboard is gone, and Flutter then
+      // takes the focus away. A press on the field brings back both.
       SystemChannels.textInput.invokeMethod<void>('TextInput.hide').ignore();
     }
     if (!widget.readOnly) widget.onSubmit?.call();
