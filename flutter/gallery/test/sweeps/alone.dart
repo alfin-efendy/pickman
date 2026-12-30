@@ -114,19 +114,18 @@ class Alone {
   }
 
   /// There is a text in the clipboard. In a test the system would never answer whether there is one, and the
-  /// toolbar of a text field waits for that.
+  /// toolbar of a text field waits for that. Every other question goes where it went before.
   static void _fillClipboard(WidgetTester tester) {
     final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async => switch (call.method) {
-        'Clipboard.hasStrings' => {'value': true},
-        _ => null,
+    final MethodChannel(:name, :codec) = SystemChannels.platform;
+    messenger.setMockMessageHandler(
+      name,
+      (message) async => switch (codec.decodeMethodCall(message).method) {
+        'Clipboard.hasStrings' => codec.encodeSuccessEnvelope({'value': true}),
+        _ => messenger.delegate.send(name, message),
       },
     );
-    addTearDown(
-      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
-    );
+    addTearDown(() => messenger.setMockMessageHandler(name, null));
   }
 
   /// Takes the steps of the example and lets its motion end. A part that the last step holds down

@@ -146,6 +146,48 @@ void main() {
     expect(seen.at(_x, _y), _blue);
   });
 
+  group('no other answer looks like that one:', () {
+    testWidgets('another question to the system has none', (tester) async {
+      for (final ask in <Future<bool> Function()>[
+        () async =>
+            await SystemChannels.platform.invokeMethod<Object?>(
+              'Clipboard.hasSomething',
+            ) ==
+            null,
+        () async => await Clipboard.getData(Clipboard.kTextPlain) == null,
+      ]) {
+        final seen = await see(
+          tester,
+          exampleOf((_, _) => _Pasteable(ask: ask)),
+        );
+        expect(seen.at(_x, _y), _red);
+      }
+    });
+
+    for (final (answer, color) in [(null, _red), (false, _green)]) {
+      testWidgets('the system says $answer', (tester) async {
+        final messenger = tester.binding.defaultBinaryMessenger;
+        if (answer != null) {
+          messenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            (_) async => {'value': answer},
+          );
+          addTearDown(
+            () => messenger.setMockMethodCallHandler(
+              SystemChannels.platform,
+              null,
+            ),
+          );
+        }
+        await tester.pumpWidget(const _Pasteable());
+        await tester.pump();
+        await tester.pump();
+        final box = tester.widget<ColoredBox>(find.byType(ColoredBox));
+        expect(box.color, color);
+      });
+    }
+  });
+
   testWidgets('shows all motion at its end', (tester) async {
     final example = exampleOf((_, _) => const _OnItsWay());
     final seen = await see(tester, example);
@@ -300,7 +342,9 @@ void main() {
 
 /// Red until the system says what the clipboard holds, green without a text and blue with one.
 class _Pasteable extends StatefulWidget {
-  const _Pasteable();
+  const _Pasteable({this.ask = Clipboard.hasStrings});
+
+  final Future<bool> Function() ask;
 
   @override
   State<_Pasteable> createState() => _PasteableState();
@@ -312,9 +356,7 @@ class _PasteableState extends State<_Pasteable> {
   @override
   void initState() {
     super.initState();
-    Clipboard.hasStrings().then(
-      (has) => setState(() => _color = has ? _blue : _green),
-    );
+    widget.ask().then((has) => setState(() => _color = has ? _blue : _green));
   }
 
   @override
