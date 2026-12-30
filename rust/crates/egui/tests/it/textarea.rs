@@ -250,6 +250,35 @@ fn tab_goes_to_the_next_control_and_enter_adds_a_line() {
 }
 
 #[test]
+fn shift_and_enter_add_a_line_as_on_the_other_platforms() {
+    let notes = RefCell::new("one".to_owned());
+    let mut stage = Stage::open(|ui| {
+        show(ui, &notes);
+    });
+    stage.key(Key::Tab);
+    let with = |modifiers| Event::Key {
+        key: Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers,
+    };
+    stage.frame(0.0, vec![with(Modifiers::SHIFT)]);
+    assert_eq!(
+        *notes.borrow(),
+        "one
+"
+    );
+    // This is a shortcut of the application.
+    stage.frame(0.0, vec![with(Modifiers::CTRL | Modifiers::COMMAND)]);
+    assert_eq!(
+        *notes.borrow(),
+        "one
+"
+    );
+}
+
+#[test]
 fn it_has_the_states_of_an_input_and_moves_at_an_error() {
     let notes = RefCell::new("one".to_owned());
     let error = Cell::new(false);
