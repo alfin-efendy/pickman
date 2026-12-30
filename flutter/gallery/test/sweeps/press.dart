@@ -81,11 +81,13 @@ List<_Control> _controlsOn(WidgetTester tester) {
   final ofDetectors = <RenderPointerListener>{};
   // Those of a detector that takes a tap from what lies under it.
   final tapped = <RenderPointerListener>{};
+  final watches = <RenderPressWatch>[];
   void visit(Element element) {
     if (element is RenderObjectElement) {
       final object = element.renderObject;
+      if (object is RenderPressWatch) watches.add(object);
       if (_nodeOf(object) case final node? when !controls.containsKey(node)) {
-        final control = _Control(view, Access(node), object);
+        final control = _Control(view, Access(node), object, watches);
         if (control.isOne) controls[node] = control;
       }
       if (object is RenderPointerListener &&
@@ -220,11 +222,14 @@ bool _isOfScrollable(Element detector) {
 }
 
 class _Control {
-  _Control(this.view, this.access, this.object);
+  _Control(this.view, this.access, this.object, this.watches);
 
   final RenderView view;
   final Access access;
   final RenderObject object;
+
+  /// Every watch on the page.
+  final List<RenderPressWatch> watches;
 
   /// What hears a press on it.
   final Set<RenderPointerListener> listeners = {};
@@ -334,9 +339,24 @@ class _Control {
   bool _covers(_Control other) {
     final middle = other._middle!;
     if (!other._shown.contains(middle)) return false;
-    final result = HitTestResult();
-    view.hitTest(result, position: middle);
+    final result = _hitAt(middle);
     return _takes(result) && !other._takes(result);
+  }
+
+  /// What a press at this point of the page meets. An open panel that closes with a press outside keeps one
+  /// beside a small control from this meanwhile. That says nothing of the size of the control, so here each
+  /// watch leaves it to it.
+  HitTestResult _hitAt(Offset point) {
+    final kept = [for (final watch in watches) (watch, watch.leaves)];
+    for (final watch in watches) {
+      watch.leaves = (_) => true;
+    }
+    final result = HitTestResult();
+    view.hitTest(result, position: point);
+    for (final (watch, leaves) in kept) {
+      watch.leaves = leaves;
+    }
+    return result;
   }
 
   /// Finds out what around it is its own, once every control has its listeners.
@@ -383,23 +403,18 @@ class _Control {
   bool _gets(Offset point) {
     if (!_wants(point)) return false;
     if (!_shown.contains(point)) return true;
-    final result = HitTestResult();
-    view.hitTest(result, position: point);
+    final result = _hitAt(point);
     if (_takes(result)) return true;
     final reached = {for (final entry in result.path) entry.target};
     final isCovered = reached.any(
-      (target) => target is RenderObject && _isInLayerAbove(target),
+      (target) =>
+          target is RenderObject &&
+          _isOverlay(target.parent) &&
+          target != _layer,
     );
     return isCovered ||
         _others.any((other) => other.listeners.any(reached.contains));
   }
-
-  /// Whether it stands in an entry of the overlay that does not hold this control. A panel there may hear a
-  /// press on the page without hiding the page, as one does that closes with it.
-  bool _isInLayerAbove(RenderObject target) => switch (_layerOf(target)) {
-    final layer? => !_isIn(layer, listeners.first),
-    null => false,
-  };
 
   bool _hears(HitTestResult result) =>
       result.path.any((entry) => listeners.contains(entry.target));
