@@ -19,6 +19,7 @@ const contract: Contract = {
     checked: { type: "boolean" },
     open: { type: "boolean", default: false, event: "onOpenChange" },
     opens: { type: "string" },
+    nothing: { type: "boolean" },
   },
   parts: { control: {}, panel: {}, row: {} },
   access: { role: "none" },
@@ -35,6 +36,8 @@ type Trial = Omit<Example, "name" | "with" | "only"> & {
   start?: (root: HTMLElement) => unknown
   /** What it does each time that `open` is set, with its panel. What it gives back is called when that goes. */
   opens?: (panel: HTMLElement) => unknown
+  /** It takes `open` and shows nothing for it. */
+  nothing?: boolean
   isByHand?: boolean
 }
 
@@ -49,7 +52,7 @@ export const test = base.extend<object, { trial: TrialPage; render: Render }>({
   trial: [
     async ({ playwright: _ }, use) => {
       const asked = { bundle: await bundle("tests/sweeps/trial/page.ts"), contract, component: "trial" }
-      await use(({ html, start, opens, isByHand = false, ...example }) => ({
+      await use(({ html, start, opens, nothing, isByHand = false, ...example }) => ({
         page: "trial",
         example: {
           name: "one",
@@ -58,6 +61,7 @@ export const test = base.extend<object, { trial: TrialPage; render: Render }>({
             ...(html !== undefined && { html }),
             ...(start && { start: String(start) }),
             ...(opens && { opens: String(opens) }),
+            ...(nothing && { nothing }),
           },
         },
         asked,

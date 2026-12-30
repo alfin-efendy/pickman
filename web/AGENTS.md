@@ -213,11 +213,13 @@ how they go together.
 ## The panels of the web
 
 `web/svelte/src/shared/panel.svelte` is the base of everything that opens over the page. Popover shows how a component
-uses it: the class with the look, the role and the movement come from the caller.
+uses it.
 
-- `<Panel {open} {trigger} {control} {motion} place={placed(trigger, side, align)} onClose={…}>` never closes itself. It
-  asks with `onClose(why)`, and the caller changes `open` and tells its event. `why` is `escape`, `outside`, `tab` or `gone`.
-  `kind` is its place in the stack. The other attributes go to the element that is drawn.
+- What is special about a panel comes from its caller: the class with the look, the role and the label, the movement,
+  `firstFocus` and `onTabOut`. Without `firstFocus` a panel leaves the focus where it is, and without `onTabOut` nothing
+  happens when Tab leads out of it. `kind` is its place in the stack, and so also on the screen.
+- `<Panel {open} … onClose={(why) => …}>` never closes itself. It asks, and the caller changes `open` and tells its event.
+  `why` is `escape`, `outside`, or `gone` when the panel around it leaves.
 - `Presence` in `behavior/presence.ts` says `entering`, `open`, `leaving` or `gone`. It has no state but the values of
   its movements, so it turns round by itself. Start each `moving(…)` at `startOf(passage, open)`, and call `follow()`
   when `open` has changed.
@@ -227,9 +229,13 @@ uses it: the class with the look, the role and the movement come from the caller
   browser works out the room beside it once, and Firefox 162 does so as if the page had not scrolled.
 - `placed.css` says all of the place. The caller sets `--pm-panel-offset` on the panel and `--pm-panel-edge` around it.
   Which side it really is only a script can tell: `place.growth(box)`. A panel that stands beside nothing, such as a
-  Dialog, gives `Panel` a `place` of its own, without `follow`.
-- A panel moves along its trigger to stay in the window, but never past it. Once it has gone to the other side, it
-  stays there as long as it has room there.
+  Dialog, gives `Panel` a `place` of its own, without `follow` and `settle`.
+- Whatever changes the room of a panel or its content ends in `settle()` of `Panel`. A panel that is too long for both
+  sides keeps its side and its height in between. Otherwise Chromium and WebKit draw it in its full height for a
+  moment, and the user is at its start again.
+- A panel moves along its trigger to stay in the window, but never past it: with a trigger out of the window it
+  leaves too. The keyboard of a phone is the exception, and the panel stays above it.
+- `--pm-safe-top`, `-right`, `-bottom` and `-left` are what a device takes of the window, from `env(safe-area-inset-…)`.
 - `panelStack` in `panel-stack.ts` knows the open panels, and `hasModal`. It alone listens for Escape and for a press
   outside, and gives each to the topmost that takes it. A panel without `onEscape` or `onPressOutside` lets it through. A
   key that something in the panel has used (`preventDefault`) closes nothing.
@@ -238,5 +244,8 @@ uses it: the class with the look, the role and the movement come from the caller
   around it. Whoever wants both, such as a Tooltip around the Button of a Popover, reads the outer one first and hands it on.
 - `Panel` empties the scope of a Field and of a trigger for what stands in it. A new scope around a control gets its
   line there too. A `<fieldset disabled>` around the trigger still reaches the panel, because HTML does that.
+- On its live page in the gallery an example starts closed, because several open panels would cover each other. Alone,
+  for a case, a picture or a sweep, it is as `design/gallery/` says. `live` in `pages.ts` does so. The first example
+  takes `open` as a property for it.
 - `sweeps/leaks.ts` opens the first example of a page that a step can set, if its contract has `open`, 200 times. It takes
   about half a minute. What it counts has to be the same afterwards, to the last one.

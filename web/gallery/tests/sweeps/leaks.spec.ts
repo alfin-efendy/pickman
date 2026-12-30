@@ -12,7 +12,28 @@ test.describe("a panel leaves something behind", () => {
     const [fault, ...others] = await leaksOf(browser, trial({ opens }))
     const [, before, after] = /^it had (\d+) listeners, and has (\d+) after 200 openings$/.exec(fault!)!
     expect(Number(after) - Number(before)).toBe(TIMES)
-    expect(others).toEqual([])
+    expect(others).toEqual([expect.stringMatching(/ listeners asked for and not taken back, /)])
+  })
+
+  test("a listener for one of three openings only", async ({ browser, trial }) => {
+    const opens = () => {
+      const { openings = 0 } = window as never as { openings?: number }
+      Object.assign(window, { openings: openings + 1 })
+      if (openings % 3 === 0) window.addEventListener("resize", () => {})
+    }
+    const [fault] = await leaksOf(browser, trial({ opens }))
+    expect(fault).toMatch(/^it had \d+ listeners, and has \d+ after 200 openings$/)
+  })
+
+  test("one and the same listener, which a browser takes only once", async ({ browser, trial }) => {
+    const opens = () => {
+      const { hear = () => {} } = window as never as { hear?: () => void }
+      Object.assign(window, { hear })
+      window.addEventListener("resize", hear)
+    }
+    expect(await leaksOf(browser, trial({ opens }))).toEqual([
+      `it had ${BEFORE} listeners asked for and not taken back, and has ${BEFORE + TIMES} after 200 openings`,
+    ])
   })
 
   test("a timer that is still to come", async ({ browser, trial }) => {
@@ -51,13 +72,20 @@ test.describe("a panel leaves something behind", () => {
   })
 })
 
+test("a page on which nothing opens at all is a fault", async ({ browser, trial }) => {
+  expect(await leaksOf(browser, trial({ nothing: true }))).toEqual(["nothing opened when `open` was set"])
+})
+
 test("a panel that takes back all that it began leaves nothing behind", async ({ browser, trial }) => {
   const opens = () => {
     const hear = () => {}
     window.addEventListener("resize", hear)
+    const ends = new AbortController()
+    window.addEventListener("resize", hear, { capture: true, signal: ends.signal })
     const timer = setTimeout(hear, 1e9)
     return () => {
       window.removeEventListener("resize", hear)
+      ends.abort()
       clearTimeout(timer)
     }
   }
