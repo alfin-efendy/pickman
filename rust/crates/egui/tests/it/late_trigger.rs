@@ -48,6 +48,8 @@ struct App {
     /// Whether a text field stands in the first panel. Then keys and presses have their turns in any case.
     has_text: bool,
     turns: Cell<Turns>,
+    /// Whether the application opens again what the user has closed.
+    refuses: Cell<bool>,
     open: [Cell<bool>; 3],
     text: RefCell<String>,
     heard: RefCell<Vec<String>>,
@@ -69,6 +71,7 @@ impl App {
             is_reversed,
             has_text,
             turns: Cell::default(),
+            refuses: Cell::default(),
             open: Default::default(),
             text: RefCell::default(),
             heard: RefCell::default(),
@@ -145,7 +148,7 @@ impl App {
                 }
             })
         });
-        self.open[at].set(open);
+        self.open[at].set(open || self.refuses.get());
         for PopoverEvent::OpenChange(to) in answer.inner.events {
             self.hear(format!("{name}={to}"));
         }
@@ -212,6 +215,10 @@ impl App {
     /// Holds the trigger of the topmost one while that `turns`, and sends these frames.
     fn after(&self, stage: &mut Stage<'_>, held: &Held, turns: Turns, frames: &[Vec<Event>]) -> Came {
         self.opens(stage);
+        self.after_opening(stage, held, turns, frames)
+    }
+
+    fn after_opening(&self, stage: &mut Stage<'_>, held: &Held, turns: Turns, frames: &[Vec<Event>]) -> Came {
         let trigger = format!("{}.control", NAMES[self.top()]);
         if held.is_key {
             let id = stage.id_of(&trigger);
@@ -370,4 +377,41 @@ fn whatever_becomes_of_the_trigger_what_comes_behind_the_lift_acts_in_its_turn()
             }
         }
     }
+}
+
+/// With one pass, the panel is out of the stack until the application shows it again.
+#[test]
+fn it_does_so_too_when_the_application_has_just_refused_a_close() {
+    let app = App::new(Stand::Beside(1), false, false);
+    let (mut stage, at) = app.stage(1);
+    let [mouse, ..] = &HOLDS;
+    let lift = (mouse.lift)(at);
+    let escape = || key(Key::Escape);
+    let mut after = |frames: &[Vec<Event>]| {
+        app.refuses.set(false);
+        app.opens(&mut stage);
+        app.refuses.set(true);
+        app.after_opening(&mut stage, mouse, Turns::Disabled, frames)
+    };
+    let one_by_one = after(&[escape(), lift.clone(), escape()]);
+    assert_eq!(one_by_one.heard, ["left=false", "left=false"]);
+    let at_once = after(&[escape(), [lift, escape()].concat()]);
+    assert_eq!(at_once, one_by_one);
+}
+
+/// The trigger is pressed with Space too, but not while the focus is in a text field.
+#[test]
+fn a_space_in_a_text_ends_no_frame() {
+    let app = App::new(Stand::Beside(1), false, true);
+    let (mut stage, _) = app.stage(2);
+    let field = stage.id_of("text.control");
+    stage.ctx.memory_mut(|memory| memory.request_focus(field));
+    stage.rest();
+    let types = |key: Key, text: &str| {
+        let text = Event::Text(text.to_owned());
+        vec![key_event(key, true, false), text, key_event(key, false, false)]
+    };
+    let events = [types(Key::A, "a"), types(Key::Space, " "), types(Key::B, "b")].concat();
+    stage.frame(100.0, events);
+    assert_eq!(*app.text.borrow(), "a b");
 }

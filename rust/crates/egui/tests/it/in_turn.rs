@@ -371,6 +371,10 @@ fn a_word_of_an_input_method_belongs_to_the_field_in_which_it_was_typed() {
             let open = vec![composed("ni")];
             let came = page.after(stage, "one", &[[open, press.clone()].concat()]);
             assert_eq!(came.heard, ["one=ni", "below"], "{passes} passes");
+            // A letter over the word ends it, and Enter is for the text again.
+            let over = [vec![composed("ni")], letter(Key::A), key(Key::Enter)].concat();
+            let came = page.after(stage, "one", &[over]);
+            assert_eq!(came.heard, ["one=ni", "one=a", "one submits"], "{passes} passes");
             // An Enter submits once, and before the press.
             let submits = [letter(Key::A), key(Key::Enter), press].concat();
             let came = page.after(stage, "one", &[submits]);
@@ -490,6 +494,24 @@ fn what_waits_for_the_next_frame_asks_for_it_and_comes_before_what_that_brings()
         stage.frame(4.0, Vec::new());
         assert_eq!(*page.heard.borrow(), ["one=a", "two=b", "two=bc"]);
     });
+}
+
+/// egui takes the focus with Escape from a field that has got it only in the last frame.
+#[test]
+fn escape_leaves_the_focus_in_a_field_that_was_pressed_in_the_same_frame() {
+    for passes in [2, 1] {
+        page(passes, |page, stage| {
+            for (start, field) in [("one", "two"), ("two", "two"), ("one", "area"), ("area", "area")] {
+                let press = click(stage.part(&format!("{field}.control")).center());
+                let events = [press, letter(Key::A), key(Key::Escape), letter(Key::B)].concat();
+                let came = page.after(stage, start, &[events]);
+                let wanted = ["a", "ab"].map(|text| format!("{field}={text}"));
+                assert_eq!(came.heard, wanted, "from {start}, {passes} passes");
+                let focus = format!("{field}.control");
+                assert_eq!(came.focus, Some(focus), "from {start}, {passes} passes");
+            }
+        });
+    }
 }
 
 /// The press brings the field itself, and it stands nowhere before.
