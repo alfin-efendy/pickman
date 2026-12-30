@@ -121,7 +121,8 @@ impl Composition {
                 self.is_lost = false;
             }
             // It takes the place of the letters. `Walk::go` of the panels has to say the same.
-            Event::Text(_) | Event::Paste(_) => {
+            Event::Text(text) if matches!(text.as_str(), "\n" | "\r") => (),
+            Event::Text(text) | Event::Paste(text) if !text.is_empty() => {
                 self.letters = None;
                 self.has_ended = false;
             }

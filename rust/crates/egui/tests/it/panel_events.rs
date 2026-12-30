@@ -1093,6 +1093,34 @@ fn escape_after_the_application_ends_a_composition_closes_the_panel() {
     assert_eq!(*text.borrow(), "new");
 }
 
+#[test]
+fn an_empty_paste_or_text_does_not_end_a_composition_for_escape() {
+    for empty in [
+        Event::Paste(String::new()),
+        Event::Text(String::new()),
+        Event::Text("\n".into()),
+        Event::Text("\r".into()),
+        Event::Text("\r\n".into()),
+    ] {
+        let (text, page, one) = (RefCell::new(String::new()), Page::default(), popover(false));
+        let mut stage = Stage::open(|ui| {
+            one.show(&page, ui, |ui| {
+                Input::new(&mut text.borrow_mut()).label("Name").show(ui);
+            });
+        });
+        one.opens(&mut stage);
+        let word = egui::ImeEvent::Preedit {
+            text: "ni".into(),
+            active_range_chars: None,
+        };
+        stage.frame(16.0, vec![Event::Ime(word)]);
+        assert_eq!(*text.borrow(), "ni");
+        stage.frame(16.0, both(vec![empty.clone()], key(Key::Escape)));
+        one.assert(&stage, &[], true, &format!("{empty:?}"));
+        assert_eq!(*text.borrow(), "");
+    }
+}
+
 /// A letter or a paste takes the place of the unfinished word. So the word is over, and Escape belongs to the panel.
 #[test]
 fn escape_after_a_text_in_place_of_a_word_closes_the_panel() {

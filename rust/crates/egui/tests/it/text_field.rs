@@ -567,6 +567,17 @@ fn a_composition_ends_when_the_field_becomes_read_only() {
 }
 
 #[test]
+fn an_empty_paste_or_text_does_not_end_a_composition_for_enter() {
+    for empty in [Event::Paste(String::new()), text(""), text("\n"), text("\r")] {
+        let name = Name::default();
+        let mut stage = name.open();
+        stage.frame(0.0, vec![preedit("ni")]);
+        stage.frame(16.0, vec![empty.clone(), enter()]);
+        assert_eq!(name.events.take(), [changed("ni")], "{empty:?}");
+    }
+}
+
+#[test]
 fn only_the_key_that_ends_a_composition_submits_nothing() {
     // In one slow frame, a word, its key and another Enter.
     for (events, fired) in [
