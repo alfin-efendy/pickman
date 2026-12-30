@@ -173,10 +173,22 @@ gets, such as handles or a toolbar, the other gets there too.
 - After an Enter that submits, the kit leaves the focus alone and puts the keyboard of a phone away. An iPhone answers
   that with `onConnectionClosed`, on which Flutter takes the focus away too. In a test nobody answers: do it with
   `tester.testTextInput.closeConnection()`.
+- `_Gestures` changes two gestures of Flutter: a tap puts the caret at the finger also on an iPhone, and a long press
+  selects a word also in a text that has the focus on an iPhone and a Mac. Another change of a gesture belongs there.
+- `EditableText` leaves these to its caller, and nothing fails when they are forgotten:
+  - without `enableSuggestions`, an Android phone shows the keyboard of a password in place of the one for the kind.
+    Only a password turns it off. A test of the keyboard compares the whole request, with `request()` of `text_stage.dart`;
+  - another kind of keyboard reaches a field that has the focus only through a new connection. `_kind` holds what asks
+    for one, so a new option that the keyboard is chosen by goes in there;
+  - another focus node does not take the focus over, and the old connection goes on typing. `_moveFocus` sees to both;
+  - undo, redo and the exchange of two letters change a text that is read only. `_changes` shuts them, and `_NoHistory`
+    the undo of an iPhone, which asks no action.
+- A press area of 48 stands around the control, for a Textarea of one row.
 - `TextFrame` is the frame of everything that looks like an Input. Its caller hands it a `TextFrameLook` from its look
   file and the states focus, error and disabled. It finds hover out by itself, moves when an error appears, dims once,
   and not inside a Field that is disabled.
 - An Input Group makes a `GroupedInput`, gives it to its `TextFrame` as `input` and puts an `InputGroupScope` with it
   around the Input alone. The frame then has the states of the Input in the same frame, because everything that they
   change there is only painted. A widget that builds from them listens to the `GroupedInput` itself, which tells after
-  the frame. `takeCaret()` is the press on a text or an icon of the group.
+  the frame. `takeCaret()` is the press on a text or an icon of the group, and leaves nothing selected. Another Input in
+  the same `GroupedInput` passes through `states` null, on which the frame ends its movement.

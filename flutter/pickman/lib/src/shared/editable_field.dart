@@ -42,7 +42,9 @@ typedef Rows = ({int least, int most});
 /// - the text of the application: what the user changes is told, and the next frame shows [value] again;
 /// - a press, a double and a triple one, a long one and a drag, anywhere in the frame;
 /// - the name and the states for a screen reader, with what a Field, a Label and an Input Group say;
-/// - Enter, which submits only when an input method does not need it.
+/// - Enter, which submits, and on a computer only ends the composition of an input method;
+/// - the focus and the keyboard, which stay when it gets another focus node or a text of another kind;
+/// - a text that is read only for undo as well.
 ///
 /// It has no handles and no toolbar. Both are given to the [EditableText] in here, and both of its
 /// callers get them from here.
