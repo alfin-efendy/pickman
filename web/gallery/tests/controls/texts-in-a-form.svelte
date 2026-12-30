@@ -22,7 +22,14 @@
 </script>
 
 <form onsubmit={send}>
-  <Input label="Address" kind="email" name="address" bind:value={address} onValueChange={onPress} {disabled} />
+  <Input
+    label="Address"
+    kind="email"
+    name="address"
+    bind:value={address}
+    onValueChange={onPress}
+    {disabled}
+  />
   <Textarea
     data-part="other"
     label="Notes"

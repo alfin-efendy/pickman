@@ -30,5 +30,4 @@ const KEY = Symbol("pickman input group")
 export const setInputGroupScope = (scope: InputGroupScope | undefined): void => void setContext(KEY, scope)
 
 /** The Input Group around this Input, or nothing. Call it while the component starts. */
-export const inputGroupScope = (): InputGroupScope | undefined =>
-  getContext<InputGroupScope | undefined>(KEY)
+export const inputGroupScope = (): InputGroupScope | undefined => getContext<InputGroupScope | undefined>(KEY)

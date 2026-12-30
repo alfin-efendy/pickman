@@ -12,7 +12,8 @@
   }
 
   [data-text-field] {
-    caret-color: var(--pm-color-foreground);
+    /* The colour of the text, which a browser changes on the ground that it gives to what it has filled in. */
+    caret-color: currentcolor;
     /* Safari has a colour of its own for what is disabled. */
     -webkit-text-fill-color: currentcolor;
   }

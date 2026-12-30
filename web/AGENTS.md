@@ -209,3 +209,24 @@ how they go together.
   snippet of the component itself, so that another snippet of the application shows too.
 - A part of an entry carries the value of that entry, as in `icon/light`, `chosenText/light` and `label/light`. The
   one pill of a row is `pill`, and with several choices each is `pill/light`.
+
+## The text fields of the web
+
+Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Input Group, Select and Combobox.
+
+- `<TextFrame>` in `text-frame.svelte` is the frame: the line, the ring, the width, and the movement when an error
+  appears. It draws no element. Its snippet gets `frame`, which goes behind `{...rest}` on the element that is the
+  frame. The class of that element brings the look, such as `pm-input-control`, and the caller says `isFocused`,
+  `isInvalid` and `isOff`. The pointer it finds itself, and whether a Field dims already too.
+- The ring is an `outline` that is there all the time, clear without an error, so that it can fade both ways.
+- `textField({ … })` in `text-field.svelte.ts` is what an `<input>` and a `<textarea>` share. `{...text.control}` goes
+  behind `{...rest}` and before `{...frame}`. The text is written by it alone, never with `value` or `bind:value` in
+  the markup: it keeps the caret, leaves a composition alone, and takes over what the user typed before the scripts
+  ran. `defaultValue={text.start}` is what a server renders and what a reset brings back.
+- `inputGroupScope()` in `input-group-scope.ts` tells an Input that a group stands around it. The group puts the
+  Input into `<GroupedInput bind:input>` and reads `input.isFocused`, `.isInvalid` and `.isOff`, also on a server.
+  `input.focus()` is for a press beside the text. A panel calls `setInputGroupScope(undefined)` for what stands in it.
+- A Textarea grows by `field-sizing`. A browser without it gets the attribute `rows`, which `textarea/rows.ts`
+  counts. A test tries that way in every browser with `field-sizing: fixed !important`.
+- `web/gallery/tests/text-fields.spec.ts` runs in three browsers. `text-input.spec.ts` holds what only Chromium
+  lets a test do: the tree for screen readers, a composition, the clipboard, a drag and a field filled in by the browser.

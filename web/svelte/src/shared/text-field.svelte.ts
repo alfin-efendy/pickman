@@ -18,6 +18,12 @@ import { onReset } from "./reset"
 
 type Field = HTMLInputElement | HTMLTextAreaElement
 
+/** What the application itself may say to a screen reader. */
+type Announced = Pick<
+  HTMLAttributes<HTMLElement>,
+  "aria-label" | "aria-labelledby" | "aria-describedby" | "aria-invalid" | "aria-required"
+>
+
 export type TextFieldOptions = {
   /** Its name for a developer, such as `Input`. */
   readonly component: string
@@ -29,7 +35,7 @@ export type TextFieldOptions = {
   readonly invalid: boolean
   readonly disabled: boolean
   /** What the application gives the element. */
-  readonly rest: HTMLAttributes<HTMLElement>
+  readonly rest: Announced
   /** Ids of texts that are announced before that of the Field. */
   readonly description?: string | undefined
   /** Enter, unless it ends a composition or is only held down. */

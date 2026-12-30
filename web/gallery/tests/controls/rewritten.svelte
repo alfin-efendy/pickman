@@ -25,7 +25,11 @@
 </script>
 
 {#if kind === "input"}
-  <Input label="Text" bind:value={() => value, (typed) => (value = MAKE[how](typed))} onValueChange={onPress} />
+  <Input
+    label="Text"
+    bind:value={() => value, (typed) => (value = MAKE[how](typed))}
+    onValueChange={onPress}
+  />
 {:else}
   <Textarea
     label="Text"

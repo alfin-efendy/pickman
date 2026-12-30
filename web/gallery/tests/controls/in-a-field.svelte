@@ -13,14 +13,7 @@
 
   type Props = {
     control?:
-      | "switch"
-      | "button"
-      | "toggle"
-      | "toggle-group"
-      | "checkbox"
-      | "radio-group"
-      | "input"
-      | "textarea"
+      "switch" | "button" | "toggle" | "toggle-group" | "checkbox" | "radio-group" | "input" | "textarea"
     description?: boolean
     error?: boolean
     required?: boolean

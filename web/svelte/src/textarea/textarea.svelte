@@ -11,7 +11,10 @@
   import { countRows, growsByItself, linesOf, onNewSize } from "./rows"
 
   /** `minRows` and `maxRows` stand for `rows`, and `readOnly` for the attribute of that name. */
-  type Attributes = Omit<HTMLTextareaAttributes, "rows" | "cols" | "readonly" | "defaultValue" | "defaultvalue">
+  type Attributes = Omit<
+    HTMLTextareaAttributes,
+    "rows" | "cols" | "readonly" | "defaultValue" | "defaultvalue"
+  >
 
   let {
     id,
@@ -103,8 +106,7 @@
       style:--pm-textarea-max-rows={most}
       style:--pm-text-field-finger-size={inRem(fingerTextSize)}
       style:--pm-text-field-finger-line={inRem(fingerLineHeight)}
-      {@attach sizes}
-    ></textarea>
+      {@attach sizes}></textarea>
   {/snippet}
 </TextFrame>
 
@@ -116,6 +118,8 @@
       min-height: calc(var(--pm-textarea-min-rows) * 1lh + 2 * var(--pm-space-s12));
       max-height: calc(var(--pm-textarea-max-rows) * 1lh + 2 * var(--pm-space-s12));
       overflow: hidden auto;
+      /* The line of the frame and its corners show below the scroll bar. */
+      scrollbar-color: var(--pm-color-outline) transparent;
       resize: none;
     }
   }

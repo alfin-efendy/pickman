@@ -83,7 +83,7 @@
   if (group) onDestroy(group.join(text))
 </script>
 
-{#snippet field(frame?: HTMLAttributes<HTMLElement>)}
+{#snippet field(frame: HTMLAttributes<HTMLElement> | undefined)}
   <input
     data-part="control"
     inputmode={KEYBOARDS[kind]}
@@ -103,7 +103,7 @@
 {/snippet}
 
 {#if group}
-  {@render field()}
+  {@render field(undefined)}
 {:else}
   <TextFrame
     motion={{ x, line, ring }}
