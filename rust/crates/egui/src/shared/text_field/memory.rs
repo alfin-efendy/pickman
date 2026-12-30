@@ -13,7 +13,7 @@ use egui::{Context, Id};
 
 use super::super::kept::{keep, kept};
 use super::pointer::Press;
-use super::typing::Composition;
+use super::typing::{Composition, Step};
 
 /// What tells a field from another one with the same id.
 #[derive(Clone, Debug, PartialEq)]
@@ -42,7 +42,7 @@ impl Whose {
         self.is_one == last.is_one
             && self.is_password == last.is_password
             && self.name == last.name
-            && (!has_moved || is_same && !value.is_empty())
+            && (!has_moved || !self.is_password && is_same && !value.is_empty())
     }
 }
 
@@ -97,6 +97,8 @@ impl Memory {
                 let caret = last.edit.cursor.char_range().map(|range| range.primary);
                 last.edit = TextEditState::default();
                 last.edit.cursor.set_char_range(caret.map(CCursorRange::one));
+                // This is the first password in the new history, even if this frame also deletes it.
+                value.clone_into(&mut last.left);
             }
         }
         let last = match last {
@@ -140,6 +142,25 @@ impl Memory {
         let selected = selected.map(|range| range.slice_str(value));
         if selected != self.composition.letters.as_deref() {
             self.interrupt(ctx);
+        }
+    }
+
+    /// An automatic id and even the same String may belong to another account in the next frame. In that
+    /// case undo may shorten a password, but neither undo nor redo may bring back a letter that has gone.
+    /// Check each change: an undo and another edit can arrive together.
+    pub fn forget_removed_password(&mut self, steps: &[Step]) {
+        if !self.whose.is_password {
+            return;
+        }
+        let mut before = self.left.as_str();
+        for step in steps {
+            if let Step::Change(after) = step {
+                if !after.starts_with(before) {
+                    self.edit.set_undoer(Default::default());
+                    return;
+                }
+                before = after;
+            }
         }
     }
 

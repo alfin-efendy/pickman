@@ -92,6 +92,8 @@ impl<'a> Input<'a> {
     }
 
     /// Its id in egui, such as for a Label that names it. Without one, its place in the window gives it.
+    /// Give each account's password its own id for full undo and redo. With an automatic id only a run of
+    /// typing at the end can be undone: letters removed from a password must not reach the next account.
     #[must_use]
     pub fn id(mut self, id: Id) -> Self {
         self.id = Some(id);

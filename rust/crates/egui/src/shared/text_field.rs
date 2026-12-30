@@ -232,6 +232,9 @@ impl TextField<'_> {
         if states.focus {
             caret.go_on(&ctx);
         }
+        if self.id.is_none() {
+            memory.forget_removed_password(&steps.done);
+        }
         memory.stay(&ctx, id, self.value);
         Typed {
             response,

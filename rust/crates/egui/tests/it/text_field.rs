@@ -95,6 +95,7 @@ fn undo_does_not_bring_it_into_a_field_that_takes_its_place_at_once() {
         ("Key", InputKind::Text, "pretend"),
         ("Key", InputKind::Password, ""),
         ("Key", InputKind::Password, "other"),
+        ("Key", InputKind::Password, "pretend"),
     ] {
         let pages = Pages::default();
         *pages.second.borrow_mut() = second.to_owned();
@@ -120,10 +121,131 @@ fn undo_does_not_bring_it_into_a_field_that_takes_its_place_at_once() {
         stage.rest();
         undo(&mut stage);
         assert_eq!(*pages.second.borrow(), second, "{label} {kind:?}");
+        // The first undo could have merely undone Select All.
+        undo(&mut stage);
+        assert_eq!(*pages.second.borrow(), second, "{label} {kind:?}");
         // Nor is a selection left.
         stage.frame(0.0, vec![text("!")]);
         assert_eq!(*pages.second.borrow(), format!("{second}!"), "{label} {kind:?}");
     }
+}
+
+#[test]
+fn a_second_password_in_the_same_place_keeps_nothing_of_the_first_even_when_equal() {
+    for next in ["", "shared"] {
+        let value = RefCell::new(String::new());
+        let events = RefCell::new(Vec::new());
+        let mut stage = Stage::open(|ui| {
+            let changes = show(ui, "Key", InputKind::Password, &mut value.borrow_mut());
+            events.borrow_mut().extend(changes);
+        });
+        stage.key(Key::Tab);
+        stage.frame(0.0, vec![text("pretend")]);
+        stage.wait(SETTLES);
+        let replace = if next.is_empty() {
+            key_event(Key::Backspace, true, false)
+        } else {
+            text(next)
+        };
+        stage.frame(0.0, vec![with_command(Key::A), replace]);
+        stage.wait(SETTLES);
+        assert_eq!(*value.borrow(), next);
+        events.take();
+        // The next account's password occupies the very same slot in the application.
+        *value.borrow_mut() = next.to_owned();
+        undo(&mut stage);
+        assert_eq!(events.take(), []);
+        assert_eq!(*value.borrow(), next);
+    }
+}
+
+#[test]
+fn redo_does_not_restore_a_password_in_a_second_empty_field_in_the_same_place() {
+    let value = RefCell::new(String::new());
+    let mut stage = Stage::open(|ui| {
+        show(ui, "Key", InputKind::Password, &mut value.borrow_mut());
+    });
+    stage.key(Key::Tab);
+    stage.frame(0.0, vec![text("pretend")]);
+    stage.wait(SETTLES);
+    undo(&mut stage);
+    assert_eq!(*value.borrow(), "");
+    *value.borrow_mut() = String::new();
+    stage.frame(0.0, vec![with_command(Key::Y)]);
+    assert_eq!(*value.borrow(), "");
+}
+
+#[test]
+fn a_password_set_and_deleted_in_one_frame_does_not_reach_the_next_account() {
+    let value = RefCell::new(String::new());
+    let mut stage = Stage::open(|ui| {
+        show(ui, "Key", InputKind::Password, &mut value.borrow_mut());
+    });
+    stage.key(Key::Tab);
+    *value.borrow_mut() = "pretend".to_owned();
+    stage.frame(
+        0.0,
+        vec![with_command(Key::A), key_event(Key::Backspace, true, false)],
+    );
+    assert_eq!(*value.borrow(), "");
+    *value.borrow_mut() = String::new();
+    undo(&mut stage);
+    assert_eq!(*value.borrow(), "");
+}
+
+#[test]
+fn the_same_scratch_buffer_does_not_pass_a_password_between_accounts() {
+    for command in [Key::Z, Key::Y] {
+        let passwords = RefCell::new([String::new(), String::new()]);
+        let account = Cell::new(0);
+        let mut scratch = String::new();
+        let mut stage = Stage::open(|ui| {
+            let password = &mut passwords.borrow_mut()[account.get()];
+            scratch.clone_from(password);
+            let events = show(ui, "Key", InputKind::Password, &mut scratch);
+            if !events.is_empty() {
+                password.clone_from(&scratch);
+            }
+        });
+        stage.key(Key::Tab);
+        stage.frame(0.0, vec![text("pretend")]);
+        stage.wait(SETTLES);
+        if command == Key::Z {
+            stage.frame(
+                0.0,
+                vec![with_command(Key::A), key_event(Key::Backspace, true, false)],
+            );
+        } else {
+            undo(&mut stage);
+        }
+        stage.wait(SETTLES);
+        assert_eq!(passwords.borrow()[0], "");
+        account.set(1);
+        stage.frame(0.0, vec![with_command(command)]);
+        assert_eq!(passwords.borrow()[1], "", "{command:?}");
+    }
+}
+
+#[test]
+fn a_password_with_its_own_id_can_undo_a_deletion_and_redo_it() {
+    let value = RefCell::new(String::new());
+    let mut stage = Stage::open(|ui| {
+        Input::new(&mut value.borrow_mut())
+            .kind(InputKind::Password)
+            .label("Key")
+            .id(Id::unique("first account"))
+            .show(ui);
+    });
+    stage.key(Key::Tab);
+    stage.frame(0.0, vec![text("pretend")]);
+    stage.wait(SETTLES);
+    stage.key(Key::Backspace);
+    stage.wait(SETTLES);
+    assert_eq!(*value.borrow(), "preten");
+    undo(&mut stage);
+    assert_eq!(*value.borrow(), "pretend");
+    stage.frame(0.0, vec![with_command(Key::Y)]);
+    assert_eq!(*value.borrow(), "preten");
 }
 
 #[test]
