@@ -178,6 +178,20 @@ void main() {
       expect(x(caret), now);
     });
 
+    testWidgets('moves when full motion is back together with the error', (
+      tester,
+    ) async {
+      Widget at(PmInput input, {required bool reduced}) => show(
+        PmInputGroup(input: input, start: r'$'),
+        reduced: reduced,
+      );
+      await tester.pumpWidget(at(limit, reduced: true));
+      final x = tester.getTopLeft(caret).dx;
+      await tester.pumpWidget(at(wrong, reduced: false));
+      await tester.pump(const Duration(milliseconds: 75));
+      expect(tester.getTopLeft(caret).dx - x, closeTo(-6, 0.01));
+    });
+
     testWidgets('stands still at an error with reduced motion', (tester) async {
       Widget at(PmInput input) =>
           show(PmInputGroup(input: input, start: r'$'), reduced: true);

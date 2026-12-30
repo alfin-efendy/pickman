@@ -67,6 +67,9 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
   late final _opacity = MovingValue(this, _fade.to!, MovingKind.look);
   late final _y = MovingValue(this, _way.to!, MovingKind.place);
 
+  /// Whether it begins to enter in this frame, with the motion setting of that.
+  var _isEntering = false;
+
   final _says = FieldControl();
 
   /// Around the control. It never has the focus itself.
@@ -95,17 +98,10 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
     super.didUpdateWidget(before);
     final error = widget._error;
     if (error == before._error) return;
-    _isAnnounced = _isDue = false;
+    _isAnnounced = _isDue = _isEntering = false;
     if (error == null) return;
     // Another text of an error that shows already moves nothing.
-    if (before._error == null) {
-      _opacity
-        ..jump(_fade.from!)
-        ..to(_fade.to!, _fade.transition!);
-      _y
-        ..jump(_way.from!)
-        ..to(_way.to!, _way.transition!);
-    }
+    if (before._error == null) _isEntering = true;
     // Whether the control says it is known one frame later: an application may move the focus there only
     // after the frame that shows the error.
     SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -149,6 +145,15 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
     final description = PmField._textOf(widget.description);
     _opacity.reduced = theme.reduced;
     _y.reduced = theme.reduced;
+    if (_isEntering) {
+      _isEntering = false;
+      _opacity
+        ..jump(_fade.from!)
+        ..to(_fade.to!, _fade.transition!);
+      _y
+        ..jump(_way.from!)
+        ..to(_way.to!, _way.transition!);
+    }
     if (_isDue) {
       _isDue = false;
       _isAnnounced = !_focus.hasJustCome;

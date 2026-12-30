@@ -588,6 +588,32 @@ void main() {
       expect(drawnAt(tester, find.text(fault)).opacity, 1);
     });
 
+    testWidgets('moves as the setting is when it appears', (tester) async {
+      for (final (before, now, start) in [
+        (true, false, -4.0),
+        (false, true, 0.0),
+      ]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(show(nameField(), reduced: before));
+        await tester.pumpWidget(show(nameField(error: fault), reduced: now));
+        expect(drawnAt(tester, find.text(fault)), (opacity: 0.0, y: start));
+        await tester.pump(ms100);
+        final (:opacity, :y) = drawnAt(tester, find.text(fault));
+        expect(opacity, inExclusiveRange(0.5, 1));
+        expect(y, now ? 0 : inExclusiveRange(-4, 0));
+        await tester.pump(ms100);
+        expect(drawnAt(tester, find.text(fault)), (opacity: 1.0, y: 0.0));
+      }
+      // One that is on its way stops moving, and goes on fading.
+      await tester.pumpWidget(show(nameField()));
+      await tester.pumpWidget(show(nameField(error: fault)));
+      await tester.pump(ms100);
+      await tester.pumpWidget(show(nameField(error: fault), reduced: true));
+      final (:opacity, :y) = drawnAt(tester, find.text(fault));
+      expect(opacity, inExclusiveRange(0.5, 1));
+      expect(y, 0);
+    });
+
     testWidgets('that is there from the start stands still, as does another '
         'text of it', (tester) async {
       await tester.pumpWidget(show(nameField(error: fault)));
