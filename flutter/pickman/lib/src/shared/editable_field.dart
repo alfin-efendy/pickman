@@ -4,6 +4,7 @@ library;
 import 'dart:ui' show BoxHeightStyle;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -105,7 +106,7 @@ class EditableField extends StatefulWidget {
 class _EditableFieldState extends State<EditableField>
     implements TextSelectionGestureDetectorBuilderDelegate {
   late final _text = TextEditingController(text: _valueShown);
-  late final _gestures = TextSelectionGestureDetectorBuilder(delegate: this);
+  late final _gestures = _Gestures(delegate: this);
 
   FocusNode? _own;
   FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
@@ -506,6 +507,72 @@ class _EditableFieldState extends State<EditableField>
       // The caret blinks without drawing the page again.
       child: RepaintBoundary(child: editable),
     );
+  }
+}
+
+/// The gestures of Flutter, and two of them alike on every system: a tap puts the caret at the finger, and a
+/// long press selects the word there. An iPhone goes to the edge of a word with the tap. And in a text that
+/// has the focus, it moves the caret with the long press, as a Mac does.
+class _Gestures extends TextSelectionGestureDetectorBuilder {
+  _Gestures({required super.delegate});
+
+  @override
+  void onSingleTapUp(TapDragUpDetails details) => super.onSingleTapUp(
+    TapDragUpDetails(
+      globalPosition: details.globalPosition,
+      localPosition: details.localPosition,
+      // Flutter asks for it only on an iPhone, where a mouse is as exact as the finger should be.
+      kind: PointerDeviceKind.mouse,
+      consecutiveTapCount: details.consecutiveTapCount,
+    ),
+  );
+
+  /// Where the first word of a long press begins, for one that Flutter would give to the caret.
+  TextPosition? _word;
+
+  bool get _wouldMoveCaret => switch (defaultTargetPlatform) {
+    TargetPlatform.iOS ||
+    TargetPlatform.macOS => renderEditable.hasFocus && !renderEditable.readOnly,
+    TargetPlatform.android ||
+    TargetPlatform.fuchsia ||
+    TargetPlatform.linux ||
+    TargetPlatform.windows => false,
+  };
+
+  @override
+  void onSingleLongTapStart(LongPressStartDetails details) {
+    if (!delegate.selectionEnabled || !_wouldMoveCaret) {
+      return super.onSingleLongTapStart(details);
+    }
+    renderEditable.selectWord(cause: SelectionChangedCause.longPress);
+    _word = TextPosition(offset: editableText.textEditingValue.selection.start);
+    Feedback.forLongPress(editableText.context);
+  }
+
+  @override
+  void onSingleLongTapMoveUpdate(LongPressMoveUpdateDetails details) {
+    final word = _word;
+    if (word == null) return super.onSingleLongTapMoveUpdate(details);
+    if (!delegate.selectionEnabled) return;
+    // The text may have scrolled below the finger.
+    final start = renderEditable.getLocalRectForCaret(word).center;
+    renderEditable.selectWordsInRange(
+      from: renderEditable.localToGlobal(start),
+      to: details.globalPosition,
+      cause: SelectionChangedCause.longPress,
+    );
+  }
+
+  @override
+  void onSingleLongTapEnd(LongPressEndDetails details) {
+    _word = null;
+    super.onSingleLongTapEnd(details);
+  }
+
+  @override
+  void onSingleLongTapCancel() {
+    _word = null;
+    super.onSingleLongTapCancel();
   }
 }
 

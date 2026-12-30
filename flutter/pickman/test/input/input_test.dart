@@ -389,6 +389,34 @@ void main() {
     });
   });
 
+  testWidgets('a long press keeps its first word when the text scrolls', (
+    tester,
+  ) async {
+    // Five letters are in view: 102 less the padding of 16 on both sides.
+    await tester.pumpWidget(
+      page(SizedBox(width: 102, child: name(start: 'ab cd ef gh ij kl'))),
+    );
+    await tester.tapAt(tester.letterAt(0.2));
+    await tester.pump(const Duration(seconds: 1));
+    final editable = tester.editable.renderEditable;
+    expect(editable.offset.pixels, 0);
+    final finger = await tester.startGesture(tester.letterAt(0.5));
+    await tester.pump(kLongPressTimeout + ms50);
+    expect(tester.selected, 'ab');
+    // Beside what is in view, where each word that comes in is taken too.
+    await finger.moveTo(tester.letterAt(6));
+    for (var step = 0; step < 12; step++) {
+      await finger.moveBy(Offset(step.isEven ? 1 : -1, 0));
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    expect(editable.offset.pixels, greaterThan(3 * letter));
+    expect(tester.shown.selection.baseOffset, 0);
+    expect(tester.shown.selection.extentOffset, greaterThan(7));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(tester.shown.selection.baseOffset, 0);
+  }, variant: TargetPlatformVariant.all());
+
   testWidgets('a long text is cut by the padding at both ends', (tester) async {
     await tester.pumpWidget(
       page(SizedBox(width: 200, child: name(start: 'a' * 40))),

@@ -604,17 +604,78 @@ void _both(String component, Finder control, Make make) => group(component, () {
       expect(tester.selected, text);
     });
 
-    testWidgets(
-      'a long press selects a word, without handles and without a toolbar',
-      (tester) async {
-        await tester.pumpWidget(wide());
-        await tester.longPressAt(tester.letterAt(9.5));
-        await tester.pumpAndSettle();
-        expect(tester.selected, 'Kusumawardhani');
+    for (final hasFocus in [false, true]) {
+      final how = hasFocus ? 'with the focus' : 'without the focus';
+
+      /// The field, with the caret at its end when it has the focus.
+      Future<void> begin(WidgetTester tester, {bool readOnly = false}) async {
+        await tester.pumpWidget(wide(readOnly: readOnly));
+        if (!hasFocus) return;
+        await tester.tapAt(tester.letterAt(text.length + 2));
+        await tester.pump(const Duration(seconds: 1));
+        expect(
+          tester.shown.selection.extentOffset,
+          text.length,
+          reason: 'the start',
+        );
+      }
+
+      testWidgets('a tap puts the caret at the finger, $how', (tester) async {
+        await begin(tester);
+        // In the middle of both words, where an iPhone would go to the end of one, and at an edge.
+        for (final offset in [2, 5, 7, 12, 0]) {
+          await tester.tapAt(tester.letterAt(offset + 0.2));
+          await tester.pump(kDoubleTapTimeout);
+          final TextSelection(:baseOffset, :extentOffset) =
+              tester.shown.selection;
+          expect((baseOffset, extentOffset), (offset, offset));
+          if (!hasFocus) {
+            FocusManager.instance.primaryFocus!.unfocus();
+            await tester.pump();
+          }
+        }
         expect(find.byType(CompositedTransformFollower), findsNothing);
-      },
-      variant: TargetPlatformVariant.all(),
-    );
+      }, variant: TargetPlatformVariant.all());
+
+      for (final readOnly in [false, true]) {
+        testWidgets(
+          'a long press selects a word, without handles and without a toolbar, '
+          '$how${readOnly ? ' and read only' : ''}',
+          (tester) async {
+            await begin(tester, readOnly: readOnly);
+            await tester.longPressAt(tester.letterAt(9.5));
+            await tester.pumpAndSettle();
+            expect(tester.selected, 'Kusumawardhani');
+            expect(find.byType(CompositedTransformFollower), findsNothing);
+            await tester.pump(kDoubleTapTimeout);
+            await tester.longPressAt(tester.letterAt(2.5));
+            await tester.pumpAndSettle();
+            expect(tester.selected, 'Alfina');
+          },
+          variant: TargetPlatformVariant.all(),
+        );
+      }
+
+      testWidgets('a long press that moves selects word by word, $how', (
+        tester,
+      ) async {
+        await begin(tester);
+        final finger = await tester.startGesture(tester.letterAt(2.5));
+        await tester.pump(kLongPressTimeout + ms50);
+        expect(tester.selected, 'Alfina');
+        await finger.moveTo(tester.letterAt(9.5));
+        await tester.pump();
+        expect(tester.selected, text);
+        await finger.moveTo(tester.letterAt(3.5));
+        await tester.pump();
+        expect(tester.selected, 'Alfina');
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(tester.selected, 'Alfina');
+        // No second caret stays behind, as an iPhone shows it under a finger.
+        expect(tester.editable.renderEditable.floatingCursorOn, isFalse);
+      }, variant: TargetPlatformVariant.all());
+    }
 
     testWidgets('a mouse selects by dragging', (tester) async {
       await tester.pumpWidget(wide());
