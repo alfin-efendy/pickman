@@ -391,6 +391,25 @@ describe("the row of a Dropdown Menu", () => {
   })
 })
 
+describe("a Badge", () => {
+  test("fades both labels while they pass, each with its movement", () => {
+    const badge = contract("Badge")
+    for (const [when, from, to] of [
+      ["the old label leaves", 1, 0],
+      ["the new label enters", 0, 1],
+    ] as const) {
+      const { what: _what, from: _from, to: _to, ...way } = movement(badge, "label.y", when)
+      expect(movement(badge, "label.opacity", when)).toEqual({ what: "label.opacity", from, to, ...way })
+    }
+  })
+
+  test("moves only its colours to another variant", () => {
+    const { motion = [] } = contract("Badge")
+    const moved = motion.filter(({ when }) => when.includes("variant")).map(({ what }) => what)
+    expect(moved).toEqual(["badge.fill", "badge.line", "label.color"])
+  })
+})
+
 describe("a Toast", () => {
   const { parts, numbers } = contract("Toast")
 
@@ -416,10 +435,10 @@ describe("a Toast", () => {
     }
     for (const property of ["y", "blur"]) {
       expect(way(toast, `content.${property}`, "an update takes the old content away")).toEqual(
-        way(badge, `label.${property}`, "the old label or variant leaves"),
+        way(badge, `label.${property}`, "the old label leaves"),
       )
       expect(way(toast, `content.${property}`, "an update brings the new content")).toEqual(
-        way(badge, `label.${property}`, "the new label or variant enters"),
+        way(badge, `label.${property}`, "the new label enters"),
       )
     }
     expect(way(toast, "icon.color", "an update changes the variant")).toEqual(

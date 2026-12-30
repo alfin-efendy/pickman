@@ -33,32 +33,46 @@ export const badgeDefaults = {
  * `reduced` says what stays of a movement under reduced motion.
  */
 export const badgeMotion = {
-  /** `label.y`, when the old label or variant leaves. */
-  labelYWhenTheOldLabelOrVariantLeaves: {
+  /** `label.y`, when the old label leaves. */
+  labelYWhenTheOldLabelLeaves: {
     unit: "px",
     from: 0,
     to: -8,
     transition: { duration: 120, curve: [0.16, 1, 0.3, 1] },
     reduced: "jump",
   },
-  /** `label.y`, when the new label or variant enters. */
-  labelYWhenTheNewLabelOrVariantEnters: {
+  /** `label.y`, when the new label enters. */
+  labelYWhenTheNewLabelEnters: {
     unit: "px",
     from: 8,
     to: 0,
     transition: { stiffness: 460, damping: 30, mass: 0.55 },
     reduced: "jump",
   },
-  /** `label.blur`, when the old label or variant leaves. */
-  labelBlurWhenTheOldLabelOrVariantLeaves: {
+  /** `label.opacity`, when the old label leaves. */
+  labelOpacityWhenTheOldLabelLeaves: {
+    from: 1,
+    to: 0,
+    transition: { duration: 120, curve: [0.16, 1, 0.3, 1] },
+    reduced: "keep",
+  },
+  /** `label.opacity`, when the new label enters. */
+  labelOpacityWhenTheNewLabelEnters: {
+    from: 0,
+    to: 1,
+    transition: { stiffness: 460, damping: 30, mass: 0.55 },
+    reduced: "keep",
+  },
+  /** `label.blur`, when the old label leaves. */
+  labelBlurWhenTheOldLabelLeaves: {
     unit: "px",
     from: 0,
     to: 3,
     transition: { duration: 120, curve: [0.16, 1, 0.3, 1] },
     reduced: "jump",
   },
-  /** `label.blur`, when the new label or variant enters. */
-  labelBlurWhenTheNewLabelOrVariantEnters: {
+  /** `label.blur`, when the new label enters. */
+  labelBlurWhenTheNewLabelEnters: {
     unit: "px",
     from: 3,
     to: 0,

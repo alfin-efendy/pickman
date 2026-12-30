@@ -112,10 +112,12 @@ It reacts to no key.
 
 | What moves | When | Values | How | Under reduced motion | Platforms |
 |---|---|---|---|---|---|
-| `label.y` | the old label or variant leaves | from 0 to -8 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
-| `label.y` | the new label or variant enters | from 8 to 0 px | spring `motion.spring.swap` | jumps to its end | all |
-| `label.blur` | the old label or variant leaves | from 0 to 3 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | web |
-| `label.blur` | the new label or variant enters | from 3 to 0 px | spring `motion.spring.swap` | jumps to its end | web |
+| `label.y` | the old label leaves | from 0 to -8 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | all |
+| `label.y` | the new label enters | from 8 to 0 px | spring `motion.spring.swap` | jumps to its end | all |
+| `label.opacity` | the old label leaves | from 1 to 0 | `motion.duration.d120` on `motion.curve.out` | keeps moving | all |
+| `label.opacity` | the new label enters | from 0 to 1 | spring `motion.spring.swap` | keeps moving | all |
+| `label.blur` | the old label leaves | from 0 to 3 px | `motion.duration.d120` on `motion.curve.out` | jumps to its end | web |
+| `label.blur` | the new label enters | from 3 to 0 px | spring `motion.spring.swap` | jumps to its end | web |
 | `badge.width` | the label changes | to its new value | spring `motion.spring.glide` | jumps to its end | all |
 | `badge.fill` | variant changes | to its new value | `motion.duration.d300` on `motion.curve.standard` | keeps moving | all |
 | `badge.line` | variant changes | to its new value | `motion.duration.d300` on `motion.curve.standard` | keeps moving | all |

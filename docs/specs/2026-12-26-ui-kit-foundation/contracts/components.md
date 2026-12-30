@@ -349,7 +349,8 @@ It is 24 high, with padding 8, gap 6, icon 12, radius `full` and text `micro`.
 | `success`, `warning`, `destructive` | `tint` of the family | `tintHover` of the family | `text` of the family |
 
 - `loading` shows a Spinner of 12 in place of the icon, and the badge's opacity goes from 1 to 0.6 and back every 1.6 s on `inOut`. Under reduced motion the opacity stays at 1.
-- On a new label or variant, the old text leaves in `d120`, 8 upwards, and the new one enters from 8 below on `swap`. The width follows on `glide`, and the colours take `d300`. On the web both texts blur by 3 while they pass.
+- On a new label, the old text leaves in `d120`, 8 upwards, and the new one enters from 8 below on `swap`. Each fades with its movement: the opacity of the old one goes from 1 to 0, and that of the new one from 0 to 1 and never above. The width follows on `glide`. On the web both texts blur by 3 while they pass.
+- On a new variant only the colours move, in `d300`. A label that stays the same stands still. When both change, both happen.
 - It is announced as plain text. With `live` it has the role status, so that a new label is announced by itself. A Badge that shows the state of a connection is `live`, one that names a category is not.
 
 Cases:

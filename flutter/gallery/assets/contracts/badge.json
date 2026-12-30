@@ -67,18 +67,20 @@
     "spinner": { "about": "A Spinner in the label's colour, in place of the icon while `loading`.", "on": "badge", "size": 12 }
   },
   "motion": [
-    { "what": "label.y", "when": "the old label or variant leaves", "from": 0, "to": -8, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
-    { "what": "label.y", "when": "the new label or variant enters", "from": 8, "to": 0, "spring": "{motion.spring.swap}" },
+    { "what": "label.y", "when": "the old label leaves", "from": 0, "to": -8, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "label.y", "when": "the new label enters", "from": 8, "to": 0, "spring": "{motion.spring.swap}" },
+    { "what": "label.opacity", "when": "the old label leaves", "from": 1, "to": 0, "duration": "{motion.duration.d120}", "curve": "{motion.curve.out}" },
+    { "what": "label.opacity", "when": "the new label enters", "from": 0, "to": 1, "spring": "{motion.spring.swap}" },
     {
       "what": "label.blur",
-      "when": "the old label or variant leaves",
+      "when": "the old label leaves",
       "only": ["web"],
       "from": 0,
       "to": 3,
       "duration": "{motion.duration.d120}",
       "curve": "{motion.curve.out}"
     },
-    { "what": "label.blur", "when": "the new label or variant enters", "only": ["web"], "from": 3, "to": 0, "spring": "{motion.spring.swap}" },
+    { "what": "label.blur", "when": "the new label enters", "only": ["web"], "from": 3, "to": 0, "spring": "{motion.spring.swap}" },
     { "what": "badge.width", "when": "the label changes", "spring": "{motion.spring.glide}" },
     { "what": "badge.fill", "when": "variant changes", "duration": "{motion.duration.d300}", "curve": "{motion.curve.standard}" },
     { "what": "badge.line", "when": "variant changes", "duration": "{motion.duration.d300}", "curve": "{motion.curve.standard}" },
