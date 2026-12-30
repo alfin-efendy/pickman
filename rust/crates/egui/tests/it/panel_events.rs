@@ -3,7 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use egui::accesskit::Role;
+use egui::accesskit::{Action, ActionRequest, Role, TreeId};
 use egui::{
     Event, Id, Key, Pos2, Rect, TextEdit, TouchDeviceId, TouchId, TouchPhase, Ui, UiBuilder, pos2, vec2,
 };
@@ -643,6 +643,73 @@ fn a_trigger_and_a_dismissal_find_the_panel_that_is_open_then() {
 /// What the user does in one frame with an open panel, and what is pressed by it.
 type Behind = (&'static str, Does, &'static [&'static str]);
 
+/// A screen reader presses a control wherever the pointer and the focus are.
+fn by_screen_reader(stage: &Stage<'_>, name: &str) -> Event {
+    Event::AccessKitActionRequest(ActionRequest {
+        action: Action::Click,
+        target_tree: TreeId::ROOT,
+        target_node: stage.id_of(&format!("{name}.control")).accesskit_id(),
+        data: None,
+    })
+}
+
+#[test]
+fn of_two_that_open_in_one_frame_the_later_one_is_the_topmost() {
+    let page = Page::default();
+    let one = One::new("one", pos2(120.0, 200.0));
+    let other = One::new("other", pos2(500.0, 200.0));
+    let mut stage = Stage::open(|ui| {
+        for one in [&one, &other] {
+            one.show(&page, ui, |ui| page.button(ui, &format!("in {}", one.name)));
+        }
+    });
+    let events = ["other", "one"].map(|name| by_screen_reader(&stage, name));
+    stage.frame(16.0, events.into());
+    let stack = panel_stack(&stage.ctx).panels.into_iter();
+    let stack: Vec<_> = stack.map(|panel| panel.id).collect();
+    assert_eq!(stack, ["other", "one"].map(Id::unique));
+    stage.frame(16.0, key(Key::Escape));
+    stage.wait(400.0);
+    one.assert(&stage, &[true, false], false, "the topmost");
+    other.assert(&stage, &[true], true, "the one below");
+}
+
+#[test]
+fn a_trigger_goes_with_the_panel_that_it_stands_in() {
+    let (page, outer, inner) = two();
+    let heard = Cell::new(0);
+    let mut stage = Stage::open(|ui| {
+        outer.show(&page, ui, |ui| {
+            inner.show(&page, ui, |ui| page.button(ui, "deep"));
+        });
+        let escapes = ui.input(|input| input.num_presses(Key::Escape));
+        heard.set(heard.get() + escapes);
+    });
+    outer.opens(&mut stage);
+    let press = by_screen_reader(&stage, "inner");
+    let events = [key(Key::Escape), vec![press], key(Key::Escape)];
+    stage.frame(100.0, events.concat());
+    stage.wait(400.0);
+    outer.assert(&stage, &[false], false, "the first Escape");
+    inner.assert(&stage, &[], false, "it was gone with the outer one");
+    assert_eq!(heard.get(), 1, "the second Escape is that of the application");
+}
+
+#[test]
+fn a_press_where_a_panel_has_just_stood_is_beside_the_one_below() {
+    for ms in FRAMES {
+        let (page, outer, inner) = two();
+        let mut stage = both_open(&page, &outer, &inner);
+        let inside = at(&stage, "deep");
+        let below = stage.ctx.memory(|memory| memory.area_rect(Id::unique("outer")));
+        assert!(below.is_some_and(|below| !below.contains(inside)));
+        stage.frame(ms, both(key(Key::Escape), click(inside)));
+        stage.wait(400.0);
+        inner.assert(&stage, &[false], false, "Escape");
+        outer.assert(&stage, &[false], false, "the click");
+    }
+}
+
 // What comes behind the end of a panel.
 
 #[test]
@@ -702,6 +769,22 @@ fn what_comes_behind_its_end_does_not_reach_the_content() {
             assert_eq!(one.events.borrow().first(), Some(&false), "{about}");
             assert_eq!(*page.pressed.borrow(), *pressed, "{about}");
         }
+    }
+}
+
+/// egui itself moves the focus for a Tab wherever that stands in the frame.
+#[test]
+fn a_tab_behind_its_end_does_not_lead_out_of_the_content() {
+    for ms in FRAMES {
+        let (page, one) = (Page::default(), popover(false));
+        let mut stage = page.stage(&one);
+        one.opens(&mut stage);
+        stage.key(Key::Tab);
+        assert_eq!(stage.focus().as_deref(), Some("second.control"));
+        stage.frame(ms, both(key(Key::Escape), key(Key::Tab)));
+        stage.wait(400.0);
+        one.assert(&stage, &[false], false, "Escape");
+        assert_eq!(stage.focus().as_deref(), Some("one.control"), "{ms} ms");
     }
 }
 
@@ -848,6 +931,21 @@ fn a_control_that_the_application_gives_the_focus_wins() {
                 stage.key(Key::Tab);
             }
         }
+    }
+}
+
+/// Neither is a Tab of the user.
+#[test]
+fn a_panel_that_opens_while_the_user_presses_tab_takes_the_focus() {
+    for ms in FRAMES {
+        let (page, one) = (Page::default(), popover(false));
+        let mut stage = page.stage(&one);
+        assert_eq!(stage.focus(), None);
+        one.open.set(true);
+        stage.frame(ms, key(Key::Tab));
+        stage.wait(400.0);
+        assert_eq!(stage.focus().as_deref(), Some("first.control"), "{ms} ms");
+        one.assert(&stage, &[], true, "the application did it");
     }
 }
 

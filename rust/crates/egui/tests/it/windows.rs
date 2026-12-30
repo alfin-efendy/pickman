@@ -29,6 +29,8 @@ struct Windows<F> {
     texts: [Vec<String>; 2],
     parts: [Vec<Part>; 2],
     focused: [Option<Id>; 2],
+    /// Whether the second one is still there.
+    has_second: bool,
 }
 
 impl<F: FnMut(&mut Ui, bool)> Windows<F> {
@@ -44,6 +46,7 @@ impl<F: FnMut(&mut Ui, bool)> Windows<F> {
             texts: Default::default(),
             parts: Default::default(),
             focused: [None; 2],
+            has_second: true,
         };
         windows.wait(5);
         windows
@@ -57,7 +60,9 @@ impl<F: FnMut(&mut Ui, bool)> Windows<F> {
     fn frames(&mut self, events: [Vec<Event>; 2]) {
         self.now += 0.016;
         let second = ViewportId::from_hash_of("second");
-        for (index, (window, events)) in [ViewportId::ROOT, second].into_iter().zip(events).enumerate() {
+        let mut there = vec![ViewportId::ROOT, second];
+        there.truncate(1 + usize::from(self.has_second));
+        for (index, (window, events)) in there.iter().copied().zip(events).enumerate() {
             let mut input = RawInput {
                 viewport_id: window,
                 time: Some(self.now),
@@ -65,7 +70,7 @@ impl<F: FnMut(&mut Ui, bool)> Windows<F> {
                 events,
                 ..RawInput::default()
             };
-            for window in [ViewportId::ROOT, second] {
+            for window in there.iter().copied() {
                 input.viewports.insert(window, ViewportInfo::default());
             }
             let mut output = self.ctx.run_ui(input, |ui| {
@@ -398,4 +403,26 @@ fn the_first_panel_of_each_window_closes_in_its_second_frame() {
             assert!(!open[window].get(), "window {window}, the first one {first}");
         }
     }
+}
+
+#[test]
+fn a_window_that_closes_with_a_panel_in_it_leaves_nothing_behind() {
+    let is_open = Cell::new(false);
+    let mut windows = Windows::open(|ui, is_first| {
+        let mut open = is_open.get() && !is_first;
+        let popover = Popover::new("Settings").open(&mut open).trigger(|ui| {
+            Button::new("Settings").show(ui);
+        });
+        popover.show(ui, |ui| {
+            ui.allocate_space(vec2(100.0, 900.0));
+        });
+    });
+    let values = |ctx: &Context| ctx.data(|data| data.len());
+    let before = values(&windows.ctx);
+    is_open.set(true);
+    windows.wait(30);
+    assert!(values(&windows.ctx) > before, "egui knows how far it is scrolled");
+    windows.has_second = false;
+    windows.wait(2);
+    assert_eq!(values(&windows.ctx), before);
 }
