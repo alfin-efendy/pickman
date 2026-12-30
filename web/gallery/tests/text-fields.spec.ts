@@ -844,6 +844,7 @@ test.describe("an Input in an Input Group", () => {
     await open("input-in-a-group", { with: { own: { disabled: true } } }, async (page) => {
       expect(await inside(page)).toEqual(NOTHING)
       expect(await styleOf(page, "other", "opacity")).toEqual(["0.5"])
+      expect(await styleOf(page, "reset", "opacity")).toEqual(["1"])
       await click(page, "label")
       expect(await isFocused(page)).toBe(false)
       await click(page, "reset")

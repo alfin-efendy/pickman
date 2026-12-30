@@ -10,6 +10,7 @@
   import GroupedInput from "../../../svelte/src/shared/grouped-input.svelte"
   import type { InputInGroup } from "../../../svelte/src/shared/input-group-scope"
   import TextFrame from "../../../svelte/src/shared/text-frame.svelte"
+  import BesideTheInput from "./beside-the-input.svelte"
 
   type Props = {
     /** Whether a Field around the group has an error, and whether it is disabled. */
@@ -56,7 +57,9 @@
       <GroupedInput bind:input description="in-front">
         <Input label="Daily limit" value="25.00" {...own} />
       </GroupedInput>
-      <Button data-part="reset" size="sm" label="Reset" {onPress} disabled={input?.isOff ?? false} />
+      <BesideTheInput isOff={input?.isOff ?? false}>
+        <Button data-part="reset" size="sm" label="Reset" {onPress} />
+      </BesideTheInput>
     </div>
   {/snippet}
 </TextFrame>
