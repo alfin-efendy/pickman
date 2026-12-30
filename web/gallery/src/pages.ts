@@ -45,7 +45,7 @@ const examplesOf = (of: KitComponent): Example[] =>
     .map((example, index) => ({
       ...example,
       ...(index === 0
-        ? { component: of.example, ...(example.with?.["open"] === true && { live: { open: false } }) }
+        ? { component: of.example, ...(example.with?.["open"] === true && { live: { startsOpen: false } }) }
         : { component: Shown, given: { of, example }, live: { of, example: closed(example) } }),
     }))
 

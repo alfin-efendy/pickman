@@ -1,10 +1,14 @@
 <script lang="ts">
   import { Button } from "@pickman/svelte/button"
   import { Popover, PopoverContent, PopoverTrigger } from "@pickman/svelte/popover"
+  import { untrack } from "svelte"
 
   import Area from "./area.svelte"
 
-  let { open = $bindable(true) }: { open?: boolean } = $props()
+  // Not called `open`: alone in its window it is given the options of the contract with their defaults.
+  let { startsOpen = true }: { startsOpen?: boolean } = $props()
+
+  let open = $state(untrack(() => startsOpen))
 </script>
 
 <Area height={320} outside>

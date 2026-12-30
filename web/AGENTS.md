@@ -246,6 +246,6 @@ uses it.
   line there too. A `<fieldset disabled>` around the trigger still reaches the panel, because HTML does that.
 - On its live page in the gallery an example starts closed, because several open panels would cover each other. Alone,
   for a case, a picture or a sweep, it is as `design/gallery/` says. `live` in `pages.ts` does so. The first example
-  takes `open` as a property for it.
+  takes the property `startsOpen` for it, and not `open`: alone, it would be given the default of that option.
 - `sweeps/leaks.ts` opens the first example of a page that a step can set, if its contract has `open`, 200 times. It takes
   about half a minute. What it counts has to be the same afterwards, to the last one.
