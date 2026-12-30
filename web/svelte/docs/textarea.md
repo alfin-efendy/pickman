@@ -18,7 +18,7 @@ Not built yet.
 
 ### Rust
 
-Not built yet.
+Its example is missing: `rust/gallery/src/components/textarea/example.rs`.
 
 ## Parts
 

@@ -40,6 +40,7 @@ pub struct Stage<'a> {
     nodes: Vec<(NodeId, Node)>,
     copied: Option<String>,
     asks: bool,
+    next: Duration,
 }
 
 /// A rectangle as it is seen: with the scale of what it stands in.
@@ -102,6 +103,7 @@ impl<'a> Stage<'a> {
             nodes: Vec::new(),
             copied: None,
             asks: false,
+            next: Duration::MAX,
         };
         // They bring the fonts.
         stage.rest();
@@ -125,7 +127,8 @@ impl<'a> Stage<'a> {
             ui.scope_builder(UiBuilder::new().max_rect(ROOM), |ui| draw(ui));
         });
         self.shapes = core::mem::take(&mut output.shapes);
-        self.asks = output.viewport_output[&ViewportId::ROOT].repaint_delay == Duration::ZERO;
+        self.next = output.viewport_output[&ViewportId::ROOT].repaint_delay;
+        self.asks = self.next == Duration::ZERO;
         for command in &output.platform_output.commands {
             if let OutputCommand::CopyText(text) = command {
                 self.copied = Some(text.clone());
@@ -307,6 +310,11 @@ impl<'a> Stage<'a> {
     /// Whether the last frame asks for no other one.
     pub fn is_at_rest(&self) -> bool {
         !self.asks
+    }
+
+    /// After how many milliseconds the last frame asks for another one, if it does.
+    pub fn next_frame(&self) -> Option<f64> {
+        (self.next < Duration::MAX).then(|| self.next.as_secs_f64() * 1000.0)
     }
 
     /// Every rectangle, in the order in which they are painted.

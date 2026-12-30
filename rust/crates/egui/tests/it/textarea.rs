@@ -1,0 +1,339 @@
+//! Textarea: what a case of its contract cannot say.
+
+use std::cell::{Cell, RefCell};
+
+use egui::accesskit::{Invalid, Role};
+use egui::{Event, Key, Modifiers, Rect, ScrollArea, Stroke, Ui, vec2};
+use pickman_egui::shared::FieldScope;
+use pickman_egui::theme::color32;
+use pickman_egui::{Button, Textarea, TextareaEvent};
+use pickman_tokens::{Colors, Opacity};
+
+use crate::stage::{Seen, Stage, assert_near, key_event};
+
+const LIGHT: Colors = Colors::LIGHT;
+
+/// Between the edge and the first row.
+const PADDING: f32 = 12.0;
+const ROW: f32 = 20.0;
+
+fn show(ui: &mut Ui, notes: &RefCell<String>) -> Vec<TextareaEvent> {
+    let mut notes = notes.borrow_mut();
+    Textarea::new(&mut notes).label("Notes").show(ui).events
+}
+
+fn height(stage: &Stage<'_>) -> f32 {
+    stage.part("control").height()
+}
+
+/// As many rows as this, numbered from 1 on.
+fn rows(count: usize) -> String {
+    let rows: Vec<_> = (1..=count).map(|row| row.to_string()).collect();
+    rows.join("\n")
+}
+
+/// The place of a row in the window, from 0 on.
+fn row(stage: &Stage<'_>, index: usize) -> Rect {
+    let top = stage.text().rect.top() + ROW * index as f32;
+    Rect::from_min_size(egui::pos2(stage.text().rect.left(), top), vec2(1.0, ROW))
+}
+
+fn line(stage: &Stage<'_>) -> Seen {
+    let control = stage.part("control");
+    let mut rects = stage.rects().into_iter();
+    let line = rects.find(|seen| seen.line.width > 0.0 && seen.rect == control);
+    line.unwrap_or_else(|| panic!("the control has no line: {:?}", stage.rects()))
+}
+
+fn enter(stage: &mut Stage<'_>) {
+    stage.frame(0.0, vec![key_event(Key::Enter, true, false)]);
+}
+
+fn wheel(stage: &mut Stage<'_>, way: f32) {
+    let event = Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: vec2(0.0, way),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+        modifiers: Modifiers::NONE,
+    };
+    stage.frame(16.0, vec![event]);
+    stage.wait(600.0);
+}
+
+#[test]
+fn it_grows_with_its_text_in_the_same_frame_and_scrolls_beyond_eight_rows() {
+    let notes = RefCell::new(String::new());
+    let mut stage = Stage::open(|ui| {
+        show(ui, &notes);
+    });
+    assert_eq!(height(&stage), 64.0);
+    stage.key(Key::Tab);
+    for row_number in 1..=9 {
+        stage.frame(0.0, vec![Event::Text(row_number.to_string())]);
+        let high = 2.0 * PADDING + ROW * f32::max(2.0, f32::min(8.0, row_number as f32));
+        assert_eq!(height(&stage), high, "with {row_number} rows");
+        assert_eq!(line(&stage).rect.height(), high);
+        let control = stage.part("control");
+        let last = row(&stage, row_number - 1);
+        assert!(
+            last.bottom() <= control.bottom() - PADDING + 0.01,
+            "{last} in {control}"
+        );
+        if row_number < 9 {
+            assert_near(row(&stage, 0).top(), control.top() + PADDING, 0.01);
+            enter(&mut stage);
+        }
+    }
+    assert_eq!(*notes.borrow(), rows(9));
+    // The ninth row stands where the eighth was, and the first has gone up.
+    let control = stage.part("control");
+    assert_near(row(&stage, 8).bottom(), control.bottom() - PADDING, 0.01);
+    // It shrinks in the same frame too.
+    stage.frame(0.0, vec![with_command(Key::A)]);
+    stage.frame(0.0, vec![key_event(Key::Backspace, true, false)]);
+    assert_eq!(height(&stage), 64.0);
+}
+
+fn with_command(key: Key) -> Event {
+    Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::CTRL | Modifiers::COMMAND,
+    }
+}
+
+#[test]
+fn where_egui_draws_no_second_pass_it_is_right_in_the_next_frame() {
+    let notes = RefCell::new(rows(8));
+    let mut stage = Stage::open(|ui| {
+        show(ui, &notes);
+    });
+    stage.draws_at_most(1);
+    stage.key(Key::Tab);
+    enter(&mut stage);
+    assert!(!stage.is_at_rest(), "it asks for the next frame");
+    stage.frame(0.0, Vec::new());
+    let control = stage.part("control");
+    assert_near(row(&stage, 8).bottom(), control.bottom() - PADDING, 0.01);
+}
+
+#[test]
+fn a_pasted_text_shows_its_end_and_the_keys_bring_the_start_back() {
+    let notes = RefCell::new(String::new());
+    let mut stage = Stage::open(|ui| {
+        show(ui, &notes);
+    });
+    stage.key(Key::Tab);
+    stage.frame(0.0, vec![Event::Paste(rows(20))]);
+    let control = stage.part("control");
+    assert_eq!(control.height(), 184.0);
+    assert_near(row(&stage, 19).bottom(), control.bottom() - PADDING, 0.01);
+    stage.frame(0.0, vec![with_command(Key::Home)]);
+    assert_near(row(&stage, 0).top(), control.top() + PADDING, 0.01);
+}
+
+#[test]
+fn the_wheel_scrolls_it_and_leaves_the_caret() {
+    let notes = RefCell::new(rows(20));
+    let mut stage = Stage::open(|ui| {
+        show(ui, &notes);
+    });
+    let control = stage.part("control");
+    assert_near(row(&stage, 0).top(), control.top() + PADDING, 0.01);
+    stage.point(control.center());
+    wheel(&mut stage, -60.0);
+    assert_near(row(&stage, 0).top(), control.top() + PADDING - 60.0, 1.0);
+    // Further than its end it does not go.
+    wheel(&mut stage, -2000.0);
+    assert_near(row(&stage, 19).bottom(), control.bottom() - PADDING, 1.0);
+    stage.wait(100.0);
+    assert!(stage.is_at_rest());
+    assert_eq!(stage.next_frame(), None);
+}
+
+#[test]
+fn a_shorter_text_that_the_application_sets_is_seen_at_once() {
+    let notes = RefCell::new(rows(20));
+    let events = RefCell::new(Vec::new());
+    let mut stage = Stage::open(|ui| events.borrow_mut().extend(show(ui, &notes)));
+    stage.key(Key::Tab);
+    let control = stage.part("control");
+    assert_near(row(&stage, 19).bottom(), control.bottom() - PADDING, 0.01);
+    *notes.borrow_mut() = rows(3);
+    stage.frame(0.0, Vec::new());
+    let control = stage.part("control");
+    assert_eq!(control.height(), 84.0);
+    assert_near(row(&stage, 0).top(), control.top() + PADDING, 0.01);
+    assert!(events.borrow().is_empty());
+}
+
+#[test]
+fn the_rows_are_those_of_its_options() {
+    for (min, max, text, wanted) in [
+        (4.0, 8.0, 1, 4.0),
+        (1.0, 1.0, 5, 1.0),
+        (3.0, 5.0, 9, 5.0),
+        // One that asks for more at the start than at most has them.
+        (4.0, 2.0, 9, 4.0),
+        (0.0, 8.0, 1, 1.0),
+    ] {
+        let mut notes = rows(text);
+        let stage = Stage::open(|ui| {
+            let area = Textarea::new(&mut notes).label("Notes");
+            area.min_rows(min).max_rows(max).show(ui);
+        });
+        assert_eq!(height(&stage), 2.0 * PADDING + ROW * wanted, "{min} to {max}");
+    }
+}
+
+#[test]
+fn a_long_line_wraps_between_the_paddings() {
+    let notes = RefCell::new("Answer in Indonesian and run the tests afterwards.".to_owned());
+    let stage = Stage::open(|ui| {
+        ui.set_max_width(160.0);
+        show(ui, &notes);
+    });
+    let control = stage.part("control");
+    let text = stage.text();
+    assert_eq!(text.rect.left(), control.left() + 16.0);
+    assert!(text.rect.right() <= control.right() - 16.0);
+    assert!(text.galley.rows.len() > 2);
+    assert_eq!(
+        control.height(),
+        2.0 * PADDING + ROW * text.galley.rows.len() as f32
+    );
+    assert_eq!(line(&stage).radius, 24.0_f32.min(line(&stage).radius));
+}
+
+#[test]
+fn all_of_a_placeholder_can_be_read() {
+    let placeholder = "Answer in Indonesian. Say what you will change, and run the tests afterwards.";
+    let notes = RefCell::new(String::new());
+    let mut stage = Stage::open(|ui| {
+        ui.set_max_width(200.0);
+        let mut notes = notes.borrow_mut();
+        let area = Textarea::new(&mut notes).label("Notes");
+        area.placeholder(placeholder).show(ui);
+    });
+    let inner = stage.part("control").shrink2(vec2(16.0, PADDING));
+    let shown = stage.part("placeholder");
+    assert!(shown.height() > 2.0 * ROW);
+    assert!(inner.expand(0.01).contains_rect(shown), "{shown} in {inner}");
+    let texts = stage.texts();
+    assert_eq!(texts[texts.len() - 1].color, color32(LIGHT.muted_foreground));
+    stage.key(Key::Tab);
+    stage.frame(0.0, vec![Event::Text("k".to_owned())]);
+    assert_eq!(height(&stage), 64.0);
+}
+
+#[test]
+fn tab_goes_to_the_next_control_and_enter_adds_a_line() {
+    let notes = RefCell::new("one".to_owned());
+    let events = RefCell::new(Vec::new());
+    let mut stage = Stage::open(|ui| {
+        events.borrow_mut().extend(show(ui, &notes));
+        pickman_egui::shared::use_as(ui, "save", |ui| Button::new("Save").show(ui));
+    });
+    stage.key(Key::Tab);
+    enter(&mut stage);
+    let added = TextareaEvent::ValueChange("one\n".to_owned());
+    assert_eq!(events.take(), [added]);
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("save.control"));
+    assert_eq!(*notes.borrow(), "one\n");
+    stage.tab_back();
+    assert_eq!(stage.focus().as_deref(), Some("control"));
+    assert_eq!(events.take(), []);
+}
+
+#[test]
+fn it_has_the_states_of_an_input_and_moves_at_an_error() {
+    let notes = RefCell::new("one".to_owned());
+    let error = Cell::new(false);
+    let mut stage = Stage::open(|ui| {
+        let scope = FieldScope {
+            label: Some("Instructions".to_owned()),
+            error: error.get().then(|| "Say something.".to_owned()),
+            required: true,
+            ..FieldScope::default()
+        };
+        scope.show(ui, |ui| show(ui, &notes));
+    });
+    let settled = |stage: &mut Stage<'_>| {
+        stage.wait(500.0);
+        line(stage).line
+    };
+    let of = |width: f32, color| Stroke::new(width, color32(color));
+    assert_eq!(settled(&mut stage), of(1.0, LIGHT.border));
+    let at = stage.part("control").center();
+    stage.point(at);
+    assert_eq!(settled(&mut stage), of(1.0, LIGHT.border_strong));
+    stage.click(at);
+    assert_eq!(settled(&mut stage), of(2.0, LIGHT.ring));
+    error.set(true);
+    stage.frame(0.0, Vec::new());
+    stage.frame(75.0, Vec::new());
+    let way = stage.text().rect.left() - stage.part("control").left() - 16.0;
+    assert_near(way, -6.0, 0.05);
+    assert_eq!(settled(&mut stage), of(2.0, LIGHT.destructive_outline));
+
+    let node = stage.node_of("control");
+    assert_eq!(node.role(), Role::MultilineTextInput);
+    assert_eq!(node.label(), Some("Instructions"));
+    assert_eq!(node.description(), Some("Say something."));
+    assert_eq!(node.invalid(), Some(Invalid::True));
+    assert!(node.is_required());
+}
+
+#[test]
+fn a_screen_reader_gets_the_place_of_the_control_and_not_that_of_the_whole_text() {
+    let notes = RefCell::new(rows(20));
+    let stage = Stage::open(|ui| {
+        show(ui, &notes);
+    });
+    let place = stage.node_of("control").bounds().map(|place| place.height());
+    assert_eq!(place, Some(184.0));
+}
+
+#[test]
+fn disabled_by_a_field_it_is_not_dimmed_again_and_takes_nothing() {
+    let notes = RefCell::new("one".to_owned());
+    let mut stage = Stage::open(|ui| {
+        let scope = FieldScope {
+            disabled: true,
+            ..FieldScope::default()
+        };
+        scope.show(ui, |ui| show(ui, &notes));
+        let mut other = "two".to_owned();
+        Textarea::new(&mut other).label("Other").disabled(true).show(ui);
+    });
+    let colors: Vec<_> = stage.some_texts().iter().map(|text| text.color).collect();
+    let whole = color32(LIGHT.foreground);
+    assert_eq!(colors, [whole, whole.gamma_multiply(Opacity::BASE.disabled)]);
+    stage.click(stage.part("control").center());
+    stage.frame(0.0, vec![Event::Text("x".to_owned())]);
+    assert_eq!(stage.focused(), None);
+    assert_eq!(*notes.borrow(), "one");
+}
+
+#[test]
+fn a_page_that_scrolls_follows_the_caret() {
+    let notes = RefCell::new(rows(2));
+    let mut stage = Stage::open(|ui| {
+        ScrollArea::vertical().max_height(100.0).show(ui, |ui| {
+            ui.add_space(30.0);
+            show(ui, &notes);
+        });
+    });
+    stage.key(Key::Tab);
+    for _ in 0..4 {
+        enter(&mut stage);
+        stage.wait(300.0);
+    }
+    let page = Rect::from_min_size(egui::pos2(100.0, 100.0), vec2(600.0, 100.0));
+    let last = row(&stage, 5);
+    assert!(page.expand(1.0).contains_rect(last), "{last} in {page}");
+}

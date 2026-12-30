@@ -8,8 +8,8 @@
 
 // Badge
 pub mod badge {
-    pub mod example;
     pub mod connection;
+    pub mod example;
 }
 // end of Badge
 
@@ -22,9 +22,9 @@ pub mod button {
 // Card
 pub mod card {
     pub mod example;
+    pub mod with_action;
     pub mod with_content;
     pub mod with_footer;
-    pub mod with_action;
 }
 // end of Card
 
@@ -51,7 +51,9 @@ pub mod checkbox {
 // end of Field
 
 // Input
-// not built yet
+pub mod input {
+    pub mod example;
+}
 // end of Input
 
 // Input Group
@@ -61,8 +63,8 @@ pub mod checkbox {
 // Item
 pub mod item {
     pub mod example;
-    pub mod with_switch;
     pub mod with_media_and_actions;
+    pub mod with_switch;
 }
 // end of Item
 
@@ -115,7 +117,9 @@ pub mod tabs {
 // end of Tabs
 
 // Textarea
-// not built yet
+pub mod textarea {
+    pub mod example;
+}
 // end of Textarea
 
 // Toast

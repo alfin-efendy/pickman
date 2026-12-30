@@ -1,0 +1,599 @@
+//! What Input and Textarea have in common: a `TextEdit` of egui in the frame of the kit.
+
+use core::ops::Range;
+use core::time::Duration;
+use std::sync::Arc;
+
+use egui::accesskit::{self, Invalid};
+use egui::containers::scroll_area::ScrollBarVisibility;
+use egui::epaint::text::PASSWORD_REPLACEMENT_CHAR;
+use egui::style::{ScrollAnimation, ScrollFadeStyle, ScrollStyle, TextCursorStyle};
+use egui::text::{CCursorRange, LayoutJob};
+use egui::text_edit::TextEditState;
+use egui::{
+    Align2, Context, Event, EventFilter, Frame, Galley, Id, ImeEvent, Key, KeyboardShortcut, Margin,
+    Modifiers, Rect, Response, ScrollArea, Stroke, Style, TextBuffer, TextEdit, Ui, UiBuilder, Vec2, vec2,
+};
+use pickman_tokens::{Color, Colors};
+
+use super::field_scope::FieldScope;
+use super::focus::focused_by_key;
+use super::input_group_scope::{InputGroupScope, InputInGroup};
+use super::kept::{keep, kept};
+use super::look::States;
+use super::names::needs_a_name;
+use super::part::{mark, part};
+use super::press::{bring_into_view, take_room};
+use super::text_frame::{TextFrameLook, TextFrameState, text_frame};
+use super::texts::text_job;
+use crate::theme::{TextStyle, Theme, color32};
+
+/// How many lines a field takes, and how high it is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Lines {
+    One {
+        height: f32,
+        /// Every letter is a dot, also for a screen reader, and nothing can be copied.
+        password: bool,
+    },
+    /// It grows with its text from the first to the last number of rows, and then scrolls.
+    Several { min: f32, max: f32 },
+}
+
+/// The look of the text, from that of the component.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct TextFieldLook {
+    /// How wide it is where the parent sets no limit.
+    pub own_width: f32,
+    pub padding: Vec2,
+    pub text: TextStyle,
+    pub text_color: Color,
+    pub placeholder: TextStyle,
+    pub placeholder_color: Color,
+    pub caret: Color,
+    pub selection: Color,
+}
+
+pub(crate) struct TextField<'a> {
+    /// Its name in a report.
+    pub component: &'static str,
+    pub id: Option<Id>,
+    pub label: Option<&'a str>,
+    pub value: &'a mut String,
+    pub placeholder: Option<&'a str>,
+    pub lines: Lines,
+    pub read_only: bool,
+    pub invalid: bool,
+    pub disabled: bool,
+    pub look: TextFieldLook,
+    pub frame: fn(&Colors, States) -> TextFrameLook,
+}
+
+/// What the user did in this frame.
+pub(crate) struct Typed {
+    pub response: Response,
+    pub changed: bool,
+    /// Enter was pressed in a field of one line, and not to end a composition.
+    pub submitted: bool,
+}
+
+impl TextField<'_> {
+    pub fn show(mut self, ui: &mut Ui) -> Typed {
+        let theme = Theme::of(ui.ctx());
+        let field = FieldScope::of(ui);
+        let group = InputGroupScope::of(ui);
+        let id = self.id.unwrap_or_else(|| ui.next_auto_id());
+        self.disabled |= field.disabled;
+        self.invalid |= field.error.is_some();
+        if group.is_some() {
+            self.look.padding = Vec2::ZERO;
+        }
+
+        let available = ui.available_width();
+        let width = if available.is_finite() {
+            available
+        } else {
+            self.look.own_width
+        };
+        let height = self.height(ui, width);
+        let rect = take_room(ui, vec2(width, height));
+
+        let known = States {
+            error: self.invalid,
+            disabled: self.disabled,
+            ..States::default()
+        };
+        let mut typed = if let Some(group) = &group {
+            let mut states = known;
+            let mut inside = ui.new_child(UiBuilder::new().max_rect(rect));
+            let typed = self.edit(&mut inside, id, rect, &mut states);
+            group.say(InputInGroup {
+                id,
+                focus: states.focus,
+                error: states.error,
+                disabled: states.disabled,
+            });
+            typed
+        } else {
+            let frame = self.frame;
+            let state = TextFrameState {
+                id,
+                rect,
+                states: known,
+                look: &|states| frame(&theme.colors, states),
+            };
+            text_frame(ui, state, |ui, states| self.edit(ui, id, rect, states))
+        };
+        typed.response.rect = rect;
+        part(ui, "control", &typed.response);
+        self.announce(ui, id, rect, &field, group.and_then(|group| group.texts));
+
+        if typed.response.gained_focus() && focused_by_key(ui.ctx(), id) {
+            bring_into_view(ui, rect);
+        }
+        if self.height(ui, width) != height {
+            // The text has more rows now, or fewer. Where egui draws no second pass, it is right in the next frame.
+            ui.ctx().request_discard("a text field has another height");
+            ui.ctx().request_repaint();
+        }
+        typed
+    }
+
+    /// How high it is with the text that it has now.
+    fn height(&self, ui: &Ui, width: f32) -> f32 {
+        let TextFieldLook { padding, text, .. } = self.look;
+        let (min, max) = match self.lines {
+            Lines::One { height, .. } => return height,
+            Lines::Several { min, max } => (min, max),
+        };
+        let room = width - 2.0 * padding.x;
+        // While there is no text, all of the placeholder can be read.
+        let (shown, style) = match self.placeholder {
+            Some(placeholder) if self.value.is_empty() => (placeholder, self.look.placeholder),
+            _ => (self.value.as_str(), text),
+        };
+        let rows = lay_out(ui, shown, style, self.lines, room).rows.len() as f32;
+        let min = min.round().max(1.0);
+        let line = lay_out(ui, "", text, self.lines, room).size().y;
+        rows.clamp(min, max.round().max(min)) * line + 2.0 * padding.y
+    }
+
+    /// Draws the text, and takes what the user types.
+    fn edit(&mut self, ui: &mut Ui, id: Id, rect: Rect, states: &mut States) -> Typed {
+        let ctx = ui.ctx().clone();
+        let before = self.value.clone();
+        let is_editable = !self.disabled && !self.read_only && ui.is_enabled();
+        let takes_keys = !self.disabled && ui.is_enabled() && ctx.memory(|memory| memory.has_focus(id));
+        let submitted = is_editable && takes_keys && self.submits(&ctx, id);
+
+        let caret = Caret::now(ui, id, takes_keys);
+        let mut inside = UiBuilder::new().max_rect(rect).style(self.style(&caret));
+        inside.disabled = self.disabled;
+        let mut inside = ui.new_child(inside);
+
+        let events = takes_keys.then(|| self.change_events(&ctx)).flatten();
+        let mut response = match self.lines {
+            Lines::One { .. } => self.text_edit(&mut inside, id, rect).0,
+            Lines::Several { .. } => self.scrolled(&mut inside, id, rect),
+        };
+        if let Some(events) = events {
+            ctx.input_mut(|input| input.events = events);
+        }
+
+        let changed = *self.value != before;
+        if changed {
+            response.mark_changed();
+        }
+        states.focus = ctx.memory(|memory| memory.has_focus(id));
+        // Like every hover of the kit, it is for a mouse and a pen.
+        states.hover = response.hovered() && !ctx.input(egui::InputState::any_touches);
+        if states.focus {
+            if let Some(Composition(Some(_))) = kept(&ctx, id) {
+                keep(&ctx, id, Composition(Some(self.value.clone())));
+            }
+            caret.go_on(&ctx, id, is_editable);
+        }
+        Typed {
+            response,
+            changed,
+            submitted,
+        }
+    }
+
+    /// The `TextEdit` in all of `ui`, with its text in `place`, and where the caret is in the window.
+    fn text_edit(&mut self, ui: &mut Ui, id: Id, place: Rect) -> (Response, Edited) {
+        let TextFieldLook {
+            padding,
+            text,
+            text_color,
+            ..
+        } = self.look;
+        let lines = self.lines;
+        let theme = Theme::of(ui.ctx());
+        let before = TextEditState::load(ui.ctx(), id).and_then(|state| state.cursor.char_range());
+
+        let mut lay_out = |ui: &Ui, buffer: &dyn TextBuffer, width: f32| {
+            // The letters get their colour when they are painted, so that another theme lays out nothing anew.
+            lay_out(ui, buffer.as_str(), text, lines, width)
+        };
+        let mut unchanged = self.value.as_str();
+        let buffer: &mut dyn TextBuffer = if self.read_only {
+            &mut unchanged
+        } else {
+            &mut *self.value
+        };
+        let edit = match lines {
+            Lines::One { password, .. } => TextEdit::singleline(buffer)
+                .password(password)
+                .align(Align2::LEFT_CENTER)
+                // It would take the focus away with it.
+                .return_key(None),
+            Lines::Several { .. } => TextEdit::multiline(buffer)
+                .align(Align2::LEFT_TOP)
+                .desired_rows(1)
+                .return_key(KeyboardShortcut::new(Modifiers::NONE, Key::Enter)),
+        };
+        let output = edit
+            .id(id)
+            .font(theme.format(text, text_color).font_id)
+            .text_color(color32(text_color))
+            .layouter(&mut lay_out)
+            .frame(Frame::NONE.inner_margin(Margin::from(padding)))
+            .desired_width(place.width())
+            .min_size(place.size())
+            .interactive(!self.disabled && ui.is_enabled())
+            .event_filter(EventFilter {
+                tab: false,
+                horizontal_arrows: true,
+                vertical_arrows: true,
+                // Escape closes the panel around it, and leaves the focus alone.
+                escape: true,
+            })
+            .show(ui);
+
+        let response = output.response.response;
+        let inner = response.rect.shrink2(padding);
+        let mut shown = Rect::from_min_size(output.galley_pos, output.galley.size());
+        let mut name = "text";
+        if self.value.is_empty() {
+            let (style, color) = (self.look.placeholder, self.look.placeholder_color);
+            let placeholder = self.placeholder.filter(|text| !text.is_empty());
+            if let Some(placeholder) = placeholder {
+                // Not that of egui, which shows the placeholder instead of the first letter in its frame.
+                let galley = plain_lay_out(ui, placeholder, style, lines, inner.width());
+                shown = Rect::from_min_size(output.galley_pos, galley.size());
+                name = "placeholder";
+                ui.painter_at(inner).galley(shown.min, galley, color32(color));
+            }
+        }
+        mark(ui, name, id.with("text"), shown.intersect(inner));
+
+        let after = output.state.cursor.char_range();
+        let caret = after.map(|range| {
+            let row = output.galley.pos_from_cursor(range.primary);
+            row.translate(output.galley_pos.to_vec2())
+        });
+        let has_moved = after != before && !ui.input(|input| input.pointer.any_down());
+        let edited = Edited { caret, has_moved };
+        (response, edited)
+    }
+
+    /// The same in a field that scrolls when it is higher than `place`. The row with the caret is in view as soon as
+    /// it moves, with the padding above and below it.
+    fn scrolled(&mut self, ui: &mut Ui, id: Id, place: Rect) -> Response {
+        let ctx = ui.ctx().clone();
+        let key = id.with("scroll");
+        let content = Lines::Several {
+            min: 1.0,
+            max: f32::INFINITY,
+        };
+        let lines = core::mem::replace(&mut self.lines, content);
+        let hidden = (self.height(ui, place.width()) - place.height()).max(0.0);
+        self.lines = lines;
+        let last = kept::<Scrolled>(&ctx, key).unwrap_or_default();
+        let offset = last.offset.min(hidden);
+
+        let padding = self.look.padding.y;
+        let area = ScrollArea::vertical()
+            // egui itself keeps one state for all windows.
+            .id_salt((id, ctx.viewport_id()))
+            .auto_shrink(false)
+            .min_scrolled_height(0.0)
+            .content_margin(0.0)
+            .animated(false)
+            // A row that is cut shows that there is more, as in the row of Tabs.
+            .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden)
+            .vertical_scroll_offset(offset);
+        let shown = area.show(ui, |ui| {
+            let (response, edited) = self.text_edit(ui, id, place);
+            let has_come = response.gained_focus() && focused_by_key(ui.ctx(), id);
+            let follows = last.follows || edited.has_moved || has_come;
+            let caret = edited.caret.filter(|_| follows);
+            if let Some(caret) = caret {
+                // Behind the one of egui, which leaves no room beside the caret.
+                let row = caret.expand2(vec2(0.0, padding));
+                ui.scroll_to_rect_animation(row, None, ScrollAnimation::none());
+            }
+            (response, caret)
+        });
+        let (response, caret) = shown.inner;
+        let now = shown.state.clamped_offset().y;
+        // When the field gets higher, the caret is in its new place only in the next pass.
+        let follows = caret.is_some() && self.height(ui, place.width()) != place.height();
+        let next = Scrolled { offset: now, follows };
+        keep(&ctx, key, next);
+        if let Some(caret) = caret {
+            let way = offset - now;
+            // What stands around the field follows the caret too.
+            let row = caret.translate(vec2(0.0, way)).intersect(place);
+            if row.height() > 0.0 {
+                ui.scroll_to_rect_animation(row, None, ScrollAnimation::none());
+            }
+            if way != 0.0 {
+                ctx.request_discard("a text field follows its caret");
+                ctx.request_repaint();
+            }
+        }
+        response
+    }
+
+    /// Whether Enter is pressed in this frame, and not in one in which an input method composes a text. Remembers
+    /// whether it still does.
+    fn submits(&self, ctx: &Context, id: Id) -> bool {
+        let mut last = kept::<Composition>(ctx, id).and_then(|Composition(text)| text);
+        if last.as_ref().is_some_and(|text| text != self.value) {
+            // The application has set another text. The next letters of the composition must not replace a piece of it.
+            if let Some(mut state) = TextEditState::load(ctx, id) {
+                let caret = state.cursor.char_range().map(|range| range.primary);
+                state.cursor.set_char_range(caret.map(CCursorRange::one));
+                state.store(ctx, id);
+            }
+            ctx.memory_mut(egui::Memory::interrupt_ime);
+            last = None;
+        }
+        let mut composes = last.is_some();
+        let mut is_touched = composes;
+        let mut is_pressed = false;
+        ctx.input(|input| {
+            for event in &input.events {
+                match event {
+                    Event::Ime(ImeEvent::Preedit { text, .. }) => composes = !text.is_empty(),
+                    Event::Ime(ImeEvent::Commit(_)) => composes = false,
+                    Event::Key {
+                        key: Key::Enter,
+                        pressed: true,
+                        repeat: false,
+                        modifiers,
+                        ..
+                    } if modifiers.is_none() => is_pressed = true,
+                    _ => (),
+                }
+                is_touched |= composes;
+            }
+        });
+        keep(ctx, id, Composition(composes.then(|| self.value.clone())));
+        // An Enter that has just brought the focus here was meant for something else.
+        let had_focus = ctx.memory(|memory| memory.had_focus_last_frame(id));
+        is_pressed && had_focus && !is_touched && matches!(self.lines, Lines::One { .. })
+    }
+
+    /// Takes out of the events of this frame what this field must not see, or not so. Gives back what they were,
+    /// because they belong to everybody.
+    fn change_events(&self, ctx: &Context) -> Option<Vec<Event>> {
+        let events = ctx.input(|input| input.events.clone());
+        let is_one = matches!(self.lines, Lines::One { .. });
+        let changed: Vec<_> = events
+            .iter()
+            .filter(|event| !self.read_only || !changes_the_text(event))
+            .map(|event| if is_one { on_one_line(event) } else { event.clone() })
+            .collect();
+        if changed == events {
+            return None;
+        }
+        ctx.input_mut(|input| input.events = changed);
+        Some(events)
+    }
+
+    /// Nothing of the style of the application, which stays as it is.
+    fn style(&self, caret: &Caret) -> Style {
+        let TextFieldLook {
+            text_color,
+            placeholder_color,
+            caret: color,
+            selection,
+            ..
+        } = self.look;
+        let mut style = Style::default();
+        // The contract gives the caret no width, so it has that of egui.
+        let own = TextCursorStyle::default();
+        let visuals = &mut style.visuals;
+        visuals.text_cursor = TextCursorStyle {
+            stroke: if caret.is_on {
+                Stroke::new(own.stroke.width, color32(color))
+            } else {
+                Stroke::NONE
+            },
+            // `Caret` does that, which begins with the focus.
+            blink: false,
+            ..own
+        };
+        visuals.selection.bg_fill = color32(selection);
+        visuals.selection.stroke.color = color32(text_color);
+        let composed = &mut visuals.ime_composition;
+        composed.active_underline_stroke.color = color32(text_color);
+        composed.inactive_underline_stroke.color = color32(placeholder_color);
+        // The frame dims.
+        visuals.disabled_alpha = 1.0;
+        style.spacing.item_spacing = Vec2::ZERO;
+        style.spacing.scroll = ScrollStyle {
+            fade: ScrollFadeStyle {
+                strength: 0.0,
+                ..ScrollFadeStyle::default()
+            },
+            ..ScrollStyle::floating()
+        };
+        style
+    }
+
+    fn announce(&self, ui: &Ui, id: Id, rect: Rect, field: &FieldScope, beside: Option<String>) {
+        let name = field.label.as_deref().or(self.label);
+        if name.is_none() {
+            needs_a_name(ui.ctx(), id, self.component);
+        }
+        ui.ctx().accesskit_node_builder(id, |node| {
+            if let Some(name) = name {
+                node.set_label(name);
+            }
+            match self.placeholder {
+                Some(placeholder) => node.set_placeholder(placeholder),
+                None => node.clear_placeholder(),
+            }
+            if self.invalid {
+                node.set_invalid(Invalid::True);
+            }
+            // Of a text that scrolls, egui gives the place of all of it.
+            let [min, max] = [rect.min, rect.max].map(|at| [f64::from(at.x), f64::from(at.y)]);
+            node.set_bounds(accesskit::Rect::new(min[0], min[1], max[0], max[1]));
+        });
+        field.announce_with(ui, id, beside.as_deref());
+    }
+}
+
+/// What came of the `TextEdit`.
+struct Edited {
+    /// The row of the caret at the place of the caret, in the window.
+    caret: Option<Rect>,
+    /// Whether it stands elsewhere than before, and not because the pointer drags it.
+    has_moved: bool,
+}
+
+/// How far a text is scrolled.
+#[derive(Clone, Copy, Default)]
+struct Scrolled {
+    offset: f32,
+    /// Whether the next pass has to bring the caret into view once more.
+    follows: bool,
+}
+
+/// The whole text while an input method composes a piece of it.
+#[derive(Clone)]
+struct Composition(Option<String>);
+
+/// The caret blinks from the moment on in which the field gets the focus, and from each key and press anew. That
+/// of egui does so only after a change of the text, so behind Tab it may be away at first.
+struct Caret {
+    /// When it began, in seconds.
+    since: f64,
+    now: f64,
+    is_on: bool,
+    /// Whether it blinks at all. The application may have switched that off for its own.
+    blinks: bool,
+}
+
+#[derive(Clone, Copy)]
+struct CaretSince(f64);
+
+impl Caret {
+    fn cycle() -> Range<f64> {
+        let TextCursorStyle {
+            on_duration,
+            off_duration,
+            ..
+        } = TextCursorStyle::default();
+        f64::from(on_duration)..f64::from(on_duration + off_duration)
+    }
+
+    fn now(ui: &Ui, id: Id, has_focus: bool) -> Self {
+        let (now, is_touched) = ui.input(|input| {
+            let touches = |event: &Event| {
+                matches!(
+                    event,
+                    Event::Key { pressed: true, .. } | Event::Text(_) | Event::Paste(_) | Event::Ime(_)
+                )
+            };
+            let is_touched = input.pointer.any_down() || input.events.iter().any(touches);
+            (input.time, is_touched)
+        });
+        let last = kept::<CaretSince>(ui.ctx(), id).filter(|_| has_focus && !is_touched);
+        let since = last.map_or(now, |CaretSince(since)| since);
+        let Range { start: off, end } = Self::cycle();
+        let blinks = ui.visuals().text_cursor.blink;
+        Self {
+            since,
+            now,
+            is_on: !blinks || (now - since) % end < off,
+            blinks,
+        }
+    }
+
+    /// Asks for the frame in which it comes or goes next. In a window that the user is not in, it is not there.
+    fn go_on(&self, ctx: &Context, id: Id, is_editable: bool) {
+        keep(ctx, id, CaretSince(self.since));
+        if self.blinks && is_editable && ctx.input(|input| input.focused) {
+            let Range { start: off, end } = Self::cycle();
+            let at = (self.now - self.since) % end;
+            let next = if self.is_on { off } else { end };
+            ctx.request_repaint_after(Duration::from_secs_f64(next - at));
+        }
+    }
+}
+
+/// Lays out a text as it is typed, with the space at its end. A field of one line has no other one, whatever the
+/// application sets.
+fn lay_out(ui: &Ui, text: &str, style: TextStyle, lines: Lines, width: f32) -> Arc<Galley> {
+    match lines {
+        Lines::One { password: true, .. } => {
+            let dots: String = text.chars().map(|_| PASSWORD_REPLACEMENT_CHAR).collect();
+            plain_lay_out(ui, &dots, style, lines, width)
+        }
+        _ => plain_lay_out(ui, text, style, lines, width),
+    }
+}
+
+/// The same with the letters of a password, for its placeholder.
+fn plain_lay_out(ui: &Ui, text: &str, style: TextStyle, lines: Lines, width: f32) -> Arc<Galley> {
+    let mut job: LayoutJob;
+    match lines {
+        Lines::One { .. } => job = text_job(ui, &text.replace(['\r', '\n'], " "), style),
+        Lines::Several { .. } => {
+            job = text_job(ui, text, style);
+            job.wrap.max_width = width.max(0.0);
+        }
+    }
+    job.keep_trailing_whitespace = true;
+    ui.painter().layout_job(job)
+}
+
+/// Whether an event would change the text, or the selection because of that.
+fn changes_the_text(event: &Event) -> bool {
+    match event {
+        Event::Text(_) | Event::Paste(_) | Event::Cut | Event::Ime(_) => true,
+        Event::Key {
+            key,
+            pressed: true,
+            modifiers,
+            ..
+        } => match key {
+            Key::Backspace | Key::Delete | Key::Enter => true,
+            Key::H | Key::K | Key::U | Key::W => modifiers.ctrl,
+            Key::Y | Key::Z => modifiers.command,
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// The same event for a field of one line: each end of a line becomes one space, so that two words do not grow
+/// together. egui makes two of `\r\n`, and none of a text that is typed or composed.
+fn on_one_line(event: &Event) -> Event {
+    let join = |text: &str| text.replace("\r\n", " ").replace(['\r', '\n'], " ");
+    match event {
+        Event::Paste(text) => Event::Paste(join(text)),
+        // egui leaves out one that is nothing else, because it comes with the key Enter.
+        Event::Text(text) if !matches!(text.as_str(), "\n" | "\r" | "\r\n") => Event::Text(join(text)),
+        Event::Ime(ImeEvent::Commit(text)) if !matches!(text.as_str(), "\n" | "\r") => {
+            Event::Ime(ImeEvent::Commit(join(text)))
+        }
+        other => other.clone(),
+    }
+}
