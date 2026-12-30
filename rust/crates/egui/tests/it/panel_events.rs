@@ -829,6 +829,101 @@ fn what_comes_behind_its_end_does_not_reach_a_widget_of_egui() {
     assert_eq!(*text.borrow(), "in");
 }
 
+/// The first Escape belongs to the word in work, the next one to the panel.
+#[test]
+fn escape_cancels_a_composition_before_it_closes_the_panel() {
+    let preedit = || {
+        Event::Ime(egui::ImeEvent::Preedit {
+            text: "ni".into(),
+            active_range_chars: None,
+        })
+    };
+    for kind in ["input", "textarea", "egui"] {
+        for same_frame in [false, true] {
+            let (text, page, one) = (RefCell::new(String::new()), Page::default(), popover(false));
+            let mut stage = Stage::open(|ui| {
+                one.show(&page, ui, |ui| {
+                    let mut text = text.borrow_mut();
+                    match kind {
+                        "input" => {
+                            Input::new(&mut text).label("Name").show(ui);
+                        }
+                        "textarea" => {
+                            pickman_egui::Textarea::new(&mut text).label("Name").show(ui);
+                        }
+                        _ => {
+                            let response = ui.text_edit_singleline(&mut *text);
+                            part(ui, "control", &response);
+                        }
+                    }
+                });
+                page.redraw(ui);
+            });
+            one.opens(&mut stage);
+            page.redraws.set(1);
+            if same_frame {
+                stage.frame(100.0, both(vec![preedit()], key(Key::Escape)));
+            } else {
+                stage.frame(16.0, vec![preedit()]);
+                stage.rest();
+                assert_eq!(*text.borrow(), "ni", "{kind}");
+                stage.frame(16.0, key(Key::Escape));
+            }
+            let about = format!("{kind}, in one frame: {same_frame}");
+            one.assert(&stage, &[], true, &about);
+            assert_eq!(stage.focus().as_deref(), Some("control"), "{about}");
+            assert_eq!(*text.borrow(), "", "{about}");
+            stage.frame(16.0, key(Key::Escape));
+            stage.wait(400.0);
+            one.assert(&stage, &[false], false, &about);
+            assert_eq!(stage.focus().as_deref(), Some("one.control"), "{about}");
+        }
+    }
+}
+
+#[test]
+fn escape_after_a_committed_word_closes_the_panel() {
+    let (text, page, one) = (RefCell::new(String::new()), Page::default(), popover(false));
+    let mut stage = Stage::open(|ui| {
+        one.show(&page, ui, |ui| {
+            Input::new(&mut text.borrow_mut()).label("Name").show(ui);
+        });
+    });
+    one.opens(&mut stage);
+    let preedit = egui::ImeEvent::Preedit {
+        text: "ni".into(),
+        active_range_chars: None,
+    };
+    stage.frame(16.0, vec![Event::Ime(preedit)]);
+    let commit = Event::Ime(egui::ImeEvent::Commit("に".into()));
+    stage.frame(100.0, both(vec![commit], key(Key::Escape)));
+    stage.wait(400.0);
+    one.assert(&stage, &[false], false, "the word was already finished");
+    assert_eq!(*text.borrow(), "に");
+}
+
+#[test]
+fn escape_after_the_application_ends_a_composition_closes_the_panel() {
+    let (text, page, one) = (RefCell::new(String::new()), Page::default(), popover(false));
+    let mut stage = Stage::open(|ui| {
+        one.show(&page, ui, |ui| {
+            Input::new(&mut text.borrow_mut()).label("Name").show(ui);
+        });
+    });
+    one.opens(&mut stage);
+    let preedit = egui::ImeEvent::Preedit {
+        text: "ni".into(),
+        active_range_chars: None,
+    };
+    stage.frame(16.0, vec![Event::Ime(preedit)]);
+    *text.borrow_mut() = "new".into();
+    stage.rest();
+    stage.frame(16.0, key(Key::Escape));
+    stage.wait(400.0);
+    one.assert(&stage, &[false], false, "the application ended the composition");
+    assert_eq!(*text.borrow(), "new");
+}
+
 /// The Input of the kit goes through the events by itself.
 #[test]
 fn an_input_takes_the_letters_before_its_end_and_none_behind() {

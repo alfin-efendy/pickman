@@ -2,7 +2,7 @@
 //! panels are open then. It does so before anything is drawn, with what the last frame has left.
 
 use egui::accesskit::{Action, TreeId};
-use egui::{AreaState, Context, Event, Id, Key, LayerId, Modifiers, Pos2};
+use egui::{AreaState, Context, Event, Id, ImeEvent, Key, LayerId, Modifiers, Pos2};
 
 use super::stack::{Open, PanelClose, PanelKind, is_within, stacked};
 use crate::shared::press::presses_by_pointer;
@@ -95,7 +95,22 @@ impl<'a> Walk<'a> {
     }
 
     /// Each dismissal closes one panel at most, the topmost, and each press on a trigger opens or closes its panel.
-    pub fn go(&mut self, events: &[Event]) {
+    pub fn go(&mut self, events: &mut [Event], focused: Option<Id>, composing: &mut Option<Id>) {
+        *composing = composing.filter(|id| {
+            let escape = events.iter().any(|event| {
+                matches!(
+                    event,
+                    Event::Key {
+                        key: Key::Escape,
+                        pressed: true,
+                        ..
+                    }
+                )
+            });
+            Some(*id) == focused
+                && self.in_panel(*id)
+                && (!escape || crate::shared::text_field::is_composing(self.ctx, *id) != Some(false))
+        });
         if self.open.is_empty() && !self.closed.iter().any(|panel| panel.toggles) {
             self.finger = None;
             return;
@@ -104,13 +119,20 @@ impl<'a> Walk<'a> {
         let most = self.ctx.options(|options| options.input_options.max_click_dist);
         let touches = self.ctx.input(egui::InputState::any_touches);
         let is_finger = touches || events.iter().any(|event| matches!(event, Event::Touch { .. }));
-        for (at, event) in events.iter().enumerate() {
+        for (at, event) in events.iter_mut().enumerate() {
             match *event {
+                Event::Ime(ImeEvent::Preedit { ref text, .. }) => {
+                    *composing = focused.filter(|id| !text.is_empty() && self.in_panel(*id));
+                }
+                Event::Ime(ImeEvent::Commit(_)) => *composing = None,
                 Event::Key {
                     key: Key::Tab,
                     pressed: true,
                     ..
-                } => self.focus = None,
+                } => {
+                    self.focus = None;
+                    *composing = None;
+                }
                 Event::Key {
                     key: Key::Escape,
                     pressed: true,
@@ -118,6 +140,16 @@ impl<'a> Walk<'a> {
                     modifiers: Modifiers::NONE,
                     ..
                 } => {
+                    // egui has already dropped the focus for this key. Give it back, and tell the field to
+                    // clear only the unfinished word, just as the input method itself would.
+                    if let Some(field) = composing.take().filter(|id| self.in_panel(*id)) {
+                        self.ctx.memory_mut(|memory| {
+                            memory.request_focus(field);
+                            memory.interrupt_ime();
+                        });
+                        *event = Event::Ime(ImeEvent::Commit(String::new()));
+                        continue;
+                    }
                     let mut open = self.open.iter();
                     if let Some(top) = open.rfind(|open| open.kind != PanelKind::Toast).copied() {
                         self.taken.push(at);
@@ -174,6 +206,14 @@ impl<'a> Walk<'a> {
                 _ => {}
             }
         }
+    }
+
+    /// Whether the control that had the focus stands in a panel that is still open.
+    fn in_panel(&self, control: Id) -> bool {
+        let widget = self
+            .ctx
+            .viewport(|viewport| viewport.prev_pass.widgets.get(control).copied());
+        widget.is_some_and(|widget| self.open.iter().any(|open| open.layer == widget.layer_id))
     }
 
     /// Every lift of the pointer that presses the trigger of a panel, with that panel.

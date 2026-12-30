@@ -39,6 +39,12 @@ use pointer::Pointer;
 pub(crate) use typing::Step;
 use typing::{Buffer, Composition, Mark, Steps, changes_the_text, is_enter, is_said_by, marker, on_one_line};
 
+/// A panel has seen the input method begin a word. The field itself may have interrupted it since, as when
+/// the application replaces the text. None for a text field of egui, whose composition is private.
+pub(super) fn is_composing(ctx: &Context, id: Id) -> Option<bool> {
+    super::kept::kept::<Memory>(ctx, id).map(|memory| memory.composition.letters.is_some())
+}
+
 /// How wide the caret is. No contract says so, and a line is 1 wide then.
 const CARET: f32 = 1.0;
 

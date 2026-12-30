@@ -211,7 +211,8 @@ Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Pre
 - The size of the content is measured in every frame. When the place changes with it, egui draws the frame once more.
   Where it draws only one pass, the picture is put in its place and takes no press in that frame.
 - Escape and a press outside close the topmost panel. What the application lays over it, such as the list of a ComboBox,
-  belongs to it.
+  belongs to it. While a text field in it has an unfinished word of an input method, the first Escape cancels the word
+  and the next one closes the panel.
 - The focus goes into a panel that opens, unless the application gives it to a control of its own in the same frame,
   or a panel inside this one has taken it.
 - `panel/view.rs`: Page Up, Page Down, Home and End scroll the panel that the focus stands in, and so do the arrows

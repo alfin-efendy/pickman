@@ -151,6 +151,8 @@ pub(super) struct OfWindow {
     pub gives_back: Option<Id>,
     /// What had the focus behind the last pass.
     focused: Option<Id>,
+    /// The text field in which an input method has a word in work.
+    composing: Option<Id>,
     /// How many panels have been opened.
     pub turns: u64,
     pub panels: HashMap<Id, PanelState>,
@@ -337,6 +339,8 @@ impl OfWindow {
         self.last_finger = self.finger;
         self.taken = self.walk(ctx);
         ctx.input_mut(|input| {
+            // An Escape that ended a composition has become an event of the input method.
+            input.events.clone_from(&self.events);
             for index in self.taken.iter().rev() {
                 input.events.remove(*index);
             }
@@ -353,7 +357,7 @@ impl OfWindow {
     fn walk(&mut self, ctx: &Context) -> Vec<usize> {
         let (last, closed) = (self.last.clone(), self.closed.clone());
         let mut walk = Walk::new(ctx, last, closed, self.last_finger, self.turns);
-        walk.go(&self.events);
+        walk.go(&mut self.events, self.focused, &mut self.composing);
         self.finger = walk.finger;
         self.turns = walk.turns;
         self.steps = walk.steps;
