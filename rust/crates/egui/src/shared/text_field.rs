@@ -102,11 +102,11 @@ pub(crate) struct Typed {
 
 impl TextField<'_> {
     pub fn show(mut self, ui: &mut Ui) -> Typed {
-        text_in_turn(ui.ctx());
         let theme = Theme::of(ui.ctx());
         let field = FieldScope::of(ui);
         let group = InputGroupScope::of(ui);
         let id = self.id.unwrap_or_else(|| ui.next_auto_id());
+        text_in_turn(ui.ctx(), id);
         self.disabled |= field.disabled;
         self.invalid |= field.error.is_some();
         if group.is_some() {

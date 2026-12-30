@@ -11,7 +11,7 @@ use egui::accesskit::Action;
 use egui::{Context, Event, Id, Key, Modifiers, Plugin, Pos2, RawInput, TouchPhase, Ui, ViewportId};
 
 use super::names::gives_focus;
-use super::panel::depends_on_a_trigger;
+use super::trigger_scope::Trigger;
 
 /// Sees to the order from the next frame on. Whatever may bring a text field with a press calls it in every frame.
 pub(super) fn in_turn(ctx: &Context) {
@@ -19,10 +19,28 @@ pub(super) fn in_turn(ctx: &Context) {
 }
 
 /// The same for a text field: in its window, also what comes before a press has an order.
-pub(super) fn text_in_turn(ctx: &Context) {
+pub(super) fn text_in_turn(ctx: &Context, field: Id) {
     let turns = ctx.plugin_or_default::<InTurn>();
     let mut turns = turns.lock();
-    turns.windows.entry(ctx.viewport_id()).or_default().has_text = true;
+    let window = turns.windows.entry(ctx.viewport_id()).or_default();
+    window.texts.push(field);
+}
+
+/// The panels tell behind each pass which triggers they have.
+pub(super) fn press_in_turn(ctx: &Context, triggers: Triggers) {
+    let turns = ctx.plugin_or_default::<InTurn>();
+    let mut turns = turns.lock();
+    turns.windows.entry(ctx.viewport_id()).or_default().triggers = triggers;
+}
+
+/// The triggers of a window whose press opens or closes a panel.
+#[derive(Default)]
+pub(super) struct Triggers {
+    pub all: Vec<Trigger>,
+    /// How many panels may be open.
+    pub open: usize,
+    /// Whether an input method has a word in work in one of them, to which the next Escape belongs.
+    pub composes: bool,
 }
 
 /// Whether something of this frame waits for the next one.
@@ -44,8 +62,9 @@ struct InTurn {
 struct OfWindow {
     /// The frame that was drawn last. Only its first pass has events.
     frame: Option<u64>,
-    /// Whether that has a text field of the kit.
-    has_text: bool,
+    /// The text fields of the kit in it.
+    texts: Vec<Id>,
+    triggers: Triggers,
     /// Whether it had a press, a Tab, and one with Shift.
     press: bool,
     tab: bool,
@@ -100,11 +119,6 @@ impl Does {
     }
 }
 
-/// Whether it is more than a move of the pointer or a key that goes up.
-pub(super) fn is_heard(event: &Event) -> bool {
-    Does::of(event, false).is_some()
-}
-
 /// Whether only a text field takes it.
 fn is_text(event: &Event) -> bool {
     matches!(event, Event::Text(_) | Event::Paste(_) | Event::Ime(_))
@@ -122,6 +136,23 @@ fn goes_down(event: &Event) -> Option<Pos2> {
             ..
         } => Some(pos),
         _ => None,
+    }
+}
+
+/// Whether an event would press a trigger that still stands as the last frame has shown it. In a text field, a key types.
+fn presses(event: &Event, trigger: &Trigger, types: bool) -> bool {
+    match event {
+        Event::PointerButton {
+            pos, pressed: false, ..
+        } => trigger.area.contains(*pos),
+        Event::Key {
+            key, pressed: true, ..
+        } => !types && trigger.keys.is_some_and(|keys| keys.contains(key)),
+        Event::AccessKitActionRequest(request) => {
+            let control = trigger.control.map(|control| control.accesskit_id());
+            request.action == Action::Click && control == Some(request.target_node)
+        }
+        _ => false,
     }
 }
 
@@ -147,7 +178,7 @@ impl OfWindow {
                 let mut typed = events[at..]
                     .iter()
                     .take_while(|event| does(event).is_none_or(|does| does == Does::Types));
-                if self.has_text || typed.any(is_text) {
+                if !self.texts.is_empty() || typed.any(is_text) {
                     return at;
                 }
             }
@@ -157,12 +188,53 @@ impl OfWindow {
         events.len()
     }
 
+    /// The first event that depends on whether a press on a trigger before it counts. Only the frame in which that press
+    /// comes tells whether the trigger still takes it. With no panel open, nothing depends on it, and with one alone, a
+    /// second click on the same trigger does as little: both count, or none.
+    fn depends(&self, events: &[Event]) -> Option<usize> {
+        let mut open = self.triggers.open;
+        // A space in a text presses nothing, until the focus goes back from there.
+        let mut types = self.focused.is_some_and(|focused| self.texts.contains(&focused));
+        // The trigger, and whether the pointer went down on it in these events too.
+        let mut pressed = None::<(&Trigger, bool)>;
+        let mut is_down = false;
+        for (at, event) in events.iter().enumerate() {
+            let place = match event {
+                Event::PointerButton { pos, .. } | Event::Touch { pos, .. } => Some(*pos),
+                _ => None,
+            };
+            if let Some((trigger, is_click)) = pressed
+                && Does::of(event, false).is_some()
+                && !(is_click && open == 1 && place.is_some_and(|place| trigger.area.contains(place)))
+            {
+                return Some(at);
+            }
+            let mut triggers = self.triggers.all.iter();
+            if open > 0
+                && let Some(trigger) = triggers.find(|trigger| presses(event, trigger, types))
+            {
+                pressed = Some((trigger, is_down && place.is_some()));
+            }
+            is_down |= matches!(event, Event::PointerButton { pressed: true, .. });
+            if let Event::Key {
+                key: Key::Escape,
+                pressed: true,
+                ..
+            } = event
+            {
+                types = false;
+                open -= usize::from(open > 0 && !self.triggers.composes);
+            }
+        }
+        None
+    }
+
     /// Whether the focus that the last frame has given comes only with the next one, and that begins with a key. The key
     /// is meant for what has the focus then, so it waits for one frame more.
     fn is_early(&self, events: &[Event], is_given: bool) -> bool {
         let moves = is_given || self.tab_back || self.tab && self.focused.is_none();
         let first = events.iter().find_map(|event| Does::of(event, false));
-        self.has_text && moves && first.is_some_and(|first| first != Does::Presses)
+        !self.texts.is_empty() && moves && first.is_some_and(|first| first != Does::Presses)
     }
 
     fn take(&mut self, ctx: &Context, window: ViewportId, new: &mut Vec<Event>) -> Vec<Event> {
@@ -173,7 +245,7 @@ impl OfWindow {
             0
         } else {
             let turn = self.turn(&events, near);
-            depends_on_a_trigger(ctx, window, &events[..turn]).unwrap_or(turn)
+            self.depends(&events[..turn]).unwrap_or(turn)
         };
         self.waiting = events.split_off(turn);
         let has = |wanted: Does| {
@@ -194,6 +266,10 @@ impl Plugin for InTurn {
     }
 
     fn input_hook(&mut self, ctx: &Context, input: &mut RawInput) {
+        if ctx.cumulative_pass_nr_for(input.viewport_id) == 0 {
+            // A window that has just opened, perhaps with the id of one that has closed.
+            self.windows.remove(&input.viewport_id);
+        }
         let Some(window) = self.windows.get_mut(&input.viewport_id) else {
             return;
         };
@@ -214,7 +290,7 @@ impl Plugin for InTurn {
             window.frame = frame;
             window.focused_before = window.focused;
         }
-        window.has_text = false;
+        window.texts.clear();
         if !window.waiting.is_empty() {
             ctx.request_repaint();
         }

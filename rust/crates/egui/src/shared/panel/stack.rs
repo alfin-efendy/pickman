@@ -2,18 +2,15 @@
 
 use std::collections::HashMap;
 
-use egui::accesskit::Action;
 use egui::layers::ShapeIdx;
 use egui::{
-    AreaState, Context, Event, Id, InputState, Key, LayerId, Order, Plugin, RawInput, Rect, Shape, Ui,
-    ViewportId,
+    AreaState, Context, Event, Id, InputState, LayerId, Order, Plugin, RawInput, Rect, Shape, Ui, ViewportId,
 };
 
 use super::until::Until;
 use super::walk::{Finger, Step, Walk, What};
 use super::{PanelChange, PanelOptions, PanelState, forget, leave};
-use crate::shared::in_turn::{in_turn, is_heard};
-use crate::shared::text_field::is_composing;
+use crate::shared::in_turn::{Triggers, in_turn, press_in_turn};
 use crate::shared::trigger_scope::Trigger;
 
 /// What a panel is, from the bottom of the stack to its top.
@@ -227,67 +224,19 @@ impl OfWindow {
         told
     }
 
-    /// The first of the coming events that depends on whether a press on a trigger before it counts. Only the frame in
-    /// which that press comes tells whether the trigger still takes it. With no panel open, nothing depends on it, and
-    /// with one alone, a second click on the same trigger does as little: both count, or none.
-    fn depends(&self, ctx: &Context, events: &[Event]) -> Option<usize> {
-        let all = || self.last.iter().chain(&self.closed);
-        let triggers: Vec<_> = all()
-            .filter(|panel| panel.toggles)
-            .filter_map(|panel| panel.trigger)
-            .collect();
+    /// What has to be known before the next frame hears of a press on a trigger.
+    fn triggers(&self) -> Triggers {
+        let all = self.last.iter().chain(&self.closed);
         let left = self.closed.iter().filter(|panel| panel.left.is_some());
-        // An application may keep one open that the user has closed.
-        let mut open = self.last.len() + left.count();
-        // A space in a text presses nothing, until the focus goes back from there.
-        let mut types = self.focused.is_some_and(|id| is_composing(ctx, id).is_some());
-        // The trigger, and whether the pointer went down on it in these events too.
-        let mut pressed = None::<(Trigger, bool)>;
-        let mut is_down = false;
-        for (at, event) in events.iter().enumerate() {
-            let place = match event {
-                Event::PointerButton { pos, .. } | Event::Touch { pos, .. } => Some(*pos),
-                _ => None,
-            };
-            if let Some((trigger, is_click)) = pressed
-                && is_heard(event)
-                && !(is_click && open == 1 && place.is_some_and(|place| trigger.area.contains(place)))
-            {
-                return Some(at);
-            }
-            let is_pressed = |trigger: &&Trigger| match event {
-                Event::PointerButton {
-                    pos, pressed: false, ..
-                } => trigger.area.contains(*pos),
-                Event::Key {
-                    key, pressed: true, ..
-                } => !types && trigger.keys.is_some_and(|keys| keys.contains(key)),
-                Event::AccessKitActionRequest(request) => {
-                    let control = trigger.control.map(|control| control.accesskit_id());
-                    request.action == Action::Click && control == Some(request.target_node)
-                }
-                _ => false,
-            };
-            if let Some(trigger) = triggers.iter().find(is_pressed)
-                && open > 0
-            {
-                pressed = Some((*trigger, is_down && place.is_some()));
-            }
-            is_down |= matches!(event, Event::PointerButton { pressed: true, .. });
-            if matches!(
-                event,
-                Event::Key {
-                    key: Key::Escape,
-                    pressed: true,
-                    ..
-                }
-            ) {
-                types = false;
-                // It may belong to the word of an input method.
-                open -= usize::from(open > 0 && self.composing.is_none());
-            }
+        Triggers {
+            all: all
+                .filter(|panel| panel.toggles)
+                .filter_map(|panel| panel.trigger)
+                .collect(),
+            // An application may keep one open that the user has closed.
+            open: self.last.len() + left.count(),
+            composes: self.composing.is_some(),
         }
-        None
     }
 
     /// Whether a panel that was opened from inside this one is still open.
@@ -335,17 +284,6 @@ pub(super) fn in_window<R>(ctx: &Context, body: impl FnOnce(&mut OfWindow) -> R)
     let panels = ctx.plugin_or_default::<Panels>();
     let mut panels = panels.lock();
     body(panels.windows.entry(ctx.viewport_id()).or_default())
-}
-
-/// The first of these events, which are still to come, that has to wait for what comes of a press on a trigger.
-pub(in crate::shared) fn depends_on_a_trigger(
-    ctx: &Context,
-    window: ViewportId,
-    events: &[Event],
-) -> Option<usize> {
-    let panels = ctx.plugin_opt::<Panels>()?;
-    let panels = panels.lock();
-    panels.windows.get(&window)?.depends(ctx, events)
 }
 
 /// How many panels are remembered, in all windows.
@@ -399,6 +337,7 @@ impl Plugin for Panels {
         let ctx = ui.ctx();
         if let Some(window) = self.windows.get_mut(&ctx.viewport_id()) {
             window.stack(ctx);
+            press_in_turn(ctx, window.triggers());
             window.give_back(ctx);
             window.focused = ctx.memory(|memory| memory.focused());
             if !ctx.will_discard() {
