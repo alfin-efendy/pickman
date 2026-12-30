@@ -133,6 +133,7 @@ class RenderPlaced extends RenderShiftedBox {
     _look.side,
     _look.align,
     direction: _direction,
+    screen: _look.scene.screen,
     gap: _look.gap,
     edge: _look.edge,
   );

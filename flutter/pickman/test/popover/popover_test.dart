@@ -572,6 +572,41 @@ void main() {
       expect(panel(tester).bottom, 640 - 100 - 8);
     });
 
+    testWidgets('stays above the keyboard when that covers its trigger, and '
+        'scrolls there', (tester) async {
+      sizeWindow(tester, const Size(400, 800));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      await tester.pumpWidget(
+        page(
+          SingleChildScrollView(
+            controller: scroll,
+            child: SizedBox(
+              height: 3000,
+              child: at(100, 900, Setting(open: true, content: box(100, 120))),
+            ),
+          ),
+        ),
+      );
+      scroll.jumpTo(200);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(trigger).top, 700);
+      expect(panel(tester).size.height, 152);
+      expect(panel(tester).bottom, 500 - 8);
+      // It has only 84 there.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 700);
+      await tester.pump();
+      expect(panel(tester).top, 8);
+      expect(panel(tester).bottom, 100 - 8);
+      // Where the page has scrolled the trigger away, the panel is with it.
+      scroll.jumpTo(50);
+      await tester.pump();
+      expect(tester.getRect(trigger).top, 850);
+      expect(panel(tester).bottom, 850 - 8);
+      expect(setting(tester).told, isEmpty);
+    });
+
     testWidgets('changes at once with the size of its content', (tester) async {
       final height = ValueNotifier(40.0);
       addTearDown(height.dispose);

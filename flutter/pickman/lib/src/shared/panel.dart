@@ -22,6 +22,7 @@ class PanelScene {
   const PanelScene._({
     required this.trigger,
     required this.window,
+    required this.screen,
     required this.presence,
     required StackedPanel panel,
     required FocusNode focus,
@@ -33,6 +34,9 @@ class PanelScene {
 
   /// The window down to the on-screen keyboard.
   final Rect window;
+
+  /// The whole window, also where the keyboard covers it.
+  final Rect screen;
 
   /// How far each of the moves is that the panel was given.
   final MovingPresence presence;
@@ -459,6 +463,7 @@ class _PanelState extends State<Panel>
     final scene = PanelScene._(
       trigger: _place!,
       window: Rect.fromLTRB(0, 0, width, height - keyboard),
+      screen: Offset.zero & info.overlaySize,
       presence: _presence,
       panel: this,
       focus: _focus.self,

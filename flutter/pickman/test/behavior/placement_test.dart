@@ -15,6 +15,7 @@ const small = Size(160, 80);
   PanelSide side = PanelSide.bottom,
   PanelAlign align = PanelAlign.start,
   TextDirection direction = TextDirection.ltr,
+  Rect? screen,
 }) {
   final found = placePanel(
     trigger,
@@ -23,6 +24,7 @@ const small = Size(160, 80);
     side,
     align,
     direction: direction,
+    screen: screen,
   );
   return (found.position, found.side, found.maxHeight);
 }
@@ -178,6 +180,54 @@ void main() {
       PanelSide.top,
       114.0,
     ));
+  });
+
+  group('a trigger under the keyboard has not left the window: the panel', () {
+    // The keyboard takes the lower 150 of the screen.
+    const above = Rect.fromLTRB(0, 0, 600, 250);
+    (Offset, PanelSide, double) over(
+      Rect trigger, {
+      Size panel = small,
+      PanelSide side = PanelSide.bottom,
+    }) =>
+        place(trigger, panel: panel, side: side, within: above, screen: window);
+
+    test('stands 8 above the keyboard', () {
+      final low = middle.shift(const Offset(0, 140));
+      for (final side in [PanelSide.bottom, PanelSide.top]) {
+        expect(over(low, side: side), (
+          const Offset(250, 162),
+          PanelSide.top,
+          234.0,
+        ));
+      }
+      expect(over(low, side: PanelSide.right).$1, const Offset(358, 162));
+      expect(over(low, side: PanelSide.left).$1, const Offset(82, 162));
+    });
+
+    test('scrolls when it is too high for what is left', () {
+      final low = middle.shift(const Offset(0, 140));
+      expect(over(low, panel: const Size(160, 900)), (
+        const Offset(250, 8),
+        PanelSide.top,
+        234.0,
+      ));
+    });
+
+    test('stays at one that is partly covered', () {
+      final half = middle.shift(const Offset(0, 50));
+      expect(over(half), (const Offset(250, 142), PanelSide.top, 214.0));
+      final edge = middle.shift(const Offset(0, 65));
+      expect(over(edge, side: PanelSide.right).$1.dy, 162);
+    });
+
+    test('goes with one that leaves the screen itself', () {
+      final gone = middle.shift(const Offset(0, 220));
+      expect(over(gone).$1.dy, gone.top - 8 - small.height);
+      expect(over(gone, side: PanelSide.right).$1.dy, gone.top - small.height);
+      final left = middle.shift(const Offset(-400, 140));
+      expect(over(left).$1.dx, left.right);
+    });
   });
 
   test('the two distances may be others', () {

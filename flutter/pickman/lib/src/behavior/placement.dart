@@ -49,6 +49,9 @@ class PanelPlace {
 /// goes to the opposite side when it does not fit on its own and has more room there, and slides along the
 /// trigger to keep its distance to the edges. It stays at a trigger that leaves the window.
 ///
+/// [screen] is all that can be seen, where [window] is less than that. A trigger that lies between the two,
+/// under the keyboard, has not left the window, so the panel stays in the window without it.
+///
 /// Where it fits on neither side of the trigger, it covers a piece of that and keeps its distance to the
 /// edge, because what leaves the window cannot be reached.
 PanelPlace placePanel(
@@ -58,6 +61,7 @@ PanelPlace placePanel(
   PanelSide side,
   PanelAlign align, {
   TextDirection direction = TextDirection.ltr,
+  Rect? screen,
   double? gap,
   double? edge,
 }) {
@@ -113,5 +117,23 @@ PanelPlace placePanel(
       on == PanelSide.top ? trigger.top - away - height : trigger.bottom + away,
     );
   }
-  return PanelPlace(position: position, side: on, maxHeight: maxHeight);
+  return PanelPlace(
+    position: screen != null && screen.overlaps(trigger)
+        ? _within(room, position & Size(width, height), window, screen)
+        : position,
+    side: on,
+    maxHeight: maxHeight,
+  );
+}
+
+/// The place of [panel] in [room], at each edge where the [window] ends before the [screen] does.
+Offset _within(Rect room, Rect panel, Rect window, Rect screen) {
+  var Offset(dx: x, dy: y) = panel.topLeft;
+  if (window.right < screen.right) x = math.min(x, room.right - panel.width);
+  if (window.left > screen.left) x = math.max(x, room.left);
+  if (window.bottom < screen.bottom) {
+    y = math.min(y, room.bottom - panel.height);
+  }
+  if (window.top > screen.top) y = math.max(y, room.top);
+  return Offset(x, y);
 }
