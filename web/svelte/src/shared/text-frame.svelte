@@ -92,13 +92,15 @@
   let lacks = $state(0)
   /** Firefox without `field-sizing` gives a text field the width of 20 letters, whatever a stylesheet says. */
   const keepsOwnWidth: Attachment<HTMLElement> = (element) => {
-    if (!element.matches("input, textarea") || growsByItself(element)) return
+    if (!element.matches("input, textarea")) return
     const itself = { width: "max-content", "min-width": "0", "max-width": "none", flex: "none" }
     const measure = () => {
-      lacks = ownWidth - asIf(element, itself, () => parseFloat(getComputedStyle(element).width))
+      // While nobody sees it, it has none.
+      const width = () => parseFloat(getComputedStyle(element).width) || ownWidth
+      lacks = growsByItself(element) ? 0 : ownWidth - asIf(element, itself, width)
     }
     untrack(measure)
-    // Other letters give it another width, wherever that counts.
+    // Other letters give it another width, wherever that counts, and so does an application that switches it off.
     let asked: number | undefined
     const sizes = new ResizeObserver(() => {
       asked ??= requestAnimationFrame(() => {

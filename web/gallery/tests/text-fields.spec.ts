@@ -735,7 +735,18 @@ for (const name of BOTH) {
         page.evaluate((scale) => void (document.documentElement.style.fontSize = `${scale * 100}%`), scale)
       const [normal, , large] = [await widths(), await scaled(2), await widths()]
       await page.addStyleTag({ content: "input, textarea { field-sizing: fixed !important }" })
+      // Those that are there already, and those that start in such a browser.
+      expect(await widths()).toEqual(large)
+      // One that nobody sees at its start has no width yet.
+      const hide = (display: string) =>
+        page.evaluate((display) => void (document.body.style.display = display), display)
+      await hide("none")
       await set(page, { which: 2 })
+      const styles = await page
+        .locator("input, textarea")
+        .evaluateAll((all) => all.map((one) => one.getAttribute("style")).join())
+      expect(styles).not.toContain("NaN")
+      await hide("")
       expect(await widths()).toEqual(large)
       await scaled(1)
       expect(await widths()).toEqual(normal)
