@@ -1363,3 +1363,160 @@ fn an_error_of_the_frame_in_which_reduced_motion_ends_enters_from_above() {
     assert_near(share, 1.0 - half, 0.01);
     assert_eq!(above, 0.0);
 }
+
+#[test]
+fn an_error_that_is_gone_when_the_frame_is_done_is_not_said() {
+    // It has stood there for a frame, and would be said now. The application takes it back in the middle of the
+    // frame, and has egui draw it once more.
+    for (what, wanted) in [("clear", vec![]), ("replace", vec![WRONG_TOO]), ("remove", vec![])] {
+        for passes in [2, 1] {
+            let field = Name::default();
+            let (is_there, changes) = (Cell::new(true), Cell::new(false));
+            let mut stage = Stage::open(|ui| {
+                if is_there.get() {
+                    field.around_an_input(ui);
+                }
+                if changes.take() {
+                    match what {
+                        "clear" => field.error.set(None),
+                        "replace" => field.error.set(Some(WRONG_TOO)),
+                        _ => is_there.set(false),
+                    }
+                    ui.ctx().request_discard("the application has changed its mind");
+                }
+            });
+            stage.draws_at_most(passes);
+            let mut heard = Heard::default();
+            field.error.set(Some(WRONG));
+            heard.frames(&mut stage, vec![vec![]]);
+            changes.set(true);
+            heard.rest(&mut stage);
+            if passes == 1 {
+                // Nobody draws it once more, so the user sees it in that frame.
+                assert_eq!(heard.texts()[0], WRONG, "{what}");
+                assert_eq!(heard.texts()[1..], wanted, "{what}");
+            } else {
+                assert_eq!(heard.texts(), wanted, "{what}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_field_that_comes_before_another_one_with_its_label_has_a_history_of_its_own() {
+    for passes in [2, 1] {
+        for comes_first in [true, false] {
+            for old_gets_one_too in [true, false] {
+                let (is_there, old_error) = (Cell::new(false), Cell::new(""));
+                let mut stage = Stage::open(|ui| {
+                    let show = |ui: &mut Ui, id: &str, error: &str| {
+                        Field::new("Name").error(error).show(ui, |ui| {
+                            Input::new(&mut String::new()).id(Id::unique(id)).show(ui);
+                        });
+                    };
+                    if is_there.get() && comes_first {
+                        show(ui, "new", WRONG);
+                    }
+                    show(ui, "old", old_error.get());
+                    if is_there.get() && !comes_first {
+                        show(ui, "new", WRONG);
+                    }
+                });
+                stage.draws_at_most(passes);
+                is_there.set(true);
+                if old_gets_one_too {
+                    old_error.set(WRONG_TOO);
+                }
+                let mut heard = Heard::default();
+                heard.frames(&mut stage, vec![vec![]]);
+                if passes == 1 {
+                    heard.frames(&mut stage, vec![vec![]]);
+                }
+                let case = format!("{passes} passes, first: {comes_first}, both: {old_gets_one_too}");
+                assert!(shows(&stage, WRONG), "{case}");
+                assert_eq!(
+                    text(&stage, WRONG).color,
+                    color32(LIGHT.destructive_text),
+                    "{case}: it stands still"
+                );
+                assert!(!shows(&stage, WRONG_TOO), "{case}: this one enters");
+                heard.rest(&mut stage);
+                let wanted: &[&str] = if old_gets_one_too { &[WRONG_TOO] } else { &[] };
+                assert_eq!(heard.texts(), wanted, "{case}");
+                // From now on, each has its own.
+                old_error.set("");
+                heard.rest(&mut stage);
+                old_error.set(HELP);
+                stage.frame(0.0, Vec::new());
+                assert!(!shows(&stage, HELP), "{case}: it enters");
+                heard.rest(&mut stage);
+                assert_eq!(heard.texts().last(), Some(&HELP), "{case}");
+            }
+        }
+    }
+}
+
+#[test]
+fn an_error_goes_on_entering_when_the_control_becomes_another_one() {
+    for passes in [2, 1] {
+        let way = |swaps: bool| {
+            let field = Name::default();
+            let is_second = Cell::new(false);
+            let mut stage = Stage::open(|ui| {
+                field.show(ui, |ui| {
+                    let id = if is_second.get() { "second" } else { "first" };
+                    use_as(ui, "input", |ui| {
+                        Input::new(&mut String::new()).id(Id::unique(id)).show(ui)
+                    });
+                });
+            });
+            stage.draws_at_most(passes);
+            let place = text(&stage, HELP).rect;
+            field.error.set(Some(WRONG));
+            stage.frame(0.0, Vec::new());
+            let mut way = Vec::new();
+            for (ms, is_other) in [(15.0, false), (0.0, true), (10.0, true), (40.0, false), (50.0, true)] {
+                is_second.set(is_other && swaps);
+                stage.frame(ms, Vec::new());
+                way.push(entrance(&stage, place));
+            }
+            stage.frame(85.0, Vec::new());
+            way.push(entrance(&stage, place));
+            way
+        };
+        let wanted = way(false);
+        assert!(wanted[0].0 < 0.5 && wanted[4].0 < 1.0, "it is on its way");
+        assert_eq!(way(true), wanted, "{passes}");
+    }
+}
+
+#[test]
+fn an_error_that_only_a_discarded_pass_has_had_moves_nothing() {
+    let field = Name::default();
+    let takes_it_back = Cell::new(false);
+    let mut stage = Stage::open(|ui| {
+        field.show(ui, |ui| {
+            InputGroup::new().end("per day").show(ui, |ui| {
+                Input::new(&mut String::new()).show(ui);
+            });
+        });
+        if takes_it_back.take() {
+            field.error.set(None);
+            ui.ctx().request_discard("the application has changed its mind");
+        }
+    });
+    let left = |stage: &Stage<'_>| text(stage, "per day").rect.left();
+    let at_rest = left(&stage);
+    field.error.set(Some(WRONG));
+    takes_it_back.set(true);
+    stage.frame(0.0, Vec::new());
+    for ms in [75.0, 75.0, 75.0] {
+        stage.frame(ms, Vec::new());
+        assert_eq!(left(&stage), at_rest);
+    }
+    // One that stays moves it, also when that frame is drawn twice.
+    field.error.set(Some(WRONG));
+    stage.frame(0.0, Vec::new());
+    stage.frame(75.0, Vec::new());
+    assert_near(left(&stage), at_rest - 6.0, 0.05);
+}

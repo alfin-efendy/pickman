@@ -2,7 +2,7 @@
 
 use egui::{Context, Id};
 
-use super::announce::{Announcement, announce};
+use super::announce::{Announcement, announce_at_end, will_announce};
 use super::focus::has_focus_inside;
 use super::kept::{keep, kept};
 use super::look::Movement;
@@ -36,8 +36,9 @@ pub(crate) struct ErrorNow {
 #[derive(Clone, Default)]
 struct Stand {
     error: Option<String>,
-    /// How often an error has appeared. Each one enters under an id of its own.
-    turn: u64,
+    /// How the last error has entered. Each one does so under an id of its own, which stays when the control becomes
+    /// another one. There is none for an error with which the Field has come.
+    enters: Option<Id>,
     /// Whether the control had the focus.
     has_focus: bool,
     /// Whether it had it until this frame, and now nothing has.
@@ -61,8 +62,12 @@ struct Waits {
 #[derive(Clone)]
 struct Last {
     frame: u64,
+    pass: u64,
     /// None in the frame in which the Field has come.
     before: Option<Stand>,
+    /// The control whose place this one has taken in this frame, with what the Field remembered. When that one turns
+    /// out to be there as well, this is another Field, and nothing of it is true.
+    after: Option<Id>,
     /// Whether the focus was on the control before this frame.
     had_focus: bool,
     now: Stand,
@@ -75,6 +80,12 @@ struct Place {
     control: Id,
 }
 
+/// In this pass, another control has taken the place of this one.
+#[derive(Clone, Copy)]
+struct Replaced {
+    pass: u64,
+}
+
 /// Follows the error of a Field from frame to frame. It is called in each one, also without an error, and behind
 /// the control.
 ///
@@ -85,37 +96,35 @@ struct Place {
 ///   then.
 /// - egui shows an application its own answer one frame later. So the focus also comes in the same moment when the
 ///   application has asked for it in the last frame, behind the Field.
+/// - Another control in the same place, with the same label, is in the same Field when the one before has gone. Whether
+///   it has shows only at the end of a pass, because a list may still draw it further down. Then egui draws the frame
+///   once more. Where it does not, the next frame is right, and nothing was said until then.
 pub(crate) fn follow_error(
     ctx: &Context,
     of: ErrorOf<'_>,
     error: Option<&str>,
     motion: ErrorMotion,
 ) -> ErrorNow {
-    let key = |control: Id| control.with("error of a field");
+    will_announce(ctx);
+    let id = key(of.control);
     let frame = ctx.cumulative_frame_nr();
-    let last = kept::<Last>(ctx, key(of.control)).or_else(|| {
-        // Another control in the same Field.
-        let place = kept::<Place>(ctx, of.field)?;
-        let last = kept::<Last>(ctx, key(place.control)).filter(|_| place.label == of.label)?;
-        // The focus was on that one, and never on this one.
-        let now = Stand {
-            has_focus: false,
-            has_just_left: false,
-            ..last.now
-        };
-        Some(Last { now, ..last })
-    });
-    let is_again = last.as_ref().is_some_and(|last| last.frame == frame);
-    let (before, had_focus, earlier) = match last {
-        Some(last) if is_again => (last.before, last.had_focus, Some(last.now)),
-        Some(Last { now: last, .. }) => {
+    let pass = ctx.cumulative_pass_nr();
+    if kept::<Replaced>(ctx, id).is_some_and(|replaced| replaced.pass == pass) {
+        ctx.request_discard("a Field has come before another one with the same label");
+        ctx.request_repaint();
+    }
+    let (before, after) = before(ctx, of);
+
+    let is_again = kept::<Last>(ctx, id).filter(|last| last.frame == frame);
+    let had_focus = match (&before, is_again) {
+        (_, Some(last)) => last.had_focus,
+        (Some(before), None) => {
             // Behind the last control of a window, Tab goes back to the first one, and egui does that one frame later.
             // When both are this one, it has never been anywhere else, unless the application brought it back.
             let was_brought = ctx.memory(|memory| memory.had_focus_last_frame(of.control));
-            let had_focus = last.has_focus || last.has_just_left && !was_brought;
-            (Some(last), had_focus, None)
+            before.has_focus || before.has_just_left && !was_brought
         }
-        None => (None, false, None),
+        (None, None) => false,
     };
 
     let has_focus = has_focus_inside(ctx, of.control);
@@ -130,7 +139,9 @@ pub(crate) fn follow_error(
         if now.error.is_none() {
             now.waits = None;
         } else if now.error != before.error {
-            now.turn += u64::from(before.error.is_none());
+            if before.error.is_none() {
+                now.enters = Some(id.with(frame));
+            }
             now.waits = Some(Waits {
                 since: frame,
                 had_focus,
@@ -138,9 +149,8 @@ pub(crate) fn follow_error(
             });
         }
     }
-    let id = key(of.control);
-    let [opacity, y] = ["opacity", "y"].map(|name| id.with((name, now.turn)));
-    if before.as_ref().is_some_and(|before| before.turn != now.turn) {
+    let [opacity, y] = ["opacity", "y"].map(|name| now.enters.unwrap_or(id).with(name));
+    if before.as_ref().is_some_and(|before| before.enters != now.enters) {
         motion.opacity.begin(ctx, opacity, None);
         motion.y.begin(ctx, y, None);
     }
@@ -150,28 +160,25 @@ pub(crate) fn follow_error(
             ctx.request_repaint();
         } else {
             now.waits = None;
-            // An earlier pass of this frame may have done it already.
-            let is_done =
-                earlier.is_some_and(|earlier| earlier.waits.is_none() && earlier.error == now.error);
             // It may also have come at the end of the frame before, and have gone on with this one.
             let was_there = ctx.memory(|memory| memory.had_focus_last_frame(of.control));
             let comes = !waits.had_focus && (has_focus || was_there);
-            if !(is_done || waits.has_said_it || comes) {
-                announce(ctx, text, Announcement::Status);
+            if !(waits.has_said_it || comes) {
+                // Only when this pass is the one that the user gets.
+                announce_at_end(ctx, text, Announcement::Status);
             }
         }
     }
 
-    keep(
-        ctx,
-        id,
-        Last {
-            frame,
-            before,
-            had_focus,
-            now,
-        },
-    );
+    let last = Last {
+        frame,
+        pass,
+        before,
+        after,
+        had_focus,
+        now,
+    };
+    keep(ctx, id, last);
     let place = Place {
         label: of.label.to_owned(),
         control: of.control,
@@ -181,4 +188,52 @@ pub(crate) fn follow_error(
         opacity: motion.opacity.between(ctx, opacity, true),
         y: motion.y.between(ctx, y, true),
     }
+}
+
+fn key(control: Id) -> Id {
+    control.with("error of a field")
+}
+
+/// How the last frame has left this Field, and None when it has just come. With the control whose place this one has
+/// taken, if it has.
+fn before(ctx: &Context, of: ErrorOf<'_>) -> (Option<Stand>, Option<Id>) {
+    let frame = ctx.cumulative_frame_nr();
+    let pass = ctx.cumulative_pass_nr();
+    let last_of = |control: Id| kept::<Last>(ctx, key(control));
+    if let Some(last) = last_of(of.control) {
+        let is_again = last.frame == frame;
+        // The other one was drawn beside it, so both have been two Fields all along.
+        let is_another = last
+            .after
+            .is_some_and(|other| last_of(other).is_some_and(|other| other.frame >= last.frame));
+        return match (is_again, is_another) {
+            (true, true) => (None, None),
+            (true, false) => (last.before, last.after),
+            (false, false) => (Some(last.now), None),
+            (false, true) => {
+                let now = Stand {
+                    enters: None,
+                    waits: None,
+                    ..last.now
+                };
+                (Some(now), None)
+            }
+        };
+    }
+    // Another control in the same Field.
+    let place = kept::<Place>(ctx, of.field).filter(|place| place.label == of.label);
+    let last = place.and_then(|place| Some((place.control, last_of(place.control)?)));
+    let Some((other, last)) = last.filter(|(_, last)| last.pass != pass) else {
+        return (None, None);
+    };
+    keep(ctx, key(other), Replaced { pass });
+    let is_again = last.frame == frame;
+    let before = if is_again { last.before } else { Some(last.now) };
+    // The focus was on that one, and never on this one.
+    let before = before.map(|before| Stand {
+        has_focus: false,
+        has_just_left: false,
+        ..before
+    });
+    (before, Some(other))
 }
