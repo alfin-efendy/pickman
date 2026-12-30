@@ -113,10 +113,7 @@ impl TextField<'_> {
         };
         let height = self.height(ui, width);
         let rect = take_room(ui, vec2(width, height));
-        let mut memory = Memory::of(ui.ctx(), id, self.whose(&field), self.value);
-        if group.as_ref().is_some_and(InputGroupScope::is_pressed) {
-            memory.select_nothing();
-        }
+        let memory = Memory::of(ui.ctx(), id, self.whose(&field), self.value);
 
         let known = States {
             error: self.invalid,
@@ -209,7 +206,9 @@ impl TextField<'_> {
             .is_enabled()
             .then(|| Pointer::before_paste(&ctx, id))
             .flatten();
-        let events = self.change_events(&inside, id, &mut memory, &mut steps);
+        let group = InputGroupScope::of(ui);
+        let lifts = group.as_ref().map_or(&[][..], InputGroupScope::lifts);
+        let events = self.change_events(&inside, id, &mut memory, &mut steps, lifts);
         let steps = RefCell::new(steps);
         let mut response = match self.lines {
             Lines::One { .. } => {
@@ -229,6 +228,10 @@ impl TextField<'_> {
 
         let mut steps = steps.into_inner();
         steps.see(self.value);
+        if self.read_only && !lifts.is_empty() {
+            // Such a text takes no mark, and nothing but the selection could come before the press.
+            memory.select_nothing();
+        }
         // For egui, an Enter that submits has changed something too.
         let has_changed = steps.done.iter().any(|step| matches!(step, Step::Change(_)));
         response.flags.set(Flags::CHANGED, has_changed);
@@ -480,6 +483,7 @@ impl TextField<'_> {
         id: Id,
         memory: &mut Memory,
         steps: &mut Steps,
+        lifts: &[usize],
     ) -> Option<Vec<Event>> {
         if !ui.is_enabled() {
             return None;
@@ -550,11 +554,20 @@ impl TextField<'_> {
                         .set_char_range(Some(egui::text::CCursorRange::one(end)));
                 }
             }
+            let is_lift = lifts.contains(&index);
+            if is_lift && !focused {
+                memory.select_nothing();
+            }
             if !focused || memory.composition.takes(&event) {
                 continue;
             }
             let is_enter = is_enter(&event);
             changed.push(event);
+            if is_lift && !self.read_only {
+                // Its letters stay, and what still comes of the word does not.
+                memory.composition.is_lost |= memory.composition.letters.is_some();
+                changed.push(steps.mark(Mark::Nothing));
+            }
             if submits && is_enter {
                 changed.push(steps.mark(Mark::Submit));
             }

@@ -3,7 +3,7 @@
 use std::cell::{Cell, RefCell};
 
 use egui::accesskit::{Action, ActionRequest, Invalid, Role, TreeId};
-use egui::{Color32, Event, Id, Key, Rect, Stroke, TouchPhase, Ui, UiBuilder, pos2, vec2};
+use egui::{Color32, Event, Id, ImeEvent, Key, Rect, Stroke, TouchPhase, Ui, UiBuilder, pos2, vec2};
 use pickman_egui::shared::use_as;
 use pickman_egui::theme::color32;
 use pickman_egui::{
@@ -1128,7 +1128,7 @@ fn the_input_keeps_a_sixth_of_the_room_beside_buttons_icons_and_texts_that_want_
 }
 
 #[test]
-fn a_press_counts_only_when_it_ends_on_what_it_began_on() {
+fn a_press_counts_only_when_it_ends_on_the_free_room_too() {
     let limit = Limit::default();
     let mut stage = Stage::open(|ui| limit.full(ui));
     let frame = stage.part("frame");
@@ -1137,12 +1137,15 @@ fn a_press_counts_only_when_it_ends_on_what_it_began_on() {
     let gap = text.left_center() - vec2(4.0, 0.0);
     let edge = frame.left_center() + vec2(2.0, 0.0);
     let ways = [
-        // From the free room to its other end: it is one piece.
+        // The texts, the icons, the paddings and the gaps are one piece.
         (gap, frame.left_center() + vec2(3.0, 0.0), true),
         (text.center(), text.left_center() + vec2(1.0, 0.0), true),
         (edge, edge - vec2(4.0, 0.0), false),
-        (text.left_center() + vec2(1.0, 0.0), gap, false),
-        (icon.center(), text.center(), false),
+        (text.left_center() + vec2(1.0, 0.0), gap, true),
+        (icon.center(), text.center(), true),
+        (stage.part("startText").center(), icon.center(), true),
+        (text.center(), reset.center(), false),
+        (text.center(), frame.right_center() + vec2(3.0, 0.0), false),
         (gap, reset.center(), false),
         (gap, input.center(), false),
         (reset.center(), gap, false),
@@ -1257,4 +1260,95 @@ fn a_button_that_moves_away_while_it_is_held_does_nothing() {
     stage.frame(20.0, vec![button(at, false)]);
     stage.rest();
     assert_eq!(presses.get(), 0);
+}
+
+/// Shift and a key that moves the caret.
+fn selecting(key: Key) -> Event {
+    Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::SHIFT,
+    }
+}
+
+#[test]
+fn a_press_on_its_free_room_comes_in_its_turn_among_the_keys_of_a_slow_frame() {
+    let typed = |text: &str| Event::Text(text.to_owned());
+    let composed = |text: &str| {
+        Event::Ime(ImeEvent::Preedit {
+            text: text.to_owned(),
+            active_range_chars: None,
+        })
+    };
+    let commits = |text: &str| Event::Ime(ImeEvent::Commit(text.to_owned()));
+    // The text at the start, what comes before the frame, what comes in it before and behind the press, and every
+    // text that the application gets.
+    let all = || vec![key_event(Key::End, true, false), selecting(Key::Home)];
+    let cases = [
+        // What was selected is replaced.
+        ("ABC", all(), vec![typed("x")], vec![], vec!["x"]),
+        // The press has ended the selection, and the caret stands at its end.
+        ("ABC", all(), vec![], vec![typed("x")], vec!["xABC"]),
+        ("ABC", all(), vec![typed("x")], vec![typed("y")], vec!["x", "xy"]),
+        ("ABC", vec![], all(), vec![typed("x")], vec!["xABC"]),
+        ("ABC", vec![], all(), vec![], vec![]),
+        // The word of an input method.
+        ("", vec![composed("ni")], vec![commits("に")], vec![], vec!["ni", "に"]),
+        ("", vec![], vec![composed("ni"), commits("に")], vec![], vec!["ni", "に"]),
+        // The press has ended it, so its letters stay as they are.
+        ("", vec![composed("ni")], vec![], vec![commits("に")], vec!["ni"]),
+        ("", vec![composed("ni")], vec![], vec![typed("x")], vec!["ni", "nix"]),
+    ];
+    for passes in [2, 1] {
+        for (index, (start, first, before, behind, wanted)) in cases.iter().enumerate() {
+            let limit = Limit::default();
+            (*start).clone_into(&mut limit.value.borrow_mut());
+            let mut stage = Stage::open(|ui| limit.full(ui));
+            stage.draws_at_most(passes);
+            stage.ctx.memory_mut(|memory| memory.request_focus(Limit::id()));
+            stage.rest();
+            for event in first {
+                stage.frame(10.0, vec![event.clone()]);
+            }
+            let at = stage.part("endText").center();
+            stage.point(at);
+            let mut events = before.clone();
+            events.extend([button(at, true), button(at, false)]);
+            events.extend(behind.iter().cloned());
+            stage.frame(10.0, events);
+            stage.rest();
+            let changes: Vec<_> = wanted.iter().map(|text| (*text).to_owned()).collect();
+            let changes: Vec<_> = changes.into_iter().map(InputEvent::ValueChange).collect();
+            assert_eq!(limit.events.take(), changes, "case {index}, {passes} passes");
+            assert_eq!(stage.focus().as_deref(), Some("input.control"));
+            // Nothing is selected any more.
+            let before = limit.value.borrow().chars().count();
+            stage.frame(10.0, vec![typed("7")]);
+            assert_eq!(limit.value.borrow().chars().count(), before + 1, "case {index}");
+        }
+    }
+}
+
+#[test]
+fn a_press_on_its_free_room_selects_nothing_in_a_text_that_is_only_read() {
+    let limit = Limit::default();
+    limit.read_only.set(true);
+    let mut stage = Stage::open(|ui| limit.full(ui));
+    stage.key(Key::Tab);
+    stage.key(Key::Tab);
+    let copies = |stage: &mut Stage<'_>, wanted: Option<&str>| {
+        stage.frame(10.0, vec![Event::Copy]);
+        assert_eq!(stage.copied(), wanted);
+    };
+    let at = stage.part("endText").center();
+    stage.point(at);
+    let keys = [key_event(Key::End, true, false), selecting(Key::Home)];
+    let mut events = keys.to_vec();
+    events.extend([button(at, true), button(at, false)]);
+    stage.frame(10.0, events);
+    copies(&mut stage, None);
+    stage.frame(10.0, keys.to_vec());
+    copies(&mut stage, Some("25.00"));
 }

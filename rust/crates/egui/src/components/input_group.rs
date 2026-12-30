@@ -11,7 +11,7 @@ use pickman_tokens::Colors;
 
 use crate::shared::look::{Content, IconOption, States};
 use crate::shared::{
-    ButtonRoom, ButtonWidth, DrawnLate, FieldScope, InputGroupScope, PressOptions, TakesFocus, TextFrameLook,
+    ButtonRoom, ButtonWidth, DrawnLate, FieldScope, InputGroupScope, Press, PressOptions, TakesFocus, TextFrameLook,
     TextFrameState, cut_text, draw_content, expect_size, hands_on, keep, kept, known_size, mark, part,
     press_control, pressable, take_room, text_frame_of, widest_that_fits, without_pointer,
 };
@@ -208,10 +208,8 @@ impl<'a> InputGroup<'a> {
             };
             let ground = pressable(ui, id.with("ground"), rect, ground);
             part(ui, "frame", &ground.response);
-            let pieces = [0, 1].map(|side| sides[side].entries(rect, side == 1));
-            let pieces: Vec<_> = pieces.iter().flat_map(|side| [side.icon, side.text]).collect();
-            let way = Way::of(ui, ground.response.id, &pieces);
-            let is_pressed = ground.fires && way.ends_where_it_began;
+            let way = Way::of(ui, &ground);
+            let is_pressed = !way.lifts.is_empty();
 
             let colors = [
                 [
@@ -278,7 +276,7 @@ impl<'a> InputGroup<'a> {
             let inner = UiBuilder::new().scope_id(id.with("input")).max_rect(place);
             let mut inner = ui.new_child(inner.layout(Layout::top_down(Align::Min)));
             inner.shrink_clip_rect(rect);
-            let group = InputGroupScope::new(beside).pressed(is_pressed);
+            let group = InputGroupScope::new(beside).pressed(way.lifts);
             let hides = hands_on(&ctx, &ground);
             let drawn = without_pointer(&ctx, hides, || group.show(&mut inner, input));
             let said = group.said();
@@ -417,40 +415,35 @@ impl Side {
     }
 }
 
-/// What the pointer does on the ground of a group: on a text, an icon or the free room.
+/// What the pointer does on the ground of a group. The texts, the icons, the paddings and the gaps are one piece.
 struct Way {
     /// Nothing else lies over the ground where it is, not even a Button that is disabled.
     is_on_the_ground: bool,
-    /// It has let go in this frame, on the piece on which it went down.
-    ends_where_it_began: bool,
+    /// The events with which it has let go on the ground, on which it went down too.
+    lifts: Vec<usize>,
 }
 
 impl Way {
-    /// `pieces` are the places of the icons and the texts. Every other place on the ground belongs to the free room.
-    fn of(ui: &Ui, ground: Id, pieces: &[Option<Rect>]) -> Self {
-        /// The piece on which the pointer went down, which is none on a control.
-        #[derive(Clone, Copy, PartialEq)]
-        struct Began(Option<Piece>);
-
-        /// A text or an icon by its number, or the free room.
-        type Piece = Option<usize>;
+    fn of(ui: &Ui, ground: &Press) -> Self {
+        /// Whether the pointer went down on the ground, and not on a control.
+        #[derive(Clone, Copy)]
+        struct Began(bool);
 
         let ctx = ui.ctx();
+        let id = ground.response.id;
         let from_window = ctx.layer_transform_from_global(ui.layer_id());
-        let last = kept::<Began>(ctx, ground);
-        let (is_on_the_ground, began, ends_where_it_began) = ctx.viewport(|viewport| {
-            let piece_at = |at: Pos2| -> Option<Piece> {
+        let last = kept::<Began>(ctx, id);
+        let (is_on_the_ground, began, mut lifts) = ctx.viewport(|viewport| {
+            let is_on_top = |at: Pos2| {
                 let at = from_window.map_or(at, |transform| transform * at);
                 let widgets = viewport.prev_pass.widgets.get_layer(ui.layer_id());
                 let widgets =
                     widgets.filter(|widget| widget.sense.interactive() && widget.interact_rect.contains(at));
-                let is_on_top = widgets.last().is_some_and(|widget| widget.id == ground);
-                let is_there = |piece: &Option<Rect>| piece.is_some_and(|piece| piece.contains(at));
-                is_on_top.then(|| pieces.iter().position(is_there))
+                widgets.last().is_some_and(|widget| widget.id == id)
             };
             let mut began = last;
-            let mut ends_where_it_began = false;
-            for event in &viewport.input.events {
+            let mut lifts = Vec::new();
+            for (index, event) in viewport.input.events.iter().enumerate() {
                 if let &Event::PointerButton {
                     pos,
                     button: PointerButton::Primary,
@@ -458,23 +451,27 @@ impl Way {
                     ..
                 } = event
                 {
-                    let piece = piece_at(pos);
                     if pressed {
-                        began = Some(Began(piece));
-                    } else {
-                        ends_where_it_began = piece.is_some() && began.take() == Some(Began(piece));
+                        began = Some(Began(is_on_top(pos)));
+                    } else if began.take().is_some_and(|Began(is_on_the_ground)| is_on_the_ground)
+                        && is_on_top(pos)
+                    {
+                        lifts.push(index);
                     }
                 }
             }
             let at = viewport.input.pointer.interact_pos();
-            (at.and_then(piece_at).is_some(), began, ends_where_it_began)
+            (at.is_some_and(is_on_top), began, lifts)
         });
         if let Some(began) = began {
-            keep(ctx, ground, began);
+            keep(ctx, id, began);
+        }
+        if !ground.fires {
+            lifts.clear();
         }
         Self {
             is_on_the_ground,
-            ends_where_it_began,
+            lifts,
         }
     }
 }

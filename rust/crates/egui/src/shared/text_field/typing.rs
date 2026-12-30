@@ -26,6 +26,8 @@ pub(super) enum Mark {
     Point(Vec2),
     /// Select the whole text before a screen reader replaces it.
     All,
+    /// A press beside the text ends the selection, and leaves the caret where it is.
+    Nothing,
 }
 
 /// Everything that the user did in one frame, in its order. A slow frame holds several keys.
@@ -161,6 +163,7 @@ impl TextBuffer for Buffer<'_> {
                     .as_ref()
                     .map_or(range, |galley| CCursorRange::one(galley.cursor_from_pos(at))),
                 Some(Mark::All) => CCursorRange::select_all_str(self.text),
+                Some(Mark::Nothing) => CCursorRange::one(range.primary),
                 None => range,
             };
         }
