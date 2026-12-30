@@ -5,6 +5,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/src/shared/panel_stack.dart';
 
+/// Each that was told to rise, in this order.
+final risen = <Trial>[];
+
 class Trial implements StackedPanel {
   Trial(
     this.kind, {
@@ -38,6 +41,9 @@ class Trial implements StackedPanel {
 
   @override
   void askToClose() => asked++;
+
+  @override
+  void rise() => risen.add(this);
 }
 
 void main() {
@@ -79,6 +85,37 @@ void main() {
     expect(stack.panels, [dialog, alert, menu, select, tooltip, toast]);
     stack.remove(menu);
     expect(stack.panels, [dialog, alert, select, tooltip, toast]);
+  });
+
+  testWidgets('those above one that opens rise again, from the lowest', (
+    _,
+  ) async {
+    final toast = add(PanelKind.toast);
+    final menu = add(PanelKind.panel);
+    risen.clear();
+    add(PanelKind.dialog);
+    expect(risen, [menu, toast]);
+    risen.clear();
+    add(PanelKind.toast);
+    expect(risen, isEmpty);
+  });
+
+  testWidgets('it tells once in a frame that it is another one', (
+    tester,
+  ) async {
+    var told = 0;
+    stack.addListener(() => told++);
+    final menu = add(PanelKind.panel);
+    add(PanelKind.dialog, isModal: true);
+    expect(told, 0, reason: 'something may be built right now');
+    await tester.pump();
+    expect(told, 1);
+    stack.remove(menu);
+    await tester.pump();
+    expect(told, 2);
+    stack.remove(menu);
+    await tester.pump();
+    expect(told, 2);
   });
 
   testWidgets('it knows whether a modal one is among them', (_) async {

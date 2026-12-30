@@ -185,6 +185,11 @@ class _PanelState extends State<Panel>
   @override
   void askToClose() => _ask(false);
 
+  @override
+  void rise() => _afterFrame(() {
+    if (_presence.isIn) _portal.show();
+  });
+
   void _ask(bool open) {
     if (open == (_asked ?? _isOpen)) return;
     setState(() {
@@ -315,9 +320,7 @@ class _PanelState extends State<Panel>
     if (_wanted) {
       if (_portal.isShowing) {
         // It was on its way out. It comes above what has opened since.
-        _afterFrame(() {
-          if (_presence.isIn) _portal.show();
-        });
+        rise();
       } else {
         // Only a new one can be shown while the page is built.
         _portal = OverlayPortalController()..show();

@@ -75,6 +75,7 @@ class Card extends StatelessWidget {
 class Special extends StatelessWidget {
   const Special({
     super.key,
+    this.open,
     this.kind = PanelKind.panel,
     this.firstFocus,
     this.onTabPastEnd,
@@ -82,6 +83,7 @@ class Special extends StatelessWidget {
     this.content = const SizedBox(width: 80, height: 60),
   });
 
+  final bool? open;
   final PanelKind kind;
   final FocusNode? Function(PanelFocus focus)? firstFocus;
   final void Function(PanelFocus focus, {required bool forward})? onTabPastEnd;
@@ -91,7 +93,7 @@ class Special extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Panel(
     name: 'Special',
-    open: null,
+    open: open,
     onOpenChange: null,
     kind: kind,
     moves: const {},
@@ -310,6 +312,107 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(Special), findsNothing, reason: 'the page is left');
     });
+  });
+
+  group('its kind says what it stands above', () {
+    final body = find.byType(PanelBody);
+
+    /// Whether a press in the middle of the panel in [holder] arrives at it.
+    bool isMet(WidgetTester tester, Finder holder) {
+      final panel = find.descendant(of: holder, matching: body);
+      final target = tester.renderObject(panel);
+      final hit = tester.hitTestOnBinding(tester.getCenter(panel));
+      return hit.path.any((entry) => entry.target == target);
+    }
+
+    testWidgets('one that opens comes under those of a later kind', (
+      tester,
+    ) async {
+      final isOpen = ValueNotifier(false);
+      addTearDown(isOpen.dispose);
+      await tester.pumpWidget(
+        page(
+          Stack(
+            children: [
+              at(100, 370, Setting(open: true, content: box(100, 80))),
+              Align(
+                alignment: Alignment.bottomRight,
+                child: Special(
+                  open: true,
+                  kind: PanelKind.tooltip,
+                  content: box(120, 100),
+                ),
+              ),
+              at(
+                40,
+                20,
+                ValueListenableBuilder(
+                  valueListenable: isOpen,
+                  builder: (_, open, _) => Card(open: open),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(body, findsNWidgets(2));
+      isOpen.value = true;
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .getRect(card)
+            .contains(
+              tester.getCenter(
+                find.descendant(of: find.byType(Setting), matching: body),
+              ),
+            ),
+        isTrue,
+      );
+      expect(isMet(tester, find.byType(Setting)), isTrue);
+      expect(isMet(tester, find.byType(Special)), isTrue);
+      expect(isMet(tester, find.byType(Card)), isTrue);
+      expect(
+        [for (final panel in panelStack.panels) panel.kind],
+        [PanelKind.dialog, PanelKind.panel, PanelKind.tooltip],
+      );
+      // Also when it turns round on its way out.
+      isOpen.value = false;
+      await tester.pump();
+      await tester.pump(ms50);
+      isOpen.value = true;
+      await tester.pumpAndSettle();
+      expect(isMet(tester, find.byType(Setting)), isTrue);
+    });
+  });
+
+  testWidgets('the stack tells when a modal one comes and goes, also while the '
+      'page is built', (tester) async {
+    final heard = <bool>[];
+    Widget show({required bool open}) => app(
+      Overlay.wrap(
+        child: Column(
+          children: [
+            // As a toast does, which cannot be pressed then.
+            ListenableBuilder(
+              listenable: panelStack,
+              builder: (_, _) {
+                heard.add(panelStack.hasModal);
+                return const SizedBox();
+              },
+            ),
+            Card(open: open),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(show(open: true));
+    await tester.pumpAndSettle();
+    expect(heard, [false, true]);
+    heard.clear();
+    await tester.pumpWidget(show(open: false));
+    await tester.pumpAndSettle();
+    expect(heard.last, isFalse);
   });
 
   testWidgets('it does not wait for a movement that nobody sees', (

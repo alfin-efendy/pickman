@@ -44,13 +44,19 @@ abstract interface class StackedPanel {
 
   /// The user wants it closed.
   void askToClose();
+
+  /// Draws itself above everything that has opened since it did.
+  void rise();
 }
 
 /// The open panels of the application. One that begins to leave is no longer among them, and neither is any
 /// panel that stands in it. What went down in one of them then presses nothing there any more.
+///
+/// It tells its listeners after the frame in which a panel came or went, so that they may build then. That is
+/// how a toast learns that a modal panel is there.
 final panelStack = PanelStack();
 
-class PanelStack with WidgetsBindingObserver {
+class PanelStack extends ChangeNotifier with WidgetsBindingObserver {
   final _open = <StackedPanel>[];
 
   /// From the bottom to the top.
@@ -87,11 +93,28 @@ class PanelStack with WidgetsBindingObserver {
       (other) => other.kind.index <= panel.kind.index,
     );
     _open.insert(below + 1, panel);
+    // On the screen, what opens last would lie above them.
+    _open.skip(below + 2).toList().forEach((above) => above.rise());
+    _tell();
+  }
+
+  var _tells = false;
+
+  void _tell() {
+    if (_tells) return;
+    _tells = true;
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        _tells = false;
+        notifyListeners();
+      })
+      ..ensureVisualUpdate();
   }
 
   void remove(StackedPanel panel) {
     if (!_open.remove(panel)) return;
     _presses.end((other) => _isWithin(other, panel));
+    _tell();
     if (_open.isNotEmpty) return;
     FocusManager.instance.removeEarlyKeyEventHandler(_onKeyElsewhere);
     WidgetsBinding.instance.removeObserver(this);
