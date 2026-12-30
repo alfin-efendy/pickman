@@ -17,7 +17,7 @@ import 'look.g.dart';
 class PmPopover extends StatelessWidget {
   const PmPopover({
     super.key,
-    this.open = PopoverDefaults.open,
+    this.open,
     this.onOpenChange,
     required this.trigger,
     required this.label,
@@ -26,8 +26,9 @@ class PmPopover extends StatelessWidget {
     this.align = PopoverDefaults.align,
   });
 
-  /// Whether the panel is there. It opens and closes when the application changes this.
-  final bool open;
+  /// Whether the panel is there. It opens and closes when the application changes this. Without it, the
+  /// Popover holds that itself.
+  final bool? open;
 
   /// Is told what the user wants: yes for a press on the trigger, and no for another one, a press outside,
   /// Escape, Back and Tab past an end. It is also told no when the trigger goes while the panel is open.

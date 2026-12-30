@@ -43,8 +43,8 @@ class PanelScene {
 /// outside, Escape and Back, the focus and its return, the entrance and the exit. [builder] draws the panel
 /// into the whole window, with a [PanelBody] around what the panel itself is.
 ///
-/// Whatever closes it asks the application with [onOpenChange]. It stays as it is when that does not follow,
-/// unless its trigger has gone.
+/// Whatever closes it asks the application with [onOpenChange]. When that gives [open] and does not follow, it
+/// stays as it is, unless its trigger has gone.
 class Panel extends StatefulWidget {
   const Panel({
     super.key,
@@ -61,7 +61,10 @@ class Panel extends StatefulWidget {
   /// What a report calls it, such as `PmPopover "Settings"`.
   final String name;
 
-  final bool open;
+  /// Null leaves it to the panel, which then starts closed and does what the user asks for.
+  final bool? open;
+
+  /// Is told what the user asks for, whoever holds [open].
   final ValueChanged<bool>? onOpenChange;
   final PanelKind kind;
 
@@ -124,7 +127,12 @@ class _PanelState extends State<Panel>
   /// The nearest state around it.
   State? _around;
 
-  bool get _wanted => widget.open && !_isTriggerGone && _hasOverlay;
+  /// Whether it is open while the application does not say so.
+  var _own = false;
+
+  bool get _isOpen => widget.open ?? _own;
+
+  bool get _wanted => _isOpen && !_isTriggerGone && _hasOverlay;
 
   @override
   PanelKind get kind => widget.kind;
@@ -142,21 +150,23 @@ class _PanelState extends State<Panel>
   void askToClose() => _ask(false);
 
   void _ask(bool open) {
-    if (open == (_asked ?? widget.open)) return;
-    setState(() => _asked = open);
+    if (open == (_asked ?? _isOpen)) return;
+    setState(() {
+      _asked = open;
+      _own = open;
+    });
     widget.onOpenChange?.call(open);
   }
 
   void _pressTrigger(FocusNode control) {
     _opener = control;
-    _ask(!(_asked ?? widget.open));
+    _ask(!(_asked ?? _isOpen));
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _hasOverlay = Overlay.maybeOf(context, rootOverlay: true) != null;
-    if (widget.open) _reportOverlay();
     _isMuted = !TickerMode.valuesOf(context).enabled;
     _around = context.findAncestorStateOfType<State>();
 
@@ -181,8 +191,9 @@ class _PanelState extends State<Panel>
   @override
   void didUpdateWidget(Panel before) {
     super.didUpdateWidget(before);
-    if (widget.open && !before.open) _reportOverlay();
-    if (!widget.open) {
+    // Without a word of the application it goes on from what that said last.
+    if (widget.open == null) _own = before.open ?? _own;
+    if (!_isOpen) {
       _hadControl = !_controls.isEmpty;
       _isTriggerGone = false;
     }
@@ -203,8 +214,7 @@ class _PanelState extends State<Panel>
     _afterFrame(() => setState(_checkPage));
   }
 
-  void _reportOverlay() {
-    if (_hasOverlay) return;
+  void _reportNoOverlay() {
     report(
       widget.name,
       'there is no Overlay above it, so it cannot open. A Navigator brings one, and so does Overlay.wrap.',
@@ -239,9 +249,10 @@ class _PanelState extends State<Panel>
   void _loseTrigger() {
     if (_isTriggerGone) return;
     _isTriggerGone = true;
-    if (!widget.open || !_presence.isIn || _asked == false) return;
+    if (!_isOpen || !_presence.isIn || _asked == false) return;
+    _own = false;
     _afterFrame(() {
-      if (widget.open) widget.onOpenChange?.call(false);
+      if (widget.open ?? true) widget.onOpenChange?.call(false);
     });
   }
 
@@ -414,7 +425,10 @@ class _PanelState extends State<Panel>
       controls: _controls,
       child: KeyedSubtree(key: _triggerKey, child: widget.trigger),
     );
-    if (!_hasOverlay) return trigger;
+    if (!_hasOverlay) {
+      if (_isOpen) _reportNoOverlay();
+      return trigger;
+    }
     return OverlayPortal.overlayChildLayoutBuilder(
       controller: _portal,
       overlayLocation: OverlayChildLocation.rootOverlay,

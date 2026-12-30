@@ -1583,33 +1583,6 @@ void main() {
   });
 
   group('the application', () {
-    testWidgets('decides: without `open` it never opens', (tester) async {
-      final told = <bool>[];
-      await tester.pumpWidget(
-        page(
-          Center(
-            child: PmPopover(
-              onOpenChange: told.add,
-              trigger: const PmButton(label: 'Settings'),
-              label: 'Settings panel',
-              content: box(100, 40),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(trigger);
-      await tester.pumpAndSettle();
-      await tester.tap(trigger);
-      await tester.pumpAndSettle();
-      expect(
-        [isThere(), told],
-        [
-          isFalse,
-          [true, true],
-        ],
-      );
-    });
-
     testWidgets('may keep it open', (tester) async {
       await tester.pumpWidget(
         page(const Center(child: Setting(open: true, takes: false))),
