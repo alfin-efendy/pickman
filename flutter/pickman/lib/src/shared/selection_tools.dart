@@ -593,24 +593,38 @@ class SelectionToolsState extends State<SelectionTools> {
             if (turn == _turns.now) _do(deed);
           }
         : null;
+    final child = Actions(actions: _keyDeeds, child: widget.child);
     return Semantics(
       onCut: action(SelectionDeed.cut),
       onCopy: action(SelectionDeed.copy),
       onPaste: action(SelectionDeed.paste),
-      child: OverlayPortal.overlayChildLayoutBuilder(
-        controller: _portal,
-        overlayLocation: OverlayChildLocation.rootOverlay,
-        overlayChildBuilder: _buildLayer,
-        child: Actions(actions: _keyDeeds, child: widget.child),
-      ),
+      child: _isInFollower
+          ? OverlayPortal(
+              controller: _portal,
+              overlayLocation: OverlayChildLocation.rootOverlay,
+              overlayChildBuilder: _buildLayer,
+              child: child,
+            )
+          // This one also draws the layer again in each frame that something moves the field in.
+          : OverlayPortal.overlayChildLayoutBuilder(
+              controller: _portal,
+              overlayLocation: OverlayChildLocation.rootOverlay,
+              overlayChildBuilder: (context, _) => _buildLayer(context),
+              child: child,
+            ),
     );
   }
+
+  /// Whether a `CompositedTransformFollower` carries the field. Flutter then does not say where that stands while
+  /// it lays out the page, and an `OverlayPortal` that asks fails.
+  bool get _isInFollower =>
+      context.findAncestorRenderObjectOfType<RenderFollowerLayer>() != null;
 
   RenderBox get _overlay =>
       Overlay.of(context, rootOverlay: true).context.findRenderObject()!
           as RenderBox;
 
-  Widget _buildLayer(BuildContext context, OverlayChildLayoutInfo info) {
+  Widget _buildLayer(BuildContext context) {
     final editable = widget.editable.currentState;
     if (!_isOn || editable == null) return const SizedBox.shrink();
     final (:handleSize, :handleFill, :toolbarOffset, :toolbar) = widget.look;
@@ -622,9 +636,7 @@ class SelectionToolsState extends State<SelectionTools> {
         editable: editable.renderEditable,
         overlay: _overlay,
         // The keyboard covers the lower safe area.
-        window: safe
-            .copyWith(bottom: math.max(safe.bottom, keyboard))
-            .deflateRect(Offset.zero & info.overlaySize),
+        insets: safe.copyWith(bottom: math.max(safe.bottom, keyboard)),
         handleSize: handleSize,
         handleFill: handleFill,
         pressArea: toolbar.pressArea,

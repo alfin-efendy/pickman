@@ -204,7 +204,7 @@ void _both(Make make) {
     await show(tester);
     await tester.selectWordAt(2.5);
     final finger = await tester.grab(1);
-    await tester.twiceAt(tester.letterAt(14.5));
+    await tester.selectWordAt(14.5);
     expect(tester.selected, 'Kusumawardhani');
     await finger.moveBy(const Offset(-2 * letter, 0));
     await finger.up();
