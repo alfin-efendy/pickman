@@ -730,6 +730,133 @@ void main() {
       expect(focusedLabel(tester), isNull);
       semantics.dispose();
     });
+
+    // The Input changes by itself or while it is laid out, so its Buttons are not built again with it.
+    for (final (name, wrap) in <(String, Widget Function(Widget))>[
+      ('that changes by itself', (child) => child),
+      (
+        'that is built last',
+        (child) => LayoutBuilder(builder: (_, _) => child),
+      ),
+    ]) {
+      for (final side in ['start', 'end']) {
+        /// Shows the group, and gives what shuts its Input and what tells a press of the Button.
+        Future<(FocusNode, List<String>, void Function({required bool on}))>
+        open(WidgetTester tester) async {
+          final node = FocusNode();
+          addTearDown(node.dispose);
+          final told = <String>[];
+          final own = GlobalKey<OwnInputState>();
+          final buttons = [
+            PmButton(
+              label: 'Reset',
+              size: PmButtonSize.sm,
+              focusNode: node,
+              onPress: () => told.add('Reset'),
+            ),
+          ];
+          await tester.pumpWidget(
+            show(
+              PmInputGroup(
+                input: wrap(OwnInput(key: own)),
+                startButtons: side == 'start' ? buttons : null,
+                endButtons: side == 'end' ? buttons : null,
+              ),
+            ),
+          );
+          return (node, told, own.currentState!.disable);
+        }
+
+        testWidgets(
+          '$name takes the keys from a Button at the $side in the first '
+          'frame',
+          (tester) async {
+            for (final key in [
+              LogicalKeyboardKey.enter,
+              LogicalKeyboardKey.space,
+            ]) {
+              await tester.pumpWidget(const SizedBox.shrink());
+              final (node, told, disable) = await open(tester);
+              node.requestFocus();
+              await tester.pumpAndSettle();
+              disable(on: true);
+              await tester.pump();
+              await tester.sendKeyEvent(key);
+              expect(told, isEmpty, reason: key.debugName);
+              expect(node.hasFocus, isFalse);
+            }
+          },
+        );
+
+        testWidgets('$name takes the press from a Button at the $side that is '
+            'held', (tester) async {
+          final (node, told, disable) = await open(tester);
+          final reset = tester.getCenter(button('Reset'));
+          var finger = await tester.startGesture(reset);
+          await tester.pump(ms80);
+          disable(on: true);
+          await tester.pump();
+          await finger.up();
+          await tester.pump();
+          expect(told, isEmpty);
+          expect(node.hasFocus, isFalse);
+
+          // Nor when the Input is back before the finger lets go.
+          disable(on: false);
+          await tester.pumpAndSettle();
+          finger = await tester.startGesture(reset);
+          disable(on: true);
+          await tester.pump();
+          disable(on: false);
+          await tester.pump();
+          await finger.up();
+          expect(told, isEmpty);
+          // The next press counts.
+          await tester.pumpAndSettle();
+          await tester.tapAt(reset);
+          expect(told, ['Reset']);
+        });
+
+        testWidgets('$name leaves no focus to a Button at the $side', (
+          tester,
+        ) async {
+          final (node, _, disable) = await open(tester);
+          disable(on: true);
+          await tester.pump();
+          node.requestFocus();
+          // Without another frame, in which the Button would know it.
+          await tester.idle();
+          expect(node.hasFocus, isFalse);
+          disable(on: false);
+          await tester.pumpAndSettle();
+          node.requestFocus();
+          await tester.pump();
+          expect(node.hasFocus, isTrue);
+        });
+      }
+    }
+
+    testWidgets('takes no press that began on a text of the group', (
+      tester,
+    ) async {
+      final own = GlobalKey<OwnInputState>();
+      await tester.pumpWidget(
+        show(
+          PmInputGroup(
+            input: OwnInput(key: own),
+            end: 'per day',
+          ),
+        ),
+      );
+      final finger = await tester.startGesture(
+        tester.getCenter(find.text('per day')),
+      );
+      own.currentState!.disable(on: true);
+      await tester.pump();
+      await finger.up();
+      await tester.pump();
+      expect(hasFocus(tester), isFalse);
+    });
   });
 
   group('a screen reader', () {

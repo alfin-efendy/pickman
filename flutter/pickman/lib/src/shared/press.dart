@@ -1,6 +1,7 @@
 /// What every control does with a finger, a mouse and a keyboard, as section 1 of the components says.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,7 @@ import 'label_name.dart';
 import 'look.dart';
 import 'panel_scope.dart';
 import 'panel_stack.dart';
+import 'press_gate.dart';
 import 'trigger_scope.dart';
 
 /// A control that is pressed. [builder] draws it and is given the states that hold: hover, pressed and
@@ -23,6 +25,9 @@ import 'trigger_scope.dart';
 /// - [onPress] comes when the pointer lets go in the press area, and at once for one of the [keys].
 /// - Focus holds while the control has the focus and the user came to it with the keyboard. A press
 ///   gives the control the focus too.
+///
+/// A press that is on its way is lost for good when the control is disabled or busy in the meantime, also when
+/// it is so no more once the pointer lets go. A [PressGate] around it shuts it without a build.
 ///
 /// In the trigger of a panel it also opens and closes that, and is announced as expanded or not. While a
 /// panel is open, a press outside only closes it, also one of a screen reader: the control does not get it,
@@ -89,7 +94,14 @@ class _PressableState extends State<Pressable> with FocusFromKey {
   /// Whether that pointer is in the press area.
   var _isInside = false;
 
-  bool get _takesPress => !widget.disabled && widget.onPress != null;
+  /// Whether the press that began last still counts.
+  var _counts = false;
+
+  ValueListenable<bool>? _gate;
+
+  bool get _isDisabled => widget.disabled || (_gate?.value ?? false);
+
+  bool get _takesPress => !_isDisabled && widget.onPress != null;
 
   /// The panel that this is the trigger of, and the focus node that it knows.
   var _trigger = const TriggerScope.none(child: SizedBox.shrink());
@@ -102,12 +114,23 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     if (trigger.controls != _trigger.controls) _leaveTrigger();
     _trigger = trigger;
     _joinTrigger();
+    final gate = PressGate.of(context);
+    if (gate == _gate) return;
+    _gate?.removeListener(_turnGate);
+    _gate = gate?..addListener(_turnGate);
   }
 
   @override
   void didUpdateWidget(Pressable before) {
     super.didUpdateWidget(before);
     _joinTrigger();
+    if (!_takesPress) _counts = false;
+  }
+
+  /// This comes while something else is built, so nothing is drawn anew by it.
+  void _turnGate() {
+    if (!_takesPress) _counts = false;
+    _focus.canRequestFocus = !_isDisabled;
   }
 
   @override
@@ -137,6 +160,7 @@ class _PressableState extends State<Pressable> with FocusFromKey {
   void dispose() {
     // A pointer that is down goes on sending its events to a control that is gone.
     _pointer = null;
+    _gate?.removeListener(_turnGate);
     _own?.dispose();
     super.dispose();
   }
@@ -166,7 +190,7 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     }
     setState(() {
       _pointer = event.pointer;
-      _isInside = true;
+      _isInside = _counts = true;
     });
   }
 
@@ -193,8 +217,9 @@ class _PressableState extends State<Pressable> with FocusFromKey {
   @override
   Widget build(BuildContext context) {
     final states = {
-      if (_hovered && !widget.disabled) LookState.hover,
-      if (_pointer != null && _isInside && _takesPress) LookState.pressed,
+      if (_hovered && !_isDisabled) LookState.hover,
+      if (_pointer != null && _isInside && _counts && _takesPress)
+        LookState.pressed,
       if (isFocusedByKey) LookState.focus,
     };
     return PressArea(
@@ -204,7 +229,7 @@ class _PressableState extends State<Pressable> with FocusFromKey {
         control: widget.focusNode,
         properties: widget.semantics,
         child: Semantics(
-          enabled: !widget.disabled,
+          enabled: !_isDisabled,
           expanded: _trigger.expanded,
           onTap: _takesPress ? _pressBySemantics : null,
           child: MouseRegion(
@@ -227,7 +252,7 @@ class _PressableState extends State<Pressable> with FocusFromKey {
                   },
                   child: Focus(
                     focusNode: _focus,
-                    canRequestFocus: !widget.disabled,
+                    canRequestFocus: !_isDisabled,
                     onFocusChange: changeFocus,
                     onKeyEvent: _onKey,
                     child: ExcludeSemantics(
@@ -256,7 +281,9 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     _Tap.new,
     (tap) => tap
       ..onTapUp = (details) {
-        if (_takesPress && _isInArea(details.localPosition)) _press();
+        if (_counts && _takesPress && _isInArea(details.localPosition)) {
+          _press();
+        }
       }
       ..onLost = _release,
   );

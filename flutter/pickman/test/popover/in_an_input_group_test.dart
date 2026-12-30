@@ -1,6 +1,7 @@
 // What an Input Group and a Field say to their Input, and a panel that opens from within them.
 
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
@@ -120,6 +121,41 @@ void main() {
     await tester.tap(button('Settings'));
     await tester.pumpAndSettle();
     expect(tester.state<SettingState>(find.byType(Setting)).told, [false]);
+  });
+
+  testWidgets('a panel in a group stays as it is when the Input is disabled', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final told = <String>[];
+    Widget at({required bool disabled}) => page(
+      Center(
+        child: SizedBox(
+          width: 500,
+          child: PmInputGroup(
+            input: LayoutBuilder(
+              builder: (_, _) => PmInput(label: 'Outer', disabled: disabled),
+            ),
+            endButtons: [Setting(open: true, content: Beside('Go', told))],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(at(disabled: false));
+    await tester.pumpAndSettle();
+    await tester.tap(button('Go'));
+    await tester.pumpAndSettle();
+    expect(focusedLabel(tester), 'Go');
+    told.clear();
+    final finger = await tester.startGesture(tester.getCenter(button('Go')));
+    await tester.pumpWidget(at(disabled: true));
+    expect(focusedLabel(tester), 'Go');
+    await finger.up();
+    expect(told, ['Go']);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(told, ['Go', 'Go']);
+    semantics.dispose();
   });
 
   testWidgets(

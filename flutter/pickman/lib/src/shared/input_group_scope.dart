@@ -17,6 +17,11 @@ class GroupedInput extends ChangeNotifier {
   ValueListenable<Set<LookState>?> get states => _states;
   final _states = ValueNotifier<Set<LookState>?>(null);
 
+  /// The same as [isDisabled], which also changes while the Input is built. It shuts the Buttons of the
+  /// group at once.
+  ValueListenable<bool> get isShut => _isShut;
+  final _isShut = ValueNotifier(false);
+
   Object? _input;
   VoidCallback? _takeCaret;
   var _isDisposed = false;
@@ -59,6 +64,7 @@ class GroupedInput extends ChangeNotifier {
     final before = _states.value;
     if (setEquals(states, before)) return;
     _states.value = states;
+    _isShut.value = isDisabled;
     // That an Input is there and nothing holds of it is no news.
     if (setEquals(states ?? const {}, before ?? const {})) return;
     SchedulerBinding.instance
@@ -72,6 +78,7 @@ class GroupedInput extends ChangeNotifier {
   void dispose() {
     _isDisposed = true;
     _states.dispose();
+    _isShut.dispose();
     super.dispose();
   }
 }

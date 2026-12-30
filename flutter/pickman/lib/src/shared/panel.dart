@@ -19,6 +19,7 @@ import 'panel_back.dart';
 import 'panel_focus.dart';
 import 'panel_scope.dart';
 import 'panel_stack.dart';
+import 'press_gate.dart';
 import 'trigger_place.dart';
 import 'trigger_scope.dart';
 
@@ -534,9 +535,11 @@ class _PanelState extends State<Panel>
                 // What is said to the trigger is not meant for what stands in the panel.
                 child: FieldScope(
                   child: InputGroupScope.none(
-                    child: TriggerScope.none(
-                      child: Builder(
-                        builder: (context) => widget.builder(context, scene),
+                    child: PressGate.none(
+                      child: TriggerScope.none(
+                        child: Builder(
+                          builder: (context) => widget.builder(context, scene),
+                        ),
                       ),
                     ),
                   ),

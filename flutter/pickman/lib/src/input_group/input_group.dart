@@ -7,6 +7,7 @@ import '../shared/icon_slot.dart';
 import '../shared/input_group_scope.dart';
 import '../shared/look.dart';
 import '../shared/part.dart';
+import '../shared/press_gate.dart';
 import '../shared/surface.dart';
 import '../shared/text_frame.dart';
 import '../shared/text_style.dart';
@@ -278,14 +279,18 @@ class _Dependent extends StatelessWidget {
       return _Gate(
         input: input,
         isKnown: isDisabled,
-        child: FieldScope(disabled: isDisabled, child: child),
+        child: PressGate(
+          isShut: input.isShut,
+          child: FieldScope(disabled: isDisabled, child: child),
+        ),
       );
     },
   );
 }
 
-/// Keeps every press from a Button in the one frame in which its Input is disabled and the Button does not
-/// know it yet: when the Input changes without the group, or is built after it.
+/// Keeps every new press from a Button in the one frame in which its Input is disabled and the Button does not
+/// know it yet: when the Input changes without the group, or is built after it. A press that is on its way,
+/// the keys and the focus are stopped by the [PressGate].
 class _Gate extends SingleChildRenderObjectWidget {
   const _Gate({
     required this.input,
