@@ -150,6 +150,8 @@ void main() {
     );
     await tester.tap(control);
     await tester.pump();
+    expect(tester.editable.widget.focusNode.hasFocus, isTrue);
+    expect(next.hasFocus, isFalse);
     await tab(tester);
     expect(next.hasFocus, isTrue);
     expect(tester.writing.told, isEmpty);
