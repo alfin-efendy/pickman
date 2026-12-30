@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use egui::layers::ShapeIdx;
-use egui::{AreaState, Context, Id, LayerId, Order, Plugin, Rect, Shape, Ui, ViewportId};
+use egui::{AreaState, Context, Event, Id, LayerId, Order, Plugin, Rect, Shape, Ui, ViewportId};
 
 use super::walk::{Finger, Step, Walk, What};
 use super::{PanelChange, PanelOptions, PanelState, leave};
@@ -105,6 +105,15 @@ pub(super) struct Open {
     pub turn: u64,
     /// Whether it opens in this pass.
     pub rises: bool,
+    pub stays_open: bool,
+    /// The user has closed it in this pass. Whether the application follows is known only when it calls it again.
+    pub left: Option<Left>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Left {
+    /// Whether the trigger is to get the focus back.
+    pub had_focus: bool,
 }
 
 /// What is known of the panels of one window.
@@ -120,9 +129,12 @@ pub(super) struct OfWindow {
     /// Those of the last pass, from the bottom to the top.
     last: Vec<Open>,
     closed: Vec<Open>,
-    /// What the user has done with them in this pass.
+    /// What the user has done in this pass, all of it, and with the panels.
+    events: Vec<Event>,
     steps: Vec<Step>,
     finger: Finger,
+    /// The same before this pass.
+    last_finger: Finger,
     /// A control that has got the focus back while the pointer was still down. egui takes it again when the
     /// pointer lets go elsewhere.
     pub gives_back: Option<Id>,
@@ -157,7 +169,7 @@ impl OfWindow {
                 What::Closes(how) if is_open => PanelChange::Closes(how),
                 What::Closes(_) => continue,
             };
-            is_open = change == PanelChange::Opens;
+            is_open = change == PanelChange::Opens || options.stays_open;
             turn = is_open.then_some(step.turn);
             changes.push(change);
         }
@@ -173,7 +185,8 @@ impl OfWindow {
     pub fn is_within(&self, layer: LayerId, panel: LayerId) -> bool {
         // Those of this pass first. One that is not drawn any more stands only in the last.
         let find = |layer: LayerId| {
-            let mut all = self.now.iter().chain(&self.last).chain(&self.closed);
+            let now = self.now.iter().chain(&self.now_closed);
+            let mut all = now.chain(&self.last).chain(&self.closed);
             all.find(|open| open.layer == layer)
         };
         is_within(layer, panel, find)
@@ -254,28 +267,51 @@ impl OfWindow {
 
     /// Goes through what the user did, before anything is drawn.
     fn hear(&mut self, ctx: &Context) {
-        let events = ctx.input(|input| input.events.clone());
-        let mut walk = Walk::new(
-            ctx,
-            self.last.clone(),
-            self.closed.clone(),
-            self.finger,
-            self.turns,
-        );
-        walk.go(&events);
-        let Walk {
-            finger,
-            turns,
-            steps,
-            taken,
-            ..
-        } = walk;
-        (self.finger, self.turns, self.steps) = (finger, turns, steps);
+        self.events = ctx.input(|input| input.events.clone());
+        self.last_finger = self.finger;
+        let taken = self.walk(ctx);
         ctx.input_mut(|input| {
             for index in taken.into_iter().rev() {
                 input.events.remove(index);
             }
         });
+    }
+
+    /// Gives the events that nobody else may hear.
+    fn walk(&mut self, ctx: &Context) -> Vec<usize> {
+        let (last, closed) = (self.last.clone(), self.closed.clone());
+        let mut walk = Walk::new(ctx, last, closed, self.last_finger, self.turns);
+        walk.go(&self.events);
+        self.finger = walk.finger;
+        self.turns = walk.turns;
+        self.steps = walk.steps;
+        walk.taken
+    }
+
+    /// The application shows a panel once more that the user has closed in the last frame. So it never was closed, and
+    /// what the user does in this frame is meant for it.
+    pub fn stays(&mut self, ctx: &Context, id: Id) {
+        let is_it = |panel: &Open| panel.layer.id == id && panel.left.is_some();
+        let Some(at) = self.closed.iter().position(is_it) else {
+            return;
+        };
+        let panel = self.closed.remove(at);
+        self.last.push(Open { left: None, ..panel });
+        self.last = stacked(&self.last);
+        if !self.events.is_empty() {
+            self.walk(ctx);
+        }
+    }
+
+    /// The user has closed a panel that this pass has drawn.
+    pub fn leaves(&mut self, id: Id, left: Left) {
+        if let Some(at) = self.now.iter().position(|panel| panel.layer.id == id) {
+            let panel = self.now.remove(at);
+            self.now_closed.push(Open {
+                left: Some(left),
+                ..panel
+            });
+        }
     }
 
     /// Gives a control the focus once more when egui has taken it for the lift of the pointer that had closed a

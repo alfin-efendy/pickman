@@ -309,12 +309,126 @@ fn the_first_panel_of_a_window_stands_in_the_stack_at_once() {
     }
 }
 
+/// Both are open.
+fn both_open<'a>(page: &'a Page, outer: &'a One, inner: &'a One) -> Stage<'a> {
+    let mut stage = page.nested(outer, inner);
+    outer.opens(&mut stage);
+    inner.opens(&mut stage);
+    stage
+}
+
 fn two() -> (Page, One, One) {
     let inner = One {
         side: PopoverSide::Right,
         ..One::new("inner", pos2(320.0, 300.0))
     };
     (Page::default(), One::new("outer", pos2(300.0, 200.0)), inner)
+}
+
+// One frame after the other.
+
+#[test]
+fn what_closes_a_panel_in_the_next_frame_closes_the_next_one() {
+    let ways: [(&str, fn() -> Vec<Event>); 3] = [
+        ("Escape", || key(Key::Escape)),
+        ("a click", || click(NOWHERE)),
+        ("a finger", || tap(NOWHERE)),
+    ];
+    for ms in FRAMES {
+        for redraws in 0..=1 {
+            for (first, one) in &ways {
+                for (then, other) in &ways {
+                    let (page, outer, inner) = two();
+                    let mut stage = both_open(&page, &outer, &inner);
+                    page.redraws.set(redraws);
+                    let about = format!("{first}, then {then}, {ms} ms, {redraws} times more");
+                    stage.frame(ms, one());
+                    let stacked = ["outer", "inner"].map(|name| is_stacked(&stage, name));
+                    assert_eq!(stacked, [true, false], "it is out at once: {about}");
+                    assert_eq!(*inner.events.borrow(), [false], "{about}");
+                    stage.frame(ms, other());
+                    assert!(panel_stack(&stage.ctx).panels.is_empty(), "{about}");
+                    stage.wait(400.0);
+                    inner.assert(&stage, &[false], false, &about);
+                    outer.assert(&stage, &[false], false, &about);
+                    assert_eq!(stage.focus().as_deref(), Some("outer.control"), "{about}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn its_trigger_opens_it_again_in_the_next_frame_and_it_takes_the_focus() {
+    let ways: [(&str, fn(Pos2) -> Vec<Event>); 4] = [
+        ("a click", click),
+        ("a finger", tap),
+        ("Space", |_| key(Key::Space)),
+        ("Enter", |_| key(Key::Enter)),
+    ];
+    for ms in FRAMES {
+        for (name, opens) in &ways {
+            let (page, one) = (Page::default(), popover(false));
+            let mut stage = page.stage(&one);
+            one.opens(&mut stage);
+            stage.frame(ms, key(Key::Escape));
+            let trigger = at(&stage, "one");
+            stage.frame(ms, opens(trigger));
+            let about = format!("Escape, then {name}, {ms} ms");
+            one.assert(&stage, &[false, true], true, &about);
+            assert_eq!(stage.focus().as_deref(), Some("first.control"), "{about}");
+            stage.wait(400.0);
+            one.assert(&stage, &[false, true], true, &about);
+            assert_eq!(stage.focus().as_deref(), Some("first.control"), "{about}");
+        }
+    }
+}
+
+#[test]
+fn a_press_in_the_next_frame_goes_through_a_panel_that_has_closed() {
+    let page = Page::default();
+    // Its panel lies over the Button behind it.
+    let one = One::new("one", pos2(580.0, 40.0));
+    let mut stage = page.stage(&one);
+    one.opens(&mut stage);
+    let inside = at(&stage, "first");
+    assert!(stage.part("after.control").contains(inside));
+    stage.frame(16.0, key(Key::Escape));
+    stage.frame(16.0, click(inside));
+    stage.wait(400.0);
+    assert_eq!(*page.pressed.borrow(), ["after"]);
+    one.assert(&stage, &[false], false, "and it stays closed");
+}
+
+/// It says that the user has closed it, and the application does not follow.
+#[test]
+fn a_panel_that_the_application_keeps_open_stays_the_topmost() {
+    for ms in FRAMES {
+        let (page, outer, inner) = two();
+        let keeps = Cell::new(false);
+        let mut stage = Stage::open(|ui| {
+            outer.show(&page, ui, |ui| {
+                page.button(ui, "first");
+                inner.show(&page, ui, |ui| page.button(ui, "deep"));
+                inner.open.set(inner.open.get() || keeps.get());
+            });
+        });
+        outer.opens(&mut stage);
+        inner.opens(&mut stage);
+        keeps.set(true);
+        for times in 1..=3 {
+            stage.frame(ms, key(Key::Escape));
+            assert_eq!(inner.events.borrow().len(), times, "{ms} ms");
+            assert!(outer.events.borrow().is_empty(), "{ms} ms");
+        }
+        stage.frame(ms, Vec::new());
+        let stacked = ["outer", "inner"].map(|name| is_stacked(&stage, name));
+        assert_eq!(stacked, [true, true], "{ms} ms");
+        assert_eq!(stage.focus().as_deref(), Some("deep.control"), "{ms} ms");
+        stage.wait(400.0);
+        inner.assert(&stage, &[false; 3], true, &format!("{ms} ms"));
+        outer.assert(&stage, &[], true, &format!("{ms} ms"));
+    }
 }
 
 /// What the user does in one frame, what the Popover tells, and what has the focus in the end.

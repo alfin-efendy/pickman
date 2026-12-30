@@ -13,7 +13,7 @@ use pickman_egui::shared::{
 };
 use pickman_tokens::{Colors, Radius, Shadow, Space};
 
-use crate::stage::{Stage, key_event};
+use crate::stage::{Stage, button, key_event};
 
 /// A panel that a test opens and closes.
 struct One {
@@ -21,6 +21,7 @@ struct One {
     kind: PanelKind,
     is_modal: bool,
     focus: PanelFocus,
+    stays_open: bool,
     /// Its place on the page, from left to right.
     column: f32,
     open: Cell<bool>,
@@ -38,6 +39,7 @@ impl One {
             } else {
                 PanelFocus::Stays
             },
+            stays_open: false,
             column,
             open: Cell::new(false),
             closed: RefCell::default(),
@@ -71,6 +73,7 @@ impl One {
             align: Align::Start,
             focus: self.focus,
             toggles: false,
+            stays_open: self.stays_open,
             closes_with_tab: true,
             look: PanelLook {
                 fill: colors.background,
@@ -95,7 +98,7 @@ impl One {
         assert_eq!(answer.inner.is_some(), self.open.get());
         if let Some(how) = answer.closes {
             self.closed.borrow_mut().push(how);
-            self.open.set(false);
+            self.open.set(self.stays_open);
         }
     }
 }
@@ -324,4 +327,37 @@ fn nothing_stays_behind_when_a_panel_is_gone() {
     one.open.set(false);
     stage.wait(400.0);
     assert_eq!(remembered(&stage.ctx), before);
+}
+
+/// As an Alert Dialog behind a press beside it.
+#[test]
+fn a_panel_that_says_it_stays_open_never_leaves_the_stack_and_shields_what_is_below() {
+    let below = One::new("below", PanelKind::Dialog, 0.0);
+    let one = One {
+        is_modal: true,
+        stays_open: true,
+        ..One::new("one", PanelKind::Dialog, 2.0)
+    };
+    let mut stage = Stage::open(|ui| [&below, &one].iter().for_each(|one| one.show(ui)));
+    for panel in [&below, &one] {
+        panel.open.set(true);
+        stage.rest();
+    }
+    let inside = stage.part("in one.control").center();
+    let nowhere = pos2(120.0, 450.0);
+    let ways = [
+        vec![key_event(Key::Escape, true, false)],
+        vec![button(nowhere, true), button(nowhere, false)],
+    ];
+    for events in ways {
+        stage.frame(16.0, events);
+        assert_eq!(stack(&stage), ["below", "one"].map(Id::unique));
+        assert!(panel_stack(&stage.ctx).has_modal());
+        assert_eq!(
+            stage.ctx.layer_id_at(inside).map(|layer| layer.id),
+            Some(Id::unique("one"))
+        );
+    }
+    assert_eq!(*one.closed.borrow(), [PanelClose::Escape, PanelClose::Outside]);
+    assert!(below.closed.borrow().is_empty());
 }

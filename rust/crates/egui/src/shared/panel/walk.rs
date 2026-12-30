@@ -62,13 +62,26 @@ impl<'a> Walk<'a> {
             let focused = memory.focused();
             focused.filter(|focused| memory.had_focus_last_frame(*focused))
         });
-        let focus = focused.and_then(|control| {
+        let mut focus = focused.and_then(|control| {
             let widget = ctx.viewport(|viewport| viewport.prev_pass.widgets.get(control).copied());
             Some(Focus {
                 control: Some(control),
                 layer: widget?.layer_id,
             })
         });
+        // The triggers of those that the user has closed in the last frame get it back only in this one.
+        let find = |layer: Option<LayerId>| {
+            let mut left = closed.iter().filter_map(|panel| Some((panel, panel.left?)));
+            left.find(|(panel, left)| layer.map_or(left.had_focus, |layer| layer == panel.layer))
+        };
+        while let Some((panel, _)) = find(focus.map(|focus| focus.layer))
+            && let Some(trigger) = panel.trigger
+        {
+            focus = Some(Focus {
+                control: trigger.control,
+                layer: trigger.layer,
+            });
+        }
         Self {
             ctx,
             open,
@@ -242,13 +255,18 @@ impl<'a> Walk<'a> {
         let had_focus = self
             .focus
             .is_some_and(|focus| self.is_within(focus.layer, panel.layer));
-        if had_focus && let Some(trigger) = panel.trigger {
+        if had_focus
+            && !panel.stays_open
+            && let Some(trigger) = panel.trigger
+        {
             self.focus = Some(Focus {
                 control: trigger.control,
                 layer: trigger.layer,
             });
         }
-        self.leaves(panel.layer);
+        if !panel.stays_open {
+            self.leaves(panel.layer);
+        }
         self.steps.push(Step {
             panel: panel.layer.id,
             what: What::Closes(how),

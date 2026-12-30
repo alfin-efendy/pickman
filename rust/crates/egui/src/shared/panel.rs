@@ -28,7 +28,7 @@ use super::surface::Surface;
 use super::trigger_scope::Trigger;
 use crate::theme::{Theme, frame_time, soft_shadow};
 
-use stack::{Open, each_shape, in_window, set_area};
+use stack::{Left, Open, each_shape, in_window, set_area};
 
 pub(super) use stack::remembered_panels;
 pub use stack::{PanelClose, PanelKind, PanelStack, StackedPanel, panel_stack};
@@ -58,6 +58,10 @@ pub struct PanelOptions<'a> {
     pub focus: PanelFocus,
     /// Whether a press on the trigger opens it and closes it. A Tooltip does not take one so.
     pub toggles: bool,
+    /// Whether it stays open whatever the user does, as an Alert Dialog behind a press beside it. The component hears
+    /// of that all the same, and no other panel does. A component that does not know it beforehand leaves this out
+    /// and calls `panel` with `is_open` again: then the stack holds it again from there on.
+    pub stays_open: bool,
     /// Whether Tab closes it when that leads out of it.
     pub closes_with_tab: bool,
     pub look: PanelLook,
@@ -177,12 +181,14 @@ pub fn panel<R>(
     options: &PanelOptions<'_>,
     draw: impl FnOnce(&mut Ui) -> R,
 ) -> PanelAnswer<R> {
-    let (known, mut changes, turn) = in_window(ctx, |window| {
+    let (known, changes, turn) = in_window(ctx, |window| {
         window.pass = Some(ctx.cumulative_pass_nr());
+        if options.is_open {
+            window.stays(ctx, id);
+        }
         let (changes, turn) = window.changes(id, options);
         (window.panels.remove(&id), changes, turn)
     });
-    let ends_open = (changes.last()).map_or(options.is_open, |last| *last == PanelChange::Opens);
     let stand = Stand::of(options, known.as_ref());
     let layer = LayerId::new(options.kind.order(), id);
     let mut open = Open {
@@ -194,6 +200,8 @@ pub fn panel<R>(
         takes_focus: options.takes_focus(),
         turn: 0,
         rises: false,
+        stays_open: options.stays_open,
+        left: None,
     };
     let known = known.map(|mut state| {
         if state.is_open && !options.is_open {
@@ -203,7 +211,7 @@ pub fn panel<R>(
         state.stand = stand.unwrap_or(state.stand);
         state
     });
-    let (Some(stand), true) = (stand, options.is_open || ends_open) else {
+    let (Some(stand), true) = (stand, options.is_open || options.ends_open(&changes)) else {
         if !changes.is_empty() && options.takes_focus() && ctx.memory(|memory| memory.focused().is_none()) {
             // It was open for a moment, and nobody has seen it.
             focus_trigger(ctx, options);
@@ -221,7 +229,7 @@ pub fn panel<R>(
 
     let mut state = known.unwrap_or_else(|| PanelState::new(layer, stand));
     // Also when the user has closed it and opened it again.
-    open.rises = !state.is_open || ends_open && !changes.is_empty();
+    open.rises = !state.is_open || changes.contains(&PanelChange::Opens);
     if open.rises {
         state.is_open = true;
         state.moves_focus = options.takes_focus();
@@ -244,10 +252,18 @@ pub fn panel<R>(
     let before = marked(ctx);
     let inner = state.draw(ctx, id, options, is_new, draw);
     state.finish(ctx, before);
-
-    if ends_open {
-        let by_tab = state.move_focus(ctx, id, options);
-        changes.extend(by_tab.map(PanelChange::Closes));
+    // A panel in it may have turned out to be open still. Then a dismissal was meant for that one.
+    let (mut changes, _) = in_window(ctx, |window| window.changes(id, options));
+    let ends_open = options.ends_open(&changes);
+    let by_tab = ends_open.then(|| state.move_focus(ctx, id, options)).flatten();
+    changes.extend(by_tab.map(PanelChange::Closes));
+    if !options.ends_open(&changes) {
+        // From now on the pointer goes through it.
+        set_area(ctx, layer, state.picture.place, false);
+        let left = Left {
+            had_focus: options.takes_focus() && state.has_focus(ctx),
+        };
+        in_window(ctx, |window| window.leaves(id, left));
     }
     let closes = changes.last().and_then(|last| match last {
         PanelChange::Closes(how) if options.is_open => Some(*how),
@@ -264,6 +280,15 @@ pub fn panel<R>(
 impl PanelOptions<'_> {
     fn takes_focus(&self) -> bool {
         self.focus != PanelFocus::Stays
+    }
+
+    /// Whether it is open behind these changes.
+    fn ends_open(&self, changes: &[PanelChange]) -> bool {
+        match changes.last() {
+            Some(PanelChange::Closes(_)) => self.stays_open,
+            Some(PanelChange::Opens) => true,
+            None => self.is_open,
+        }
     }
 }
 
@@ -580,6 +605,14 @@ impl PanelState {
         None
     }
 
+    /// Whether the trigger gets the focus when it closes.
+    fn has_focus(&self, ctx: &Context) -> bool {
+        match ctx.memory(|memory| memory.focused()) {
+            None => self.had_focus,
+            focused => self.holds_focus(ctx, focused),
+        }
+    }
+
     /// Whether the focus is in it, or in a panel that was opened from inside it.
     fn holds_focus(&self, ctx: &Context, focused: Option<Id>) -> bool {
         let layer = focused.and_then(|focused| {
@@ -616,12 +649,7 @@ fn scroll_with_keys(ui: &Ui, id: Id, page: f32) {
 
 /// Gives the focus back to the trigger, unless it has gone somewhere else.
 fn give_focus_back(ctx: &Context, options: &PanelOptions<'_>, state: &PanelState) {
-    let focused = ctx.memory(|memory| memory.focused());
-    let has_focus = match focused {
-        Some(_) => state.holds_focus(ctx, focused),
-        None => state.had_focus,
-    };
-    if has_focus && options.takes_focus() {
+    if state.has_focus(ctx) && options.takes_focus() {
         focus_trigger(ctx, options);
     }
 }

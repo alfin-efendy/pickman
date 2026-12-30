@@ -146,6 +146,7 @@ impl<'a> Popover<'a> {
             },
             focus: PanelFocus::FirstControl,
             toggles: true,
+            stays_open: false,
             closes_with_tab: true,
             look: PanelLook {
                 fill: look::panel_fill(&theme.colors),
