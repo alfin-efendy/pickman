@@ -9,7 +9,7 @@ use egui::{
 };
 use pickman_egui::shared::{Part, PressOptions, drawn, part, pressable, record_parts};
 use pickman_egui::{
-    Button, Checkbox, Item, Label, Separator, SeparatorOrientation, Tabs, TabsItem, ToggleGroup,
+    Button, Checkbox, Item, Label, Popover, Separator, SeparatorOrientation, Tabs, TabsItem, ToggleGroup,
     ToggleGroupItem, Typography,
 };
 
@@ -29,6 +29,8 @@ struct Windows<F> {
     texts: [Vec<String>; 2],
     parts: [Vec<Part>; 2],
     focused: [Option<Id>; 2],
+    /// Whether the second one is still there.
+    has_second: bool,
 }
 
 impl<F: FnMut(&mut Ui, bool)> Windows<F> {
@@ -44,6 +46,7 @@ impl<F: FnMut(&mut Ui, bool)> Windows<F> {
             texts: Default::default(),
             parts: Default::default(),
             focused: [None; 2],
+            has_second: true,
         };
         windows.wait(5);
         windows
@@ -57,7 +60,9 @@ impl<F: FnMut(&mut Ui, bool)> Windows<F> {
     fn frames(&mut self, events: [Vec<Event>; 2]) {
         self.now += 0.016;
         let second = ViewportId::from_hash_of("second");
-        for (index, (window, events)) in [ViewportId::ROOT, second].into_iter().zip(events).enumerate() {
+        let mut there = vec![ViewportId::ROOT, second];
+        there.truncate(1 + usize::from(self.has_second));
+        for (index, (window, events)) in there.iter().copied().zip(events).enumerate() {
             let mut input = RawInput {
                 viewport_id: window,
                 time: Some(self.now),
@@ -65,7 +70,7 @@ impl<F: FnMut(&mut Ui, bool)> Windows<F> {
                 events,
                 ..RawInput::default()
             };
-            for window in [ViewportId::ROOT, second] {
+            for window in there.iter().copied() {
                 input.viewports.insert(window, ViewportInfo::default());
             }
             let mut output = self.ctx.run_ui(input, |ui| {
@@ -339,4 +344,85 @@ fn a_part_of_one_window_is_not_one_of_the_other() {
         first.iter().map(|part| part.rect.width()).collect::<Vec<_>>(),
         [40.0]
     );
+}
+
+#[test]
+fn a_panel_opens_in_one_window_only_and_closes_there() {
+    let id = Id::unique("same");
+    let mut windows = Windows::open(|ui, _| {
+        ui.add_space(100.0);
+        let popover = Popover::new("Settings").id(id).trigger(|ui| {
+            Button::new("Settings").show(ui);
+        });
+        popover.show(ui, |ui| {
+            Button::new("Inside").show(ui);
+        });
+    });
+    let is_open = |parts: &[Vec<Part>; 2]| {
+        [0, 1].map(|window: usize| parts[window].iter().any(|part| part.name == "panel"))
+    };
+    let at = windows.part(0, "trigger").center();
+    windows.press(at, Vec2::ZERO, 1);
+    windows.wait(30);
+    assert_eq!(is_open(&windows.parts), [true, false]);
+    // A key and a press in the other window are not meant for it.
+    let escape = || vec![key_event(Key::Escape, true, false)];
+    windows.frames([Vec::new(), escape()]);
+    windows.frames([Vec::new(), vec![button(pos2(500.0, 500.0), true)]]);
+    windows.wait(3);
+    assert_eq!(is_open(&windows.parts), [true, false]);
+    windows.frames([escape(), Vec::new()]);
+    windows.wait(30);
+    assert_eq!(is_open(&windows.parts), [false, false]);
+}
+
+/// The very first panel of the application, and the first one of a second window.
+#[test]
+fn the_first_panel_of_each_window_closes_in_its_second_frame() {
+    for first in [0, 1] {
+        let open = [Cell::new(false), Cell::new(false)];
+        let mut windows = Windows::open(|ui, is_first| {
+            let is_open = &open[usize::from(!is_first)];
+            if is_open.get() {
+                let mut value = true;
+                let popover = Popover::new("Settings").open(&mut value).trigger(|ui| {
+                    Button::new("Settings").show(ui);
+                });
+                popover.show(ui, |ui| {
+                    Button::new("Inside").show(ui);
+                });
+                is_open.set(value);
+            }
+        });
+        for window in [first, 1 - first] {
+            open[window].set(true);
+            windows.frame(Vec::new());
+            let mut events = [Vec::new(), Vec::new()];
+            events[window] = vec![key_event(Key::Escape, true, false)];
+            windows.frames(events);
+            assert!(!open[window].get(), "window {window}, the first one {first}");
+        }
+    }
+}
+
+#[test]
+fn a_window_that_closes_with_a_panel_in_it_leaves_nothing_behind() {
+    let is_open = Cell::new(false);
+    let mut windows = Windows::open(|ui, is_first| {
+        let mut open = is_open.get() && !is_first;
+        let popover = Popover::new("Settings").open(&mut open).trigger(|ui| {
+            Button::new("Settings").show(ui);
+        });
+        popover.show(ui, |ui| {
+            ui.allocate_space(vec2(100.0, 900.0));
+        });
+    });
+    let values = |ctx: &Context| ctx.data(|data| data.len());
+    let before = values(&windows.ctx);
+    is_open.set(true);
+    windows.wait(30);
+    assert!(values(&windows.ctx) > before, "egui knows how far it is scrolled");
+    windows.has_second = false;
+    windows.wait(2);
+    assert_eq!(values(&windows.ctx), before);
 }

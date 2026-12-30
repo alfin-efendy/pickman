@@ -9,10 +9,11 @@ use egui::{
 };
 
 use super::field_scope::FieldScope;
-use super::focus::{focus_by_pointer, focused_by_key};
+use super::focus::{focus_by_key, focus_by_pointer, focused_by_key, leave_arrows};
 use super::kept::{forget, keep, kept};
 use super::look::{Movement, States};
 use super::names::pressed_by_label;
+use super::trigger_scope::{Trigger, TriggerScope};
 use crate::theme::Theme;
 
 /// How a control takes a press.
@@ -94,6 +95,7 @@ pub struct Press {
 ///   disabled, has moved away from under the pointer or is not drawn any more.
 /// - What the user saw decides what a press meets: the place that the control had in the last frame.
 /// - A press gives the control the focus too. The state focus holds only when the keyboard brought it.
+/// - Where it is the trigger of a panel, it tells that panel all of this.
 /// - The other keys do nothing but Tab, so the arrow keys and Escape leave the focus where it is.
 pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Press {
     pressable_as(ui, id, rect, options, None)
@@ -147,7 +149,7 @@ pub(crate) fn pressable_as(
     let fires = takes_press && (!pointer.lifts.is_empty() || by_key || by_label);
     if fires && by_key && may_focus {
         // A panel that opens now gives the focus back to this control.
-        response.request_focus();
+        focus_by_key(ctx, id);
     }
 
     // A press that takes longer is none for egui any more, and then nothing is under the mouse.
@@ -166,6 +168,16 @@ pub(crate) fn pressable_as(
         let target = (scale.of)(states);
         scale.motion.toward(ui.ctx(), id.with("scale"), target)
     });
+    let trigger = Trigger {
+        control: (may_focus && response.enabled()).then_some(id),
+        place: rect,
+        area: response.interact_rect,
+        layer: response.layer_id,
+        states,
+        fires,
+        keys: takes_press.then_some(options.keys),
+    };
+    TriggerScope::tell(ui, id, trigger);
     Press {
         response,
         states,
@@ -296,6 +308,24 @@ impl Held {
     fn is_swipe(&self, at: Pos2, most: f32) -> bool {
         self.drags && self.origin.distance(at) > most
     }
+}
+
+/// Which events of this frame are lifts of the pointer that press a control. It goes by what the last frame has
+/// drawn, so it is known before this one draws anything.
+pub(super) fn presses_by_pointer(ctx: &Context, id: Id) -> Vec<usize> {
+    let widget = ctx.viewport(|viewport| viewport.prev_pass.widgets.get(id).copied());
+    let Some(widget) = widget.filter(|widget| widget.enabled) else {
+        return Vec::new();
+    };
+    let target = Target {
+        id,
+        layer: widget.layer_id,
+        seen: widget.interact_rect,
+        area: widget.interact_rect,
+        is_over: ctx.interaction_snapshot(|now| now.contains_pointer.contains(&id)),
+        takes_press: true,
+    };
+    Pointer::of(ctx, &target).lifts
 }
 
 /// A control, as the pointer meets it.
@@ -487,7 +517,7 @@ fn goes_down(ctx: &Context, id: Id, keys: &[Key]) -> bool {
 
 /// Leaves the focus here when an arrow key or Escape is pressed.
 pub(crate) fn keep_focus(ctx: &Context, id: Id) {
-    ctx.memory_mut(|memory| {
+    let has_focus = ctx.memory_mut(|memory| {
         if memory.has_focus(id) {
             // egui drops the focus with Escape before the next frame is drawn, unless it knows this.
             let filter = EventFilter {
@@ -498,14 +528,21 @@ pub(crate) fn keep_focus(ctx: &Context, id: Id) {
             // At the end of the frame, it would go to the nearest control with an arrow key.
             memory.move_focus(FocusDirection::None);
         }
+        memory.has_focus(id)
     });
+    if has_focus {
+        leave_arrows(ctx, id);
+    }
 }
 
 /// Scrolls what `ui` stands in, so that a part is seen with the focus line around it.
 pub(crate) fn bring_into_view(ui: &Ui, rect: Rect) {
-    // The line takes 4 on each side.
-    let shown = rect.expand(Theme::of(ui.ctx()).space.s4);
-    ui.scroll_to_rect_animation(shown, None, ScrollAnimation::none());
+    ui.scroll_to_rect_animation(with_line(ui, rect), None, ScrollAnimation::none());
+}
+
+/// What a control takes with its focus line, which takes 4 on each side.
+pub(super) fn with_line(ui: &Ui, rect: Rect) -> Rect {
+    rect.expand(Theme::of(ui.ctx()).space.s4)
 }
 
 /// Takes room of exactly this size in the layout.

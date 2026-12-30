@@ -11,7 +11,7 @@
   import { keepsFocus } from "../shared/keep-focus"
   import { reportUnnamed } from "../shared/named"
   import { onReset } from "../shared/reset"
-  import type { Props, Rest } from "../shared/rest"
+  import type { InAForm, Props, Rest } from "../shared/rest"
   import { tabStop } from "../shared/tab-stop.svelte"
   import Item from "./item.svelte"
   import { radioGroupDefaults, radioGroupMotion, type RadioGroupOptions } from "./look"
@@ -26,7 +26,7 @@
     disabled = radioGroupDefaults.disabled,
     name,
     ...rest
-  }: Props<RadioGroupOptions> = $props()
+  }: Props<RadioGroupOptions, InAForm> = $props()
 
   const field = fieldScope()
   const fieldset = fieldsetAround()
@@ -73,7 +73,7 @@
 </script>
 
 <div
-  {...rest satisfies Rest<RadioGroupOptions>}
+  {...rest satisfies Rest<RadioGroupOptions, InAForm>}
   {...describedBy(field, { ...rest, "aria-invalid": invalid || rest["aria-invalid"] })}
   id={id ?? field.id}
   role="radiogroup"
@@ -108,7 +108,7 @@
     {/each}
   </div>
   {#if name !== undefined && chosen}
-    <input type="hidden" {name} value={chosen.value} disabled={isOff} />
+    <input type="hidden" {name} form={rest.form} value={chosen.value} disabled={isOff} />
   {/if}
 </div>
 

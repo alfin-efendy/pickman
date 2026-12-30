@@ -19,9 +19,11 @@ mod input_group_scope;
 mod kept;
 pub mod look;
 mod names;
+mod panel;
 mod part;
 mod pill;
 mod press;
+mod remembered;
 mod row_height;
 mod scroll_row;
 mod spinner_ring;
@@ -30,6 +32,7 @@ mod text_field;
 mod text_frame;
 mod text_row;
 mod texts;
+mod trigger_scope;
 
 pub use announce::{Announcement, announce};
 pub(crate) use button_room::{ButtonRoom, ButtonWidth, widest_that_fits};
@@ -51,11 +54,16 @@ pub(crate) use handed_press::{MeantFor, hand_on, hands_on, stood_for, takes_pres
 pub use input_group_scope::{InputGroupScope, InputInGroup};
 pub(crate) use kept::{keep, kept};
 pub use names::{name_control, needs_a_name, press_control};
+pub use panel::{
+    PanelAnswer, PanelChange, PanelClose, PanelFocus, PanelKind, PanelLook, PanelMotion, PanelMovements,
+    PanelOptions, PanelStack, StackedPanel, panel, panel_stack,
+};
 pub(crate) use part::mark;
 pub use part::{Drawn, Part, drawn, part, record_parts, use_as};
 pub use pill::{PillTarget, pill};
 pub use press::{Press, PressOptions, PressScale, TakesFocus, moved, pressable, take_room};
 pub(crate) use press::{bring_into_view, keep_focus, name_of, pressable_as};
+pub use remembered::remembered;
 pub use row_height::row_height;
 pub use scroll_row::{ActiveEntries, RowEntry, ring_in_row, scroll_row};
 pub use spinner_ring::spinner_ring;
@@ -66,3 +74,4 @@ pub(crate) use text_frame::text_frame_of;
 pub use text_frame::{TextFrameLook, TextFrameState, text_frame};
 pub use text_row::{TextRow, TextStyles};
 pub use texts::{plain_text, text_job, wrapped};
+pub use trigger_scope::{Trigger, TriggerScope};

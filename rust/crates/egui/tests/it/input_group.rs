@@ -1388,7 +1388,10 @@ fn a_text_of_which_no_letter_fits_shows_the_ellipsis_alone() {
             continue;
         };
         let letters: String = text.galley.rows[0].glyphs.iter().map(|glyph| glyph.chr).collect();
-        assert!(letters == "per day" || letters.ends_with('…'), "{width}: {letters}");
+        assert!(
+            letters == "per day" || letters.ends_with('…'),
+            "{width}: {letters}"
+        );
         if letters == "…" {
             alone += 1;
             let whole = text.galley.size().x;
