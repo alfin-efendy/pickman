@@ -10,8 +10,8 @@ use egui::accesskit::{Node, NodeId, Role};
 use egui::emath::TSTransform;
 use egui::epaint::{ClippedShape, ColorMode, RectShape, TextShape};
 use egui::{
-    Color32, Context, CursorIcon, Event, Galley, Id, Key, Modifiers, OutputCommand, PointerButton, Pos2,
-    RawInput, Rect, Shape, Stroke, Ui, UiBuilder, Vec2, ViewportId, pos2, vec2,
+    Color32, Context, CornerRadius, CursorIcon, Event, Galley, Id, Key, Modifiers, OutputCommand,
+    PointerButton, Pos2, RawInput, Rect, Shape, Stroke, Ui, UiBuilder, Vec2, ViewportId, pos2, vec2,
 };
 use pickman_egui::shared::{drawn, record_parts};
 use pickman_egui::{Mode, Theme};
@@ -50,6 +50,8 @@ pub struct Seen {
     pub rect: Rect,
     /// As a screen draws it: never more than half of the shorter side.
     pub radius: f32,
+    /// That of each corner, as it was asked for.
+    pub corners: CornerRadius,
     pub fill: Color32,
     pub line: Stroke,
     /// Outside of this, nothing of it is seen.
@@ -487,6 +489,7 @@ fn seen(shape: &RectShape, clipped: &ClippedShape) -> Seen {
     Seen {
         rect: transform * shape.rect,
         radius: f32::from(shape.corner_radius.nw).min(half) * transform.scaling,
+        corners: shape.corner_radius,
         fill: shape.fill,
         line: shape.stroke,
         clip: clipped.clip_rect,

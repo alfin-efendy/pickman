@@ -1,5 +1,6 @@
 //! The ground of a part: its fill, its line inside the edge, and its focus line outside of it.
 
+use egui::epaint::CornerRadiusF32;
 use egui::layers::ShapeIdx;
 use egui::{CornerRadius, Id, Rect, Shape, Stroke, StrokeKind, Ui};
 use pickman_behavior::spring::Transition;
@@ -59,6 +60,11 @@ impl Default for Surface {
 impl Surface {
     /// Paints it. `id` is that of the part, and stays the same from frame to frame.
     pub fn paint(self, ui: &Ui, id: Id, rect: Rect) {
+        self.paint_corners(ui, id, rect, self.radius.into());
+    }
+
+    /// The same with a radius for each corner, instead of `radius`.
+    pub(crate) fn paint_corners(self, ui: &Ui, id: Id, rect: Rect, corners: CornerRadiusF32) {
         let nothing = Color::new(0, 0, 0, 0);
         let on_its_way = |name: &str, color: Option<Color>, movement: Option<&Movement>| {
             let (id, color) = (id.with(name), color.unwrap_or(nothing));
@@ -72,18 +78,23 @@ impl Surface {
 
         // They are two shapes. In one, the page would show through a line that is see-through.
         if fill.a > 0 {
-            let radius = CornerRadius::from(self.radius);
             let fill = color32(faint(fill, self.opacity));
-            ui.painter().rect_filled(rect, radius, fill);
+            ui.painter().rect_filled(rect, corners, fill);
         }
         if line.a > 0 {
             let line = color32(self.over(ui, line));
-            stroke(ui, rect, self.radius, Stroke::new(self.line_width, line));
+            stroke(ui, rect, corners, Stroke::new(self.line_width, line));
         }
         if let Some(ring) = self.ring {
             let outside = self.ring_gap + self.ring_width;
             let line = Stroke::new(self.ring_width, color32(ring));
-            stroke(ui, rect.expand(outside), self.radius + outside, line);
+            let corners = CornerRadiusF32 {
+                nw: corners.nw + outside,
+                ne: corners.ne + outside,
+                sw: corners.sw + outside,
+                se: corners.se + outside,
+            };
+            stroke(ui, rect.expand(outside), corners, line);
         }
     }
 
@@ -148,7 +159,6 @@ fn on(ground: Color, color: Color) -> Color {
 }
 
 /// A line inside the edge of `rect`.
-fn stroke(ui: &Ui, rect: Rect, radius: f32, line: Stroke) {
-    let radius = CornerRadius::from(radius);
-    ui.painter().rect_stroke(rect, radius, line, StrokeKind::Inside);
+fn stroke(ui: &Ui, rect: Rect, corners: CornerRadiusF32, line: Stroke) {
+    ui.painter().rect_stroke(rect, corners, line, StrokeKind::Inside);
 }

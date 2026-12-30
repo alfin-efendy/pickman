@@ -146,7 +146,7 @@ impl<'a> Textarea<'a> {
 
 fn frame(colors: &Colors, states: States) -> TextFrameLook {
     TextFrameLook {
-        radius: look::control_radius(),
+        radius: look::control_radius().into(),
         line: look::control_line(colors, states),
         line_width: look::control_line_width(states),
         line_motion: &look::CONTROL_LINE_MOTION,

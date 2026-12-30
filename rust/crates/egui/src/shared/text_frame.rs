@@ -3,6 +3,7 @@
 use core::fmt;
 
 use egui::emath::TSTransform;
+use egui::epaint::CornerRadiusF32;
 use egui::epaint::shape_transform::adjust_colors;
 use egui::layers::ShapeIdx;
 use egui::{Color32, Context, Id, Rect, Ui, UiBuilder, Vec2, vec2};
@@ -17,7 +18,8 @@ use super::surface::Surface;
 /// What the frame is drawn with in some states, from the look of the component.
 #[derive(Clone, Copy, Debug)]
 pub struct TextFrameLook {
-    pub radius: f32,
+    /// That of each corner. The two that face an open list are others than the two at the far edge.
+    pub radius: CornerRadiusF32,
     pub line: Color,
     pub line_width: f32,
     pub line_motion: &'static Movement,
@@ -90,7 +92,6 @@ pub fn text_frame<R>(
     let ring = look.ring.unwrap_or(Color::new(0, 0, 0, 0));
     let ring = look.ring_motion.toward(&ctx, id.with("ring"), ring);
     let surface = Surface {
-        radius: look.radius,
         line: Some(look.line),
         line_motion: Some(look.line_motion),
         line_width: look.line_width,
@@ -99,7 +100,7 @@ pub fn text_frame<R>(
         ring_gap: look.ring_gap,
         ..Surface::default()
     };
-    surface.paint(ui, id, rect);
+    surface.paint_corners(ui, id, rect, look.radius);
 
     let key = id.with("error");
     let last = kept::<LastError>(&ctx, key);

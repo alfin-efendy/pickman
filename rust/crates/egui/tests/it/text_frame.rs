@@ -4,6 +4,7 @@
 use std::cell::Cell;
 use std::time::Duration;
 
+use egui::epaint::CornerRadiusF32;
 use egui::{Id, Key, Rect, Stroke, Ui, UiBuilder, vec2};
 use pickman_behavior::spring::Transition;
 use pickman_egui::shared::look::{Movement, MovementUnit, Reduced, States, Timing};
@@ -47,7 +48,7 @@ const SHAKE: Movement = Movement {
 
 fn look(states: States) -> TextFrameLook {
     TextFrameLook {
-        radius: 20.0,
+        radius: 20.0.into(),
         line: if states.error {
             LIGHT.destructive_outline
         } else if states.focus {
@@ -204,4 +205,42 @@ fn disabled_all_of_it_is_dimmed_once_in_the_same_frame() {
     assert_eq!(frame(&stage).line.color, line);
     stage.click(stage.part("reset.control").center());
     assert_eq!(limit.presses.get(), 0);
+}
+
+/// The trigger of a Select while its list opens: the two corners that face the list are square, below it or above.
+#[test]
+fn each_corner_of_the_frame_and_of_its_ring_has_the_radius_of_the_caller() {
+    for (radius, line, ring) in [
+        ([20.0, 20.0, 0.0, 0.0], [20, 20, 0, 0], [22, 22, 2, 2]),
+        ([0.0, 0.0, 20.0, 20.0], [0, 0, 20, 20], [2, 2, 22, 22]),
+        ([20.0, 20.0, 12.0, 12.0], [20, 20, 12, 12], [22, 22, 14, 14]),
+    ] {
+        let [nw, ne, sw, se] = radius;
+        let mut stage = Stage::open(|ui| {
+            let id = ui.next_auto_id();
+            let rect = take_room(ui, vec2(500.0, 40.0));
+            let states = States {
+                error: true,
+                ..States::default()
+            };
+            let look = |states: States| TextFrameLook {
+                radius: CornerRadiusF32 { nw, ne, sw, se },
+                ..look(states)
+            };
+            let state = TextFrameState {
+                id,
+                rect,
+                states,
+                look: &look,
+            };
+            text_frame(ui, state, |_, _| ());
+        });
+        stage.wait(200.0);
+        let of = |color| {
+            let line = stage.line(color32(color)).map(|seen| seen.corners);
+            line.map(|corners| [corners.nw, corners.ne, corners.sw, corners.se])
+        };
+        assert_eq!(of(LIGHT.destructive_outline), Some(line));
+        assert_eq!(of(LIGHT.destructive_tint_hover), Some(ring));
+    }
 }
