@@ -1,4 +1,9 @@
 <script lang="ts">
+  // A small panel beside its trigger. What all panels share stands in ../shared/panel.svelte.
+  //
+  // Until its scripts run, a page from a server has an open panel in its place, with two limits. An element of the
+  // application that clips and also holds what is `fixed`, by a `transform` for one, cuts the panel off. And where the
+  // page refuses style attributes (`style-src-attr`), the panel does not stand beside its trigger yet.
   import "./look.css"
 
   import { untrack } from "svelte"
