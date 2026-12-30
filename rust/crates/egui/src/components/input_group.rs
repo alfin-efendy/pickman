@@ -167,7 +167,10 @@ impl<'a> InputGroup<'a> {
             .sum();
         let room = (width - without).max(0.0) * MOST_FOR_BUTTONS;
         let most = widest_that_fits(&row.widths.concat(), room);
-        for side in [0, 1] {
+        // Nobody can work out exactly how wide a cut text gets. So this counts for the pass in which it changes, and
+        // what that pass has found counts from then on.
+        let changes = row.most != Some(most);
+        for side in [0, 1].into_iter().filter(|_| changes) {
             let wider: f32 = row.widths[side].iter().map(|one| one.at(most) - one.now).sum();
             if let Some(size) = sides[side].buttons.as_mut().filter(|_| wider != 0.0) {
                 size.x += wider;
@@ -258,8 +261,10 @@ impl<'a> InputGroup<'a> {
                 child.shrink_clip_rect(rect);
                 child
             };
-            let mut start = child(ui, ids[0]);
-            draw_side(&mut start, 0);
+            draw_side(&mut child(ui, ids[0]), 0);
+            // The ids of the Buttons do not hang on what else stands there.
+            let rows = ids.map(|id| id.with("row"));
+            let mut start = child(ui, rows[0]);
             let [start_buttons, end_buttons] = buttons;
             let start_buttons = start_buttons.map(|draw| {
                 let late = DrawnLate::stand_here(&start, ids[0].with("in the order"));
@@ -318,8 +323,8 @@ impl<'a> InputGroup<'a> {
                 let input = takes_focus.map(|input| input.id);
                 widths[0] = late.show(&mut start, input, |ui| show_buttons(ui, 0, draw));
             }
-            let mut end = child(ui, ids[1]);
-            draw_side(&mut end, 1);
+            draw_side(&mut child(ui, ids[1]), 1);
+            let mut end = child(ui, rows[1]);
             if let Some(draw) = end_buttons {
                 widths[1] = show_buttons(&mut end, 1, draw);
             }
@@ -332,7 +337,8 @@ impl<'a> InputGroup<'a> {
                 // Where egui draws no second pass, it is right in the next frame.
                 ctx.request_repaint();
             }
-            keep(&ctx, id, ButtonsOfGroup { widths });
+            let most = Some(most);
+            keep(&ctx, id, ButtonsOfGroup { widths, most });
             (drawn, said.map(|input| input.id))
         })
     }
@@ -346,6 +352,8 @@ const MOST_FOR_TEXTS: f32 = 1.0 / 2.0;
 #[derive(Clone, Default)]
 struct ButtonsOfGroup {
     widths: [Vec<ButtonWidth>; 2],
+    /// How wide the widest was allowed to be.
+    most: Option<f32>,
 }
 
 /// What stands on one side of the Input, and how wide each is.
