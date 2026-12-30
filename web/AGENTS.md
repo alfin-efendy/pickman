@@ -216,22 +216,35 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
 
 - `<TextFrame>` in `text-frame.svelte` is the frame: the line, the ring, the width, and the movement when an error
   appears. It draws no element. Its snippet gets `frame`, which goes behind `{...rest}` on the element that is the
-  frame. The class of that element brings the look, such as `pm-input-control`, and the caller says `isFocused`,
-  `isInvalid` and `isOff`. The pointer it finds itself, and whether a Field dims already too.
-- The ring is an `outline` that is there all the time, clear without an error, so that it can fade both ways.
+  frame. The class of that element brings the look, such as `pm-input-control`, and `look` names it once more,
+  because the frame reads `--pm-input-control-line` and `-line-width`. The caller says `isFocused`, `isInvalid` and
+  `isOff`. The pointer it finds itself, and whether a Field dims already too.
+- The ring is an `outline` that is there all the time, clear without an error, so that it can fade both ways. Of the
+  line, the colour alone fades: it is a registered variable, and its width is there at once.
+- In forced colours the outline alone is the frame, in every component: thin, thicker with the focus, and double with an
+  error. Nothing there may depend on a colour or on a shadow, and a clear border would be drawn.
 - `textField({ … })` in `text-field.svelte.ts` is what an `<input>` and a `<textarea>` share. `{...text.control}` goes
   behind `{...rest}` and before `{...frame}`. The text is written by it alone, never with `value` or `bind:value` in
   the markup: it keeps the caret, leaves a composition alone, and takes over what the user typed before the scripts
-  ran. `defaultValue={text.start}` is what a server renders and what a reset brings back.
+  ran. `defaultValue={text.start}` is what a reset brings back. A server writes that text as `value`, because the oldest
+  Svelte does not do so for `defaultValue`. `isProse: false` is for an address or code, which a phone does not correct.
+- `onReset` in `reset.ts` is for every control with a `name`. The form that owns the control counts, also one that the
+  attribute `form` names, and it asks whether the application refuses the reset once nobody else can. What the
+  control sends gets `form={rest.form}` too.
 - `inputGroupScope()` in `input-group-scope.ts` tells an Input that a group stands around it. The group puts the
   Input into `<GroupedInput bind:input>` and reads `input.isFocused`, `.isInvalid` and `.isOff`, also on a server.
   The frame gets `source={input}` too, so that another Input does not go on with the movement of the one before.
   `input.focus()` is for a press beside the text, and leaves a caret. A panel calls `setInputGroupScope(undefined)` for what stands in it.
 - A Textarea grows by `field-sizing`. A browser without it gets the attribute `rows`, which `textarea/rows.ts`
   counts. A test tries that way in every browser with `field-sizing: fixed !important`.
-  Without a text it is as high as its placeholder. Those rows are counted in every browser, because WebKit forgets
-  the padding there. A test waits with `sized`: a browser tells of a new size only after it has drawn.
+  Without a text it is as high as its placeholder. Those rows are counted in every browser and give the height,
+  because WebKit forgets the padding and `max-height` there. `onNewLines` counts again for another size or font.
+  What is measured for a moment goes through `asIf`, which leaves the style of the application as it was.
+  A test waits with `sized`: a browser tells of a new size only after it has drawn.
 - A browser cuts off what scrolls at the border, not at the padding. So the padding above and below a Textarea is a
   clear border, its line is the outline and its ring the shadow. Everywhere else it is the other way round.
+- Without `field-sizing`, Firefox gives a field the width of 20 letters. `margin-inline-end` of the frame mends that where
+  the parent asks for a width, and is 0 everywhere else.
+- `asleep` gives a page from a server, with the newest Svelte or, after `test.use({ svelte: "oldest" })`, with the oldest.
 - `web/gallery/tests/text-fields.spec.ts` runs in three browsers. `text-input.spec.ts` holds what only Chromium
   lets a test do: the tree for screen readers, a composition, the clipboard, a drag and a field filled in by the browser.
