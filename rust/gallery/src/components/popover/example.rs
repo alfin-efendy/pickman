@@ -2,7 +2,7 @@ use eframe::egui::Ui;
 use pickman_egui::{Button, ButtonSize, ButtonVariant, Popover};
 
 use super::settings::{HEIGHT, middle_of_area, outside};
-use crate::pages::starts_open;
+use crate::mounted::starts_open;
 
 pub fn example(ui: &mut Ui) {
     // The application holds the value.

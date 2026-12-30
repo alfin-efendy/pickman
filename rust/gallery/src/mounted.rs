@@ -1,10 +1,25 @@
 //! Draws a component from the options of an example, as an application would hold them.
 
-use eframe::egui::{Id, Ui};
+use eframe::egui::{Id, Ui, UiBuilder, UiStackInfo};
 
 use crate::mounts::{COMPONENTS, Mount};
 use crate::options::Options;
-use crate::pages::starts_open;
+
+/// The mark of the live page among the tags that a `Ui` of egui carries.
+const LIVE: &str = "live page";
+
+/// Draws an example among all the others of its page.
+pub fn on_the_page(ui: &mut Ui, draw: fn(&mut Ui)) {
+    let info = UiStackInfo::default().with_tag_value(LIVE, ());
+    ui.scope_builder(UiBuilder::new().ui_stack_info(info), draw);
+}
+
+/// Whether what an example shows open is open at its start. On the live page it is not, because the open ones would
+/// cover each other and take each other's presses. Alone, it stands as `design/gallery/` says.
+#[must_use]
+pub fn starts_open(ui: &Ui) -> bool {
+    !ui.stack().iter().any(|stack| stack.tags().contains(LIVE))
+}
 
 /// Draws an example of `design/gallery/`: the component alone, or in the fixture that the example names.
 ///

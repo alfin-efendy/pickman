@@ -204,5 +204,5 @@ Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Pre
   In `ctx.data` stands only how far egui has scrolled it, and that is taken away when it opens anew.
 - On the live page of the gallery everything starts closed, because open examples would take each other's presses. Alone,
   for the cases, the pictures and the sweeps, an example stands as `design/gallery/` says. `mounted` sees to that, and an
-  example that a person writes asks `starts_open(ui)` from `pages.rs` for the first value of `open`.
+  example that a person writes asks `starts_open(ui)` from `mounted.rs` for the first value of `open`.
 - egui knows an opacity only for each shape alone. So while a panel fades, a little of its shadow shines through it.
