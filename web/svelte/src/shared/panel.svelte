@@ -37,7 +37,7 @@
     control?: HTMLElement | undefined
     /** Whether a key opened it: the focus then shows its line. Nobody knows when the application did. */
     isByKey?: boolean | undefined
-    /** The user wants it closed. It stays as long as \`open\` says so. */
+    /** The user wants it closed. It stays as long as `open` says so. */
     onClose: (why: Closing) => void
     children?: Snippet | undefined
   }
