@@ -215,7 +215,7 @@ class _EditableFieldState extends State<EditableField>
 
   @override
   Widget build(BuildContext context) {
-    final EditableField(:frame, :readOnly, :disabled) = widget;
+    final EditableField(:frame, :disabled) = widget;
     final field = FieldScope.of(context);
     final name = field.label ?? widget.label;
     final isInvalid = widget.invalid || field.error != null;
