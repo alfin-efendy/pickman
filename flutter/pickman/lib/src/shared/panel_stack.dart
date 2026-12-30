@@ -157,7 +157,7 @@ class PanelStack extends ChangeNotifier with WidgetsBindingObserver {
   @override
   Future<bool> didPopRoute() async => goBack();
 
-  final _presses = PanelPresses();
+  final _presses = PanelPresses<StackedPanel>();
 
   /// A finger or a mouse goes down while [panel] is open: in it, on its trigger, or outside of it. The
   /// panels hear of it from the top to the bottom, and the first one to say what it means is right. Outside

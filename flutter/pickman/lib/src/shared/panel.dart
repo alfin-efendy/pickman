@@ -14,9 +14,11 @@ import '../theme/report.dart';
 import '../theme/theme.dart';
 import 'field_scope.dart';
 import 'moving_presence.dart';
+import 'panel_back.dart';
 import 'panel_focus.dart';
 import 'panel_scope.dart';
 import 'panel_stack.dart';
+import 'trigger_place.dart';
 import 'trigger_scope.dart';
 
 /// What the builder of a [Panel] draws it with. Both places are in the coordinates that it draws in.
@@ -111,7 +113,8 @@ class _PanelState extends State<Panel>
   late final _presence = MovingPresence(this, widget.moves)
     ..addListener(_moved);
   late final _controls = TriggerControls()..addListener(_controlsChanged);
-  late final _back = _BackEntry();
+  final _back = PanelBack();
+  final _place = TriggerPlace();
 
   late final _focus = PanelFocus(
     name: widget.name,
@@ -122,13 +125,8 @@ class _PanelState extends State<Panel>
   var _portal = OverlayPortalController();
   final _triggerKey = GlobalKey();
 
-  /// Where the trigger was seen last, and whether the panel stays there because no control is left in it.
-  Rect? _place;
+  /// Whether the panel stays where the trigger was, because no control is left in it.
   var _keepsPlace = false;
-
-  /// What scrolls around the trigger, and how far that had scrolled when the trigger was seen last.
-  List<ScrollableState> _scrolls = const [];
-  var _scrolled = Offset.zero;
 
   /// What the user asked for last, until the next frame shows whether the application follows.
   bool? _asked;
@@ -211,14 +209,7 @@ class _PanelState extends State<Panel>
     _isMuted = !TickerMode.valuesOf(context).enabled;
     _around = context.findAncestorStateOfType<State>();
     _outer = PanelScope.maybeOf(context);
-    _scrolls = [
-      for (
-        var scroll = Scrollable.maybeOf(context);
-        scroll != null;
-        scroll = Scrollable.maybeOf(scroll.context)
-      )
-        scroll,
-    ];
+    _place.standIn(context);
 
     final routes = <ModalRoute<Object?>>[];
     BuildContext? at = context;
@@ -228,11 +219,11 @@ class _PanelState extends State<Panel>
       at = route?.navigator?.context;
     }
     if (!listEquals(routes, _routes)) {
-      _leaveBack();
+      _back.release();
       _watchPages(false);
       _routes = routes;
       _watchPages(true);
-      if (_presence.isIn) _joinBack();
+      if (_presence.isIn) _keepBack();
     }
 
     _checkPage();
@@ -328,12 +319,12 @@ class _PanelState extends State<Panel>
       _keepsPlace = false;
       _presence.enter();
       panelStack.add(this);
-      _joinBack();
+      _keepBack();
       _afterFrame(_takeFocus);
     } else {
       _presence.leave();
       panelStack.remove(this);
-      _leaveBack();
+      _back.release();
       final leavesFocusAlone = _isTriggerGone;
       _afterFrame(() => _giveFocusBack(leavesFocusAlone));
     }
@@ -376,39 +367,10 @@ class _PanelState extends State<Panel>
     ),
   };
 
-  var _hearsBack = false;
-
-  /// The one that has told Android of it.
-  OverlayState? _teller;
-
-  void _joinBack() {
+  void _keepBack() {
     // A toast goes by itself, so Back is not for it.
-    if (_hearsBack || kind == PanelKind.toast) return;
-    _hearsBack = true;
-    for (final route in _routes) {
-      route.registerPopEntry(_back);
-    }
-    if (_routes.isEmpty) _tellBack(_teller = _overlay!);
+    if (kind != PanelKind.toast) _back.keep(_routes, _overlay!);
   }
-
-  void _leaveBack() {
-    if (!_hearsBack) return;
-    _hearsBack = false;
-    for (final route in _routes) {
-      route.unregisterPopEntry(_back);
-    }
-    if (_routes.isEmpty) _tellBack(_teller!);
-  }
-
-  /// Android asks an application for Back only when it wants to hear of it. A route says so by itself.
-  /// The overlay does it here, because it is still there when the panel is not.
-  static void _tellBack(OverlayState overlay) => SchedulerBinding.instance
-    ..addPostFrameCallback((_) {
-      if (!overlay.mounted) return;
-      NavigationNotification(canHandlePop: panelStack.top != null)
-          .dispatch(overlay.context);
-    })
-    ..ensureVisualUpdate();
 
   void _goDown(PointerDownEvent event) {
     final hit = HitTestResult();
@@ -440,7 +402,7 @@ class _PanelState extends State<Panel>
   void dispose() {
     final wasOpen = _presence.isIn && _asked != false;
     panelStack.remove(this);
-    _leaveBack();
+    _back.release();
     _watchPages(false);
     _presence.dispose();
     _controls.dispose();
@@ -493,50 +455,19 @@ class _PanelState extends State<Panel>
 
   Widget _buildPanel(BuildContext context, OverlayChildLayoutInfo info) {
     if (_hadControl && _controls.isEmpty) _keepsPlace = true;
-    // A row that its list only keeps, and does not lay out, has no place.
-    final isSeen = info.childPaintTransform.determinant() != 0;
-    if (isSeen && (_place == null || !_keepsPlace)) {
-      _place = MatrixUtils.transformRect(
-        info.childPaintTransform,
-        Offset.zero & info.childSize,
-      );
-      _scrolled = _scrolledNow();
-    }
-    // Then the panel goes on from where that was, as far as the lists scroll.
+    _place.see(info, stays: _keepsPlace);
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        if (!isSeen)
-          for (final scroll in _scrolls) scroll.position,
-      ]),
-      builder: (context, _) {
-        final since = isSeen ? Offset.zero : _scrolledNow() - _scrolled;
-        final trigger = (_place ?? Rect.zero).shift(since);
-        return _drawPanel(context, trigger, info.overlaySize);
-      },
+      listenable: _place.moves,
+      builder: (context, _) =>
+          _drawPanel(context, Offset.zero & info.overlaySize),
     );
   }
 
-  /// How far the lists around the trigger have moved it.
-  Offset _scrolledNow() {
-    var moved = Offset.zero;
-    for (final ScrollableState(:position) in _scrolls) {
-      final pixels = position.hasPixels ? position.pixels : 0.0;
-      moved += switch (position.axisDirection) {
-        AxisDirection.down => Offset(0, -pixels),
-        AxisDirection.up => Offset(0, pixels),
-        AxisDirection.right => Offset(-pixels, 0),
-        AxisDirection.left => Offset(pixels, 0),
-      };
-    }
-    return moved;
-  }
-
-  Widget _drawPanel(BuildContext context, Rect trigger, Size window) {
-    final screen = Offset.zero & window;
+  Widget _drawPanel(BuildContext context, Rect screen) {
     final safe = MediaQuery.viewPaddingOf(context);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final scene = PanelScene._(
-      trigger: trigger,
+      trigger: _place.now,
       // The keyboard covers the lower safe area.
       window: safe
           .copyWith(bottom: math.max(safe.bottom, keyboard))
@@ -616,28 +547,4 @@ class PanelBody extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Keeps a route from being left by Back, which closes the topmost panel instead.
-class _BackEntry extends PopEntry<Object?> {
-  @override
-  final canPopNotifier = const _Never();
-
-  @override
-  void onPopInvokedWithResult(bool didPop, Object? result) {
-    if (!didPop) panelStack.goBack();
-  }
-}
-
-class _Never implements ValueListenable<bool> {
-  const _Never();
-
-  @override
-  bool get value => false;
-
-  @override
-  void addListener(VoidCallback listener) {}
-
-  @override
-  void removeListener(VoidCallback listener) {}
 }

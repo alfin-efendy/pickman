@@ -5,12 +5,10 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 
-import 'panel_stack.dart';
-
 /// The pointers that are down and that went down for a panel, each with that panel. So a press belongs to
 /// one panel from its start to its end, whatever opens and closes meanwhile.
-class PanelPresses {
-  final _down = <int, _Press>{};
+class PanelPresses<P> {
+  final _down = <int, _Press<P>>{};
 
   /// Whether a panel has taken this pointer, by [within] or by [outside].
   bool isTaken(int pointer) => _down.containsKey(pointer);
@@ -19,35 +17,35 @@ class PanelPresses {
   bool isOutside(int pointer) => _down[pointer] is _PressOutside;
 
   /// It went down in [panel] or on its trigger, and does there what it does anywhere.
-  void within(StackedPanel panel, PointerDownEvent down) =>
+  void within(P panel, PointerDownEvent down) =>
       _add(_Press(panel, down.pointer));
 
   /// It went down outside of [panel], and calls [onPress] when it is a press. A mouse means it when it goes
   /// down. A finger means it when it lifts, wherever that is, because until then it may begin to scroll the
   /// page. Nothing else gets the press.
   void outside(
-    StackedPanel panel,
+    P panel,
     PointerDownEvent down, {
-    required void Function(StackedPanel panel) onPress,
+    required void Function(P panel) onPress,
   }) => _add(_PressOutside(panel, down, onPress));
 
-  void _add(_Press press) {
+  void _add(_Press<P> press) {
     _down[press.pointer] = press;
     press.start(() => _down.remove(press.pointer));
   }
 
   /// Ends the presses of each panel that [leaves].
-  void end(bool Function(StackedPanel panel) leaves) {
+  void end(bool Function(P panel) leaves) {
     for (final press in _down.values.toList()) {
       if (leaves(press.panel)) press.lose();
     }
   }
 }
 
-class _Press {
+class _Press<P> {
   _Press(this.panel, this.pointer);
 
-  final StackedPanel panel;
+  final P panel;
   final int pointer;
   late final void Function() _onEnd;
 
@@ -66,12 +64,12 @@ class _Press {
   void lose() => GestureBinding.instance.cancelPointer(pointer);
 }
 
-class _PressOutside extends _Press implements GestureArenaMember {
-  _PressOutside(StackedPanel panel, this._down, this._onPress)
+class _PressOutside<P> extends _Press<P> implements GestureArenaMember {
+  _PressOutside(P panel, this._down, this._onPress)
     : super(panel, _down.pointer);
 
   final PointerDownEvent _down;
-  final void Function(StackedPanel panel) _onPress;
+  final void Function(P panel) _onPress;
 
   late final GestureArenaEntry _entry;
   Timer? _timer;
