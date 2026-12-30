@@ -169,7 +169,11 @@ class _EditableFieldState extends State<EditableField>
         SchedulerBinding.instance.addPostFrameCallback((_) => _moveFocus());
       }
     }
-    if (before._kind != widget._kind) {
+    if (before._kind != widget._kind && _hadFocus) {
+      // Disconnect before _follow writes the new value: it may be a password, and the old keyboard
+      // may still be learning from every change to this controller.
+      _disconnect(editableTextKey.currentState!);
+      _text.clearComposing();
       SchedulerBinding.instance.addPostFrameCallback((_) => _askAnew());
     }
   }
@@ -343,24 +347,18 @@ class _EditableFieldState extends State<EditableField>
   /// iPhone takes over only whether the letters show as dots. So the old keyboard would go on suggesting and
   /// learning in a field that became a password.
   void _askAnew() {
-    if (!mounted || !_hasFocus || !_isConnected) return;
-    final editable = editableTextKey.currentState!;
-    _disconnect(editable);
-    // The input method that composed is gone.
-    _text.clearComposing();
-    editable.requestKeyboard();
+    if (!mounted || !_hasFocus) return;
+    editableTextKey.currentState!.requestKeyboard();
   }
-
-  /// Whether Flutter holds a connection with the keyboard while the field has the focus. For a text that
-  /// nobody can change it does so only on a Mac.
-  bool get _isConnected =>
-      !_isFixed || defaultTargetPlatform == TargetPlatform.macOS;
 
   bool get _isFixed => widget.readOnly || _isDisabled;
 
   /// Ends that connection. It cannot be reached, so another one takes its place and is closed.
   void _disconnect(EditableTextState editable) {
-    if (!_isConnected) return;
+    // Ask the editor that holds it, not the field that is about to replace its options.
+    if (editable.widget.readOnly &&
+        defaultTargetPlatform != TargetPlatform.macOS)
+      return;
     TextInput.attach(editable, editable.textInputConfiguration).close();
   }
 

@@ -216,6 +216,60 @@ void main() {
       );
     }
 
+    for (final fixed in [false, true]) {
+      testWidgets(
+        'a new password never reaches the old keyboard, readOnly: $fixed',
+        (tester) async {
+          final node = FocusNode();
+          addTearDown(node.dispose);
+          Widget field({required bool password}) => page(
+            PmInput(
+              label: 'Name',
+              kind: password ? PmInputKind.password : PmInputKind.text,
+              focusNode: password ? node : null,
+              value: password ? 'new secret' : 'ordinary',
+              readOnly: password && fixed,
+            ),
+          );
+          await tester.pumpWidget(field(password: false));
+          await tester.tap(control);
+          await tester.pumpAndSettle();
+          expect(
+            tester.testTextInput.setClientArgs!['enableSuggestions'],
+            isTrue,
+          );
+          tester.testTextInput.log.clear();
+          await tester.pumpWidget(field(password: true));
+          await tester.pumpAndSettle();
+          var safe = false;
+          for (final call in tester.testTextInput.log) {
+            if (call.method == 'TextInput.setClient') {
+              final config = (call.arguments as List<Object?>).last! as Map;
+              safe =
+                  config['obscureText'] == true &&
+                  config['enableSuggestions'] == false &&
+                  config['enableIMEPersonalizedLearning'] == false;
+            } else if (call.method == 'TextInput.clearClient') {
+              safe = false;
+            }
+            if (!safe)
+              expect(
+                '${call.arguments}',
+                isNot(contains('new secret')),
+                reason: call.method,
+              );
+          }
+          expect(node.hasPrimaryFocus, isTrue);
+          expect(tester.shown.text, 'new secret');
+          if (!fixed) {
+            expect(safe, isTrue);
+            expect(tester.testTextInput.editingState!['text'], 'new secret');
+          }
+        },
+        variant: TargetPlatformVariant.mobile(),
+      );
+    }
+
     testWidgets('ends a composition, which the old keyboard made', (
       tester,
     ) async {
