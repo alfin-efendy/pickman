@@ -7,6 +7,18 @@ import { SLOW } from "./slow"
 
 afterEach(removeSandboxes)
 
+/** What takes 1 s runs out of the time of the copy, and would not run out of Bun's own five seconds. */
+const trial = [
+  'import { beforeEach, describe, test } from "bun:test"',
+  'test("is slow", () => Bun.sleep(1_000))',
+  'test("is slow and has its own limit", () => Bun.sleep(1_000), 60_000)',
+  'describe("a group", () => {',
+  "  beforeEach(() => Bun.sleep(1_000))",
+  '  test("has a slow hook", () => {})',
+  "})",
+  "",
+].join("\n")
+
 test(
   "`bun test` gives every test and hook of every file the limit of limit.ts, but not one that has its own",
   () => {
@@ -14,26 +26,17 @@ test(
     const place = sandbox({
       checks: [],
       write: {
-        // The same file with a limit that nobody has to wait for.
         "tools/check/limit.ts": limit.replace("60_000", "300"),
-        "tools/trial/a.test.ts": 'import { test } from "bun:test"\ntest("is the first file", () => {})\n',
-        "tools/trial/b.test.ts": [
-          'import { beforeEach, describe, test } from "bun:test"',
-          'test("hangs", () => new Promise(() => {}))',
-          'test("has its own", () => Bun.sleep(600), 5_000)',
-          'describe("a group", () => {',
-          "  beforeEach(() => new Promise(() => {}))",
-          '  test("has a hook that hangs", () => {})',
-          "})",
-          "",
-        ].join("\n"),
+        // Two that are the same, because the systems do not start with the same file.
+        "tools/trial/a.test.ts": trial,
+        "tools/trial/b.test.ts": trial,
       },
     })
     const { text } = runIn(place, ["bun", "test", "tools/trial"])
-    expect(text).toMatch(/\(fail\) hangs .*\r?\n.*this test timed out after 300ms/)
-    expect(text).toMatch(/\(fail\) a group > has a hook that hangs .*\r?\n.*hook timed out/)
-    expect(text).toContain("(pass) has its own")
-    expect(text).toContain("(pass) is the first file")
+    const ended = [...text.matchAll(/^\((pass|fail)\) (.+) \[/gm)].map(([, how, name]) => `${how}: ${name}`)
+    const ofOne = ["fail: is slow", "pass: is slow and has its own limit", "fail: a group > has a slow hook"]
+    expect(ended).toEqual([...ofOne, ...ofOne])
+    expect(text).toContain("this test timed out after 300ms")
   },
   SLOW,
 )
