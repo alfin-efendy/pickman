@@ -27,6 +27,8 @@ pub(super) enum What {
         by_key: bool,
     },
     Closes(PanelClose),
+    /// Tab at the end of the controls that the user saw. egui decides where the focus goes during the draw.
+    TabAtEnd,
 }
 
 /// A finger that went down beside a panel, and has not moved away since. With the turn of that panel.
@@ -128,8 +130,12 @@ impl<'a> Walk<'a> {
                 Event::Key {
                     key: Key::Tab,
                     pressed: true,
+                    modifiers,
                     ..
                 } => {
+                    if modifiers == Modifiers::NONE || modifiers == Modifiers::SHIFT {
+                        self.tab(at, modifiers.shift);
+                    }
                     self.focus = None;
                     *composing = None;
                 }
@@ -205,6 +211,38 @@ impl<'a> Walk<'a> {
                 }
                 _ => {}
             }
+        }
+    }
+
+    /// As with a press, use what the user saw. A Tab within the panel leaves the rest of the frame to it.
+    fn tab(&mut self, at: usize, back: bool) {
+        let Some(Focus {
+            control: Some(control),
+            layer,
+        }) = self.focus
+        else {
+            return;
+        };
+        let Some(panel) = self
+            .open
+            .iter()
+            .find(|panel| panel.layer == layer && panel.takes_focus)
+        else {
+            return;
+        };
+        let end = self.ctx.viewport(|viewport| {
+            let widgets = viewport.prev_pass.widgets.get_layer(layer);
+            let mut controls = widgets.filter(|one| one.enabled && one.sense.is_focusable());
+            let end = if back { controls.next() } else { controls.last() };
+            end.map(|one| one.id)
+        });
+        if end == Some(control) {
+            self.steps.push(Step {
+                panel: layer.id,
+                what: What::TabAtEnd,
+                at,
+                turn: panel.turn,
+            });
         }
     }
 

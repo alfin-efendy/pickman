@@ -824,6 +824,50 @@ fn what_comes_behind_its_end_does_not_reach_the_content() {
     }
 }
 
+/// The lift must not activate the last control after Tab has led out of the panel.
+#[test]
+fn a_press_after_tab_past_the_last_control_does_not_reach_it() {
+    for plain in [false, true] {
+        for held in [false, true] {
+            let (page, one) = (Page::default(), popover(false));
+            let mut stage = Stage::open(|ui| {
+                one.show(&page, ui, |ui| {
+                    page.button(ui, "first");
+                    if plain {
+                        let response = ui.button("Last");
+                        part(ui, "last.control", &response);
+                        if response.clicked() {
+                            page.pressed.borrow_mut().push("last".into());
+                        }
+                    } else {
+                        page.button(ui, "last");
+                    }
+                });
+                page.button_at(ui, "after", pos2(600.0, 100.0));
+            });
+            one.opens(&mut stage);
+            stage.key(Key::Tab);
+            assert_eq!(stage.focus().as_deref(), Some("last.control"));
+            let last = at(&stage, "last");
+            let press = if held {
+                stage.press_down(last);
+                vec![button(last, false)]
+            } else {
+                click(last)
+            };
+            let about = format!("plain {plain}, held {held}");
+            stage.frame(100.0, both(key(Key::Tab), press));
+            assert!(
+                page.pressed.borrow().is_empty(),
+                "{about}: {:?}",
+                page.pressed.borrow()
+            );
+            stage.wait(400.0);
+            one.assert(&stage, &[false], false, &about);
+        }
+    }
+}
+
 /// egui itself moves the focus for a Tab wherever that stands in the frame.
 #[test]
 fn a_tab_behind_its_end_does_not_lead_out_of_the_content() {

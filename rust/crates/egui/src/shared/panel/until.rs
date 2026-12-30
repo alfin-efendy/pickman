@@ -35,8 +35,11 @@ pub(super) fn draw_until<R>(ctx: &Context, until: Option<Until>, draw: impl FnOn
         .begin_pass(raw, true, whole.pixels_per_point, options);
     short.stable_dt = whole.stable_dt;
     ctx.input_mut(|input| *input = short);
-    // egui moves the focus for a Tab wherever that stands in the frame.
-    ctx.memory_mut(|memory| memory.move_focus(FocusDirection::None));
+    // egui moves the focus for a Tab wherever that stands in the frame. Keep that movement when the Tab
+    // itself leads out, but not for one after the close.
+    if !ctx.input(|input| input.events.last().is_some_and(super::is_tab)) {
+        ctx.memory_mut(|memory| memory.move_focus(FocusDirection::None));
+    }
     let drawn = draw();
     whole.events = ctx.input_mut(|input| core::mem::take(&mut input.events));
     whole.events.extend(behind);

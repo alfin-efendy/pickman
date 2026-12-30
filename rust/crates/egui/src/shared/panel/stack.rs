@@ -194,6 +194,13 @@ impl OfWindow {
                 }
                 What::Closes(how) if is_open => PanelChange::Closes(how),
                 What::Closes(_) => continue,
+                What::TabAtEnd => {
+                    if is_open && options.closes_with_tab && !options.stays_open {
+                        // Let egui itself move the focus, but give the content nothing behind this Tab.
+                        told.end = told.end.or(Some(step.at + 1));
+                    }
+                    continue;
+                }
             };
             is_open = change == PanelChange::Opens || options.stays_open;
             if !is_open {
