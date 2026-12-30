@@ -94,6 +94,10 @@ class EditableField extends StatefulWidget {
 
   final VoidCallback? onSubmit;
 
+  /// What the keyboard of the system is chosen by.
+  (TextInputType, TextInputAction, bool, bool) get _kind =>
+      (keyboard, action, isObscured, isCorrected);
+
   @override
   State<EditableField> createState() => _EditableFieldState();
 }
@@ -136,6 +140,9 @@ class _EditableFieldState extends State<EditableField>
   void didUpdateWidget(EditableField before) {
     super.didUpdateWidget(before);
     if (before.readOnly != widget.readOnly) _guardHistoryAfterFrame();
+    if (before._kind != widget._kind) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => _askAnew());
+    }
     if (before.focusNode == widget.focusNode) return;
     (before.focusNode ?? _own)?.removeListener(_changed);
     _focus.addListener(_changed);
@@ -257,6 +264,24 @@ class _EditableFieldState extends State<EditableField>
     TargetPlatform.macOS ||
     TargetPlatform.windows => false,
   };
+
+  /// Asks the system for its keyboard as if the field had only now got the focus, because it is one of
+  /// another kind. Flutter tells the open connection of that, but an Android phone does not listen, and an
+  /// iPhone takes over only whether the letters show as dots. So the old keyboard would go on suggesting and
+  /// learning in a field that became a password.
+  void _askAnew() {
+    if (!mounted || _isDisabled || !_focus.hasFocus) return;
+    // Without a connection there is nothing to renew. Only a Mac has one for a text that is read only.
+    if (widget.readOnly && defaultTargetPlatform != TargetPlatform.macOS) {
+      return;
+    }
+    final editable = editableTextKey.currentState!;
+    // The connection that Flutter holds cannot be reached. This one takes its place, so that it is closed.
+    TextInput.attach(editable, editable.textInputConfiguration).close();
+    // The input method that composed is gone.
+    _text.clearComposing();
+    editable.requestKeyboard();
+  }
 
   /// Gives the field the focus with the caret, and brings the keyboard.
   void _takeCaret() {

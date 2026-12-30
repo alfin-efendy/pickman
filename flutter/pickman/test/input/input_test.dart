@@ -126,6 +126,147 @@ void main() {
     });
   });
 
+  group('another kind while it has the focus', () {
+    /// What the system is told, and by which number it knows the field.
+    List<(String, Object?)> toldTo(WidgetTester tester) => [
+      for (final call in tester.testTextInput.log)
+        if (call.method == 'TextInput.setClient')
+          (call.method, (call.arguments as List<Object?>)[0])
+        else if (call.method != 'TextInput.updateConfig')
+          (call.method, null),
+    ];
+
+    for (final (kind, asked) in [
+      (
+        PmInputKind.search,
+        request(type: TextInputType.text, action: TextInputAction.search),
+      ),
+      (
+        PmInputKind.decimal,
+        request(
+          type: const TextInputType.numberWithOptions(decimal: true),
+          isCorrected: false,
+        ),
+      ),
+      (
+        PmInputKind.password,
+        request(
+          type: TextInputType.text,
+          isCorrected: false,
+          isSuggested: false,
+          isObscured: true,
+        ),
+      ),
+    ]) {
+      testWidgets(
+        'asks for the keyboard for ${kind.name}, and all else stays',
+        (tester) async {
+          final focus = FocusNode();
+          addTearDown(focus.dispose);
+          await tester.pumpWidget(page(name(start: '12 34', focusNode: focus)));
+          await tester.tap(control);
+          await tester.pump(kDoubleTapTimeout);
+          const selection = TextSelection(baseOffset: 1, extentOffset: 4);
+          tester.editable.userUpdateTextEditingValue(
+            tester.shown.copyWith(selection: selection),
+            SelectionChangedCause.keyboard,
+          );
+          await tester.pump();
+          final client = toldTo(tester).lastWhere((one) => one.$2 != null).$2;
+          var changes = 0;
+          focus.addListener(() => changes++);
+          tester.testTextInput.log.clear();
+
+          await tester.pumpWidget(
+            page(name(start: '12 34', focusNode: focus, kind: kind)),
+          );
+          await tester.pumpAndSettle();
+          final told = toldTo(tester);
+          // An Android phone reads the kind only from a new client, and an iPhone all but the dots.
+          final last = told.lastIndexWhere(
+            (one) => one.$1 == 'TextInput.setClient',
+          );
+          expect(last, isNonNegative, reason: 'no new client in $told');
+          expect(told[last].$2, isNot(client));
+          expect(tester.testTextInput.setClientArgs, asked);
+          // It gets the text and is shown, and nothing hides it on the way.
+          final after = [for (final one in told.skip(last)) one.$1];
+          expect(
+            after,
+            containsAllInOrder(['TextInput.setEditingState', 'TextInput.show']),
+          );
+          expect([
+            for (final one in told) one.$1,
+          ], isNot(contains('TextInput.hide')));
+          final state = tester.testTextInput.editingState!;
+          expect(state['text'], '12 34');
+          expect(state['selectionBase'], 1);
+          expect(state['selectionExtent'], 4);
+
+          expect(focus.hasFocus, isTrue);
+          expect(changes, 0);
+          expect(tester.shown.selection, selection);
+          expect(tester.writing.told, isEmpty);
+          expect(tester.testTextInput.isVisible, isTrue);
+          await tester.write('5');
+          expect(tester.writing.told, ['5']);
+        },
+        variant: TargetPlatformVariant.all(),
+      );
+    }
+
+    testWidgets('ends a composition, which the old keyboard made', (
+      tester,
+    ) async {
+      await tester.pumpWidget(page(name()));
+      await tester.tap(control);
+      await tester.pump();
+      await tester.write('kes', composing: const TextRange(start: 0, end: 3));
+      await tester.pumpWidget(page(name(kind: PmInputKind.password)));
+      await tester.pump();
+      expect(tester.shown.text, 'kes');
+      expect(tester.shown.composing, TextRange.empty);
+      expect(tester.testTextInput.editingState!['composingBase'], -1);
+    });
+
+    testWidgets('of a command corrects nothing any more', (tester) async {
+      Widget show({required bool mono}) =>
+          page(PmInput(label: 'Name', mono: mono));
+      await tester.pumpWidget(show(mono: false));
+      await tester.tap(control);
+      await tester.pump();
+      tester.testTextInput.log.clear();
+      await tester.pumpWidget(show(mono: true));
+      await tester.pump();
+      expect([
+        for (final (method, _) in toldTo(tester)) method,
+      ], contains('TextInput.setClient'));
+      expect(
+        tester.testTextInput.setClientArgs,
+        request(type: TextInputType.text, isCorrected: false),
+      );
+    });
+
+    testWidgets('asks for no keyboard while it is read only', (tester) async {
+      Widget show(PmInputKind kind) =>
+          page(PmInput(label: 'Name', kind: kind, readOnly: true));
+      await tester.pumpWidget(show(PmInputKind.text));
+      await tester.tap(control);
+      await tester.pump();
+      await tester.pumpWidget(show(PmInputKind.password));
+      await tester.pump();
+      expect(tester.testTextInput.hasAnyClients, isFalse);
+      expect(tester.testTextInput.log, isEmpty);
+    });
+
+    testWidgets('without the focus asks for nothing', (tester) async {
+      await tester.pumpWidget(page(name()));
+      await tester.pumpWidget(page(name(kind: PmInputKind.password)));
+      await tester.pump();
+      expect(tester.testTextInput.log, isEmpty);
+    });
+  });
+
   testWidgets('a password shows dots and is announced without its letters', (
     tester,
   ) async {
