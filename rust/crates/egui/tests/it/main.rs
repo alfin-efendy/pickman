@@ -8,6 +8,7 @@ mod fonts;
 mod frames;
 mod moving;
 mod names;
+mod panel;
 mod part;
 mod press;
 mod reports;
