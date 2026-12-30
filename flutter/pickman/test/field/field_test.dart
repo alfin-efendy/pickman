@@ -1430,6 +1430,40 @@ void main() {
     });
   });
 
+  testWidgets('its control takes no press where it stands no more', (
+    tester,
+  ) async {
+    final told = <Object>[];
+    final all = controls(onChange: told.add);
+    for (final (name, at) in [
+      ('Radio Group', find.text('One')),
+      ('Toggle Group', find.text('One')),
+      ('Checkbox', find.byType(PmCheckbox)),
+      ('Switch', find.byType(PmSwitch)),
+      ('Toggle', find.byType(PmToggle)),
+      ('Button', find.byType(PmButton)),
+    ]) {
+      Widget moved(double y) => show(
+        Padding(
+          padding: EdgeInsets.only(top: y),
+          child: nameField(control: all[name]),
+        ),
+      );
+      await tester.pumpWidget(moved(0));
+      await tester.pumpAndSettle();
+      final finger = await tester.startGesture(tester.getCenter(at.first));
+      await tester.pump(ms50);
+      await tester.pumpWidget(moved(200));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(told, isEmpty, reason: name);
+      await tester.tap(at.first);
+      expect(told, hasLength(1), reason: name);
+      told.clear();
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('its control keeps its text and its focus through an error', (
     tester,
   ) async {

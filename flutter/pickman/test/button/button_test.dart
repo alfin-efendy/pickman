@@ -230,6 +230,27 @@ void main() {
       expect(presses, 1);
     });
 
+    testWidgets(
+      'a press is lost when the Button is disabled or busy before the '
+      'pointer lets go, and stays so',
+      (tester) async {
+        for (final (disabled, loading) in [(true, false), (false, true)]) {
+          await tester.pumpWidget(app(save()));
+          final finger = await tester.startGesture(tester.getCenter(button));
+          await tester.pumpWidget(
+            app(save(disabled: disabled, loading: loading)),
+          );
+          await tester.pump(ms50);
+          await tester.pumpWidget(app(save()));
+          await finger.up();
+          await tester.pumpAndSettle();
+          expect(presses, 0, reason: 'disabled $disabled, loading $loading');
+        }
+        await tester.tap(button);
+        expect(presses, 1);
+      },
+    );
+
     testWidgets('a second finger does not end the look of the first', (
       tester,
     ) async {

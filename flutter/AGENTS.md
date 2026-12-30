@@ -110,6 +110,15 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
   busy its `onPress` is null: it then keeps the focus, and takes no press.
 - `keys` are Enter and Space, and Space alone for what is not pressed with Enter. A key that is held down
   presses once.
+- A press counts where the control stands when the pointer lets go. The events of a pointer keep the place that it had
+  on the way down, so `Pressable` asks its render object again. A press is lost for good when the control is disabled
+  or busy before that.
+- `PressGate` in `press_gate.dart` shuts every `Pressable` in it without a build: the keys, the focus and a press on its
+  way. A new scope of this kind gets its `none` in `_drawPanel`, as every scope there.
+- `LeadingPress` is a press that only leads to a control, as that on a Label. Take it and not `onTap` of a
+  `GestureDetector`, which also counts when the finger lets go a little outside.
+- `CutText` tells who asks for its least width that it needs none. So `getMinIntrinsicWidth` of a Button is its
+  paddings and icons.
 - A press gives the control the focus, without the focus line. The line shows only when the last thing the
   user touched was a key, so an application or a Label that moves the focus does nothing for it.
 - `PressScale` stands inside the builder, around what shrinks: all of a Button, only the thumb of a Switch.
@@ -261,13 +270,22 @@ gets, such as handles or a toolbar, the other gets there too.
 
 - `GroupRow` builds the Input before everything else in the group, because what stands beside it asks in the same
   frame whether the Input is disabled. When an Input changes without the group, or is built only while it is laid
-  out, the Buttons know it one frame later. For that frame `_Gate` keeps every press from them.
+  out, the Buttons know it one frame later. For that frame `_Gate` keeps every new press from them, and the
+  `PressGate` the rest.
+- A Button without a key is known by its text: another text while a finger holds it means another Button, and the
+  press does nothing. So one that counts seconds in its text needs a key.
+- The Buttons have at most two thirds of the room, which `GroupRow` says in full. A test of it has to look at the width
+  of the Input and at the order of a screen reader, because nothing fails when the Input has no room.
 - What a Field gives reaches the Input of a group through the group. The texts of the group come from the
   `InputGroupScope`, and the Input puts both into its hint. Each Button has a `FieldScope` of its own.
 - The control of a Field is what sees the `FieldScope` of that Field, wherever it stands below it. So the label finds
   it among the focus nodes, whatever node the application gives, and passes a Button of an Input Group by.
 - The control tells the Field about itself through `TakesFieldLabel`: that it has the label as its name, and that it
   is a Radio Group. `FieldColumn` lays the control out first and reads both then, so that they hold in the same frame.
+  Only where the control is built by a `LayoutBuilder` in a box of a fixed size, and changes there by itself, the gap
+  comes one frame later: Flutter lets nothing around that box be marked during the layout.
+- `FieldControl.controlOf` says which control a focus node belongs to. An error is announced with the control when the
+  focus has come to that one, and not only to the Field, in the frames of the error.
 - An error gets its role status one frame after it has appeared. Until then an application may move the focus to the
   control, and then the control alone says it. A test that listens for an error lets a frame pass.
 - In a case, Tab leaves the last control of the component, as in a browser, and nothing has the focus then. In an
