@@ -455,6 +455,62 @@ for (const name of BOTH) {
       })
     })
 
+    test("is no longer selected once it is disabled, and nothing else on the page is touched", async ({
+      open,
+    }) => {
+      const selected = (page: Page) => page.evaluate(() => getSelection()!.toString())
+      const inside = async (page: Page) => {
+        const { from, to } = await held(page)
+        return to! - from!
+      }
+      /** What the keys copy, without the clipboard of this machine. */
+      const copied = (page: Page) =>
+        page.evaluate(() => {
+          let text = ""
+          const hear = () => (text = getSelection()!.toString())
+          addEventListener("copy", hear, { once: true })
+          document.execCommand("copy")
+          return text
+        })
+      await open(name, { with: { label, value: "one two" } }, async (page) => {
+        for (const isLeft of [false, true]) {
+          await field(page).focus()
+          await page.keyboard.press("ControlOrMeta+a")
+          expect(await selected(page)).toBe("one two")
+          // Chromium and Firefox keep the selection of a field that the focus has left.
+          if (isLeft) await field(page).evaluate((element) => element.blur())
+          await set(page, { disabled: true })
+          expect([await selected(page), await inside(page), await copied(page)]).toEqual(["", 0, ""])
+          expect(await isFocused(page)).toBe(false)
+          await set(page, { disabled: false })
+        }
+        // The mouse is still down when it is disabled.
+        const { left, top } = await boxOf(page, "control")
+        await page.mouse.move(left + 18, top + 20)
+        await page.mouse.down()
+        await page.mouse.move(left + 40, top + 20, { steps: 3 })
+        await set(page, { disabled: true })
+        await page.mouse.move(left + 60, top + 20, { steps: 3 })
+        await page.mouse.up()
+        await draw(page)
+        expect([await selected(page), await inside(page)]).toEqual(["", 0])
+        await set(page, { disabled: false })
+        // A text of the page beside it stays selected.
+        await field(page).focus()
+        await page.keyboard.press("ControlOrMeta+a")
+        await page.evaluate(() => {
+          const text = document.createElement("p")
+          text.textContent = "Beside it"
+          document.body.append(text)
+          getSelection()!.selectAllChildren(text)
+        })
+        await set(page, { disabled: true })
+        expect(await selected(page)).toBe("Beside it")
+        expect(await isFocused(page)).toBe(false)
+        expect(await events(page)).toEqual([])
+      })
+    })
+
     test("is no longer edited when it is disabled meanwhile, and has no line when it is back", async ({
       open,
     }) => {

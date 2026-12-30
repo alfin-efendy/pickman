@@ -89,6 +89,19 @@ function write(element: Field, text: string): void {
   element.setSelectionRange(from, to, selectionDirection ?? "none")
 }
 
+/** Takes the selection away from a field, and leaves one elsewhere on the page alone. Only for what is disabled. */
+function deselect(element: Field): void {
+  const { selectionStart, selectionEnd } = element
+  if (selectionStart === selectionEnd) return
+  // Safari would give the focus to a field whose selection is set, but not to one that is disabled.
+  element.setSelectionRange(selectionEnd, selectionEnd)
+  // Chromium does not take it over for a field without the focus, and still copies the text from before.
+  const root = rootOf(element)
+  const selection = "getSelection" in root ? root.getSelection() : null
+  const isIts = selection?.isCollapsed && selection.anchorNode?.childNodes[selection.anchorOffset] === element
+  if (isIts && selection.toString() !== "") selection.removeAllRanges()
+}
+
 /** Each document and shadow root in which an element stands. */
 function rootsOf(element: Element): Node[] {
   const root = rootOf(element)
@@ -143,10 +156,16 @@ export function textField(options: TextFieldOptions): TextField {
       write(field, options.value)
       options.onText?.(field)
     })
-    // A browser takes the focus from what is disabled, but not all of them tell so.
+    // A browser takes the focus from what is disabled, but not all of them tell so, and it leaves the selection.
     $effect(() => {
-      void isOff
       lookForFocus()
+      if (!isOff) return
+      deselect(field)
+      // A mouse that is still down goes on selecting in Firefox, which tells only of the mouse then.
+      const ends = (["pointermove", "pointerup"] as const).map((event) =>
+        on(field.ownerDocument, event, () => deselect(field), { capture: true }),
+      )
+      return () => ends.forEach((end) => end())
     })
     // Nor do they when the field is put in elsewhere.
     $effect(() => {
