@@ -236,36 +236,39 @@ class _PressableState extends State<Pressable> with FocusFromKey {
       child: NamedByLabel(
         control: widget.focusNode,
         properties: widget.semantics,
-        child: Semantics(
-          enabled: !_isDisabled,
-          expanded: _trigger.expanded,
-          onTap: _takesPress ? _pressBySemantics : null,
-          child: MouseRegion(
-            onEnter: (_) => setState(() => _hovered = true),
-            onExit: (_) => setState(() => _hovered = false),
-            // In a list that scrolls, Flutter reports a press up to 100 ms late. So the pressed look
-            // follows the pointer itself.
-            child: Listener(
-              onPointerDown: _goDown,
-              onPointerMove: _move,
-              onPointerUp: (event) => _release(event.pointer),
-              onPointerCancel: (event) => _release(event.pointer),
-              child: RawGestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                gestures: {_Tap: _tap},
-                child: Actions(
-                  actions: {
-                    if (widget.changesByLabel) PressFromLabel: _fromLabel,
-                  },
-                  child: Focus(
-                    focusNode: _focus,
-                    canRequestFocus: !_isDisabled,
-                    onFocusChange: changeFocus,
-                    onKeyEvent: _onKey,
-                    child: ExcludeSemantics(
-                      child: Builder(
-                        builder: (context) => widget.builder(context, states),
+        child: _gate.announce(
+          disabled: widget.disabled,
+          child: Semantics(
+            enabled: _gate.isShut == null ? !widget.disabled : null,
+            expanded: _trigger.expanded,
+            onTap: _takesPress ? _pressBySemantics : null,
+            child: MouseRegion(
+              onEnter: (_) => setState(() => _hovered = true),
+              onExit: (_) => setState(() => _hovered = false),
+              // In a list that scrolls, Flutter reports a press up to 100 ms late. So the pressed look
+              // follows the pointer itself.
+              child: Listener(
+                onPointerDown: _goDown,
+                onPointerMove: _move,
+                onPointerUp: (event) => _release(event.pointer),
+                onPointerCancel: (event) => _release(event.pointer),
+                child: RawGestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  gestures: {_Tap: _tap},
+                  child: Actions(
+                    actions: {
+                      if (widget.changesByLabel) PressFromLabel: _fromLabel,
+                    },
+                    child: Focus(
+                      focusNode: _focus,
+                      canRequestFocus: !_isDisabled,
+                      onFocusChange: changeFocus,
+                      onKeyEvent: _onKey,
+                      child: ExcludeSemantics(
+                        child: Builder(
+                          builder: (context) => widget.builder(context, states),
+                        ),
                       ),
                     ),
                   ),

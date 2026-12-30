@@ -999,9 +999,7 @@ void main() {
           await tester.tap(button(label), warnIfMissed: false);
           final data = announcedAs(tester, label);
           expect(data.hasAction(SemanticsAction.tap), isFalse, reason: label);
-          if (name == 'alone') {
-            expect(data.flagsCollection.isEnabled.toBoolOrNull(), isFalse);
-          }
+          expect(data.flagsCollection.isEnabled.toBoolOrNull(), isFalse);
         }
         expect(told, isEmpty);
         await tab(tester);
@@ -1028,12 +1026,14 @@ void main() {
       );
       Future<void> tryBoth({required bool works}) async {
         for (final label in ['Before', 'Behind']) {
-          await tester.tap(button(label), warnIfMissed: false);
+          final data = announcedAs(tester, label);
+          expect(data.hasAction(SemanticsAction.tap), works, reason: label);
           expect(
-            announcedAs(tester, label).hasAction(SemanticsAction.tap),
+            data.flagsCollection.isEnabled.toBoolOrNull(),
             works,
             reason: label,
           );
+          await tester.tap(button(label), warnIfMissed: false);
         }
         expect(told, works ? ['Before', 'Behind'] : isEmpty);
         told.clear();
