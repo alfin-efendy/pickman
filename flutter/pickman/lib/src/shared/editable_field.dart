@@ -258,18 +258,20 @@ class _EditableFieldState extends State<EditableField>
     final composing = _text.value.composing;
     final isComposing = composing.isValid && !composing.isCollapsed;
     _text.clearComposing();
+    // It has only ended the composition.
+    if (isComposing && !_submitsWhileComposing) return;
     if (_isOnPhone) {
       // As the platform does it. A press on the field brings the keyboard back.
       SystemChannels.textInput.invokeMethod<void>('TextInput.hide').ignore();
-    } else if (isComposing) {
-      // It has only ended the composition.
-      return;
     }
     if (!widget.readOnly) widget.onSubmit?.call();
   }
 
-  /// The keyboard of a phone keeps the Enter that ends a composition to itself. The one that arrives is
-  /// meant as Enter, although the word at the caret is mostly still in composition, in any language.
+  /// Whether an Enter also submits while a word is in composition: on a phone and not on a computer, as the
+  /// user of the kit decided on 2026-12-30. A keyboard such as Gboard keeps ordinary words in composition, so
+  /// that the first "Done" behind one might do nothing otherwise.
+  static bool get _submitsWhileComposing => _isOnPhone;
+
   static bool get _isOnPhone => switch (defaultTargetPlatform) {
     TargetPlatform.android ||
     TargetPlatform.iOS ||

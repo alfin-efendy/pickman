@@ -166,9 +166,11 @@ gets, such as handles or a toolbar, the other gets there too.
 - `EditableText` takes the line ends out of one line before any formatter of ours. The one that makes spaces of them is
   therefore put in front of its list afterwards. No class of our own derives from `EditableText`, because
   `tester.enterText` finds only that very type.
-- The keyboard of a phone keeps the word at the caret in composition in every language, and still means its Enter. So
-  only on a computer an Enter in a composition does not submit. Enter leaves the focus, and puts the keyboard of a
-  phone away.
+- An Enter that arrives while a word is in composition submits on Android, iOS and Fuchsia, and only ends the
+  composition on Windows, macOS and Linux. The user decided so on 2026-12-30: keyboards such as Gboard keep ordinary
+  words in composition, so that otherwise the first "Done" might do nothing. It stands in `_submitsWhileComposing`
+  alone, and Flutter does not say what an input method does with its own Enter.
+- Enter leaves the focus, and puts the keyboard of a phone away.
 - `TextFrame` is the frame of everything that looks like an Input. Its caller hands it a `TextFrameLook` from its look
   file and the states focus, error and disabled. It finds hover out by itself, moves when an error appears, dims once,
   and not inside a Field that is disabled.

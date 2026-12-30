@@ -1,6 +1,7 @@
 // What the cases of design/components/input.json cannot say. What an Input shares with a Textarea stands in
 // test/shared/editable_field_test.dart.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -298,21 +299,29 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets(
-      'that ends a composition does not submit, and the next one does so once',
-      (tester) async {
-        await begin(tester);
-        await tester.write('かな', composing: const TextRange(start: 0, end: 2));
-        await tester.enter();
-        expect(submits, 0);
-        expect(tester.shown.text, 'かな');
-        expect(tester.shown.composing, TextRange.empty);
-        await tester.enter();
-        expect(submits, 1);
-        expect(tester.writing.told, ['かな']);
-      },
-      variant: TargetPlatformVariant.desktop(),
-    );
+    /// How often an Enter submits that arrives while a word is in composition. The user decided on 2026-12-30:
+    /// once on a phone, where a keyboard such as Gboard keeps ordinary words in composition, and not at all on
+    /// a computer, where it only ends the composition.
+    int whileComposing() =>
+        TargetPlatformVariant.mobile().values.contains(defaultTargetPlatform)
+        ? 1
+        : 0;
+
+    testWidgets('behind a word in composition submits on a phone only', (
+      tester,
+    ) async {
+      await begin(tester);
+      await tester.write('かな', composing: const TextRange(start: 0, end: 2));
+      await tester.enter();
+      expect(submits, whileComposing());
+      expect(tester.shown.text, 'かな');
+      expect(tester.shown.composing, TextRange.empty);
+      // The next one is meant everywhere.
+      submits = 0;
+      await tester.enter();
+      expect(submits, 1);
+      expect(tester.writing.told, ['かな']);
+    }, variant: TargetPlatformVariant.all());
 
     testWidgets('that an input method takes for itself does not submit', (
       tester,
@@ -326,19 +335,6 @@ void main() {
       expect(submits, 1);
       expect(tester.writing.told, ['かな', '仮名']);
     }, variant: TargetPlatformVariant.all());
-
-    // Gboard keeps the word at the caret in composition in every language, and its Enter is always meant.
-    testWidgets(
-      'on the keyboard of a phone submits also behind a word in work',
-      (tester) async {
-        await begin(tester);
-        await tester.write('kes', composing: const TextRange(start: 0, end: 3));
-        await tester.enter();
-        expect(submits, 1);
-        expect(tester.shown.composing, TextRange.empty);
-      },
-      variant: TargetPlatformVariant.mobile(),
-    );
 
     testWidgets('puts the keyboard of a phone away and leaves the focus', (
       tester,
