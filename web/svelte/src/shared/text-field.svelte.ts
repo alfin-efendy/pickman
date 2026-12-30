@@ -18,11 +18,12 @@ import { onReset } from "./reset"
 
 type Field = HTMLInputElement | HTMLTextAreaElement
 
-/** What the application itself may say to a screen reader. */
-type Announced = Pick<
+/** What the application itself may say to a screen reader, and to the keyboard of a phone. */
+type Given = Pick<
   HTMLAttributes<HTMLElement>,
   "aria-label" | "aria-labelledby" | "aria-describedby" | "aria-invalid" | "aria-required"
->
+> &
+  Pick<HTMLInputAttributes, "autocapitalize" | "autocorrect" | "spellcheck">
 
 export type TextFieldOptions = {
   /** Its name for a developer, such as `Input`. */
@@ -35,7 +36,9 @@ export type TextFieldOptions = {
   readonly invalid: boolean
   readonly disabled: boolean
   /** What the application gives the element. */
-  readonly rest: Announced
+  readonly rest: Given
+  /** Whether a phone may correct the text and begin it with a capital letter: no for an address or code. */
+  readonly isProse?: boolean
   /** Ids of texts that are announced before that of the Field. */
   readonly description?: string | undefined
   /** Enter, unless it ends a composition or is only held down. */
@@ -207,6 +210,11 @@ export function textField(options: TextFieldOptions): TextField {
         "aria-label": label ?? rest["aria-label"],
         // Without one, a Label may have set its own there.
         ...(name && { "aria-labelledby": name }),
+        ...(options.isProse === false && {
+          autocapitalize: rest.autocapitalize ?? "none",
+          autocorrect: rest.autocorrect ?? "off",
+          spellcheck: rest.spellcheck ?? "false",
+        }),
         ...described,
         "aria-describedby": texts.length > 0 ? texts.join(" ") : undefined,
         ...attached,

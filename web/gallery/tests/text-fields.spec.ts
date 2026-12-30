@@ -517,6 +517,34 @@ for (const name of BOTH) {
     })
   })
 
+  test(`${name} lets a phone correct prose alone, unless the application says otherwise`, async ({
+    open,
+  }) => {
+    const helps = (page: Page) =>
+      field(page).evaluate((element) =>
+        ["autocapitalize", "autocorrect", "spellcheck"].map((help) => element.getAttribute(help)),
+      )
+    const [ALL, NONE] = [
+      [null, null, null],
+      ["none", "off", "false"],
+    ]
+    await open(name, { with: { label } }, async (page) => {
+      expect(await helps(page)).toEqual(ALL)
+      await set(page, { mono: true })
+      expect(await helps(page)).toEqual(NONE)
+      expect(await field(page).evaluate((element) => element.spellcheck)).toBe(false)
+      await set(page, { spellcheck: "true", autocapitalize: "characters" })
+      expect(await helps(page)).toEqual(["characters", "off", "true"])
+      await set(page, { mono: false, spellcheck: undefined, autocapitalize: undefined })
+      expect(await helps(page)).toEqual(ALL)
+      if (name === "Textarea") return
+      for (const kind of ["email", "url", "tel", "decimal", "password", "search", "text"]) {
+        await set(page, { kind })
+        expect(await helps(page), kind).toEqual(kind === "search" || kind === "text" ? ALL : NONE)
+      }
+    })
+  })
+
   test(`${name} is as wide as its parent allows, and 208 where that sets no limit`, async ({ open }) => {
     await open("rooms", { with: { kind: name.toLowerCase() } }, async (page) => {
       const boxes = await page

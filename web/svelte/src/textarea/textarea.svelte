@@ -72,6 +72,9 @@
     get rest() {
       return rest
     },
+    get isProse() {
+      return !mono
+    },
     onText(element) {
       // Another placeholder or another font has other lines.
       void [placeholder, mono]

@@ -72,6 +72,9 @@
     get rest() {
       return rest
     },
+    get isProse() {
+      return !mono && (kind === "text" || kind === "search")
+    },
     get description() {
       return group?.description
     },
