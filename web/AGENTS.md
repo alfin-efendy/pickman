@@ -209,3 +209,34 @@ how they go together.
   snippet of the component itself, so that another snippet of the application shows too.
 - A part of an entry carries the value of that entry, as in `icon/light`, `chosenText/light` and `label/light`. The
   one pill of a row is `pill`, and with several choices each is `pill/light`.
+
+## The panels of the web
+
+`web/svelte/src/shared/panel.svelte` is the base of everything that opens over the page. Popover shows how a component
+uses it: the class with the look, the role and the movement come from the caller.
+
+- `<Panel {open} {trigger} {control} {motion} place={placed(trigger, side, align)} onClose={…}>` never closes itself. It
+  asks with `onClose(why)`, and the caller changes `open` and tells its event. `why` is `escape`, `outside`, `tab` or `gone`.
+  `kind` is its place in the stack. The other attributes go to the element that is drawn.
+- `Presence` in `behavior/presence.ts` says `entering`, `open`, `leaving` or `gone`. It has no state but the values of
+  its movements, so it turns round by itself. Start each `moving(…)` at `startOf(passage, open)`, and call `follow()`
+  when `open` has changed.
+- A panel that is open from the start does not move and does not take the focus. A server renders it like that.
+- The outermost element of `Panel` is the layer. With scripts it is a `popover="manual"`, which lies in the top layer
+  exactly over the trigger, and the box in it is anchored to it. Do not anchor a panel to an element that scrolls: a
+  browser works out the room beside it once, and Firefox 162 does so as if the page had not scrolled.
+- `placed.css` says all of the place. The caller sets `--pm-panel-offset` on the panel and `--pm-panel-edge` around it.
+  Which side it really is only a script can tell: `place.growth(box)`. A panel that stands beside nothing, such as a
+  Dialog, gives `Panel` a `place` of its own, without `follow`.
+- A panel moves along its trigger to stay in the window, but never past it. Once it has gone to the other side, it
+  stays there as long as it has room there.
+- `panelStack` in `panel-stack.ts` knows the open panels, and `hasModal`. It alone listens for Escape and for a press
+  outside, and gives each to the topmost that takes it. A panel without `onEscape` or `onPressOutside` lets it through. A
+  key that something in the panel has used (`preventDefault`) closes nothing.
+- `setTriggerScope({ … })` around a trigger is all that a Button needs: `pressable` reads it with `triggerScope()`, writes
+  `aria-expanded`, `aria-haspopup` and `aria-controls`, and tells of each press whether a key made it. A scope hides the one
+  around it. Whoever wants both, such as a Tooltip around the Button of a Popover, reads the outer one first and hands it on.
+- `Panel` empties the scope of a Field and of a trigger for what stands in it. A new scope around a control gets its
+  line there too. A `<fieldset disabled>` around the trigger still reaches the panel, because HTML does that.
+- `sweeps/leaks.ts` opens the first example of a page that a step can set, if its contract has `open`, 200 times. It takes
+  about half a minute. What it counts has to be the same afterwards, to the last one.

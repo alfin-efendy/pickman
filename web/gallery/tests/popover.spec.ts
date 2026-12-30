@@ -329,6 +329,28 @@ test.describe("a panel stays at its trigger", () => {
     })
   })
 
+  test("and leaves the window with it, on whichever side it stands", async ({ open }) => {
+    for (const side of SIDES)
+      for (const align of ["start", "center", "end"] as const)
+        await open(
+          "a-popover",
+          { window: WINDOW, with: { open: true, side, align, left: 250, top: 900, page: 3000 } },
+          async (page) => {
+            for (const y of [0, 1500]) {
+              await page.evaluate((y) => window.scrollTo(0, y), y)
+              await draw(page)
+              const { distance, panel, trigger } = await placeOf(page)
+              expect(near(distance, APART), `${side} ${align} at ${y}: ${distance}`).toBe(true)
+              // It still stands beside some of its trigger, or begins where that ends.
+              expect(panel.bottom).toBeGreaterThanOrEqual(trigger.top - APART - 0.6)
+              expect(panel.top).toBeLessThanOrEqual(trigger.bottom + APART + 0.6)
+              expect(panel.right).toBeGreaterThanOrEqual(trigger.left - APART - 0.6)
+              expect(panel.left).toBeLessThanOrEqual(trigger.right + APART + 0.6)
+            }
+          },
+        )
+  })
+
   test("when it opens on a page that has scrolled", async ({ open }) => {
     for (const [top, side] of [
       [850, "bottom"],
@@ -940,7 +962,9 @@ test.describe("a panel stands apart from its trigger", () => {
     })
   })
 
-  test("its trigger ends with an ellipsis where a parent is too narrow, as it would alone", async ({ open }) => {
+  test("its trigger ends with an ellipsis where a parent is too narrow, as it would alone", async ({
+    open,
+  }) => {
     await open("a-popover", { window: WINDOW, with: { open: true } }, async (page) => {
       const { width } = await boxOf(page, "control")
       await page.evaluate(() => (document.querySelector<HTMLElement>(".place")!.style.width = "60px"))
