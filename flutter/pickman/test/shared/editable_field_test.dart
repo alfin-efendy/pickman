@@ -775,6 +775,63 @@ void _both(String component, Finder control, Make make) => group(component, () {
       expect(focus.hasFocus, isTrue);
     });
 
+    testWidgets('it keeps no selection from before, by itself or by a Field', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      Widget show({bool own = false, bool field = false}) => page(
+        FieldScope(
+          label: 'Name',
+          disabled: field,
+          child: make(value: 'abc', disabled: own),
+        ),
+      );
+      const all = TextSelection(baseOffset: 0, extentOffset: 3);
+      for (final (own, field) in [(true, false), (false, true)]) {
+        for (final hasFocus in [true, false]) {
+          await tester.pumpWidget(show());
+          await tester.tap(control);
+          await tester.pump(kDoubleTapTimeout);
+          tester.editable.userUpdateTextEditingValue(
+            tester.shown.copyWith(selection: all),
+            SelectionChangedCause.keyboard,
+          );
+          await tester.pump();
+          expect(announcedAs(tester, 'Name').textSelection, all);
+          if (!hasFocus) {
+            FocusManager.instance.primaryFocus!.unfocus();
+            await tester.pumpAndSettle();
+          }
+
+          await tester.pumpWidget(show(own: own, field: field));
+          await tester.pumpAndSettle();
+          final data = announcedAs(tester, 'Name');
+          expect(data.textSelection, isNull);
+          expect(data.value, 'abc');
+          for (final action in [
+            SemanticsAction.setSelection,
+            SemanticsAction.moveCursorBackwardByCharacter,
+            SemanticsAction.moveCursorForwardByCharacter,
+          ]) {
+            expect(data.hasAction(action), isFalse, reason: '$action');
+          }
+          expect(tester.shown.selection.isValid, isFalse);
+
+          // Nor does it come back with the focus.
+          await tester.pumpWidget(show());
+          await tester.pumpAndSettle();
+          expect(announcedAs(tester, 'Name').textSelection, isNull);
+          await tab(tester);
+          expect(
+            tester.shown.selection,
+            const TextSelection.collapsed(offset: 3),
+          );
+          await tester.pumpWidget(const SizedBox.shrink());
+        }
+      }
+      semantics.dispose();
+    });
+
     testWidgets('it dims once, and not inside a Field that is disabled', (
       tester,
     ) async {

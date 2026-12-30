@@ -363,6 +363,10 @@ class _EditableFieldState extends State<EditableField>
     _isDisabled = disabled || field.disabled;
     _focus.canRequestFocus = !_isDisabled;
     _follow();
+    // Not while the focus is still on its way out: Flutter then puts the caret at the end.
+    if (_isDisabled && !_focus.hasFocus && _text.selection.isValid) {
+      _text.selection = const TextSelection.collapsed(offset: -1);
+    }
     reportNoName(
       [
         widget.component,
