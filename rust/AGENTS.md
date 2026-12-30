@@ -201,13 +201,24 @@ Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Pre
   press on the trigger and Escape is one opening and one closing. Whether a trigger is pressed it asks the shared
   press, which gives the events by their index. What a new kind of panel does with a key or a press belongs there, and
   nowhere else.
+- The walk goes by the last frame, so it only foretells that a trigger takes a press. `panel/stack.rs` has it go once more
+  for each way in which the presses on triggers may turn out, up to four of them. When a trigger is drawn, the ways that
+  are wrong drop out. A panel is told at once what all that are left have in common. The rest it is told in the next
+  pass, which the stack asks for: by then every trigger has been drawn. Until then its content gets nothing from behind
+  the event that may have closed it, also when that turns out to have closed another panel.
+- Which events the application no longer gets is settled before all of that, by the first way: all presses count. So
+  with one lone panel, whose trigger no longer takes the press, Escape behind that closes it and reaches the application
+  too.
 - A test of this gives the events of a frame itself, as `tests/it/panel_events.rs` does. `Stage::click` and `Stage::key`
   put quiet frames behind each step, and those hide what goes wrong between two frames.
 - A panel that the user closes gets its content once more in that frame, with the input as if the frame had ended
   there (`panel/until.rs`), and is out of `panel_stack` behind it. The rest of the window gets the whole frame. The
-  panel asks for a second pass so that an application that keeps it open can say so before the next press. Where
-  the application allows only one pass, that press can reach the page instead. A component that knows beforehand
-  that it stays open says so with `stays_open`, so that it is in the stack without a gap. A modal one needs that.
+  panel asks for a second pass so that an application that keeps it open can say so before the press or the Escape of the
+  next frame. Where the application allows only one pass (`max_passes` of egui, 2 by default), that can reach the page or
+  the panel below instead.
+  The second pass saves nothing in the frame of the close itself: with two Escapes in one frame, the second one closes
+  the panel below, also when the application refuses the first. A component that knows beforehand that it stays open says
+  so with `stays_open`, so that it is in the stack without a gap. A modal one needs that.
 - Where another panel is open inside one that the application closes, `draw` is called once more, without any event
   and in a pass that egui throws away: only so does the inner one tell that it is closed too.
 - egui may draw each frame more than once, and only the first pass has the events. What a component keeps has to be
@@ -289,6 +300,16 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   and is not since the text has other rows. What the wheel has taken away stays away. The rows are cut at the
   padding behind the drawing, because the clip of egui is also the place that takes a press.
 - egui drops the focus with Enter in a `singleline`, unless `return_key` is None.
+- egui moves the focus only while it draws, and takes it from a `TextEdit` before that has read its events. So
+  `text_field/share.rs` says which part of the frame a field reads, from the events and the places of the last frame: the
+  one that had the focus up to the first press elsewhere or Tab, the one that is pressed or comes behind that Tab from
+  there on. It lends the field the focus for its `TextEdit` and puts it back. It is None in every frame that does not hold
+  both, something typed and something that moves the focus, and then egui does as always. No event is moved to another
+  frame, and no other control gets another input.
+- These are left as limits, and `Input` and `Textarea` say so: what is typed in the same frame behind a press on a Label,
+  on the label of a Field or beside the text of an Input Group, behind Shift and Tab, and for a field that was not there in
+  the last frame. With a Tab behind a press on another field, what follows is lost too. After a press on the field that
+  has the focus already, the caret moves only behind all that was typed in the frame.
 
 ## Input Group and Field of egui
 

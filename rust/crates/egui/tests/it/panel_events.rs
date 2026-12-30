@@ -438,6 +438,79 @@ fn a_press_cannot_go_through_a_panel_that_the_application_keeps_open() {
     }
 }
 
+/// As the documentation of `Popover::open` says: a second pass saves the press of the next frame, and nothing in the frame of
+/// the close itself.
+#[test]
+fn a_second_pass_saves_the_next_press_of_a_panel_that_the_application_keeps_open() {
+    for (passes, in_one_frame, wanted) in [
+        (2, false, &["first"][..]),
+        (1, false, &["below"]),
+        (2, true, &[]),
+        (1, true, &[]),
+    ] {
+        let page = Page::default();
+        let one = One::new("one", pos2(580.0, 40.0));
+        let mut stage = Stage::open(|ui| {
+            page.button_at(ui, "below", pos2(600.0, 100.0));
+            one.show(&page, ui, |ui| page.button(ui, "first"));
+            one.open.set(one.open.get() || !one.events.borrow().is_empty());
+        });
+        stage.draws_at_most(passes);
+        one.opens(&mut stage);
+        let inside = at(&stage, "first");
+        assert!(stage.part("below.control").contains(inside));
+        if in_one_frame {
+            stage.frame(100.0, both(key(Key::Escape), click(inside)));
+        } else {
+            stage.frame(16.0, key(Key::Escape));
+            stage.frame(16.0, click(inside));
+        }
+        stage.wait(400.0);
+        let about = format!("{passes} passes, in one frame: {in_one_frame}");
+        assert_eq!(*page.pressed.borrow(), wanted, "{about}");
+        assert!(one.open.get(), "{about}");
+    }
+}
+
+#[test]
+fn the_second_escape_of_a_frame_closes_the_panel_below_one_that_the_application_keeps_open() {
+    for passes in [2, 1] {
+        for in_one_frame in [true, false] {
+            let page = Page::default();
+            let lower = One::new("lower", pos2(100.0, 100.0));
+            let upper = One::new("upper", pos2(400.0, 100.0));
+            let keeps = Cell::new(false);
+            let mut stage = Stage::open(|ui| {
+                lower.show(&page, ui, |ui| page.button(ui, "in lower"));
+                upper.show(&page, ui, |ui| page.button(ui, "in upper"));
+                upper.open.set(upper.open.get() || keeps.get());
+            });
+            stage.draws_at_most(passes);
+            lower.opens(&mut stage);
+            upper.opens(&mut stage);
+            keeps.set(true);
+            let escape = || key(Key::Escape);
+            if in_one_frame {
+                stage.frame(100.0, both(escape(), escape()));
+            } else {
+                stage.frame(16.0, escape());
+                stage.frame(16.0, escape());
+            }
+            stage.wait(400.0);
+            let about = format!("{passes} passes, in one frame: {in_one_frame}");
+            // Only a second pass tells the stack in time that the upper one is still there.
+            let is_saved = passes == 2 && !in_one_frame;
+            let of_lower: &[bool] = if is_saved { &[] } else { &[false] };
+            lower.assert(&stage, of_lower, is_saved, &about);
+            assert!(upper.open.get(), "{about}");
+            if passes == 2 {
+                let of_upper: &[bool] = if is_saved { &[false, false] } else { &[false] };
+                upper.assert(&stage, of_upper, true, &about);
+            }
+        }
+    }
+}
+
 /// It says that the user has closed it, and the application does not follow.
 #[test]
 fn a_panel_that_the_application_keeps_open_stays_the_topmost() {

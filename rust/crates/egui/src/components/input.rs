@@ -12,6 +12,15 @@ use look::{InputAnswer, InputEvent, InputKind};
 /// One line of text, as in `Input::new(&mut name).label("Name").show(ui)`.
 ///
 /// It is as wide as its parent allows. A text that is longer follows the caret.
+///
+/// A slow frame may hold letters and a press on something else, or Tab. The field that had the focus reads what came
+/// before that, and the text field that gets the focus reads what came behind. The application hears of all of it in the
+/// order in which its controls are drawn.
+///
+/// These get the focus only in the next frame, so what is typed behind the press or the key in the same one is lost: a
+/// field whose Label was pressed, or its Field or Input Group beside the text, one that Shift and Tab lead to, and one
+/// that was not there in the last frame. When a screen reader moves the focus, everything typed in that frame goes to
+/// the field that gets it.
 #[derive(Debug)]
 pub struct Input<'a> {
     value: &'a mut String,

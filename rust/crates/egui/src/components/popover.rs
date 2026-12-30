@@ -76,6 +76,17 @@ impl<'a> Popover<'a> {
     /// Popover is open again as soon as it is called again. Whoever stops calling it, such as a page that shows
     /// something else, sets the value to false. One that stands in the panel of another Popover is told that it is
     /// closed when that one closes.
+    ///
+    /// An application that may refuse a close sets the value back to true when the answer says no. For that it needs a
+    /// second drawing pass: `max_passes` of 2 or more in the `Options` of egui, which has 2 by default. Then a press
+    /// or Escape in the next frame still meets the panel. With one pass, it can go to what lies below. No pass brings back
+    /// what came in the same frame as the close: a press on the panel does nothing there, and a second Escape closes the
+    /// next panel.
+    ///
+    /// A slow frame may hold a press on a trigger and behind it something that closes a panel, such as Escape. Which
+    /// panel that is depends on whether the trigger still takes the press. So a Popover that is drawn before that trigger
+    /// closes one frame later, or in the second pass, and its content gets nothing of what came behind. When the trigger
+    /// no longer takes the press and its panel is the only one, Escape closes it and reaches the application too.
     #[must_use]
     pub fn open(mut self, open: &'a mut bool) -> Self {
         self.open = Some(open);

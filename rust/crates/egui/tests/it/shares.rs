@@ -2,7 +2,7 @@
 //! it, whatever is drawn first. What has to come out stands here for one frame, for two or three that follow each other,
 //! and for frames with a quiet one between them.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use egui::accesskit::{Action, ActionData, ActionRequest, TreeId};
 use egui::{Event, Id, ImeEvent, Key, Modifiers, Pos2, TouchDeviceId, TouchId, TouchPhase, Ui, pos2, vec2};
@@ -395,6 +395,47 @@ fn letters_behind_a_label_or_shift_and_tab_wait_for_the_next_frame_or_are_lost()
                 assert_eq!(came_out, came(&wanted, Some(&focus)), "{about}");
             }
         }
+    });
+}
+
+/// The limits that `Input` names, beside those of a Label: what a frame cannot know of a field that it draws for the first
+/// time, and a screen reader, whose wish egui follows before it draws anything.
+#[test]
+fn a_new_field_gets_no_letters_and_the_one_of_a_screen_reader_gets_all_of_them() {
+    for passes in [2, 1] {
+        let (value, is_there) = (RefCell::new(String::new()), Cell::new(false));
+        let mut stage = Stage::open(|ui| {
+            let is_new = use_as(ui, "edit", |ui| Button::new("Edit").show(ui)).pressed();
+            is_there.set(is_there.get() || is_new);
+            if is_there.get() {
+                let mut value = value.borrow_mut();
+                let id = Id::unique("new");
+                use_as(ui, "new", |ui| {
+                    Input::new(&mut value).label("New").id(id).show(ui);
+                });
+                if is_new {
+                    ui.ctx().memory_mut(|memory| memory.request_focus(id));
+                }
+            }
+        });
+        stage.draws_at_most(passes);
+        let edit = click(place(&stage, "edit.control"));
+        stage.frame(50.0, [edit, letter(Key::A)].concat());
+        stage.frame(16.0, letter(Key::B));
+        assert_eq!(stage.focus().as_deref(), Some("new.control"));
+        assert_eq!(*value.borrow(), "b", "{passes} passes");
+    }
+    page(|page, stage, passes| {
+        let goes = Event::AccessKitActionRequest(ActionRequest {
+            action: Action::Focus,
+            target_tree: TreeId::ROOT,
+            target_node: Id::unique("two").accesskit_id(),
+            data: None,
+        });
+        page.begins(stage, "one");
+        let events = [letter(Key::A), vec![goes], letter(Key::B)].concat();
+        let wanted = came(&["two=a", "two=ab"], Some("two.control"));
+        assert_eq!(page.after(stage, &[events]), wanted, "{passes} passes");
     });
 }
 

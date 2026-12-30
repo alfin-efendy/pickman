@@ -61,6 +61,8 @@ struct App {
     /// In the first panel.
     text: RefCell<String>,
     heard: RefCell<Vec<String>>,
+    /// How often Escape has reached the application itself.
+    escapes: Cell<usize>,
 }
 
 impl App {
@@ -73,6 +75,7 @@ impl App {
             open: Default::default(),
             text: RefCell::default(),
             heard: RefCell::default(),
+            escapes: Cell::default(),
         }
     }
 
@@ -164,6 +167,8 @@ impl App {
         for at in order {
             self.panel(ui, at);
         }
+        let escapes = ui.input(|input| input.num_presses(Key::Escape));
+        self.escapes.set(self.escapes.get() + escapes);
     }
 
     /// The window, and where the trigger of the topmost panel stands in it.
@@ -388,6 +393,50 @@ fn a_press_on_a_trigger_behind_a_dismissal_that_waits_comes_behind_it() {
         let heard = app.after(&mut stage, &HOLDS[0], Turns::Disabled, &[events.concat()]);
         assert_eq!(heard, ["middle=false"], "{passes} passes");
         assert_eq!(*app.text.borrow(), "", "{passes} passes");
+    }
+}
+
+/// While a panel waits for a trigger that is drawn behind it, nothing in it is pressed that may come behind its end. When it
+/// turns out to be open still, that press is lost. A panel behind the trigger does not have to wait.
+#[test]
+fn a_press_behind_what_may_have_closed_a_panel_does_not_reach_its_content() {
+    for passes in [2, 1] {
+        for (turns, is_reversed, wanted) in [
+            (Turns::Stays, false, vec!["left=false", "middle=false"]),
+            (Turns::Stays, true, vec!["left=false", "middle=false"]),
+            (Turns::Disabled, false, vec!["middle=false"]),
+            (Turns::Disabled, true, vec!["in left", "middle=false"]),
+        ] {
+            let app = App::new(Stand::Beside(2), is_reversed);
+            let (mut stage, at) = app.stage(passes);
+            let inside = stage.part("in left.control").center();
+            let events = [(HOLDS[0].lift)(at), key(Key::Escape), click(inside)].concat();
+            let mut heard = app.after(&mut stage, &HOLDS[0], turns, &[events]);
+            heard.sort();
+            assert_eq!(
+                heard, wanted,
+                "{turns:?}, reversed: {is_reversed}, {passes} passes"
+            );
+        }
+    }
+}
+
+/// Who gets Escape is settled before the trigger is drawn, as if that took the press. `Popover::open` says so.
+#[test]
+fn escape_that_closes_a_lone_panel_behind_such_a_lift_reaches_the_application_too() {
+    for passes in [2, 1] {
+        for (stand, turns, wanted) in [
+            (Stand::Beside(1), Turns::Disabled, 1),
+            (Stand::Beside(1), Turns::Stays, 1),
+            (Stand::Beside(2), Turns::Disabled, 0),
+            (Stand::Beside(2), Turns::Stays, 0),
+        ] {
+            let app = App::new(stand, false);
+            let (mut stage, at) = app.stage(passes);
+            let events = [(HOLDS[0].lift)(at), key(Key::Escape)].concat();
+            app.after(&mut stage, &HOLDS[0], turns, &[events]);
+            assert_eq!(app.escapes.get(), wanted, "{stand:?}, {turns:?}, {passes} passes");
+        }
     }
 }
 
