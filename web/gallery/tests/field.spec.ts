@@ -346,6 +346,19 @@ test.describe("a screen reader hears an error", () => {
         })
     })
 
+  test("with the control alone, though the application keeps the event of the focus to itself", async ({
+    open,
+  }) => {
+    for (const way of WAYS)
+      await open(FIELD, {}, async (page) => {
+        await page
+          .locator(TAKES)
+          .evaluate((input) => input.addEventListener("focusin", (event) => event.stopPropagation()))
+        await together(page, { error: ERROR }, TAKES, way)
+        expect.soft(await said(page), way).toEqual([])
+      })
+  })
+
   test("by itself when the focus was there before, or goes from one item of a group to the next", async ({
     open,
   }) => {

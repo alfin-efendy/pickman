@@ -49,7 +49,7 @@ export function errorSaid(control: () => Element | null): ErrorSaid {
     watches(area) {
       standBy("status")
       let frame: number | undefined
-      const end = on(area, "focusin", ({ target, relatedTarget }) => {
+      const arrive = ({ target, relatedTarget }: FocusEvent) => {
         const it = control()
         // From one entry of a group to the next, a screen reader does not read the group again.
         if (!it?.contains(target as Node) || it.contains(relatedTarget as Node | null)) return
@@ -58,7 +58,9 @@ export function errorSaid(control: () => Element | null): ErrorSaid {
         arrived = it
         if (frame !== undefined) cancelAnimationFrame(frame)
         frame = requestAnimationFrame(() => (frame = arrived = undefined))
-      })
+      }
+      // On its way down to the control, where the application may keep it to itself.
+      const end = on(area, "focusin", arrive, { capture: true })
       return () => {
         end()
         forget()
