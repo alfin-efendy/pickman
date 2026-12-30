@@ -12,6 +12,7 @@
   import GroupedInput from "../shared/grouped-input.svelte"
   import { heldPress, isOff, nameOf, ownIdOf, type Target } from "../shared/held-press"
   import type { InputInGroup } from "../shared/input-group-scope"
+  import { focusedAround } from "../shared/keep-focus"
   import type { Props, Rest } from "../shared/rest"
   import { standsIn } from "../shared/roots"
   import { inRem } from "../shared/text-field.svelte"
@@ -74,6 +75,25 @@
       end: endOf(atEnd, endIcon !== undefined, behind !== undefined),
     }
   }
+
+  // Before the scripts, a Button may have got the focus. One that stands before the Input is drawn anew when they take
+  // the page over, because only what comes behind it says that it is there. Its successor has the focus then.
+  let lost = typeof document === "undefined" ? undefined : heldBefore()
+  function heldBefore() {
+    const button = document.activeElement
+    const holder = button?.closest("[data-buttons]")
+    if (!button || !holder) return undefined
+    const at = [...holder.querySelectorAll("*")].indexOf(button)
+    return { at, frame: holder.parentElement!, isLined: button.matches(":focus-visible") }
+  }
+  $effect(() => {
+    if (!lost || !found?.["startButtons"]) return
+    const { at, frame, isLined } = lost
+    lost = undefined
+    if (frame !== place.closest(".pm-input-group") || focusedAround(place)) return
+    const button = frame.querySelector(":scope > [data-buttons]")?.querySelectorAll<HTMLElement>("*")[at]
+    button?.focus({ preventScroll: true, focusVisible: isLined } as FocusOptions)
+  })
 
   /** A press on what is no control of the group is one on its Input, which keeps the focus that it has. */
   const leads: Attachment<HTMLElement> = (frame) => {

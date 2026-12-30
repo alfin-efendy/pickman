@@ -76,6 +76,28 @@
         </InputGroup>
       </Field>
     </div>
+    <div id="empty">
+      <InputGroup start="$" end="per day" style="width: 200px">
+        <Input label="Nothing beside" />
+        <InputGroupStartButtons>
+          {#each [] as label}<Button {label} size="sm" />{/each}
+        </InputGroupStartButtons>
+        <InputGroupEndButtons>
+          {#each [] as label}<Button {label} size="sm" />{/each}
+        </InputGroupEndButtons>
+      </InputGroup>
+    </div>
+    <div id="several">
+      <InputGroup start="$" style="width: 220px">
+        <Input label="Little room" />
+        <InputGroupStartButtons>
+          {#each ["Look it up", "Go on"] as label}<Button {label} size="sm" />{/each}
+        </InputGroupStartButtons>
+        <InputGroupEndButtons>
+          {#each ["Replace it", "Wipe it"] as label}<Button {label} size="sm" />{/each}
+        </InputGroupEndButtons>
+      </InputGroup>
+    </div>
     <div id="own"><Field label="Own id" description="Help"><Input id="with-its-own" /></Field></div>
     <div id="where"><Field label="Where"><RadioGroup {items} value="two" /></Field></div>
     <div id="sounds"><Field label="Sounds"><Switch label="On" /></Field></div>

@@ -18,9 +18,17 @@
 
   let { isOff, count = $bindable(), children }: Props = $props()
 
+  // A server has no element to count. There each Button tells itself, as a control does to its Field.
+  const isServer = typeof document === "undefined"
+  if (isServer) count = 0
+
   setFieldScope({
     get disabled() {
       return isOff
+    },
+    join() {
+      if (isServer) count!++
+      return () => {}
     },
   })
 

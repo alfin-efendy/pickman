@@ -592,6 +592,32 @@ for (const svelte of ["newest", "oldest"] as const)
       await expect.poll(() => isThere(page, "limit")).toBe(true)
     })
 
+    test("leaves the focus on a Button that stands before the Input, which is drawn anew", async ({
+      fromServer,
+    }) => {
+      const focus = (page: Page) =>
+        page.evaluate(() => {
+          const it = document.activeElement!
+          const around = it.closest("#limit, #empty, #several, #texts")?.id
+          return [around, it.textContent!.trim(), it.matches(":focus-visible")].join(" | ")
+        })
+      const places = {
+        "#limit button >> nth=0": "limit | Look | true",
+        "#several button >> nth=1": "several | Go on | true",
+        // Nobody takes it from another control.
+        "#several input": "several |  | true",
+        "#input": "texts |  | true",
+      }
+      for (const [selector, there] of Object.entries(places)) {
+        const { page, wake } = await fromServer("controls")
+        await page.locator(selector).focus()
+        expect(await focus(page)).toBe(there)
+        await wake()
+        await page.evaluate(() => new Promise(requestAnimationFrame))
+        expect.soft(await focus(page), selector).toBe(there)
+      }
+    })
+
     test("leaves the focus where it is when its scripts come, and says nothing of its first error", async ({
       asleep: { page, wake },
     }) => {
