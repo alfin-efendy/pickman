@@ -224,6 +224,24 @@ for (const clickedAtOnce of [false, true])
     })
   })
 
+test("a control enabled again before its move takes the first press in its new window", async ({ open }) => {
+  for (const kind of ["button", "switch"] as const)
+    await open("in-a-fieldset", { with: { kind, fieldset: true } }, async (page) => {
+      await set(page, { fieldset: false })
+      await page.evaluate(() => {
+        const frame = document.body.appendChild(document.createElement("iframe"))
+        const inside = frame.contentDocument!
+        for (const style of document.querySelectorAll("link[rel=stylesheet], style"))
+          inside.head.append(style.cloneNode(true))
+        inside.body.append(document.querySelector("fieldset")!)
+      })
+      await settle(page)
+      await page.frameLocator("iframe").locator("[data-pressable]").click()
+      await draw(page)
+      expect(await events(page), kind).toEqual([["onPress", kind === "button" ? "pressed" : true]])
+    })
+})
+
 test("nothing listens any more when the last control has gone", async ({ open }) => {
   await open("in-a-fieldset", { with: { kind: "button" } }, async (page) => {
     await prepare(page)

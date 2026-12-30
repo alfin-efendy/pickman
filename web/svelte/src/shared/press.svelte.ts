@@ -131,6 +131,9 @@ export function pressable(options: PressOptions): Pressable {
       if (givesWay(element, event)) return
       isLined = false
       if (event.button !== 0 || !event.isPrimary || !takesPress) return
+      // The control may have moved to another window, where the first one hears nothing.
+      waitsForDown = false
+      lostAt = undefined
       // A finger holds on to what it went down on, and the browser would not tell when it leaves that.
       const target = event.target as Element
       if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId)
