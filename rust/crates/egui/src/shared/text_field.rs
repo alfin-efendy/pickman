@@ -322,7 +322,15 @@ impl TextField<'_> {
                 ui.painter_at(inner).galley(shown.min, galley, color32(color));
             }
         }
-        mark(ui, name, id.with("text"), shown.intersect(inner));
+        match lines {
+            Lines::One { .. } => mark(ui, name, id.with("text"), shown.intersect(inner)),
+            Lines::Several { .. } => {
+                // All of it, so that whoever asks finds how far it scrolls and where it is cut.
+                let mut rows = ui.new_child(UiBuilder::new().max_rect(place));
+                rows.shrink_clip_rect(Rect::from_x_y_ranges(rows.clip_rect().x_range(), inner.y_range()));
+                mark(&rows, name, id.with("text"), shown);
+            }
+        }
 
         let after = output.state.cursor.char_range();
         memory.take_back(ui.ctx(), id, output.state);

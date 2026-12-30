@@ -446,6 +446,8 @@ fn the_rows_are_cut_at_the_padding_above_and_below() {
     wheel(&mut stage, -30.0);
     assert_near(row(&stage, 0).top(), inner.top() - 30.0, 1.0);
     assert_eq!(shown(&stage), inner.y_range(), "in the middle");
+    // The part is the whole text, of which this piece is seen.
+    assert_eq!(stage.part("text").height(), 20.0 * ROW);
     assert_eq!(
         stage.seen("text").map(|seen| seen.y_range()),
         Some(inner.y_range())
