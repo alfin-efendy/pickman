@@ -207,6 +207,7 @@ pub fn panel<R>(
         if options.is_open {
             window.stays(ctx, id);
         }
+        window.knows(id, options);
         let told = window.told(id, options);
         (window.panels.remove(&id), told, window.has_inner(layer))
     });
@@ -287,9 +288,10 @@ pub fn panel<R>(
     } else {
         told.end.filter(|_| options.is_open)
     };
+    let may_end = told.may_end.filter(|_| options.is_open);
     let until = in_window(ctx, |window| {
         window.now.push(open);
-        window.enters(layer, end)
+        window.enters(layer, end, may_end)
     });
 
     let before = marked(ctx);
