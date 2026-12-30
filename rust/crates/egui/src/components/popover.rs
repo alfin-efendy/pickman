@@ -179,8 +179,9 @@ impl<'a> Popover<'a> {
         if shown.closes.is_some() {
             change(open, false);
         }
-        if is_own && *open {
-            keep(ui.ctx(), id, IsOpen(true));
+        if is_own {
+            // Also when it is closed: a frame that egui draws once more would else find what was before.
+            keep(ui.ctx(), id, IsOpen(*open));
         }
 
         let mut answer = PopoverAnswer::new(drawn.response);

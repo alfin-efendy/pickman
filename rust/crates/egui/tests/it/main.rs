@@ -9,6 +9,7 @@ mod frames;
 mod moving;
 mod names;
 mod panel;
+mod panel_events;
 mod part;
 mod press;
 mod reports;
