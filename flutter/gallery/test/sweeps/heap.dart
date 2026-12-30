@@ -1,18 +1,23 @@
-// How many objects of each class are held in memory. A listener that is left behind is in no tree and in no
-// list that a test may read, but the closure of it is here.
+// How many objects of each class are held in memory, and how often they stand in a list. A listener that is
+// left behind is in no tree and in no list that a test may read, but the closure of it is here.
 
 import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
 import 'dart:typed_data';
 
-/// The objects that something still holds, counted by the name of their class: every closure, which is
-/// called `_Closure`, and what has a class in a package. What Dart and the engine keep for themselves grows
-/// with each frame and is left out.
+/// What memory holds, by the name of a class: how many objects of it there are in [all], and in [inLists]
+/// how many places in lists hold one. An object that was put into a list twice counts once in the first and
+/// twice in the second. The listeners of a `ChangeNotifier`, the observers of the application and the
+/// handlers of the keyboard are such lists.
+typedef Held = ({Map<String, int> all, Map<String, int> inLists});
+
+/// The objects that something still holds: every closure, which is called `_Closure`, and what has a class
+/// outside of Dart itself. What Dart and the engine keep for themselves grows with each frame and is left out.
 ///
 /// Dart writes all of its memory into a file, in the format of runtime/vm/service/heap_snapshot.md. That
 /// holds what is only waiting to be collected too, so what counts is found from the root.
-Map<String, int> objectsHeld() {
+Held objectsHeld() {
   final folder = Directory.systemTemp.createTempSync('pickman-heap');
   try {
     final file = File('${folder.path}/heap');
@@ -54,7 +59,10 @@ class _Snapshot {
     return text;
   }
 
-  Map<String, int> count() {
+  /// The numbers of the classes of lists.
+  final _lists = <int>{};
+
+  Held count() {
     if (utf8.decode(Uint8List.sublistView(_bytes, 0, 8)) != 'dartheap') {
       throw const FormatException('this is no snapshot of the heap');
     }
@@ -65,7 +73,10 @@ class _Snapshot {
       _number();
     }
     // The classes and the objects count from 1.
-    final names = ['', for (var left = _number(); left > 0; left--) _class()];
+    final names = [''];
+    for (final many = _number(); names.length <= many;) {
+      names.add(_class(names.length));
+    }
 
     final references = Uint32List(_number());
     final objects = _number();
@@ -83,31 +94,42 @@ class _Snapshot {
     }
     firsts[objects + 1] = next;
 
-    final held = <String, int>{};
+    final all = <String, int>{};
+    final inLists = <String, int>{};
+    void countIn(Map<String, int> counts, int object) {
+      final name = names[classes[object]];
+      if (name != '') counts[name] = (counts[name] ?? 0) + 1;
+    }
+
     final isHeld = Uint8List(objects + 1)..[1] = 1;
     final open = <int>[1];
     while (open.isNotEmpty) {
       final object = open.removeLast();
-      if (names[classes[object]] case final name when name != '') {
-        held[name] = (held[name] ?? 0) + 1;
-      }
+      countIn(all, object);
+      final isList = _lists.contains(classes[object]);
       for (var at = firsts[object]; at < firsts[object + 1]; at++) {
         final other = references[at];
-        if (other == 0 || isHeld[other] == 1) continue;
+        if (other == 0) continue;
+        if (isList) countIn(inLists, other);
+        if (isHeld[other] == 1) continue;
         isHeld[other] = 1;
         open.add(other);
       }
     }
-    return held;
+    return (all: all, inLists: inLists);
   }
 
-  /// The name of a class, or nothing for one that does not count.
-  String _class() {
+  /// The name of the class with this [number], or nothing for one that does not count.
+  String _class(int number) {
     _number(); // flags
     final name = _text();
+    // Every list, set and map of Dart keeps what it holds in one of these.
+    if (name == '_List') _lists.add(number);
     _text(); // library
     final library = _text(); // as an address
-    final counts = name == '_Closure' || library.startsWith('package:');
+    final counts =
+        name == '_Closure' ||
+        library.contains(':') && !library.startsWith('dart:');
     _text();
     for (var left = _number(); left > 0; left--) {
       _number(); // flags

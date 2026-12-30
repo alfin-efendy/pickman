@@ -14,6 +14,10 @@ import 'heap.dart';
 
 const _openings = 200;
 
+/// Flutter makes some things only when it needs them first, which may be while the sweep counts. So many
+/// more objects of one class are no leak.
+const _madeOnce = 4;
+
 /// So often it opens before anything is counted, because Flutter keeps some things from the first time.
 const _before = 10;
 
@@ -49,26 +53,39 @@ Future<List<String>> leaksOf(
     }
   }
 
+  Future<void> set({required bool open}) async {
+    mounted.set({'open': open});
+    await rest();
+  }
+
   Future<void> openAndClose(int times) async {
     for (var time = 0; time < times; time++) {
-      mounted.set({'open': true});
-      await rest();
+      await set(open: true);
       if (time.isEven) {
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await rest();
       }
-      mounted.set({'open': false});
-      await rest();
+      await set(open: false);
     }
   }
 
+  // What a test itself waits for holds closures too, until the real clock has gone on.
+  Future<_Count> count() async {
+    for (var turn = 0; turn < 3; turn++) {
+      await tester.idle();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+    }
+    return _Count();
+  }
+
   try {
-    mounted.set({'open': false});
-    await rest();
+    await set(open: false);
     await openAndClose(_before);
-    final before = _Count();
+    final before = await count();
     await openAndClose(openings);
-    return _Count().leftSince(before, openings);
+    return (await count()).leftSince(before, openings);
   } on StepFault catch (fault) {
     return [fault.reason];
   } finally {
@@ -76,15 +93,16 @@ Future<List<String>> leaksOf(
   }
 }
 
-/// How much there is at one moment, at which nothing asks for a frame. The listeners and the timers are among what is held in memory: a
-/// listener is a closure, and a test has a class of its own for a timer that waits.
+/// How much there is at one moment, at which nothing asks for a frame. The listeners and the timers are among
+/// what is held in memory: a listener is a closure in a list, and a test has a class of its own for a timer
+/// that waits.
 class _Count {
   _Count()
     : elements = _elementsIn(WidgetsBinding.instance.rootElement!),
       held = objectsHeld();
 
   final int elements;
-  final Map<String, int> held;
+  final Held held;
 
   static int _elementsIn(Element element) {
     var count = 1;
@@ -92,18 +110,38 @@ class _Count {
     return count;
   }
 
-  List<String> leftSince(_Count before, int openings) => [
-    if (elements != before.elements)
-      'there are $elements elements in the tree and not ${before.elements}',
-    for (final MapEntry(key: name, value: count) in held.entries)
-      if (count - (before.held[name] ?? 0) case final more
-          when more >= openings ~/ 2)
+  List<String> leftSince(_Count before, int openings) {
+    final all = _more(held.all, before.held.all);
+    final inLists = _more(held.inLists, before.held.inLists);
+    return [
+      if (elements != before.elements)
+        'there are $elements elements in the tree and not ${before.elements}',
+      for (final MapEntry(key: name, value: more) in all.entries)
         '$openings openings leave $more ${_called(name)} behind',
-  ];
+      // The same object again and again.
+      for (final MapEntry(key: name, value: more) in inLists.entries)
+        if (!all.containsKey(name))
+          '$openings openings leave $more ${_called(name)} in a list',
+    ];
+  }
+
+  /// How many more there are [now] of each class of which there are more.
+  static Map<String, int> _more(
+    Map<String, int> now,
+    Map<String, int> before,
+  ) => {
+    for (final MapEntry(key: name, value: count) in now.entries)
+      if (count - (before[name] ?? 0) case final more
+          when more > (name == _timer ? 0 : _madeOnce))
+        name: more,
+  };
 }
+
+/// The class of a timer in a test.
+const _timer = 'FakeTimer';
 
 String _called(String name) => switch (name) {
   '_Closure' => 'listeners or other closures',
-  'FakeTimer' => 'timers',
+  _timer => 'timers',
   _ => 'objects of the class $name',
 };

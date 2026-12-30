@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman/pickman.dart';
 import 'package:pickman_gallery/mounts.g.dart';
 
 import '../cases/contract.dart';
@@ -12,10 +13,14 @@ import '../cases/trial.dart';
 import 'leaks.dart';
 import 'trial_page.dart';
 
+class _Observer with WidgetsBindingObserver {}
+
+final _observer = _Observer();
+
 /// Stands for all that lives as long as the application.
 final _application = ChangeNotifier();
 
-/// Calls [opened] each time that it opens, and what that gives back when it closes.
+/// A Popover that calls [opened] each time that it opens, and what that gives back when it closes.
 class _Opening extends StatefulWidget {
   const _Opening(this.open, this.opened);
 
@@ -28,10 +33,11 @@ class _Opening extends StatefulWidget {
 
 class _OpeningState extends State<_Opening> with TickerProviderStateMixin {
   VoidCallback? _close;
+  late var _open = widget.open;
 
   void _follow() {
-    if (widget.open == (_close != null)) return;
-    if (widget.open) {
+    if (_open == (_close != null)) return;
+    if (_open) {
       _close = widget.opened(this);
     } else {
       _close!();
@@ -50,6 +56,7 @@ class _OpeningState extends State<_Opening> with TickerProviderStateMixin {
   @override
   void didUpdateWidget(_Opening before) {
     super.didUpdateWidget(before);
+    _open = widget.open;
     _follow();
   }
 
@@ -60,9 +67,25 @@ class _OpeningState extends State<_Opening> with TickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      widget.open ? const Text('open') : const SizedBox.shrink();
+  Widget build(BuildContext context) => popover(
+    open: _open,
+    onOpenChange: (open) => setState(() {
+      _open = open;
+      _follow();
+    }),
+  );
 }
+
+Widget popover({bool? open, ValueChanged<bool>? onOpenChange}) => PmPopover(
+  open: open,
+  onOpenChange: onOpenChange,
+  trigger: const PmButton(label: 'Open'),
+  label: 'Panel',
+  content: const SizedBox.square(dimension: 48),
+);
+
+/// Is heard by whoever registers it, again and again.
+void _hear() {}
 
 Mount opening(VoidCallback Function(_OpeningState state) opened) =>
     (options, _) => _Opening(options['open'] == true, opened);
@@ -78,6 +101,50 @@ void main() {
     });
     expect(await sweep(tester, mount), [
       '40 openings leave 40 listeners or other closures behind',
+    ]);
+  });
+
+  testWidgets('finds one that is the same each time', (tester) async {
+    final host = ChangeNotifier();
+    addTearDown(host.dispose);
+    final mount = opening((_) {
+      host.addListener(_hear);
+      return () {};
+    });
+    expect(await sweep(tester, mount), [
+      '40 openings leave 40 listeners or other closures in a list',
+    ]);
+  });
+
+  testWidgets('finds an observer of the application that is the same each '
+      'time', (tester) async {
+    var added = 0;
+    final mount = opening((_) {
+      WidgetsBinding.instance.addObserver(_observer);
+      added++;
+      return () {};
+    });
+    expect(await sweep(tester, mount), [
+      '40 openings leave 40 objects of the class _Observer in a list',
+    ]);
+    for (; added > 0; added--) {
+      WidgetsBinding.instance.removeObserver(_observer);
+    }
+  });
+
+  testWidgets('finds one that only every fifth opening leaves', (tester) async {
+    var time = 0;
+    final host = ChangeNotifier();
+    addTearDown(host.dispose);
+    final mount = opening((state) {
+      final listener = state.hear;
+      host.addListener(listener);
+      return () {
+        if (time++ % 5 != 0) host.removeListener(listener);
+      };
+    });
+    expect(await sweep(tester, mount), [
+      '40 openings leave 8 listeners or other closures behind',
     ]);
   });
 
@@ -113,11 +180,15 @@ void main() {
 
   testWidgets('finds an element', (tester) async {
     var opened = 0;
-    Widget mount(Json options, Emit _) {
-      if (options['open'] == true) opened++;
+    final panel = opening((_) {
+      opened++;
+      return () {};
+    });
+    Widget mount(Json options, Emit emit) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          panel(options, emit),
           for (var panel = 0; panel < opened; panel++) const SizedBox.shrink(),
         ],
       );
