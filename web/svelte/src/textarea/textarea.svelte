@@ -143,7 +143,7 @@
       outline-color: var(--pm-text-frame-line);
       outline-width: var(--pm-text-frame-line-width);
       outline-offset: calc(-1 * var(--pm-text-frame-line-width));
-      --ring: transparent;
+      --pm-textarea-ring: transparent;
       transition:
         --pm-text-frame-line var(--pm-text-frame-line-fade),
         box-shadow var(--pm-text-frame-ring-fade);
@@ -155,7 +155,7 @@
     /* It counts more than the line that the frame draws there. */
     .pm-textarea[data-text-frame] {
       /* `ringWidth` of the contract, which look.css gives to the outline alone. */
-      box-shadow: 0 0 0 var(--pm-space-s2) var(--ring);
+      box-shadow: 0 0 0 var(--pm-space-s2) var(--pm-textarea-ring);
     }
 
     /* The system gives a colour to a clear border. It leaves the one of the page alone, and Safari, where the page
@@ -173,7 +173,7 @@
     }
 
     .pm-textarea[data-state-error] {
-      --ring: var(--pm-color-destructive-tint-hover);
+      --pm-textarea-ring: var(--pm-color-destructive-tint-hover);
     }
   }
 </style>

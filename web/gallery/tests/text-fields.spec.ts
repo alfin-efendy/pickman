@@ -1215,6 +1215,23 @@ test.describe("a Textarea", () => {
     })
   })
 
+  test("has the ring of its look file, which it draws in another way", async ({ open }) => {
+    await open("Textarea", { with: { label, invalid: true } }, async (page) => {
+      // What the look file alone makes of the control of a Textarea with an error.
+      const plain = await page.evaluate(() => {
+        const element = document.createElement("div")
+        element.className = "pm-textarea-control"
+        element.dataset["stateError"] = "true"
+        document.body.append(element)
+        const { outlineStyle, outlineColor, outlineWidth, outlineOffset } = getComputedStyle(element)
+        return { outlineStyle, outlineColor, outlineWidth, outlineOffset }
+      })
+      // A shadow has no gap.
+      expect(plain).toMatchObject({ outlineStyle: "solid", outlineOffset: "0px" })
+      expect((await frameOf(page)).ring).toBe(`${plain.outlineColor} ${parseFloat(plain.outlineWidth)}`)
+    })
+  })
+
   test("takes a value with the line ends of Windows as one of its own", async ({ open }) => {
     await open("Textarea", { with: { label, value: "one\r\ntwo" } }, async (page) => {
       await field(page).focus()
@@ -1539,6 +1556,21 @@ for (const svelte of ["newest", "oldest"] as const)
         .toEqual({ name: "Alfina", notes: "\none\ntwo\nthree", told: ["Alfina K", "four"] })
     })
   })
+
+test("every variable in the styles of the kit has a name that begins with --pm-", async ({ open }) => {
+  await open("Textarea", { with: { label } }, async (page) => {
+    const names = await page.evaluate(() => {
+      // The page of the tests has styles of its own, outside of the layer of the kit.
+      const all = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules])
+      const rules = all.filter((rule) => "name" in rule && rule.name === "pickman")
+      return rules.flatMap(({ cssText }) =>
+        [...cssText.matchAll(/(?<=[\s{;(])--[\w-]+/g)].map(([name]) => name),
+      )
+    })
+    expect(names).toContain("--pm-textarea-control-line")
+    expect([...new Set(names)].filter((name) => !name.startsWith("--pm-"))).toEqual([])
+  })
+})
 
 onServer(
   "a text field without a name is told in development builds, and no other",
