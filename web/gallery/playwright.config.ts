@@ -15,6 +15,7 @@ const IN_EACH = [
   "groups.spec.ts",
   "input-group.spec.ts",
   "label.spec.ts",
+  "panels-and-fields.spec.ts",
   "panels.spec.ts",
   "popover.spec.ts",
   "reset.spec.ts",
