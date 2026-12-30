@@ -109,7 +109,18 @@ class SelectionRoom {
           usual;
     }
 
-    final at = hasRoom && coversNone(usual) ? usual : onSelection();
+    // A partly scrolled line can put the toolbar below its drops but still less than a finger from the top.
+    // Keep it below and move only as far as the press areas need.
+    var at = hasRoom && coversNone(usual) ? usual : onSelection();
+    if (hasRoom && place.side == PanelSide.bottom && at == usual) {
+      for (final drop in drops) {
+        final needs = _alwaysTaken(drop);
+        if (_meet(at & toolbar, needs) &&
+            needs.bottom + toolbar.height <= room.bottom) {
+          at = Offset(at.dx, needs.bottom);
+        }
+      }
+    }
     final HandleAreas(:start, :end) = areasBeside(at & toolbar);
     bool isFree(Rect? drop) =>
         _seen(drop) == null || !_meet(at & toolbar, _seen(drop)!);

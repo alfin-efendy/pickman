@@ -87,6 +87,27 @@ void _both(Make make) {
       expect(tester.selected, name.substring(9));
     });
 
+    testWidgets('after the top of the line has scrolled out of view', (
+      tester,
+    ) async {
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      await show(
+        tester,
+        ListView(
+          controller: scroll,
+          children: [field(), const SizedBox(height: 800)],
+        ),
+        window: const Size(380, 470),
+      );
+      await tester.selectWordAt(2.5);
+      scroll.jumpTo(20);
+      await tester.settleAll();
+      expect(tester.selected, 'Alfina');
+      expect(tester.toolbar!.top, 48);
+      _expectWholeAreas(tester);
+    });
+
     testWidgets('in a low window with just enough room below', (tester) async {
       // Scrolled up a little. The drops end before 48, which is the last place the toolbar can start.
       await show(
