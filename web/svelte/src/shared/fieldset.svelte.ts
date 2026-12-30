@@ -9,6 +9,7 @@
 // script runs. What looks disabled, takes a press or is a link goes by `isOff`.
 
 import type { Attachment } from "svelte/attachments"
+import { on } from "svelte/events"
 
 import { isShadow } from "./roots"
 
@@ -33,8 +34,10 @@ const WATCHED = "data-hears-fieldset"
 /** All controls in one document or shadow root. They share one observer, so a page of many hears a change once. */
 type Watch = {
   readonly looks: Map<Element, () => void>
-  /** Those that stand nowhere now, and may come back here. */
-  readonly away: Set<() => void>
+  /** One that stands nowhere may come back in a root that nobody here can see. */
+  readonly away: ResizeObserver
+  /** An inline link without a stylesheet gives no size. */
+  readonly links: IntersectionObserver
   readonly observer: MutationObserver
 }
 
@@ -43,14 +46,19 @@ const watches = new WeakMap<Node, Watch>()
 function watchOf(root: Node): Watch {
   const known = watches.get(root)
   if (known) return known
-  const [looks, away] = [new Map<Element, () => void>(), new Set<() => void>()]
+  const looks = new Map<Element, () => void>()
+  function returned(changes: readonly { target: Element }[]) {
+    for (const { target } of changes) if (placeOf(target)) looks.get(target)?.()
+  }
+  const away = new ResizeObserver(returned)
+  const links = new IntersectionObserver(returned)
   const observer = new MutationObserver((changes) => {
     const places = new Set(changes.flatMap(placesOf))
     const found = new Set([...places].flatMap((place) => [place, ...place.querySelectorAll(`[${WATCHED}]`)]))
-    for (const look of [...[...found].map((element) => looks.get(element)), ...away]) look?.()
+    for (const element of found) looks.get(element)?.()
   })
   observer.observe(root, { subtree: true, childList: true, attributeFilter: ["disabled"] })
-  const watch = { looks, away, observer }
+  const watch = { looks, away, links, observer }
   watches.set(root, watch)
   return watch
 }
@@ -84,10 +92,16 @@ function watch(element: Element, look: () => void): () => void {
     // One that stands nowhere comes back to where it was last, or to its page.
     const next = place ? [place] : [...new Set([...roots, element.ownerDocument])]
     for (const root of next) {
-      const { looks, away } = watchOf(root)
+      const { looks, away, links } = watchOf(root)
       looks.set(element, settle)
-      if (place) away.delete(settle)
-      else away.add(settle)
+      // The return to another shadow root changes neither of these trees. Its first layout tells us instead.
+      if (place) {
+        away.unobserve(element)
+        links.unobserve(element)
+      } else {
+        away.observe(element, { box: "border-box" })
+        if (element.localName === "a") links.observe(element)
+      }
     }
     leave(roots.filter((root) => !next.includes(root)))
     roots = next
@@ -95,10 +109,13 @@ function watch(element: Element, look: () => void): () => void {
 
   function leave(from: readonly Node[]) {
     for (const root of from) {
-      const { looks, away, observer } = watchOf(root)
+      const { looks, away, links, observer } = watchOf(root)
       looks.delete(element)
-      away.delete(settle)
+      away.unobserve(element)
+      links.unobserve(element)
       if (looks.size > 0) continue
+      links.disconnect()
+      away.disconnect()
       observer.disconnect()
       watches.delete(root)
     }
@@ -106,7 +123,12 @@ function watch(element: Element, look: () => void): () => void {
 
   element.setAttribute(WATCHED, "")
   settle()
-  return () => leave(roots)
+  // A script may click a link in the same turn as a move, before either observer. HTML disables only buttons.
+  const click = element.localName === "a" ? on(element, "click", settle, { capture: true }) : undefined
+  return () => {
+    click?.()
+    leave(roots)
+  }
 }
 
 /** Call it while the component starts. */

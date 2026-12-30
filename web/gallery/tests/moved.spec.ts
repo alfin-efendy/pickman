@@ -171,6 +171,59 @@ test("a control that gets a fieldset while it is off the page follows it when it
   })
 })
 
+test("a control that comes back in another shadow root follows its fieldset before the first press", async ({
+  open,
+}) => {
+  for (const kind of ["link", "button", "switch"] as const)
+    await open("in-a-fieldset", { with: { kind } }, async (page) => {
+      await prepare(page)
+      await moveTo(page, "nowhere")
+      // Only the new shadow root changes. Nobody adds anything to the document to wake up an old observer.
+      await page.evaluate(() => {
+        const { moved, inside } = window as never as Moving
+        const fieldset = document.createElement("fieldset")
+        fieldset.disabled = true
+        inside.append(fieldset)
+        fieldset.append(moved)
+      })
+      await draw(page)
+      await draw(page)
+      expect(await look(page, kind), kind).toEqual(OFF)
+      expect(await clicked(page), kind).toBe(0)
+      await page.evaluate(() => {
+        const { inside } = window as never as Moving
+        inside.querySelector("fieldset")!.disabled = false
+      })
+      await settle(page)
+      expect(await look(page, kind), kind).toEqual(ON)
+      expect(await clicked(page), kind).toBe(1)
+    })
+})
+
+for (const clickedAtOnce of [false, true])
+  test(`a link that comes back before the styles is disabled${clickedAtOnce ? " even for an immediate click" : ""}`, async ({
+    open,
+  }) => {
+    await open("in-a-fieldset", { with: { kind: "link" } }, async (page) => {
+      await prepare(page)
+      await moveTo(page, "nowhere")
+      await page.evaluate((clickedAtOnce) => {
+        const { moved, inside } = window as never as Moving
+        const root = inside.getRootNode() as ShadowRoot
+        root.querySelectorAll("style, link").forEach((it) => it.remove())
+        const fieldset = document.createElement("fieldset")
+        fieldset.disabled = true
+        inside.append(fieldset)
+        fieldset.append(moved)
+        if (clickedAtOnce) moved.querySelector("a")!.click()
+      }, clickedAtOnce)
+      await draw(page)
+      await draw(page)
+      expect.soft(await events(page)).toEqual([])
+      expect((await look(page, "link")).isOff).toBe(true)
+    })
+  })
+
 test("nothing listens any more when the last control has gone", async ({ open }) => {
   await open("in-a-fieldset", { with: { kind: "button" } }, async (page) => {
     await prepare(page)

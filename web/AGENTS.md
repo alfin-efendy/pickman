@@ -199,9 +199,10 @@ how they go together.
 - `fieldsetAround()` in `fieldset.svelte.ts` tells whether a `<fieldset disabled>` disables the control. Take it
   together with `disabled`, so that the control is dimmed and shows neither hover nor press. The attribute `disabled`
   is written without it: the browser knows of the fieldset by itself, also when the control has been moved. All
-  controls of a document or a shadow root share one observer, which looks only at what was added, taken out or turned. A
-  control that is taken off the page, and put into a shadow root without any other control later, is found there only
-  when something else changes in its document.
+  controls of a document or a shadow root share one `MutationObserver`, which looks only at what was added, taken out
+  or turned. While a control is off the page, a shared `ResizeObserver` sees it return even in another shadow root.
+  A link without its styles may have no size to observe, so an `IntersectionObserver` sees it come into view, and
+  the link checks its fieldsets again before a click, which a script can give it before either observer runs.
 - A Label looks after the `aria-labelledby` that it gives to its control, as long as both are there. A control does
   nothing for it. While the control has that name, the Label itself is `aria-hidden`: each name and each
   description is heard once.
