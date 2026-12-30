@@ -10,7 +10,8 @@ import 'look.dart';
 
 /// Shows [child] and lets it give way to the next one: as soon as [id] is another, the old content leaves
 /// upwards, the new one enters from below, and the width follows. With [fades], each fades with its movement.
-/// What changes in it without another [id] moves nothing. At most two contents are there: the newest one, and the one before it while it leaves.
+/// What changes in it without another [id] moves nothing. At most two contents are there: the newest one, and
+/// the one before it while it leaves.
 ///
 /// Both moving contents are cut off at its sides, and [room] above and below it. A screen reader gets both,
 /// so whoever uses it says what there is to say and hides this from it.

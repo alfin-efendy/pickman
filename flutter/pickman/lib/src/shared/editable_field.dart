@@ -481,11 +481,10 @@ class _EditableFieldState extends State<EditableField>
   /// The text, with the placeholder below it while there is none.
   Widget _content(BuildContext context) {
     final EditableField(:rows, :look, :placeholder) = widget;
-    final isOneLine = rows == null;
     final editable = CaretRoom(
       caret: look.caretWidth,
       editable: editableTextKey,
-      isOneLine: isOneLine,
+      isOneLine: rows == null,
       child: _editable(context),
     );
     return Stack(
