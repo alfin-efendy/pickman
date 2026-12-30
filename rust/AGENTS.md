@@ -105,8 +105,11 @@ two sweeps go over every page with it, so a new page needs no line there.
   tree for screen readers, so a component that skips such a text itself still has to announce it.
 - A text belongs to what stands around it in the same layer. A component that draws a part in a layer of its
   own, to scale it, ties the two with `ctx.set_sublayer`.
+- `sweeps::every_page_that_opens_leaves_nothing_behind` takes one example of each page whose contract has the option
+  `open`, opens and closes it 200 times, and counts the values of egui, those of the kit and the layers. It sets
+  `open` in the options, so the example has to be one that the gallery mounts.
 - `49-rust-sweeps.ts` names the page and the example. In `rust/`, `cargo test --package pickman-gallery
-  --test it sweeps::every` runs both sweeps.
+  --test it sweeps::every` runs all of them.
 - The first example of a page is written by hand, so no step of it can be `set`.
 
 ## The shared parts of a control in egui
@@ -168,3 +171,31 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
 - The colour of a line fades in d160, and with `line_motion` of `Surface` as the contract has it.
 - `Stage` in `rust/crates/egui/tests/it/stage.rs` is a window with a mouse, a keyboard and a clock for the
   tests of a control. It gives the parts, the rectangles and the texts as they are seen, with their scale.
+
+## The panels of egui
+
+Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Presence` and `place_panel` stand in
+`pickman-behavior`, and know nothing of egui.
+
+- `TriggerScope::new(expanded).show(ui, trigger)` draws the trigger and gives a `Trigger`: its place, its states, and
+  whether it `fires`. `pressable` tells it, so every control of the kit can be a trigger. None says that nothing was
+  drawn, which closes the panel. A control tells every scope around it, so a Tooltip can stand around a Popover.
+- `panel(ctx, id, &options, draw)` comes right behind it, in every frame and also while the panel is closed: the order
+  of the calls is the order of Tab, and Tab past the last control goes to what the application draws next. `closes` of
+  its answer is what the user did. The component sets its `open` to no and fires, and the panel leaves from the next
+  frame on.
+- The panel takes a press where it stands at rest. Its scale, its way and its opacity change only what was painted,
+  after `draw`. So `part` gives the place at rest, and a test of the movement looks at the shapes.
+- One that leaves is no more than the picture of its last frame, which the kit paints at the end of the pass. `draw` is
+  not called any more, so nothing in it can be pressed or announced. That holds too when the application no longer
+  calls the component at all, but then nothing fires.
+- The size of the content is measured in every frame. When the place changes with it, egui draws the frame once more.
+  Where it draws only one pass, the picture is put in its place and takes no press in that frame.
+- A press outside and Escape are looked for once, before anything is drawn, in `panel_stack.rs`. They close the topmost
+  panel of `panel_stack(ctx)`, which holds the open ones of the last frame. A kind that closes otherwise ignores
+  `closes`. What the application lays over the panel, such as the list of a ComboBox, belongs to the panel.
+- `PanelKind` gives the place in the stack: dialogs, other panels, tooltips, toasts. A panel stands above the one that
+  its trigger stands in, whatever their kinds.
+- What is known of a panel is kept until it is gone, in the plugin of `panel_stack.rs`, and `remembered(ctx)` counts it.
+  Nothing of a panel goes into `ctx.data`.
+- egui knows an opacity only for each shape alone. So while a panel fades, a little of its shadow shines through it.

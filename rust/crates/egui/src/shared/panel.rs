@@ -8,7 +8,7 @@ use egui::emath::{GuiRounding as _, TSTransform};
 use egui::epaint::ClippedShape;
 use egui::epaint::shape_transform::adjust_colors;
 use egui::scroll_area::ScrollArea;
-use egui::style::{ScrollFadeStyle, ScrollStyle};
+use egui::style::{ScrollAnimation, ScrollFadeStyle, ScrollStyle};
 use egui::{
     Align as Along, Color32, Context, Event, FocusDirection, Id, Key, LayerId, Layout, Pos2, Rect, Sense,
     Shape, Ui, UiBuilder, Vec2, pos2, vec2,
@@ -21,6 +21,7 @@ use pickman_tokens::{BoxShadow, Color, Colors, Cubic};
 use super::look::{Movement, Reduced};
 use super::panel_stack::{Open, PanelClose, PanelKind, each_shape, in_window, set_area};
 use super::part::{hide_parts, marked, part};
+use super::press::keep_focus;
 use super::surface::Surface;
 use super::trigger_scope::Trigger;
 use crate::theme::{Theme, frame_time, soft_shadow};
@@ -310,7 +311,8 @@ impl PanelState {
 
         // It takes the focus itself when nothing in it does. It keeps the focus when a control comes along.
         let takes_focus = options.takes_focus && !self.has_controls;
-        let sense = if takes_focus || ctx.memory(|memory| memory.has_focus(id)) {
+        let has_focus = ctx.memory(|memory| memory.has_focus(id));
+        let sense = if takes_focus || has_focus {
             Sense::click()
         } else {
             Sense::CLICK
@@ -361,6 +363,9 @@ impl PanelState {
             let mut inside = ui.new_child(inside);
             let drawn = draw(&mut inside);
             ui.expand_to_include_rect(inside.min_rect().expand2(look.padding));
+            if has_focus {
+                scroll_with_keys(ui, id, max_height);
+            }
             drawn
         });
         let size = drawn.content_size;
@@ -437,7 +442,10 @@ impl PanelState {
         each_shape(ctx, self.layer, |clipped| {
             if opacity < 1.0 {
                 adjust_colors(&mut clipped.shape, move |color: &mut Color32| {
-                    *color = color.gamma_multiply(opacity);
+                    // The letters of a text have none yet. They get that of the whole text.
+                    if *color != Color32::PLACEHOLDER {
+                        *color = color.gamma_multiply(opacity);
+                    }
                 });
             }
             // egui puts each shape on whole pixels first. After it was moved, it would jump from one to the next.
@@ -502,6 +510,27 @@ impl PanelState {
             })
         });
         layer.is_some_and(|layer| in_window(ctx, |window| window.is_within(layer, self.layer)))
+    }
+}
+
+/// Scrolls a panel that has the focus itself, because no control in it can bring the rest into view. `page` is how
+/// much of it is seen at once.
+fn scroll_with_keys(ui: &Ui, id: Id, page: f32) {
+    keep_focus(ui.ctx(), id);
+    let line = Theme::of(ui.ctx()).text.body_line;
+    let all = ui.min_rect().height();
+    let ways = [
+        (Key::ArrowUp, line),
+        (Key::ArrowDown, -line),
+        (Key::PageUp, page),
+        (Key::PageDown, -page),
+        (Key::Home, all),
+        (Key::End, -all),
+    ];
+    for (key, way) in ways {
+        if ui.input(|input| input.key_pressed(key)) {
+            ui.scroll_with_delta_animation(vec2(0.0, way), ScrollAnimation::none());
+        }
     }
 }
 

@@ -4,8 +4,8 @@ use std::cell::{Cell, RefCell};
 
 use egui::accesskit::Role;
 use egui::{
-    Event, Id, Key, Pos2, Rect, ScrollArea, Sense, TouchDeviceId, TouchId, TouchPhase, Ui, UiBuilder, Vec2,
-    pos2, vec2,
+    Color32, Event, Id, Key, Pos2, Rect, ScrollArea, Sense, TouchDeviceId, TouchId, TouchPhase, Ui,
+    UiBuilder, Vec2, pos2, vec2,
 };
 use pickman_behavior::spring::{MotionStart, Transition, transition_at};
 use pickman_egui::shared::{FieldScope, panel_stack, use_as};
@@ -236,6 +236,11 @@ fn everything_in_it_moves_and_fades_with_it() {
         .expect("a text");
     let full = f32::from(color32(Colors::LIGHT.primary_on).a());
     assert_near(f32::from(text.color.a()), full * share, 2.0);
+    // Its letters take their colour from there as long as they have none of their own.
+    let rows = text.galley.rows.iter();
+    let mut letters = rows.flat_map(|row| &row.visuals.mesh.vertices);
+    assert!(letters.all(|letter| letter.color == Color32::PLACEHOLDER));
+
     let own = stage.part("control 0.control");
     let scale = on_its_way(D200, 0.94, 1.0, 32.0);
     let height = stage.rects().into_iter().find(|seen| {
@@ -465,6 +470,50 @@ fn what_is_too_high_scrolls_inside() {
     stage.key(Key::Enter);
     stage.wait(400.0);
     assert!(seen(&stage, "control 0.control").is_some());
+}
+
+#[test]
+fn a_panel_with_the_focus_scrolls_with_the_keys() {
+    let held = Held::default();
+    held.controls.set(0);
+    held.more.set(1000.0);
+    held.at.set(pos2(300.0, 250.0));
+    let mut stage = Stage::open(|ui| {
+        held.page(ui);
+        // Beside the panel, where an arrow key of egui would lead to.
+        held.button_at(ui, "below", pos2(300.0, 540.0));
+    });
+    held.open.set(true);
+    stage.wait(400.0);
+    let offset = |stage: &Stage<'_>| {
+        let id = stage.id_of("panel");
+        let widgets = stage.ctx.viewport(|viewport| {
+            let widgets = viewport
+                .prev_pass
+                .widgets
+                .get_layer(egui::LayerId::new(egui::Order::Foreground, id));
+            widgets
+                .map(|widget| widget.rect.top())
+                .fold(f32::INFINITY, f32::min)
+        });
+        stage.part("panel").top() - widgets
+    };
+    let place = stage.part("panel");
+    assert_near(offset(&stage), 0.0, 0.01);
+    stage.key(Key::ArrowDown);
+    let line = offset(&stage);
+    assert!(line > 10.0 && line < 40.0, "one line: {line}");
+    stage.key(Key::PageDown);
+    assert_near(offset(&stage), line + place.height(), 1.0);
+    stage.key(Key::ArrowUp);
+    assert_near(offset(&stage), place.height(), 1.0);
+    stage.key(Key::PageUp);
+    assert_near(offset(&stage), 0.0, 1.0);
+    stage.key(Key::End);
+    assert_near(offset(&stage), 1032.0 - place.height(), 5.0);
+    stage.key(Key::Home);
+    assert_near(offset(&stage), 0.0, 0.01);
+    assert_eq!(stage.focus().as_deref(), Some("panel"));
 }
 
 #[test]
@@ -711,6 +760,12 @@ fn a_panel_without_a_control_takes_the_focus_itself_and_shows_no_line() {
     held.open.set(true);
     stage.wait(400.0);
     assert_eq!(stage.focus().as_deref(), Some("panel"));
+    // Tab finds it like a control.
+    let trigger = stage.id_of("trigger.control");
+    stage.ctx.memory_mut(|memory| memory.request_focus(trigger));
+    stage.rest();
+    stage.key(Key::Tab);
+    assert_eq!(stage.focus().as_deref(), Some("panel"));
     stage.frame(0.0, vec![tab_back()]);
     stage.rest();
     assert_eq!(stage.focus().as_deref(), Some("trigger.control"));
@@ -756,6 +811,44 @@ fn its_first_control_shows_its_line_only_when_a_key_has_opened_it() {
     assert_same_place(line.rect, control.expand(4.0));
 }
 
+/// Each key gets two frames, however long they take.
+#[test]
+fn the_focus_moves_in_the_same_way_at_every_frame_rate() {
+    for ms in [0.0, 4.0, 16.0, 60.0, 250.0] {
+        let held = Held::default();
+        let mut stage = held.stage();
+        let mut press = |event: Event| {
+            stage.frame(ms, vec![event]);
+            stage.frame(ms, Vec::new());
+            stage.focus().unwrap_or_default()
+        };
+        let down = |key| crate::stage::key_event(key, true, false);
+        let went = [
+            press(down(Key::Tab)),
+            press(down(Key::Tab)),
+            press(down(Key::Enter)),
+            press(down(Key::Tab)),
+            press(tab_back()),
+            press(down(Key::Escape)),
+            press(down(Key::Space)),
+            press(tab_back()),
+        ];
+        let wanted = [
+            "before",
+            "trigger",
+            "control 0",
+            "control 1",
+            "control 0",
+            "trigger",
+            "control 0",
+            "trigger",
+        ];
+        assert_eq!(went, wanted.map(|name| format!("{name}.control")), "{ms} ms");
+        let fired = [true, false, true, false].map(PopoverEvent::OpenChange);
+        assert_eq!(*held.events.borrow(), fired, "{ms} ms");
+    }
+}
+
 // While it leaves.
 
 #[test]
@@ -775,6 +868,12 @@ fn while_it_leaves_it_takes_no_input_and_is_not_announced() {
     let names = stage.nodes(Role::Button).into_iter();
     let names: Vec<_> = names.filter_map(|node| node.label()).collect();
     assert_eq!(names, ["trigger", "before", "after"]);
+    let page = egui::LayerId::background();
+    assert_eq!(
+        stage.ctx.layer_id_at(inside),
+        Some(page),
+        "the wheel goes through it"
+    );
     stage.frame(0.0, vec![Event::PointerMoved(inside), button(inside, true)]);
     stage.frame(0.0, vec![button(inside, false)]);
     assert!(opacity(&stage) > 0.0, "it still leaves");
@@ -1022,6 +1121,33 @@ fn what_the_application_lays_over_the_panel_belongs_to_it() {
     assert!(held.open.get());
     stage.click(pos2(400.0, 450.0));
     assert!(!held.open.get());
+}
+
+#[test]
+fn it_opens_above_what_the_application_has_laid_over_the_page_since() {
+    let held = Held::default();
+    let mut stage = Stage::open(|ui| {
+        held.popover(ui);
+        let area = egui::Area::new(Id::unique("list")).order(egui::Order::Foreground);
+        area.fixed_pos(pos2(300.0, 230.0)).show(ui.ctx(), |ui| {
+            ui.allocate_exact_size(vec2(80.0, 40.0), Sense::click());
+        });
+    });
+    let list = Id::unique("list");
+    for _ in 0..2 {
+        // The list comes to the front when it is pressed.
+        stage.click(pos2(360.0, 235.0));
+        held.open.set(true);
+        stage.wait(400.0);
+        let top = stage.ctx.memory(|memory| {
+            let layers = memory.layer_ids().map(|layer| layer.id);
+            let both = layers.filter(|id| [list, Id::unique("popover")].contains(id));
+            both.last()
+        });
+        assert_eq!(top, Some(Id::unique("popover")));
+        held.open.set(false);
+        stage.wait(400.0);
+    }
 }
 
 #[test]
