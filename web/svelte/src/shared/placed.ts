@@ -1,16 +1,21 @@
-// Where a panel stands: beside its trigger, as section 2 of the components says. The stylesheet does all of
-// it, so it holds on a page without scripts too, and a panel follows its trigger without a listener.
+// Where a panel stands: beside its trigger, as section 2 of the components says. The stylesheet does it, with
+// anchors, so it holds on a page without scripts too.
 //
 //   <div style:anchor-name={trigger.anchor}>…</div>
 //   <Panel place={placed(trigger, side, align)} …>
 //
-// Two elements stand around the panel. The outer one reaches from the trigger to the edge of the window, and
-// goes to the other side when there is more room. The inner one keeps the panel in the window: when the
-// outer one is too short for it, it reaches out of that at the end where the trigger is.
+// With scripts the panel stands beside a mark that lies over the trigger in the top layer. A browser works out
+// the room beside an anchor once, and only moves the panel along while the page scrolls: it would leave the
+// window, and in Firefox 162 the room is wrong on every page that has scrolled. The mark never scrolls.
+//
+// Two elements stand around the panel. The outer one, the box, reaches from the trigger to the edge of the
+// window, and goes to the other side when only that has room. The inner one keeps the panel in the window:
+// where the box is too short for it, it reaches out of that at the end where the trigger is.
 
 import "./placed.css"
 
 import type { HTMLAttributes } from "svelte/elements"
+import { on } from "svelte/events"
 
 export type Side = "top" | "right" | "bottom" | "left"
 export type Align = "start" | "center" | "end"
@@ -35,10 +40,12 @@ export type Growth = {
 
 /** What `Panel` asks of a place. A panel that stands beside nothing has one of its own. */
 export type Place = {
-  /** For the outer one of the two elements. */
+  /** For the box that holds the panel. */
   readonly box: HTMLAttributes<HTMLElement>
-  /** Looks where the outer one stands now. Only a browser with scripts can tell. */
+  /** Looks where the box stands now. Only a browser with scripts can tell. */
   growth(box: HTMLElement): Growth
+  /** Keeps the layer, which stands around the box in the top layer, over what the panel stands beside. */
+  follow?(layer: HTMLElement): () => void
 }
 
 const OPPOSITE = { top: "bottom", right: "left", bottom: "top", left: "right" } as const
@@ -61,8 +68,9 @@ export function placed(trigger: Trigger, side: Side, align: Align): Place {
       class: "pm-placed",
       "data-side": side,
       "data-align": align,
-      style: `position-anchor: ${trigger.anchor}`,
+      style: `position-anchor: var(--pm-panel-mark, ${trigger.anchor})`,
     } as HTMLAttributes<HTMLElement>,
+
     growth(box) {
       const now = trigger.element ? sideOf(box, trigger.element, side) : side
       const edge = OPPOSITE[now]
@@ -77,5 +85,69 @@ export function placed(trigger: Trigger, side: Side, align: Align): Place {
         side: now,
       }
     },
+
+    follow(layer) {
+      const { element, anchor } = trigger
+      if (!element) return () => {}
+      const mark = `${anchor}-mark`
+      layer.style.setProperty("anchor-name", mark)
+      layer.style.setProperty("--pm-panel-mark", mark)
+      return whereverItGoes(element, ({ left, top, width, height }) => {
+        for (const [name, length] of Object.entries({ left, top, width, height }))
+          layer.style.setProperty(name, `${length}px`)
+      })
+    },
   }
+}
+
+const LENGTHS = ["left", "top", "width", "height"] as const
+
+/** Tells where an element is in the window, now and each time that this has changed. */
+function whereverItGoes(element: HTMLElement, tell: (place: DOMRect) => void): () => void {
+  const window = element.ownerDocument.defaultView!
+  let last: DOMRect | undefined
+  let leaves: IntersectionObserver | undefined
+
+  function look() {
+    // While it is hidden it is nowhere.
+    if (element.getClientRects().length === 0) return
+    const now = element.getBoundingClientRect()
+    if (last && LENGTHS.every((name) => last![name] === now[name])) return
+    last = now
+    tell(now)
+    watch(now)
+  }
+
+  // It also moves when something above it grows, and no browser tells of that. But one tells when an element
+  // leaves an area, and this area is just as large as the element.
+  function watch({ left, top, right, bottom }: DOMRect) {
+    leaves?.disconnect()
+    const { clientWidth, clientHeight } = element.ownerDocument.documentElement
+    const margins = [top, clientWidth - right, clientHeight - bottom, left]
+    let isFirst = true
+    leaves = new IntersectionObserver(
+      () => {
+        if (!isFirst) look()
+        isFirst = false
+      },
+      {
+        root: element.ownerDocument,
+        rootMargin: margins.map((margin) => `${-Math.floor(margin)}px`).join(" "),
+        threshold: [0, 0.25, 0.5, 0.75, 1],
+      },
+    )
+    leaves.observe(element)
+  }
+
+  look()
+  const sizes = new ResizeObserver(look)
+  sizes.observe(element)
+  const ends = [
+    // Of any area in which it may stand.
+    on(window, "scroll", look, { capture: true, passive: true }),
+    on(window, "resize", look),
+    () => sizes.disconnect(),
+    () => leaves?.disconnect(),
+  ]
+  return () => ends.forEach((end) => end())
 }

@@ -81,6 +81,7 @@
   )
   const phase = $derived(presence.phase)
 
+  let layer = $state<HTMLElement>()
   let box = $state<HTMLElement>()
   let panel = $state<HTMLElement>()
   let growth = $state.raw<Growth>()
@@ -98,7 +99,7 @@
   const giveFocus = (to: HTMLElement, isLined: boolean | undefined) =>
     to.focus({ preventScroll: true, ...(isLined !== undefined && { focusVisible: isLined }) } as FocusOptions)
 
-  const hasFocus = () => box?.contains(focusedAround(box)) ?? false
+  const hasFocus = () => layer?.contains(focusedAround(layer)) ?? false
 
   // Before the page changes: what leaves takes no input, and the browser would give its focus to nobody.
   $effect.pre(() => {
@@ -156,8 +157,8 @@
   })
 
   $effect(() => {
-    if (!open || !box) return
-    const element = box
+    if (!open || !layer) return
+    const element = layer
     return panelStack.add({
       kind,
       element,
@@ -175,33 +176,35 @@
     if (open && around && !around.isOpen) untrack(() => close("gone"))
   })
 
-  /**
-   * Nothing on the page lies over it or cuts it off there. A server and a page without scripts do without.
-   * It loses that place when the application moves it, as in a list that is sorted.
-   */
-  const inTopLayer: Attachment<HTMLElement> = (box) => {
-    const show = () => {
-      if (box.isConnected && !box.matches(":popover-open")) box.showPopover()
-    }
-    box.popover = "manual"
-    show()
-    const sizes = new ResizeObserver(() => {
-      show()
-      growth = place.growth(box)
-    })
-    sizes.observe(box)
-    return () => sizes.disconnect()
+  /** Nothing on the page lies over it or cuts it off there. A server and a page without scripts do without. */
+  const inTopLayer: Attachment<HTMLElement> = (layer) => {
+    layer.popover = "manual"
+    layer.showPopover()
   }
 
+  $effect(() => (layer ? place.follow?.(layer) : undefined))
+
+  $effect(() => {
+    if (!layer || !box) return
+    const [top, inside] = [layer, box]
+    const sizes = new ResizeObserver(() => {
+      // It leaves the top layer when the application moves it, as in a list that is sorted.
+      if (top.isConnected && !top.matches(":popover-open")) top.showPopover()
+      growth = place.growth(inside)
+    })
+    sizes.observe(inside)
+    return () => sizes.disconnect()
+  })
+
   /** The keyboard on the screen covers the lower end of the window, which does not get any shorter. */
-  const aboveKeyboard: Attachment<HTMLElement> = (box) => {
-    const window = box.ownerDocument.defaultView!
+  const aboveKeyboard: Attachment<HTMLElement> = (layer) => {
+    const window = layer.ownerDocument.defaultView!
     const seen = window.visualViewport
     if (!seen) return
     const look = () => {
       // A user who has zoomed in sees a piece of the window only, and that covers nothing.
       const covered = seen.scale === 1 ? window.innerHeight - seen.offsetTop - seen.height : 0
-      box.style.setProperty("--pm-keyboard", `${Math.max(0, covered)}px`)
+      layer.style.setProperty("--pm-keyboard", `${Math.max(0, covered)}px`)
     }
     look()
     const ends = new AbortController()
@@ -214,7 +217,7 @@
 
   /** With the focus on its way out by Tab, the panel closes and does not hold it back. */
   function leave({ relatedTarget }: FocusEvent) {
-    if (!isTabbing || !open || box?.contains(relatedTarget as Node | null)) return
+    if (!isTabbing || !open || layer?.contains(relatedTarget as Node | null)) return
     isTabbing = false
     close("tab")
   }
@@ -225,9 +228,8 @@
 {#if phase !== "gone"}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
-    {...place.box}
-    bind:this={box}
-    data-stands={growth?.side}
+    bind:this={layer}
+    class="layer"
     inert={!open}
     onkeydown={({ key }) => (isTabbing = key === "Tab")}
     onkeyup={() => (isTabbing = false)}
@@ -235,21 +237,23 @@
     {@attach inTopLayer}
     {@attach aboveKeyboard}
   >
-    <div>
-      <div
-        {...rest}
-        bind:this={panel}
-        class={["pm-panel", rest.class]}
-        tabindex="-1"
-        style:opacity={opacity.value === 1 ? undefined : opacity.value}
-        style:scale={scale.value === 1 ? undefined : scale.value}
-        style:translate={away.value === 0 || !growth
-          ? undefined
-          : `${growth.x * away.value}px ${growth.y * away.value}px`}
-        style:transform-origin={growth?.origin}
-        {@attach keepsFocus(instead)}
-      >
-        {@render children?.()}
+    <div {...place.box} bind:this={box} data-stands={growth?.side}>
+      <div>
+        <div
+          {...rest}
+          bind:this={panel}
+          class={["pm-panel", rest.class]}
+          tabindex="-1"
+          style:opacity={opacity.value === 1 ? undefined : opacity.value}
+          style:scale={scale.value === 1 ? undefined : scale.value}
+          style:translate={away.value === 0 || !growth
+            ? undefined
+            : `${growth.x * away.value}px ${growth.y * away.value}px`}
+          style:transform-origin={growth?.origin}
+          {@attach keepsFocus(instead)}
+        >
+          {@render children?.()}
+        </div>
       </div>
     </div>
   </div>
@@ -257,6 +261,23 @@
 
 <style>
   @layer pickman {
+    /* Before the scripts it is not there. Then it lies in the top layer and draws nothing itself. */
+    .layer:not([popover]) {
+      display: contents;
+    }
+
+    .layer[popover] {
+      box-sizing: border-box;
+      position: fixed;
+      inset: auto;
+      margin: 0;
+      padding: 0;
+      overflow: visible;
+      border: 0;
+      background: none;
+      pointer-events: none;
+    }
+
     .pm-panel {
       min-width: 0;
       min-height: 0;

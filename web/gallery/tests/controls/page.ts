@@ -6,6 +6,7 @@ import type { Component } from "svelte"
 import { kit } from "../../src/components"
 import { openStage } from "../runner/page"
 import AGroup from "./a-group.svelte"
+import APopover from "./a-popover.svelte"
 import Announces from "./announces.svelte"
 import Beside from "./beside.svelte"
 import ByHand from "./by-hand.svelte"
@@ -32,6 +33,7 @@ import WithALabel from "./with-a-label.svelte"
 
 const compositions: { [name: string]: Component<any> } = {
   "a-group": AGroup,
+  "a-popover": APopover,
   announces: Announces,
   beside: Beside,
   "by-hand": ByHand,

@@ -4,9 +4,9 @@
    lies between it and the edge that it has reached.
 
    A side takes the panel when it has room for all of it, first the one that was asked for. The places that end
-   in -whole take the room there is, and the panel scrolls in there. The first of them holds only where it is
-   the longer one: its least size is half of what the trigger leaves of the window. `position-try-order` cannot
-   say that, because it also leaves a side that is long enough. */
+   in -whole take the room there is, and the panel scrolls in there. They hold only on the longer side: their
+   least size is half of what the trigger leaves of the window. `position-try-order` cannot say that, because
+   it also leaves a side that is long enough. */
 
 @position-try --pm-placed-top {
   top: 0;
@@ -14,17 +14,11 @@
   align-self: end;
 }
 
-@position-try --pm-placed-top-first {
-  top: 0;
-  bottom: anchor(top);
-  align-self: stretch;
-  min-height: calc((100% - var(--pm-panel-below) - anchor-size(height)) / 2 - 1px);
-}
-
 @position-try --pm-placed-top-whole {
   top: 0;
   bottom: anchor(top);
   align-self: stretch;
+  min-height: calc((100% - var(--pm-panel-below) - anchor-size(height)) / 2 - 1px);
 }
 
 @position-try --pm-placed-bottom {
@@ -33,17 +27,11 @@
   align-self: start;
 }
 
-@position-try --pm-placed-bottom-first {
-  top: anchor(bottom);
-  bottom: var(--pm-panel-below);
-  align-self: stretch;
-  min-height: calc((100% - var(--pm-panel-below) - anchor-size(height)) / 2 - 1px);
-}
-
 @position-try --pm-placed-bottom-whole {
   top: anchor(bottom);
   bottom: var(--pm-panel-below);
   align-self: stretch;
+  min-height: calc((100% - var(--pm-panel-below) - anchor-size(height)) / 2 - 1px);
 }
 
 @position-try --pm-placed-left {
@@ -53,19 +41,12 @@
   justify-self: right;
 }
 
-@position-try --pm-placed-left-first {
-  right: anchor(left);
-  left: 0;
-  width: auto;
-  justify-self: stretch;
-  min-width: calc((100% - anchor-size(width)) / 2 - 1px);
-}
-
 @position-try --pm-placed-left-whole {
   right: anchor(left);
   left: 0;
   width: auto;
   justify-self: stretch;
+  min-width: calc((100% - anchor-size(width)) / 2 - 1px);
 }
 
 @position-try --pm-placed-right {
@@ -75,19 +56,12 @@
   justify-self: left;
 }
 
-@position-try --pm-placed-right-first {
-  right: 0;
-  left: anchor(right);
-  width: auto;
-  justify-self: stretch;
-  min-width: calc((100% - anchor-size(width)) / 2 - 1px);
-}
-
 @position-try --pm-placed-right-whole {
   right: 0;
   left: anchor(right);
   width: auto;
   justify-self: stretch;
+  min-width: calc((100% - anchor-size(width)) / 2 - 1px);
 }
 
 @layer pickman {
@@ -111,13 +85,11 @@
     --pm-panel-below: var(--pm-keyboard, 0px);
   }
 
+  /* The panel is as large as its content, and smaller where there is less room. */
   .pm-placed > * {
-    display: flex;
+    display: grid;
     flex: none;
-    flex-direction: column;
-    align-items: flex-start;
-    min-width: 0;
-    min-height: 0;
+    grid-template: minmax(0, max-content) / minmax(0, max-content);
   }
 
   /* What is left over behind the panel. Without anything left, the panel reaches out at the other end. */
@@ -166,14 +138,14 @@
     top: 0;
     bottom: anchor(top);
     align-self: end;
-    position-try-fallbacks: --pm-placed-bottom, --pm-placed-top-first, --pm-placed-bottom-whole;
+    position-try-fallbacks: --pm-placed-bottom, --pm-placed-top-whole, --pm-placed-bottom-whole;
   }
 
   .pm-placed[data-side="bottom"] {
     top: anchor(bottom);
     bottom: var(--pm-panel-below);
     align-self: start;
-    position-try-fallbacks: --pm-placed-top, --pm-placed-bottom-first, --pm-placed-top-whole;
+    position-try-fallbacks: --pm-placed-top, --pm-placed-bottom-whole, --pm-placed-top-whole;
   }
 
   /* On the left and on the right. */
@@ -212,19 +184,19 @@
     right: anchor(left);
     left: 0;
     justify-self: right;
-    position-try-fallbacks: --pm-placed-right, --pm-placed-left-first, --pm-placed-right-whole;
+    position-try-fallbacks: --pm-placed-right, --pm-placed-left-whole, --pm-placed-right-whole;
   }
 
   .pm-placed[data-side="right"] {
     right: 0;
     left: anchor(right);
     justify-self: left;
-    position-try-fallbacks: --pm-placed-left, --pm-placed-right-first, --pm-placed-left-whole;
+    position-try-fallbacks: --pm-placed-left, --pm-placed-right-whole, --pm-placed-left-whole;
   }
 
   /* A panel that has become shorter than all the room that it once took stays at its trigger. */
   .pm-placed[data-stands="top"] > * {
-    justify-content: flex-end;
+    align-content: end;
   }
 
   .pm-placed[data-stands="left"] {
