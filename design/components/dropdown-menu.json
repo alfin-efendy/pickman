@@ -156,7 +156,7 @@
     { "key": "ArrowUp", "does": "On the trigger: opens the menu with the last row active. In the menu: goes to the row before, with loop." },
     { "key": "Home, End", "does": "Goes to the first or the last row." },
     { "key": "A letter", "does": "Goes to the next row that starts with it, or with the word that the letters form." },
-    { "key": "ArrowRight", "does": "Opens the submenu of the active row, as Enter and Space do." },
+    { "key": "ArrowRight", "does": "Opens the submenu of the active row, as Enter and Space do. The first row of its own is active then, in Flutter too, and not the row that leads back." },
     { "key": "ArrowLeft", "does": "Closes the submenu only." },
     { "key": "Escape", "does": "Closes the submenu, or the menu when none is open, and returns the focus." },
     { "key": "Tab", "does": "Closes the menu and moves on." }
@@ -259,8 +259,19 @@
       "it": "goes to the first row of a submenu that ArrowRight opens",
       "fixture": "file",
       "do": [{ "focus": "trigger.control" }, { "key": "ArrowDown" }, { "key": "ArrowDown" }, { "key": "ArrowDown" }, { "key": "ArrowRight" }],
-      "expect": { "focus": "row/copy-link" },
-      "only": ["web", "egui"]
+      "expect": { "focus": "row/copy-link" }
+    },
+    {
+      "it": "goes to the first row of a submenu that Enter opens",
+      "fixture": "file",
+      "do": [{ "focus": "trigger.control" }, { "key": "ArrowDown" }, { "key": "ArrowDown" }, { "key": "ArrowDown" }, { "key": "Enter" }],
+      "expect": { "events": [["onOpenChange", true]], "focus": "row/copy-link" }
+    },
+    {
+      "it": "goes to the first row of a submenu that Space opens",
+      "fixture": "file",
+      "do": [{ "focus": "trigger.control" }, { "key": "ArrowDown" }, { "key": "ArrowDown" }, { "key": "ArrowDown" }, { "key": "Space" }],
+      "expect": { "events": [["onOpenChange", true]], "focus": "row/copy-link" }
     },
     {
       "it": "closes only the submenu with ArrowLeft",
@@ -290,7 +301,7 @@
   ],
   "differences": {
     "flutter": [
-      "The menu stays at its trigger. A submenu takes the place of the list, with a row to go back that carries the name of the submenu and the icon `chevron`, turned to the start."
+      "The menu stays at its trigger. A submenu takes the place of the list, with a row to go back that carries the name of the submenu and the icon `chevron`, turned to the start. After ArrowRight, Enter or Space, the first row of the submenu itself is active, and not the row to go back."
     ]
   }
 }

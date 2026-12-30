@@ -547,7 +547,7 @@ Ties a label, a control, a help text and an error together.
 | Option | Type | Default | Notes |
 |---|---|---|---|
 | `label` | text | required | Becomes the name of the control. Checkbox, Switch and Toggle keep their own label as their name. |
-| `control` | content | required | Any control of the kit. |
+| `control` | content | required | Any control of the kit but Tabs, which switch between parts of a page and have no `disabled` of their own. |
 | `description` | text | none | |
 | `error` | text | none | Takes the place of the description and makes the control invalid. |
 | `required` | yes or no | no | Announced only. |
@@ -704,7 +704,7 @@ Entries of `items`:
 - Enter, Space and ArrowDown on the trigger open it with the first row active, ArrowUp with the last. The arrow keys move with `loop`. Enter and Space press the active row. Type-ahead works. Tab closes the menu and moves on.
 - An action closes the menu. Check rows and radio rows leave it open.
 - The row of a submenu carries the icon `chevron`, 16, turned to the end. The submenu opens 100 ms after the pointer rests on that row, or with ArrowRight, Enter or Space. It stands beside the row, 8 from the panel it came from. ArrowLeft or Escape closes it. It stays open for 300 ms while the pointer moves towards it over other rows.
-- **Flutter**: the menu stays at its trigger. A submenu takes the place of the list, with a row to go back that carries the submenu's name and the icon `chevron`, turned to the start. That row is announced with the word `back` and the name: "Back, Share".
+- **Flutter**: the menu stays at its trigger. A submenu takes the place of the list, with a row to go back that carries the submenu's name and the icon `chevron`, turned to the start. That row is announced with the word `back` and the name: "Back, Share". After ArrowRight, Enter or Space, the first row of the submenu itself is active, and not the row to go back.
 - Roles menu, menuitem, menuitemcheckbox, menuitemradio. The trigger has the state expanded.
 
 Cases:
@@ -822,7 +822,7 @@ It closes the same way back, in `d160` on `out` instead of the spring. Opened fr
 - `loading` shows a Spinner of 16 instead of the chevron. The trigger keeps the focus and does not open.
 - Closed: Enter, Space, ArrowDown and ArrowUp open it. The active row is the chosen one, else the first, and with ArrowUp the last. A letter opens it and moves by type-ahead.
 - Open: the arrow keys move without `loop`, Home and End go to the ends, PageUp and PageDown move by ten rows. Enter and Space choose and close. Escape closes without a change. Tab closes without a change and moves on.
-- The focus moves to the active row and returns to the trigger on closing. It is the real focus and not an active descendant, because VoiceOver on iOS does not read that one. On opening, the chosen row is in view.
+- The focus moves to the active row and returns to the trigger on closing. It is the real focus and not an active descendant, because VoiceOver on iOS does not read that one. On opening, the chosen row is in view. Without an option, the open list itself has the focus.
 - Roles combobox with the state expanded for the trigger, listbox, and option with the state selected.
 - **Flutter**: a card from the bottom with padding 8. Its first row is `label` in `subheading`, with the height and padding of a row. The rows follow.
 - **egui**: the list's height is calculated from its rows and passed in. It is never read back from the popup, because egui remembers the size of the first opening (egui issue 5225).
