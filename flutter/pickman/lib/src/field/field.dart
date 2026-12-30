@@ -1,0 +1,286 @@
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/widgets.dart';
+
+import '../shared/field_scope.dart';
+import '../shared/look.dart';
+import '../shared/part.dart';
+import '../shared/press.dart';
+import '../shared/surface.dart';
+import '../shared/text_style.dart';
+import '../theme/moving.dart';
+import '../theme/theme.dart';
+import 'field_column.dart';
+import 'look.g.dart';
+
+/// Ties a label, a control, a help text and an error together, as in
+/// ```dart
+/// PmField(
+///   label: 'Name',
+///   description: 'Shown to the agent and in shared sessions.',
+///   control: PmInput(value: name, onValueChange: setName),
+/// )
+/// ```
+class PmField extends StatefulWidget {
+  const PmField({
+    super.key,
+    required this.label,
+    required this.control,
+    this.description,
+    this.error,
+    this.required = FieldDefaults.required,
+    this.disabled = FieldDefaults.disabled,
+  });
+
+  /// Becomes the name of the control. A Checkbox, a Switch and a Toggle keep their own label as their name.
+  final String label;
+
+  /// Any control of the kit.
+  final Widget control;
+
+  /// A help text below the control.
+  final String? description;
+
+  /// Takes the place of the [description] and makes the control invalid.
+  final String? error;
+
+  /// It is announced only.
+  final bool required;
+
+  /// Also for the control. All of the Field is dimmed once.
+  final bool disabled;
+
+  /// The [error], or null when it has no letter.
+  String? get _error => _textOf(error);
+
+  static String? _textOf(String? text) => text == '' ? null : text;
+
+  @override
+  State<PmField> createState() => _PmFieldState();
+}
+
+class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
+  static final _fade = FieldLook.errorOpacityMotion;
+  static final _way = FieldLook.errorYMotion;
+
+  /// How the error stands there. One that is there from the start is at its end.
+  late final _opacity = MovingValue(this, _fade.to!, MovingKind.look);
+  late final _y = MovingValue(this, _way.to!, MovingKind.place);
+
+  final _says = FieldControl();
+
+  /// Around the control. It never has the focus itself.
+  final _around = FocusNode(
+    debugLabel: 'PmField',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
+  late final _FocusOfControl _focus;
+
+  /// Whether the error is announced by itself, and not only with the control.
+  var _isAnnounced = false;
+
+  /// Whether that is to be decided in this frame, and how often it was open.
+  var _isDue = false;
+  var _turn = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus = _FocusOfControl(_isOfControl);
+  }
+
+  @override
+  void didUpdateWidget(PmField before) {
+    super.didUpdateWidget(before);
+    final error = widget._error;
+    if (error == before._error) return;
+    _isAnnounced = _isDue = false;
+    final turn = ++_turn;
+    if (error == null) return;
+    // Another text of an error that shows already moves nothing.
+    if (before._error == null) {
+      _opacity
+        ..jump(_fade.from!)
+        ..to(_fade.to!, _fade.transition!);
+      _y
+        ..jump(_way.from!)
+        ..to(_way.to!, _way.transition!);
+    }
+    // Whether the control says it is known one frame later: an application may move the focus there only
+    // after the frame that shows the error.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted && turn == _turn) setState(() => _isDue = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _opacity.dispose();
+    _y.dispose();
+    _focus.dispose();
+    _around.dispose();
+    _says.dispose();
+    super.dispose();
+  }
+
+  /// Whether a node belongs to the control, and not to something beside or above it, such as a Button of an
+  /// Input Group: that one has a scope of its own.
+  bool _isOfControl(FocusNode node) =>
+      node.context?.getInheritedWidgetOfExactType<FieldScope>()?.control ==
+      _says;
+
+  /// The one of a Radio Group and of a Toggle Group is the entry that Tab reaches.
+  void _pressLabel() {
+    final control = _around.traversalDescendants
+        .where(_isOfControl)
+        .firstOrNull;
+    if (control != null) PressFromLabel.on(control);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final PmField(:label, :control, :required, :disabled, _error: error) =
+        widget;
+    final theme = PmTheme.of(context);
+    final look = FieldLook(theme.colors, theme.text, theme.iconScale);
+    final description = PmField._textOf(widget.description);
+    _opacity.reduced = theme.reduced;
+    _y.reduced = theme.reduced;
+    if (_isDue) {
+      _isDue = false;
+      _isAnnounced = !_focus.hasJustCome;
+    }
+
+    return Part(
+      'root',
+      child: Opacity(
+        opacity: look.rootOpacity(states: {if (disabled) LookState.disabled}),
+        child: FieldColumn(
+          says: _says,
+          gap: look.rootGap(),
+          radioGroupGap: FieldLook.radioGroupGap,
+          label: Part('label', child: _label(look, label, disabled: disabled)),
+          control: Focus(
+            focusNode: _around,
+            includeSemantics: false,
+            child: FieldScope(
+              control: _says,
+              label: label,
+              description: description,
+              error: error,
+              required: required,
+              disabled: disabled,
+              child: control,
+            ),
+          ),
+          help: switch ((error, description)) {
+            (final error?, _) => Part('error', child: _errorText(look, error)),
+            (null, final text?) => Part(
+              'description',
+              // The control says it.
+              child: ExcludeSemantics(
+                child: _HelpText(
+                  text,
+                  look.descriptionText(),
+                  look.descriptionColor(),
+                ),
+              ),
+            ),
+            (null, null) => null,
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _label(FieldLook look, String label, {required bool disabled}) {
+    final text = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: disabled ? null : _pressLabel,
+      child: _Words(label, look.labelText(), look.labelColor()),
+    );
+    // A press on it leaves the focus to a text field that has it already.
+    return disabled ? text : TextFieldTapRegion(child: text);
+  }
+
+  Widget _errorText(FieldLook look, String error) => Semantics(
+    container: true,
+    role: _isAnnounced ? SemanticsRole.status : null,
+    label: error,
+    child: ExcludeSemantics(
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_opacity, _y]),
+        builder: (context, text) => Opacity(
+          opacity: _opacity.value,
+          child: Transform.translate(offset: Offset(0, _y.value), child: text),
+        ),
+        child: _HelpText(error, look.errorText(), look.errorColor()),
+      ),
+    ),
+  );
+}
+
+/// A text of the Field, in its own style alone.
+class _Words extends StatelessWidget {
+  const _Words(this.text, this.style, this.color, {this.features});
+
+  final String text;
+  final LookText style;
+  final Color color;
+  final List<FontFeature>? features;
+
+  @override
+  Widget build(BuildContext context) => ContentColor(
+    color: color,
+    style: style.style.copyWith(fontFeatures: features),
+    child: Text(text),
+  );
+}
+
+/// The description or the error. Its digits have equal width, because it may count while the user types.
+class _HelpText extends _Words {
+  const _HelpText(super.text, super.style, super.color)
+    : super(features: const [FontFeature.tabularFigures()]);
+}
+
+/// Knows when the focus comes to the control of a Field.
+class _FocusOfControl {
+  _FocusOfControl(this._isOfControl) {
+    FocusManager.instance.addListener(_look);
+  }
+
+  final bool Function(FocusNode node) _isOfControl;
+  var _isThere = false;
+
+  /// Whether it is there and has come since the frame before the last one.
+  bool get hasJustCome => _isThere && _frames > 0;
+
+  /// For how many more frames that holds.
+  var _frames = 0;
+
+  void _look() {
+    final node = FocusManager.instance.primaryFocus;
+    final isThere = node != null && _isOfControl(node);
+    if (isThere && !_isThere) _count(2);
+    _isThere = isThere;
+  }
+
+  void _count(int frames) {
+    _frames = frames;
+    if (frames > 0) {
+      SchedulerBinding.instance
+        ..addPostFrameCallback((_) {
+          if (_frames == frames) _count(frames - 1);
+        })
+        ..ensureVisualUpdate();
+    }
+  }
+
+  void dispose() {
+    FocusManager.instance.removeListener(_look);
+    _frames = 0;
+  }
+}

@@ -1,0 +1,963 @@
+// What the cases of design/components/input-group.json cannot say.
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman/pickman.dart';
+import 'package:pickman/src/shared/field_scope.dart';
+
+import '../shared/stage.dart';
+import '../shared/text_stage.dart';
+
+final inputGroup = find.byType(PmInputGroup);
+final input = find.byType(PmInput);
+final caret = find.byType(EditableText);
+
+Finder button(String label) =>
+    find.byWidgetPredicate((one) => one is PmButton && one.label == label);
+
+const icon = BoxIcon(key: ValueKey('icon'));
+final iconFound = find.byKey(const ValueKey('icon'));
+
+const limit = PmInput(label: 'Daily limit', value: '25');
+const wrong = PmInput(label: 'Daily limit', value: '25', invalid: true);
+const shut = PmInput(label: 'Daily limit', value: '25', disabled: true);
+
+PmButton small(String label, {VoidCallback? onPress, bool disabled = false}) =>
+    PmButton(
+      label: label,
+      size: PmButtonSize.sm,
+      variant: PmButtonVariant.secondary,
+      onPress: onPress,
+      disabled: disabled,
+    );
+
+Widget show(
+  Widget child, {
+  double width = 400,
+  bool reduced = false,
+  TextDirection direction = TextDirection.ltr,
+}) => page(
+  // A screen reader learns the direction in this way from the language of an application.
+  Semantics(
+    container: true,
+    textDirection: direction,
+    child: SizedBox(width: width, child: child),
+  ),
+  reduced: reduced,
+  direction: direction,
+);
+
+bool hasFocus(WidgetTester tester) =>
+    tester.widget<EditableText>(caret).focusNode.hasFocus;
+
+/// An Input that changes by itself, without the group around it.
+class OwnInput extends StatefulWidget {
+  const OwnInput({super.key});
+
+  @override
+  State<OwnInput> createState() => OwnInputState();
+}
+
+class OwnInputState extends State<OwnInput> {
+  var _isDisabled = false;
+
+  void disable({required bool on}) => setState(() => _isDisabled = on);
+
+  @override
+  Widget build(BuildContext context) =>
+      PmInput(label: 'Daily limit', value: '25', disabled: _isDisabled);
+}
+
+void main() {
+  group('its frame', () {
+    testWidgets('shows the focus of the Input, and not that of a Button', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        show(
+          PmInputGroup(
+            input: limit,
+            start: r'$',
+            startButtons: [small('Before')],
+            endButtons: [small('Behind')],
+          ),
+        ),
+      );
+      ({Color color, double width}) line() {
+        final first = drawnBy(inputGroup).first;
+        return (color: first.color, width: first.width ?? 0);
+      }
+
+      expect(line(), (color: light.border, width: 1.0));
+      expect(tester.getSize(inputGroup), const Size(400, 48));
+
+      await tester.tap(input);
+      await tester.pumpAndSettle();
+      expect(hasFocus(tester), isTrue);
+      expect(line(), (color: light.ring, width: 2.0));
+
+      await tab(tester);
+      await tester.pumpAndSettle();
+      expect(hasFocus(tester), isFalse);
+      expect(line(), (color: light.border, width: 1.0));
+      expect(ringOf(button('Behind')), isNotNull);
+      expect(ringOf(button('Before')), isNull);
+    });
+
+    testWidgets('shows the mouse wherever it is inside, over a Button too', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        show(
+          PmInputGroup(
+            input: limit,
+            start: r'$',
+            endIcon: icon,
+            endButtons: [small('Reset')],
+          ),
+        ),
+      );
+      final frame = tester.getRect(inputGroup);
+      final rest = fillOf(button('Reset'));
+      final mouse = await hoverOver(tester, Offset.zero);
+      Future<Color> at(Offset point) async {
+        await mouse.moveTo(point);
+        await tester.pump();
+        await tester.pumpAndSettle();
+        return drawnBy(inputGroup).first.color;
+      }
+
+      expect(await at(Offset.zero), light.border);
+      for (final point in [
+        tester.getCenter(find.text(r'$')),
+        tester.getCenter(iconFound),
+        tester.getCenter(caret),
+        frame.centerLeft + const Offset(8, 0),
+        tester.getCenter(button('Reset')),
+      ]) {
+        expect(await at(point), light.borderStrong, reason: '$point');
+      }
+      // The Button shows the mouse as well.
+      expect(fillOf(button('Reset')), isNot(rest));
+    });
+
+    testWidgets('has the error alone, and moves with all that is in it, once', (
+      tester,
+    ) async {
+      Widget at(PmInput input) => show(
+        PmInputGroup(input: input, end: 'USD', endButtons: [small('Reset')]),
+      );
+      await tester.pumpWidget(at(limit));
+      final parts = [caret, find.text('USD'), button('Reset')];
+      double x(Finder part) => tester.getTopLeft(part).dx;
+      final starts = [for (final part in parts) x(part)];
+      await tester.pumpWidget(at(wrong));
+      for (final (index, place) in [0, -6, 6, -4, 4, -2, 0].indexed) {
+        if (index > 0) await tester.pump(const Duration(milliseconds: 75));
+        for (final (index, part) in parts.indexed) {
+          expect(x(part) - starts[index], closeTo(place, 0.01));
+        }
+      }
+      await tester.pumpAndSettle();
+      expect(drawnBy(inputGroup).take(2).map((one) => one.color), [
+        light.destructiveOutline,
+        light.destructiveTintHover,
+      ]);
+      expect(drawnBy(input), isEmpty);
+      // Another text beside it moves nothing.
+      final now = x(caret);
+      await tester.pumpWidget(
+        show(
+          PmInputGroup(input: wrong, end: 'EUR', endButtons: [small('Reset')]),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 75));
+      expect(x(caret), now);
+    });
+
+    testWidgets('stands still at an error with reduced motion', (tester) async {
+      Widget at(PmInput input) =>
+          show(PmInputGroup(input: input, start: r'$'), reduced: true);
+      await tester.pumpWidget(at(limit));
+      final x = tester.getTopLeft(caret).dx;
+      await tester.pumpWidget(at(wrong));
+      for (var moment = 0; moment < 30; moment++) {
+        expect(tester.getTopLeft(caret).dx, x);
+        await tester.pump(ms16);
+      }
+      expect(drawnBy(inputGroup).first.color, light.destructiveOutline);
+    });
+  });
+
+  group('the room', () {
+    for (final direction in TextDirection.values) {
+      final isMirrored = direction == TextDirection.rtl;
+
+      /// How far a part begins and ends from the start of the group.
+      (double, double) span(WidgetTester tester, Finder part) {
+        final frame = tester.getRect(inputGroup);
+        final place = tester.getRect(part);
+        return isMirrored
+            ? (frame.right - place.right, frame.right - place.left)
+            : (place.left - frame.left, place.right - frame.left);
+      }
+
+      testWidgets(
+        'of texts and icons is 16 with gaps of 8, ${direction.name}',
+        (tester) async {
+          await tester.pumpWidget(
+            show(
+              const PmInputGroup(
+                input: limit,
+                startIcon: BoxIcon(key: ValueKey('first')),
+                start: r'$',
+                end: 'per day',
+                endIcon: icon,
+              ),
+              direction: direction,
+            ),
+          );
+          final start = span(tester, find.text(r'$'));
+          final end = span(tester, find.text('per day'));
+          expect(span(tester, find.byKey(const ValueKey('first'))), (16, 32));
+          expect(start, (40, 40 + letter));
+          expect(end, (400 - 40 - 7 * letter, 400 - 40));
+          expect(span(tester, iconFound), (400 - 32, 400 - 16));
+          expect(span(tester, input), (start.$2 + 8, end.$1 - 8));
+          // All in the middle of the frame.
+          final middle = tester.getCenter(inputGroup).dy;
+          for (final part in [
+            find.text(r'$'),
+            find.text('per day'),
+            iconFound,
+            caret,
+          ]) {
+            expect(tester.getCenter(part).dy, middle);
+          }
+        },
+      );
+
+      testWidgets('of Buttons is 4 with gaps of 4, ${direction.name}', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          show(
+            PmInputGroup(
+              input: limit,
+              startButtons: [small('A'), small('B')],
+              startIcon: const BoxIcon(key: ValueKey('first')),
+              start: r'$',
+              end: '%',
+              endIcon: icon,
+              endButtons: [small('C'), small('D')],
+            ),
+            width: 700,
+            direction: direction,
+          ),
+        );
+        final places = [
+          for (final part in [
+            button('A'),
+            button('B'),
+            find.byKey(const ValueKey('first')),
+            find.text(r'$'),
+            input,
+            find.text('%'),
+            iconFound,
+            button('C'),
+            button('D'),
+          ])
+            span(tester, part),
+        ];
+        expect(places.first.$1, 4);
+        expect(places.last.$2, 700 - 4);
+        expect(
+          [
+            for (var at = 1; at < places.length; at++)
+              places[at].$1 - places[at - 1].$2,
+          ],
+          [4, 4, 4, 8, 8, 4, 4, 4],
+        );
+      });
+    }
+
+    testWidgets('is 208 where the parent sets no limit', (tester) async {
+      await tester.pumpWidget(
+        page(
+          const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [PmInputGroup(input: limit, start: r'$')],
+          ),
+        ),
+      );
+      expect(tester.getSize(inputGroup), const Size(208, 48));
+    });
+
+    testWidgets('leaves the texts at most a half, the first one first', (
+      tester,
+    ) async {
+      Future<(double, double, double)> widths(
+        String start,
+        String end, {
+        double width = 400,
+      }) async {
+        await tester.pumpWidget(
+          show(
+            PmInputGroup(input: limit, start: start, end: end),
+            width: width,
+          ),
+        );
+        return (
+          tester.getSize(find.text(start)).width,
+          tester.getSize(input).width,
+          tester.getSize(find.text(end)).width,
+        );
+      }
+
+      // Two paddings of 16 and two gaps of 8 leave 352, of which 176 are for the texts.
+      expect(await widths('A' * 5, 'B' * 5), (70.0, 212.0, 70.0));
+      expect(await widths('A' * 5, 'B' * 20), (70.0, 176.0, 106.0));
+      expect(await widths('A' * 20, 'B' * 5), (176.0, 176.0, 0.0));
+      // 80 for the texts.
+      expect(await widths('A', 'B' * 20, width: 208), (14.0, 80.0, 66.0));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('of a text that is cut keeps all of it for a screen reader', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      const end = 'per day, for this project only';
+      await tester.pumpWidget(
+        show(
+          const PmInputGroup(input: limit, start: r'$', end: end),
+          width: 208,
+        ),
+      );
+      final text = tester.widget<RichText>(
+        find.descendant(of: find.text(end), matching: find.byType(RichText)),
+      );
+      expect((text.maxLines, text.overflow), (1, TextOverflow.ellipsis));
+      expect(announcedAs(tester, 'Daily limit').hint, r'$ ' + end);
+      expect(allAnnouncedAs(tester, end), isEmpty);
+      semantics.dispose();
+    });
+
+    testWidgets('holds its Buttons at 200% in a narrow window', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final all = [small('Go'), small('Replace the key')];
+      await tester.pumpWidget(
+        page(Row(mainAxisSize: MainAxisSize.min, children: [all.first])),
+      );
+      final natural = tester.getSize(button('Go')).width;
+      await tester.pumpWidget(
+        show(
+          PmInputGroup(
+            input: limit,
+            endIcon: icon,
+            end: 'per day',
+            endButtons: all,
+          ),
+          width: 240,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final frame = tester.getRect(inputGroup);
+      // The short one keeps its width, and the long one gives way.
+      expect(tester.getSize(button('Go')).width, natural);
+      expect(tester.getRect(button('Go')).left, greaterThan(frame.left));
+      expect(tester.getRect(button('Replace the key')).right, frame.right - 4);
+      expect(tester.getSize(button('Replace the key')).width, greaterThan(48));
+    });
+
+    testWidgets('grows with the text of the user', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        show(const PmInputGroup(input: limit, start: r'$', endIcon: icon)),
+      );
+      expect(tester.getSize(inputGroup).height, 3 * line);
+      expect(tester.getSize(find.text(r'$')), const Size(3 * letter, 3 * line));
+      // The icon is drawn larger, and leaves 16 behind it.
+      final drawn = MatrixUtils.transformRect(
+        tester.renderObject<RenderBox>(iconFound).getTransformTo(null),
+        Offset.zero & tester.getSize(iconFound),
+      );
+      expect(drawn.width, greaterThan(16 * 2));
+      expect(drawn.right, tester.getRect(inputGroup).right - 16);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('a press beside the text', () {
+    testWidgets('gives the Input the focus, on a text, an icon and free room', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        show(
+          PmInputGroup(
+            input: limit,
+            start: r'$',
+            end: 'per day',
+            endIcon: icon,
+            startButtons: [small('Before')],
+          ),
+        ),
+      );
+      final frame = tester.getRect(inputGroup);
+      final start = tester.getRect(find.text(r'$'));
+      for (final (name, point) in [
+        ('the start', start.center),
+        ('the end', tester.getCenter(find.text('per day'))),
+        ('the icon', tester.getCenter(iconFound)),
+        ('the padding', frame.centerRight - const Offset(8, 0)),
+        ('above a text', Offset(start.center.dx, frame.top + 2)),
+        ('a gap', start.centerRight + const Offset(4, 0)),
+      ]) {
+        await tester.tapAt(point);
+        await tester.pump();
+        expect(hasFocus(tester), isTrue, reason: name);
+        expect(tester.testTextInput.isVisible, isTrue, reason: name);
+        expect(
+          tester.shown.selection,
+          const TextSelection.collapsed(offset: 2),
+        );
+        FocusManager.instance.primaryFocus!.unfocus();
+        await tester.pump();
+        expect(hasFocus(tester), isFalse);
+      }
+    }, variant: TargetPlatformVariant.all());
+
+    testWidgets('leaves the caret where it was, and nothing selected', (
+      tester,
+    ) async {
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      final told = <bool>[];
+      await tester.pumpWidget(
+        show(
+          PmInputGroup(
+            input: PmInput(label: 'Limit', value: '2500', focusNode: focus),
+            end: 'per day',
+          ),
+        ),
+      );
+      await tester.tapAt(tester.letterAt(1));
+      await tester.pump(kDoubleTapTimeout);
+      expect(tester.shown.selection.extentOffset, 1);
+      focus.addListener(() => told.add(focus.hasFocus));
+      for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
+        await tester.tap(find.text('per day'), kind: kind);
+        await tester.pump(kDoubleTapTimeout);
+        expect(
+          tester.shown.selection,
+          const TextSelection.collapsed(offset: 1),
+        );
+      }
+      tester.editable.userUpdateTextEditingValue(
+        tester.shown.copyWith(
+          selection: const TextSelection(baseOffset: 0, extentOffset: 3),
+        ),
+        SelectionChangedCause.keyboard,
+      );
+      await tester.tap(find.text('per day'), kind: PointerDeviceKind.mouse);
+      await tester.pump(kDoubleTapTimeout);
+      expect(tester.shown.selection, const TextSelection.collapsed(offset: 3));
+      // It had the focus all the time.
+      expect(told, isEmpty);
+    }, variant: TargetPlatformVariant.all());
+
+    testWidgets('works on a read-only Input, and not on a disabled one', (
+      tester,
+    ) async {
+      Widget at({bool readOnly = false, bool disabled = false}) => show(
+        PmInputGroup(
+          input: PmInput(
+            label: 'API key',
+            value: 'hk',
+            readOnly: readOnly,
+            disabled: disabled,
+          ),
+          end: 'per day',
+        ),
+      );
+      await tester.pumpWidget(at(disabled: true));
+      await tester.tap(find.text('per day'), warnIfMissed: false);
+      await tester.pump();
+      expect(hasFocus(tester), isFalse);
+      await tester.pumpWidget(at(readOnly: true));
+      await tester.tap(find.text('per day'), warnIfMissed: false);
+      await tester.pump();
+      expect(hasFocus(tester), isTrue);
+    });
+
+    testWidgets('gives the focus to its own Input of two', (tester) async {
+      await tester.pumpWidget(
+        show(
+          const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PmInputGroup(
+                input: PmInput(label: 'One', value: '1'),
+                end: 'a',
+              ),
+              PmInputGroup(
+                input: PmInput(label: 'Two', value: '2'),
+                end: 'b',
+              ),
+            ],
+          ),
+        ),
+      );
+      List<bool> focus() => [
+        for (final one in tester.widgetList<EditableText>(caret))
+          one.focusNode.hasFocus,
+      ];
+      await tester.tap(find.text('b'), warnIfMissed: false);
+      await tester.pump();
+      expect(focus(), [false, true]);
+      await tester.tap(find.text('a'), warnIfMissed: false);
+      await tester.pump();
+      expect(focus(), [true, false]);
+    });
+  });
+
+  group('a disabled Input', () {
+    testWidgets('dims the frame once with all in it, and stops its Buttons', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final told = <String>[];
+      Widget at(PmInput input) => show(
+        PmInputGroup(
+          input: input,
+          start: r'$',
+          startButtons: [small('Before', onPress: () => told.add('Before'))],
+          endButtons: [
+            small('Behind', onPress: () => told.add('Behind')),
+            small('Off', disabled: true),
+          ],
+        ),
+      );
+      await tester.pumpWidget(at(shut));
+      await tester.pumpAndSettle();
+      expect(dimsOf(tester, inputGroup), [PmOpacity.base.disabled]);
+      for (final label in ['Before', 'Behind']) {
+        await tester.tap(button(label), warnIfMissed: false);
+        await tab(tester);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pump();
+        final data = announcedAs(tester, label);
+        expect(data.flagsCollection.isEnabled.toBoolOrNull(), isFalse);
+        expect(data.hasAction(SemanticsAction.tap), isFalse);
+      }
+      expect(told, isEmpty);
+      expect(focusedLabel(tester), isNull);
+
+      // As soon as the Input is there again, they are too. The one that is disabled itself dims itself.
+      await tester.pumpWidget(at(limit));
+      expect(dimsOf(tester, button('Before')), isEmpty);
+      expect(dimsOf(tester, button('Off')), [PmOpacity.base.disabled]);
+      await tester.tap(button('Before'));
+      await tester.tap(button('Behind'));
+      await tester.pump();
+      expect(told, ['Before', 'Behind']);
+      semantics.dispose();
+    });
+
+    for (final (name, wrap) in <(String, Widget Function(Widget))>[
+      ('alone', (child) => child),
+      (
+        'which is built last',
+        (child) => LayoutBuilder(builder: (_, _) => child),
+      ),
+    ]) {
+      testWidgets('stops them in the first frame, $name', (tester) async {
+        final semantics = tester.ensureSemantics();
+        final told = <String>[];
+        await tester.pumpWidget(
+          show(
+            PmInputGroup(
+              input: wrap(shut),
+              startButtons: [
+                small('Before', onPress: () => told.add('Before')),
+              ],
+              endButtons: [small('Behind', onPress: () => told.add('Behind'))],
+            ),
+          ),
+        );
+        for (final label in ['Before', 'Behind']) {
+          await tester.tap(button(label), warnIfMissed: false);
+          expect(
+            announcedAs(tester, label).hasAction(SemanticsAction.tap),
+            isFalse,
+            reason: label,
+          );
+        }
+        expect(told, isEmpty);
+        await tab(tester);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(told, isEmpty);
+        expect(focusedLabel(tester), isNull);
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('stops them in the frame in which it becomes one', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final told = <String>[];
+      final own = GlobalKey<OwnInputState>();
+      Widget at(Widget input) => show(
+        PmInputGroup(
+          input: input,
+          startButtons: [small('Before', onPress: () => told.add('Before'))],
+          endButtons: [small('Behind', onPress: () => told.add('Behind'))],
+        ),
+      );
+      Future<void> tryBoth({required bool works}) async {
+        for (final label in ['Before', 'Behind']) {
+          await tester.tap(button(label), warnIfMissed: false);
+          expect(
+            announcedAs(tester, label).hasAction(SemanticsAction.tap),
+            works,
+            reason: label,
+          );
+        }
+        expect(told, works ? ['Before', 'Behind'] : isEmpty);
+        told.clear();
+      }
+
+      // The application gives another Input.
+      await tester.pumpWidget(at(limit));
+      await tryBoth(works: true);
+      await tester.pumpWidget(at(shut));
+      await tryBoth(works: false);
+
+      // The Input changes by itself, and the group is not built again with it.
+      await tester.pumpWidget(at(OwnInput(key: own)));
+      await tester.pumpAndSettle();
+      await tryBoth(works: true);
+      own.currentState!.disable(on: true);
+      await tester.pump();
+      await tryBoth(works: false);
+      await tester.pumpAndSettle();
+      await tryBoth(works: false);
+      own.currentState!.disable(on: false);
+      await tester.pumpAndSettle();
+      await tryBoth(works: true);
+      semantics.dispose();
+    });
+
+    testWidgets('is one in a disabled Field too, which dims it', (
+      tester,
+    ) async {
+      final told = <String>[];
+      Widget at({required bool disabled, PmInput input = limit}) => page(
+        FieldScope(
+          label: 'Daily limit',
+          disabled: disabled,
+          child: SizedBox(
+            width: 400,
+            child: PmInputGroup(
+              input: input,
+              startButtons: [
+                small('Before', onPress: () => told.add('Before')),
+              ],
+              endButtons: [small('Behind', onPress: () => told.add('Behind'))],
+            ),
+          ),
+        ),
+      );
+      for (final input in [limit, shut]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(at(disabled: true, input: input));
+        await tester.tap(button('Before'), warnIfMissed: false);
+        await tester.tap(button('Behind'), warnIfMissed: false);
+        expect(told, isEmpty);
+        expect(dimsOf(tester, inputGroup), isEmpty);
+      }
+      await tester.pumpWidget(at(disabled: false));
+      await tester.tap(button('Before'));
+      expect(told, ['Before']);
+      // A finger that is down when the Field shuts presses nothing.
+      told.clear();
+      final finger = await tester.startGesture(
+        tester.getCenter(button('Behind')),
+      );
+      await tester.pumpWidget(at(disabled: true));
+      await finger.up();
+      await tester.pump();
+      expect(told, isEmpty);
+    });
+
+    testWidgets('takes the focus from a Button of the group', (tester) async {
+      final semantics = tester.ensureSemantics();
+      Widget at(PmInput input) =>
+          show(PmInputGroup(input: input, endButtons: [small('Reset')]));
+      await tester.pumpWidget(at(limit));
+      await tab(tester);
+      await tab(tester);
+      expect(focusedLabel(tester), 'Reset');
+      await tester.pumpWidget(at(shut));
+      await tester.pump();
+      expect(focusedLabel(tester), isNull);
+      semantics.dispose();
+    });
+  });
+
+  group('a screen reader', () {
+    testWidgets('gets both texts with the Input, and nothing with a Button', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        page(
+          FieldScope(
+            label: 'Daily limit',
+            description: 'Sessions stop at this amount.',
+            error: 'Enter an amount.',
+            required: true,
+            child: SizedBox(
+              width: 400,
+              child: PmInputGroup(
+                input: const PmInput(value: '25'),
+                start: r'$',
+                end: 'per day',
+                startButtons: [small('Before')],
+                endButtons: [small('Reset')],
+              ),
+            ),
+          ),
+        ),
+      );
+      final field = announcedAs(tester, 'Daily limit');
+      expect(field.hint, r'$ per day Enter an amount.');
+      expect(field.validationResult, SemanticsValidationResult.invalid);
+      expect(field.flagsCollection.isRequired.toBoolOrNull(), isTrue);
+      for (final label in ['Before', 'Reset']) {
+        final data = announcedAs(tester, label);
+        expect(data.hint, '');
+        expect(data.validationResult, SemanticsValidationResult.none);
+        expect(data.flagsCollection.isRequired.toBoolOrNull(), isNull);
+        expect(data.flagsCollection.isEnabled.toBoolOrNull(), isTrue);
+      }
+      // Nothing beside these three speaks.
+      expect([
+        for (final node in allAnnounced(tester))
+          if (node.label.isNotEmpty) node.label,
+      ], unorderedEquals(['Before', 'Daily limit', 'Reset']));
+      semantics.dispose();
+    });
+
+    testWidgets('gets nothing of a text that is empty', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        show(
+          const PmInputGroup(
+            input: limit,
+            start: '',
+            end: '',
+            startButtons: [],
+            endButtons: [],
+          ),
+        ),
+      );
+      expect(tester.getSize(input).width, 400 - 2 * 16);
+      expect(announcedAs(tester, 'Daily limit').hint, '');
+      semantics.dispose();
+    });
+
+    for (final direction in TextDirection.values) {
+      testWidgets('and Tab go as one sees it, ${direction.name}', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await tester.pumpWidget(
+          show(
+            PmInputGroup(
+              input: limit,
+              start: r'$',
+              startButtons: [small('One'), small('Two')],
+              endButtons: [small('Three'), small('Four')],
+            ),
+            width: 700,
+            direction: direction,
+          ),
+        );
+        const order = ['One', 'Two', 'Daily limit', 'Three', 'Four'];
+        final byTab = <String?>[];
+        for (final _ in order) {
+          await tab(tester);
+          byTab.add(focusedLabel(tester));
+        }
+        expect(byTab, order);
+        expect([
+          for (final node in tester.semantics.simulatedAccessibilityTraversal())
+            node.label,
+        ], order);
+        final places = [
+          for (final label in order)
+            tester.getCenter(label == 'Daily limit' ? input : button(label)).dx,
+        ];
+        final sorted = [...places]..sort();
+        expect(
+          places,
+          direction == TextDirection.ltr ? sorted : sorted.reversed,
+        );
+        semantics.dispose();
+      });
+    }
+  });
+
+  group('what changes in it', () {
+    testWidgets('leaves the focus and the text alone', (tester) async {
+      final semantics = tester.ensureSemantics();
+      Widget bare() =>
+          show(PmInputGroup(input: limit, endButtons: [small('Reset')]));
+      await tester.pumpWidget(bare());
+      await tester.tapAt(tester.letterAt(1));
+      await tester.pump(kDoubleTapTimeout);
+      final state = tester.editable;
+      // Everything that can come beside it.
+      await tester.pumpWidget(
+        show(
+          PmInputGroup(
+            input: limit,
+            start: r'$',
+            startIcon: const BoxIcon(),
+            startButtons: [small('Before')],
+            end: 'per day',
+            endIcon: icon,
+            endButtons: [small('Reset')],
+          ),
+          width: 600,
+        ),
+      );
+      expect(tester.editable, same(state));
+      expect(hasFocus(tester), isTrue);
+      expect(tester.shown.selection, const TextSelection.collapsed(offset: 1));
+      await tab(tester);
+      expect(focusedLabel(tester), 'Reset');
+      // The Button keeps its focus when the text before it goes.
+      await tester.pumpWidget(bare());
+      await tester.pump();
+      expect(focusedLabel(tester), 'Reset');
+      semantics.dispose();
+    });
+
+    testWidgets('may be the Input, whose state the frame takes over', (
+      tester,
+    ) async {
+      final told = <String>[];
+      Widget at(String name, {bool invalid = false, bool disabled = false}) =>
+          show(
+            PmInputGroup(
+              input: PmInput(
+                key: ValueKey(name),
+                label: name,
+                invalid: invalid,
+                disabled: disabled,
+              ),
+              end: 'per day',
+              endButtons: [small('Reset', onPress: () => told.add(name))],
+            ),
+          );
+      await tester.pumpWidget(at('one'));
+      await tester.tap(input);
+      await tester.pumpAndSettle();
+      expect(drawnBy(inputGroup).first.color, light.ring);
+      // Nothing of the first one is left, from the first frame of the second one on.
+      await tester.pumpWidget(at('two', disabled: true));
+      await tester.tap(button('Reset'), warnIfMissed: false);
+      expect(told, isEmpty);
+      await tester.pumpAndSettle();
+      expect(drawnBy(inputGroup).first.color, light.border);
+      // The Buttons work from the first frame of the third one on.
+      await tester.pumpWidget(at('three', invalid: true));
+      final x = tester.getTopLeft(caret).dx;
+      await tester.tap(button('Reset'));
+      expect(told, ['three']);
+      for (var moment = 0; moment < 30; moment++) {
+        await tester.pump(ms16);
+        expect(tester.getTopLeft(caret).dx, x);
+      }
+      await tester.tap(find.text('per day'), warnIfMissed: false);
+      await tester.pump();
+      expect(hasFocus(tester), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('may be the focus node of the Input', (tester) async {
+      final nodes = [FocusNode(), FocusNode()];
+      addTearDown(() {
+        for (final node in nodes) {
+          node.dispose();
+        }
+      });
+      Widget at(FocusNode node) => show(
+        PmInputGroup(
+          input: PmInput(label: 'Limit', value: '25', focusNode: node),
+          end: 'per day',
+        ),
+      );
+      Future<void> press() async {
+        await tester.tap(find.text('per day'), warnIfMissed: false);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.pumpWidget(at(nodes[0]));
+      await press();
+      expect(nodes[0].hasFocus, isTrue);
+      await tester.pumpWidget(at(nodes[1]));
+      await tester.pumpAndSettle();
+      expect(nodes[1].hasFocus, isTrue);
+      expect(drawnBy(inputGroup).first.color, light.ring);
+      nodes[1].unfocus();
+      await tester.pumpAndSettle();
+      expect(drawnBy(inputGroup).first.color, light.border);
+      await press();
+      expect(nodes[1].hasFocus, isTrue);
+      expect(nodes[0].hasFocus, isFalse);
+    });
+
+    testWidgets('may be all of it, in the middle of a movement', (
+      tester,
+    ) async {
+      final key = GlobalKey();
+      Widget at(Alignment place, PmInput input) => page(
+        Align(
+          key: ValueKey(place),
+          alignment: place,
+          child: SizedBox(
+            width: 400,
+            child: PmInputGroup(
+              key: key,
+              input: input,
+              startButtons: [small('Before')],
+              end: 'per day',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(at(Alignment.topLeft, limit));
+      final x = tester.getTopLeft(caret).dx;
+      await tester.pumpWidget(at(Alignment.topLeft, wrong));
+      await tester.pump(const Duration(milliseconds: 75));
+      // Into another place, where it goes on.
+      await tester.pumpWidget(at(Alignment.bottomLeft, wrong));
+      expect(tester.getTopLeft(caret).dx - x, closeTo(-6, 0.01));
+      await tester.pump(const Duration(milliseconds: 75));
+      expect(tester.getTopLeft(caret).dx - x, closeTo(6, 0.01));
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

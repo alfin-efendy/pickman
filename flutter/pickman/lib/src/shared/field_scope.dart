@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 class FieldScope extends InheritedWidget {
   const FieldScope({
     super.key,
+    this.control,
     this.label,
     this.description,
     this.error,
@@ -18,6 +19,9 @@ class FieldScope extends InheritedWidget {
     this.disabled = false,
     required super.child,
   });
+
+  /// What the control tells the Field. Null in a scope that belongs to no Field.
+  final FieldControl? control;
 
   final String? label;
   final String? description;
@@ -46,9 +50,75 @@ class FieldScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(FieldScope before) =>
+      control != before.control ||
       label != before.label ||
       description != before.description ||
       error != before.error ||
       required != before.required ||
       disabled != before.disabled;
+}
+
+/// What the control in a Field tells the Field about itself, through [TakesFieldLabel]. The control is
+/// anywhere below the Field, also in a widget of the application. It tells while it is built, or laid out, so
+/// a listener may only mark what is laid out or read afterwards.
+class FieldControl extends ChangeNotifier {
+  /// Each control that takes the label, and whether it is a Radio Group.
+  final _takers = <Object, bool>{};
+
+  /// Whether the label is the name of the control. Else the control has a name of its own.
+  bool get takesLabel => _takers.isNotEmpty;
+
+  /// Whether it is a Radio Group, which stands further from the texts.
+  bool get isRadioGroup => _takers.containsValue(true);
+
+  void _tell(Object taker, {required bool isRadioGroup}) {
+    if (_takers[taker] == isRadioGroup) return;
+    _takers[taker] = isRadioGroup;
+    notifyListeners();
+  }
+
+  void _leave(Object taker) {
+    if (_takers.remove(taker) != null) notifyListeners();
+  }
+}
+
+/// Stands around a control that has [FieldScope.label] as its name, and tells the Field so. The Field then
+/// says its label no second time.
+class TakesFieldLabel extends StatefulWidget {
+  const TakesFieldLabel({
+    super.key,
+    this.isRadioGroup = false,
+    required this.child,
+  });
+
+  final bool isRadioGroup;
+  final Widget child;
+
+  @override
+  State<TakesFieldLabel> createState() => _TakesFieldLabelState();
+}
+
+class _TakesFieldLabelState extends State<TakesFieldLabel> {
+  FieldControl? _control;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final control = FieldScope.of(context).control;
+    if (control != _control) _control?._leave(this);
+    _control = control;
+    control?._tell(this, isRadioGroup: widget.isRadioGroup);
+  }
+
+  /// At once and not in [dispose], which comes after the frame is laid out. Where this only moves to another
+  /// place, [didChangeDependencies] follows.
+  @override
+  void deactivate() {
+    _control?._leave(this);
+    _control = null;
+    super.deactivate();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

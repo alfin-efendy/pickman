@@ -81,16 +81,6 @@ class _RenderLabelText extends RenderExcludeSemantics {
 }
 
 class _PmLabelState extends State<PmLabel> {
-  void _press() {
-    final control = widget.control;
-    if (control == null) return;
-    control.requestFocus();
-    // A Checkbox and a Switch take the press too.
-    if (control.context case final context?) {
-      Actions.maybeInvoke(context, const PressFromLabel());
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final PmLabel(:text, :control, :disabled) = widget;
@@ -109,7 +99,9 @@ class _PmLabelState extends State<PmLabel> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
-            onTap: disabled || control == null ? null : _press,
+            onTap: disabled || control == null
+                ? null
+                : () => PressFromLabel.on(control),
             child: Opacity(
               opacity: look.textOpacity(
                 states: {if (disabled) LookState.disabled},

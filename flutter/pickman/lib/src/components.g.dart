@@ -39,7 +39,7 @@ export 'checkbox/checkbox.dart' show PmCheckbox;
 // end of Dropdown Menu
 
 // Field
-// not built yet
+export 'field/field.dart' show PmField;
 // end of Field
 
 // Input
@@ -48,7 +48,7 @@ export 'input/look.g.dart' show PmInputKind;
 // end of Input
 
 // Input Group
-// not built yet
+export 'input_group/input_group.dart' show PmInputGroup;
 // end of Input Group
 
 // Item

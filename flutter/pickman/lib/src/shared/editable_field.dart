@@ -386,6 +386,7 @@ class _EditableFieldState extends State<EditableField>
     final field = FieldScope.of(context);
     final name = field.label ?? widget.label;
     final isInvalid = widget.invalid || field.error != null;
+    final hints = [?InputGroupScope.textsAround(context), ?field.hint];
     _isDisabled = disabled || field.disabled;
     _focus.canRequestFocus = !_isDisabled;
     _follow();
@@ -418,39 +419,45 @@ class _EditableFieldState extends State<EditableField>
 
     return Part(
       'control',
-      child: PressArea(
-        least: _pressArea,
-        control: widget.focusNode,
-        child: NamedByLabel(
+      child: TakesFieldLabel(
+        child: PressArea(
+          least: _pressArea,
           control: widget.focusNode,
-          properties: SemanticsProperties(
-            label: name,
-            hint: field.hint,
-            isRequired: field.required ? true : null,
-            validationResult: isInvalid
-                ? SemanticsValidationResult.invalid
-                : SemanticsValidationResult.none,
-          ),
-          child: Semantics(
-            enabled: !_isDisabled,
-            onTap: _isDisabled ? null : _takeCaret,
-            onFocus: _isDisabled ? null : _takeCaret,
-            child: TextFieldTapRegion(
-              child: IgnorePointer(
-                ignoring: _isDisabled,
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.text,
-                  child: _gestures.buildGestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    child: group == null
-                        ? TextFrame(look: frame, states: states, child: content)
-                        // Its press area is as high as the frame of the group.
-                        : ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: frame.height,
+          child: NamedByLabel(
+            control: widget.focusNode,
+            properties: SemanticsProperties(
+              label: name,
+              hint: hints.isEmpty ? null : hints.join(' '),
+              isRequired: field.required ? true : null,
+              validationResult: isInvalid
+                  ? SemanticsValidationResult.invalid
+                  : SemanticsValidationResult.none,
+            ),
+            child: Semantics(
+              enabled: !_isDisabled,
+              onTap: _isDisabled ? null : _takeCaret,
+              onFocus: _isDisabled ? null : _takeCaret,
+              child: TextFieldTapRegion(
+                child: IgnorePointer(
+                  ignoring: _isDisabled,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.text,
+                    child: _gestures.buildGestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      child: group == null
+                          ? TextFrame(
+                              look: frame,
+                              states: states,
+                              child: content,
+                            )
+                          // Its press area is as high as the frame of the group.
+                          : ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: frame.height,
+                              ),
+                              child: content,
                             ),
-                            child: content,
-                          ),
+                    ),
                   ),
                 ),
               ),

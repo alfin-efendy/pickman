@@ -79,14 +79,28 @@ class GroupedInput extends ChangeNotifier {
 /// Tells an Input that an Input Group stands around it. The Input then draws no frame and no padding, does
 /// not move at an error and does not dim itself: the group does all of it, with what [input] says.
 class InputGroupScope extends InheritedWidget {
-  const InputGroupScope({super.key, required this.input, required super.child});
+  const InputGroupScope({
+    super.key,
+    required this.input,
+    this.texts,
+    required super.child,
+  });
 
   final GroupedInput input;
 
+  /// What the group shows before and behind the text of the Input, which is announced with it.
+  final String? texts;
+
   /// The one around [context], or null without an Input Group.
-  static GroupedInput? of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<InputGroupScope>()?.input;
+  static GroupedInput? of(BuildContext context) => _around(context)?.input;
+
+  /// The [texts] of the group around [context].
+  static String? textsAround(BuildContext context) => _around(context)?.texts;
+
+  static InputGroupScope? _around(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<InputGroupScope>();
 
   @override
-  bool updateShouldNotify(InputGroupScope before) => input != before.input;
+  bool updateShouldNotify(InputGroupScope before) =>
+      input != before.input || texts != before.texts;
 }

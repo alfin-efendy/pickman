@@ -205,6 +205,15 @@ class _PressableState extends State<Pressable> with FocusFromKey {
 /// [Pressable.changesByLabel] takes it from the context of its focus node.
 class PressFromLabel extends Intent {
   const PressFromLabel();
+
+  /// What a press on the Label of the control with this focus node does: the control gets the focus, and a
+  /// Checkbox and a Switch take the press too.
+  static void on(FocusNode control) {
+    control.requestFocus();
+    if (control.context case final context?) {
+      Actions.maybeInvoke(context, const PressFromLabel());
+    }
+  }
 }
 
 /// Tells whether the keyboard brought the focus: only then the focus line shows. Whoever mixes it in
