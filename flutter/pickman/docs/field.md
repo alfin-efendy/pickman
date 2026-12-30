@@ -35,7 +35,13 @@ PmField(
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Field;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Field::new("Name")
+    .description("Shown to the agent and in shared sessions.")
+    .show(ui, |ui| Input::new(&mut name).show(ui));
+```
 
 ## Parts
 

@@ -37,7 +37,16 @@ PmInputGroup(
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::InputGroup;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+InputGroup::new().start("$").end("per day").show(ui, |ui| {
+    Input::new(&mut limit)
+        .label("Daily limit")
+        .kind(InputKind::Decimal)
+        .show(ui)
+});
+```
 
 ## Parts
 

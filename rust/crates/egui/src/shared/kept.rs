@@ -15,12 +15,13 @@ pub(crate) fn kept<T: Any + Clone + Send + Sync>(ctx: &Context, id: Id) -> Optio
 
 /// Remembers a value until the end of the next frame. It counts for this window alone, because an application
 /// may give a control one id in two of them. What a frame does not keep once more is gone behind it, so an
-/// entry or a panel that is no longer drawn leaves nothing.
+/// entry or a panel that is no longer drawn leaves nothing. Of a frame that egui draws several times, the last pass
+/// decides: what only a pass has drawn that nobody gets to see was not there.
 pub(crate) fn keep<T: Any + Clone + Send + Sync>(ctx: &Context, id: Id, value: T) {
     let kept = ctx.plugin_or_default::<Kept>();
     let key = (ctx.viewport_id(), id, TypeId::of::<T>());
-    let frame = ctx.cumulative_frame_nr();
-    kept.lock().values.insert(key, (frame, Box::new(value)));
+    let pass = ctx.cumulative_pass_nr();
+    kept.lock().values.insert(key, (pass, Box::new(value)));
 }
 
 /// A value that egui itself needs between frames, such as the empty state by which it knows that a text field
@@ -51,7 +52,7 @@ type Key = (ViewportId, Id, TypeId);
 
 #[derive(Default)]
 struct Kept {
-    /// With the last frame that kept them.
+    /// With the last pass that kept them.
     values: HashMap<Key, (u64, Box<dyn Any + Send + Sync>)>,
 }
 
@@ -66,12 +67,12 @@ impl Plugin for Kept {
             // The frame is drawn once more, and that pass may keep more.
             return;
         }
-        let (window, frame) = (ctx.viewport_id(), ctx.cumulative_frame_nr());
+        let (window, pass) = (ctx.viewport_id(), ctx.cumulative_pass_nr());
         let mut gone = Vec::new();
         ctx.input(|input| {
             self.values.retain(|(of, id, _), (kept, value)| {
                 let stays = if *of == window {
-                    *kept == frame
+                    *kept == pass
                 } else {
                     input.raw.viewports.contains_key(of)
                 };

@@ -5,7 +5,7 @@ use egui::{CornerRadius, Id, Key, Rect, Role, Sense, Ui, Vec2, WidgetInfo, pos2,
 
 use crate::shared::look::{Choices, States};
 use crate::shared::{
-    FieldScope, PressOptions, PressScale, Surface, fading, moved, part, pressable, take_room,
+    FieldScope, PressOptions, PressScale, Surface, fading, moved, name_of, part, pressable_as, take_room,
 };
 use crate::theme::{Theme, color32};
 use look::{SwitchAnswer, SwitchEvent};
@@ -59,7 +59,8 @@ impl<'a> Switch<'a> {
             by_label: true,
             ..PressOptions::new(look::press_area())
         };
-        let press = pressable(ui, id, rect, options);
+        let name = name_of(self.id, Some(&self.label), &field);
+        let press = pressable_as(ui, id, rect, options, name);
         let (mut response, states) = (press.response, press.states);
         if press.fires {
             *self.checked = !*self.checked;
