@@ -3,6 +3,8 @@
 
   import type { Attachment } from "svelte/attachments"
 
+  import { rootOf } from "../shared/held-press"
+  import { leadsTo } from "../shared/label-press"
   import type { Props, Rest } from "../shared/rest"
   import { labelDefaults, type LabelOptions } from "./look"
 
@@ -10,9 +12,6 @@
 
   const uid = $props.id()
   const own = $derived(id ?? uid)
-
-  /** Nobody has used a key, so the entry shows no focus line. */
-  const BY_PRESS = { focusVisible: false } as FocusOptions
 
   /** What takes the name in the control with this id. That of Tabs stands around both the list and the panel. */
   function controlIn(root: Document | ShadowRoot, id: string): HTMLElement | null {
@@ -78,25 +77,10 @@
     }
   }
 
-  /**
-   * The browser presses the control by itself, which is right for a Checkbox and a Switch, and gives the focus
-   * to a field. Everything else only gets the focus: a group at its entry in the order of Tab, and a button
-   * without being pressed.
-   */
-  const leads: Attachment<HTMLElement> = (element) => {
-    const press = (event: MouseEvent) => {
-      if (disabled) return event.preventDefault()
-      const target =
-        control === undefined ? null : controlIn(element.getRootNode() as Document | ShadowRoot, control)
-      if (!target || target.matches("[role=checkbox], [role=switch], input, textarea, select")) return
-      event.preventDefault()
-      const isGroup = target.matches("[role=radiogroup], [role=group], [role=tablist]")
-      const entry = isGroup ? target.querySelector<HTMLElement>("[tabindex='0']:enabled") : target
-      entry?.focus(BY_PRESS)
-    }
-    element.addEventListener("click", press)
-    return () => element.removeEventListener("click", press)
-  }
+  const leads = leadsTo(
+    (label) => (control === undefined ? null : controlIn(rootOf(label), control)),
+    () => disabled,
+  )
 </script>
 
 <label

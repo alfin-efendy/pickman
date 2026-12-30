@@ -7,17 +7,19 @@ import { boxOf, hasArea, isClear, isClippedAway, isDrawn, isShown, meet, type Bo
 
 /**
  * The components whose texts stand in one line and may end with an ellipsis, by the names of their files:
- * section 1 of docs/specs/2026-12-26-ui-kit-foundation/contracts/components.md names them. Where only one
- * part is meant, it stands behind the name: the open list of a Select wraps its rows.
+ * section 1 of docs/specs/2026-12-26-ui-kit-foundation/contracts/components.md names them, and the Input Group,
+ * whose two texts leave the Input its room. Where only some parts are meant, they stand behind the name: the open
+ * list of a Select wraps its rows.
  */
-export const ONE_LINE: { [component: string]: string | undefined } = {
+export const ONE_LINE: { [component: string]: readonly string[] | undefined } = {
   button: undefined,
   toggle: undefined,
   "toggle-group": undefined,
-  tabs: "tab",
+  tabs: ["tab"],
   badge: undefined,
-  "dropdown-menu": "row",
-  select: "trigger",
+  "input-group": ["start-text", "end-text"],
+  "dropdown-menu": ["row"],
+  select: ["trigger"],
 }
 
 /** The component that may end with an ellipsis when it has the option `maxLines`, and the attribute of that. */
@@ -57,8 +59,8 @@ function endOf(element: Element): "nowhere" | "in its line" | "after some lines"
       if (owner !== found.component) return "nowhere"
       if (owner === SEVERAL_LINES) return at.closest(MAX_LINES) ? "after some lines" : "nowhere"
       if (!Object.hasOwn(ONE_LINE, owner)) return "nowhere"
-      const part = ONE_LINE[owner]
-      if (part === undefined || part === found.part) return "in its line"
+      const parts = ONE_LINE[owner]
+      if (parts === undefined || parts.includes(found.part)) return "in its line"
     }
   }
   return "nowhere"

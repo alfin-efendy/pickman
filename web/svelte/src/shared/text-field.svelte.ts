@@ -11,7 +11,7 @@ import { createAttachmentKey, type Attachment } from "svelte/attachments"
 import type { HTMLAttributes, HTMLInputAttributes } from "svelte/elements"
 import { on } from "svelte/events"
 
-import { describedBy, fieldScope } from "./field-scope"
+import { describedBy, fieldScope, namedBy } from "./field-scope"
 import { fieldsetAround } from "./fieldset.svelte"
 import { reportUnnamed } from "./named"
 import { onReset } from "./reset"
@@ -110,7 +110,13 @@ function rootsOf(element: Element): Node[] {
 
 /** Call it while the component starts. */
 export function textField(options: TextFieldOptions): TextField {
-  const fieldAround = fieldScope()
+  const fieldAround = fieldScope({
+    get id() {
+      return options.id
+    },
+    takesFor: true,
+    takesLabel: true,
+  })
   const fieldset = fieldsetAround()
 
   const isOff = $derived(options.disabled || fieldset.isDisabled || fieldAround.disabled === true)
@@ -225,7 +231,7 @@ export function textField(options: TextFieldOptions): TextField {
         "aria-invalid": options.invalid || rest["aria-invalid"],
       })
       const texts = [description, described["aria-describedby"]].filter(Boolean)
-      const name = fieldAround.label ?? rest["aria-labelledby"]
+      const name = namedBy(fieldAround, rest)
       return {
         "data-text-field": "",
         id: options.id ?? fieldAround.id,

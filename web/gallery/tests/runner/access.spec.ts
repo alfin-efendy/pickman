@@ -270,8 +270,34 @@ test("a part that has a role of its own in the contract does not stand for the c
 test("a part is announced as the one element in it, unless that is a part of its own", async ({ run }) => {
   const accessOf = { panel: { role: "button" } } as const
   expect(await run('<div data-part="panel"><button>Go</button></div>', { accessOf })).toEqual([])
+  // Of several it is none, in a box that the browser leaves out as well.
+  for (const style of ["", ' style="display: inline-flex"'])
+    expect(
+      await run(`<span data-part="panel"${style}><button>Go</button><button>Stop</button></span>`, {
+        accessOf: { panel: { role: "button", name: "Go" } },
+      }),
+    ).toEqual([
+      'accessOf: panel: role: expected "button", found nothing',
+      'accessOf: panel: name: expected "Go", found nothing',
+    ])
   const own = '<div data-part="panel"><button data-part="control">Go</button></div>'
   expect(await run(own, { accessOf })).toEqual(['accessOf: panel: role: expected "button", found nothing'])
   const brought = '<div data-part="panel"><button data-part="button">Go</button></div>'
   expect(await run(brought, { accessOf })).toEqual([])
+})
+
+test("a part that is no element of its own for a screen reader has the text that stands in it", async ({
+  run,
+}) => {
+  // The browser leaves a box out that only holds others.
+  const box = '<span data-part="panel" style="display: inline-flex"><span><b>0 events</b></span></span>'
+  const accessOf = (name: string) => ({ accessOf: { panel: { role: "none", name } as const } })
+  expect(await run(box, accessOf("0 events"))).toEqual([])
+  expect(await run(box, accessOf("1 event"))).toEqual([
+    'accessOf: panel: name: expected "1 event", found "0 events"',
+  ])
+  const silent = box.replace("<span data-part", '<span aria-hidden="true" data-part')
+  expect(await run(silent, accessOf("0 events"))).toEqual([
+    'accessOf: panel: name: expected "0 events", found nothing',
+  ])
 })

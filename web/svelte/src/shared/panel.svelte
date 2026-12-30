@@ -20,6 +20,7 @@
 
   import { Presence, startOf } from "../behavior/presence"
   import { moving } from "../theme/moving"
+  import { setTightRoom } from "./cut-text"
   import { setFieldScope } from "./field-scope"
   import { asWritten } from "./as-written"
   import { setInputGroupScope } from "./input-group-scope"
@@ -71,6 +72,7 @@
   setFieldScope({})
   setInputGroupScope(undefined)
   setTriggerScope({})
+  setTightRoom(false)
 
   /** What a panel knows of one that stands in it, and that one of the panel around it. */
   type Other = {
