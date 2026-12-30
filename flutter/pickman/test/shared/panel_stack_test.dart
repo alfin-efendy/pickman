@@ -118,6 +118,33 @@ void main() {
     expect(told, 2);
   });
 
+  testWidgets('one that leaves takes those along that stand in it, and the '
+      'fingers in them', (tester) async {
+    final popover = add(PanelKind.panel);
+    final dialog = add(PanelKind.panel, isModal: true)..outer = popover;
+    final deepest = add(PanelKind.panel)..outer = dialog;
+    final heard = <Type>[];
+    await tester.pumpWidget(
+      Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (down) => stack.goDown(down, deepest, isOutside: false),
+        onPointerUp: (event) => heard.add(event.runtimeType),
+        onPointerCancel: (event) => heard.add(event.runtimeType),
+        child: const SizedBox.expand(),
+      ),
+    );
+    final finger = await tester.startGesture(const Offset(50, 50));
+    expect([stack.panels.length, stack.hasModal], [3, isTrue]);
+    // The two others do not know of it yet.
+    stack.remove(popover);
+    expect(stack.panels, isEmpty);
+    expect([stack.hasModal, stack.top, stack.topForPress], [false, null, null]);
+    await tester.pump();
+    await finger.up();
+    expect(heard, hasLength(1));
+    expect('${heard.single}', contains('Cancel'));
+  });
+
   testWidgets('it knows whether a modal one is among them', (_) async {
     add(PanelKind.panel);
     expect(stack.hasModal, isFalse);

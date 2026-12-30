@@ -61,11 +61,17 @@ class PanelFocus {
     if (scope.context == null) return;
     scope.canRequestFocus = true;
     if (choose == null) return;
+    final node = choose(this) ?? self;
     // As with Tab, what has to be scrolled to comes into view. That ends at the panel, which stands in none
     // of the lists of the page.
     _policy!.requestFocusCallback(
-      choose(this) ?? self,
+      node,
       alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+    // One that turns round on its way out may stand scrolled past it.
+    Scrollable.ensureVisible(
+      node.context!,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
     );
   }
 

@@ -311,6 +311,32 @@ void main() {
       });
     }
 
+    testWidgets('also with another open panel below', (tester) async {
+      await show(
+        tester,
+        page(
+          Column(
+            children: [
+              Setting(open: true, name: 'First', content: box(100, 40)),
+              const SizedBox(height: 200),
+              PmPopover(
+                label: 'Second panel',
+                open: true,
+                trigger: Beside('Small', told, size: PmButtonSize.sm),
+                content: box(100, 40),
+              ),
+            ],
+          ),
+        ),
+      );
+      expect(panelStack.panels, hasLength(2));
+      final beside =
+          tester.getRect(button('Small')).bottomCenter + const Offset(0, 3);
+      await tester.tapAt(beside);
+      expect(told, ['Small']);
+      expect(called(tester, 'First').told, isEmpty);
+    });
+
     testWidgets('one of a panel in a panel too', (tester) async {
       await show(
         tester,
@@ -366,6 +392,28 @@ void main() {
       expect(panels(), 0);
       await press(tester, 'Outside');
       expect(told, ['Outside']);
+      semantics.dispose();
+    });
+
+    testWidgets('the trigger gives that its press too', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await show(
+        tester,
+        page(
+          Center(
+            child: PmPopover(
+              label: 'Settings panel',
+              trigger: Beside('Settings', told),
+              content: box(100, 40),
+            ),
+          ),
+        ),
+      );
+      for (final open in [1, 0]) {
+        await press(tester, 'Settings');
+        expect(panels(), open);
+      }
+      expect(told, ['Settings', 'Settings']);
       semantics.dispose();
     });
 

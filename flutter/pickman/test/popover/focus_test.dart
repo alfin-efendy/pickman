@@ -78,6 +78,40 @@ void main() {
     expect(tester.getRect(button('Go')).top, panel(tester).top + 16);
   });
 
+  testWidgets('one that was scrolled away comes back into view when the panel '
+      'turns round', (tester) async {
+    await tester.pumpWidget(
+      page(
+        at(
+          100,
+          250,
+          Setting(
+            open: true,
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const PmButton(label: 'Go'),
+                box(200, 900),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final go = button('Go');
+    await tester.dragFrom(panel(tester).center, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(go).bottom, lessThan(panel(tester).top));
+    final setting = tester.state<SettingState>(find.byType(Setting));
+    setting.set(open: false);
+    await tester.pump();
+    await tester.pump(ms16);
+    setting.set(open: true);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(go).top, greaterThanOrEqualTo(panel(tester).top));
+  });
+
   group('past a trigger that takes no focus', () {
     /// An open panel with one control, whose trigger is no control that can have the focus then.
     Future<void> openOver(WidgetTester tester, Widget Function() end) async {
