@@ -11,6 +11,8 @@ import '../theme/press_reach.dart';
 import '../theme/theme.dart';
 import 'label_name.dart';
 import 'look.dart';
+import 'panel_stack.dart';
+import 'trigger_scope.dart';
 
 /// A control that is pressed. [builder] draws it and is given the states that hold: hover, pressed and
 /// focus.
@@ -20,6 +22,9 @@ import 'look.dart';
 /// - [onPress] comes when the pointer lets go in the press area, and at once for one of the [keys].
 /// - Focus holds while the control has the focus and the user came to it with the keyboard. A press
 ///   gives the control the focus too.
+///
+/// In the trigger of a panel it also opens and closes that, and is announced as expanded or not. While a
+/// panel is open, a press outside only closes it: the control does not get it, nor look pressed.
 ///
 /// The control is as large as what [builder] draws. Its press area is at least [least] in both
 /// directions, reaches out of the control where that is smaller, and takes no room in the layout.
@@ -84,6 +89,48 @@ class _PressableState extends State<Pressable> with FocusFromKey {
 
   bool get _takesPress => !widget.disabled && widget.onPress != null;
 
+  /// The panel that this is the trigger of, and the focus node that it knows.
+  var _trigger = const TriggerScope.none(child: SizedBox.shrink());
+  FocusNode? _known;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final trigger = TriggerScope.of(context);
+    if (trigger.controls != _trigger.controls) _leaveTrigger();
+    _trigger = trigger;
+    _joinTrigger();
+  }
+
+  @override
+  void didUpdateWidget(Pressable before) {
+    super.didUpdateWidget(before);
+    _joinTrigger();
+  }
+
+  @override
+  void deactivate() {
+    _leaveTrigger();
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _joinTrigger();
+  }
+
+  void _joinTrigger() {
+    if (_known == _focus) return;
+    _leaveTrigger();
+    _trigger.controls?.add(_known = _focus);
+  }
+
+  void _leaveTrigger() {
+    if (_known case final known?) _trigger.controls?.remove(known);
+    _known = null;
+  }
+
   @override
   void dispose() {
     // A pointer that is down goes on sending its events to a control that is gone.
@@ -100,10 +147,15 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     _focus.requestFocus();
     forgetKey();
     widget.onPress!();
+    if (mounted) _trigger.onPress?.call(_focus);
   }
 
   void _goDown(PointerDownEvent event) {
-    if (_pointer != null || event.buttons != kPrimaryButton) return;
+    if (_pointer != null ||
+        event.buttons != kPrimaryButton ||
+        panelStack.hasTaken(event.pointer)) {
+      return;
+    }
     setState(() {
       _pointer = event.pointer;
       _isInside = true;
@@ -145,6 +197,7 @@ class _PressableState extends State<Pressable> with FocusFromKey {
         properties: widget.semantics,
         child: Semantics(
           enabled: !widget.disabled,
+          expanded: _trigger.expanded,
           onTap: _takesPress ? _press : null,
           child: MouseRegion(
             onEnter: (_) => setState(() => _hovered = true),

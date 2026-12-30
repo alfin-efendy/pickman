@@ -149,7 +149,18 @@ const Map<String, List<Map<String, Object?>>> componentExamples = {
   // end of Label
 
   // Popover
-  // not built yet
+  'popover': [
+    {'name': 'bottom', 'fixture': 'settings', 'with': {'label': 'Settings', 'open': true}, 'window': {'width': 600, 'height': 400}},
+    {'name': 'top', 'fixture': 'settings', 'with': {'label': 'Settings', 'open': true, 'side': 'top'}, 'window': {'width': 600, 'height': 400}},
+    {'name': 'right', 'fixture': 'settings', 'with': {'label': 'Settings', 'open': true, 'side': 'right'}, 'window': {'width': 600, 'height': 400}},
+    {'name': 'left', 'fixture': 'settings', 'with': {'label': 'Settings', 'open': true, 'side': 'left'}, 'window': {'width': 600, 'height': 400}},
+    {'name': 'align-center', 'fixture': 'settings', 'with': {'label': 'Settings', 'open': true, 'align': 'center'}, 'window': {'width': 600, 'height': 400}},
+    {'name': 'align-end', 'fixture': 'settings', 'with': {'label': 'Settings', 'open': true, 'align': 'end'}, 'window': {'width': 600, 'height': 400}},
+    {'name': 'closed', 'fixture': 'settings', 'with': {'label': 'Settings'}},
+    {'name': 'higher-than-its-window', 'fixture': 'rules', 'with': {'label': 'Settings', 'open': true}, 'window': {'width': 600, 'height': 240}},
+    {'name': 'long-text', 'fixture': 'text', 'with': {'label': 'Every rule of this project', 'open': true}, 'window': {'width': 600, 'height': 600}},
+    {'name': 'large-text', 'fixture': 'settings', 'with': {'label': 'Settings', 'open': true}, 'window': {'width': 700, 'height': 600}, 'textScale': 2},
+  ],
   // end of Popover
 
   // Radio Group
@@ -358,7 +369,7 @@ const Map<String, Map<String, String>> componentChanges = {
   // end of Label
 
   // Popover
-  // not built yet
+  'popover': {'onOpenChange': 'open'},
   // end of Popover
 
   // Radio Group

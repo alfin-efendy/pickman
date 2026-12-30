@@ -60,7 +60,8 @@ export 'label/label.dart' show PmLabel;
 // end of Label
 
 // Popover
-// not built yet
+export 'popover/popover.dart' show PmPopover;
+export 'popover/look.g.dart' show PmPopoverSide, PmPopoverAlign;
 // end of Popover
 
 // Radio Group
