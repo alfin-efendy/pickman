@@ -12,6 +12,7 @@ import '../theme/report.dart';
 import '../theme/theme.dart';
 import 'field_scope.dart';
 import 'moving_presence.dart';
+import 'panel_focus.dart';
 import 'panel_scope.dart';
 import 'panel_stack.dart';
 import 'trigger_scope.dart';
@@ -92,16 +93,7 @@ class _PanelState extends State<Panel>
   late final _controls = TriggerControls()..addListener(_controlsChanged);
   late final _back = _BackEntry();
 
-  /// Around all that stands in the panel. Tab stops at its ends, and does not come in from the page.
-  late final _scope = FocusScopeNode(
-    debugLabel: widget.name,
-    skipTraversal: true,
-    traversalEdgeBehavior: TraversalEdgeBehavior.stop,
-    onKeyEvent: (_, event) => panelStack.onKey(event),
-  );
-
-  /// The panel itself, for one without a control.
-  final _self = FocusNode(skipTraversal: true);
+  late final _focus = PanelFocus(name: widget.name, controls: _controls);
 
   var _portal = OverlayPortalController();
   final _triggerKey = GlobalKey();
@@ -109,9 +101,6 @@ class _PanelState extends State<Panel>
   /// Where the trigger was seen last, and whether the panel stays there because no control is left in it.
   Rect? _place;
   var _keepsPlace = false;
-
-  /// The control that opened it.
-  FocusNode? _opener;
 
   /// What the user asked for last, until the next frame shows whether the application follows.
   bool? _asked;
@@ -153,7 +142,7 @@ class _PanelState extends State<Panel>
   StackedPanel? get outer => _outer?.panel;
 
   @override
-  bool get hasFocus => _scope.hasFocus;
+  bool get hasFocus => _focus.scope.hasFocus;
 
   @override
   bool isTrigger(FocusNode control) => _controls.contains(control);
@@ -171,7 +160,7 @@ class _PanelState extends State<Panel>
   }
 
   void _pressTrigger(FocusNode control) {
-    _opener = control;
+    _focus.opener = control;
     _ask(!(_asked ?? _isOpen));
   }
 
@@ -315,39 +304,23 @@ class _PanelState extends State<Panel>
   }
 
   void _takeFocus() {
-    final inside = _scope.context;
-    if (!_presence.isIn || isCovered || inside == null) return;
-    _scope.canRequestFocus = true;
-    final policy =
-        FocusTraversalGroup.maybeOf(inside) ?? ReadingOrderTraversalPolicy();
-    final first = policy.findFirstFocus(_scope, ignoreCurrentFocus: true);
-    (first == null || first == _scope ? _self : first).requestFocus();
+    if (_presence.isIn && !isCovered) _focus.enter();
   }
 
   void _giveFocusBack(bool leavesAlone) {
     if (_presence.isIn) return;
-    if (_scope.hasFocus && !leavesAlone && !isCovered) _home?.requestFocus();
+    if (!leavesAlone && !isCovered) _focus.goBack();
     // The focus moves at the end of this turn. What is left of it in the panel goes to the page then.
     Future.microtask(() {
-      if (mounted && !_presence.isIn) _scope.canRequestFocus = false;
+      if (mounted && !_presence.isIn) _focus.scope.canRequestFocus = false;
     });
   }
-
-  /// The control that the focus goes back to.
-  FocusNode? get _home => switch (_opener) {
-    final opener? when _controls.contains(opener) => opener,
-    _ => _controls.first,
-  };
 
   /// Tab goes on in the panel. Past its end it closes the panel and goes on after the trigger, and before its
   /// start to the trigger itself.
   void _goOn({required bool forward}) {
-    final now = FocusManager.instance.primaryFocus;
-    if (now == null) return;
-    if (forward ? now.nextFocus() : now.previousFocus()) return;
-    final home = _home;
-    home?.requestFocus();
-    if (forward) home?.nextFocus();
+    if (_focus.goOn(forward: forward)) return;
+    _focus.leave(forward: forward);
     askToClose();
   }
 
@@ -427,8 +400,7 @@ class _PanelState extends State<Panel>
     _watchPages(false);
     _presence.dispose();
     _controls.dispose();
-    _scope.dispose();
-    _self.dispose();
+    _focus.dispose();
     if (wasOpen) _tellThatItWent(widget.onOpenChange, _around);
     super.dispose();
   }
@@ -456,7 +428,11 @@ class _PanelState extends State<Panel>
       expanded: _presence.isIn,
       onPress: _pressTrigger,
       controls: _controls,
-      child: KeyedSubtree(key: _triggerKey, child: widget.trigger),
+      child: Focus(
+        focusNode: _focus.place,
+        includeSemantics: false,
+        child: KeyedSubtree(key: _triggerKey, child: widget.trigger),
+      ),
     );
     if (_overlay == null) {
       if (_isOpen) _reportNoOverlay();
@@ -485,7 +461,7 @@ class _PanelState extends State<Panel>
       window: Rect.fromLTRB(0, 0, width, height - keyboard),
       presence: _presence,
       panel: this,
-      focus: _self,
+      focus: _focus.self,
     );
     final isIn = _presence.isIn;
     return IgnorePointer(
@@ -498,7 +474,7 @@ class _PanelState extends State<Panel>
           child: Actions(
             actions: _tabs,
             child: FocusScope.withExternalFocusNode(
-              focusScopeNode: _scope,
+              focusScopeNode: _focus.scope,
               child: PanelScope(
                 panel: this,
                 isIn: isIn,
