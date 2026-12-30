@@ -5,7 +5,6 @@ use egui::{Context, Event, FocusDirection, Id, Key, Modifiers, Pos2, SurrenderFo
 
 use super::super::focus::{focus_by_pointer, focused_at_start};
 use super::super::kept::{keep, kept};
-use super::super::names::pressed_by_label;
 
 /// An event that moves the focus, for one field.
 #[derive(Clone, Copy, PartialEq)]
@@ -74,8 +73,7 @@ impl Share {
                 SurrenderFocusOn::Clicks => is_click,
                 SurrenderFocusOn::Never => false,
             };
-        let by_label = now.is_some_and(|now| pressed_by_label(ctx, now));
-        let had = now == Some(id) || focused_at_start(ctx) == Some(id) && !by_label;
+        let had = now == Some(id) || focused_at_start(ctx) == Some(id);
         let reads = now == Some(id) && !surrenders;
 
         let (mut has, mut goes_down, mut is_other) = (had, false, false);
