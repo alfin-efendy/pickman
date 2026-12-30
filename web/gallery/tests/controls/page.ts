@@ -25,6 +25,7 @@ import InputInAGroup from "./input-in-a-group.svelte"
 import Labels from "./labels.svelte"
 import MovingEntries from "./moving-entries.svelte"
 import OtherContents from "./other-contents.svelte"
+import OwnedElsewhere from "./owned-elsewhere.svelte"
 import OwnIcons from "./own-icons.svelte"
 import PanelThatChanges from "./panel-that-changes.svelte"
 import Panels from "./panels.svelte"
@@ -57,6 +58,7 @@ const compositions: { [name: string]: Component<any> } = {
   "moving-entries": MovingEntries,
   "other-contents": OtherContents,
   "own-icons": OwnIcons,
+  "owned-elsewhere": OwnedElsewhere,
   "panel-that-changes": PanelThatChanges,
   panels: Panels,
   rewritten: Rewritten,

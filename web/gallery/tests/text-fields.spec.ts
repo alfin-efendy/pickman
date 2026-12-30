@@ -588,7 +588,7 @@ for (const name of BOTH) {
       expect(await helps(page)).toEqual(ALL)
       await set(page, { mono: true })
       expect(await helps(page)).toEqual(NONE)
-      expect(await field(page).evaluate((element) => element.spellcheck)).toBe(false)
+      expect(await field(page).evaluate((element: HTMLInputElement) => element.spellcheck)).toBe(false)
       await set(page, { spellcheck: "true", autocapitalize: "characters" })
       expect(await helps(page)).toEqual(["characters", "off", "true"])
       await set(page, { mono: false, spellcheck: undefined, autocapitalize: undefined })

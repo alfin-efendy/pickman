@@ -48,12 +48,16 @@ type OnServer = { bundle: Bundle; rendered: Rendered }
 
 type Fixtures = {
   open: Open
-  /** Which Svelte the server and the scripts of `asleep` have, both the same one. */
+  /** Which Svelte a server and the scripts of its page have, both the same one. */
   svelte: Which
+  served: OnServer
   asleep: Sleeping
 }
 
-export const test = base.extend<Fixtures, { controls: Bundle; served: (which: Which) => Promise<OnServer> }>({
+export const test = base.extend<
+  Fixtures,
+  { controls: Bundle; servedBy: (which: Which) => Promise<OnServer> }
+>({
   svelte: ["newest", { option: true }],
   controls: [
     async ({ playwright: _ }, use) => await use(await bundle("tests/controls/page.ts")),
@@ -74,7 +78,7 @@ export const test = base.extend<Fixtures, { controls: Bundle; served: (which: Wh
       }
       return withStage(browser, asked, around, use, user)
     }),
-  served: [
+  servedBy: [
     async ({ playwright: _ }, use) => {
       const made = new Map<Which, Promise<OnServer>>()
       const make = async (which: Which): Promise<OnServer> => {
@@ -91,10 +95,10 @@ export const test = base.extend<Fixtures, { controls: Bundle; served: (which: Wh
     },
     { scope: "worker" },
   ],
-  asleep: async ({ browser, served, svelte }, use) => {
-    const { bundle, rendered } = await served(svelte)
+  served: async ({ servedBy, svelte }, use) => await use(await servedBy(svelte)),
+  asleep: async ({ browser, served }, use) => {
     const context = await browser.newContext(userOf({}))
-    const page = await openBundle(context, bundle, rendered)
+    const page = await openBundle(context, served.bundle, served.rendered)
     await use({ page, wake: () => page.evaluate(() => (window as never as Waking).wake()) })
     await context.close()
   },
