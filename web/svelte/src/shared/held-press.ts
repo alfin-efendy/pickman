@@ -279,20 +279,35 @@ export function heldPress(area: Element, find: Find): HeldPress {
   }
 }
 
-/** The text of an element as it counts in a name. */
-function textOf(node: Node): string {
-  if (node.nodeType === 3) return node.nodeValue!
-  if (node.nodeType !== 1) return ""
-  const element = node as Element
+/** A reference may name a hidden label directly, but a hidden part of a visible label says nothing. */
+function hidden(element: Element): boolean {
+  if (element.getAttribute("aria-hidden") === "true") return true
+  const { display, visibility } = getComputedStyle(element)
+  return display === "none" || visibility === "hidden" || visibility === "collapse"
+}
+
+function textOf(element: Element, includeHidden = hidden(element)): string {
   const own = element.getAttribute("aria-label")?.trim() || element.getAttribute("alt")
-  return own || [...element.childNodes].map(textOf).join("")
+  if (own) return own
+  let text = ""
+  for (const child of element.childNodes) {
+    if (child.nodeType === 3) text += child.nodeValue
+    else if (child.nodeType === 1 && (includeHidden || !hidden(child as Element)))
+      text += textOf(child as Element, includeHidden)
+  }
+  return text
 }
 
 /** What a control is called for a screen reader. */
 export function nameOf(control: Element): string {
   const ids = control.getAttribute("aria-labelledby")?.split(/\s+/) ?? []
   const named = ids.map((id) => rootOf(control).getElementById(id)).filter((one) => one !== null)
-  return named.map(textOf).join(" ").trim() || textOf(control).trim()
+  return (
+    named
+      .map((element) => textOf(element))
+      .join(" ")
+      .trim() || textOf(control).trim()
+  )
 }
 
 /** The id that the application gave a control, which makes it that one whatever it is called. A Field gives one too. */

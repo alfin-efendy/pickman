@@ -130,6 +130,28 @@ test.describe("a Button of an Input Group", () => {
         })
     })
 
+  test("a hidden alternative in its name does not count until it is shown", async ({ open }) => {
+    for (const hidden of ['aria-hidden="true"', "hidden", 'style="display:none"']) {
+      const named = (label: string) => button({ label, "aria-labelledby": "save-name" })
+      await open(ROW, { with: named("Save") }, async (page) => {
+        const reference = page.locator("#save-name")
+        await reference.evaluate((it, hidden) => {
+          it.removeAttribute("aria-label")
+          it.innerHTML = `<span>Save</span><span ${hidden}>Wipe</span>`
+        }, hidden)
+        await expect(page.locator(BUTTON)).toHaveAccessibleName("Save")
+        const held = await hold(page, "mouse", BUTTON)
+        await reference.evaluate((it, hidden) => {
+          it.innerHTML = `<span ${hidden}>Save</span><span>Wipe</span>`
+        }, hidden)
+        await set(page, named("Wipe"))
+        await expect(page.locator(BUTTON)).toHaveAccessibleName("Wipe")
+        await held.up()
+        expect.soft(await told(page), hidden).toEqual([])
+      })
+    }
+  })
+
   for (const way of POINTERS)
     test(`that comes under the ${way} as another one is let go is not pressed`, async ({
       open,
