@@ -859,6 +859,60 @@ fn an_input_takes_the_letters_before_its_end_and_none_behind() {
     }
 }
 
+/// Each panel gets what came before its own Escape. Nothing that the outer one has already put aside counts twice.
+#[test]
+fn a_field_in_a_nested_panel_keeps_the_letters_before_the_first_of_two_escapes() {
+    for passes in [1, 2] {
+        let (page, outer, inner) = two();
+        let text = RefCell::new(String::new());
+        let heard = RefCell::new(Vec::new());
+        let mut stage = Stage::open(|ui| {
+            outer.show(&page, ui, |ui| {
+                inner.show(&page, ui, |ui| {
+                    Input::new(&mut text.borrow_mut()).label("Name").show(ui);
+                });
+            });
+            ui.input(|input| heard.borrow_mut().extend(input.events.clone()));
+        });
+        outer.opens(&mut stage);
+        inner.opens(&mut stage);
+        stage.draws_at_most(passes);
+        let events = [
+            vec![Event::Text("before".into())],
+            key(Key::Escape),
+            vec![Event::Text("between".into())],
+            key(Key::Escape),
+            vec![Event::Text("after".into())],
+        ];
+        stage.frame(100.0, events.concat());
+        assert_eq!(*text.borrow(), "before", "{passes} passes");
+        let left = events
+            .concat()
+            .into_iter()
+            .filter(|event| !matches!(event, Event::Key { pressed: true, .. }));
+        assert_eq!(*heard.borrow(), left.collect::<Vec<_>>());
+        stage.wait(400.0);
+        inner.assert(&stage, &[false], false, "first Escape");
+        outer.assert(&stage, &[false], false, "second Escape");
+    }
+}
+
+#[test]
+fn a_key_taken_after_escape_does_not_cost_the_field_a_letter_before_it() {
+    let (page, one) = (Page::default(), popover(false));
+    let text = RefCell::new(String::new());
+    let mut stage = Stage::open(|ui| {
+        ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, Key::B));
+        one.show(&page, ui, |ui| {
+            Input::new(&mut text.borrow_mut()).label("Name").show(ui);
+        });
+    });
+    one.opens(&mut stage);
+    let events = [vec![Event::Text("in".into())], key(Key::Escape), key(Key::B)];
+    stage.frame(100.0, events.concat());
+    assert_eq!(*text.borrow(), "in");
+}
+
 /// The page hears all of the frame, and so does what the application draws behind the panel.
 #[test]
 fn what_comes_behind_its_end_reaches_the_rest() {

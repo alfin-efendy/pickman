@@ -220,11 +220,11 @@ impl OfWindow {
 
     /// What the content of a panel gets of this frame, when it is closed behind so many events.
     fn until(&self, end: usize) -> Option<Until> {
-        let behind = (end..self.events.len()).filter(|index| !self.taken.contains(index));
+        let before = self.before.clone()?;
+        let heard = (0..end).filter(|index| !self.taken.contains(index));
         Some(Until {
-            before: self.before.clone()?,
-            events: self.events[..end].to_vec(),
-            behind: behind.count(),
+            before,
+            events: heard.map(|index| self.events[index].clone()).collect(),
         })
     }
 

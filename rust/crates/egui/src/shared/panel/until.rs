@@ -7,8 +7,6 @@ pub(super) struct Until {
     /// The input as the last frame has left it.
     pub before: InputState,
     pub events: Vec<Event>,
-    /// How many events come behind it, the one that has closed the panel included, as far as others hear of them.
-    pub behind: usize,
 }
 
 /// Draws with the input that egui would have if the frame had ended there. So neither a control of the kit nor a
@@ -19,18 +17,23 @@ pub(super) fn draw_until<R>(ctx: &Context, until: Option<Until>, draw: impl FnOn
     };
     let mut whole = ctx.input(InputState::clone);
     let options = ctx.options(|options| options.input_options);
+    // Keep the events before the close that are still there. Counting from the end loses earlier input when
+    // another panel has already cut the frame short or a control has taken a key out of the rest of it.
+    let mut before = until.events.iter();
+    let mut events = core::mem::take(&mut whole.events);
+    let length = events
+        .iter()
+        .take_while(|event| before.any(|one| one == *event))
+        .count();
+    let behind = events.split_off(length);
     let raw = RawInput {
-        events: until.events,
+        events,
         ..whole.raw.clone()
     };
     let mut short = until
         .before
         .begin_pass(raw, true, whole.pixels_per_point, options);
     short.stable_dt = whole.stable_dt;
-    // Something may have taken a few of them out by now.
-    let mut events = whole.events.clone();
-    let behind = events.split_off(events.len().saturating_sub(until.behind));
-    short.events = events;
     ctx.input_mut(|input| *input = short);
     // egui moves the focus for a Tab wherever that stands in the frame.
     ctx.memory_mut(|memory| memory.move_focus(FocusDirection::None));
