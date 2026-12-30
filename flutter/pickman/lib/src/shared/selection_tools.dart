@@ -158,8 +158,9 @@ class SelectionToolsState extends State<SelectionTools> {
     if (!widget.hasFocus && before.hasFocus) hide();
     // Nobody has asked while nothing could be pasted. The menu of the system needs the keyboard too, which
     // comes back with the next frame.
-    if (_isOn && before.readOnly && !widget.readOnly)
+    if (_isOn && before.readOnly && !widget.readOnly) {
       unawaited(_askClipboard());
+    }
   }
 
   @override
