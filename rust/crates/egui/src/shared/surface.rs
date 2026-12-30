@@ -113,6 +113,18 @@ impl Surface {
         }
     }
 
+    /// Takes over the opacity of `ui`, which then has none of its own. For a part that is disabled with all that
+    /// stands around it, as in an Input Group: egui dims each shape alone, and only `over` knows how a part is
+    /// dimmed as one piece. Everything on the part has to go through `over` or `opacity` then.
+    #[must_use]
+    pub(crate) fn dimmed_with(mut self, ui: &mut Ui, is_disabled_with_all: bool) -> Self {
+        if is_disabled_with_all {
+            self.opacity *= ui.opacity();
+            ui.set_opacity(1.0);
+        }
+        self
+    }
+
     /// How a colour is seen that stands on this part.
     ///
     /// With an opacity, the part and all that stands on it are to be seen through as one piece. egui knows an

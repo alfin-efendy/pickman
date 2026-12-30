@@ -5,14 +5,14 @@ use std::cell::Cell;
 use std::time::Duration;
 
 use egui::epaint::CornerRadiusF32;
-use egui::{Id, Key, Rect, Stroke, Ui, UiBuilder, vec2};
+use egui::{Color32, Id, Key, Rect, Stroke, Ui, UiBuilder, vec2};
 use pickman_behavior::spring::Transition;
 use pickman_egui::shared::look::{Movement, MovementUnit, Reduced, States, Timing};
 use pickman_egui::shared::{
     FieldScope, InputGroupScope, TextFrameLook, TextFrameState, press_control, take_room, text_frame, use_as,
 };
 use pickman_egui::theme::color32;
-use pickman_egui::{Button, ButtonSize, Input};
+use pickman_egui::{Button, ButtonSize, ButtonVariant, Checkbox, Icon, Input, Switch, Toggle};
 use pickman_tokens::{Colors, Cubic, Motion, Opacity};
 
 use crate::stage::{Seen, Stage, assert_near, button};
@@ -193,18 +193,108 @@ fn an_error_moves_all_of_it_as_a_whole() {
 fn disabled_all_of_it_is_dimmed_once_in_the_same_frame() {
     let limit = Limit::default();
     let mut stage = Stage::open(|ui| limit.show(ui));
-    let before: Vec<_> = stage.some_texts().iter().map(|text| text.color).collect();
+    let input = |stage: &Stage<'_>| {
+        let mut texts = stage.some_texts().into_iter();
+        texts.find(|text| text.text == "25.00").map(|text| text.color)
+    };
+    let whole = color32(LIGHT.foreground);
+    assert_eq!(input(&stage), Some(whole));
     limit.disabled.set(true);
     stage.frame(0.0, Vec::new());
-    let now: Vec<_> = stage.some_texts().iter().map(|text| text.color).collect();
-    let dimmed = before
-        .iter()
-        .map(|color| color.gamma_multiply(Opacity::BASE.disabled));
-    assert_eq!(now, dimmed.collect::<Vec<_>>());
+    let dimmed = whole.gamma_multiply(Opacity::BASE.disabled);
+    assert_eq!(input(&stage), Some(dimmed));
     let line = color32(LIGHT.border).gamma_multiply(Opacity::BASE.disabled);
     assert_eq!(frame(&stage).line.color, line);
     stage.click(stage.part("reset.control").center());
     assert_eq!(limit.presses.get(), 0);
+    limit.disabled.set(false);
+    stage.frame(0.0, Vec::new());
+    assert_eq!(input(&stage), Some(whole));
+    assert_eq!(frame(&stage).line.color, color32(LIGHT.border));
+}
+
+/// What is seen of a control: the colours of its fills and lines, of its texts, and of its icon or mark.
+type Look = (Vec<(Color32, Stroke)>, Vec<Color32>, Vec<Color32>);
+
+#[test]
+fn a_control_in_a_disabled_frame_looks_as_one_that_is_disabled_alone() {
+    type Draw = fn(&mut Ui, bool);
+    let controls: [(&str, Draw); 7] = [
+        ("a primary Button", |ui, disabled| {
+            Button::new("Reset")
+                .size(ButtonSize::Sm)
+                .disabled(disabled)
+                .show(ui);
+        }),
+        ("a secondary one", |ui, disabled| {
+            let button = Button::new("Reset").variant(ButtonVariant::Secondary);
+            button.disabled(disabled).show(ui);
+        }),
+        ("a ghost one", |ui, disabled| {
+            let button = Button::new("Reset").variant(ButtonVariant::Ghost);
+            button.disabled(disabled).show(ui);
+        }),
+        ("one with an icon", |ui, disabled| {
+            let button = Button::new("Reset").icon(Icon::Check);
+            button.disabled(disabled).show(ui);
+        }),
+        ("a Toggle", |ui, disabled| {
+            Toggle::new("Bold", &mut true).disabled(disabled).show(ui);
+        }),
+        ("a Switch", |ui, disabled| {
+            Switch::new("Bold", &mut true).disabled(disabled).show(ui);
+        }),
+        ("a Checkbox", |ui, disabled| {
+            Checkbox::new("Bold", &mut true).disabled(disabled).show(ui);
+        }),
+    ];
+    let look_of = |stage: &Stage<'_>| -> Look {
+        let rects = stage
+            .rects()
+            .into_iter()
+            .filter(|seen| seen.rect.width() != 500.0);
+        let rects = rects.map(|seen| (seen.fill, seen.line));
+        let is_seen = |(fill, line): &(Color32, Stroke)| *fill != Color32::TRANSPARENT || line.width > 0.0;
+        (
+            rects.filter(is_seen).collect(),
+            stage.texts().iter().map(|text| text.color).collect(),
+            {
+                let lines = stage.lines().into_iter().map(|line| line.color);
+                let pictures = stage.pictures().into_iter().map(|(_, color)| color);
+                lines.chain(pictures).collect()
+            },
+        )
+    };
+    for (name, control) in controls {
+        let alone = Stage::open(|ui| control(ui, true));
+        let is_disabled = Cell::new(false);
+        let mut in_a_frame = Stage::open(|ui| {
+            let id = ui.next_auto_id();
+            let rect = take_room(ui, vec2(500.0, 40.0));
+            let state = TextFrameState {
+                id,
+                rect,
+                states: States::default(),
+                look: &look,
+            };
+            text_frame(ui, state, |ui, states| {
+                let beside = FieldScope {
+                    disabled: is_disabled.get(),
+                    ..FieldScope::default()
+                };
+                beside.show(ui, |ui| control(ui, false));
+                // Known only now, as with an Input behind a Button.
+                states.disabled = is_disabled.get();
+            });
+        });
+        let before = look_of(&in_a_frame);
+        is_disabled.set(true);
+        in_a_frame.frame(0.0, Vec::new());
+        in_a_frame.wait(300.0);
+        let alone = look_of(&alone);
+        assert_ne!(before, alone, "{name}");
+        assert_eq!(look_of(&in_a_frame), alone, "{name}");
+    }
 }
 
 /// The trigger of a Select while its list opens: the two corners that face the list are square, below it or above.

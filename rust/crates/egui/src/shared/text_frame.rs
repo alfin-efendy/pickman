@@ -4,9 +4,8 @@ use core::fmt;
 
 use egui::emath::TSTransform;
 use egui::epaint::CornerRadiusF32;
-use egui::epaint::shape_transform::adjust_colors;
 use egui::layers::ShapeIdx;
-use egui::{Color32, Context, Id, Rect, Ui, UiBuilder, Vec2, vec2};
+use egui::{Context, Id, Rect, Ui, UiBuilder, Vec2, vec2};
 use pickman_tokens::Color;
 
 use super::field_scope::FieldScope;
@@ -61,6 +60,14 @@ struct LastError {
     turn: u64,
 }
 
+/// How the last frame was dimmed.
+#[derive(Clone, Copy)]
+struct LastDim {
+    /// Whether it was known to be disabled before anything was drawn in it.
+    was_known: bool,
+    opacity: f32,
+}
+
 /// Draws what stands in a text field with `draw`, and its frame around it. It takes no room in the layout.
 ///
 /// `draw` gets the states and writes into them what it finds out, such as the focus that a press has just given to
@@ -69,7 +76,9 @@ struct LastError {
 /// - When an error appears, the frame moves sideways once with everything in it. One that is there from the start
 ///   moves nothing, and neither does another text of the same error, nor reduced motion.
 /// - Disabled, the frame and everything in it are dimmed once, unless a Field around it does so. So nothing in it
-///   dims itself.
+///   dims itself: a control gets a `FieldScope` with `disabled`, and looks as it does when it is disabled alone.
+/// - `draw` paints with the opacity of the last frame when only `draw` finds out that it is disabled. When it changes,
+///   egui draws the frame once more, or where it draws no second pass, the next one is right.
 pub fn text_frame<R>(
     ui: &mut Ui,
     state: TextFrameState<'_>,
@@ -83,12 +92,32 @@ pub fn text_frame<R>(
     } = state;
     let ctx = ui.ctx().clone();
     let from = next_shape(&ctx, ui.layer_id());
-    let drawn = draw(&mut ui.new_child(UiBuilder::new().max_rect(rect)), &mut states);
+    let dims = !FieldScope::of(ui).disabled && ui.is_enabled();
+    let look = |states: States| {
+        look(States {
+            disabled: states.disabled && dims,
+            ..states
+        })
+    };
+    let dim = id.with("dim");
+    let was_known = states.disabled;
+    let last = kept::<LastDim>(&ctx, dim).filter(|last| last.was_known == was_known);
+    let opacity = last.map_or_else(|| look(states).opacity, |last| last.opacity);
+    let mut inside = ui.new_child(UiBuilder::new().max_rect(rect));
+    inside.multiply_opacity(opacity);
+    let drawn = draw(&mut inside, &mut states);
 
-    let look = look(States {
-        disabled: states.disabled && !FieldScope::of(ui).disabled && ui.is_enabled(),
-        ..states
-    });
+    let look = look(states);
+    let now = LastDim {
+        was_known,
+        opacity: look.opacity,
+    };
+    keep(&ctx, dim, now);
+    if look.opacity != opacity {
+        ctx.request_discard("the frame of a text field is dimmed, or no longer");
+        ctx.request_repaint();
+    }
+    inside.set_opacity(ui.opacity() * look.opacity);
     let ring = look.ring.unwrap_or(Color::new(0, 0, 0, 0));
     let ring = look.ring_motion.toward(&ctx, id.with("ring"), ring);
     let surface = Surface {
@@ -100,7 +129,7 @@ pub fn text_frame<R>(
         ring_gap: look.ring_gap,
         ..Surface::default()
     };
-    surface.paint_corners(ui, id, rect, look.radius);
+    surface.paint_corners(&inside, id, rect, look.radius);
 
     let key = id.with("error");
     let last = kept::<LastError>(&ctx, key);
@@ -109,7 +138,7 @@ pub fn text_frame<R>(
     let turn = last.map_or(0, |last| last.turn) + u64::from(appears);
     keep(&ctx, key, LastError { is_there, turn });
     let way = passing(&ctx, key.with(turn), look.error_motion, appears);
-    change(ui, from, vec2(way, 0.0), look.opacity);
+    shift(ui, from, vec2(way, 0.0));
     drawn
 }
 
@@ -137,27 +166,15 @@ fn passing(ctx: &Context, id: Id, movement: &Movement, begins: bool) -> f32 {
     movement.values.last().copied().unwrap_or_default()
 }
 
-/// Moves and dims all that was painted since `from`.
-fn change(ui: &Ui, from: ShapeIdx, way: Vec2, opacity: f32) {
+/// Moves all that was painted since `from`.
+fn shift(ui: &Ui, from: ShapeIdx, way: Vec2) {
+    if way == Vec2::ZERO {
+        return;
+    }
     let to = next_shape(ui.ctx(), ui.layer_id());
     ui.ctx().graphics_mut(|graphics| {
         let shapes = graphics.entry(ui.layer_id());
-        if way != Vec2::ZERO {
-            // egui puts each shape on whole pixels first. After it was moved, it would jump from one to the next.
-            shapes.transform_after_rounding_range(from, to, TSTransform::from_translation(way));
-        }
-        if opacity < 1.0 {
-            for index in from.0..to.0 {
-                shapes.mutate_shape(ShapeIdx(index), |clipped| dim(&mut clipped.shape, opacity));
-            }
-        }
-    });
-}
-
-fn dim(shape: &mut egui::Shape, opacity: f32) {
-    adjust_colors(shape, move |color| {
-        if *color != Color32::PLACEHOLDER {
-            *color = color.gamma_multiply(opacity);
-        }
+        // egui puts each shape on whole pixels first. After it was moved, it would jump from one to the next.
+        shapes.transform_after_rounding_range(from, to, TSTransform::from_translation(way));
     });
 }
