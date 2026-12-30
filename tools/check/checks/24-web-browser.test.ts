@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
 
 import { removeSandboxes, runCheck, runCheckWith, runIn, sandbox } from "../sandbox"
 import { fromReport } from "./24-web-browser"
@@ -77,18 +79,42 @@ describe("the check for the browser tests of the web gallery", () => {
   }, 300_000)
 })
 
-test("a Playwright that breaks down before its report fails the check with what it said, not with an old report", () => {
-  const old: Report = { config: { rootDir: "" }, suites: [], errors: [{ message: "of an earlier run" }] }
-  const write = {
-    "web/gallery/tests/trial.spec.ts": passing,
-    "web/gallery/playwright.config.ts": 'throw new Error("no settings today")\n',
-    "build/browser-tests.json": JSON.stringify(old),
-  }
-  const ran = runCheck(place(write), "web")
-  expect(ran.code).toBe(1)
-  expect(ran.text).toContain("web/gallery: playwright test ended with 1: ")
-  expect(ran.text).toContain("no settings today")
-  expect(ran.text).not.toContain("of an earlier run")
+test("a run without a report says why, not what another run found, and a red run leaves no report behind", () => {
+  // The settings write down where the report of their run goes. Once `other` names a place, they put the
+  // report of another run there and break down.
+  const settings = String.raw`import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+const at = (name) => join(import.meta.dirname, name)
+writeFileSync(at("own"), process.env.PLAYWRIGHT_JSON_OUTPUT_FILE)
+if (existsSync(at("other"))) {
+  const other = readFileSync(at("other"), "utf8")
+  mkdirSync(dirname(other), { recursive: true })
+  writeFileSync(other, '{ "config": {}, "suites": [], "errors": [{ "message": "of another run" }] }')
+  throw new Error("no settings today")
+}
+export default { testDir: "tests" }
+`
+  const where = place({
+    "web/gallery/tests/trial.spec.ts": failing,
+    "web/gallery/playwright.config.ts": settings,
+    // In a temporary folder of its own, so that the other report goes with the copy.
+    "temp/keep": "",
+  })
+  const temp = join(where, "temp")
+  const env = { ...(process.env as Record<string, string>), TEMP: temp, TMP: temp, TMPDIR: temp }
+  const first = runCheckWith(where, env, "web")
+  const report = readFileSync(join(where, "web/gallery/own"), "utf8")
+  const isLeft = existsSync(dirname(report))
+  writeFileSync(join(where, "web/gallery/other"), report)
+  const second = runCheckWith(where, env, "web")
+  expect({
+    first: first.text.includes('the browser test "the page says something else" fails'),
+    isLeft,
+    code: second.code,
+    fallback: second.text.includes("web/gallery: playwright test ended with 1: "),
+    why: second.text.includes("no settings today"),
+    another: second.text.includes("outside every test: of another run"),
+  }).toEqual({ first: true, isLeft: false, code: 1, fallback: true, why: true, another: false })
 }, 300_000)
 
 /** Tests that fail in the ways in which a message could mislead the check, or say too much. */

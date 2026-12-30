@@ -5,7 +5,8 @@
 // The folder web/gallery/tests is Playwright's alone: bunfig.toml keeps Bun's own runner out of it,
 // and playwright.config.ts collects every name in it that Bun would take for a test elsewhere.
 
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { placeIn, placesIn } from "../place"
@@ -139,22 +140,27 @@ export function run(input: CheckInput): CheckResult {
     return { failures: [{ place: `${GALLERY}/playwright.config.ts`, reason }], notes: [] }
   }
 
-  // Beside the lines for a person, a report whose fields the check reads. An old one must not stand for it.
-  const report = join(input.root, "build", "browser-tests.json")
-  rmSync(report, { force: true })
-  const ran = start([BUN, "run", "playwright", "test", "--add-reporter=json"], {
-    cwd: where,
-    env: { ...(process.env as Record<string, string>), PLAYWRIGHT_JSON_OUTPUT_FILE: report },
-  })
-  if (ran.missing) {
-    return {
-      failures: [{ place: "playwright", reason: missingReason("Playwright", input.versions.playwright) }],
-      notes: [],
+  // Beside the lines for a person, a report whose fields the check reads. It has a folder of its own, because
+  // another check may run in this checkout, and goes with it, because it holds the headers of requests.
+  const folder = mkdtempSync(join(tmpdir(), "pickman-browser-tests-"))
+  try {
+    const report = join(folder, "report.json")
+    const ran = start([BUN, "run", "playwright", "test", "--add-reporter=json"], {
+      cwd: where,
+      env: { ...(process.env as Record<string, string>), PLAYWRIGHT_JSON_OUTPUT_FILE: report },
+    })
+    if (ran.missing) {
+      return {
+        failures: [{ place: "playwright", reason: missingReason("Playwright", input.versions.playwright) }],
+        notes: [],
+      }
     }
+    if (ran.code === 0) return { failures: [], notes: [] }
+    const failures = failuresIn(report, input.root)
+    if (failures.length === 0)
+      failures.push({ place: GALLERY, reason: brokeDownReason("playwright test", ran) })
+    return { failures, notes: [] }
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
   }
-  if (ran.code === 0) return { failures: [], notes: [] }
-  const failures = failuresIn(report, input.root)
-  if (failures.length === 0)
-    failures.push({ place: GALLERY, reason: brokeDownReason("playwright test", ran) })
-  return { failures, notes: [] }
 }
