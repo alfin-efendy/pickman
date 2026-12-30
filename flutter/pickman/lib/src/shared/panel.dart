@@ -13,6 +13,7 @@ import '../theme/press_reach.dart';
 import '../theme/report.dart';
 import '../theme/theme.dart';
 import 'field_scope.dart';
+import 'input_group_scope.dart';
 import 'moving_presence.dart';
 import 'panel_back.dart';
 import 'panel_focus.dart';
@@ -532,9 +533,11 @@ class _PanelState extends State<Panel>
                 isIn: isIn,
                 // What is said to the trigger is not meant for what stands in the panel.
                 child: FieldScope(
-                  child: TriggerScope.none(
-                    child: Builder(
-                      builder: (context) => widget.builder(context, scene),
+                  child: InputGroupScope.none(
+                    child: TriggerScope.none(
+                      child: Builder(
+                        builder: (context) => widget.builder(context, scene),
+                      ),
                     ),
                   ),
                 ),

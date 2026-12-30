@@ -19,6 +19,8 @@ import 'field_scope.dart';
 import 'input_group_scope.dart';
 import 'label_name.dart';
 import 'look.dart';
+import 'panel_scope.dart';
+import 'panel_stack.dart';
 import 'part.dart';
 import 'text_frame.dart';
 import 'text_style.dart';
@@ -359,6 +361,12 @@ class _EditableFieldState extends State<EditableField>
     TextInput.attach(editable, editable.textInputConfiguration).close();
   }
 
+  /// A screen reader presses without a pointer. Outside of an open panel that only closes the panel.
+  void _pressBySemantics() {
+    final around = PanelScope.panelAround(context);
+    if (!panelStack.closeForPress(_focus, around: around)) _takeCaret();
+  }
+
   /// Gives the field the focus with the caret, and brings the keyboard.
   void _takeCaret() {
     if (!_isDisabled) editableTextKey.currentState?.requestKeyboard();
@@ -435,7 +443,7 @@ class _EditableFieldState extends State<EditableField>
             ),
             child: Semantics(
               enabled: !_isDisabled,
-              onTap: _isDisabled ? null : _takeCaret,
+              onTap: _isDisabled ? null : _pressBySemantics,
               onFocus: _isDisabled ? null : _takeCaret,
               child: TextFieldTapRegion(
                 child: IgnorePointer(

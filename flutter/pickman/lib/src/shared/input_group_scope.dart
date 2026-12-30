@@ -78,15 +78,22 @@ class GroupedInput extends ChangeNotifier {
 
 /// Tells an Input that an Input Group stands around it. The Input then draws no frame and no padding, does
 /// not move at an error and does not dim itself: the group does all of it, with what [input] says.
+///
+/// One without an [input] is as none. A panel puts it around its content, so that an Input in there is one of
+/// its own.
 class InputGroupScope extends InheritedWidget {
   const InputGroupScope({
     super.key,
-    required this.input,
+    required GroupedInput this.input,
     this.texts,
     required super.child,
   });
 
-  final GroupedInput input;
+  const InputGroupScope.none({super.key, required super.child})
+    : input = null,
+      texts = null;
+
+  final GroupedInput? input;
 
   /// What the group shows before and behind the text of the Input, which is announced with it.
   final String? texts;
