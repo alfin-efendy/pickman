@@ -48,9 +48,13 @@ class PmInputGroup extends StatefulWidget {
   final Widget? endIcon;
 
   /// Buttons of the size `sm` or `iconSm`, the first one outermost. They are disabled when the Input is.
+  ///
+  /// One whose text may change while a finger holds it needs a key. Without a key, another text is another
+  /// Button, and the press does nothing.
   final List<Widget>? startButtons;
 
-  /// Buttons of the size `sm` or `iconSm`, the last one outermost. They are disabled when the Input is.
+  /// Buttons of the size `sm` or `iconSm`, the last one outermost. They are disabled when the Input is. Give a
+  /// key to one whose text may change, as in [startButtons].
   final List<Widget>? endButtons;
 
   @override
@@ -201,6 +205,7 @@ class _PmInputGroupState extends State<PmInputGroup> {
             key: ValueKey((side, button.key ?? index)),
             input: _input,
             isFieldDisabled: isFieldDisabled,
+            isKnownByName: button.key == null,
             child: button,
           ),
         ),
@@ -261,6 +266,7 @@ class _Dependent extends StatelessWidget {
     super.key,
     required this.input,
     required this.isFieldDisabled,
+    required this.isKnownByName,
     required this.child,
   });
 
@@ -268,6 +274,9 @@ class _Dependent extends StatelessWidget {
 
   /// The Input may hear of it only after the Buttons are built.
   final bool isFieldDisabled;
+
+  /// Where the application gives no key, the next Button of a list takes the place of one that goes.
+  final bool isKnownByName;
 
   final Widget child;
 
@@ -281,6 +290,7 @@ class _Dependent extends StatelessWidget {
         isKnown: isDisabled,
         child: PressGate(
           isShut: input.isShut,
+          isKnownByName: isKnownByName,
           child: FieldScope(disabled: isDisabled, child: child),
         ),
       );

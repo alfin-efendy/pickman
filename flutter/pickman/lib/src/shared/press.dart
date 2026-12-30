@@ -1,7 +1,6 @@
 /// What every control does with a finger, a mouse and a keyboard, as section 1 of the components says.
 library;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -22,7 +21,8 @@ import 'trigger_scope.dart';
 ///
 /// - Hover is for a mouse and a pen. A finger has none.
 /// - Pressed begins when the pointer goes down, and holds while it is down in the press area.
-/// - [onPress] comes when the pointer lets go in the press area, and at once for one of the [keys].
+/// - [onPress] comes when the pointer lets go in the press area, where that is then, and at once for one of
+///   the [keys].
 /// - Focus holds while the control has the focus and the user came to it with the keyboard. A press
 ///   gives the control the focus too.
 ///
@@ -97,9 +97,9 @@ class _PressableState extends State<Pressable> with FocusFromKey {
   /// Whether the press that began last still counts.
   var _counts = false;
 
-  ValueListenable<bool>? _gate;
+  var _gate = const PressGate.none(child: SizedBox.shrink());
 
-  bool get _isDisabled => widget.disabled || (_gate?.value ?? false);
+  bool get _isDisabled => widget.disabled || (_gate.isShut?.value ?? false);
 
   bool get _takesPress => !_isDisabled && widget.onPress != null;
 
@@ -115,16 +115,20 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     _trigger = trigger;
     _joinTrigger();
     final gate = PressGate.of(context);
-    if (gate == _gate) return;
-    _gate?.removeListener(_turnGate);
-    _gate = gate?..addListener(_turnGate);
+    if (gate.isShut != _gate.isShut) {
+      _gate.isShut?.removeListener(_turnGate);
+      gate.isShut?.addListener(_turnGate);
+    }
+    _gate = gate;
   }
 
   @override
   void didUpdateWidget(Pressable before) {
     super.didUpdateWidget(before);
     _joinTrigger();
-    if (!_takesPress) _counts = false;
+    final isAnother =
+        _gate.isKnownByName && before.semantics.label != widget.semantics.label;
+    if (!_takesPress || isAnother) _counts = false;
   }
 
   /// This comes while something else is built, so nothing is drawn anew by it.
@@ -160,13 +164,17 @@ class _PressableState extends State<Pressable> with FocusFromKey {
   void dispose() {
     // A pointer that is down goes on sending its events to a control that is gone.
     _pointer = null;
-    _gate?.removeListener(_turnGate);
+    _gate.isShut?.removeListener(_turnGate);
     _own?.dispose();
     super.dispose();
   }
 
-  bool _isInArea(Offset position) =>
-      (context.findRenderObject()! as RenderPressArea).area.contains(position);
+  /// Whether a point of the window is in the press area, where the control stands now. The events of a pointer
+  /// know only where it stood when the pointer went down.
+  bool _isInArea(Offset position) {
+    final object = context.findRenderObject()! as RenderPressArea;
+    return object.area.contains(object.globalToLocal(position));
+  }
 
   void _press() {
     // First, so that a panel that opens now gives the focus back to this control.
@@ -196,7 +204,7 @@ class _PressableState extends State<Pressable> with FocusFromKey {
 
   void _move(PointerMoveEvent event) {
     if (event.pointer != _pointer) return;
-    final isInside = _isInArea(event.localPosition);
+    final isInside = _isInArea(event.position);
     if (isInside != _isInside) setState(() => _isInside = isInside);
   }
 
@@ -281,7 +289,7 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     _Tap.new,
     (tap) => tap
       ..onTapUp = (details) {
-        if (_counts && _takesPress && _isInArea(details.localPosition)) {
+        if (_counts && _takesPress && _isInArea(details.globalPosition)) {
           _press();
         }
       }

@@ -184,6 +184,52 @@ void main() {
       expect(presses, 0);
     });
 
+    testWidgets('it presses only where it stands when the pointer lets go', (
+      tester,
+    ) async {
+      Widget at(double x) => app(
+        Align(
+          alignment: Alignment.topLeft,
+          child: Padding(
+            padding: EdgeInsets.only(left: x),
+            child: save(key: const ValueKey('save')),
+          ),
+        ),
+      );
+      await tester.pumpWidget(at(0));
+      final width = tester.getSize(button).width;
+      final start = tester.getCenter(button);
+      for (final (moved, count) in [
+        // Still under the finger, and then away from it.
+        (width / 4, 1),
+        (width, 0),
+      ]) {
+        presses = 0;
+        await tester.pumpWidget(at(0));
+        final finger = await tester.startGesture(start);
+        await tester.pumpWidget(at(moved));
+        await finger.up();
+        await tester.pump();
+        expect(presses, count, reason: 'moved by $moved');
+      }
+
+      // The finger goes after it.
+      presses = 0;
+      await tester.pumpWidget(at(0));
+      await tester.pumpAndSettle();
+      final rest = fillOf(button);
+      final finger = await tester.startGesture(start);
+      await tester.pumpWidget(at(width));
+      await finger.moveBy(const Offset(2, 0));
+      await tester.pumpAndSettle();
+      expect(fillOf(button), rest, reason: 'the finger is beside it');
+      await finger.moveTo(tester.getCenter(button));
+      await tester.pumpAndSettle();
+      expect(fillOf(button), isNot(rest));
+      await finger.up();
+      expect(presses, 1);
+    });
+
     testWidgets('a second finger does not end the look of the first', (
       tester,
     ) async {

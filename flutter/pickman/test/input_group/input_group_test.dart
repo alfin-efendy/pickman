@@ -964,6 +964,107 @@ void main() {
   });
 
   group('what changes in it', () {
+    for (final direction in TextDirection.values) {
+      for (final isKeyed in [true, false]) {
+        // What the finger that holds "Save" tells when it lets go, after the Buttons have become others.
+        for (final (name, side, before, after, told)
+            in <(String, String, List<String>, List<String>, List<String>)>[
+              ('goes', 'start', ['Save', 'Wipe'], ['Wipe'], []),
+              ('goes', 'end', ['Wipe', 'Save'], ['Wipe'], []),
+              ('becomes another one', 'start', ['Save'], ['Wipe'], []),
+              ('becomes another one', 'end', ['Save'], ['Wipe'], []),
+              (
+                'changes places',
+                'start',
+                ['Save', 'Wipe'],
+                ['Wipe', 'Save'],
+                [],
+              ),
+              ('changes places', 'end', ['Save', 'Wipe'], ['Wipe', 'Save'], []),
+              (
+                'makes room for another one',
+                'end',
+                ['Save'],
+                ['Save', 'M'],
+                [],
+              ),
+              ('stays', 'start', ['Save'], ['Save', 'More'], ['Save']),
+              ('stays', 'end', ['Save'], ['More', 'Save'], ['Save']),
+            ]) {
+          // Without a key, one that stands elsewhere now is another one.
+          final tells =
+              isKeyed || before.indexOf('Save') == after.indexOf('Save')
+              ? told
+              : const <String>[];
+          testWidgets('may be a Button at the $side that is held and $name, '
+              '${isKeyed ? 'with' : 'without'} a key, ${direction.name}', (
+            tester,
+          ) async {
+            final heard = <String>[];
+            Widget at(List<String> names) {
+              final buttons = [
+                for (final name in names)
+                  PmButton(
+                    key: isKeyed ? ValueKey(name) : null,
+                    label: name,
+                    size: PmButtonSize.sm,
+                    onPress: () => heard.add(name),
+                  ),
+              ];
+              return show(
+                PmInputGroup(
+                  input: limit,
+                  startButtons: side == 'start' ? buttons : null,
+                  endButtons: side == 'end' ? buttons : null,
+                ),
+                direction: direction,
+              );
+            }
+
+            await tester.pumpWidget(at(before));
+            final finger = await tester.startGesture(
+              tester.getCenter(button('Save')),
+            );
+            await tester.pump(ms80);
+            await tester.pumpWidget(at(after));
+            await finger.up();
+            await tester.pumpAndSettle();
+            expect(heard, tells);
+            // The next press is one again.
+            heard.clear();
+            await tester.tap(button(after.first));
+            expect(heard, [after.first]);
+          });
+        }
+      }
+    }
+
+    testWidgets('may be the text of a Button that is held and has a key', (
+      tester,
+    ) async {
+      final told = <String>[];
+      Widget at(String time) => show(
+        PmInputGroup(
+          input: limit,
+          startButtons: [
+            PmButton(
+              key: const ValueKey('stop'),
+              label: 'Stop $time',
+              size: PmButtonSize.sm,
+              onPress: () => told.add(time),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(at('0:01'));
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(PmButton)),
+      );
+      await tester.pumpWidget(at('0:02'));
+      await finger.up();
+      expect(told, ['0:02']);
+    });
+
     testWidgets('leaves the focus and the text alone', (tester) async {
       final semantics = tester.ensureSemantics();
       Widget bare() =>
