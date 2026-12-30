@@ -174,7 +174,7 @@
     {/if}
     <div class={["middle", { away: hasStartButtons && start.isBare, off: hasEndButtons && end.isBare }]}>
       {#if !start.isBare}
-        <span class="pm-input-group-start-entries entries first">
+        <span data-part="startEntries" class="pm-input-group-start-entries entries first">
           {#if startIcon !== undefined}{@render drawn(
               startIcon,
               "startIcon",
@@ -189,7 +189,7 @@
         </GroupedInput>
       </div>
       {#if !end.isBare}
-        <span class="pm-input-group-end-entries entries">
+        <span data-part="endEntries" class="pm-input-group-end-entries entries">
           {#if behind}{@render said(cutBehind, `${uid}-end`, "endText", "pm-input-group-end-text")}{/if}
           {#if endIcon !== undefined}{@render drawn(endIcon, "endIcon", "pm-input-group-end-icon")}{/if}
         </span>

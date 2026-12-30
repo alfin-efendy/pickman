@@ -225,9 +225,11 @@ for (const dir of ["ltr", "rtl"] as const) {
         const inOrder = [
           "button/One",
           "button/Two",
+          "startEntries",
           "startIcon",
           "startText",
           "control",
+          "endEntries",
           "endText",
           "endIcon",
         ]
