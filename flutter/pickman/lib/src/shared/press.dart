@@ -44,6 +44,7 @@ class Pressable extends StatefulWidget {
     this.onPress,
     this.disabled = false,
     this.focusNode,
+    this.pressName,
     this.keys = enterAndSpace,
     this.changesByLabel = false,
   });
@@ -71,6 +72,9 @@ class Pressable extends StatefulWidget {
 
   /// The focus of the control. Without one, it makes its own.
   final FocusNode? focusNode;
+
+  /// The text of a Button known by name in a group, which may differ from its accessible name.
+  final String? pressName;
 
   final List<LogicalKeyboardKey> keys;
 
@@ -127,7 +131,9 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     super.didUpdateWidget(before);
     _joinTrigger();
     final isAnother =
-        _gate.isKnownByName && before.semantics.label != widget.semantics.label;
+        _gate.isKnownByName &&
+        (before.pressName != widget.pressName ||
+            before.semantics.label != widget.semantics.label);
     if (!_takesPress || isAnother) _counts = false;
   }
 
@@ -198,12 +204,30 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     }
     setState(() {
       _pointer = event.pointer;
+      _position = event.position;
       _isInside = _counts = true;
+    });
+    if (_gate.isShut != null) _follow(event.pointer);
+  }
+
+  late Offset _position;
+
+  /// A Button that moves out from under the finger in a group loses this press, even if it comes back.
+  /// Follow the frames that the application draws, without asking it for another one just to look.
+  void _follow(int pointer) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _pointer != pointer || !_counts) return;
+      if (_isInside && !_isInArea(_position)) {
+        setState(() => _counts = false);
+      } else {
+        _follow(pointer);
+      }
     });
   }
 
   void _move(PointerMoveEvent event) {
     if (event.pointer != _pointer) return;
+    _position = event.position;
     final isInside = _isInArea(event.position);
     if (isInside != _isInside) setState(() => _isInside = isInside);
   }
