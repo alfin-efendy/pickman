@@ -120,7 +120,12 @@ impl Composition {
                 self.holds_enter = false;
                 self.is_lost = false;
             }
-            Event::Key { pressed: true, .. } | Event::Text(_) => self.has_ended = false,
+            // It takes the place of the letters. `Walk::go` of the panels has to say the same.
+            Event::Text(_) | Event::Paste(_) => {
+                self.letters = None;
+                self.has_ended = false;
+            }
+            Event::Key { pressed: true, .. } => self.has_ended = false,
             _ => (),
         }
         false

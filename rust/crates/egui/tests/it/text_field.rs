@@ -589,6 +589,15 @@ fn only_the_key_that_ends_a_composition_submits_nothing() {
             .count();
         assert_eq!(submits, fired, "{events:?}");
     }
+    // A letter or a paste takes the place of the word, which is over by that.
+    for (typed, value) in [(text("a"), "a"), (Event::Paste("x".to_owned()), "x")] {
+        let name = Name::default();
+        let mut stage = name.open();
+        stage.frame(0.0, vec![preedit("ni")]);
+        name.events.take();
+        stage.frame(50.0, vec![typed, enter()]);
+        assert_eq!(name.events.take(), [changed(value), InputEvent::Submit]);
+    }
     // A word without a composition, as some input methods give each letter.
     let name = Name::default();
     let mut stage = name.open();

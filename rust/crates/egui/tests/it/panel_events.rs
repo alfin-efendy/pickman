@@ -1020,6 +1020,43 @@ fn escape_after_the_application_ends_a_composition_closes_the_panel() {
     assert_eq!(*text.borrow(), "new");
 }
 
+/// A letter or a paste takes the place of the unfinished word. So the word is over, and Escape belongs to the panel.
+#[test]
+fn escape_after_a_text_in_place_of_a_word_closes_the_panel() {
+    for (typed, value) in [
+        (Event::Text("a".into()), "a"),
+        (Event::Paste("x".into()), "x"),
+    ] {
+        // In one frame, in two that follow each other, and with a quiet one between them.
+        for frames in [
+            vec![both(vec![typed.clone()], key(Key::Escape))],
+            vec![vec![typed.clone()], key(Key::Escape)],
+            vec![vec![typed.clone()], Vec::new(), key(Key::Escape)],
+        ] {
+            let (text, page, one) = (RefCell::new(String::new()), Page::default(), popover(false));
+            let mut stage = Stage::open(|ui| {
+                one.show(&page, ui, |ui| {
+                    Input::new(&mut text.borrow_mut()).label("Name").show(ui);
+                });
+            });
+            one.opens(&mut stage);
+            let preedit = egui::ImeEvent::Preedit {
+                text: "ni".into(),
+                active_range_chars: None,
+            };
+            stage.frame(16.0, vec![Event::Ime(preedit)]);
+            let about = format!("{frames:?}");
+            for events in frames {
+                stage.frame(16.0, events);
+            }
+            stage.wait(400.0);
+            one.assert(&stage, &[false], false, &about);
+            assert_eq!(*text.borrow(), value, "{about}");
+            assert_eq!(stage.focus().as_deref(), Some("one.control"), "{about}");
+        }
+    }
+}
+
 /// The Input of the kit goes through the events by itself.
 #[test]
 fn an_input_takes_the_letters_before_its_end_and_none_behind() {

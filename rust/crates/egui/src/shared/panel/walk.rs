@@ -127,7 +127,8 @@ impl<'a> Walk<'a> {
                 Event::Ime(ImeEvent::Preedit { ref text, .. }) => {
                     *composing = focused.filter(|id| !text.is_empty() && self.in_panel(*id));
                 }
-                Event::Ime(ImeEvent::Commit(_)) => *composing = None,
+                // A letter or a paste takes the place of the word in work.
+                Event::Ime(ImeEvent::Commit(_)) | Event::Text(_) | Event::Paste(_) => *composing = None,
                 Event::Key {
                     key: Key::Tab,
                     pressed: true,
