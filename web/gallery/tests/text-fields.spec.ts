@@ -935,6 +935,40 @@ test.describe("a Textarea", () => {
       })
     })
 
+    test(`leaves the style of the application as it is when its rows are counted, ${how}`, async ({
+      open,
+    }) => {
+      const style =
+        "overflow-y: scroll; padding-block-start: 5px !important; margin-bottom: 7px; height: auto !important; min-height: 50px"
+      await openIt(open, { style, placeholder: "An example" }, async (page) => {
+        const own = () =>
+          field(page).evaluate(({ style }) =>
+            [...style]
+              .filter((name) => !name.startsWith("--") && name !== "translate")
+              .sort()
+              .map((name) =>
+                [name, style.getPropertyValue(name), style.getPropertyPriority(name)].join(" ").trim(),
+              ),
+          )
+        const asGiven = [
+          "height auto important",
+          "margin-bottom 7px",
+          "min-height 50px",
+          "overflow-y scroll",
+          "padding-block-start 5px important",
+        ]
+        expect(await own()).toEqual(asGiven)
+        await set(page, { width: 200 })
+        await sized(page)
+        await field(page).focus()
+        await type(page, "a")
+        await page.keyboard.press("Backspace")
+        await draw(page)
+        expect(await own()).toEqual(asGiven)
+        expect(await styleOf(page, "control", "overflow-y", "padding-top")).toEqual(["scroll", "5px"])
+      })
+    })
+
     test(`does not move the page when it grows at its end, ${how}`, async ({ open }) => {
       await openIt(open, { value: LINES.slice(0, 6).join("\n") }, async (page) => {
         await page.addStyleTag({ content: "body { padding-top: 1500px; height: auto }" })

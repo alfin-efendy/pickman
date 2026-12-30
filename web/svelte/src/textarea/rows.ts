@@ -3,6 +3,8 @@
 
 import type { Attachment } from "svelte/attachments"
 
+import { asIf } from "../shared/as-if"
+
 /** What a server knows of the rows of a text. How its lines wrap, only a browser can tell. */
 export const linesOf = (text: string): number => text.split(/\r\n?|\n/).length
 
@@ -23,13 +25,7 @@ export function countRows(element: HTMLTextAreaElement): number {
     "margin-bottom": `${parseFloat(marginBottom) + element.offsetHeight}px`,
     overflow: "hidden",
   }
-  const { style } = element
-  const before = Object.keys(squeezed).map(
-    (name) => [name, style.getPropertyValue(name), style.getPropertyPriority(name)] as const,
-  )
-  for (const [name, value] of Object.entries(squeezed)) style.setProperty(name, value, "important")
-  const text = element.scrollHeight
-  for (const [name, value, priority] of before) style.setProperty(name, value, priority)
+  const text = asIf(element, squeezed, () => element.scrollHeight)
   return Math.round(text / parseFloat(lineHeight))
 }
 
