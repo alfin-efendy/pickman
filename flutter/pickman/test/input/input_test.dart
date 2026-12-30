@@ -372,6 +372,30 @@ void main() {
       expect(tester.writing.told, ['more']);
     }, variant: TargetPlatformVariant.mobile());
 
+    testWidgets('submits and says so when the keyboard does not go', (
+      tester,
+    ) async {
+      await begin(tester);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.textInput,
+        (call) async => call.method == 'TextInput.hide'
+            ? throw PlatformException(code: 'gone', message: 'no window')
+            : null,
+      );
+      final errors = <FlutterErrorDetails>[];
+      final report = FlutterError.onError;
+      FlutterError.onError = errors.add;
+      await tester.enter();
+      await tester.pump();
+      FlutterError.onError = report;
+      // Flutter hides the keyboard itself when the field goes.
+      tester.testTextInput.register();
+      expect(submits, 1);
+      expect(errors, hasLength(1));
+      expect(errors.single.exception, isA<PlatformException>());
+      expect('${errors.single.context}', contains('keyboard'));
+    }, variant: TargetPlatformVariant.mobile());
+
     testWidgets('that only ends a composition puts nothing away', (
       tester,
     ) async {

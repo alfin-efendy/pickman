@@ -1,6 +1,7 @@
 /// What an Input and a Textarea share: a text that the user edits, which belongs to the application.
 library;
 
+import 'dart:async';
 import 'dart:ui' show BoxHeightStyle;
 
 import 'package:flutter/foundation.dart';
@@ -269,9 +270,24 @@ class _EditableFieldState extends State<EditableField>
     if (_isOnPhone) {
       // The focus stays with an Android phone. An iPhone answers that its keyboard is gone, and Flutter then
       // takes the focus away. A press on the field brings back both.
-      SystemChannels.textInput.invokeMethod<void>('TextInput.hide').ignore();
+      unawaited(_hideKeyboard());
     }
     if (!widget.readOnly) widget.onSubmit?.call();
+  }
+
+  Future<void> _hideKeyboard() async {
+    try {
+      await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    } catch (exception, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: exception,
+          stack: stack,
+          library: 'pickman',
+          context: ErrorDescription('while hiding the keyboard after Enter'),
+        ),
+      );
+    }
   }
 
   /// Whether an Enter also submits while a word is in composition: on a phone and not on a computer, as the
