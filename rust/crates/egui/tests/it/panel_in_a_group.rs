@@ -3,7 +3,6 @@
 
 use std::cell::{Cell, RefCell};
 
-use egui::accesskit::Role;
 use egui::{Event, Id, Key, Rect, Ui, UiBuilder, vec2};
 use pickman_egui::shared::use_as;
 use pickman_egui::theme::color32;
