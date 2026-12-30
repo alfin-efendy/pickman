@@ -62,6 +62,21 @@
 
   const cut = cutText(() => label)
 
+  // A Field may be required, but ARIA knows no button and no link that is.
+  const attributes = $derived({
+    "data-part": "control",
+    ...press.control,
+    ...(rest satisfies Rest<ButtonOptions, Attributes>),
+    ...describedBy({ description: field.description, error: field.error }, rest),
+    ...own,
+    class: ["pm-button pm-button-control", rest.class],
+    "data-variant": variant,
+    "data-size": size,
+    "data-state-disabled": (disabled && !field.disabled) || undefined,
+    "aria-label": accessibleName ?? (isIcon ? label : rest["aria-label"]),
+    "aria-busy": loading || undefined,
+  })
+
   // How much of the Spinner is there, from none to all of it, and its scale.
   const end = (movement: { from: number; to: number }) => (loading ? movement.to : movement.from)
   const width = moving(end(spinnerWidth), "place")
@@ -109,25 +124,7 @@
   {/if}
 {/snippet}
 
-<!-- A Field may be required, but ARIA knows no button and no link that is. -->
-<svelte:element
-  this={href === undefined ? "button" : "a"}
-  bind:this={control}
-  data-part="control"
-  {...press.control}
-  {...rest satisfies Rest<ButtonOptions, Attributes>}
-  {...describedBy({ description: field.description, error: field.error }, rest)}
-  {...own}
-  class={["pm-button pm-button-control", rest.class]}
-  data-variant={variant}
-  data-size={size}
-  data-state-disabled={(disabled && !field.disabled) || undefined}
-  aria-label={accessibleName ?? (isIcon ? label : rest["aria-label"])}
-  aria-busy={loading || undefined}
-  style:--pm-press-scale={press.scale}
-  style:--pm-button-fade={fade(controlFill.transition)}
-  {@attach press.shrinks}
->
+{#snippet content()}
   {#if isIcon}
     <span class="square">
       <span class="pm-button-icon place">
@@ -143,7 +140,31 @@
     </span>
     {#if iconEnd !== undefined}{@render drawn(iconEnd)}{/if}
   {/if}
-</svelte:element>
+{/snippet}
+
+<!-- Two elements, and not one <svelte:element>: the oldest Svelte puts that in once more when the scripts take
+     over a page from a server, and the control loses the focus. -->
+{#if href === undefined}
+  <button
+    bind:this={control}
+    {...attributes}
+    style:--pm-press-scale={press.scale}
+    style:--pm-button-fade={fade(controlFill.transition)}
+    {@attach press.shrinks}
+  >
+    {@render content()}
+  </button>
+{:else}
+  <a
+    bind:this={control}
+    {...attributes}
+    style:--pm-press-scale={press.scale}
+    style:--pm-button-fade={fade(controlFill.transition)}
+    {@attach press.shrinks}
+  >
+    {@render content()}
+  </a>
+{/if}
 
 <style>
   @layer pickman {

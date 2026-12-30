@@ -683,6 +683,42 @@ test.describe("a page from a server whose scripts come late", () => {
   })
 })
 
+for (const svelte of ["newest", "oldest"] as const)
+  test.describe(`with the ${svelte} Svelte, a page from a server whose scripts come late`, () => {
+    test.use({ svelte })
+
+    for (const id of ["button", "link", "in-a-card"])
+      test(`keeps the focus on #${id}`, async ({ asleep: { page, wake } }) => {
+        const control = page.locator(`#${id}`)
+        await control.focus()
+        await control.evaluate((it) => {
+          const told: string[] = []
+          for (const type of ["focus", "blur"]) it.addEventListener(type, () => told.push(type))
+          Object.assign(window, { focused: { it, told } })
+        })
+        await wake()
+        await expect(control).toBeFocused()
+        expect(
+          await control.evaluate((it) => {
+            const { focused } = window as never as { focused: { it: Element; told: string[] } }
+            return { isSame: focused.it === it, told: focused.told }
+          }),
+        ).toEqual({ isSame: true, told: [] })
+      })
+
+    for (const [what, text] of [
+      ["#text", "Shown in shared sessions."],
+      ["#card [data-part=title]", "Account"],
+    ] as const)
+      test(`keeps the text selected in ${what}`, async ({ asleep: { page, wake } }) => {
+        const selected = () => page.evaluate(() => String(getSelection()).trim())
+        await page.locator(what).evaluate((it) => getSelection()!.selectAllChildren(it))
+        expect(await selected()).toBe(text)
+        await wake()
+        expect(await selected()).toBe(text)
+      })
+  })
+
 test.describe("a control in the document of another window", () => {
   /** The control in the frame, once it is drawn with its styles, and where its middle is on the page. */
   async function controlIn(page: Page, width: string) {
