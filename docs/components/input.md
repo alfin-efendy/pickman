@@ -10,7 +10,11 @@ One line of text.
 
 ### Svelte
 
-Not built yet.
+Write `import { Input } from "@pickman/svelte/input"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Input label="Name" bind:value={name} />
+```
 
 ### Dart
 

@@ -4,7 +4,7 @@
 import { test as base, type BrowserContextOptions, type Page } from "@playwright/test"
 
 import type { Case, Contract } from "../../../../tools/contracts/types"
-import { bundle, openBundle, type Bundle, type Rendered } from "../runner/bundle"
+import { bundle, openBundle, type Bundle, type Rendered, type Which } from "../runner/bundle"
 import { contracts, fileOf } from "../runner/kit-test"
 import type { Scene, Stage } from "../runner/page"
 import { userOf, withStage } from "../runner/runner"
@@ -35,14 +35,30 @@ type Around = Partial<Omit<Case, "it" | "do" | "expect">> &
     user?: BrowserContextOptions
   }
 
-type Open = <Result>(name: string, around: Around, use: (page: Page) => Promise<Result>) => Promise<Result>
+export type Open = <Result>(
+  name: string,
+  around: Around,
+  use: (page: Page) => Promise<Result>,
+) => Promise<Result>
 
 /** A page from a server, and what lets its scripts take it over. Its time is that of the browser. */
 type Sleeping = { page: Page; wake: () => Promise<void> }
 
 type OnServer = { bundle: Bundle; rendered: Rendered }
 
-export const test = base.extend<{ open: Open; asleep: Sleeping }, { controls: Bundle; served: OnServer }>({
+type Fixtures = {
+  open: Open
+  /** Which Svelte a server and the scripts of its page have, both the same one. */
+  svelte: Which
+  served: OnServer
+  asleep: Sleeping
+}
+
+export const test = base.extend<
+  Fixtures,
+  { controls: Bundle; servedBy: (which: Which) => Promise<OnServer> }
+>({
+  svelte: ["newest", { option: true }],
   controls: [
     async ({ playwright: _ }, use) => await use(await bundle("tests/controls/page.ts")),
     { scope: "worker" },
@@ -62,16 +78,25 @@ export const test = base.extend<{ open: Open; asleep: Sleeping }, { controls: Bu
       }
       return withStage(browser, asked, around, use, user)
     }),
-  served: [
+  servedBy: [
     async ({ playwright: _ }, use) => {
-      const [scripts, { renderControls }] = await Promise.all([
-        bundle("tests/controls/wake.ts"),
-        onServer<typeof import("./server")>("tests/controls/server.ts"),
-      ])
-      await use({ bundle: scripts, rendered: await renderControls() })
+      const made = new Map<Which, Promise<OnServer>>()
+      const make = async (which: Which): Promise<OnServer> => {
+        const [scripts, { renderControls }] = await Promise.all([
+          bundle("tests/controls/wake.ts", which),
+          onServer<typeof import("./server")>("tests/controls/server.ts", which),
+        ])
+        return { bundle: scripts, rendered: await renderControls() }
+      }
+      await use((which) => {
+        if (!made.has(which)) made.set(which, make(which))
+        return made.get(which)!
+      })
     },
     { scope: "worker" },
   ],
+  // The first test of each Svelte builds the page, which takes no time from the test itself.
+  served: [async ({ servedBy, svelte }, use) => await use(await servedBy(svelte)), { timeout: 120_000 }],
   asleep: async ({ browser, served }, use) => {
     const context = await browser.newContext(userOf({}))
     const page = await openBundle(context, served.bundle, served.rendered)
