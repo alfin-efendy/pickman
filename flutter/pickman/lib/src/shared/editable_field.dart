@@ -344,6 +344,8 @@ class _EditableFieldState extends State<EditableField>
       _isMoving = false;
       _hadFocus = _focus.hasFocus;
     });
+    // The old node no longer tells us, and a node that never took the focus has no loss to tell of.
+    if (!_hadFocus) _tools.currentState?.leave();
   }
 
   /// Asks the system for its keyboard as if the field had only now got the focus, because it is one of

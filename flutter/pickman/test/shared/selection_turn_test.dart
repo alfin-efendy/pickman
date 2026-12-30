@@ -125,6 +125,36 @@ void _both(Make make) {
     }
   });
 
+  for (final byKey in [false, true]) {
+    testWidgets('a late paste by ${byKey ? 'key' : 'touch'} stops as soon as '
+        'a new node cannot take the focus', (tester) async {
+      final clip = tester.clipboard('copied');
+      final next = FocusNode();
+      addTearDown(next.dispose);
+      Widget show(FocusNode? node) => page(
+        ExcludeFocus(
+          excluding: node != null,
+          child: field(focusNode: node),
+        ),
+      );
+      await tester.pumpWidget(show(null));
+      await tester.selectWordAt(2.5);
+      clip.gives = Completer();
+      if (byKey) {
+        await controlAnd(tester, LogicalKeyboardKey.keyV);
+      } else {
+        await tester.choose('Paste');
+      }
+      await tester.pumpWidget(show(next));
+      expect(next.hasFocus, isFalse);
+      // After the attempted handover, before the next build.
+      clip.gives!.complete();
+      await tester.idle();
+      await tester.settleAll();
+      expect(tester.writing.told, isEmpty);
+    });
+  }
+
   testWidgets('a key pastes twice when it is struck twice before the clipboard '
       'answers', (tester) async {
     final clip = await begin(tester, copied: 'ab');
