@@ -49,11 +49,13 @@ async function expectOnlyTheNext(page: Page, kind: Kind, how: string) {
   if (kind === "link") expect(addressOf(page)).toBe("#two")
 }
 
-const HOW = ["fieldset", "disabled"] as const
+/** What stops a control for a moment. A Button that loads takes no press either. */
+const stopsOf = (kind: Kind) =>
+  kind === "button" || kind === "link" ? ["fieldset", "disabled", "loading"] : ["fieldset", "disabled"]
 
 for (const kind of KINDS) {
   test(`a ${kind} that is disabled and enabled while the mouse holds it does nothing`, async ({ open }) => {
-    for (const off of HOW) {
+    for (const off of stopsOf(kind)) {
       await open("held", { with: { kind } }, async (page) => {
         const { x, y } = await middle(page)
         await mouseTo(page, { x, y })
@@ -81,7 +83,7 @@ for (const kind of KINDS) {
 
   for (const key of keysOf(kind))
     test(`a ${kind} that is disabled and enabled while ${key} holds it does nothing`, async ({ open }) => {
-      for (const off of HOW)
+      for (const off of stopsOf(kind))
         for (const isOffFirst of [false, true])
           await open("held", { with: { kind } }, async (page) => {
             const how = `${off}${isOffFirst ? ", down while it is" : ""}`
@@ -120,7 +122,7 @@ test("a control that is disabled and enabled while a finger holds it does nothin
 }) => {
   test.skip(browserName !== "chromium", "Only Chromium lets a test hold a finger down.")
   for (const kind of KINDS)
-    for (const off of HOW)
+    for (const off of stopsOf(kind))
       for (const isOffFirst of [false, true])
         await open("held", { with: { kind, [off]: isOffFirst }, user: FINGER }, async (page) => {
           const how = `${kind}, ${off}${isOffFirst ? ", down while it is" : ""}`
@@ -142,16 +144,23 @@ test("a control that is disabled and enabled while a finger holds it does nothin
         })
 })
 
-test("a Button that loads for a moment while it is held does nothing", async ({ open }) => {
-  for (const kind of ["button", "link"] as const)
-    await open("held", { with: { kind } }, async (page) => {
-      await mouseTo(page, await middle(page))
-      await page.mouse.down()
-      await set(page, { loading: true })
-      await set(page, { loading: false })
-      await page.mouse.up()
-      await expectOnlyTheNext(page, kind, kind)
-    })
+test("a press on the Label counts after a cancelled one on the control", async ({ open }) => {
+  for (const kind of ["checkbox", "switch"] as const)
+    for (const how of ["pressed", "let go beside it"])
+      await open("labels", { with: { kind } }, async (page) => {
+        const { x, y, width, height } = (await page.locator("[data-pressable]").boundingBox())!
+        await mouseTo(page, { x: x + width / 2, y: y + height / 2 })
+        await page.mouse.down()
+        await set(page, { own: { disabled: true } })
+        await set(page, { own: { disabled: false } })
+        if (how !== "pressed") await mouseTo(page, { x: 2, y: 2 })
+        await page.mouse.up()
+        await draw(page)
+        expect(await events(page), `${kind}, ${how}`).toEqual([])
+        await page.locator("label").click()
+        await draw(page)
+        expect(await events(page), `${kind}, ${how}`).toEqual([["onPress", true]])
+      })
 })
 
 test("a script presses a control that is enabled, whatever a pointer has done, as a screen reader does", async ({

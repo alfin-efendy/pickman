@@ -41,6 +41,9 @@ export type Pressable = {
   readonly scale: number
 }
 
+/** A click comes right behind the pointer that lets go. After so long, in ms, it is that of something else. */
+const RIGHT_BEHIND = 1000
+
 /** The states and the press of a control. Call it while the component starts. */
 export function pressable(options: PressOptions): Pressable {
   const { keys = ["Enter", "Space"], shrink } = options
@@ -67,8 +70,8 @@ export function pressable(options: PressOptions): Pressable {
   let lifted: number | undefined
   /** The key that went down on the control, until it lets go. */
   let held: string | undefined
-  /** The click that comes next is that of a pointer whose press does not count. */
-  let isLost = false
+  /** When a pointer let go whose press does not count, until its click has come. */
+  let lostAt: number | undefined
 
   const scale = moving(1, "place")
 
@@ -86,7 +89,10 @@ export function pressable(options: PressOptions): Pressable {
     }
 
     /** Comes behind `letGo`, and right before the click. */
-    const goUp = (event: PointerEvent) => void (isLost = hasStopped && event.pointerId !== lifted)
+    const goUp = (event: PointerEvent) => {
+      const isLost = hasStopped && event.pointerId !== lifted
+      lostAt = isLost ? event.timeStamp : undefined
+    }
 
     $effect(() => {
       if (takesPress) return
@@ -96,8 +102,7 @@ export function pressable(options: PressOptions): Pressable {
     })
 
     function goDown(event: PointerEvent) {
-      lifted = undefined
-      isLost = false
+      lifted = lostAt = undefined
       if (givesWay(element, event)) return
       isLined = false
       if (event.button !== 0 || !event.isPrimary || !takesPress) return
@@ -182,11 +187,13 @@ export function pressable(options: PressOptions): Pressable {
     }
 
     function click(event: MouseEvent) {
-      // A script and a screen reader press at any time, and count no clicks.
+      // Only a pointer counts its clicks. A script, a screen reader and a label press at any time, and a label may
+      // count them too.
+      const isLost = lostAt !== undefined && event.timeStamp - lostAt < RIGHT_BEHIND
       const counts = !(isLost && event.isTrusted && event.detail > 0)
+      lostAt = undefined
       if (takesPress && counts) {
         options.onPress?.()
-        // Only a pointer counts its clicks.
         return trigger.onPress?.(event.detail === 0)
       }
       // Nobody hears of it, as with a button that HTML itself disables.
