@@ -24,7 +24,8 @@
     disabled?: boolean
     /** What the application gives the outermost element of the Field. */
     rest?: Record<string, unknown>
-    control?: ControlName
+    /** `none` is a text that the application puts there while it waits for something. */
+    control?: ControlName | "none"
     /** The options of the control itself. */
     own?: Record<string, unknown>
     /** How many elements of the application stand around the control. */
@@ -67,6 +68,8 @@
 {#snippet it(depth: number)}
   {#if depth > 0}
     <div>{@render it(depth - 1)}</div>
+  {:else if control === "none"}
+    <p>One moment</p>
   {:else if control === "input"}
     <Input {...texts} />
   {:else if control === "textarea"}

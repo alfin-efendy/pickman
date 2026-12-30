@@ -127,7 +127,10 @@ test("what the application says to a screen reader stays, behind what the Field 
 })
 
 test("the label is heard again by itself when no control has it any more", async ({ open }) => {
-  await open(FIELD, { with: { label: LABEL } }, async (page) => {
+  await open(FIELD, { with: { label: LABEL, description: "Help" } }, async (page) => {
+    await set(page, { control: "none" })
+    expect([await timesHeard(page, LABEL), await timesHeard(page, "Help")]).toEqual([1, 1])
+    expect(await page.locator("label").getAttribute("for")).toBe(null)
     await set(page, { control: "switch" })
     expect(await timesHeard(page, LABEL)).toBe(1)
     expect((await toldOf(page, "switch"))[0]!.name).toBe("Its own")

@@ -26,14 +26,6 @@
 
   setTightRoom()
 
-  let holder: HTMLElement
-  /** Firefox leaves the focus on a Button that is disabled. */
-  $effect(() => {
-    if (!isOff) return
-    const { activeElement } = holder.getRootNode() as Document | ShadowRoot
-    if (holder.contains(activeElement)) (activeElement as HTMLElement).blur()
-  })
-
   const counts: Attachment<HTMLElement> = (holder) => {
     // An open panel stands above the page and takes no room here.
     const look = () => void (count = holder.querySelectorAll(":scope > :not([popover])").length)
@@ -44,7 +36,7 @@
   }
 </script>
 
-<div bind:this={holder} data-buttons class="buttons" {@attach keepsPress} {@attach counts}>
+<div data-buttons class="buttons" {@attach keepsPress} {@attach counts}>
   {@render children()}
 </div>
 
