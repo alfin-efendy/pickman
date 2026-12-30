@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 
 use egui::{Event, Id, Key, Modifiers, Rect, TouchPhase, Ui, UiBuilder, pos2, vec2};
 use pickman_egui::shared::{part, use_as};
-use pickman_egui::{Button, ButtonSize, Popover, PopoverSide, RadioGroup, RadioGroupItem};
+use pickman_egui::{Button, ButtonSize, Input, Popover, PopoverSide, RadioGroup, RadioGroupItem, Textarea};
 
 use crate::stage::{Stage, assert_near, key_event};
 
@@ -389,4 +389,39 @@ fn the_wheel_wins_also_while_the_content_changes_in_every_frame() {
     }
     assert_eq!(stage.seen("control 2.control"), None);
     assert_eq!(stage.focus().as_deref(), Some("control 2.control"));
+}
+
+/// The text fields of the kit keep their keys, also one that nobody can change.
+#[test]
+fn an_input_and_a_textarea_in_it_keep_the_keys() {
+    for kind in ["input", "read-only", "textarea"] {
+        let (held, text) = (Held::default(), RefCell::new("one two".to_owned()));
+        let mut stage = held.opened(|ui| {
+            let mut text = text.borrow_mut();
+            if kind == "textarea" {
+                Textarea::new(&mut text).label("Text").show(ui);
+            } else {
+                Input::new(&mut text)
+                    .label("Text")
+                    .read_only(kind == "read-only")
+                    .show(ui);
+            }
+            rows(ui);
+        });
+        assert_eq!(stage.focus().as_deref(), Some("control"), "{kind}");
+        let start = stage.part("row 0").top();
+        for key in [
+            Key::PageDown,
+            Key::End,
+            Key::ArrowDown,
+            Key::PageUp,
+            Key::Home,
+            Key::ArrowUp,
+        ] {
+            stage.frame(16.0, down(key));
+            stage.rest();
+            assert_near(scrolled(&stage, start), 0.0, 0.01);
+        }
+        assert_eq!(stage.focus().as_deref(), Some("control"), "{kind}");
+    }
 }

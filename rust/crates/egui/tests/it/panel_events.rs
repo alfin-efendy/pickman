@@ -8,7 +8,7 @@ use egui::{
     Event, Id, Key, Pos2, Rect, TextEdit, TouchDeviceId, TouchId, TouchPhase, Ui, UiBuilder, pos2, vec2,
 };
 use pickman_egui::shared::{panel_stack, part, remembered, use_as};
-use pickman_egui::{Button, ButtonSize, Popover, PopoverEvent, PopoverSide};
+use pickman_egui::{Button, ButtonSize, Input, Popover, PopoverEvent, PopoverSide};
 
 use crate::stage::{Stage, button, key_event, tab_back};
 
@@ -827,6 +827,36 @@ fn what_comes_behind_its_end_does_not_reach_a_widget_of_egui() {
     stage.wait(400.0);
     one.assert(&stage, &[false], false, "Escape");
     assert_eq!(*text.borrow(), "in");
+}
+
+/// The Input of the kit goes through the events by itself.
+#[test]
+fn an_input_takes_the_letters_before_its_end_and_none_behind() {
+    for ms in FRAMES {
+        let (text, page, one) = (RefCell::new(String::new()), Page::default(), popover(false));
+        let mut stage = Stage::open(|ui| {
+            one.show(&page, ui, |ui| {
+                Input::new(&mut text.borrow_mut()).label("Name").show(ui);
+            });
+        });
+        one.opens(&mut stage);
+        assert_eq!(stage.focus().as_deref(), Some("control"));
+        let events = [
+            vec![Event::Text("in".into())],
+            key(Key::Escape),
+            vec![Event::Text("behind".into())],
+        ];
+        stage.frame(ms, events.concat());
+        stage.wait(400.0);
+        one.assert(&stage, &[false], false, "Escape");
+        assert_eq!(*text.borrow(), "in", "{ms} ms");
+        assert_eq!(stage.focus().as_deref(), Some("one.control"));
+        // Open again, it goes on from there.
+        one.opens(&mut stage);
+        stage.frame(ms, vec![Event::Text("side".into())]);
+        stage.rest();
+        assert_eq!(text.borrow().len(), "inside".len(), "{ms} ms");
+    }
 }
 
 /// The page hears all of the frame, and so does what the application draws behind the panel.
