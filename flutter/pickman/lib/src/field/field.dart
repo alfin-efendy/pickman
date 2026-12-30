@@ -87,7 +87,7 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _focus = _FocusOfControl((node) => _says.controlOf(node) != null);
+    _focus = _FocusOfControl(_says.controlOf);
   }
 
   @override
@@ -109,7 +109,10 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
     // Whether the control says it is known one frame later: an application may move the focus there only
     // after the frame that shows the error.
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _isDue = true);
+      if (!mounted) return;
+      // The control has said it already, also when the focus leaves it now.
+      final isSaid = _focus.hasJustCome;
+      setState(() => _isDue = !isSaid);
     });
   }
 
@@ -244,26 +247,28 @@ class _HelpText extends _Words {
 
 /// Knows when the focus comes to the control of a Field.
 class _FocusOfControl {
-  _FocusOfControl(this._isOfControl) {
+  _FocusOfControl(this._controlOf) {
     _manager.addListener(_look);
   }
 
   final _manager = FocusManager.instance;
 
-  final bool Function(FocusNode node) _isOfControl;
-  var _isThere = false;
+  final Object? Function(FocusNode node) _controlOf;
+
+  /// The control that has it. Another one may take its place in the same Field.
+  Object? _control;
 
   /// Whether it is there and has come since the frame before the last one.
-  bool get hasJustCome => _isThere && _frames > 0;
+  bool get hasJustCome => _control != null && _frames > 0;
 
   /// For how many more frames that holds.
   var _frames = 0;
 
   void _look() {
     final node = _manager.primaryFocus;
-    final isThere = node != null && _isOfControl(node);
-    if (isThere && !_isThere) _count(2);
-    _isThere = isThere;
+    final control = node == null ? null : _controlOf(node);
+    if (control != null && control != _control) _count(2);
+    _control = control;
   }
 
   void _count(int frames) {

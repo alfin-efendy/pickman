@@ -765,6 +765,113 @@ void main() {
       }
     }
 
+    // The control of one Field becomes another one, together with the error.
+    for (final (moment, isBehind) in [('before', false), ('behind', true)]) {
+      for (final (name, next) in <(String, Widget Function(FocusNode))>[
+        ('a Switch', (focus) => PmSwitch(label: 'On', focusNode: focus)),
+        (
+          'a Radio Group',
+          (focus) => PmRadioGroup(items: items, value: 'b', focusNode: focus),
+        ),
+        (
+          'another Input',
+          (focus) => PmInput(key: const ValueKey('next'), focusNode: focus),
+        ),
+      ]) {
+        testWidgets(
+          'hears it with the control only when $name takes the place of '
+          'one that had the focus and gets it, $moment the frame',
+          (tester) async {
+            final ear = Ear(tester);
+            final nodes = [FocusNode(), FocusNode()];
+            addTearDown(() {
+              for (final node in nodes) {
+                node.dispose();
+              }
+            });
+            await ear.show(show(nameField(focusNode: nodes[0])));
+            nodes[0].requestFocus();
+            await ear.pass();
+            void move() => nodes[1].requestFocus();
+            isBehind
+                ? WidgetsBinding.instance.addPostFrameCallback((_) => move())
+                : move();
+            await ear.show(
+              show(nameField(control: next(nodes[1]), error: fault)),
+            );
+            await ear.pass();
+            expect(nodes[1].hasFocus, isTrue);
+            expect(ear.heard, isEmpty);
+            expect(
+              allAnnounced(tester).where((node) => node.hint == fault),
+              hasLength(1),
+            );
+            ear.dispose();
+          },
+        );
+      }
+    }
+
+    testWidgets('hears it once when the focus comes with it and goes again', (
+      tester,
+    ) async {
+      final ear = Ear(tester);
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      await ear.show(show(nameField(focusNode: focus)));
+      focus.requestFocus();
+      await ear.show(show(nameField(focusNode: focus, error: fault)));
+      expect(focusedLabel(tester), 'Name');
+      expect(announcedAs(tester, 'Name').hint, fault);
+      focus.unfocus();
+      await ear.pass();
+      expect(ear.heard, isEmpty);
+      // The next error is one of its own.
+      await ear.show(show(nameField(focusNode: focus, error: 'Too long.')));
+      await ear.pass();
+      expect(ear.heard, ['Too long.']);
+      ear.dispose();
+    });
+
+    testWidgets('hears it by itself when the focus had come a frame before', (
+      tester,
+    ) async {
+      final ear = Ear(tester);
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      await ear.show(show(nameField(focusNode: focus)));
+      focus.requestFocus();
+      await ear.pass(frames: 1);
+      expect(focusedLabel(tester), 'Name');
+      await ear.show(show(nameField(focusNode: focus, error: fault)));
+      await ear.pass();
+      expect(ear.heard, [fault]);
+      ear.dispose();
+    });
+
+    testWidgets('hears it by itself when the focus only goes on within the '
+        'control', (tester) async {
+      final ear = Ear(tester);
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      Widget at(String value, {String? error}) => show(
+        nameField(
+          error: error,
+          control: PmRadioGroup(items: items, value: value, focusNode: focus),
+        ),
+      );
+      await ear.show(at('a'));
+      focus.requestFocus();
+      await ear.pass();
+      expect(focusedLabel(tester), 'One');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await ear.show(at('b', error: fault));
+      await ear.pass();
+      expect(focusedLabel(tester), 'Two');
+      expect(ear.heard, [fault]);
+      ear.dispose();
+    });
+
     testWidgets('hears nothing of an error that goes at once', (tester) async {
       final ear = Ear(tester);
       await ear.show(show(nameField()));
