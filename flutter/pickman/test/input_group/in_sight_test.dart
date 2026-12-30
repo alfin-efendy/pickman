@@ -76,8 +76,7 @@ void main() {
     expect(own.right + 4, lessThanOrEqualTo(frame.right), reason: name);
   }
 
-  /// Tab, or Shift and Tab, until this Button has the focus. An Input without any width is the last one that
-  /// Tab comes to, which is a limit of Flutter.
+  /// Tab, or Shift and Tab, until this Button has the focus.
   Future<void> tabTo(
     WidgetTester tester,
     String name, {
@@ -109,13 +108,13 @@ void main() {
     // Where each Button stands in a frame 120 wide, and how far the row has moved while each of them has the
     // focus, on the way there, on the way back from the last one, and while the Input has it. Worked
     // out by hand: a Button is 40 wide, the gaps are 4, the padding at an end with Buttons 4 and else 16, the
-    // gap to the Input 8, and the Input has no width.
+    // gap to the Input 8, and the Input is 1, as wide as its caret.
     for (final (start, rest, there, back, input) in [
       (
         0,
-        [24.0, 68.0, 112.0, 156.0, 200.0, 244.0],
-        [0.0, 0.0, 36.0, 80.0, 124.0, 168.0],
-        [20.0, 64.0, 108.0, 152.0, 168.0],
+        [25.0, 69.0, 113.0, 157.0, 201.0, 245.0],
+        [0.0, 0.0, 37.0, 81.0, 125.0, 169.0],
+        [21.0, 65.0, 109.0, 153.0, 169.0],
         0.0,
       ),
       (
@@ -123,14 +122,14 @@ void main() {
         [4.0, 48.0, 92.0, 136.0, 180.0, 224.0],
         [0.0, 0.0, 16.0, 60.0, 104.0, 148.0],
         [0.0, 44.0, 88.0, 132.0, 148.0],
-        160.0,
+        161.0,
       ),
       (
         3,
-        [4.0, 48.0, 92.0, 148.0, 192.0, 236.0],
-        [0.0, 0.0, 16.0, 72.0, 116.0, 160.0],
-        [0.0, 44.0, 88.0, 144.0, 160.0],
-        28.0,
+        [4.0, 48.0, 92.0, 149.0, 193.0, 237.0],
+        [0.0, 0.0, 16.0, 73.0, 117.0, 161.0],
+        [0.0, 29.0, 29.0, 145.0, 161.0],
+        29.0,
       ),
     ]) {
       testBoth('with $start of six at the start the row goes as far as is '
@@ -227,6 +226,58 @@ void main() {
       }
     });
 
+    testBoth('Tab and a screen reader go as one sees it, and miss nothing', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      for (final start in [0, 3, 6]) {
+        for (final width in [60.0, 120.0, 208.0]) {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(
+            show(
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  six(start: start),
+                  const PmButton(label: 'Outside'),
+                ],
+              ),
+              width: width,
+              direction: direction,
+            ),
+          );
+          final order = [...names]..insert(start, 'Daily limit');
+          final why = '$start at the start, $width wide';
+          expect(
+            [
+              for (final node
+                  in allAnnounced(tester)
+                      .firstWhere((node) => node.scrollExtentMax != null)
+                      .debugListChildrenInOrder(
+                        DebugSemanticsDumpOrder.traversalOrder,
+                      ))
+                node.getSemanticsData().label,
+            ],
+            order,
+            reason: why,
+          );
+          String? focused() {
+            final at = FocusManager.instance.primaryFocus!.context!;
+            return at.findAncestorWidgetOfExactType<PmButton>()?.label ??
+                at.findAncestorWidgetOfExactType<PmInput>()?.label;
+          }
+
+          final seen = <String?>[];
+          for (var step = 0; step < 8; step++) {
+            await tab(tester);
+            seen.add(focused());
+          }
+          expect(seen, [...order, 'Outside'], reason: why);
+        }
+      }
+      semantics.dispose();
+    });
+
     testBoth('draws nothing outside of the frame', (tester) async {
       await tester.pumpWidget(
         show(six(start: 3), width: 120, direction: direction),
@@ -262,8 +313,8 @@ void main() {
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    // Exactly the room of the paddings, the gaps and the Buttons, and more.
-    for (final width in [288.0, 289.0, 400.0]) {
+    // Exactly the room of the paddings, the gaps, the Buttons and the caret, and more.
+    for (final width in [289.0, 290.0, 400.0]) {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(show(six(), width: width));
       final rest = places(tester);
@@ -289,11 +340,11 @@ void main() {
   });
 
   testWidgets('one px too little is made up for', (tester) async {
-    await tester.pumpWidget(show(six(), width: 287));
+    await tester.pumpWidget(show(six(), width: 288));
     final rest = places(tester);
-    expect(rest.last, 244);
+    expect(rest.last, 245);
     await tabTo(tester, 'b5');
-    expect(places(tester).last, 243);
+    expect(places(tester).last, 244);
     expectWhole(tester, 'b5');
   });
 
@@ -388,7 +439,7 @@ void main() {
         expect(places(tester).last, 76);
         await tester.pumpWidget(change());
         await tester.pumpAndSettle();
-        expect(places(tester, 5), [24, 68, 112, 156, 200]);
+        expect(places(tester, 5), [25, 69, 113, 157, 201]);
       });
     }
 
@@ -455,7 +506,7 @@ void main() {
         ) async {
           await start(tester, start: 6);
           await focusInput(tester);
-          expect(places(tester)[3], -24);
+          expect(places(tester)[3], -25);
           final finger = await hold(tester, 'b3', at: 8);
           await finger.up();
           await tester.pump();
@@ -468,7 +519,7 @@ void main() {
           await start(tester, start: 6);
           await focusInput(tester);
           final moved = places(tester);
-          expect(moved[4], 20);
+          expect(moved[4], 19);
           final finger = await hold(tester, 'b4', at: 40);
           await finger.moveTo(const Offset(5, 5));
           await tester.pump();
@@ -610,8 +661,8 @@ void main() {
           expect(scroller(tester).getSemanticsData().scrollPosition, seen.last);
           expect(seen.length, lessThan(9));
         }
-        expect(seen, [16, 72, 116, 160]);
-        expect(scroller(tester).getSemanticsData().scrollExtentMax, 160);
+        expect(seen, [16, 29, 73, 117, 161]);
+        expect(scroller(tester).getSemanticsData().scrollExtentMax, 161);
         expect(can(back), isTrue);
         while (can(back)) {
           await act(tester, scroller(tester), back);
@@ -621,6 +672,25 @@ void main() {
         semantics.dispose();
       });
     }
+
+    testWidgets('finds the Input too, and gives it the focus', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(show(six(start: 6), width: 120));
+      final data = nodeOf(tester, 'Daily limit').getSemanticsData();
+      expect(data.value, '25');
+      expect(data.flagsCollection.isTextField, isTrue);
+      expect(data.flagsCollection.isHidden, isTrue);
+      await act(
+        tester,
+        nodeOf(tester, 'Daily limit'),
+        SemanticsAction.showOnScreen,
+      );
+      await act(tester, nodeOf(tester, 'Daily limit'), SemanticsAction.tap);
+      await tester.pump();
+      expect(hasFocus(tester), isTrue);
+      expect(places(tester).last, 224 - 161);
+      semantics.dispose();
+    });
 
     testWidgets('leaves the row as it was when it goes on past the group', (
       tester,

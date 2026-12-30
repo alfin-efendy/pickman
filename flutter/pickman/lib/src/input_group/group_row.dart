@@ -25,7 +25,8 @@ typedef GroupEnd = ({double padding, double gap});
 /// - the Buttons take what they need, and together at most two thirds. When that is too little they get
 ///   narrower, the widest ones first, but none narrower than its paddings, icons and ellipsis;
 /// - the texts together take at most half of what is left then, the first one first;
-/// - the Input takes all the rest.
+/// - the Input takes all the rest, and is never narrower than its caret: without any width, neither Tab nor a
+///   screen reader would find it in its place.
 ///
 /// Where not even the paddings and the icons fit, the row is cut off at its end. What has the focus is in sight
 /// all the same: the row moves as far as that needs, at once, and stands as before when the focus has left. It
@@ -44,6 +45,7 @@ class GroupRow extends MultiChildRenderObjectWidget {
     required this.end,
     required this.gap,
     required this.radius,
+    required this.caretWidth,
   }) : before = [for (final (entry, _) in before) entry],
        behind = [for (final (entry, _) in behind) entry],
        super(
@@ -64,6 +66,9 @@ class GroupRow extends MultiChildRenderObjectWidget {
 
   /// That of the frame, at which a row that is too long is cut off.
   final double radius;
+
+  /// That of the Input.
+  final double caretWidth;
 
   static Widget _spotFor(GroupEntry entry, Widget child) =>
       entry == GroupEntry.button ? _Spot(key: child.key, child: child) : child;
@@ -299,7 +304,7 @@ class _RenderGroupRow extends RenderBox
     final input = firstChild!;
     sizes[input] = layout(
       input,
-      BoxConstraints.tightFor(width: math.max(0, room)),
+      BoxConstraints.tightFor(width: math.max(_row.caretWidth, room)),
     );
 
     final GroupRow(:before, :start, :end, :gap) = _row;
@@ -517,8 +522,8 @@ class _RenderGroupRow extends RenderBox
   /// The next Button on this side that is not in sight as a whole.
   _RenderSpot? _next({required bool isFurther}) {
     for (final one in isFurther ? _placed : _placed.reversed) {
-      final (:child, size: own, from: _) = one;
-      if (child is! _RenderSpot || own.width == 0) continue;
+      final (:child, size: _, from: _) = one;
+      if (child is! _RenderSpot) continue;
       final to = _moveFor(one, from: _moved);
       if (isFurther ? to > _moved : to < _moved) return child;
     }

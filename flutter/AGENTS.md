@@ -250,6 +250,9 @@ gets, such as handles or a toolbar, the other gets there too.
   composition on Windows, macOS and Linux. The user decided so on 2026-12-30: keyboards such as Gboard keep ordinary
   words in composition, so that otherwise the first "Done" might do nothing. It stands in `_submitsWhileComposing`
   alone, and Flutter does not say what an input method does with its own Enter.
+- `HeldEnter` in `shared/held_enter.dart` says whether an Enter is a new press. The action of the system does not say it:
+  each engine sends the key event first, each repeat of it too, and the action when the framework has answered. An
+  Enter on the screen comes as an action alone. A test sends both in that order, as `test/input/held_enter_test.dart`.
 - After an Enter that submits, the kit leaves the focus alone and puts the keyboard of a phone away. An iPhone answers
   that with `onConnectionClosed`, on which Flutter takes the focus away too. In a test nobody answers: do it with
   `tester.testTextInput.closeConnection()`.
@@ -293,8 +296,8 @@ gets, such as handles or a toolbar, the other gets there too.
   `Scrollable`, so that `Scrollable.ensureVisible` of an application finds the list around it. A screen reader gets a
   node that scrolls, and the Buttons out of sight as hidden ones: an iPhone goes there and calls `showOnScreen`, and
   Android leaves hidden nodes out and scrolls. All of this is there only while the row is cut off.
-- An Input without any width, in such a group, is the last one that Tab comes to: Flutter sorts by places, and an empty
-  one lies in no line.
+- The Input in such a group is as wide as its caret, and not 0: Flutter sorts what Tab comes to by places, an empty one
+  lies in no line, and a screen reader gets nothing of it.
 - What a Field gives reaches the Input of a group through the group. The texts of the group come from the
   `InputGroupScope`, and the Input puts both into its hint. Each Button has a `FieldScope` of its own.
 - The control of a Field is what sees the `FieldScope` of that Field, wherever it stands below it. So the label finds

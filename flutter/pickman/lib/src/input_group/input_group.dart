@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../input/look.g.dart' show InputLook;
 import '../shared/cut_text.dart';
 import '../shared/field_scope.dart';
 import '../shared/icon_slot.dart';
@@ -123,6 +124,11 @@ class _PmInputGroupState extends State<PmInputGroup> {
               ),
               gap: look.frameGap(),
               radius: look.frameRadius(),
+              caretWidth: InputLook(
+                theme.colors,
+                theme.text,
+                theme.iconScale,
+              ).caretWidth(),
               input: InputGroupScope(
                 input: _input,
                 texts: texts.isEmpty ? null : texts.join(' '),
