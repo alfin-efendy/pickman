@@ -3,7 +3,7 @@
 //! egui takes the focus from a text field before that has read its keys, and gives it to another one only behind them.
 //! So letters and a press on something else in one frame act in the wrong order, or not at all. Which control gets the
 //! focus shows only when all of the frame is drawn. There the frame ends, and the rest of its events comes in the next
-//! one, which follows at once.
+//! one, which follows at once. It ends behind a press on the trigger of a panel too, where that decides what comes next.
 
 use std::collections::HashMap;
 
@@ -11,6 +11,7 @@ use egui::accesskit::Action;
 use egui::{Context, Event, Id, Key, Modifiers, Plugin, Pos2, RawInput, TouchPhase, Ui, ViewportId};
 
 use super::names::gives_focus;
+use super::panel::depends_on_a_trigger;
 
 /// Sees to the order from the next frame on. Whatever may bring a text field with a press calls it in every frame.
 pub(super) fn in_turn(ctx: &Context) {
@@ -99,6 +100,11 @@ impl Does {
     }
 }
 
+/// Whether it is more than a move of the pointer or a key that goes up.
+pub(super) fn is_heard(event: &Event) -> bool {
+    Does::of(event, false).is_some()
+}
+
 /// Whether only a text field takes it.
 fn is_text(event: &Event) -> bool {
     matches!(event, Event::Text(_) | Event::Paste(_) | Event::Ime(_))
@@ -166,7 +172,8 @@ impl OfWindow {
         let turn = if self.is_early(&events, gives_focus(ctx, window)) {
             0
         } else {
-            self.turn(&events, near)
+            let turn = self.turn(&events, near);
+            depends_on_a_trigger(ctx, window, &events[..turn]).unwrap_or(turn)
         };
         self.waiting = events.split_off(turn);
         let has = |wanted: Does| {

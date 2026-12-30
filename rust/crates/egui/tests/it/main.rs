@@ -9,6 +9,7 @@ mod frames;
 mod held_press;
 mod in_turn;
 mod late_buttons;
+mod late_trigger;
 mod moving;
 mod names;
 mod panel;
