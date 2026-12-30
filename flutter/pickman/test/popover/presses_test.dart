@@ -148,7 +148,6 @@ void main() {
             50,
             Setting(
               key: outer,
-              open: true,
               name: 'Outer',
               content: Setting(
                 open: true,
@@ -159,6 +158,7 @@ void main() {
           ),
         ),
       );
+      await letOpen(tester, 'Outer');
       expect(panels(), 2);
     }
 

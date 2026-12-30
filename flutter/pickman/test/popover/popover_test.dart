@@ -345,15 +345,11 @@ void main() {
           at(
             200,
             100,
-            Setting(
-              open: true,
-              hasTrigger: false,
-              content: Beside('Inside', pressed),
-            ),
+            Setting(hasTrigger: false, content: Beside('Inside', pressed)),
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await letOpen(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(pressed, ['Inside']);
       setting(tester).set(open: false);

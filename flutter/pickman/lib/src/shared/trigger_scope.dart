@@ -53,6 +53,8 @@ class TriggerControls extends ChangeNotifier {
 
   FocusNode? get first => _nodes.firstOrNull;
 
+  FocusNode? get last => _nodes.lastOrNull;
+
   bool contains(FocusNode node) => _nodes.contains(node);
 
   void add(FocusNode node) {

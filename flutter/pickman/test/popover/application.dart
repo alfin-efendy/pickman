@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
+import 'package:pickman/src/shared/panel.dart';
 
 const light = PmColors.light;
 const ms40 = Duration(milliseconds: 40);
@@ -21,6 +22,7 @@ class Setting extends StatefulWidget {
     this.align = PmPopoverAlign.start,
     this.hasTrigger = true,
     this.focusNode,
+    this.isDisabled = false,
   });
 
   final bool open;
@@ -34,6 +36,9 @@ class Setting extends StatefulWidget {
   final PmPopoverAlign align;
   final bool hasTrigger;
   final FocusNode? focusNode;
+
+  /// Whether the trigger is.
+  final bool isDisabled;
 
   @override
   State<Setting> createState() => SettingState();
@@ -55,7 +60,11 @@ class SettingState extends State<Setting> {
       if (widget.takes) setState(() => open = value);
     },
     trigger: widget.hasTrigger
-        ? PmButton(label: widget.name, focusNode: widget.focusNode)
+        ? PmButton(
+            label: widget.name,
+            focusNode: widget.focusNode,
+            disabled: widget.isDisabled,
+          )
         : const SizedBox(width: 10, height: 10),
     label: '${widget.name} panel',
     content: widget.content,
@@ -133,4 +142,26 @@ Finder button(String label) =>
 Future<void> pressEscape(WidgetTester tester) async {
   await tester.sendKeyEvent(LogicalKeyboardKey.escape);
   await tester.pump();
+}
+
+/// Opens the Popover of the page, which then moves and takes the focus. One that is open from the start does
+/// neither.
+Future<void> letOpen(WidgetTester tester, [String name = 'Settings']) async {
+  tester
+      .state<SettingState>(
+        find.byWidgetPredicate((one) => one is Setting && one.name == name),
+      )
+      .set(open: true);
+  await tester.pumpAndSettle();
+}
+
+/// What has the focus at this very moment: the label of the control, or that of the panel which has it
+/// itself, or null for nothing. A screen reader hears of it one frame later.
+String? focusedNow() {
+  final at = FocusManager.instance.primaryFocus!.context!;
+  return at.findAncestorWidgetOfExactType<PmButton>()?.label ??
+      at.findAncestorWidgetOfExactType<PmInput>()?.label ??
+      (at.findAncestorWidgetOfExactType<PanelBody>() == null
+          ? null
+          : at.findAncestorWidgetOfExactType<PmPopover>()!.label);
 }

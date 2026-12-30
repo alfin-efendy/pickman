@@ -362,17 +362,17 @@ void main() {
       tester,
     ) async {
       final told = <String>[];
-      Widget show(bool open) => page(
+      Widget show({required bool upper, required bool lower}) => page(
         Column(
           children: [
             Special(
-              open: true,
+              open: upper,
               firstFocus: (focus) => focus.firstControl,
               closesOutside: true,
               content: Beside('Upper', told),
             ),
             Special(
-              open: open,
+              open: lower,
               kind: PanelKind.dialog,
               firstFocus: (focus) => focus.firstControl,
               closesOutside: true,
@@ -381,14 +381,24 @@ void main() {
           ],
         ),
       );
-      await tester.pumpWidget(show(false));
+      await tester.pumpWidget(show(upper: false, lower: false));
+      await tester.pumpWidget(show(upper: true, lower: false));
       await tester.pumpAndSettle();
-      await tester.pumpWidget(show(true));
+      await tester.pumpWidget(show(upper: true, lower: true));
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(told, ['Upper']);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(told, ['Upper', 'Upper']);
+
+      // One that is there from the start has no keys, so they go to the one that opens.
+      told.clear();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(show(upper: true, lower: false));
+      await tester.pumpWidget(show(upper: true, lower: true));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(told, ['Lower']);
     });
 
     testWidgets('bringing one back above a dialog leaves a newer one on top', (
