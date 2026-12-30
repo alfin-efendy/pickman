@@ -197,7 +197,7 @@ impl TextField<'_> {
     fn edit(&mut self, ui: &mut Ui, id: Id, rect: Rect, mut memory: Memory, states: &mut States) -> Typed {
         let ctx = ui.ctx().clone();
         let mut steps = Steps::new(self.value);
-        let mut pointer = Pointer::of(ui, id, rect, &mut memory.press);
+        let pointer = Pointer::of(ui, id, rect, &mut memory.press);
         let is_editable = !self.disabled && !self.read_only && ui.is_enabled();
         pointer.register_paste(&ctx, id, is_editable);
         let takes_keys = !self.disabled && ui.is_enabled() && ctx.memory(|memory| memory.has_focus(id));
@@ -218,6 +218,7 @@ impl TextField<'_> {
         let lifts = group.as_ref().map_or(&[][..], |group| group.lifts(id));
         let share = inside.is_enabled().then(|| Share::of(&ctx, id)).flatten();
         let events = self.change_events(&inside, id, &mut memory, &mut steps, lifts, share.as_ref());
+        let mut pointer = pointer;
         if let Some(share) = &share {
             share.begin(&ctx, id);
             pointer.is_hidden |= share.hides_pointer;
