@@ -1,6 +1,8 @@
 /// The base of everything that opens above the page.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -32,10 +34,10 @@ class PanelScene {
   /// Where the trigger stands now, wherever the page has scrolled it.
   final Rect trigger;
 
-  /// The window down to the on-screen keyboard.
+  /// The window without its safe areas and without the on-screen keyboard.
   final Rect window;
 
-  /// The whole window, also where the keyboard covers it.
+  /// The whole window.
   final Rect screen;
 
   /// How far each of the moves is that the panel was given.
@@ -458,12 +460,16 @@ class _PanelState extends State<Panel>
         Offset.zero & info.childSize,
       );
     }
-    final Size(:width, :height) = info.overlaySize;
+    final screen = Offset.zero & info.overlaySize;
+    final safe = MediaQuery.viewPaddingOf(context);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final scene = PanelScene._(
       trigger: _place!,
-      window: Rect.fromLTRB(0, 0, width, height - keyboard),
-      screen: Offset.zero & info.overlaySize,
+      // The keyboard covers the lower safe area.
+      window: safe
+          .copyWith(bottom: math.max(safe.bottom, keyboard))
+          .deflateRect(screen),
+      screen: screen,
       presence: _presence,
       panel: this,
       focus: _focus.self,

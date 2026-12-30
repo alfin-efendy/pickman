@@ -42,15 +42,15 @@ class PanelPlace {
   final double maxHeight;
 }
 
-/// The place of a [panel] that is as large as it likes, beside its [trigger] and in the [window], which ends
-/// above the on-screen keyboard.
+/// The place of a [panel] that is as large as it likes, beside its [trigger] and in the [window], which holds
+/// neither the safe areas of a phone nor its on-screen keyboard.
 ///
 /// It stands [gap] from the trigger and keeps [edge] to every edge, 8 unless a contract says otherwise. It
 /// goes to the opposite side when it does not fit on its own and has more room there, and slides along the
 /// trigger to keep its distance to the edges. It stays at a trigger that leaves the window.
 ///
 /// [screen] is all that can be seen, where [window] is less than that. A trigger that lies between the two,
-/// under the keyboard, has not left the window, so the panel stays in the window without it.
+/// under the keyboard or in a safe area, has not left the window, so the panel stays in the window without it.
 ///
 /// Where it fits on neither side of the trigger, it covers a piece of that and keeps its distance to the
 /// edge, because what leaves the window cannot be reached.
