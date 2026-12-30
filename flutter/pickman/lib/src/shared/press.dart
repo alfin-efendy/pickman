@@ -297,6 +297,41 @@ class _PressableState extends State<Pressable> with FocusFromKey {
   );
 }
 
+/// A press on [child] that only leads to a control elsewhere, as one on a Label does. It counts when it ends
+/// on this too, where a new press would come to it then: not beside it, and not on something that lies over
+/// it, such as a Button. A list that scrolls takes it over. It is nothing to a screen reader.
+class LeadingPress extends StatelessWidget {
+  const LeadingPress({super.key, required this.onPress, this.child});
+
+  /// Null while a press does nothing.
+  final VoidCallback? onPress;
+
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    excludeFromSemantics: true,
+    onTapUp: onPress == null
+        ? null
+        : (details) {
+            if (_isMetAt(context, details.globalPosition)) onPress!();
+          },
+    child: child,
+  );
+
+  static bool _isMetAt(BuildContext context, Offset position) {
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(
+      result,
+      position,
+      View.of(context).viewId,
+    );
+    final own = context.findRenderObject();
+    return result.path.any((entry) => entry.target == own);
+  }
+}
+
 /// The press on a Label, which goes to the control that it names: a [Pressable] that
 /// [Pressable.changesByLabel] takes it from the context of its focus node.
 class PressFromLabel extends Intent {

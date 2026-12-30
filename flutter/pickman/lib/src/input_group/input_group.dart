@@ -7,6 +7,7 @@ import '../shared/icon_slot.dart';
 import '../shared/input_group_scope.dart';
 import '../shared/look.dart';
 import '../shared/part.dart';
+import '../shared/press.dart';
 import '../shared/press_gate.dart';
 import '../shared/surface.dart';
 import '../shared/text_frame.dart';
@@ -250,11 +251,7 @@ class _Ground extends StatelessWidget {
     listenable: input,
     builder: (context, _) => MouseRegion(
       cursor: input.isDisabled ? MouseCursor.defer : SystemMouseCursors.text,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTap: input.takeCaret,
-      ),
+      child: LeadingPress(onPress: input.takeCaret),
     ),
   );
 }

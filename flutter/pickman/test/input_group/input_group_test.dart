@@ -514,6 +514,91 @@ void main() {
       expect(hasFocus(tester), isTrue);
     });
 
+    for (final direction in TextDirection.values) {
+      testWidgets(
+        'counts where it ends beside the text too, ${direction.name}',
+        (tester) async {
+          await tester.pumpWidget(
+            show(
+              PmInputGroup(
+                input: limit,
+                startIcon: icon,
+                end: 'per day',
+                endButtons: [small('Reset')],
+              ),
+              direction: direction,
+            ),
+          );
+          final frame = tester.getRect(inputGroup);
+          final text = tester.getRect(find.text('per day'));
+          final reset = tester.getRect(button('Reset'));
+          final isMirrored = direction == TextDirection.rtl;
+          final first = isMirrored ? frame.centerRight : frame.centerLeft;
+          final out = isMirrored ? const Offset(1, 0) : const Offset(-1, 0);
+          for (final (name, from, to, counts) in [
+            ('out of the padding', first - out * 2, first + out * 3, false),
+            (
+              'up from above a text',
+              Offset(text.center.dx, frame.top + 2),
+              Offset(text.center.dx, frame.top - 3),
+              false,
+            ),
+            (
+              'down out of an icon',
+              Offset(tester.getCenter(iconFound).dx, frame.bottom - 2),
+              Offset(tester.getCenter(iconFound).dx, frame.bottom + 3),
+              false,
+            ),
+            (
+              'from a text to a Button',
+              (isMirrored ? text.centerLeft : text.centerRight) + out * 2,
+              (isMirrored ? reset.centerRight : reset.centerLeft) - out * 2,
+              false,
+            ),
+            (
+              'from a text to the free room',
+              text.center,
+              Offset(text.center.dx, frame.top + 10),
+              true,
+            ),
+          ]) {
+            final finger = await tester.startGesture(from);
+            await finger.moveTo(to);
+            await finger.up();
+            await tester.pump();
+            expect(hasFocus(tester), counts, reason: name);
+            FocusManager.instance.primaryFocus!.unfocus();
+            await tester.pump();
+          }
+        },
+      );
+    }
+
+    testWidgets('does nothing when the group goes away from under it', (
+      tester,
+    ) async {
+      Widget at(double x) => page(
+        Align(
+          alignment: Alignment.topLeft,
+          child: Padding(
+            padding: EdgeInsets.only(left: x),
+            child: const SizedBox(
+              width: 300,
+              child: PmInputGroup(input: limit, start: r'$'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(at(0));
+      final finger = await tester.startGesture(
+        tester.getCenter(find.text(r'$')),
+      );
+      await tester.pumpWidget(at(200));
+      await finger.up();
+      await tester.pump();
+      expect(hasFocus(tester), isFalse);
+    });
+
     testWidgets('gives the focus to its own Input of two', (tester) async {
       await tester.pumpWidget(
         show(

@@ -334,6 +334,60 @@ void main() {
       });
     }
 
+    for (final name in ['Input', 'Switch', 'Toggle Group']) {
+      testWidgets('leads to a $name only when the press ends on it', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        final told = <Object>[];
+        Widget at(double y, {TextDirection direction = TextDirection.ltr}) =>
+            show(
+              Padding(
+                padding: EdgeInsets.only(top: y),
+                child: nameField(control: controls(onChange: told.add)[name]),
+              ),
+              direction: direction,
+            );
+        final text = find.text('Name');
+        Future<void> press(Offset from, Offset to, {Widget? then}) async {
+          final finger = await tester.startGesture(from);
+          await finger.moveTo(to);
+          if (then != null) await tester.pumpWidget(then);
+          await finger.up();
+          await tester.pump();
+        }
+
+        for (final direction in TextDirection.values) {
+          await tester.pumpWidget(at(0, direction: direction));
+          final place = tester.getRect(text);
+          for (final (edge, out) in [
+            (place.centerLeft, const Offset(-1, 0)),
+            (place.centerRight, const Offset(1, 0)),
+            (place.topCenter, const Offset(0, -1)),
+          ]) {
+            await press(edge - out * 2, edge + out * 3);
+            expect(focusedLabel(tester), isNull, reason: '$direction $out');
+            expect(told, isEmpty);
+          }
+        }
+        // Nor when it has gone away from under the finger.
+        await tester.pumpWidget(at(0));
+        final place = tester.getRect(text);
+        await press(place.center, place.center, then: at(100));
+        expect(focusedLabel(tester), isNull);
+        expect(told, isEmpty);
+
+        await tester.pumpWidget(at(0));
+        await press(
+          place.topLeft + const Offset(2, 2),
+          place.topLeft + const Offset(9, 4),
+        );
+        expect(focusedLabel(tester), isNotNull);
+        expect(told, hasLength(name == 'Switch' ? 1 : 0));
+        semantics.dispose();
+      });
+    }
+
     testWidgets('leads to nothing where nothing can have the focus', (
       tester,
     ) async {

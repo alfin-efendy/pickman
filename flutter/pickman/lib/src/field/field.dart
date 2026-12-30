@@ -194,10 +194,8 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
   }
 
   Widget _label(FieldLook look, String label, {required bool disabled}) {
-    final text = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: true,
-      onTap: disabled ? null : _pressLabel,
+    final text = LeadingPress(
+      onPress: disabled ? null : _pressLabel,
       child: _Words(label, look.labelText(), look.labelColor()),
     );
     // A press on it leaves the focus to a text field that has it already.

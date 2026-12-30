@@ -96,10 +96,8 @@ class _PmLabelState extends State<PmLabel> {
         'text',
         child: LeadsTo(
           control: control,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            excludeFromSemantics: true,
-            onTap: disabled || control == null
+          child: LeadingPress(
+            onPress: disabled || control == null
                 ? null
                 : () => PressFromLabel.on(control),
             child: Opacity(
