@@ -23,6 +23,14 @@ pub(crate) fn keep<T: Any + Clone + Send + Sync>(ctx: &Context, id: Id, value: T
     kept.lock().values.insert(key, (frame, Box::new(value)));
 }
 
+/// Forgets a value already in this frame, as when the pointer has let go of what it stood for.
+pub(super) fn forget<T: Any>(ctx: &Context, id: Id) {
+    if let Some(kept) = ctx.plugin_opt::<Kept>() {
+        let key = (ctx.viewport_id(), id, TypeId::of::<T>());
+        kept.lock().values.remove(&key);
+    }
+}
+
 /// How many values are kept, in all windows.
 pub(super) fn kept_values(ctx: &Context) -> usize {
     let kept = ctx.plugin_opt::<Kept>();

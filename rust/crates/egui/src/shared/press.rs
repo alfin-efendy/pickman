@@ -9,7 +9,7 @@ use egui::{
 };
 
 use super::focus::{focus_by_key, focus_by_pointer, focused_by_key, leave_arrows};
-use super::kept::{keep, kept};
+use super::kept::{forget, keep, kept};
 use super::look::{Movement, States};
 use super::names::pressed_by_label;
 use super::trigger_scope::{Trigger, TriggerScope};
@@ -220,11 +220,9 @@ pub(super) fn own_place(ctx: &Context, id: Id) -> Option<Rect> {
     kept::<OwnPlace>(ctx, id).map(|OwnPlace(place)| place)
 }
 
-/// The pointer went down on a control, and has not let go yet.
+/// The pointer went down on a control, and has not let go yet. One that was not there in the last frame holds nothing.
 #[derive(Clone, Copy)]
 struct Held {
-    /// The last frame of which this is known.
-    frame: u64,
     /// Whether it was over the control then, and nothing covered it.
     is_over: bool,
     /// Where in the window it went down.
@@ -234,11 +232,6 @@ struct Held {
 }
 
 impl Held {
-    /// An id can stand in two windows, and each has a control of its own.
-    fn key(ctx: &Context, id: Id) -> Id {
-        id.with(("held", ctx.viewport_id()))
-    }
-
     /// Whether the pointer has gone so far to this place that it moves something, and so presses nothing. Up
     /// to `most`, egui takes it for one that rests.
     fn is_swipe(&self, at: Pos2, most: f32) -> bool {
@@ -295,10 +288,7 @@ impl Pointer {
         let is_in_area = |at: Pos2| target.area.contains(in_layer(at));
         let most = ctx.options(|options| options.input_options.max_click_dist);
 
-        let (key, frame) = (Held::key(ctx, target.id), ctx.cumulative_frame_nr());
-        // A control that was not there in the last frame holds nothing.
-        let last = ctx.data(|data| data.get_temp::<Held>(key));
-        let mut held = last.filter(|last| last.frame + 1 >= frame);
+        let mut held = kept::<Held>(ctx, target.id);
         if let Some(held) = &mut held {
             // An application can begin to drag something at any time.
             held.drags |= ctx.dragged_id().is_some();
@@ -359,7 +349,6 @@ impl Pointer {
                 if pressed {
                     goes_down = (is_hit || is_on_top(index, pos)) && is_in_area(pos);
                     held = goes_down.then(|| Held {
-                        frame,
                         is_over: true,
                         origin: pos,
                         drags: drags(pos),
@@ -387,18 +376,13 @@ impl Pointer {
 
     /// Keeps for the next frame how the control is held down.
     fn remember(&self, ctx: &Context, target: &Target) {
-        let (key, frame) = (Held::key(ctx, target.id), ctx.cumulative_frame_nr());
-        let held = self.held.map(|held| Held {
-            frame,
-            is_over: target.is_over,
-            ..held
-        });
-        ctx.data_mut(|data| match held {
+        match self.held {
             Some(held) => {
-                data.insert_temp(key, held);
+                let is_over = target.is_over;
+                keep(ctx, target.id, Held { is_over, ..held });
             }
-            None => data.remove::<Held>(key),
-        });
+            None => forget::<Held>(ctx, target.id),
+        }
     }
 
     /// It went down on the control and has not let go yet.

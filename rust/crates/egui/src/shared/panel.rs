@@ -13,10 +13,10 @@ use egui::emath::{GuiRounding as _, TSTransform};
 use egui::epaint::ClippedShape;
 use egui::epaint::shape_transform::adjust_colors;
 use egui::scroll_area::{self, ScrollArea};
-use egui::style::{ScrollFadeStyle, ScrollStyle};
+use egui::style::{FadeOut, ScrollFadeStyle, ScrollStyle};
 use egui::{
-    Align as Along, Color32, Context, Event, FocusDirection, Id, IdSalt, Key, LayerId, Layout, Pos2, Rect,
-    Sense, Shape, Ui, UiBuilder, Vec2, pos2, vec2,
+    Align as Along, Color32, Context, Event, FocusDirection, HighlightState, Id, Key, LayerId, Layout, Pos2,
+    Rect, Sense, Shape, Ui, UiBuilder, Vec2, pos2, vec2,
 };
 use pickman_behavior::placement::{Align, PanelSize, Place, Placed, Side, grows_from, place_panel};
 use pickman_behavior::presence::{Passage, Presence, PresenceStage};
@@ -154,6 +154,8 @@ pub(super) struct PanelState {
     /// Whether the focus was in it, or in a panel that was opened from inside it.
     had_focus: bool,
     followed: Option<Followed>,
+    /// Under which id egui keeps how far it is scrolled, and how fast it goes on.
+    scrolls: Option<Id>,
 }
 
 /// A panel that opens takes the focus. In this same frame the application may give it to a control of its own, or a panel
@@ -261,7 +263,6 @@ pub fn panel<R>(
         });
     }
     open.turn = state.turn;
-    let is_new = state.presence.stage() == PresenceStage::Gone;
     if state.step(ctx, true) == PresenceStage::Entering {
         ctx.request_repaint();
     }
@@ -269,7 +270,7 @@ pub fn panel<R>(
     in_window(ctx, |window| window.now.push(open));
 
     let before = marked(ctx);
-    let inner = draw_until(ctx, until, || state.draw(ctx, id, options, is_new, draw));
+    let inner = draw_until(ctx, until, || state.draw(ctx, id, options, draw));
     state.finish(ctx, before);
     // A panel in it may have turned out to be open still. Then a dismissal was meant for that one.
     let mut changes = in_window(ctx, |window| window.told(id, options)).changes;
@@ -405,6 +406,7 @@ impl PanelState {
             claim: None,
             had_focus: false,
             followed: None,
+            scrolls: None,
         }
     }
 
@@ -421,7 +423,6 @@ impl PanelState {
         ctx: &Context,
         id: Id,
         options: &PanelOptions<'_>,
-        is_new: bool,
         draw: impl FnOnce(&mut Ui) -> R,
     ) -> R {
         let look = options.look;
@@ -467,11 +468,6 @@ impl PanelState {
             // A key and the focus take it there at once, already in the next pass.
             .animated(false)
             .content_margin(0.0);
-        if is_new {
-            // Neither the place nor the speed of an earlier panel with this id counts.
-            let scrolled = ui.make_persistent_id(IdSalt::new(salt));
-            ctx.data_mut(|data| data.remove::<scroll_area::State>(scrolled));
-        }
         if let Some(size) = self.size {
             // It would stand out of the round corners.
             let place = Rect::from_min_size(corner, vec2(size.x, size.y.min(max_height)));
@@ -519,6 +515,7 @@ impl PanelState {
         part(&ui, "panel", &response);
         drop(ui);
 
+        self.scrolls = Some(drawn.id);
         self.size = Some(size);
         self.picture.place = place;
         drawn.inner
@@ -726,6 +723,23 @@ pub(super) fn leave(ctx: &Context, state: &mut PanelState) -> bool {
     set_area(ctx, state.layer, state.picture.place.translate(way), false);
     ctx.request_repaint();
     true
+}
+
+/// Behind the last frame of a panel: egui itself would keep for ever how far it was scrolled, and the next panel with this
+/// id would go on from there.
+pub(super) fn forget(ui: &Ui, state: &PanelState) {
+    let Some(scrolls) = state.scrolls else {
+        return;
+    };
+    ui.data_mut(|data| data.remove::<scroll_area::State>(scrolls));
+    // The same for its bars, when the pointer was over them. Only in this way does egui let go of that.
+    for bar in [
+        scrolls.with("outer_hover"),
+        scrolls.with(0_usize),
+        scrolls.with(1_usize),
+    ] {
+        ui.delayed_highlight(bar, HighlightState::Idle, FadeOut::Instant);
+    }
 }
 
 /// The corner of a panel, on whole pixels.

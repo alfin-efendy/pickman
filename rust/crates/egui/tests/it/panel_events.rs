@@ -874,3 +874,56 @@ fn a_button_of_the_application_that_opens_it_does_not_keep_the_focus() {
         stage.wait(400.0);
     }
 }
+
+// What stays behind.
+
+/// What egui and the kit remember. The list of the areas is left out: egui never takes one out of it.
+fn all_values(stage: &Stage<'_>) -> [usize; 2] {
+    [stage.ctx.data(|data| data.len()), remembered(&stage.ctx)]
+}
+
+#[test]
+fn a_panel_and_what_was_held_down_in_it_leave_nothing_behind() {
+    let places: [(&str, fn(&Stage<'_>) -> Pos2); 3] = [
+        ("nowhere", |_| NOWHERE),
+        ("a control", |stage| at(stage, "control")),
+        ("the scroll bar", |stage| {
+            stage.part("panel").right_center() - vec2(4.0, 0.0)
+        }),
+    ];
+    // Whether each opening has a panel of its own.
+    for is_other in [false, true] {
+        for (name, place) in places {
+            let (page, open, opening) = (Page::default(), Cell::new(false), Cell::new(0));
+            let mut stage = Stage::open(|ui| {
+                let mut value = open.get();
+                let id = Id::unique(("panel", if is_other { opening.get() } else { 0 }));
+                let popover = Popover::new("Settings").id(id).open(&mut value);
+                popover.trigger(|ui| page.button(ui, "trigger")).show(ui, |ui| {
+                    let id = Id::unique(("control", opening.get()));
+                    use_as(ui, "control", |ui| Button::new("Apply").id(id).show(ui));
+                    ui.allocate_space(vec2(10.0, 900.0));
+                });
+                open.set(value);
+            });
+            let mut first = None;
+            for times in 1..=5 {
+                opening.set(times);
+                open.set(true);
+                stage.wait(300.0);
+                let place = place(&stage);
+                stage.point(place);
+                stage.wait(300.0);
+                // It is held down while the panel closes, and lets go when nothing of it is left.
+                stage.frame(16.0, vec![button(place, true)]);
+                open.set(false);
+                stage.wait(400.0);
+                stage.frame(16.0, vec![button(place, false), Event::PointerGone]);
+                stage.wait(400.0);
+                let now = all_values(&stage);
+                let first = *first.get_or_insert(now);
+                assert_eq!(now, first, "opening {times}, another panel {is_other}, on {name}");
+            }
+        }
+    }
+}

@@ -9,7 +9,7 @@ use egui::{
 
 use super::until::Until;
 use super::walk::{Finger, Step, Walk, What};
-use super::{PanelChange, PanelOptions, PanelState, leave};
+use super::{PanelChange, PanelOptions, PanelState, forget, leave};
 use crate::shared::trigger_scope::Trigger;
 
 /// What a panel is, from the bottom of the stack to its top.
@@ -269,9 +269,13 @@ impl Plugin for Panels {
 
     fn on_begin_pass(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx();
-        ctx.input(|input| {
-            let windows = &input.raw.viewports;
-            self.windows.retain(|window, _| windows.contains_key(window));
+        let there: Vec<_> = ctx.input(|input| input.raw.viewports.keys().copied().collect());
+        self.windows.retain(|id, window| {
+            let is_there = there.contains(id);
+            if !is_there {
+                window.panels.values().for_each(|state| forget(ui, state));
+            }
+            is_there
         });
         if let Some(window) = self.windows.get_mut(&ctx.viewport_id()) {
             if window.pass.is_some() {
@@ -290,7 +294,13 @@ impl Plugin for Panels {
             window.give_back(ctx);
             window.focused = ctx.memory(|memory| memory.focused());
             if !ctx.will_discard() {
-                window.panels.retain(|_, state| leave(ctx, state));
+                window.panels.retain(|_, state| {
+                    let is_there = leave(ctx, state);
+                    if !is_there {
+                        forget(ui, state);
+                    }
+                    is_there
+                });
             }
         }
     }
