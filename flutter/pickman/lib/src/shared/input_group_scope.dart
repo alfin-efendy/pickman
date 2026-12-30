@@ -31,8 +31,8 @@ class GroupedInput extends ChangeNotifier {
 
   bool _holds(LookState state) => _states.value?.contains(state) ?? false;
 
-  /// Gives the Input the focus with the caret, as a press on a text or an icon of the group does. A
-  /// disabled Input takes neither.
+  /// Gives the Input the focus with the caret, as a press on a text or an icon of the group does. What was
+  /// selected is so no more. A disabled Input takes neither.
   void takeCaret() => _takeCaret?.call();
 
   /// For the Input: what holds of it now.

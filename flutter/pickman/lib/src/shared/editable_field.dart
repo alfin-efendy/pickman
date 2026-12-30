@@ -332,6 +332,22 @@ class _EditableFieldState extends State<EditableField>
     if (!_isDisabled) editableTextKey.currentState?.requestKeyboard();
   }
 
+  /// A press beside the text, on what an Input Group has there. It leaves only the caret, where a selection
+  /// ended: the next letter would replace what is selected.
+  void _takeCaretFromBeside() {
+    if (_isDisabled) return;
+    final TextEditingValue(:selection) = _text.value;
+    if (!selection.isCollapsed) {
+      editableTextKey.currentState?.userUpdateTextEditingValue(
+        _text.value.copyWith(
+          selection: TextSelection.collapsed(offset: selection.extentOffset),
+        ),
+        SelectionChangedCause.tap,
+      );
+    }
+    _takeCaret();
+  }
+
   @override
   Widget build(BuildContext context) {
     final EditableField(:frame, :disabled) = widget;
@@ -355,7 +371,7 @@ class _EditableFieldState extends State<EditableField>
       if (isInvalid) LookState.error,
       if (_isDisabled) LookState.disabled,
     };
-    final group = _group?..tell(this, states, takeCaret: _takeCaret);
+    final group = _group?..tell(this, states, takeCaret: _takeCaretFromBeside);
     final content = Align(
       alignment: widget.rows == null
           ? AlignmentDirectional.centerStart

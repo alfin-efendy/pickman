@@ -2,6 +2,7 @@
 // it tells it.
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
@@ -254,6 +255,76 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       debugDefaultTargetPlatformOverride = null;
     }
+  });
+
+  testWidgets('a press beside a text that is selected leaves only the caret', (
+    tester,
+  ) async {
+    const words = PmInput(label: 'Search', value: 'first second');
+    Future<void> pressBeside() async {
+      await tester.tap(find.text('\$'));
+      await tester.pump(kDoubleTapTimeout);
+    }
+
+    await tester.pumpWidget(show(words));
+    await tester.tap(control);
+    await tester.pump(kDoubleTapTimeout);
+    for (final (selection, caret) in [
+      // As with Ctrl+A: the next letter would replace it all.
+      (const TextSelection(baseOffset: 0, extentOffset: 12), 12),
+      // Where the selection ended, in both directions.
+      (const TextSelection(baseOffset: 2, extentOffset: 5), 5),
+      (const TextSelection(baseOffset: 5, extentOffset: 2), 2),
+      // The caret alone stays where it is.
+      (const TextSelection.collapsed(offset: 4), 4),
+    ]) {
+      tester.editable.userUpdateTextEditingValue(
+        tester.shown.copyWith(selection: selection),
+        SelectionChangedCause.keyboard,
+      );
+      await tester.pump();
+      await pressBeside();
+      final now = tester.shown.selection;
+      expect(
+        (now.baseOffset, now.extentOffset),
+        (caret, caret),
+        reason: '$selection',
+      );
+      expect(focusOf(tester), isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+    }
+
+    // Also when the selection waits in a field that has lost the focus.
+    tester.editable.userUpdateTextEditingValue(
+      tester.shown.copyWith(
+        selection: const TextSelection(baseOffset: 0, extentOffset: 12),
+      ),
+      SelectionChangedCause.keyboard,
+    );
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pumpAndSettle();
+    expect(focusOf(tester), isFalse);
+    await pressBeside();
+    expect(focusOf(tester), isTrue);
+    expect(tester.shown.selection.isCollapsed, isTrue);
+  }, variant: TargetPlatformVariant.all());
+
+  testWidgets('a press beside the text leaves a composition whole', (
+    tester,
+  ) async {
+    await tester.pumpWidget(show(const PmInput(label: 'Search')));
+    await tester.tap(control);
+    await tester.pump();
+    const inWork = TextRange(start: 0, end: 2);
+    tester.editable.updateEditingValue(
+      const TextEditingValue(
+        text: 'かな',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: inWork,
+      ),
+    );
+    await tester.tap(find.text('\$'));
+    expect(tester.shown.composing, inWork);
   });
 
   testWidgets('a mouse over the frame shows on its line', (tester) async {
