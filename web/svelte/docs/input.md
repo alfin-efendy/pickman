@@ -18,7 +18,11 @@ Not built yet.
 
 ### Rust
 
-Its example is missing: `rust/gallery/src/components/input/example.rs`.
+Write `use pickman_egui::Input;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Input::new(&mut name).label("Name").show(ui);
+```
 
 ## Parts
 

@@ -18,7 +18,13 @@ Not built yet.
 
 ### Rust
 
-Its example is missing: `rust/gallery/src/components/textarea/example.rs`.
+Write `use pickman_egui::Textarea;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Textarea::new(&mut instructions)
+    .label("Instructions for every session")
+    .show(ui);
+```
 
 ## Parts
 
