@@ -150,3 +150,29 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
 - `test/shared/stage.dart` has the application, the pointers and the look at what is drawn for the tests of a
   control. What a case cannot say stands in `test/<component>/`. `shownBy` gives the colours on the
   screen point by point, with each letter as a box in the colour of the text.
+
+## The text fields of Flutter
+
+Input and Textarea are both `EditableField` in `shared/editable_field.dart`: Flutter's `EditableText`, the gestures of
+`TextSelectionGestureDetectorBuilder` around the whole frame, and the words for a screen reader. What one of them
+gets, such as handles or a toolbar, the other gets there too.
+
+- The text belongs to the application. A change is told, and the next build shows `value` again. Only a text that is
+  another one is written into the field, so a composition with the same text stays whole.
+- `EditableText` needs an `Overlay` above it, also without a toolbar. In a test, `page()` of `test/shared/text_stage.dart`
+  has one, and `app()` has none.
+- The focus stands around all of the control. So the part `text` cannot hold the `EditableText`: it lies on it, as
+  large as the text, and takes no pointer.
+- `EditableText` takes the line ends out of one line before any formatter of ours. The one that makes spaces of them is
+  therefore put in front of its list afterwards. No class of our own derives from `EditableText`, because
+  `tester.enterText` finds only that very type.
+- The keyboard of a phone keeps the word at the caret in composition in every language, and still means its Enter. So
+  only on a computer an Enter in a composition does not submit. Enter leaves the focus, and puts the keyboard of a
+  phone away.
+- `TextFrame` is the frame of everything that looks like an Input. Its caller hands it a `TextFrameLook` from its look
+  file and the states focus, error and disabled. It finds hover out by itself, moves when an error appears, dims once,
+  and not inside a Field that is disabled.
+- An Input Group makes a `GroupedInput`, gives it to its `TextFrame` as `input` and puts an `InputGroupScope` with it
+  around the Input alone. The frame then has the states of the Input in the same frame, because everything that they
+  change there is only painted. A widget that builds from them listens to the `GroupedInput` itself, which tells after
+  the frame. `takeCaret()` is the press on a text or an icon of the group.
