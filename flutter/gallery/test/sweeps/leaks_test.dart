@@ -210,6 +210,31 @@ void main() {
     tester.takeException();
   });
 
+  testWidgets('finds an example that opens no panel', (tester) async {
+    expect(await sweep(tester, (_, _) => const SizedBox.shrink()), [
+      'no panel is there after `open` is yes',
+    ]);
+    expect(await sweep(tester, (_, _) => popover(open: false)), [
+      'no panel is there after `open` is yes',
+    ]);
+  });
+
+  testWidgets('finds a panel that is there from the start', (tester) async {
+    expect(await sweep(tester, (_, _) => popover(open: true)), [
+      'a panel is there after `open` is no',
+    ]);
+  });
+
+  testWidgets('finds a panel that Escape does not close', (tester) async {
+    expect(
+      await sweep(
+        tester,
+        (options, _) => popover(open: options['open'] == true),
+      ),
+      ['a panel is there after Escape'],
+    );
+  });
+
   testWidgets('leaves alone what takes all of it back', (tester) async {
     final mount = opening((state) {
       final listener = state.hear;

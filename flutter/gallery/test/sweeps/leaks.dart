@@ -4,6 +4,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pickman/src/shared/panel.dart';
+import 'package:pickman/src/shared/panel_stack.dart';
 import 'package:pickman_gallery/mounted.dart';
 import 'package:pickman_gallery/pages.dart';
 
@@ -32,8 +34,8 @@ bool opens(CaseContract contract) =>
     };
 
 /// What [example] leaves behind when its option `open` goes to yes and back to no again and again, half of
-/// the times by Escape. An empty list says that nothing does. The first example of a page cannot be asked,
-/// because nothing sets its options.
+/// the times by Escape, or why it cannot be asked: no panel comes and goes each time. An empty list says that
+/// nothing is wrong. The first example of a page is none for this, because nothing sets its options.
 Future<List<String>> leaksOf(
   WidgetTester tester,
   GalleryExample example, {
@@ -53,9 +55,23 @@ Future<List<String>> leaksOf(
     }
   }
 
+  // A panel is there once it stands in the stack and in the tree, and gone when it is in neither.
+  void check({required bool isOpen, required String after}) {
+    final isInStack = panelStack.panels.isNotEmpty;
+    final bodies = find.byType(PanelBody, skipOffstage: false);
+    final isInTree = bodies.evaluate().isNotEmpty;
+    if (isOpen && !(isInStack && isInTree)) {
+      throw StepFault('no panel is there after $after');
+    }
+    if (!isOpen && (isInStack || isInTree)) {
+      throw StepFault('a panel is there after $after');
+    }
+  }
+
   Future<void> set({required bool open}) async {
     mounted.set({'open': open});
     await rest();
+    check(isOpen: open, after: '`open` is ${open ? 'yes' : 'no'}');
   }
 
   Future<void> openAndClose(int times) async {
@@ -64,6 +80,7 @@ Future<List<String>> leaksOf(
       if (time.isEven) {
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await rest();
+        check(isOpen: false, after: 'Escape');
       }
       await set(open: false);
     }
