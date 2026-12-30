@@ -1,4 +1,4 @@
-// popover.spec.ts loads this into an empty page, on the server of the gallery, where the kit is not built
+// gallery.spec.ts loads this into an empty page, on the server of the gallery, where the kit is not built
 // for production.
 
 import { flushSync, mount } from "svelte"
