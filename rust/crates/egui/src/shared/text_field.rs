@@ -30,12 +30,15 @@ use super::press::{bring_into_view, take_room};
 use super::text_frame::{TextFrameLook, TextFrameState, text_frame};
 use super::texts::text_job;
 use crate::theme::{TextStyle, Theme, color32};
-use memory::{Memory, Scrolled, Whose};
+use memory::{Follows, Memory, Scrolled, Whose};
 pub(crate) use typing::Step;
 use typing::{Buffer, Composition, Steps, changes_the_text, is_enter, is_said_by, on_one_line, submit};
 
 /// How wide the caret is. No contract says so, and a line is 1 wide then.
 const CARET: f32 = 1.0;
+
+/// egui puts what it scrolls on whole pixels.
+const NEARLY: f32 = 1.0;
 
 /// How many lines a field takes, and how high it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -314,13 +317,18 @@ impl TextField<'_> {
             let row = output.galley.pos_from_cursor(range.primary);
             row.translate(output.galley_pos.to_vec2())
         });
-        let has_moved = after != before && !ui.input(|input| input.pointer.any_down());
-        let edited = Edited { caret, has_moved };
+        let is_elsewhere = after != before;
+        let edited = Edited {
+            caret,
+            is_elsewhere,
+            has_moved: is_elsewhere && !ui.input(|input| input.pointer.any_down()),
+        };
         (response, edited)
     }
 
     /// The same in a field that scrolls when it is higher than `place`. The row with the caret is in view as soon as
-    /// it moves, with the padding above and below it.
+    /// it moves, with the padding above and below it. It stays in view when the text gets other rows, unless the
+    /// wheel has taken it away.
     fn scrolled(
         &mut self,
         ui: &mut Ui,
@@ -341,6 +349,9 @@ impl TextField<'_> {
         let offset = last.offset.min(hidden);
 
         let padding = self.look.padding.y;
+        // How much of a row is seen, whose place is that behind `offset`.
+        let inner = place.shrink2(vec2(0.0, padding));
+        let seen = |row: Rect| row.intersect(inner).height().max(0.0);
         let area = ScrollArea::vertical()
             // egui itself keeps one state for all windows.
             .id_salt((id, ctx.viewport_id()))
@@ -354,9 +365,19 @@ impl TextField<'_> {
         let shown = area.show(ui, |ui| {
             let (response, edited) = self.text_edit(ui, id, place, memory, steps);
             let has_come = response.gained_focus() && focused_by_key(ui.ctx(), id);
-            let follows = last.follows || edited.has_moved || has_come;
-            let caret = edited.caret.filter(|_| follows);
-            if let Some(caret) = caret {
+            let has_focus = ctx.memory(|memory| memory.has_focus(id));
+            let caret = edited.caret.filter(|_| has_focus);
+            let is_lost = caret.is_some_and(|caret| !edited.is_elsewhere && seen(caret) < last.seen - NEARLY);
+            let mut follows = last.follows;
+            if edited.has_moved || has_come {
+                follows = Follows::Page;
+            } else if is_lost && follows == Follows::Nothing {
+                follows = Follows::Field;
+            }
+            let caret = caret.map(|caret| (caret, follows));
+            if let Some((caret, follows)) = caret
+                && follows != Follows::Nothing
+            {
                 // Behind the one of egui, which leaves no room beside the caret.
                 let row = caret.expand2(vec2(0.0, padding));
                 ui.scroll_to_rect_animation(row, None, ScrollAnimation::none());
@@ -365,17 +386,23 @@ impl TextField<'_> {
         });
         let (response, caret) = shown.inner;
         let now = shown.state.clamped_offset().y;
-        // When the field gets higher, the caret is in its new place only in the next pass.
-        let follows = caret.is_some() && self.height(ui, place.width()) != place.height();
-        memory.scrolled = Scrolled { offset: now, follows };
-        if let Some(caret) = caret {
+        memory.scrolled = Scrolled {
+            offset: now,
+            ..Scrolled::default()
+        };
+        if let Some((caret, follows)) = caret {
             let way = offset - now;
-            // What stands around the field follows the caret too.
-            let row = caret.translate(vec2(0.0, way)).intersect(place);
-            if row.height() > 0.0 {
+            let row = caret.translate(vec2(0.0, way));
+            memory.scrolled.seen = seen(row);
+            if self.height(ui, place.width()) != place.height() {
+                // When the field gets higher, the caret is in its new place only in the next pass.
+                memory.scrolled.follows = follows;
+            }
+            let row = row.intersect(place);
+            if follows == Follows::Page && row.height() > 0.0 {
                 ui.scroll_to_rect_animation(row, None, ScrollAnimation::none());
             }
-            if way != 0.0 {
+            if follows != Follows::Nothing && way != 0.0 {
                 ctx.request_discard("a text field follows its caret");
                 ctx.request_repaint();
             }
@@ -482,7 +509,9 @@ impl TextField<'_> {
 struct Edited {
     /// The row of the caret at the place of the caret, in the window.
     caret: Option<Rect>,
-    /// Whether it stands elsewhere than before, and not because the pointer drags it.
+    /// Whether it stands behind another letter than before.
+    is_elsewhere: bool,
+    /// The same, and not because the pointer drags it.
     has_moved: bool,
 }
 

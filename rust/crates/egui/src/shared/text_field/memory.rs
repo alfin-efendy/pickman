@@ -63,8 +63,21 @@ pub(super) struct Memory {
 #[derive(Clone, Copy, Default)]
 pub(super) struct Scrolled {
     pub offset: f32,
-    /// Whether the next pass has to bring the caret into view once more.
-    pub follows: bool,
+    /// What the next pass has to do once more.
+    pub follows: Follows,
+    /// How much of the row with the caret was seen. The wheel may have taken it away.
+    pub seen: f32,
+}
+
+/// What brings the caret back into view.
+#[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
+pub(super) enum Follows {
+    #[default]
+    Nothing,
+    /// The field, because its text has other rows.
+    Field,
+    /// Whatever stands around the field too, because the user has moved the caret.
+    Page,
 }
 
 impl Memory {

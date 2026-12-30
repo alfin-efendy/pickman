@@ -366,3 +366,67 @@ fn a_page_that_scrolls_follows_the_caret() {
     let last = row(&stage, 5);
     assert!(page.expand(1.0).contains_rect(last), "{last} in {page}");
 }
+
+/// The row of the caret, between the paddings of the control.
+#[track_caller]
+fn assert_the_caret_is_seen(stage: &Stage<'_>) {
+    let inner = stage.part("control").shrink2(vec2(0.0, PADDING));
+    let lines = stage.lines();
+    let caret = lines.iter().find(|line| line.width > 0.0);
+    let caret = caret.unwrap_or_else(|| panic!("there is no caret"));
+    let row = Rect::from_points(&caret.points);
+    // egui lets it stand a little out of its row.
+    assert!(inner.expand(2.0).contains_rect(row), "{row} in {inner}");
+}
+
+#[test]
+fn the_caret_stays_in_view_when_the_text_gets_other_rows() {
+    // Another text of the application, with the caret behind as many letters as before.
+    let notes = RefCell::new("a".repeat(20));
+    let mut stage = Stage::open(|ui| {
+        show(ui, &notes);
+    });
+    stage.key(Key::Tab);
+    *notes.borrow_mut() = "x\n".repeat(10);
+    stage.frame(0.0, Vec::new());
+    assert_the_caret_is_seen(&stage);
+
+    // Another width, another number of rows at most.
+    let notes = RefCell::new("abcdefghijklmnopq ".repeat(60));
+    let (width, most) = (Cell::new(600.0), Cell::new(8.0));
+    let mut stage = Stage::open(|ui| {
+        ui.set_max_width(width.get());
+        let mut notes = notes.borrow_mut();
+        Textarea::new(&mut notes)
+            .label("Notes")
+            .max_rows(most.get())
+            .show(ui);
+    });
+    stage.key(Key::Tab);
+    for (wide, rows) in [(150.0, 8.0), (150.0, 3.0), (600.0, 3.0), (300.0, 8.0)] {
+        width.set(wide);
+        most.set(rows);
+        stage.frame(0.0, Vec::new());
+        assert_the_caret_is_seen(&stage);
+    }
+}
+
+#[test]
+fn a_text_that_gets_other_rows_stays_where_the_wheel_has_brought_it() {
+    let notes = RefCell::new(rows(20));
+    let mut stage = Stage::open(|ui| {
+        show(ui, &notes);
+    });
+    stage.key(Key::Tab);
+    stage.point(stage.part("control").center());
+    wheel(&mut stage, 2000.0);
+    let top = row(&stage, 0).top();
+    assert_near(top, stage.part("control").top() + PADDING, 1.0);
+    let longer = format!("{}\n21\n22", notes.borrow().replacen('\n', "\n\n", 3));
+    *notes.borrow_mut() = longer;
+    stage.rest();
+    assert_eq!(row(&stage, 0).top(), top);
+    // The next letter brings the caret back.
+    stage.frame(0.0, vec![Event::Text("!".to_owned())]);
+    assert_the_caret_is_seen(&stage);
+}
