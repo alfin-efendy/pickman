@@ -693,6 +693,56 @@ test.describe("the room of an Input Group", () => {
     })
   })
 
+  for (const dir of ["ltr", "rtl"] as const)
+    test(`shows the Button with the focus where there is no room for all of them, ${dir}`, async ({
+      open,
+    }) => {
+      const labels = ["Save it", "Replace it", "Delete it"]
+      const endButtons = labels.map((label) => ({ label, icon: "copy" }))
+      const given = { ...BOTH, startIcon: "info", endIcon: "info", endButtons, room: "260px", dir }
+      await open(GROUP, { with: given, textScale: 2 }, async (page) => {
+        const names = labels.map((label) => `button/${label}`)
+        const all = async () => (await Promise.all(names.map((name) => boxOf(page, name)))).map((b) => b.left)
+        /** How far the Button and its focus line stand out of the frame, which has nothing to scroll with. */
+        const beyond = (name: string) =>
+          page.evaluate((name) => {
+            const frame = document.querySelector<HTMLElement>('[data-part="frame"]')!
+            const [room, own] = [frame, document.querySelector(`[data-part="${name}"]`)!].map((one) =>
+              one.getBoundingClientRect(),
+            )
+            const line = 2
+            const out = Math.max(room!.left - own!.left + line, own!.right + line - room!.right)
+            return [Math.max(0, Math.round(out)), frame.offsetHeight - frame.clientHeight, frame.scrollTop]
+          }, name)
+        const rest = await all()
+        await part(page, "control").focus()
+        for (const name of names) {
+          await page.keyboard.press("Tab")
+          expect(await isFocused(page, name), name).toBe(true)
+          await settle(page)
+          expect.soft(await beyond(name), name).toEqual([0, 0, 0])
+        }
+        // Back to the Input, and out of the group from the last Button: the row stands as before.
+        await part(page, "control").focus()
+        expect(await all()).toEqual(rest)
+        await part(page, names[2]!).focus()
+        expect.soft(await beyond(names[2]!), "a script gives it the focus").toEqual([0, 0, 0])
+        await part(page, "other").focus()
+        expect(await all()).toEqual(rest)
+      })
+    })
+
+  test("lets a Button be pressed of which only a piece can be seen", async ({ open }) => {
+    const endButtons = ["Save it", "Replace it"].map((label) => ({ label, icon: "copy" }))
+    await open(GROUP, { with: { endButtons, room: "140px" }, textScale: 2 }, async (page) => {
+      const [frame, last] = [await boxOf(page, "frame"), await boxOf(page, "button/Replace it")]
+      expect(last.left).toBeLessThan(frame.right - 8)
+      expect(last.right).toBeGreaterThan(frame.right + 8)
+      await press(page, { x: last.left + 6, y: last.top + last.height / 2 })
+      expect(await pressed(page)).toEqual(["Replace it"])
+    })
+  })
+
   test("ends at the frame where not even the icons of the Buttons fit", async ({ open }) => {
     const button = (label: string) => ({ label, size: "iconSm", icon: "copy" })
     const endButtons = ["One", "Two", "Three", "Four"].map(button)

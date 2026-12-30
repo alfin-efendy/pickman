@@ -82,6 +82,18 @@
       return holder !== null && frame.contains(holder)
     }
 
+    /** A browser scrolls to what is out of sight, and is content with a piece of it. A key wants to see all of it. */
+    function showAll(button: Element) {
+      if (!standsIn(frame, button) || !isInButtons(button) || !button.matches(":focus-visible")) return
+      const [room, own] = [frame.getBoundingClientRect(), button.getBoundingClientRect()]
+      const scale = room.width / frame.offsetWidth || 1
+      const apart = parseFloat(getComputedStyle(frame).scrollPaddingLeft)
+      const before = (room.left - own.left) / scale + apart
+      const behind = (own.right - room.right) / scale + apart
+      if (before > 0) frame.scrollLeft -= before
+      else if (behind > 0) frame.scrollLeft += behind
+    }
+
     /** The texts, the icons, the paddings and the gaps are one piece. A press that begins there may end on the Input. */
     function groundAt(at: Element, isEnd: boolean): Target | undefined {
       const field = place.querySelector("input")
@@ -91,6 +103,7 @@
     }
     const press = heldPress(frame, groundAt)
     const ends = [
+      on(frame, "focusin", (event) => showAll(event.target as Element)),
       on(frame, "mousedown", (event) => {
         if (groundAt(event.target as Element, false)) event.preventDefault()
       }),
@@ -193,6 +206,13 @@
       overflow: clip;
       cursor: text;
       --pm-input-group-fixed: calc(var(--pm-input-group-first) + var(--pm-input-group-last));
+    }
+
+    /* Where the Buttons have no room, the one with the focus moves into sight, and its line too. As soon as that has
+       gone, nothing scrolls here any more, and the row is back. */
+    .pm-input-group:has(:global([data-buttons] :focus)) {
+      overflow: hidden;
+      scroll-padding: var(--pm-space-s4);
     }
 
     .pm-input-group[data-state-disabled] {
