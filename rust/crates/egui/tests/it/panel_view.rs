@@ -371,6 +371,44 @@ fn a_control_that_the_application_gives_the_focus_comes_into_view_when_it_opens(
     assert_in_view(&stage, "it opens");
 }
 
+#[test]
+fn when_a_control_becomes_disabled_the_next_focus_comes_into_view_without_scrolling_the_page() {
+    let (disabled, asks) = (Cell::new(false), Cell::new(false));
+    let mut stage = Stage::open(|ui| {
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            ui.add_space(100.0);
+            let mut open = true;
+            Popover::new("Settings")
+                .open(&mut open)
+                .trigger(|ui| named(ui, "trigger"))
+                .show(ui, |ui| {
+                    use_as(ui, "first", |ui| {
+                        Button::new("First").disabled(disabled.get()).show(ui)
+                    });
+                    ui.allocate_space(vec2(10.0, 900.0));
+                    let wanted = use_as(ui, "wanted", |ui| Button::new("Wanted").show(ui));
+                    if asks.take() {
+                        wanted.response.request_focus();
+                    }
+                });
+            ui.add_space(3000.0);
+        });
+    });
+    stage.wait(400.0);
+    let trigger = stage.part("trigger.control");
+    assert_eq!(stage.focus().as_deref(), Some("first.control"));
+    assert_eq!(stage.seen("wanted.control"), None);
+    disabled.set(true);
+    asks.set(true);
+    stage.frame(16.0, Vec::new());
+    assert_eq!(stage.focus().as_deref(), Some("wanted.control"));
+    assert_in_view(&stage, "focus handed on when disabled");
+    stage.wait(400.0);
+    assert_eq!(stage.part("trigger.control"), trigger);
+    assert_in_view(&stage, "at rest");
+    assert!(stage.is_at_rest());
+}
+
 /// As a log that grows above it all the time.
 #[test]
 fn the_wheel_wins_also_while_the_content_changes_in_every_frame() {

@@ -78,10 +78,16 @@ fn follow(ui: &Ui, focused: &WidgetRect, view: Rect, last: Option<Followed>) -> 
         view: view.size(),
         hidden: place.size() - place.intersect(view).size().max(Vec2::ZERO),
         scrolled: view.min - all.min,
-        // One that has just got the focus comes into view by itself.
         is_asked: last.is_none_or(|last| last.control != focused.id),
     };
     let Some(last) = last.filter(|last| last.control == now.control) else {
+        // The application may give a control the focus only after drawing it. Then the control itself could
+        // not ask to come into view. Ask here, while we are still inside the scroll area of the panel.
+        if now.hidden.max_elem() > NEAR {
+            bring_into_view(ui, focused.rect);
+            ui.ctx().request_discard("the new focus is out of view");
+            ui.ctx().request_repaint();
+        }
         return now;
     };
     let is_far = |way: Vec2| way.abs().max_elem() > NEAR;
