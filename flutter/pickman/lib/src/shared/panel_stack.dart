@@ -84,44 +84,15 @@ class PanelStack extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
-  /// What Back does before it closes a panel. The last one has the next Back.
-  final _beforePanels = <VoidCallback>[];
-
-  /// What is no panel but goes with Back too, such as the handles of a text field, has the next Back until
-  /// [leaveBack].
-  void takeBack(VoidCallback onBack) {
-    _beforePanels.add(onBack);
-    _hearBack();
-  }
-
-  void leaveBack(VoidCallback onBack) {
-    _beforePanels.remove(onBack);
-    _hearBack();
-  }
-
-  /// Whether Back does something here.
-  bool get wantsBack => _beforePanels.isNotEmpty || top != null;
-
-  var _hearsBack = false;
-
-  void _hearBack() {
-    final hears = _open.isNotEmpty || _beforePanels.isNotEmpty;
-    if (hears == _hearsBack) return;
-    _hearsBack = hears;
-    hears
-        ? WidgetsBinding.instance.addObserver(this)
-        : WidgetsBinding.instance.removeObserver(this);
-  }
-
   void add(StackedPanel panel) {
     if (_open.isEmpty) {
       FocusManager.instance.addEarlyKeyEventHandler(_onKeyElsewhere);
+      WidgetsBinding.instance.addObserver(this);
     }
     final below = _open.lastIndexWhere(
       (other) => other.kind.index <= panel.kind.index,
     );
     _open.insert(below + 1, panel);
-    _hearBack();
     // On the screen, what opens last would lie above them.
     _open.skip(below + 2).toList().forEach((above) => above.rise());
     _tell();
@@ -144,9 +115,9 @@ class PanelStack extends ChangeNotifier with WidgetsBindingObserver {
     if (!_open.remove(panel)) return;
     _presses.end((other) => _isWithin(other, panel));
     _tell();
-    _hearBack();
     if (_open.isNotEmpty) return;
     FocusManager.instance.removeEarlyKeyEventHandler(_onKeyElsewhere);
+    WidgetsBinding.instance.removeObserver(this);
   }
 
   /// Escape closes the topmost panel. A panel hands every key that nothing inside it has taken to this.
@@ -175,18 +146,19 @@ class PanelStack extends ChangeNotifier with WidgetsBindingObserver {
   KeyEventResult _onKeyElsewhere(KeyEvent event) =>
       top?.hasFocus ?? true ? KeyEventResult.ignored : onKey(event);
 
-  /// Whether Back has done something in this frame. Each route around that hears of the same Back.
+  /// Whether Back has closed a panel in this frame. Each route around it hears of the same Back.
   var _wentBack = false;
 
-  /// Back closes the topmost panel, or does what comes before that. Says whether there was something.
+  /// Back closes the topmost panel. Says whether there was one.
   bool goBack() {
     if (_wentBack) return true;
-    if (!wantsBack) return false;
+    final top = this.top;
+    if (top == null) return false;
     _wentBack = true;
     SchedulerBinding.instance
       ..addPostFrameCallback((_) => _wentBack = false)
       ..ensureVisualUpdate();
-    _beforePanels.isEmpty ? top!.askToClose() : _beforePanels.last();
+    top.askToClose();
     return true;
   }
 

@@ -295,9 +295,10 @@ the keys do, `selection_drag.dart` a finger on a handle, `selection_layer.dart` 
 - An end of a selection stands before or behind a letter that one sees as one. A password shows a dot for each code unit,
   so what takes an offset from a point goes through `wholeLetters`.
 - `_Gestures` calls `show()` for each gesture of a finger or a pen that selects something. What takes them away stands in
-  `SelectionTools` alone: a tap elsewhere, a mouse, a key, Back, a caret in another place, a change by the user, the focus.
+  `SelectionTools` alone: a tap elsewhere, a mouse, a key, a caret in another place, a change by the user, the focus.
 - Escape is heard before the tree of focus nodes, because a panel around the field gets the key before the shortcuts do.
-  Back on Android comes through `PanelBack` with a callback, which the stack of the panels calls before it closes one.
+  Back on Android does what it does without them, as with Flutter's own fields. A route that is kept for them would tell
+  every `PopScope` of the application too, which then asks or leaves a page of its own at the same press.
 - The toolbar waits for `Clipboard.hasStrings`. In a test without `tester.clipboard()` of `text_stage.dart` nobody
   answers and it never comes. In the gallery, `Alone` answers that there is a text, and nothing else.
 - The menu of an iPhone needs an open connection to the keyboard, or an assertion of Flutter fails. A change that closes

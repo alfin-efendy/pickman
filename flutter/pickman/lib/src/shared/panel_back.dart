@@ -1,5 +1,4 @@
-/// Back on Android, which closes the topmost panel, or takes away what stands at a text field, and leaves no page
-/// meanwhile.
+/// Back on Android, which closes the topmost panel and leaves no page meanwhile.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -8,25 +7,8 @@ import 'package:flutter/widgets.dart';
 
 import 'panel_stack.dart';
 
-/// The page or the dialog that [context] stands in, and those around that.
-List<ModalRoute<Object?>> routesAround(BuildContext context) {
-  final routes = <ModalRoute<Object?>>[];
-  BuildContext? at = context;
-  while (at != null) {
-    final route = ModalRoute.of(at);
-    if (route != null) routes.add(route);
-    at = route?.navigator?.context;
-  }
-  return routes;
-}
-
 /// Keeps Back for the [panelStack] as long as one panel is open. A `Panel` makes one for itself.
-///
-/// Something that is no panel gives [onBack]. It is called in place of what Back does to the panels.
 class PanelBack {
-  PanelBack([this.onBack]);
-
-  final VoidCallback? onBack;
   final _entry = _BackEntry();
   List<ModalRoute<Object?>> _routes = const [];
 
@@ -34,15 +16,10 @@ class PanelBack {
   OverlayState? _teller;
   var _isKept = false;
 
-  /// [routes] are those around the panel, and [overlay] holds the panel. With other routes than before it lets go of
-  /// these.
+  /// [routes] are the page that the panel stands in and those around that, and [overlay] holds the panel.
   void keep(List<ModalRoute<Object?>> routes, OverlayState overlay) {
-    if (_isKept) {
-      if (listEquals(routes, _routes)) return;
-      release();
-    }
+    if (_isKept) return;
     _isKept = true;
-    if (onBack case final onBack?) panelStack.takeBack(onBack);
     _routes = routes;
     for (final route in routes) {
       route.registerPopEntry(_entry);
@@ -53,7 +30,6 @@ class PanelBack {
   void release() {
     if (!_isKept) return;
     _isKept = false;
-    if (onBack case final onBack?) panelStack.leaveBack(onBack);
     for (final route in _routes) {
       route.unregisterPopEntry(_entry);
     }
@@ -65,13 +41,13 @@ class PanelBack {
   static void _tell(OverlayState overlay) => SchedulerBinding.instance
     ..addPostFrameCallback((_) {
       if (!overlay.mounted) return;
-      NavigationNotification(canHandlePop: panelStack.wantsBack)
+      NavigationNotification(canHandlePop: panelStack.top != null)
           .dispatch(overlay.context);
     })
     ..ensureVisualUpdate();
 }
 
-/// Keeps a route from being left by Back, which the [panelStack] takes instead.
+/// Keeps a route from being left by Back, which closes the topmost panel instead.
 class _BackEntry extends PopEntry<Object?> {
   @override
   final canPopNotifier = const _Never();
