@@ -97,6 +97,7 @@ class SelectionRoom {
         ?near([?free.start, ?free.end]),
         ?near([for (final drop in drops) drop.inflate(gap)]),
         ?near(drops),
+        ?near(drops.map(_alwaysTaken)),
       ];
       // The first one that leaves each handle all of its press area, or else the first that covers no drop, or
       // else one that covers a single drop.
@@ -118,6 +119,18 @@ class SelectionRoom {
         start: isFree(this.start) ? start : null,
         end: isFree(this.end) ? end : null,
       ),
+    );
+  }
+
+  /// The piece of the press area that cannot move out of the way. Near an edge that can be more than the
+  /// drop itself: even pushed right up against the edge the area needs its full width and height.
+  Rect _alwaysTaken(Rect drop) {
+    final limit = _holds(window, drop) ? window : screen;
+    return Rect.fromLTRB(
+      math.min(drop.left, limit.right - area),
+      math.min(drop.top, limit.bottom - area),
+      math.max(drop.right, limit.left + area),
+      math.max(drop.bottom, limit.top + area),
     );
   }
 

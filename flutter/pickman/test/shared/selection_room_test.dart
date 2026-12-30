@@ -87,6 +87,22 @@ void _both(Make make) {
       expect(tester.selected, name.substring(9));
     });
 
+    testWidgets('in a low window with just enough room below', (tester) async {
+      // Scrolled up a little. The drops end before 48, which is the last place the toolbar can start.
+      await show(
+        tester,
+        Stack(
+          fit: StackFit.expand,
+          children: [Positioned(left: 0, right: 0, top: -11, child: field())],
+        ),
+        window: const Size(336, 120),
+      );
+      await tester.selectWordAt(2.5);
+      expect(tester.selected, 'Alfina');
+      expect(tester.toolbar!.top, 48);
+      _expectWholeAreas(tester);
+    });
+
     for (final direction in TextDirection.values) {
       testWidgets('at the edge of the window where the text starts, '
           '${direction.name}', (tester) async {
