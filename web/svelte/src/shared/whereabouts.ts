@@ -29,25 +29,34 @@ const ONLY_PAINT = /color|opacity|background|shadow|filter|fill|stroke|outline|v
 const NOT_A_PROPERTY = ["offset", "computedOffset", "easing", "composite"]
 
 /**
- * Calls `look` each time that something may have happened to `element`, until what this gives back is called.
- * `look` says whether the element has moved. What happens in `own` moves with it and does not count.
+ * Calls `look` each time that something may have happened to `element`, until what this gives back is called. What
+ * happens in `own`, which goes where the element goes, does not count.
  */
-export function whereabouts(element: HTMLElement, own: Element, look: () => boolean): () => void {
+export function whereabouts(element: HTMLElement, own: Element, look: () => void): () => void {
   const { ownerDocument: document } = element
   const window = document.defaultView!
   const roots = rootsOf(element)
   let frame: number | undefined
   let leaves: IntersectionObserver | undefined
+  let last = ""
 
   function check(): void {
-    const hasMoved = look()
+    look()
+    const { left, top, right, bottom } = element.getBoundingClientRect()
+    const { clientWidth, clientHeight } = document.documentElement
+    // How far it is from each side of the window.
+    const now = [top, clientWidth - right, clientHeight - bottom, left]
+      .map((far) => `${-Math.floor(far)}px`)
+      .join(" ")
+    const hasMoved = now !== last
     if (hasMoved) {
+      last = now
       leaves?.disconnect()
       leaves = undefined
     }
     // What has moved may go on doing so. The observer comes when it rests, and nothing gets lost before that.
     if (hasMoved || isCarried()) soon()
-    else leaves ??= tellsWhenItLeaves()
+    else leaves ??= tellsWhenItLeaves(now)
   }
 
   const soon = () =>
@@ -72,14 +81,10 @@ export function whereabouts(element: HTMLElement, own: Element, look: () => bool
     )
 
   /** An element can only be observed as it leaves an area, so the area is just as large as the element. */
-  function tellsWhenItLeaves(): IntersectionObserver | undefined {
-    if (element.getClientRects().length === 0) return
-    const { left, top, right, bottom } = element.getBoundingClientRect()
-    const { clientWidth, clientHeight } = document.documentElement
-    const margins = [top, clientWidth - right, clientHeight - bottom, left]
+  function tellsWhenItLeaves(rootMargin: string): IntersectionObserver {
     const leaves = new IntersectionObserver(check, {
       root: document,
-      rootMargin: margins.map((margin) => `${-Math.floor(margin)}px`).join(" "),
+      rootMargin,
       // Where something hides a piece of it, it is never all there.
       threshold: Array.from({ length: 101 }, (_, at) => at / 100),
     })

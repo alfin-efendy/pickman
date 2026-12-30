@@ -514,6 +514,37 @@ test.describe("what the page does to the trigger", () => {
     })
   })
 
+  test("also when a rule of a stylesheet moves it, and nothing on the page tells of that", async ({
+    open,
+  }) => {
+    await open("a-popover", { window: WINDOW, with: { open: true, left: 60, top: 140 } }, async (page) => {
+      const rule = (css: string) =>
+        page.evaluate((css) => {
+          const { host = new CSSStyleSheet() } = window as never as { host?: CSSStyleSheet }
+          Object.assign(window, { host })
+          if (!document.adoptedStyleSheets.includes(host)) document.adoptedStyleSheets.push(host)
+          host.replaceSync(css)
+        }, css)
+      const follows = async (x: number) => {
+        await expect
+          .poll(async () => {
+            await draw(page)
+            const { trigger, panel, distance } = await placeOf(page)
+            const isAlong = near(panel.left, trigger.left) && near(distance, APART)
+            return isAlong ? Math.round(trigger.left) : NaN
+          })
+          .toBe(60 + x)
+      }
+      await rule(".place { transform: translateX(80px) }")
+      await follows(80)
+      // The size of what stands in the panel tells it first, and then only the trigger moves again.
+      await rule(".place { transform: translateX(300px) } [data-part=content] { padding-top: 9px }")
+      await follows(300)
+      await rule(".place { transform: translateX(320px) } [data-part=content] { padding-top: 9px }")
+      await follows(320)
+    })
+  })
+
   test("also while an area hides some of it or all of it", async ({ open }) => {
     // What is hidden: nothing, a half, and everything.
     for (const scrolled of [0, 150, 200])

@@ -172,9 +172,7 @@ export function placed(trigger: Trigger, side: Side, align: Align): Place {
 
       const stop = whereabouts(element, layer, () => {
         there?.(isThere(trigger.control ?? element))
-        const hasMoved = arrange!()
-        if (hasMoved) moved()
-        return hasMoved
+        if (arrange!()) moved()
       })
       return () => {
         arrange = undefined
