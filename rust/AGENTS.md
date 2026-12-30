@@ -230,8 +230,14 @@ Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Pre
 - Escape and a press outside close the topmost panel. What the application lays over it, such as the list of a ComboBox,
   belongs to it. While a text field in it has an unfinished word of an input method, the first Escape cancels the word
   and the next one closes the panel.
+- A panel whose component the last frame has not called is new (`is_new`). When it is open then, it stands there at once,
+  whole and without the focus. That goes for the first frame of a window, for a page that comes back, also while its last
+  picture still leaves, and for one in the content of a panel that opens: there the outer one has the focus, as on the
+  web. A test that wants to see a panel open calls it closed first.
 - The focus goes into a panel that opens, unless the application gives it to a control of its own in the same frame,
-  or a panel inside this one has taken it.
+  or a higher panel that opens with it has taken it. Two panels may change places in one frame, in either order. What a
+  closing one gives back goes through `give_back`, so the one that opens knows it for no wish of the application. It
+  also keeps the focus when a control that is drawn behind it is pressed in that frame.
 - `panel/view.rs`: Page Up, Page Down, Home and End scroll the panel that the focus stands in, and so do the arrows
   from a control of the kit. A control that uses a key takes it out of the events, as `group_focus` does. A text field
   is told by `Context::text_edit_focused`. A new layout that hides the control with the focus brings it back into

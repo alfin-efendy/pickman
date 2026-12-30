@@ -10,6 +10,7 @@ use egui::{
 use super::until::Until;
 use super::walk::{Finger, Step, Walk, What};
 use super::{PanelChange, PanelOptions, PanelState, forget, leave};
+use crate::shared::focus::focused_by_press;
 use crate::shared::trigger_scope::Trigger;
 
 /// What a panel is, from the bottom of the stack to its top.
@@ -149,6 +150,9 @@ pub(super) struct OfWindow {
     /// A control that has got the focus back while the pointer was still down. egui takes it again when the
     /// pointer lets go elsewhere.
     pub gives_back: Option<Id>,
+    /// What has got the focus back in this pass. That is no wish of the application, so a panel that opens behind the
+    /// one that closes still takes it.
+    pub given_back: Option<Id>,
     /// Of those that have opened in this pass: the highest one that took the focus, and where it put it.
     claimed: Option<(LayerId, Id)>,
     /// What had the focus behind the last pass.
@@ -309,6 +313,7 @@ impl Plugin for Panels {
             }
             window.now.clear();
             window.claimed = None;
+            window.given_back = None;
             window.now_closed.clear();
             window.leaving.clear();
             window.hear(ctx);
@@ -319,6 +324,7 @@ impl Plugin for Panels {
         let ctx = ui.ctx();
         if let Some(window) = self.windows.get_mut(&ctx.viewport_id()) {
             window.stack(ctx);
+            window.keep_claim(ctx);
             window.give_back(ctx);
             window.focused = ctx.memory(|memory| memory.focused());
             if !ctx.will_discard() {
@@ -428,6 +434,18 @@ impl OfWindow {
         }
         self.claimed = Some((layer, control));
         Some(control)
+    }
+
+    /// A control that is drawn behind a panel that opens may have been pressed in the same frame. The panel has the
+    /// focus all the same, as when the control comes before it.
+    fn keep_claim(&self, ctx: &Context) {
+        let focused = ctx.memory(|memory| memory.focused());
+        if let (Some((_, given)), Some(focused)) = (self.claimed, focused)
+            && focused != given
+            && focused_by_press(ctx, focused)
+        {
+            ctx.memory_mut(|memory| memory.request_focus(given));
+        }
     }
 
     /// Gives a control the focus once more when egui has taken it for the lift of the pointer that had closed a

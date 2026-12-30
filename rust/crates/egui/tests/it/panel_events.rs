@@ -1329,8 +1329,10 @@ fn what_comes_behind_its_end_reaches_the_rest() {
 
 // The focus of several panels at once, and that of the application.
 
+/// The content of the outer one comes with it, and so does the Popover in there. That is open from its first moment on
+/// the page, so it stands there and takes no focus, as on the web.
 #[test]
-fn the_innermost_of_several_that_open_at_once_gets_the_focus() {
+fn an_outer_one_that_opens_has_the_focus_also_with_an_open_one_in_it() {
     for redraws in 0..=2 {
         for ms in FRAMES {
             let (page, outer, inner) = two();
@@ -1343,9 +1345,13 @@ fn the_innermost_of_several_that_open_at_once_gets_the_focus() {
                 stage.frame(ms, Vec::new());
                 stage.frame(ms, Vec::new());
                 let about = format!("{how}, {ms} ms, {redraws} times more");
-                assert_eq!(stage.focus().as_deref(), Some("deep.control"), "{about}");
+                assert_eq!(stage.focus().as_deref(), Some("first.control"), "{about}");
                 stage.wait(400.0);
-                assert_eq!(stage.focus().as_deref(), Some("deep.control"), "{about}");
+                assert_eq!(stage.focus().as_deref(), Some("first.control"), "{about}");
+                assert_eq!(
+                    panel_stack(&stage.ctx).top().map(|top| top.id),
+                    Some(Id::unique("inner"))
+                );
                 outer.open.set(false);
                 stage.frame(16.0, Vec::new());
                 if how == "at once" {
@@ -1579,6 +1585,7 @@ fn field_leaves_nothing(multiline: bool) {
     let before = all_values(&stage);
     for times in 1..=3 {
         opening.set(times);
+        stage.rest();
         open.set(true);
         stage.wait(400.0);
         assert!(stage.ctx.text_edit_focused());

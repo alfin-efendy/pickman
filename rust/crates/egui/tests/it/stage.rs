@@ -97,13 +97,23 @@ impl<'a> Stage<'a> {
     }
 
     pub fn with(theme: &Theme, draw: impl FnMut(&mut Ui) + 'a) -> Self {
+        let mut stage = Self::unseen(theme, |_| ());
+        // They bring the fonts.
+        stage.rest();
+        stage.draw = Box::new(draw);
+        stage.rest();
+        stage
+    }
+
+    /// The same before anything is drawn: its first `frame` is the very first one of the application.
+    pub fn unseen(theme: &Theme, draw: impl FnMut(&mut Ui) + 'a) -> Self {
         let ctx = Context::default();
         ctx.enable_accesskit();
         record_parts(&ctx);
         theme.apply(&ctx);
-        let mut stage = Self {
+        Self {
             ctx,
-            draw: Box::new(|_| ()),
+            draw: Box::new(draw),
             now: 0.0,
             is_active: true,
             size: vec2(800.0, 600.0),
@@ -114,12 +124,7 @@ impl<'a> Stage<'a> {
             cursor: CursorIcon::default(),
             asks: false,
             next: Duration::MAX,
-        };
-        // They bring the fonts.
-        stage.rest();
-        stage.draw = Box::new(draw);
-        stage.rest();
-        stage
+        }
     }
 
     /// Draws one frame, `ms` after the last one.

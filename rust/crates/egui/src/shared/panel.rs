@@ -25,6 +25,7 @@ use pickman_tokens::{BoxShadow, Color, Colors, Cubic};
 use super::drawn_late::in_tab_order;
 use super::exchange::fade;
 use super::focus::focused_by_press;
+use super::kept::{keep, kept};
 use super::look::{Movement, Reduced};
 use super::part::{hide_parts, marked, part};
 use super::surface::Surface;
@@ -192,6 +193,9 @@ struct Stand {
 /// Draws a panel over the page while it is open, and lets it leave when it is not. A component calls it in every
 /// frame, right behind its trigger, because the order of Tab is the order of the calls.
 ///
+/// One that is open from the first call on stands there at once, takes no focus and tells nothing. So does one whose
+/// component was not called in the last frame, such as that of a page that comes back.
+///
 /// When the component is no longer called at all, the panel leaves too, and gives the focus to nobody.
 pub fn panel<R>(
     ctx: &Context,
@@ -200,6 +204,7 @@ pub fn panel<R>(
     draw: impl FnOnce(&mut Ui) -> R,
 ) -> PanelAnswer<R> {
     let layer = LayerId::new(options.kind.order(), id);
+    let is_new = is_new(ctx, id);
     let (mut known, told, has_inner) = in_window(ctx, |window| {
         window.pass = Some(ctx.cumulative_pass_nr());
         if options.is_open {
@@ -237,6 +242,10 @@ pub fn panel<R>(
         if state.is_open && !options.is_open && !is_last {
             give_focus_back(ctx, options, &state);
             state.is_open = false;
+            if is_new {
+                // Only a pass that nobody gets to see has shown it.
+                state.step(ctx, false, true);
+            }
         }
         state.stand = stand.unwrap_or(state.stand);
         state
@@ -262,11 +271,13 @@ pub fn panel<R>(
 
     let mut state = known.unwrap_or_else(|| PanelState::new(layer, stand));
     // Also when the user has closed it and opened it again.
-    open.rises = !state.is_open || told.changes.contains(&PanelChange::Opens);
+    let is_opened = told.changes.contains(&PanelChange::Opens);
+    open.rises = !state.is_open || is_opened;
+    let is_there_already = open.rises && is_new && !is_opened;
     if open.rises {
         state.is_open = true;
         state.was_last = false;
-        state.claim = options.takes_focus().then(|| Claim::new(ctx));
+        state.claim = (options.takes_focus() && !is_there_already).then(|| Claim::new(ctx));
         state.turn = in_window(ctx, |window| {
             window.gives_back = None;
             told.turn.unwrap_or_else(|| {
@@ -276,7 +287,7 @@ pub fn panel<R>(
         });
     }
     open.turn = state.turn;
-    if state.step(ctx, true) == PresenceStage::Entering {
+    if state.step(ctx, true, is_there_already) == PresenceStage::Entering {
         ctx.request_repaint();
     }
     state.pass = ctx.cumulative_pass_nr();
@@ -289,6 +300,10 @@ pub fn panel<R>(
         window.now.push(open);
         window.enters(layer, end)
     });
+    if open.rises {
+        // egui paints new layers in the order in which it hears of them, and one that stands in this one comes sooner.
+        set_area(ctx, layer, state.picture.place, false);
+    }
 
     let before = marked(ctx);
     let inner = draw_until(ctx, until, || state.draw(ctx, id, options, draw));
@@ -326,6 +341,21 @@ pub fn panel<R>(
     }
 }
 
+/// Whether the last frame has not called this panel, neither open nor closed. Each pass of a frame asks anew.
+fn is_new(ctx: &Context, id: Id) -> bool {
+    #[derive(Clone, Copy)]
+    struct Called {
+        frame: u64,
+        was_there: bool,
+    }
+
+    let frame = ctx.cumulative_frame_nr();
+    let last = kept::<Called>(ctx, id);
+    let was_there = last.is_some_and(|last| last.frame < frame || last.was_there);
+    keep(ctx, id, Called { frame, was_there });
+    !was_there
+}
+
 impl PanelOptions<'_> {
     fn takes_focus(&self) -> bool {
         self.focus != PanelFocus::Stays
@@ -356,7 +386,8 @@ impl Claim {
         };
         let trigger = options.trigger.and_then(|trigger| trigger.control);
         let by_key = ctx.memory(|memory| memory.focused_via()) != Some(FocusDirection::None);
-        [self.before, self.given, trigger].contains(&Some(focused))
+        let given_back = in_window(ctx, |window| window.given_back);
+        [self.before, self.given, trigger, given_back].contains(&Some(focused))
             || by_key
             || focused_by_press(ctx, focused)
     }
@@ -442,8 +473,10 @@ impl PanelState {
         }
     }
 
-    fn step(&mut self, ctx: &Context, is_open: bool) -> PresenceStage {
-        let jumps = self.stand.jumps.map(|jumps| jumps && Theme::of(ctx).reduced);
+    /// `at_once`: without any motion.
+    fn step(&mut self, ctx: &Context, is_open: bool, at_once: bool) -> PresenceStage {
+        let is_reduced = Theme::of(ctx).reduced;
+        let jumps = self.stand.jumps.map(|jumps| at_once || jumps && is_reduced);
         self.presence
             .step(is_open, frame_time(ctx) * 1000.0, &self.stand.passages, jumps)
     }
@@ -626,17 +659,17 @@ impl PanelState {
     fn move_focus(&mut self, ctx: &Context, id: Id, options: &PanelOptions<'_>) -> Option<PanelClose> {
         let first = self.first_focus(ctx, id, options).map(|(control, _)| control);
         self.has_controls = first.is_some();
-        let focus = |to: Id| {
-            ctx.memory_mut(|memory| memory.request_focus(to));
-            ctx.request_repaint();
-        };
         let focused = ctx.memory(|memory| memory.focused());
         if let Some(claim) = self.claim.take() {
             let holds = claim.holds(ctx, options);
             let given = first.unwrap_or(id);
             let wanted = in_window(ctx, |window| window.claim(self.layer, given, focused, holds));
             if let Some(wanted) = wanted {
-                focus(wanted);
+                ctx.memory_mut(|memory| memory.request_focus(wanted));
+                ctx.request_repaint();
+                // The press that has closed another panel may still be held.
+                let is_down = ctx.input(|input| input.pointer.any_down());
+                in_window(ctx, |window| window.gives_back = is_down.then_some(wanted));
                 self.claim = (wanted == given && ctx.will_discard()).then_some(Claim {
                     given: Some(given),
                     ..claim
@@ -660,7 +693,7 @@ impl PanelState {
             if via == Some(FocusDirection::Previous)
                 && let Some(control) = options.trigger.and_then(|trigger| trigger.control)
             {
-                focus(control);
+                give_back(ctx, control);
             }
             return Some(PanelClose::Tab);
         }
@@ -669,7 +702,7 @@ impl PanelState {
             // trigger again on the way up. Give it back before taking it for the outer panel itself.
             let back = in_window(ctx, |window| window.gives_back);
             let trigger = back.filter(|id| self.widget(ctx, *id).is_some_and(|widget| widget.enabled));
-            focus(trigger.unwrap_or(id));
+            give_back(ctx, trigger.unwrap_or(id));
             self.had_focus = true;
         }
         None
@@ -705,12 +738,18 @@ fn give_focus_back(ctx: &Context, options: &PanelOptions<'_>, state: &PanelState
 
 fn focus_trigger(ctx: &Context, options: &PanelOptions<'_>) {
     if let Some(control) = options.trigger.and_then(|trigger| trigger.control) {
-        ctx.memory_mut(|memory| memory.request_focus(control));
-        ctx.request_repaint();
+        give_back(ctx, control);
         if ctx.input(|input| input.pointer.any_down()) {
             in_window(ctx, |window| window.gives_back = Some(control));
         }
     }
+}
+
+/// Gives the focus back to a control that has nothing to do with a panel that opens in this pass.
+fn give_back(ctx: &Context, control: Id) {
+    ctx.memory_mut(|memory| memory.request_focus(control));
+    ctx.request_repaint();
+    in_window(ctx, |window| window.given_back = Some(control));
 }
 
 fn is_tab(event: &Event) -> bool {
@@ -732,7 +771,7 @@ pub(super) fn leave(ctx: &Context, state: &mut PanelState) -> bool {
     }
     state.is_open = false;
     state.had_focus = false;
-    let is_gone = state.step(ctx, false) == PresenceStage::Gone;
+    let is_gone = state.step(ctx, false, false) == PresenceStage::Gone;
     // It is no more than a picture, so nobody can give it other colours.
     if is_gone || state.picture.colors != Some(Theme::of(ctx).colors) {
         return false;

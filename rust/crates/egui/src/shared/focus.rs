@@ -139,16 +139,18 @@ impl Plugin for Source {
                 .retain(|window, _| input.raw.viewports.contains_key(window));
         });
         let (window, focused, _) = now(ui.ctx());
-        self.windows.entry(window).or_default().at_start = focused;
+        let window = self.windows.entry(window).or_default();
+        window.at_start = focused;
+        if ui.ctx().current_pass_index() == 0 {
+            window.pressed = None;
+        }
     }
 
     fn on_end_pass(&mut self, ui: &mut Ui) {
-        let is_last = !ui.ctx().will_discard();
         // Also what has the focus and is no control of the kit counts as a place where it was.
         let (window, focused, by_pointer) = now(ui.ctx());
         let window = self.windows.entry(window).or_default();
         window.see(focused, by_pointer);
-        window.pressed = window.pressed.filter(|_| !is_last);
         window.leaves_arrows = None;
     }
 }
