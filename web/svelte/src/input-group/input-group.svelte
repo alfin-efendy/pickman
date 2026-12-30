@@ -104,7 +104,7 @@
 
     /** A browser scrolls to what is out of sight, and is content with a piece of it. A key wants to see all of it. */
     function showAll(button: Element) {
-      if (!standsIn(frame, button) || !isInButtons(button) || !button.matches(":focus-visible")) return
+      if (!button.matches(":focus-visible")) return
       const [room, own] = [frame.getBoundingClientRect(), button.getBoundingClientRect()]
       const scale = room.width / frame.offsetWidth || 1
       const apart = parseFloat(getComputedStyle(frame).scrollPaddingLeft)
@@ -112,6 +112,18 @@
       const behind = (own.right - room.right) / scale + apart
       if (before > 0) frame.scrollLeft -= before
       else if (behind > 0) frame.scrollLeft += behind
+    }
+
+    // The frame can get narrower, or more Buttons may come, without another focus event.
+    let sight: IntersectionObserver | undefined
+    function follow(button: Element | null) {
+      sight?.disconnect()
+      sight = undefined
+      if (!button || !standsIn(frame, button) || !isInButtons(button) || !button.matches(":focus-visible"))
+        return
+      showAll(button)
+      sight = new IntersectionObserver(() => showAll(button), { root: frame, threshold: 1 })
+      sight.observe(button)
     }
 
     /** The texts, the icons, the paddings and the gaps are one piece. A press that begins there may end on the Input. */
@@ -122,8 +134,11 @@
       return [frame, field, ownIdOf(field) ?? nameOf(field)]
     }
     const press = heldPress(frame, groundAt)
+    follow(focusedAround(frame))
     const ends = [
-      on(frame, "focusin", (event) => showAll(event.target as Element)),
+      on(frame, "focusin", (event) => follow(event.target as Element), { capture: true }),
+      on(frame, "focusout", () => follow(null), { capture: true }),
+      () => sight?.disconnect(),
       on(frame, "mousedown", (event) => {
         if (groundAt(event.target as Element, false)) event.preventDefault()
       }),

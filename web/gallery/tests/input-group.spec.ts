@@ -754,6 +754,11 @@ test.describe("the room of an Input Group", () => {
         expect(await all()).toEqual(rest)
         await part(page, names[2]!).focus()
         expect.soft(await beyond(names[2]!), "a script gives it the focus").toEqual([0, 0, 0])
+        // A narrower window can hide that very Button without another change of focus.
+        await set(page, { room: "500px" })
+        await draw(page)
+        await set(page, { room: given.room })
+        await expect.poll(() => beyond(names[2]!)).toEqual([0, 0, 0])
         await part(page, "other").focus()
         expect(await all()).toEqual(rest)
       })
