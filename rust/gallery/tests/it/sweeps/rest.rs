@@ -26,7 +26,8 @@ pub fn comes_to_rest(shown: &Shown) -> Result<(), Fault> {
     rests(&mut stage).map_err(|fault| format!("after its steps: {fault}"))
 }
 
-fn rests(stage: &mut Stage) -> Result<(), Fault> {
+/// Whether nobody asks for a frame any more, behind those that were asked for at a later time.
+pub fn rests(stage: &mut Stage) -> Result<(), Fault> {
     for _ in 0..=LATER {
         stage.settle()?;
         watch(stage)?;

@@ -11,7 +11,7 @@ use pickman_gallery::pages::find;
 use serde_json::Value as Json;
 
 use crate::shown::examples;
-use crate::window::{asks, open, texts};
+use crate::window::{Window, asks, open, texts};
 
 #[test]
 fn every_built_component_has_a_page_with_the_examples_of_its_file() {
@@ -75,6 +75,30 @@ fn the_page_spinner_shows_every_example_of_its_file_under_its_name() {
         }
     }
     assert!(asks(&window), "they turn");
+}
+
+#[test]
+fn on_its_page_nothing_is_open_from_the_start_and_everything_can_be_opened() {
+    let mut window = open("popover");
+    let dialogs = |window: &Window| window.query_all_by_role(Role::Dialog).count();
+    assert_eq!(dialogs(&window), 0);
+    let triggers: Vec<_> = window
+        .get_all_by_label("Settings")
+        .map(|node| node.rect().center())
+        .collect();
+    assert_eq!(triggers.len(), examples("popover").len());
+    // The first one is the example that a person has written.
+    for at in triggers {
+        for is_open in [1, 0] {
+            window.hover_at(at);
+            window.run();
+            window.drag_at(at);
+            window.run();
+            window.drop_at(at);
+            window.run();
+            assert_eq!(dialogs(&window), is_open, "at {at}");
+        }
+    }
 }
 
 #[test]
