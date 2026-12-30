@@ -374,6 +374,25 @@ void main() {
       expect(tester.getSize(button('Replace the key')).width, greaterThan(48));
     });
 
+    testWidgets('may be asked for before it is laid out', (tester) async {
+      await tester.pumpWidget(
+        page(
+          IntrinsicWidth(
+            child: IntrinsicHeight(
+              child: PmInputGroup(
+                input: limit,
+                start: r'$',
+                endIcon: icon,
+                endButtons: [small('Reset')],
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(inputGroup).height, 48);
+    });
+
     testWidgets('grows with the text of the user', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -593,11 +612,11 @@ void main() {
         );
         for (final label in ['Before', 'Behind']) {
           await tester.tap(button(label), warnIfMissed: false);
-          expect(
-            announcedAs(tester, label).hasAction(SemanticsAction.tap),
-            isFalse,
-            reason: label,
-          );
+          final data = announcedAs(tester, label);
+          expect(data.hasAction(SemanticsAction.tap), isFalse, reason: label);
+          if (name == 'alone') {
+            expect(data.flagsCollection.isEnabled.toBoolOrNull(), isFalse);
+          }
         }
         expect(told, isEmpty);
         await tab(tester);

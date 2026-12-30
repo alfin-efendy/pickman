@@ -10,7 +10,6 @@ import '../shared/part.dart';
 import '../shared/surface.dart';
 import '../shared/text_frame.dart';
 import '../shared/text_style.dart';
-import '../theme/press_reach.dart';
 import '../theme/theme.dart';
 import 'group_row.dart';
 import 'look.g.dart';
@@ -310,7 +309,7 @@ class _Gate extends SingleChildRenderObjectWidget {
   ) => renderObject.isKnown = isKnown;
 }
 
-class _RenderGate extends RenderAbsorbPointer implements HearsNothing {
+class _RenderGate extends RenderAbsorbPointer {
   _RenderGate(this._input, {required this._isKnown}) : super(absorbing: false);
 
   final GroupedInput _input;

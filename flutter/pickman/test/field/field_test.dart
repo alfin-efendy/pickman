@@ -629,6 +629,50 @@ void main() {
       }
     }
 
+    testWidgets('hears nothing of an error that goes at once', (tester) async {
+      final ear = Ear(tester);
+      await ear.show(show(nameField()));
+      await ear.show(show(nameField(error: fault)));
+      await ear.show(show(nameField()));
+      await ear.pass();
+      expect(ear.heard, isEmpty);
+      // Twice in two frames is once.
+      await ear.show(show(nameField(error: fault)));
+      await ear.show(show(nameField()));
+      await ear.show(show(nameField(error: fault)));
+      await ear.pass();
+      expect(ear.heard, [fault]);
+      ear.dispose();
+    });
+
+    testWidgets('hears one of two errors with its control, and the other by '
+        'itself', (tester) async {
+      final ear = Ear(tester);
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      // As after a press on "Save": both are wrong, and the first gets the focus.
+      Widget at({String? one, String? two}) => show(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PmField(
+              label: 'A',
+              error: one,
+              control: PmInput(focusNode: focus),
+            ),
+            PmField(label: 'B', error: two, control: const PmInput()),
+          ],
+        ),
+      );
+      await ear.show(at());
+      focus.requestFocus();
+      await ear.show(at(one: fault, two: 'Too long.'));
+      await ear.pass();
+      expect(ear.heard, ['Too long.']);
+      expect(announcedAs(tester, 'A').hint, fault);
+      ear.dispose();
+    });
+
     testWidgets('hears it by itself when the focus goes to another Field', (
       tester,
     ) async {
@@ -881,6 +925,46 @@ void main() {
         2 * 20 + 6 + 48 + 6 + 2 * before.height,
       );
     });
+  });
+
+  testWidgets('its texts leave a small control below it its press area', (
+    tester,
+  ) async {
+    final told = <String>[];
+    await tester.pumpWidget(
+      show(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            nameField(),
+            PmSwitch(label: 'On', onCheckedChange: (on) => told.add('$on')),
+          ],
+        ),
+      ),
+    );
+    final middle = tester.getCenter(find.byType(PmSwitch));
+    expect(tester.getRect(find.text(hint)).bottom, greaterThan(middle.dy - 24));
+    await expectPressArea(tester, middle, told: told, value: 'true');
+  });
+
+  testWidgets('it may be asked for its size before it is laid out', (
+    tester,
+  ) async {
+    for (final MapEntry(key: name, value: control) in controls().entries) {
+      await tester.pumpWidget(
+        page(
+          IntrinsicHeight(
+            child: IntrinsicWidth(child: nameField(control: control)),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull, reason: name);
+      expect(
+        tester.getSize(field).width,
+        greaterThanOrEqualTo(tester.getSize(find.text(hint)).width),
+      );
+    }
   });
 
   group('its look', () {

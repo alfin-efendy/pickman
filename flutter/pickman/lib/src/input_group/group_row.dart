@@ -6,8 +6,6 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-import '../theme/press_reach.dart';
-
 /// What a child of a [GroupRow] is.
 enum GroupEntry { input, button, icon, text }
 
@@ -69,8 +67,7 @@ typedef _Placed = ({RenderBox child, Size size, double from});
 class _RenderGroupRow extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _GroupData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _GroupData>
-    implements HearsNothing {
+        RenderBoxContainerDefaultsMixin<RenderBox, _GroupData> {
   _RenderGroupRow(this._row, this._direction);
 
   GroupRow _row;
