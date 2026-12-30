@@ -210,6 +210,77 @@ how they go together.
 - A part of an entry carries the value of that entry, as in `icon/light`, `chosenText/light` and `label/light`. The
   one pill of a row is `pill`, and with several choices each is `pill/light`.
 
+## The panels of the web
+
+`web/svelte/src/shared/panel.svelte` is the base of everything that opens over the page. Popover shows how a component
+uses it.
+
+- What is special about a panel comes from its caller: the class with the look, the role and the label, the movement,
+  `firstFocus` and `onTabOut`. Without `firstFocus` a panel leaves the focus where it is, and without `onTabOut` nothing
+  happens when Tab leads out of it. `kind` is its place in the stack, and so also on the screen.
+- `<Panel {open} … onClose={(why) => …}>` never closes itself. It asks, and the caller changes `open` and tells its event.
+  `why` is `escape`, `outside`, or `gone` when the panel around it leaves or its trigger cannot be seen.
+- `Presence` in `behavior/presence.ts` says `entering`, `open`, `leaving` or `gone`. It has no state but the values of
+  its movements, so it turns round by itself. Start each `moving(…)` at `startOf(passage, open)`, and call `follow()`
+  when `open` has changed.
+- A panel that is open from the start does not move and does not take the focus. A server renders it like that.
+- The outermost element of `Panel` is the layer. With scripts it is a `popover="manual"`, which lies in the top layer
+  exactly over the trigger, and the box in it is anchored to it. Do not anchor a panel to an element that scrolls: a
+  browser works out the room beside it once, and Firefox 162 does so as if the page had not scrolled.
+- `whereabouts(element, own, look)` in `whereabouts.ts` hears of everything that may move, hide or take away the
+  trigger: scrolling, sizes, the tree, attributes, transitions and animations. One `look` at the real bounds follows on
+  all of them, in the frame that is drawn next, and works out the whole place. Add an event there, and never a second
+  look or a loop. Frames are asked for only while the trigger moves, or while an animation runs that may take it along.
+- `placed.css` says all of the place. The caller sets `--pm-panel-offset` on the panel and `--pm-panel-edge` around it.
+  Which side it really is only a script can tell: `place.growth(box)`. A panel that stands beside nothing, such as a
+  Dialog, gives `Panel` a `place` of its own, without `follow` and `settle`.
+- Whatever changes the room of a panel or its content ends in `settle()` of `Panel`. A panel that is too long for both
+  sides keeps its side and its height in between. Otherwise Chromium and WebKit draw it in its full height for a
+  moment, and the user is at its start again.
+- A panel moves along its trigger to stay in the window, but never past it: with a trigger out of the window it
+  leaves too. A trigger that a bar of the device or the keyboard only covers is still in the window: the panel then
+  stays at the free edge. `--pm-hold-…` in `placed.css` does so, once a script has set `data-trigger-in-window`.
+- `--pm-safe-top`, `-right`, `-bottom` and `-left` are what a device takes of the window, from `env(safe-area-inset-…)`.
+- The offset of a panel counts at the end that `data-stands` names, and `--pm-panel-edge` at the other end. A browser
+  finds the side by itself, and the script writes it there afterwards.
+- A length that comes from `getBoundingClientRect` is one of the window, and one in a style is one of its element, which
+  a `zoom` makes longer. `zoomOf(layer)` in `lengths.ts` lies between the two, and `windowAround(layer)` is the window
+  without its scroll bars: `100dvw` and `innerWidth` count those too.
+- A trigger cannot be seen when it is hidden, made invisible or out of the page. The panel then asks once to be closed,
+  and leaves the focus alone. A trigger that is only moved in the tree is not gone. The browser takes a moved panel out of
+  the top layer, so `comeBack()` of `Panel` shows it again in the same turn, the outer one first, with the focus.
+- What opens or turns round on its way out is the topmost: in the stack, on the screen and for the focus. The stack
+  remembers in which order the layers were shown, and calls `raise` where that differs from its own.
+- `panelStack` in `panel-stack.ts` knows the open panels, and `hasModal`. It alone listens for Escape and for a press
+  outside, and gives each to the topmost that takes it. A panel without `onEscape` or `onPressOutside` lets it through. A
+  key that something in the panel has used (`preventDefault`), or that an input method uses, closes nothing.
+- A press is outside only when the shadow root says so in which the panel stands: the window does not see what a closed
+  root holds. A press on a scroll bar is none (`scroll-bar.ts`), and one into an `<iframe>` beside the panel is one.
+- `setTriggerScope({ … })` around a trigger is all that a Button needs: `pressable` reads it with `triggerScope()`, writes
+  `aria-expanded`, `aria-haspopup` and `aria-controls`, and tells of each press whether a key made it. A scope hides the one
+  around it. Whoever wants both, such as a Tooltip around the Button of a Popover, reads the outer one first and hands it on.
+- `Panel` empties the scope of a Field, of an Input Group and of a trigger for what stands in it. A new scope around
+  a control gets its line there too. A `<fieldset disabled>` around the trigger still reaches the panel, because HTML does
+  that.
+- What no browser tells, or what a page without scripts cannot do, is a limit. An application has to know these:
+  - Before the scripts run, an open panel that a server has rendered stands in the page and not over it. An element of
+    the application with `overflow: hidden` and a `transform`, or whatever else holds what is `fixed`, then cuts it off.
+    And in a window that is narrower than the panel, a scroll bar covers as much of the panel as it is wide.
+  - A page whose Content-Security-Policy refuses style attributes gets the right place only once the scripts run.
+  - The panel does not follow a trigger that an area hides completely, or that is out of the window, when it is moved by
+    a rule such as `:hover`, by a change of a stylesheet from a script, by a font that comes late or by the start of
+    `animate(…)`. It does as soon as anything else happens on the page. While some of the trigger can be seen, it follows
+    one frame later. A trigger that a rule makes invisible by `visibility` alone is always found that late.
+  - A press into an `<iframe>` is only heard as the focus that the page loses to it. So it closes nothing when that frame
+    had the focus already, and a script that gives a frame the focus closes the panel.
+  - A scroll bar that lies over the content and takes no room cannot be told from the content, nor one in a closed shadow
+    root in which the panel does not stand. A press there is one outside.
+- `scroll-bars.spec.ts` runs with scroll bars that take room. Playwright hides them in all other tests.
+- On its live page in the gallery an example starts closed, because several open panels would cover each other. Alone,
+  for a case, a picture or a sweep, it is as `design/gallery/` says. `live` in `pages.ts` does so. The first example
+  takes the property `startsOpen` for it, and not `open`: alone, it would be given the default of that option.
+- `sweeps/leaks.ts` opens the first example of a page that a step can set, if its contract has `open`, 200 times. It takes
+  about half a minute. What it counts has to be the same afterwards, to the last one.
 ## The text fields of the web
 
 Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Input Group, Select and Combobox.

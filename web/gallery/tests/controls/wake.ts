@@ -4,9 +4,11 @@
 import { flushSync, hydrate } from "svelte"
 
 import FromAServer from "./from-a-server.svelte"
+import PopoversFromAServer from "./popovers-from-a-server.svelte"
 
 function wake(): void {
-  hydrate(FromAServer, { target: document.getElementById("page")! })
+  const target = document.getElementById("page")!
+  hydrate(target.dataset["name"] === "popovers" ? PopoversFromAServer : FromAServer, { target })
   flushSync()
 }
 
