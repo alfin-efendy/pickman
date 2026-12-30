@@ -688,7 +688,7 @@ void main() {
       expect(tester.shown.selection.extentOffset, 1);
       focus.addListener(() => told.add(focus.hasFocus));
       for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
-        await tester.tap(find.text('per day'), kind: kind);
+        await tester.tapAt(tester.getCenter(find.text('per day')), kind: kind);
         await tester.pump(kDoubleTapTimeout);
         expect(
           tester.shown.selection,
@@ -701,7 +701,10 @@ void main() {
         ),
         SelectionChangedCause.keyboard,
       );
-      await tester.tap(find.text('per day'), kind: PointerDeviceKind.mouse);
+      await tester.tapAt(
+        tester.getCenter(find.text('per day')),
+        kind: PointerDeviceKind.mouse,
+      );
       await tester.pump(kDoubleTapTimeout);
       expect(tester.shown.selection, const TextSelection.collapsed(offset: 3));
       // It had the focus all the time.
@@ -723,11 +726,11 @@ void main() {
         ),
       );
       await tester.pumpWidget(at(disabled: true));
-      await tester.tap(find.text('per day'), warnIfMissed: false);
+      await tester.tapAt(tester.getCenter(find.text('per day')));
       await tester.pump();
       expect(hasFocus(tester), isFalse);
       await tester.pumpWidget(at(readOnly: true));
-      await tester.tap(find.text('per day'), warnIfMissed: false);
+      await tester.tapAt(tester.getCenter(find.text('per day')));
       await tester.pump();
       expect(hasFocus(tester), isTrue);
     });
@@ -847,10 +850,10 @@ void main() {
         for (final one in tester.widgetList<EditableText>(caret))
           one.focusNode.hasFocus,
       ];
-      await tester.tap(find.text('b'), warnIfMissed: false);
+      await tester.tapAt(tester.getCenter(find.text('b')));
       await tester.pump();
       expect(focus(), [false, true]);
-      await tester.tap(find.text('a'), warnIfMissed: false);
+      await tester.tapAt(tester.getCenter(find.text('a')));
       await tester.pump();
       expect(focus(), [true, false]);
     });
@@ -1473,7 +1476,7 @@ void main() {
         await tester.pump(ms16);
         expect(tester.getTopLeft(caret).dx, x);
       }
-      await tester.tap(find.text('per day'), warnIfMissed: false);
+      await tester.tapAt(tester.getCenter(find.text('per day')));
       await tester.pump();
       expect(hasFocus(tester), isTrue);
       expect(tester.takeException(), isNull);
@@ -1493,7 +1496,7 @@ void main() {
         ),
       );
       Future<void> press() async {
-        await tester.tap(find.text('per day'), warnIfMissed: false);
+        await tester.tapAt(tester.getCenter(find.text('per day')));
         await tester.pumpAndSettle();
       }
 
