@@ -364,10 +364,10 @@ class SelectionToolsState extends State<SelectionTools> {
   KeyEventResult _onKey(KeyEvent event) {
     const escape = SingleActivator(LogicalKeyboardKey.escape);
     if (_isEscapeDown && event.logicalKey == LogicalKeyboardKey.escape) {
-      if (event is! KeyUpEvent) return KeyEventResult.handled;
+      if (event is KeyRepeatEvent) return KeyEventResult.handled;
+      // It was let go, or goes down anew where nobody has told of that.
       _isEscapeDown = false;
       if (!_isOn) FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
-      return KeyEventResult.ignored;
     }
     if (!_isOn || event is KeyUpEvent) return KeyEventResult.ignored;
     if (escape.accepts(event, HardwareKeyboard.instance)) {
