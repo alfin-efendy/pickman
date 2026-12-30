@@ -38,8 +38,12 @@ class SelectionDeeds {
     ];
   }
 
+  // A copy can leave the selection and its actions unchanged, but still cancels a paste that is waiting.
+  var _action = 0;
+
   /// Does it to what is selected now.
   void act(SelectionDeed deed) {
+    final action = ++_action;
     const cause = SelectionChangedCause.toolbar;
     switch (deed) {
       case SelectionDeed.cut:
@@ -51,7 +55,9 @@ class SelectionDeeds {
         clipboard.ask();
       case SelectionDeed.paste:
         final turn = turns.now;
-        unawaited(_paste(cause, isLate: () => turn != turns.now));
+        unawaited(
+          _paste(cause, isLate: () => turn != turns.now || action != _action),
+        );
       case SelectionDeed.selectAll:
         editable()!.selectAll(cause);
     }

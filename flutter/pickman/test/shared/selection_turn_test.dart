@@ -318,6 +318,22 @@ void _both(Make make) {
       expect(tester.writing.told, ['Alfinathere Kusumawardhani']);
     });
 
+    testWidgets('a copy ends an earlier paste even where the selection stays', (
+      tester,
+    ) async {
+      final clip = await begin(tester);
+      clip.gives = Completer();
+      await tester.choose('Paste');
+      does(tester, SemanticsAction.copy);
+      await tester.settleAll();
+      expect(clip.text, 'Alfina');
+      expect(tester.selected, 'Alfina');
+      clip.gives!.complete();
+      await tester.settleAll();
+      expect(tester.selected, 'Alfina', reason: 'no late paste over the word');
+      expect(tester.writing.told, isEmpty);
+    }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+
     testWidgets('can do the next thing after one that changed nothing', (
       tester,
     ) async {
