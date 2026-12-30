@@ -158,6 +158,16 @@
       box-shadow: 0 0 0 var(--pm-space-s2) var(--ring);
     }
 
+    /* The system gives a colour to a clear border. It leaves the one of the page alone, and Safari, where the page
+       keeps its own colours, a clear picture in the place of the border. */
+    @media (forced-colors: active) {
+      .pm-textarea[data-text-frame] {
+        box-shadow: none;
+        border-color: Canvas;
+        border-image: linear-gradient(transparent, transparent) 1;
+      }
+    }
+
     .counted {
       height: calc(var(--pm-textarea-min-rows) * 1lh + 2 * var(--pm-space-s12));
     }

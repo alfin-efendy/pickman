@@ -169,6 +169,58 @@ for (const name of BOTH) {
         })
     })
 
+    test("shows the focus and an error by their shape where the system chooses the colours", async ({
+      open,
+    }) => {
+      const group = "input-in-a-group"
+      for (const it of name === "Input" ? [name, group] : [name]) {
+        const part = it === group ? "other" : "control"
+        const around = {
+          with: it === group ? {} : { label },
+          window: { width: 400, height: 200 },
+          user: { forcedColors: "active" as const },
+        }
+        await open(it, around, async (page) => {
+          expect(await page.evaluate(() => matchMedia("(forced-colors: active)").matches)).toBe(true)
+          const box = await boxOf(page, part)
+          const strip = async (top: number, height: number) => {
+            const middle = { left: box.left + box.width / 2, width: 1, top: box.top + top, height }
+            const [first, ...all] = await pixelsOf(page, middle)
+            // Outside the frame, where nothing is drawn.
+            return all.map(({ color }) => (color.join() === first!.color.join() ? " " : "#")).join("")
+          }
+          /** What lies across the upper edge, from 6 outside to the end of the padding. No colour counts. */
+          const edge = () => strip(-6, 18)
+          const shapes: Record<string, string> = {}
+          const invalid = (invalid: boolean) =>
+            set(page, it === group ? { own: { invalid } } : { invalid }).then(() => settle(page))
+          shapes["rest"] = await edge()
+          await field(page).focus()
+          await settle(page)
+          shapes["focus"] = await edge()
+          await invalid(true)
+          shapes["error and focus"] = await edge()
+          await field(page).evaluate((element) => element.blur())
+          await settle(page)
+          shapes["error"] = await edge()
+          // Not every browser takes the shadows away by itself.
+          await invalid(true)
+          expect(await styleOf(page, part, "box-shadow")).toEqual(["none"])
+          const lines = (state: string) => shapes[state]!.trim().split(/ +/).length
+          const wide = (state: string) => shapes[state]!.trim().length
+          const seen = JSON.stringify(shapes)
+          expect(new Set(Object.values(shapes)).size, seen).toBe(4)
+          // It is wider with the focus, and there is a second line with an error.
+          expect(wide("focus"), seen).toBeGreaterThan(wide("rest"))
+          expect(wide("error and focus"), seen).toBeGreaterThan(wide("error"))
+          expect(["rest", "focus", "error", "error and focus"].map(lines), seen).toEqual([1, 1, 2, 2])
+          // The line of the kit is at most 2 inside the edge, and the padding is empty from there on.
+          for (const state of Object.keys(shapes)) expect(shapes[state]!.slice(8), state).toMatch(/^ +$/)
+          if (name === "Textarea") expect((await strip(box.height - 11, 8)).trim()).toBe("")
+        })
+      }
+    })
+
     test("has the colours of another mode at once", async ({ open }) => {
       await open("in-another-theme", { with: { kind: name.toLowerCase() } }, async (page) => {
         const light = await frameOf(page)
@@ -1437,6 +1489,19 @@ for (const svelte of ["newest", "oldest"] as const)
       await expect
         .poll(async () => (await look(page, "input")).boxShadow)
         .toBe(await shadowIn(page, "ring", 2))
+    })
+
+    test("shows the focus before its scripts where the system chooses the colours too", async ({
+      asleep: { page },
+    }) => {
+      await page.emulateMedia({ forcedColors: "active" })
+      const width = (id: string) =>
+        page.locator(`#${id}`).evaluate((element) => parseFloat(getComputedStyle(element).outlineWidth))
+      for (const id of ["input", "invalid", "textarea"]) {
+        const rest = await width(id)
+        await page.locator(`#${id}`).focus()
+        expect(await width(id), id).toBeGreaterThan(rest)
+      }
     })
 
     test("keeps an empty line at the start, also one that ends as on an old Mac", async ({

@@ -32,8 +32,7 @@
     );
   }
 
-  /* The ring fades in and out, which a ring that is taken away cannot. Said twice, it counts more than look.css.
-     Where the system chooses the colours, there are no shadows, and this ring is the frame. */
+  /* The ring fades in and out, which a ring that is taken away cannot. Said twice, it counts more than look.css. */
   [data-text-frame][data-text-frame] {
     box-shadow: inset 0 0 0 var(--pm-text-frame-line-width) var(--pm-text-frame-line);
     outline-style: solid;
@@ -42,5 +41,32 @@
   /* The focus until the frame listens, on a page whose scripts come late or never. */
   [data-text-frame]:not([data-listens]):is(:focus, :has(input:focus)) {
     outline-color: var(--pm-color-ring);
+  }
+
+  /* Where the system chooses the colours, it draws no shadow. Then the outline alone is the frame, and its shape says
+     what a colour says elsewhere: it is thicker with the focus, and double with an error. The widths are those that
+     the browser has for such lines. Said three times, it counts more than a component that draws its line itself. */
+  @media (forced-colors: active) {
+    [data-text-frame][data-text-frame][data-text-frame] {
+      box-shadow: none;
+      outline: thin solid CanvasText;
+      outline-offset: calc(-1 * var(--pm-space-s2));
+    }
+
+    [data-text-frame][data-text-frame][data-state-error] {
+      outline-style: double;
+      outline-width: medium;
+    }
+
+    [data-text-frame][data-text-frame][data-state-focus],
+    [data-text-frame][data-text-frame]:not([data-listens]):is(:focus, :has(input:focus)) {
+      outline-color: Highlight;
+      outline-width: medium;
+    }
+
+    [data-text-frame][data-text-frame][data-state-error][data-state-focus],
+    [data-text-frame][data-text-frame][data-state-error]:not([data-listens]):is(:focus, :has(input:focus)) {
+      outline-width: thick;
+    }
   }
 }
