@@ -31,7 +31,9 @@ use fonts::{Bound, Font};
 use kit::with_kit;
 
 pub use icon::paint_icon;
-pub use movement::{Kind, Loop, Moves, looping, moving, requests_of_loops, rest_loops};
+pub use movement::{
+    Kind, Loop, Moves, frame_time, looping, moving, remembered_movements, requests_of_loops, rest_loops,
+};
 pub use pickman_behavior::accent::Mode as ModeInForce;
 pub use pickman_behavior::spring::{Spring, Transition};
 pub use pickman_behavior::words::Words;

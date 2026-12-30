@@ -168,7 +168,8 @@ impl Movement {
         end.unwrap_or_default()
     }
 
-    fn transition(&self) -> Transition {
+    /// How long it takes, or its spring.
+    pub(super) fn transition(&self) -> Transition {
         match self.timing {
             Timing::Own(transition) => transition,
             Timing::Follows(other) => other.transition(),

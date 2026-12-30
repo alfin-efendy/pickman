@@ -18,12 +18,17 @@ const letter = 14.0;
 const line = 20.0;
 
 /// The application of the other tests, with an overlay, which every text field of Flutter needs.
-Widget page(Widget child, {bool reduced = false, PmMode mode = PmMode.light}) =>
-    app(
-      Overlay.wrap(child: Center(child: child)),
-      reduced: reduced,
-      mode: mode,
-    );
+Widget page(
+  Widget child, {
+  bool reduced = false,
+  PmMode mode = PmMode.light,
+  TextDirection direction = TextDirection.ltr,
+}) => app(
+  Overlay.wrap(child: Center(child: child)),
+  reduced: reduced,
+  mode: mode,
+  direction: direction,
+);
 
 /// All that a field asks of the keyboard of the system.
 Map<String, dynamic> request({

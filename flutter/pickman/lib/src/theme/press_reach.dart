@@ -165,6 +165,10 @@ class PressReach extends SingleChildRenderObjectWidget {
       });
 }
 
+/// A render object of the kit that hears no press, no mouse and no drop, such as a layout of its own. A
+/// press beside a control near it then arrives at that control.
+abstract interface class HearsNothing {}
+
 /// What hears no press, no mouse and no drop: texts, decorations, pictures and layout. These are the
 /// exact types, because one that is derived from them may hear something.
 const _silent = {
@@ -420,7 +424,7 @@ class RenderPressReach extends RenderProxyBox {
           target.onHover != null ||
           target.onExit != null;
     }
-    return !_silent.contains(target.runtimeType);
+    return target is! HearsNothing && !_silent.contains(target.runtimeType);
   }
 }
 

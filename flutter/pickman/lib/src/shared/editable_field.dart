@@ -19,6 +19,8 @@ import 'field_scope.dart';
 import 'input_group_scope.dart';
 import 'label_name.dart';
 import 'look.dart';
+import 'panel_scope.dart';
+import 'panel_stack.dart';
 import 'part.dart';
 import 'selection_tools.dart';
 import 'text_frame.dart';
@@ -367,6 +369,12 @@ class _EditableFieldState extends State<EditableField>
     TextInput.attach(editable, editable.textInputConfiguration).close();
   }
 
+  /// A screen reader presses without a pointer. Outside of an open panel that only closes the panel.
+  void _pressBySemantics() {
+    final around = PanelScope.panelAround(context);
+    if (!panelStack.closeForPress(_focus, around: around)) _takeCaret();
+  }
+
   /// Gives the field the focus with the caret, and brings the keyboard.
   void _takeCaret() {
     if (!_isDisabled) editableTextKey.currentState?.requestKeyboard();
@@ -394,6 +402,7 @@ class _EditableFieldState extends State<EditableField>
     final field = FieldScope.of(context);
     final name = field.label ?? widget.label;
     final isInvalid = widget.invalid || field.error != null;
+    final hints = [?InputGroupScope.textsAround(context), ?field.hint];
     _isDisabled = disabled || field.disabled;
     _focus.canRequestFocus = !_isDisabled;
     _follow();
@@ -426,47 +435,49 @@ class _EditableFieldState extends State<EditableField>
 
     return Part(
       'control',
-      child: PressArea(
-        least: _pressArea,
-        control: widget.focusNode,
-        child: NamedByLabel(
+      child: TakesFieldLabel(
+        child: PressArea(
+          least: _pressArea,
           control: widget.focusNode,
-          properties: SemanticsProperties(
-            label: name,
-            hint: field.hint,
-            isRequired: field.required ? true : null,
-            validationResult: isInvalid
-                ? SemanticsValidationResult.invalid
-                : SemanticsValidationResult.none,
-          ),
-          child: Semantics(
-            enabled: !_isDisabled,
-            onTap: _isDisabled ? null : _takeCaret,
-            onFocus: _isDisabled ? null : _takeCaret,
-            child: TextFieldTapRegion(
-              child: IgnorePointer(
-                ignoring: _isDisabled,
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.text,
-                  child: Listener(
-                    behavior: HitTestBehavior.translucent,
-                    onPointerDown: (event) =>
-                        _tools.currentState!.goDown(event),
-                    child: _gestures.buildGestureDetector(
+          child: NamedByLabel(
+            control: widget.focusNode,
+            properties: SemanticsProperties(
+              label: name,
+              hint: hints.isEmpty ? null : hints.join(' '),
+              isRequired: field.required ? true : null,
+              validationResult: isInvalid
+                  ? SemanticsValidationResult.invalid
+                  : SemanticsValidationResult.none,
+            ),
+            child: Semantics(
+              enabled: !_isDisabled,
+              onTap: _isDisabled ? null : _pressBySemantics,
+              onFocus: _isDisabled ? null : _takeCaret,
+              child: TextFieldTapRegion(
+                child: IgnorePointer(
+                  ignoring: _isDisabled,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.text,
+                    child: Listener(
                       behavior: HitTestBehavior.translucent,
-                      child: group == null
-                          ? TextFrame(
-                              look: frame,
-                              states: states,
-                              child: content,
-                            )
-                          // Its press area is as high as the frame of the group.
-                          : ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: frame.height,
+                      onPointerDown: (event) =>
+                          _tools.currentState!.goDown(event),
+                      child: _gestures.buildGestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        child: group == null
+                            ? TextFrame(
+                                look: frame,
+                                states: states,
+                                child: content,
+                              )
+                            // Its press area is as high as the frame of the group.
+                            : ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: frame.height,
+                                ),
+                                child: content,
                               ),
-                              child: content,
-                            ),
+                      ),
                     ),
                   ),
                 ),

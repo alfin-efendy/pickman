@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -13,6 +13,7 @@ import 'label_name.dart';
 import 'look.dart';
 import 'panel_scope.dart';
 import 'panel_stack.dart';
+import 'press_gate.dart';
 import 'trigger_scope.dart';
 
 /// A control that is pressed. [builder] draws it and is given the states that hold: hover, pressed and
@@ -20,9 +21,13 @@ import 'trigger_scope.dart';
 ///
 /// - Hover is for a mouse and a pen. A finger has none.
 /// - Pressed begins when the pointer goes down, and holds while it is down in the press area.
-/// - [onPress] comes when the pointer lets go in the press area, and at once for one of the [keys].
+/// - [onPress] comes when the pointer lets go in the press area, where that is then, and at once for one of
+///   the [keys].
 /// - Focus holds while the control has the focus and the user came to it with the keyboard. A press
 ///   gives the control the focus too.
+///
+/// A press that is on its way is lost for good when the control is disabled or busy in the meantime, also when
+/// it is so no more once the pointer lets go. A [PressGate] around it shuts it without a build.
 ///
 /// In the trigger of a panel it also opens and closes that, and is announced as expanded or not. While a
 /// panel is open, a press outside only closes it, also one of a screen reader: the control does not get it,
@@ -39,6 +44,7 @@ class Pressable extends StatefulWidget {
     this.onPress,
     this.disabled = false,
     this.focusNode,
+    this.pressName,
     this.keys = enterAndSpace,
     this.changesByLabel = false,
   });
@@ -67,6 +73,9 @@ class Pressable extends StatefulWidget {
   /// The focus of the control. Without one, it makes its own.
   final FocusNode? focusNode;
 
+  /// The text of a Button known by name in a group, which may differ from its accessible name.
+  final String? pressName;
+
   final List<LogicalKeyboardKey> keys;
 
   /// Whether a press on its Label presses it, as with a Checkbox and a Switch. Any other control only gets
@@ -89,7 +98,14 @@ class _PressableState extends State<Pressable> with FocusFromKey {
   /// Whether that pointer is in the press area.
   var _isInside = false;
 
-  bool get _takesPress => !widget.disabled && widget.onPress != null;
+  /// Whether the press that began last still counts.
+  var _counts = false;
+
+  var _gate = const PressGate.none(child: SizedBox.shrink());
+
+  bool get _isDisabled => widget.disabled || (_gate.isShut?.value ?? false);
+
+  bool get _takesPress => !_isDisabled && widget.onPress != null;
 
   /// The panel that this is the trigger of, and the focus node that it knows.
   var _trigger = const TriggerScope.none(child: SizedBox.shrink());
@@ -102,12 +118,29 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     if (trigger.controls != _trigger.controls) _leaveTrigger();
     _trigger = trigger;
     _joinTrigger();
+    final gate = PressGate.of(context);
+    if (gate.isShut != _gate.isShut) {
+      _gate.isShut?.removeListener(_turnGate);
+      gate.isShut?.addListener(_turnGate);
+    }
+    _gate = gate;
   }
 
   @override
   void didUpdateWidget(Pressable before) {
     super.didUpdateWidget(before);
     _joinTrigger();
+    final isAnother =
+        _gate.isKnownByName &&
+        (before.pressName != widget.pressName ||
+            before.semantics.label != widget.semantics.label);
+    if (!_takesPress || isAnother) _counts = false;
+  }
+
+  /// This comes while something else is built, so nothing is drawn anew by it.
+  void _turnGate() {
+    if (!_takesPress) _counts = false;
+    _focus.canRequestFocus = !_isDisabled;
   }
 
   @override
@@ -137,12 +170,18 @@ class _PressableState extends State<Pressable> with FocusFromKey {
   void dispose() {
     // A pointer that is down goes on sending its events to a control that is gone.
     _pointer = null;
+    _gate.isShut?.removeListener(_turnGate);
     _own?.dispose();
     super.dispose();
   }
 
-  bool _isInArea(Offset position) =>
-      (context.findRenderObject()! as RenderPressArea).area.contains(position);
+  /// Whether a point of the window is in the press area, where the control stands now. The events of a pointer
+  /// know only where it stood when the pointer went down.
+  bool _isInArea(Offset position) {
+    final object = context.findRenderObject()! as RenderPressArea;
+    return object.area.contains(object.globalToLocal(position)) &&
+        (_gate.allowsPress?.call(context, position) ?? true);
+  }
 
   void _press() {
     // First, so that a panel that opens now gives the focus back to this control.
@@ -166,13 +205,32 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     }
     setState(() {
       _pointer = event.pointer;
-      _isInside = true;
+      _position = event.position;
+      _isInside = _counts =
+          _gate.allowsPress?.call(context, event.position) ?? true;
+    });
+    if (_gate.isShut != null) _follow(event.pointer);
+  }
+
+  late Offset _position;
+
+  /// A Button that moves out from under the finger in a group loses this press, even if it comes back.
+  /// Follow the frames that the application draws, without asking it for another one just to look.
+  void _follow(int pointer) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _pointer != pointer || !_counts) return;
+      if (_isInside && !_isInArea(_position)) {
+        setState(() => _counts = false);
+      } else {
+        _follow(pointer);
+      }
     });
   }
 
   void _move(PointerMoveEvent event) {
     if (event.pointer != _pointer) return;
-    final isInside = _isInArea(event.localPosition);
+    _position = event.position;
+    final isInside = _isInArea(event.position);
     if (isInside != _isInside) setState(() => _isInside = isInside);
   }
 
@@ -193,8 +251,9 @@ class _PressableState extends State<Pressable> with FocusFromKey {
   @override
   Widget build(BuildContext context) {
     final states = {
-      if (_hovered && !widget.disabled) LookState.hover,
-      if (_pointer != null && _isInside && _takesPress) LookState.pressed,
+      if (_hovered && !_isDisabled) LookState.hover,
+      if (_pointer != null && _isInside && _counts && _takesPress)
+        LookState.pressed,
       if (isFocusedByKey) LookState.focus,
     };
     return PressArea(
@@ -203,36 +262,39 @@ class _PressableState extends State<Pressable> with FocusFromKey {
       child: NamedByLabel(
         control: widget.focusNode,
         properties: widget.semantics,
-        child: Semantics(
-          enabled: !widget.disabled,
-          expanded: _trigger.expanded,
-          onTap: _takesPress ? _pressBySemantics : null,
-          child: MouseRegion(
-            onEnter: (_) => setState(() => _hovered = true),
-            onExit: (_) => setState(() => _hovered = false),
-            // In a list that scrolls, Flutter reports a press up to 100 ms late. So the pressed look
-            // follows the pointer itself.
-            child: Listener(
-              onPointerDown: _goDown,
-              onPointerMove: _move,
-              onPointerUp: (event) => _release(event.pointer),
-              onPointerCancel: (event) => _release(event.pointer),
-              child: RawGestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                gestures: {_Tap: _tap},
-                child: Actions(
-                  actions: {
-                    if (widget.changesByLabel) PressFromLabel: _fromLabel,
-                  },
-                  child: Focus(
-                    focusNode: _focus,
-                    canRequestFocus: !widget.disabled,
-                    onFocusChange: changeFocus,
-                    onKeyEvent: _onKey,
-                    child: ExcludeSemantics(
-                      child: Builder(
-                        builder: (context) => widget.builder(context, states),
+        child: _gate.announce(
+          disabled: widget.disabled,
+          child: Semantics(
+            enabled: _gate.isShut == null ? !widget.disabled : null,
+            expanded: _trigger.expanded,
+            onTap: _takesPress ? _pressBySemantics : null,
+            child: MouseRegion(
+              onEnter: (_) => setState(() => _hovered = true),
+              onExit: (_) => setState(() => _hovered = false),
+              // In a list that scrolls, Flutter reports a press up to 100 ms late. So the pressed look
+              // follows the pointer itself.
+              child: Listener(
+                onPointerDown: _goDown,
+                onPointerMove: _move,
+                onPointerUp: (event) => _release(event.pointer),
+                onPointerCancel: (event) => _release(event.pointer),
+                child: RawGestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  gestures: {_Tap: _tap},
+                  child: Actions(
+                    actions: {
+                      if (widget.changesByLabel) PressFromLabel: _fromLabel,
+                    },
+                    child: Focus(
+                      focusNode: _focus,
+                      canRequestFocus: !_isDisabled,
+                      onFocusChange: changeFocus,
+                      onKeyEvent: _onKey,
+                      child: ExcludeSemantics(
+                        child: Builder(
+                          builder: (context) => widget.builder(context, states),
+                        ),
                       ),
                     ),
                   ),
@@ -256,16 +318,76 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     _Tap.new,
     (tap) => tap
       ..onTapUp = (details) {
-        if (_takesPress && _isInArea(details.localPosition)) _press();
+        if (_counts && _takesPress && _isInArea(details.globalPosition)) {
+          _press();
+        }
       }
       ..onLost = _release,
   );
+}
+
+/// A press on [child] that only leads to a control elsewhere, as one on a Label does. It counts when it ends
+/// on this too, where a new press would come to it then: not beside it, and not on something that lies over
+/// it, such as a Button. A list that scrolls takes it over. It is nothing to a screen reader.
+///
+/// It may also end on a [MetaData] with the same [piece], such as the Input beside a text of its group.
+class LeadingPress extends StatelessWidget {
+  const LeadingPress({
+    super.key,
+    required this.onPress,
+    this.piece,
+    this.child,
+  });
+
+  /// Null while a press does nothing.
+  final VoidCallback? onPress;
+
+  final Object? piece;
+
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    excludeFromSemantics: true,
+    onTapUp: onPress == null
+        ? null
+        : (details) {
+            if (_isMetAt(context, details.globalPosition)) onPress!();
+          },
+    child: child,
+  );
+
+  bool _isMetAt(BuildContext context, Offset position) {
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(
+      result,
+      position,
+      View.of(context).viewId,
+    );
+    final own = context.findRenderObject();
+    return result.path.any(
+      (entry) => switch (entry.target) {
+        RenderMetaData(:final metaData?) when metaData == piece => true,
+        final target => target == own,
+      },
+    );
+  }
 }
 
 /// The press on a Label, which goes to the control that it names: a [Pressable] that
 /// [Pressable.changesByLabel] takes it from the context of its focus node.
 class PressFromLabel extends Intent {
   const PressFromLabel();
+
+  /// What a press on the Label of the control with this focus node does: the control gets the focus, and a
+  /// Checkbox and a Switch take the press too.
+  static void on(FocusNode control) {
+    control.requestFocus();
+    if (control.context case final context?) {
+      Actions.maybeInvoke(context, const PressFromLabel());
+    }
+  }
 }
 
 /// Tells whether the keyboard brought the focus: only then the focus line shows. Whoever mixes it in

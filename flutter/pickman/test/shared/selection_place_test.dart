@@ -22,6 +22,12 @@ void main() {
     group(key, () => _both(make));
   }
   group('several lines', _lines);
+  group('in an Input Group', _inGroup);
+  testWidgets(
+    'a screen reader on an Input below an open panel closes that '
+    'first',
+    _belowPanel,
+  );
 }
 
 /// The two drops of a selection whose ends stand above [start] and [end], up to rounding.
@@ -651,6 +657,198 @@ void _both(Make make) {
       expect(tester.testTextInput.isVisible, isFalse);
     }
   });
+}
+
+void _inGroup() {
+  final presses = <String>[];
+  setUp(presses.clear);
+
+  Future<Clip> show(WidgetTester tester, {bool invalid = false}) async {
+    final clip = tester.clipboard('copied');
+    await tester.pumpWidget(
+      page(
+        SizedBox(
+          width: 500,
+          child: PmInputGroup(
+            start: r'$',
+            end: 'per day',
+            startIcon: const BoxIcon(),
+            endButtons: [
+              PmButton(
+                label: 'Replace',
+                size: PmButtonSize.sm,
+                onPress: () => presses.add('Replace'),
+              ),
+            ],
+            input: Writing(
+              (value, onValueChange) => PmInput(
+                label: 'Limit',
+                value: value,
+                invalid: invalid,
+                onValueChange: onValueChange,
+              ),
+              start: 'one two',
+            ),
+          ),
+        ),
+      ),
+    );
+    return clip;
+  }
+
+  void expectTools(WidgetTester tester) {
+    final letters = tester.letters(0, 3);
+    expect(tester.handles, _drops(letters.bottomLeft, letters.bottomRight));
+    expect(tester.toolbar!.bottom, closeTo(letters.top - gap, 0.01));
+  }
+
+  void expectNone(WidgetTester tester, {String? reason}) {
+    expect(tester.handles, isEmpty, reason: reason);
+    expect(tester.toolbar, isNull, reason: reason);
+  }
+
+  testWidgets('a long press brings them, and the group cuts nothing off', (
+    tester,
+  ) async {
+    final clip = await show(tester);
+    await tester.selectWordAt(1.5);
+    expect(tester.selected, 'one');
+    expectTools(tester);
+    final frame = tester.getRect(find.byType(PmInputGroup));
+    final toolbar = tester.toolbar!;
+    expect(toolbar.top, lessThan(frame.top));
+    expect(toolbar.height, 64);
+    final shown = await shownBy(tester);
+    final line_ = isSameColorAs(
+      Color.alphaBlend(light.border, light.background),
+      threshold: 2 / 255,
+    );
+    // Its line is whole above the frame of the group, and over it.
+    for (final x in [toolbar.left + 40, toolbar.center.dx]) {
+      for (final y in [toolbar.top + 0.5, toolbar.bottom - 0.5]) {
+        expect(shown.at(Offset(x, y)), line_, reason: 'at $x, $y');
+      }
+    }
+    await tester.choose('Copy');
+    expect(clip.text, 'one');
+    expect(presses, isEmpty);
+  });
+
+  for (final (what, find_) in [
+    ('text', () => find.text('per day')),
+    ('icon', () => find.byType(BoxIcon)),
+  ]) {
+    testWidgets('a press on its $what gives the Input the focus and brings '
+        'none', (tester) async {
+      await show(tester);
+      Future<void> press() async {
+        await tester.tapAt(tester.getCenter(find_()));
+        await tester.settleAll();
+      }
+
+      await press();
+      expect(tester.editable.widget.focusNode.hasPrimaryFocus, isTrue);
+      expectNone(tester, reason: 'without the focus before');
+      // Not even where the caret stands already.
+      await press();
+      expectNone(tester, reason: 'with the focus');
+      await tester.selectWordAt(1.5);
+      expectTools(tester);
+      await press();
+      expectNone(tester, reason: 'it takes them away');
+      expect(tester.shown.selection.isCollapsed, isTrue);
+      expect(tester.editable.widget.focusNode.hasPrimaryFocus, isTrue);
+    });
+  }
+
+  testWidgets('a press on its Button takes them away and fires once', (
+    tester,
+  ) async {
+    await show(tester);
+    await tester.selectWordAt(1.5);
+    expectTools(tester);
+    final button = tester.getCenter(find.text('Replace'));
+    // One that ends outside of the Button is none (F19), and has scrolled no page either.
+    final finger = await tester.startGesture(button);
+    await finger.moveBy(const Offset(0, 150));
+    await finger.up();
+    await tester.settleAll();
+    expect(presses, isEmpty);
+    expectTools(tester);
+    await tester.tapAt(button);
+    await tester.settleAll();
+    expect(presses, ['Replace']);
+    expectNone(tester);
+  });
+
+  testWidgets('they follow its frame while an error moves that', (
+    tester,
+  ) async {
+    await show(tester);
+    await tester.selectWordAt(1.5);
+    final start = tester.handles[0].left;
+    await show(tester, invalid: true);
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(tester.handles[0].left, closeTo(start - 6, 0.01));
+    expectTools(tester);
+    await tester.settleAll();
+  });
+}
+
+Future<void> _belowPanel(WidgetTester tester) async {
+  tester.clipboard('copied');
+  await tester.pumpWidget(
+    popover.page(
+      popover.at(
+        100,
+        200,
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 400,
+              child: Writing(
+                (value, onValueChange) => PmInput(
+                  label: 'Name',
+                  value: value,
+                  onValueChange: onValueChange,
+                ),
+                start: name,
+              ),
+            ),
+            const popover.Setting(),
+          ],
+        ),
+      ),
+    ),
+  );
+  await tester.selectWordAt(2.5);
+  expect(tester.handles, hasLength(2));
+  final setting = tester.state<popover.SettingState>(
+    find.byType(popover.Setting),
+  )..set(open: true);
+  await tester.pumpAndSettle();
+  // The panel has the focus now, so the field has no tools any more.
+  expect(tester.handles, isEmpty);
+  expect(tester.toolbar, isNull);
+
+  Future<void> pressByScreenReader() async {
+    final field = tester.getSemantics(find.byType(EditableText));
+    tester.binding.renderViews.single.owner!.semanticsOwner!.performAction(
+      field.id,
+      SemanticsAction.tap,
+    );
+    await tester.settleAll();
+  }
+
+  await pressByScreenReader();
+  expect(setting.told, [false]);
+  expect(tester.editable.widget.focusNode.hasFocus, isFalse);
+  expect(tester.handles, isEmpty);
+  expect(tester.toolbar, isNull);
+  await pressByScreenReader();
+  expect(tester.editable.widget.focusNode.hasFocus, isTrue);
+  expect(setting.told, [false]);
 }
 
 void _lines() {

@@ -6,9 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
-import 'package:pickman/src/shared/input_group_scope.dart';
-import 'package:pickman/src/shared/text_frame.dart';
-import 'package:pickman/src/input/look.g.dart';
 
 import 'selection_stage.dart';
 import 'stage.dart';
@@ -249,88 +246,4 @@ void main() {
     await tester.settleAll();
     expect(tester.words, ['Cut', 'Copy', 'Paste', 'Select all']);
   });
-
-  testWidgets('in an Input Group they follow the frame of the group', (
-    tester,
-  ) async {
-    tester.clipboard('copied');
-    Widget group({required bool invalid}) =>
-        page(SizedBox(width: 500, child: _Group(invalid: invalid)));
-    await tester.pumpWidget(group(invalid: false));
-    await tester.selectWordAt(2.5);
-    final start = tester.handles[0].left;
-    await tester.pumpWidget(group(invalid: true));
-    await tester.pump(const Duration(milliseconds: 75));
-    expect(tester.handles[0].left, closeTo(start - 6, 0.01));
-    expect(tester.handles[0].left, closeTo(tester.letterAt(0).dx - 20, 0.01));
-    await tester.settleAll();
-    // A press on what stands beside the text there is one elsewhere.
-    await tester.tap(find.text('per day'));
-    await tester.settleAll();
-    expect(tester.handles, isEmpty);
-    expect(tester.toolbar, isNull);
-    expect(tester.shown.selection.isCollapsed, isTrue);
-  });
-}
-
-/// An Input Group as an Input knows it, with a text behind the Input.
-class _Group extends StatefulWidget {
-  const _Group({required this.invalid});
-
-  final bool invalid;
-
-  @override
-  State<_Group> createState() => _GroupState();
-}
-
-class _GroupState extends State<_Group> {
-  final _input = GroupedInput();
-
-  @override
-  void dispose() {
-    _input.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = PmTheme.of(context);
-    final look = InputLook(theme.colors, theme.text, theme.iconScale);
-    return TextFrame(
-      input: _input,
-      look: TextFrameLook(
-        height: look.controlHeight(),
-        padding: EdgeInsets.symmetric(horizontal: look.controlPaddingX()),
-        ownWidth: InputLook.ownWidth,
-        radius: look.controlRadius(),
-        line: look.controlLine,
-        lineWidth: look.controlLineWidth,
-        lineMotion: InputLook.controlLineMotion,
-        ring: look.controlRing,
-        ringWidth: look.controlRingWidth(),
-        ringGap: look.controlRingGap(),
-        ringMotion: InputLook.controlRingMotion,
-        opacity: look.controlOpacity,
-        xMotion: InputLook.controlXMotion,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: InputGroupScope(
-              input: _input,
-              child: PmInput(
-                label: 'Name',
-                value: name,
-                invalid: widget.invalid,
-              ),
-            ),
-          ),
-          GestureDetector(
-            onTap: _input.takeCaret,
-            child: const Text('per day'),
-          ),
-        ],
-      ),
-    );
-  }
 }
