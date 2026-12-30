@@ -60,7 +60,7 @@
 
   /** What makes it a button, or a link that leads somewhere only while it can be pressed. */
   const own = $derived.by(() => {
-    if (href === undefined) return { type, disabled: isOff }
+    if (href === undefined) return { type, disabled: disabled || field.disabled === true }
     return isOff || loading ? { role: "link", "aria-disabled": isOff || undefined } : { href }
   })
 

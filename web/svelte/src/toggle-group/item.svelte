@@ -14,13 +14,15 @@
     isOneOfMany: boolean
     /** The whole group is disabled. */
     isOff: boolean
+    /** By the application, and not by a fieldset, of which the browser knows. */
+    isBarred: boolean
     stop: TabStop
     glide: Gliding
     onChoose: () => void
     onKey: (event: KeyboardEvent) => void
   }
 
-  let { item, isChosen, isOneOfMany, isOff, stop, glide, onChoose, onKey }: Props = $props()
+  let { item, isChosen, isOneOfMany, isOff, isBarred, stop, glide, onChoose, onKey }: Props = $props()
 
   const isItemOff = $derived(isOff || item.disabled === true)
   /** It is dimmed itself, and not with the whole group. */
@@ -43,7 +45,7 @@
   {...press.control}
   type="button"
   role={isOneOfMany ? undefined : "radio"}
-  disabled={isItemOff}
+  disabled={isBarred || item.disabled === true}
   tabindex={stop.value === value ? 0 : -1}
   class={["pm-toggle-group-item item", { passed: isPassed }]}
   data-label-hidden={item.labelHidden || undefined}

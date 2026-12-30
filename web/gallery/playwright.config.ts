@@ -14,6 +14,7 @@ const IN_EACH = [
   "groups.spec.ts",
   "held-press.spec.ts",
   "label.spec.ts",
+  "moved.spec.ts",
   "panels.spec.ts",
   "popover.spec.ts",
   "reset.spec.ts",

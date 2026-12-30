@@ -59,7 +59,7 @@
   {...describedBy(field, rest)}
   type="button"
   role="switch"
-  disabled={isOff}
+  disabled={disabled || field.disabled === true}
   class={["pm-switch pm-switch-track", rest.class]}
   data-choice-checked={checked || undefined}
   data-state-disabled={isDimmed || undefined}
@@ -78,7 +78,7 @@
     {@attach press.shrinks}
   ></span>
   {#if name !== undefined && checked}
-    <input type="hidden" {name} form={rest.form} value="on" disabled={isOff} />
+    <input type="hidden" {name} form={rest.form} value="on" disabled={disabled || field.disabled === true} />
   {/if}
 </button>
 

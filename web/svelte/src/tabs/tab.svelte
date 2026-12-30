@@ -43,7 +43,7 @@
   {...press.control}
   type="button"
   role="tab"
-  disabled={isOff}
+  disabled={item.disabled === true}
   tabindex={stop.value === value ? 0 : -1}
   class={["pm-tabs-tab tab", { passed: isPassed }]}
   data-choice-selected={isChosen || undefined}

@@ -148,7 +148,7 @@ the component starts.
   is a `<button>` or a link. `keys: ["Space"]` is for what is not pressed with Enter.
 - A press that was cancelled does not come back: once a control was disabled or busy, only what went down on it while
   it could be pressed counts when it is let go. `pressable` refuses the click, so a form is not sent either. The
-  click of a script or a screen reader always counts. A trial for each control stands in `held-press.spec.ts`.
+  click of a script, a screen reader or a label always counts. A trial for each control stands in `held-press.spec.ts`.
 - The focus line shows only when a key brought the focus. A press or a script that moves the focus does
   nothing for it. A `tabindex` stands on every control, because Safari then gives it the focus on a click.
   Before its scripts run, a control has the line from `:focus-visible` of the browser, in `press.css`. Where the
@@ -197,7 +197,11 @@ how they go together.
 - `tabStop({ … })` in `tab-stop.svelte.ts` is the one entry of a group in the order of Tab: the one with the focus
   while the focus is in the group, and else the chosen one or the first.
 - `fieldsetAround()` in `fieldset.svelte.ts` tells whether a `<fieldset disabled>` disables the control. Take it
-  together with `disabled`, so that the control is dimmed and shows neither hover nor press.
+  together with `disabled`, so that the control is dimmed and shows neither hover nor press. The attribute `disabled`
+  is written without it: the browser knows of the fieldset by itself, also when the control has been moved. All
+  controls of a document or a shadow root share one observer, which looks only at what was added, taken out or turned. A
+  control that is taken off the page, and put into a shadow root without any other control later, is found there only
+  when something else changes in its document.
 - A Label looks after the `aria-labelledby` that it gives to its control, as long as both are there. A control does
   nothing for it. While the control has that name, the Label itself is `aria-hidden`: each name and each
   description is heard once.

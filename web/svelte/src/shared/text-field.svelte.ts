@@ -229,7 +229,7 @@ export function textField(options: TextFieldOptions): TextField {
       return {
         "data-text-field": "",
         id: options.id ?? fieldAround.id,
-        disabled: isOff,
+        disabled: options.disabled || fieldAround.disabled === true,
         "aria-label": label ?? rest["aria-label"],
         // Without one, a Label may have set its own there.
         ...(name && { "aria-labelledby": name }),
