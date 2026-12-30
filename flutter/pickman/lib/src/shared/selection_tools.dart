@@ -325,12 +325,16 @@ class SelectionToolsState extends State<SelectionTools> {
       if (_fingers.contains(pointer) || _onTools.contains(pointer)) return;
       if (_isMouse(event)) return hide();
       _elsewhere[pointer] = position;
+    } else if (event is PointerMoveEvent) {
+      // One that goes further scrolls the page, and that takes nothing away.
+      final start = _elsewhere[pointer];
+      if (start != null && (position - start).distance > kTouchSlop) {
+        _elsewhere.remove(pointer);
+      }
     } else if (event is PointerUpEvent || event is PointerCancelEvent) {
       _onTools.remove(pointer);
-      final start = _elsewhere.remove(pointer);
-      if (start == null || event is PointerCancelEvent) return;
-      // One that has moved further scrolls the page, and that takes nothing away.
-      if ((position - start).distance <= kTouchSlop) hide();
+      final isTap = _elsewhere.remove(pointer) != null;
+      if (isTap && event is PointerUpEvent) hide();
     }
   }
 

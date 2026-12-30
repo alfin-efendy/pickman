@@ -175,6 +175,20 @@ void _both(Make make) {
     expect(tester.selected, 'Alfina');
   });
 
+  testWidgets('a finger that moves over the page and back is no tap', (
+    tester,
+  ) async {
+    tester.clipboard('copied');
+    await tester.pumpWidget(page(field()));
+    await tester.selectWordAt(2.5);
+    final finger = await tester.startGesture(const Offset(400, 550));
+    await finger.moveBy(const Offset(0, -60));
+    await finger.moveBy(const Offset(0, 60));
+    await finger.up();
+    await tester.settleAll();
+    expectTools(tester, 0, 6);
+  });
+
   testWidgets('they follow the text while an error moves it sideways', (
     tester,
   ) async {
@@ -587,6 +601,35 @@ void _both(Make make) {
     });
   });
 
+  testWidgets('in a dialog of the application a held Escape takes only them '
+      'away', (tester) async {
+    tester.clipboard('copied');
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      popover.page(const SizedBox(), navigator: navigator),
+    );
+    unawaited(
+      navigator.currentState!.push(
+        RawDialogRoute<void>(
+          barrierLabel: 'Close',
+          pageBuilder: (_, _, _) => Center(child: field()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.selectWordAt(2.5);
+    expectTools(tester, 0, 6);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+    await tester.settleAll();
+    expectNone(tester);
+    expect(find.byType(EditableText), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.settleAll();
+    expect(find.byType(EditableText), findsNothing);
+  });
+
   testWidgets('a paste that the system answers late does nothing once the user '
       'has left', (tester) async {
     for (final leaves in ['the focus', 'the page']) {
@@ -656,11 +699,15 @@ void _lines() {
       await tester.settleAll();
       expect(tester.selected, 'three');
       final finger = await tester.grab(1);
-      for (final dy in [15.0, -30.0, 15.0]) {
+      for (final (dy, selected) in [
+        (15.0, 'three '),
+        (-30.0, 'three f'),
+        (15.0, 'three fo'),
+      ]) {
         await finger.moveBy(Offset(letter, dy));
         await tester.pump();
+        expect(tester.selected, selected);
       }
-      expect(tester.selected, 'three fo');
       await finger.up();
     },
   );

@@ -255,3 +255,25 @@ gets, such as handles or a toolbar, the other gets there too.
   change there is only painted. A widget that builds from them listens to the `GroupedInput` itself, which tells after
   the frame. `takeCaret()` is the press on a text or an icon of the group, and leaves nothing selected. Another Input in
   the same `GroupedInput` passes through `states` null, on which the frame ends its movement.
+
+## The handles and the toolbar of a text field
+
+`SelectionTools` in `shared/selection_tools.dart` stands around the `EditableText` of `EditableField`, so every text
+field has them. It says when they are there and what the buttons do, `selection_layer.dart` where they stand, and
+`selection_toolbar.dart` is the row of buttons. Input and Textarea take the look from `input/selection_look.dart`.
+
+- Flutter's own selection overlay stays off: `EditableText` gets neither `selectionControls` nor a `contextMenuBuilder`.
+  It fades in 150 ms, keeps invisible handles that take the finger, and shows its toolbar before the clipboard has
+  answered.
+- They stand in the overlay of the root Navigator and in the tree of widgets below the field, as a panel does, but they
+  are no panel of the stack. A press on them reaches nothing below, so no panel around the field hears of it.
+- `RenderSelectionLayer` looks where the text is while it paints, so they stand right in the frame in which anything has
+  moved it. What is out of view is not drawn, and leaves the tree with the next frame.
+- `_Gestures` calls `show()` for each gesture of a finger or a pen that selects something. What takes them away stands in
+  `SelectionTools` alone: a tap elsewhere, a mouse, a key, a caret in another place, a change by the user, the focus.
+- Escape is heard before the tree of focus nodes, because a panel around the field gets the key before the shortcuts do.
+- The toolbar waits for `Clipboard.hasStrings`. In a test without `tester.clipboard()` of `text_stage.dart` nobody
+  answers and it never comes. In the gallery, `Alone` answers that there is a text.
+- The menu of an iPhone needs an open connection to the keyboard, or an assertion of Flutter fails. A change that closes
+  the connection takes the menu away first.
+- `selection_stage.dart` has the finders and the gestures for tests.

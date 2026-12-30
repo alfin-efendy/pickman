@@ -185,6 +185,41 @@ void main() {
     }, variant: _computers);
   });
 
+  testWidgets('a handle that is dragged past the edge scrolls a long text', (
+    tester,
+  ) async {
+    tester.clipboard('copied');
+    await tester.pumpWidget(
+      page(
+        const SizedBox(
+          width: 208,
+          child: PmInput(label: 'Name', value: 'one two three four five six'),
+        ),
+      ),
+    );
+    await tester.selectWordAt(1.5);
+    expect(tester.selected, 'one');
+    final finger = await tester.grab(1);
+    await finger.moveBy(const Offset(11 * letter, 0));
+    for (var step = 0; step < 8; step++) {
+      await finger.moveBy(const Offset(1, 0));
+      await tester.pump();
+    }
+    await tester.pump();
+    final text = tester.editable.renderEditable;
+    expect(text.offset.pixels, greaterThan(3 * letter));
+    // The start has gone out of view, and the end is at the edge.
+    final [end] = tester.handles;
+    expect(
+      end.left,
+      closeTo(tester.getRect(find.byType(PmInput)).right - 16, 4),
+    );
+    await finger.up();
+    await tester.settleAll();
+    expect(tester.selected.length, greaterThan(14));
+    expect(tester.toolbar, isNotNull);
+  }, variant: TargetPlatformVariant.all());
+
   testWidgets('Ctrl+C copies, and is a key that takes them away', (
     tester,
   ) async {
