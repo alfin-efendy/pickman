@@ -11,6 +11,7 @@ import '../theme/press_reach.dart';
 import '../theme/theme.dart';
 import 'label_name.dart';
 import 'look.dart';
+import 'panel_scope.dart';
 import 'panel_stack.dart';
 import 'trigger_scope.dart';
 
@@ -24,7 +25,8 @@ import 'trigger_scope.dart';
 ///   gives the control the focus too.
 ///
 /// In the trigger of a panel it also opens and closes that, and is announced as expanded or not. While a
-/// panel is open, a press outside only closes it: the control does not get it, nor look pressed.
+/// panel is open, a press outside only closes it, also one of a screen reader: the control does not get it,
+/// nor look pressed.
 ///
 /// The control is as large as what [builder] draws. Its press area is at least [least] in both
 /// directions, reaches out of the control where that is smaller, and takes no room in the layout.
@@ -150,6 +152,12 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     if (mounted) _trigger.onPress?.call(_focus);
   }
 
+  /// A screen reader presses without a pointer, so it is asked here what that means to an open panel.
+  void _pressBySemantics() {
+    final around = PanelScope.panelAround(context);
+    if (!panelStack.closeForPress(_focus, around: around)) _press();
+  }
+
   void _goDown(PointerDownEvent event) {
     if (_pointer != null ||
         event.buttons != kPrimaryButton ||
@@ -198,7 +206,7 @@ class _PressableState extends State<Pressable> with FocusFromKey {
         child: Semantics(
           enabled: !widget.disabled,
           expanded: _trigger.expanded,
-          onTap: _takesPress ? _press : null,
+          onTap: _takesPress ? _pressBySemantics : null,
           child: MouseRegion(
             onEnter: (_) => setState(() => _hovered = true),
             onExit: (_) => setState(() => _hovered = false),

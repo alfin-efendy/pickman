@@ -36,6 +36,9 @@ abstract interface class StackedPanel {
   /// The panel that it stands in, or null for one of the page.
   StackedPanel? get outer;
 
+  /// Whether this focus node is that of a control which opens and closes it.
+  bool isTrigger(FocusNode control);
+
   /// The user wants it closed.
   void askToClose();
 }
@@ -139,6 +142,20 @@ class PanelStack with WidgetsBindingObserver {
         },
       );
     }
+  }
+
+  /// A screen reader presses [control], which stands in the panel [around] or on the page, and which no
+  /// pointer went down on. Outside of the topmost panel that closes this one, as with a finger. Says whether
+  /// it did so, because it then means nothing to the control.
+  bool closeForPress(FocusNode control, {required StackedPanel? around}) {
+    final top = this.top;
+    if (top == null || top.isTrigger(control)) return false;
+    // What stands above it, such as a toast, is not outside of it.
+    if (panels.indexOf(top) <= (around == null ? -1 : panels.indexOf(around))) {
+      return false;
+    }
+    top.askToClose();
+    return true;
   }
 
   /// Whether this pointer only closes a panel, and means nothing to what lies under it.

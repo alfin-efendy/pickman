@@ -23,6 +23,9 @@ class Trial implements StackedPanel {
   @override
   StackedPanel? outer;
 
+  @override
+  bool isTrigger(FocusNode control) => false;
+
   var asked = 0;
 
   @override

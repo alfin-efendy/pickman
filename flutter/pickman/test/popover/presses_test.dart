@@ -1,5 +1,7 @@
 // Who gets a press, a finger and the action of a screen reader while panels open, stand and leave.
 
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -337,6 +339,88 @@ void main() {
       }
       expect(told, hasLength(4));
       expect(called(tester, 'Outer').told, isEmpty);
+    });
+  });
+
+  group('a screen reader that presses', () {
+    Future<void> press(WidgetTester tester, String label) async {
+      final node = allAnnounced(tester)
+          .singleWhere((node) => node.getSemanticsData().label == label);
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      tester.binding.renderViews.single.owner!.semanticsOwner!.performAction(
+        node.id,
+        SemanticsAction.tap,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a Button outside closes the panel, and that alone', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await show(tester, over(Beside('Outside', told)));
+      final setting = called(tester, 'Settings');
+      await press(tester, 'Outside');
+      expect(told, isEmpty);
+      expect(setting.told, [false]);
+      expect(panels(), 0);
+      await press(tester, 'Outside');
+      expect(told, ['Outside']);
+      semantics.dispose();
+    });
+
+    testWidgets('a control in it or its trigger does what a finger does', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await show(tester, over(box(1, 1), content: Beside('Inside', told)));
+      final setting = called(tester, 'Settings');
+      await press(tester, 'Inside');
+      expect(told, ['Inside']);
+      expect(setting.told, isEmpty);
+      await press(tester, 'Settings');
+      expect(setting.told, [false]);
+      expect(panels(), 0);
+      await press(tester, 'Settings');
+      expect(setting.told, [false, true]);
+      expect(panels(), 1);
+      semantics.dispose();
+    });
+
+    testWidgets('a Button in the outer of two panels closes the inner one', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await show(
+        tester,
+        page(
+          at(
+            100,
+            50,
+            Setting(
+              open: true,
+              name: 'Outer',
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Beside('In the outer', told),
+                  Setting(open: true, name: 'Inner', content: box(50, 50)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(panels(), 2);
+      await press(tester, 'In the outer');
+      expect(told, isEmpty);
+      expect(panels(), 1);
+      await press(tester, 'In the outer');
+      expect(told, ['In the outer']);
+      expect(panels(), 1);
+      await press(tester, 'Outer');
+      expect(panels(), 0);
+      semantics.dispose();
     });
   });
 }

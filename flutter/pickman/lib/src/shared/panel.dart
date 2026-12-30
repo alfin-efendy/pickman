@@ -155,6 +155,9 @@ class _PanelState extends State<Panel>
   bool get hasFocus => _scope.hasFocus;
 
   @override
+  bool isTrigger(FocusNode control) => _controls.contains(control);
+
+  @override
   void askToClose() => _ask(false);
 
   void _ask(bool open) {
