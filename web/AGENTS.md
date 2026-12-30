@@ -273,6 +273,11 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
   text that may have less than a letter and the ellipsis. Both then show the ellipsis alone, which no browser does by itself.
 - A press beside the Input prevents `mousedown`, or the Input would lose the focus for a moment. So a selection cannot
   begin on a text of the group; one that begins elsewhere takes it along.
+- A panel on a Button of a group stands in the frame on the page, but takes nothing from it: `<Panel>` empties the scopes,
+  and what reads the pointer or a press in the frame leaves out what stands in `[popover]` or below `[data-buttons]`.
+- What a `ResizeObserver` does may not change the size of what it watches: the browser tells of an error of the page then.
+  So the ellipsis alone lies over the letters, and asks for no room.
 - `field.spec.ts` and `input-group.spec.ts` run in three browsers. `fields-told.spec.ts` holds the tree for screen readers,
   a finger and an Input that the browser has filled in, which only Chromium lets a test do. `a-field.svelte`,
-  `an-input-group.svelte` and `fields-in-a-list.svelte` are the applications around them.
+  `an-input-group.svelte` and `fields-in-a-list.svelte` are the applications around them. `panels-and-fields.spec.ts` tries
+  both together with a Popover.
