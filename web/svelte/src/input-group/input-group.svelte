@@ -184,7 +184,7 @@
       display: flex;
       align-items: center;
       gap: var(--pm-space-s4);
-      overflow-x: clip;
+      overflow: clip;
       cursor: text;
       --pm-input-group-fixed: calc(var(--pm-input-group-first) + var(--pm-input-group-last));
     }
