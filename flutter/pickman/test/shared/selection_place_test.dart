@@ -371,10 +371,12 @@ void _both(Make make) {
     expect(tester.selected, 'Alfina ', reason: 'with the first letter');
     await finger.up();
     await tester.settleAll();
-    await tester.tapAt(tester.handles[0].center);
-    await tester.settleAll();
     await tester.choose('Select all');
     expect(tester.selected, name);
+    // The text gets a tap on a handle, and the detector still none.
+    await tester.tapAt(tester.handles[0].center);
+    await tester.settleAll();
+    expect(tester.shown.selection.isCollapsed, isTrue);
     expect(taps, 0);
   });
 
@@ -519,7 +521,13 @@ void _both(Make make) {
         await tester.settleAll();
         expect(tester.selected, 'one');
       }
+      // The text gets a tap on the drop.
       await tester.tapAt(tester.handles[0].center);
+      await tester.settleAll();
+      expectNone(tester);
+      expect(focus.hasPrimaryFocus, isTrue);
+      expect(setting.told, isEmpty);
+      await tester.selectWordAt(1.5);
       await tester.tapAt(tester.toolbar!.topLeft + const Offset(20, 3));
       await tester.settleAll();
       expectTools(tester, 0, 3);

@@ -41,13 +41,14 @@ class SelectionLayer
     required this.toolbar,
     required this.view,
     required this.onView,
-    required this.onHandle,
+    required this.onDown,
+    required this.onUp,
   });
 
   final RenderEditable editable;
 
   /// The overlay in which both this and the text stand.
-  final RenderObject overlay;
+  final RenderBox overlay;
 
   /// The window without its safe areas and without the on-screen keyboard.
   final Rect window;
@@ -69,8 +70,11 @@ class SelectionLayer
   final SelectionView? view;
   final ValueChanged<SelectionView> onView;
 
-  /// A finger goes down on the handle at the start of the selection, or on the one at its end.
-  final void Function(PointerDownEvent down, {required bool isStart}) onHandle;
+  /// A pointer goes down on the handle at the start of the selection, or on the one at its end.
+  final void Function(PointerDownEvent down, {required bool isStart}) onDown;
+
+  /// It lets go, wherever it is then.
+  final ValueChanged<PointerUpEvent> onUp;
 
   @override
   Iterable<SelectionSlot> get slots => SelectionSlot.values;
@@ -146,6 +150,27 @@ class _HandleEntry extends BoxHitTestEntry {
   _HandleEntry(super.target, super.localPosition, {required this.isStart});
 
   final bool isStart;
+}
+
+/// Where [box] stands in [overlay], and the piece of it that nothing around it cuts off. Null when none of it can
+/// be seen.
+({Matrix4 toWindow, Rect seen})? placeIn(RenderBox box, RenderBox overlay) {
+  var seen = Offset.zero & box.size;
+  var toWindow = Matrix4.identity();
+  for (RenderObject at = box; at != overlay; at = at.parent!) {
+    final around = at.parent;
+    if (around == null || !around.paintsChild(at)) return null;
+    final step = Matrix4.identity();
+    around.applyPaintTransform(at, step);
+    toWindow = step.multiplied(toWindow);
+    seen = MatrixUtils.transformRect(step, seen);
+    if (around.describeApproximatePaintClip(at) case final clip?) {
+      seen = seen.intersect(clip);
+    }
+  }
+  seen = seen.intersect(Offset.zero & overlay.size);
+  if (seen.width <= 0 || seen.height <= 0) return null;
+  return (toWindow: toWindow, seen: seen);
 }
 
 class RenderSelectionLayer extends RenderBox
@@ -243,22 +268,9 @@ class RenderSelectionLayer extends RenderBox
     final selection = editable.selection;
     if (selection == null || !selection.isValid) return _nothing;
 
-    // The piece of the text that nothing around it cuts off.
-    var seen = Offset.zero & editable.size;
-    var toWindow = Matrix4.identity();
-    for (RenderObject at = editable; at != overlay; at = at.parent!) {
-      final around = at.parent;
-      if (around == null || !around.paintsChild(at)) return _nothing;
-      final step = Matrix4.identity();
-      around.applyPaintTransform(at, step);
-      toWindow = step.multiplied(toWindow);
-      seen = MatrixUtils.transformRect(step, seen);
-      if (around.describeApproximatePaintClip(at) case final clip?) {
-        seen = seen.intersect(clip);
-      }
-    }
-    seen = seen.intersect(Offset.zero & size);
-    if (seen.width <= 0 || seen.height <= 0) return _nothing;
+    final place = placeIn(editable, overlay);
+    if (place == null) return _nothing;
+    final (:toWindow, :seen) = place;
 
     Rect? around;
     void add(Rect piece) {
@@ -435,8 +447,11 @@ class RenderSelectionLayer extends RenderBox
 
   @override
   void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
-    if (event is PointerDownEvent && entry is _HandleEntry) {
-      _look.onHandle(event, isStart: entry.isStart);
+    if (entry is! _HandleEntry) return;
+    if (event is PointerDownEvent) {
+      _look.onDown(event, isStart: entry.isStart);
+    } else if (event is PointerUpEvent) {
+      _look.onUp(event);
     }
   }
 }

@@ -550,23 +550,6 @@ void _both(Make make) {
       await tester.selectWordAt(0.2);
       expectNone(tester, reason: 'nothing can act');
     }, variant: TargetPlatformVariant.all());
-
-    testWidgets('a tap on a selection of an iPhone shows the toolbar again', (
-      tester,
-    ) async {
-      await show(tester);
-      await tester.selectWordAt(2.5);
-      await tester.choose('Copy');
-      expect(tester.toolbar, isNull);
-      await tester.tapAt(tester.letterAt(2.6) - const Offset(0, 7));
-      await tester.settleAll();
-      expect(tester.selected, 'Alfina');
-      expectTools(tester, 0, 6);
-      await tester.tapAt(tester.letterAt(2.6) - const Offset(0, 7));
-      await tester.settleAll();
-      expect(tester.selected, 'Alfina');
-      expect(tester.toolbar, isNull);
-    }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
   });
 
   group('they go', () {

@@ -22,6 +22,7 @@ import 'look.dart';
 import 'panel_scope.dart';
 import 'panel_stack.dart';
 import 'part.dart';
+import 'selection_drag.dart';
 import 'selection_tools.dart';
 import 'text_frame.dart';
 import 'text_style.dart';
@@ -118,6 +119,7 @@ class _EditableFieldState extends State<EditableField>
     implements TextSelectionGestureDetectorBuilderDelegate {
   late final _text = TextEditingController(text: _valueShown);
   final _tools = GlobalKey<SelectionToolsState>();
+  final _surface = GlobalKey();
   late final _gestures = _Gestures(
     delegate: this,
     tools: () => _tools.currentState!,
@@ -264,16 +266,9 @@ class _EditableFieldState extends State<EditableField>
   void _follow() {
     final value = _valueShown;
     if (value == _text.text) return;
-    final letters = CharacterBoundary(value);
-    // Null for the -1 of a field that had no caret yet.
-    int kept(int offset) => letters.getLeadingTextBoundaryAt(offset) ?? offset;
-    final TextSelection(:baseOffset, :extentOffset) = _text.selection;
     _text.value = TextEditingValue(
       text: value,
-      selection: TextSelection(
-        baseOffset: kept(baseOffset),
-        extentOffset: kept(extentOffset),
-      ),
+      selection: wholeLetters(value, _text.selection),
     );
     _tools.currentState?.replaced();
   }
@@ -461,6 +456,7 @@ class _EditableFieldState extends State<EditableField>
                   child: MouseRegion(
                     cursor: SystemMouseCursors.text,
                     child: Listener(
+                      key: _surface,
                       behavior: HitTestBehavior.translucent,
                       onPointerDown: (event) =>
                           _tools.currentState!.goDown(event),
@@ -579,6 +575,7 @@ class _EditableFieldState extends State<EditableField>
         key: _tools,
         look: widget.tools,
         editable: editableTextKey,
+        surface: _surface,
         text: _text,
         hasFocus: _hasFocus,
         readOnly: widget.readOnly,
@@ -595,7 +592,7 @@ class _EditableFieldState extends State<EditableField>
 /// has the focus, it moves the caret with the long press, as a Mac does.
 ///
 /// A gesture of a finger or a pen that selects something brings the handles and the toolbar, and so does a tap
-/// on the caret, which takes them away again too. On an iPhone a tap on what is selected does the same.
+/// on the caret, which takes them away again too.
 class _Gestures extends TextSelectionGestureDetectorBuilder {
   _Gestures({required super.delegate, required this.tools});
 
@@ -608,39 +605,38 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
   TextSelection? _before;
   var _hadToolbar = false;
 
-  static bool _isMouse(PointerDeviceKind? kind) =>
-      kind == PointerDeviceKind.mouse || kind == PointerDeviceKind.trackpad;
-
   void _showForFinger() {
     if (_isFinger && delegate.selectionEnabled) tools().show();
   }
 
   void _toggle() => _hadToolbar ? tools().hideToolbar() : tools().show();
 
+  /// Flutter takes the dots of a password one by one, also where two of them stand for one letter.
+  void _keepLettersWhole() {
+    final value = editableText.textEditingValue;
+    final whole = wholeLetters(value.text, value.selection);
+    if (whole == value.selection) return;
+    editableText.userUpdateTextEditingValue(
+      value.copyWith(selection: whole),
+      SelectionChangedCause.tap,
+    );
+  }
+
   @override
   void onTapDown(TapDragDownDetails details) {
-    _isFinger = !_isMouse(details.kind);
+    _isFinger = !isMouse(details.kind);
     // On a computer the caret goes to the finger with this already.
     _before = renderEditable.hasFocus
         ? editableText.textEditingValue.selection
         : null;
     _hadToolbar = tools().hasToolbar;
     super.onTapDown(details);
+    _keepLettersWhole();
   }
 
   @override
   void onSingleTapUp(TapDragUpDetails details) {
     final before = _before;
-    final hit = renderEditable.getPositionForPoint(details.globalPosition);
-    if (_isFinger &&
-        before != null &&
-        delegate.selectionEnabled &&
-        defaultTargetPlatform == TargetPlatform.iOS &&
-        before.start < hit.offset &&
-        hit.offset < before.end) {
-      _toggle();
-      return editableText.requestKeyboard();
-    }
     super.onSingleTapUp(
       TapDragUpDetails(
         globalPosition: details.globalPosition,
@@ -650,6 +646,7 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
         consecutiveTapCount: details.consecutiveTapCount,
       ),
     );
+    _keepLettersWhole();
     if (!_isFinger || !delegate.selectionEnabled) return;
     final now = editableText.textEditingValue.selection;
     if (!now.isCollapsed) {
@@ -687,8 +684,15 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
 
   @override
   void onDragSelectionStart(TapDragStartDetails details) {
-    _isFinger = !_isMouse(details.kind);
+    _isFinger = !isMouse(details.kind);
     super.onDragSelectionStart(details);
+    _keepLettersWhole();
+  }
+
+  @override
+  void onDragSelectionUpdate(TapDragUpdateDetails details) {
+    super.onDragSelectionUpdate(details);
+    _keepLettersWhole();
   }
 
   @override

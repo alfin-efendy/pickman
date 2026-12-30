@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'clipboard_watch.dart';
+import 'selection_drag.dart';
 import 'selection_layer.dart';
 import 'selection_toolbar.dart';
 import 'selection_turn.dart';
@@ -40,6 +41,7 @@ class SelectionTools extends StatefulWidget {
     super.key,
     required this.look,
     required this.editable,
+    required this.surface,
     required this.text,
     required this.hasFocus,
     required this.readOnly,
@@ -49,6 +51,10 @@ class SelectionTools extends StatefulWidget {
 
   final SelectionToolsLook look;
   final GlobalKey<EditableTextState> editable;
+
+  /// All that hears a press for the text.
+  final GlobalKey surface;
+
   final TextEditingController text;
 
   /// Whether the field has the focus and is not disabled. Without it nothing is there.
@@ -110,7 +116,7 @@ class SelectionToolsState extends State<SelectionTools> {
       hasToolbar &&
       _isKnown &&
       _fingers.isEmpty &&
-      !_isDragging &&
+      !_drag.isDragging &&
       !_scrolls.any((one) => one.isScrollingNotifier.value) &&
       (_view == null || _view!.around != null) &&
       _deeds.isNotEmpty;
@@ -208,6 +214,8 @@ class SelectionToolsState extends State<SelectionTools> {
   void show() {
     final wasOn = _isOn;
     _isOn = _hasToolbar = true;
+    // A finger that is on a handle meant the selection before.
+    _drag.stop();
     if (!wasOn) {
       _view = null;
       FocusManager.instance.addEarlyKeyEventHandler(_onKey);
@@ -240,7 +248,8 @@ class SelectionToolsState extends State<SelectionTools> {
 
   void _stop() {
     if (!_isOn) return;
-    _isOn = _hasToolbar = _isDragging = false;
+    _isOn = _hasToolbar = false;
+    _drag.stop();
     _turns.next();
     _elsewhere.clear();
     _onTools.clear();
@@ -312,13 +321,9 @@ class SelectionToolsState extends State<SelectionTools> {
   /// The pointers on the handles and on the toolbar.
   final _onTools = <int>{};
 
-  static bool _isMouse(PointerEvent event) =>
-      event.kind == PointerDeviceKind.mouse ||
-      event.kind == PointerDeviceKind.trackpad;
-
   /// A pointer goes down on the field.
   void goDown(PointerDownEvent event) {
-    if (_isMouse(event)) return hide();
+    if (isMouse(event.kind)) return hide();
     if (!_fingers.add(event.pointer)) return;
     GestureBinding.instance.pointerRouter.addRoute(event.pointer, _onFinger);
     if (_isOn) _change();
@@ -336,7 +341,7 @@ class SelectionToolsState extends State<SelectionTools> {
     final PointerEvent(:pointer, :position) = event;
     if (event is PointerDownEvent) {
       if (_fingers.contains(pointer) || _onTools.contains(pointer)) return;
-      if (_isMouse(event)) return hide();
+      if (isMouse(event.kind)) return hide();
       _elsewhere[pointer] = position;
     } else if (event is PointerMoveEvent) {
       // One that goes further scrolls the page, and that takes nothing away.
@@ -405,76 +410,55 @@ class SelectionToolsState extends State<SelectionTools> {
 
   // The handles.
 
-  late final _drag = _HandleDrag(debugOwner: this)
-    ..dragStartBehavior = DragStartBehavior.down
-    ..onStart = _startDrag
-    ..onUpdate = _moveEnd
-    ..onEnd = ((_) => _endDrag())
-    ..onCancel = _endDrag;
+  late final _drag = HandleDrag(
+    editable: () => widget.editable.currentState,
+    onStart: _change,
+    // The toolbar may have gone with a copy, and comes back for the new selection.
+    onEnd: show,
+  );
 
-  var _isDragging = false;
-  var _dragsStart = false;
-
-  /// From the middle of the line at the end that is dragged to the finger.
-  var _grip = Offset.zero;
-
-  void _takeHandle(PointerDownEvent event, {required bool isStart}) {
-    if (!_drag.isFree) return;
-    _dragsStart = isStart;
-    _drag.addPointer(event);
+  /// A mouse means the text below the handle, and takes both of them away there.
+  void _goDownOnHandle(PointerDownEvent event, {required bool isStart}) {
+    if (isMouse(event.kind)) {
+      _pressText(event);
+      return;
+    }
+    _onTools.add(event.pointer);
+    _drag.take(event, isStart: isStart);
   }
 
-  /// The middle of the line at the end of the selection that is dragged, in the coordinates of the text.
-  Offset _middleAtEnd(RenderEditable text) {
-    final ends = text.getEndpointsForSelection(widget.text.selection);
-    final end = _dragsStart ? ends.first : ends.last;
-    return end.point - Offset(0, text.preferredLineHeight / 2);
+  /// A tap means the text below the handle too. Only now is it known to be one, so the text gets all of it at
+  /// once, before this pointer leaves its recognizers and its arena.
+  void _goUpOnHandle(PointerUpEvent event) {
+    final down = _drag.tapOf(event);
+    if (down == null) return;
+    _drag.stop();
+    if (!_pressText(down)) return;
+    // As the binding does behind each press. What hears of every pointer gets this one twice, which changes
+    // nothing: it is down already.
+    GestureBinding.instance
+      ..pointerRouter.route(down.original ?? down)
+      ..gestureArena.close(down.pointer);
   }
 
-  void _startDrag(DragStartDetails details) {
-    if (!_isOn || !_hasSelection) return;
-    final text = widget.editable.currentState!.renderEditable;
-    _grip = details.globalPosition - text.localToGlobal(_middleAtEnd(text));
-    final TextSelection(:start, :end) = _selection;
-    _isDragging = true;
-    // The end that moves is the extent, which the field keeps in view.
-    widget.text.selection = TextSelection(
-      baseOffset: _dragsStart ? end : start,
-      extentOffset: _dragsStart ? start : end,
-    );
-    _change();
-  }
-
-  void _moveEnd(DragUpdateDetails details) {
-    if (!_isDragging) return;
-    final editable = widget.editable.currentState!;
-    final text = editable.renderEditable;
-    final now = _middleAtEnd(text);
-    final to = text.globalToLocal(details.globalPosition - _grip);
-    // It changes the line only after a whole one, because a finger that goes along a line goes up and down too.
-    final isInLine = (to.dy - now.dy).abs() < text.preferredLineHeight;
-    final found = text.getPositionForPoint(
-      text.localToGlobal(Offset(to.dx, isInLine ? now.dy : to.dy)),
-    );
-    // One letter at least stays selected, on whichever side of the end that stays.
-    if (found.offset == _selection.baseOffset) return;
-    if (found.offset == _selection.extentOffset) return;
-    _dragsStart = found.offset < _selection.baseOffset;
-    editable.userUpdateTextEditingValue(
-      editable.textEditingValue.copyWith(
-        selection: _selection.copyWith(
-          extentOffset: found.offset,
-          affinity: found.affinity,
-        ),
-      ),
-      SelectionChangedCause.drag,
-    );
-  }
-
-  void _endDrag() {
-    if (!_isDragging) return;
-    _isDragging = false;
-    _change();
+  /// Gives a press on a handle to the text below it, if there is some.
+  bool _pressText(PointerDownEvent down) {
+    final event = down.original as PointerDownEvent? ?? down;
+    final field =
+        widget.surface.currentContext!.findRenderObject()! as RenderBox;
+    final seen = placeIn(field, _overlay);
+    if (seen == null ||
+        !seen.seen.contains(_overlay.globalToLocal(event.position))) {
+      return false;
+    }
+    final hits = BoxHitTestResult()
+      ..addWithPaintTransform(
+        transform: field.getTransformTo(null),
+        position: event.position,
+        hitTest: (hits, position) => field.hitTest(hits, position: position),
+      );
+    GestureBinding.instance.dispatchEvent(event, hits);
+    return hits.path.isNotEmpty;
   }
 
   // What the buttons do.
@@ -622,6 +606,10 @@ class SelectionToolsState extends State<SelectionTools> {
     );
   }
 
+  RenderBox get _overlay =>
+      Overlay.of(context, rootOverlay: true).context.findRenderObject()!
+          as RenderBox;
+
   Widget _buildLayer(BuildContext context, OverlayChildLayoutInfo info) {
     final editable = widget.editable.currentState;
     if (!_isOn || editable == null) return const SizedBox.shrink();
@@ -630,59 +618,36 @@ class SelectionToolsState extends State<SelectionTools> {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final view = _view;
     return TextFieldTapRegion(
-      child: Listener(
-        onPointerDown: (event) => _onTools.add(event.pointer),
-        child: SelectionLayer(
-          editable: editable.renderEditable,
-          overlay: Overlay.of(
-            this.context,
-            rootOverlay: true,
-          ).context.findRenderObject()!,
-          // The keyboard covers the lower safe area.
-          window: safe
-              .copyWith(bottom: math.max(safe.bottom, keyboard))
-              .deflateRect(Offset.zero & info.overlaySize),
-          handleSize: handleSize,
-          handleFill: handleFill,
-          pressArea: toolbar.pressArea,
-          gap: toolbarOffset,
-          view: view,
-          hasStart: _hasSelection && (view?.start ?? true),
-          hasEnd: _hasSelection && (view?.end ?? true),
-          toolbar: _showsToolbar && !_usesSystemMenu
-              ? SelectionToolbar(
+      child: SelectionLayer(
+        editable: editable.renderEditable,
+        overlay: _overlay,
+        // The keyboard covers the lower safe area.
+        window: safe
+            .copyWith(bottom: math.max(safe.bottom, keyboard))
+            .deflateRect(Offset.zero & info.overlaySize),
+        handleSize: handleSize,
+        handleFill: handleFill,
+        pressArea: toolbar.pressArea,
+        gap: toolbarOffset,
+        view: view,
+        hasStart: _hasSelection && (view?.start ?? true),
+        hasEnd: _hasSelection && (view?.end ?? true),
+        toolbar: _showsToolbar && !_usesSystemMenu
+            ? Listener(
+                onPointerDown: (event) => _onTools.add(event.pointer),
+                child: SelectionToolbar(
                   look: toolbar,
                   deeds: _deeds,
                   turn: _turns.now,
                   onPress: _press,
-                )
-              : null,
-          onView: _seen,
-          onHandle: _takeHandle,
-        ),
+                ),
+              )
+            : null,
+        onView: _seen,
+        onDown: _goDownOnHandle,
+        onUp: _goUpOnHandle,
       ),
     );
-  }
-}
-
-/// Takes a handle as soon as a finger is on it, so that nothing below it gets the drag. One finger at a time.
-class _HandleDrag extends PanGestureRecognizer {
-  _HandleDrag({super.debugOwner});
-
-  /// Whether no finger drags.
-  var isFree = true;
-
-  @override
-  void addAllowedPointer(PointerDownEvent event) {
-    super.addAllowedPointer(event);
-    isFree = false;
-    resolve(GestureDisposition.accepted);
-  }
-
-  @override
-  void didStopTrackingLastPointer(int pointer) {
-    super.didStopTrackingLastPointer(pointer);
-    isFree = true;
   }
 }
 
