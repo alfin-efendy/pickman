@@ -10,8 +10,8 @@ use egui::accesskit::{Node, NodeId, Role};
 use egui::emath::TSTransform;
 use egui::epaint::{ClippedShape, ColorMode, RectShape, TextShape};
 use egui::{
-    Color32, Context, Event, Galley, Id, Key, Modifiers, OutputCommand, PointerButton, Pos2, RawInput, Rect,
-    Shape, Stroke, Ui, UiBuilder, Vec2, ViewportId, pos2, vec2,
+    Color32, Context, CursorIcon, Event, Galley, Id, Key, Modifiers, OutputCommand, PointerButton, Pos2,
+    RawInput, Rect, Shape, Stroke, Ui, UiBuilder, Vec2, ViewportId, pos2, vec2,
 };
 use pickman_egui::shared::{drawn, record_parts};
 use pickman_egui::{Mode, Theme};
@@ -39,6 +39,7 @@ pub struct Stage<'a> {
     shapes: Vec<ClippedShape>,
     nodes: Vec<(NodeId, Node)>,
     copied: Option<String>,
+    cursor: CursorIcon,
     asks: bool,
     next: Duration,
 }
@@ -102,6 +103,7 @@ impl<'a> Stage<'a> {
             shapes: Vec::new(),
             nodes: Vec::new(),
             copied: None,
+            cursor: CursorIcon::default(),
             asks: false,
             next: Duration::MAX,
         };
@@ -129,6 +131,7 @@ impl<'a> Stage<'a> {
         self.shapes = core::mem::take(&mut output.shapes);
         self.next = output.viewport_output[&ViewportId::ROOT].repaint_delay;
         self.asks = self.next == Duration::ZERO;
+        self.cursor = output.platform_output.cursor_icon;
         for command in &output.platform_output.commands {
             if let OutputCommand::CopyText(text) = command {
                 self.copied = Some(text.clone());
@@ -305,6 +308,11 @@ impl<'a> Stage<'a> {
     /// What was copied last.
     pub fn copied(&self) -> Option<&str> {
         self.copied.as_deref()
+    }
+
+    /// How the pointer looks.
+    pub fn cursor(&self) -> CursorIcon {
+        self.cursor
     }
 
     /// Whether the last frame asks for no other one.

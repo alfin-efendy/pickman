@@ -12,6 +12,7 @@ use egui::text_edit::TextEditState;
 use egui::{Context, Id};
 
 use super::super::kept::{keep, kept};
+use super::pointer::Press;
 use super::typing::Composition;
 
 /// What tells a field from another one with the same id.
@@ -55,6 +56,7 @@ pub(super) struct Memory {
     pub composition: Composition,
     /// How far a field of several lines is scrolled.
     pub scrolled: Scrolled,
+    pub press: Option<Press>,
     /// Since when the caret blinks, in seconds.
     pub caret_since: Option<f64>,
 }
@@ -104,6 +106,7 @@ impl Memory {
             edit: TextEditState::default(),
             composition: last,
             scrolled: Scrolled::default(),
+            press: None,
             caret_since: None,
         }
     }

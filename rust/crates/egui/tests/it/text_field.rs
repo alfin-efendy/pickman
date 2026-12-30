@@ -6,7 +6,8 @@ use std::cell::{Cell, RefCell};
 use egui::accesskit::{Action, ActionData, ActionRequest, TreeId};
 use egui::text_edit::TextEditState;
 use egui::{
-    Context, Event, Id, ImeEvent, Key, Modifiers, Pos2, RawInput, Rect, Ui, ViewportId, ViewportInfo, vec2,
+    Context, CursorIcon, Event, Id, ImeEvent, Key, Modifiers, Pos2, RawInput, Rect, Stroke, Ui, ViewportId,
+    ViewportInfo, pos2, vec2,
 };
 use pickman_egui::{Input, InputEvent, InputKind, Textarea, TextareaEvent};
 
@@ -519,7 +520,7 @@ fn no_way_brings_the_end_of_a_line_into_an_input() {
         let name = Name::default();
         let mut stage = name.open();
         if !has_focus {
-            stage.click(egui::pos2(20.0, 20.0));
+            stage.click(pos2(20.0, 20.0));
             assert_eq!(stage.focused(), None);
         }
         stage.point(stage.part("control").center());
@@ -546,4 +547,97 @@ fn what_comes_with_the_key_enter_is_no_text() {
     assert_eq!(*name.value.borrow(), "a b");
     stage.frame(0.0, vec![commit("c")]);
     assert_eq!(*name.value.borrow(), "c");
+}
+
+// The pointer
+
+/// The colour and the width of the line, once it has faded.
+#[track_caller]
+fn line(stage: &mut Stage<'_>) -> Stroke {
+    stage.wait(250.0);
+    let control = stage.part("control");
+    let mut rects = stage.rects().into_iter();
+    let line = rects.find(|seen| seen.line.width > 0.0 && seen.rect == control);
+    line.unwrap_or_else(|| panic!("the control has no line")).line
+}
+
+/// Just outside of each side. egui takes a pointer there for one on the field.
+fn beside(control: Rect) -> [Pos2; 4] {
+    [
+        control.left_center() - vec2(2.0, 0.0),
+        control.right_center() + vec2(2.0, 0.0),
+        control.center_top() - vec2(0.0, 2.0),
+        control.center_bottom() + vec2(0.0, 2.0),
+    ]
+}
+
+#[test]
+fn a_pointer_beside_it_brings_neither_hover_nor_the_focus() {
+    let name = Name::default();
+    let mut stage = name.open();
+    let control = stage.part("control");
+    stage.click(pos2(20.0, 20.0));
+    let at_rest = line(&mut stage);
+    for at in beside(control) {
+        stage.point(at);
+        assert_eq!(line(&mut stage), at_rest, "over {at}");
+        assert_eq!(stage.cursor(), CursorIcon::Default, "over {at}");
+        stage.press_down(at);
+        assert_eq!(stage.focused(), None, "pressed at {at}");
+        // Nor does it when the pointer goes on into the field.
+        stage.point(control.center());
+        stage.let_go(control.center());
+        stage.rest();
+        assert_eq!(stage.focused(), None, "drawn from {at}");
+        stage.click(at);
+        assert_eq!(stage.focused(), None, "clicked at {at}");
+    }
+    stage.point(control.center());
+    assert_ne!(line(&mut stage), at_rest);
+    assert_eq!(stage.cursor(), CursorIcon::Text);
+}
+
+#[test]
+fn a_click_beside_it_takes_the_focus_away_as_any_click_elsewhere() {
+    let name = Name::default();
+    let mut stage = name.open();
+    for at in beside(stage.part("control")) {
+        stage.key(Key::Tab);
+        assert!(stage.focused().is_some());
+        // egui does so when the button goes up.
+        stage.press_down(at);
+        stage.let_go(at);
+        assert_eq!(stage.focused(), None, "{at}");
+        assert!(!shows_a_caret(&stage), "{at}");
+    }
+}
+
+#[test]
+fn a_selection_goes_on_when_the_pointer_leaves_the_field() {
+    let name = Name::default();
+    let mut stage = name.open();
+    stage.frame(0.0, vec![text("Alfina")]);
+    let control = stage.part("control");
+    // From the padding on, which belongs to the field.
+    stage.press_down(control.left_center() + vec2(3.0, 0.0));
+    for at in [control.center(), control.right_center() + vec2(60.0, 30.0)] {
+        stage.frame(20.0, vec![Event::PointerMoved(at)]);
+    }
+    stage.let_go(control.right_center() + vec2(60.0, 30.0));
+    stage.frame(0.0, vec![Event::Copy]);
+    assert_eq!(stage.copied(), Some("Alfina"));
+}
+
+#[test]
+fn a_very_narrow_field_has_the_press_area_of_every_control() {
+    let mut value = String::new();
+    let mut stage = Stage::open(|ui| {
+        ui.set_max_width(16.0);
+        show(ui, "Name", InputKind::Text, &mut value);
+    });
+    let middle = stage.part("control").center();
+    stage.click(middle + vec2(14.0, 0.0));
+    assert_eq!(stage.focused(), None);
+    stage.click(middle + vec2(11.0, 0.0));
+    assert_eq!(stage.focus().as_deref(), Some("control"));
 }

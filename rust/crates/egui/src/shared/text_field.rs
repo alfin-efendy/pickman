@@ -1,6 +1,7 @@
 //! What Input and Textarea have in common: a `TextEdit` of egui in the frame of the kit.
 
 mod memory;
+mod pointer;
 mod typing;
 
 use core::ops::Range;
@@ -31,6 +32,7 @@ use super::text_frame::{TextFrameLook, TextFrameState, text_frame};
 use super::texts::text_job;
 use crate::theme::{TextStyle, Theme, color32};
 use memory::{Follows, Memory, Scrolled, Whose};
+use pointer::Pointer;
 pub(crate) use typing::Step;
 use typing::{Buffer, Composition, Steps, changes_the_text, is_enter, is_said_by, on_one_line, submit};
 
@@ -184,6 +186,7 @@ impl TextField<'_> {
     fn edit(&mut self, ui: &mut Ui, id: Id, rect: Rect, mut memory: Memory, states: &mut States) -> Typed {
         let ctx = ui.ctx().clone();
         let steps = RefCell::new(Steps::new(self.value));
+        let pointer = Pointer::of(ui, id, rect, &mut memory.press);
         let is_editable = !self.disabled && !self.read_only && ui.is_enabled();
         let takes_keys = !self.disabled && ui.is_enabled() && ctx.memory(|memory| memory.has_focus(id));
         if !is_editable {
@@ -198,8 +201,11 @@ impl TextField<'_> {
         let keys = takes_keys.then_some(&mut memory.composition);
         let events = self.change_events(&ctx, id, keys);
         let mut response = match self.lines {
-            Lines::One { .. } => self.text_edit(&mut inside, id, rect, &mut memory, &steps).0,
-            Lines::Several { .. } => self.scrolled(&mut inside, id, rect, &mut memory, &steps),
+            Lines::One { .. } => {
+                self.text_edit(&mut inside, id, rect, &mut memory, &steps, pointer)
+                    .0
+            }
+            Lines::Several { .. } => self.scrolled(&mut inside, id, rect, &mut memory, &steps, pointer),
         };
         if let Some(events) = events {
             ctx.input_mut(|input| input.events = events);
@@ -210,6 +216,7 @@ impl TextField<'_> {
         // For egui, an Enter that submits has changed something too.
         let has_changed = steps.done.iter().any(|step| matches!(step, Step::Change(_)));
         response.flags.set(Flags::CHANGED, has_changed);
+        pointer.correct(&mut response);
         states.focus = ctx.memory(|memory| memory.has_focus(id));
         // Like every hover of the kit, it is for a mouse and a pen.
         states.hover = response.hovered() && !ctx.input(egui::InputState::any_touches);
@@ -237,6 +244,7 @@ impl TextField<'_> {
         place: Rect,
         memory: &mut Memory,
         steps: &RefCell<Steps>,
+        pointer: Pointer,
     ) -> (Response, Edited) {
         let TextFieldLook {
             padding,
@@ -275,7 +283,7 @@ impl TextField<'_> {
                 .return_key(KeyboardShortcut::new(Modifiers::NONE, Key::Enter)),
         };
         memory.lend(ui.ctx(), id);
-        let output = edit
+        let edit = edit
             .id(id)
             .font(theme.format(text, text_color).font_id)
             .text_color(color32(text_color))
@@ -290,8 +298,9 @@ impl TextField<'_> {
                 vertical_arrows: true,
                 // Escape closes the panel around it, and leaves the focus alone.
                 escape: true,
-            })
-            .show(ui);
+            });
+        let ctx = ui.ctx().clone();
+        let output = pointer.draw(&ctx, || edit.show(ui));
 
         let response = output.response.response;
         let inner = response.rect.shrink2(padding);
@@ -335,6 +344,7 @@ impl TextField<'_> {
         place: Rect,
         memory: &mut Memory,
         steps: &RefCell<Steps>,
+        pointer: Pointer,
     ) -> Response {
         let ctx = ui.ctx().clone();
         let content = Lines::Several {
@@ -362,7 +372,7 @@ impl TextField<'_> {
             .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden)
             .vertical_scroll_offset(offset);
         let shown = area.show(ui, |ui| {
-            let (response, edited) = self.text_edit(ui, id, place, memory, steps);
+            let (response, edited) = self.text_edit(ui, id, place, memory, steps, pointer);
             let has_come = response.gained_focus() && focused_by_key(ui.ctx(), id);
             let has_focus = ctx.memory(|memory| memory.has_focus(id));
             let caret = edited.caret.filter(|_| has_focus);
