@@ -1372,3 +1372,28 @@ fn a_press_on_its_free_room_selects_nothing_in_a_text_that_is_only_read() {
     stage.frame(10.0, keys.to_vec());
     copies(&mut stage, Some("25.00"));
 }
+
+#[test]
+fn a_text_of_which_no_letter_fits_shows_the_ellipsis_alone() {
+    let mut alone = 0;
+    for width in 40..=130 {
+        let width = width as f32;
+        let stage = places(width, |group| group.end("per day"));
+        // The paddings and the gap, and of the rest one half.
+        let room = (width - 32.0 - 8.0) / 2.0;
+        let texts = stage.some_texts();
+        let text = texts.iter().find(|seen| seen.text == "per day");
+        let Some(text) = text else {
+            assert!(room <= 0.0, "{width}: nothing is seen");
+            continue;
+        };
+        let letters: String = text.galley.rows[0].glyphs.iter().map(|glyph| glyph.chr).collect();
+        assert!(letters == "per day" || letters.ends_with('…'), "{width}: {letters}");
+        if letters == "…" {
+            alone += 1;
+            let whole = text.galley.size().x;
+            assert_near(text.shown.width(), whole.min(room), 0.5);
+        }
+    }
+    assert!(alone > 5, "{alone}");
+}

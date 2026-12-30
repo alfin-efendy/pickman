@@ -20,6 +20,15 @@ use crate::theme::{TextStyle, Theme, color32};
 ///
 /// It is as wide as its parent allows, and its texts wrap. A press on the label does to the control what a Label does.
 /// Several fields stand 20 apart: whoever stacks them sets that.
+///
+/// In a list whose order may change, give each control an id. Its error and a press that is held on its label then go
+/// with it. Another control in the same place with the same label is in the same Field when the one before has gone.
+///
+/// Around a Radio Group the gaps are wider, and only when the control is drawn the Field knows which one it is. When it
+/// is another one, egui draws the frame once more. With `max_passes` 1 in the options of egui it cannot. Then the gaps
+/// are those of the last frame, for the one frame in which the control changes. An error with which a Field comes into a
+/// list, above another one with the same label, may be seen one frame later too. The presses, the keys, the focus and
+/// what a screen reader gets are right in every frame.
 #[derive(Clone, Debug)]
 pub struct Field {
     label: String,

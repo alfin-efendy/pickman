@@ -21,8 +21,18 @@ use crate::theme::{Theme, color32, paint_icon, report};
 /// An Input with something in front of or behind its text, in one frame, as in
 /// `InputGroup::new().end("per day").show(ui, |ui| Input::new(&mut limit).label("Daily limit").show(ui))`.
 ///
-/// It is as wide as its parent allows. Buttons that find no room get narrower, the widest first. A press on a text, an icon or the free room puts the caret into the Input. When
-/// the Input is disabled, all of it is.
+/// It is as wide as its parent allows. Buttons that find no room get narrower, the widest first. A press on a text, an
+/// icon or the free room puts the caret into the Input. When the Input is disabled, all of it is.
+///
+/// A press belongs to the control on which it began. In a list whose order may change, give each Input an id, so that
+/// a press that is held goes with its record. A Button without an id is told by its label, so one whose label changes
+/// while it is held does nothing. With an id it does.
+///
+/// Only while it is drawn, the group finds out how wide its Buttons are and whether its Input is disabled. When that is
+/// news, egui draws the frame once more. With `max_passes` 1 in the options of egui it cannot. Then the places of the
+/// Buttons, the texts and the Input and how much they are dimmed are those of the last frame, for the one frame in which
+/// they change. Buttons of another size are not drawn in that frame. The presses, the keys, the focus and what a screen
+/// reader gets are right in every frame.
 pub struct InputGroup<'a> {
     start: Option<String>,
     end: Option<String>,
