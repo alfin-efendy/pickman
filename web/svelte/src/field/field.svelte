@@ -7,7 +7,7 @@
 
   import { errorSaid } from "../shared/field-error"
   import type { ControlOfField } from "../shared/field-scope"
-  import { heldPress, nameOf, rootOf } from "../shared/held-press"
+  import { heldPress, isOff, nameOf, ownIdOf, rootOf, type Target } from "../shared/held-press"
   import { pressFromLabel } from "../shared/label-press"
   import type { Props, Rest } from "../shared/rest"
   import { moving } from "../theme/moving"
@@ -61,16 +61,21 @@
 
   /** The label does what a Label does, and takes the focus from nobody who is there already. */
   const leads: Attachment<HTMLElement> = (label) => {
-    const press = heldPress(label, (at) =>
-      disabled || !label.contains(at) ? undefined : { element: label, name: nameOf(label) },
-    )
+    function controlOf(at: Element): Target | undefined {
+      const it = element()
+      if (disabled || !label.contains(at) || (it && isOff(it))) return undefined
+      const own = it && ownIdOf(it)
+      return own ? [label, it, own] : [label, it, nameOf(label), it && nameOf(it)]
+    }
+    const press = heldPress(label, controlOf)
     const ends = [
       on(label, "mousedown", (event) => {
         if (holdsFocus(element())) event.preventDefault()
       }),
       on(label, "click", (event) => {
-        if (disabled || press.refuses(event)) event.preventDefault()
-        else pressFromLabel(event, element())
+        const control = controlOf(label)
+        if (control && press.allows(event, control)) pressFromLabel(event, element())
+        else event.preventDefault()
       }),
       press.end,
     ]

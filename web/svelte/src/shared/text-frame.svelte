@@ -20,6 +20,7 @@
   import { fade } from "./fade"
   import { fieldScope } from "./field-scope"
   import { growsByItself } from "./field-sizing"
+  import { standsIn } from "./roots"
 
   type Props = {
     /** The class that brings the look. Its variables hold the colour and the width of the line. */
@@ -119,9 +120,7 @@
     const page = element.ownerDocument
     const enter = ({ pointerType, target }: PointerEvent) => {
       if (pointerType === "touch") return
-      // A panel on a Button of a group stands in the frame, but one sees it above the page.
-      const above = (target as Element).closest("[popover]")
-      isHovered = !above || !element.contains(above)
+      isHovered = standsIn(element, target as Element)
     }
 
     // On a page from a server the mouse may have been there first. A finger leaves a hover behind that is none.

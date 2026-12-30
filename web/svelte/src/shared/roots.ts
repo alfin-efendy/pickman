@@ -9,6 +9,15 @@ export function rootsOf(element: Node): Node[] {
 
 export const isShadow = (root: Node): root is ShadowRoot => "host" in root
 
+/**
+ * Whether an element stands in an area of the page, or is that. A panel on a Button in there is none of it: one sees
+ * it above the page.
+ */
+export function standsIn(area: Element, element: Element): boolean {
+  const panel = element.closest("[popover]")
+  return area.contains(element) && !(panel && area.contains(panel))
+}
+
 /** Whether an element stands in another one, or is that, also in a shadow root in there. */
 export function holds(outer: Node, inner: Node | null | undefined): boolean {
   if (!inner) return false

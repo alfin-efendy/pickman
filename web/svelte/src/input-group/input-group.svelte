@@ -10,9 +10,10 @@
   import Contents from "../shared/contents.svelte"
   import { cutText, type CutText } from "../shared/cut-text"
   import GroupedInput from "../shared/grouped-input.svelte"
-  import { heldPress, nameOf, type Target } from "../shared/held-press"
+  import { heldPress, isOff, nameOf, ownIdOf, type Target } from "../shared/held-press"
   import type { InputInGroup } from "../shared/input-group-scope"
   import type { Props, Rest } from "../shared/rest"
+  import { standsIn } from "../shared/roots"
   import { inRem } from "../shared/text-field.svelte"
   import TextFrame from "../shared/text-frame.svelte"
   import Icon from "../theme/icon.svelte"
@@ -76,13 +77,17 @@
 
   /** A press on what is no control of the group is one on its Input, which keeps the focus that it has. */
   const leads: Attachment<HTMLElement> = (frame) => {
+    const isInButtons = (at: Element) => {
+      const holder = at.closest("[data-buttons]")
+      return holder !== null && frame.contains(holder)
+    }
+
     /** The texts, the icons, the paddings and the gaps are one piece. A press that begins there may end on the Input. */
     function groundAt(at: Element, isEnd: boolean): Target | undefined {
       const field = place.querySelector("input")
-      if (!field || field.matches(":disabled") || !frame.contains(at) || (at === field && !isEnd))
-        return undefined
-      const beside = at.closest("[data-buttons] > *")
-      return beside && frame.contains(beside) ? undefined : { element: frame, name: nameOf(field) }
+      if (!field || isOff(field) || (at === field && !isEnd)) return undefined
+      if (!standsIn(frame, at) || isInButtons(at)) return undefined
+      return [frame, field, ownIdOf(field) ?? nameOf(field)]
     }
     const press = heldPress(frame, groundAt)
     const ends = [
@@ -90,7 +95,8 @@
         if (groundAt(event.target as Element, false)) event.preventDefault()
       }),
       on(frame, "click", (event) => {
-        if (press.counts(event)) input?.focus()
+        const ground = groundAt(event.target as Element, false)
+        if (ground && press.allows(event, ground)) input?.focus()
       }),
       press.end,
     ]

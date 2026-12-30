@@ -7,6 +7,7 @@ import { kit } from "../../src/components"
 import { openStage } from "../runner/page"
 import AField from "./a-field.svelte"
 import AGroup from "./a-group.svelte"
+import AHeldRow from "./a-held-row.svelte"
 import AnInputGroup from "./an-input-group.svelte"
 import APopover from "./a-popover.svelte"
 import Announces from "./announces.svelte"
@@ -53,6 +54,7 @@ import WithALabel from "./with-a-label.svelte"
 const compositions: { [name: string]: Component<any> } = {
   "a-field": AField,
   "a-group": AGroup,
+  "a-held-row": AHeldRow,
   "an-input-group": AnInputGroup,
   "a-popover": APopover,
   announces: Announces,

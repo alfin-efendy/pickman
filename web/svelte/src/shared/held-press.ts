@@ -1,158 +1,277 @@
-// A press belongs to what it began on. The browser sees to that while the page stays as it is. When a list changes
-// under a pointer that is held, the click may come to another record: Svelte writes other texts into the same
-// element, or a finger is lifted over what has moved there. And one that was called off once does not come back.
+// A press belongs to what it began on. While the page stays as it is, the browser sees to that. When the application
+// changes it under a finger, the click may come to another record: Svelte writes other texts into the same element,
+// or a finger is lifted over what has moved there. So each root keeps one record of every gesture, from the moment
+// that something goes down until the browser has sent its click, whatever groups and Fields come and go meanwhile.
+//
+// How a click comes about, and which gesture it belongs to:
+// - Mouse, finger, pen: to the pointer that was lifted right before it, once. It has the `pointerId` of that, except
+//   that of a finger in WebKit.
+// - A `<label>`: the click on the label is that of the pointer. The browser makes a second one out of it, for the
+//   control, which belongs to no gesture.
+// - `element.click()`, a screen reader, a voice: to none. What belongs to none always counts.
+// - A key: Enter clicks each time that it goes down, also when it repeats, and Space when it is let go. So the key is
+//   asked and not its click.
+// How a gesture ends without a click that counts: the browser takes the pointer away, the user goes to another window,
+// or what it began on is gone, disabled, another one, or no more where it was. It stays called off until the next one.
 
 import type { Attachment } from "svelte/attachments"
 import { on } from "svelte/events"
 
+import { rootsOf, standsIn } from "./roots"
+
 type Root = Document | ShadowRoot
 type Point = Pick<MouseEvent, "clientX" | "clientY">
 
-export const rootOf = (element: Element) => element.getRootNode() as Root
-
-/** What a press is for: the element, and what it is called, because an element may stand for something else later. */
-export type Target = { readonly element: Element; readonly name: string }
-
-/** What a control is called for a screen reader. */
-export function nameOf(element: Element): string {
-  const ids = element.getAttribute("aria-labelledby")?.split(" ") ?? []
-  const texts = ids.map((id) => rootOf(element).getElementById(id)?.textContent?.trim())
-  return texts.join(" ") || (element.getAttribute("aria-label") ?? element.textContent!.trim())
-}
-
-const isSame = (one: Target | undefined, other: Target | undefined) =>
-  one !== undefined && one.element === other?.element && one.name === other.name
-
-export type HeldPress = {
-  /** Whether this click ends a press where that began. The next one begins anew. */
-  counts(click: MouseEvent): boolean
-  /** Whether it ends one that began on something else, or was called off. No pointer makes that of a screen reader. */
-  refuses(click: MouseEvent): boolean
-  end(): void
-}
-
-/** A click comes right behind the pointer that is lifted. After so long, in ms, it is that of somebody else. */
-const RIGHT_BEHIND = 1000
+/** What a press is for: the element that is pressed, and all that makes it that one and no other. */
+export type Target = readonly [element: Element, ...what: unknown[]]
 
 /**
- * Watches the pointer around `area`. `find` gives what a press on an element is for, as the page is now: nothing
- * for what is disabled. `isEnd` asks where it may end, which may be more than where it begins.
+ * What a press on an element is for, as the page is now: nothing for what is disabled. `isEnd` asks where it may end,
+ * which may be more than where it begins.
  */
-export function heldPress(
-  area: Element,
-  find: (at: Element, isEnd: boolean) => Target | undefined,
-): HeldPress {
-  const root = rootOf(area)
-  let held: Target | undefined
-  let point: Point | undefined
-  /** Whether the pointer is over it, where it was the last time. */
-  let isOver = false
-  /** When the pointer was lifted whose click has not come yet. Infinity while it is down. */
-  let lifted: number | undefined
+export type Find = (at: Element, isEnd: boolean) => Target | undefined
 
-  const under = (point: Point) => {
-    const at = root.elementFromPoint(point.clientX, point.clientY)
+type Gesture = {
+  /** Nothing once it is called off, or when it began on what nobody here cares for. */
+  target?: Target | undefined
+  readonly find?: Find | undefined
+  /** A point of the target when a pointer went down on it. A key has none. */
+  readonly point?: Point | undefined
+  /** Whether that is not where the pointer is: a browser may take a finger beside something for one on it. */
+  readonly isBeside?: boolean
+  /** When its pointer was lifted. Its click comes next. */
+  liftedAt?: number
+}
+
+type Gestures = {
+  readonly finds: Set<Find>
+  /** What the gesture of this event is still good for. Null for an event without one. */
+  goodFor: (event: Event) => Target | undefined | null
+  /** Ends, unless somebody still needs it. */
+  leave: () => void
+}
+
+export const rootOf = (element: Element) => element.getRootNode() as Root
+
+const isSame = (one: Target | undefined, other: Target | undefined) =>
+  one !== undefined && one.length === other?.length && one.every((part, index) => part === other[index])
+
+const middleOf = (element: Element): Point => {
+  const { left, top, width, height } = element.getBoundingClientRect()
+  return { clientX: left + width / 2, clientY: top + height / 2 }
+}
+
+/** A finger in WebKit clicks under another id. So long after it was lifted, in ms, a click is that of somebody else. */
+const RIGHT_BEHIND = 1000
+
+const known = new WeakMap<Root, Gestures>()
+
+function gesturesIn(root: Root): Gestures {
+  const before = known.get(root)
+  if (before) return before
+
+  const finds = new Set<Find>()
+  /** By the id of the pointer or the name of the key. */
+  const all = new Map<number | string, Gesture>()
+  /** The events that belonged to a gesture, with what that was still good for. */
+  const judged = new WeakMap<Event, Target | undefined>()
+
+  const under = ({ clientX, clientY }: Point, find: Find) => {
+    const at = root.elementFromPoint(clientX, clientY)
     return at ? find(at, true) : undefined
   }
 
-  /** The page has changed under the pointer. */
-  const changes = new MutationObserver(() => {
-    const isThere = held !== undefined && held.element.isConnected && isSame(held, find(held.element, true))
-    if (!isThere || (isOver && !isSame(held, under(point!)))) drop()
-  })
-
-  function drop() {
-    changes.disconnect()
-    held = undefined
+  function begin(id: number | string, event: Event, point?: Point) {
+    // For who listens at a root, this is an element of that, also when something in there has a root of its own.
+    const at = event.target as Element | Document
+    for (const find of finds) {
+      const target = "closest" in at ? find(at, false) : undefined
+      if (!target) continue
+      const isBeside = point !== undefined && !isSame(target, under(point, find))
+      all.set(id, { target, find, point: isBeside ? middleOf(target[0]) : point, isBeside })
+      return
+    }
+    all.set(id, {})
   }
 
-  const ends = (["pointerdown", "pointermove", "pointerup", "pointercancel"] as const).map((type) =>
-    on(
-      root as Document,
-      type,
-      (event) => {
-        if (type === "pointerdown") {
-          drop()
-          lifted = Infinity
-          const at = event.composedPath()[0]
-          held = event.isPrimary && at && "closest" in at ? find(at as Element, false) : undefined
-          if (held)
-            changes.observe(root, { subtree: true, childList: true, characterData: true, attributes: true })
-        }
-        // Not every browser tells that a pointer goes down on what is disabled.
-        if (type === "pointerup") lifted = event.timeStamp
-        if (type === "pointercancel") lifted = undefined
-        if (!held) return
-        point = event
-        isOver = isSame(held, under(point))
-        if (type === "pointercancel" || (type === "pointerup" && !isOver)) drop()
-      },
-      { capture: true },
-    ),
-  )
-
-  function counts(click: MouseEvent): boolean {
-    const it = held
-    drop()
-    lifted = undefined
-    return isSame(it, under(click))
+  /** Calls off what is no more as it was when it began. */
+  function look() {
+    for (const gesture of all.values()) {
+      const { target, find, point, liftedAt } = gesture
+      if (!target || !find || liftedAt !== undefined) continue
+      const isThere = target[0].isConnected && isSame(target, find(target[0], true))
+      if (!isThere || (point && !isSame(target, under(point, find)))) gesture.target = undefined
+    }
+    settle()
   }
 
+  let stopWatching: (() => void) | undefined
+  /** Watches the page while something is held, and never else. */
+  function settle() {
+    const isHeld = [...all.values()].some(({ target, liftedAt }) => target && liftedAt === undefined)
+    if (!isHeld) {
+      stopWatching?.()
+      stopWatching = undefined
+    } else if (!stopWatching) {
+      const changes = new MutationObserver(look)
+      const what = { subtree: true, childList: true, characterData: true, attributes: true }
+      const ends = rootsOf(root).map((one) => {
+        changes.observe(one, what)
+        return on(one as Document, "scroll", look, { capture: true })
+      })
+      stopWatching = () => {
+        changes.disconnect()
+        ends.forEach((end) => end())
+      }
+    }
+    leave()
+  }
+
+  function goDown(event: PointerEvent) {
+    if (!event.isPrimary) return
+    // Those whose click never came.
+    for (const [id, { liftedAt }] of all) if (liftedAt !== undefined) all.delete(id)
+    all.delete(event.pointerId)
+    if (event.button === 0) begin(event.pointerId, event, event)
+    settle()
+  }
+
+  function goUp(event: PointerEvent) {
+    const gesture = all.get(event.pointerId)
+    if (!gesture) return
+    look()
+    const { target, find, isBeside } = gesture
+    // A finger may leave something by a few px, and the browser sends its click there still.
+    if (find && !isBeside && !isSame(target, under(event, find))) gesture.target = undefined
+    gesture.liftedAt = event.timeStamp
+    settle()
+  }
+
+  function click(event: PointerEvent) {
+    // A click of a script or a key has the number 0.
+    if (event.detail === 0) return
+    const lifted = [...all].filter(([, { liftedAt }]) => liftedAt !== undefined)
+    const its =
+      lifted.find(([id]) => id === event.pointerId) ??
+      lifted.find(([, { liftedAt }]) => event.timeStamp - liftedAt! < RIGHT_BEHIND)
+    if (!its) return
+    const [id, { target, find }] = its
+    all.delete(id)
+    judged.set(event, find && isSame(target, under(event, find)) ? target : undefined)
+    leave()
+  }
+
+  function key(event: KeyboardEvent) {
+    if (event.key !== "Enter" && event.key !== " ") return
+    if (event.type === "keydown" && !event.repeat) begin(event.key, event)
+    judged.set(event, all.get(event.key)?.target)
+    if (event.type === "keyup") all.delete(event.key)
+    settle()
+  }
+
+  /** The user goes to another window, where nobody hears how it ends. */
+  function goAway() {
+    for (const [id, gesture] of all) {
+      if (typeof id === "string") all.delete(id)
+      else gesture.target = undefined
+    }
+    settle()
+  }
+
+  const page = root as Document
+  const window = (root.ownerDocument ?? page).defaultView!
+  const first = { capture: true }
+  const ends = [
+    on(page, "pointerdown", goDown, first),
+    on(page, "click", click as (event: MouseEvent) => void, first),
+    on(page, "keydown", key, first),
+    on(page, "keyup", key, first),
+    // Outside of a shadow root too.
+    on(window, "pointerup", goUp, first),
+    on(window, "pointercancel", ({ pointerId }) => void (all.delete(pointerId) && settle()), first),
+    on(window, "blur", goAway),
+  ]
+
+  /** A gesture may outlive the group that it began in, and the next one asks for it. */
+  function leave() {
+    if (finds.size > 0 || all.size > 0) return
+    ends.forEach((end) => end())
+    known.delete(root)
+  }
+
+  const gestures: Gestures = {
+    finds,
+    goodFor: (event) => (judged.has(event) ? judged.get(event) : null),
+    leave,
+  }
+  known.set(root, gestures)
+  return gestures
+}
+
+export type HeldPress = {
+  /** Whether this event, a click or one of a key, may press `target` now: its gesture is still good for that, or it has none. */
+  allows(event: Event, target: Target): boolean
+  end(): void
+}
+
+/** For whoever owns a press in `area`. `find` says what a press there is for, and nothing for one that is not its own. */
+export function heldPress(area: Element, find: Find): HeldPress {
+  const gestures = gesturesIn(rootOf(area))
+  gestures.finds.add(find)
   return {
-    counts,
-    refuses(click) {
-      const isIts = click.detail > 0 && lifted !== undefined && click.timeStamp - lifted < RIGHT_BEHIND
-      return isIts && !counts(click)
+    allows(event, target) {
+      const good = gestures.goodFor(event)
+      return good === null || isSame(good, target)
     },
     end() {
-      drop()
-      ends.forEach((end) => end())
+      gestures.finds.delete(find)
+      gestures.leave()
     },
   }
 }
 
-function refuse(event: Event): void {
-  event.preventDefault()
-  event.stopImmediatePropagation()
+/** The text of an element as it counts in a name. */
+function textOf(node: Node): string {
+  if (node.nodeType === 3) return node.nodeValue!
+  if (node.nodeType !== 1) return ""
+  const element = node as Element
+  const own = element.getAttribute("aria-label")?.trim() || element.getAttribute("alt")
+  return own || [...element.childNodes].map(textOf).join("")
 }
+
+/** What a control is called for a screen reader. */
+export function nameOf(control: Element): string {
+  const ids = control.getAttribute("aria-labelledby")?.split(/\s+/) ?? []
+  const named = ids.map((id) => rootOf(control).getElementById(id)).filter((one) => one !== null)
+  return named.map(textOf).join(" ").trim() || textOf(control).trim()
+}
+
+/** The id that the application gave a control, which makes it that one whatever it is called. A Field gives one too. */
+export function ownIdOf({ id, dataset }: HTMLElement): string | undefined {
+  return id === "" || id === `${dataset["fieldControl"]}-control` ? undefined : `#${id}`
+}
+
+/** What can take no press now. */
+export const isOff = (control: Element) => control.matches(":disabled, [aria-disabled=true]")
 
 /** For an element around Buttons that may change while one of them is held. */
 export const keepsPress: Attachment<HTMLElement> = (area) => {
   function buttonAt(at: Element): Target | undefined {
-    const element = at.closest("[data-pressable]")
-    if (!element || !area.contains(element)) return undefined
-    return element.matches(":disabled, [aria-disabled=true]") ? undefined : { element, name: nameOf(element) }
+    const button = at.closest<HTMLElement>("[data-pressable]")
+    if (!button || !standsIn(area, button) || isOff(button)) return undefined
+    return [button, ownIdOf(button) ?? nameOf(button)]
   }
   const press = heldPress(area, buttonAt)
-  /** What a key went down on. */
-  let keyed: Target | undefined
 
-  const early = { capture: true }
-  const ends = [
-    on(
-      area,
-      "click",
-      (event) => {
-        if (buttonAt(event.target as Element) && press.refuses(event)) refuse(event)
-      },
-      early,
-    ),
-    // A key that is held presses again and again, and Space presses when it is let go.
-    ...(["keydown", "keyup"] as const).map((type) =>
-      on(
-        area,
-        type,
-        (event) => {
-          if (event.key !== "Enter" && event.key !== " ") return
-          const now = buttonAt(event.target as Element)
-          if (type === "keydown" && !event.repeat) keyed = now
-          else if (now && !isSame(keyed, now)) refuse(event)
-          if (type === "keyup") keyed = undefined
-        },
-        early,
-      ),
-    ),
-    press.end,
-  ]
-  return () => ends.forEach((end) => end())
+  function ask(event: Event) {
+    const button = buttonAt(event.target as Element)
+    if (!button || press.allows(event, button)) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+  const ends = (["click", "keydown", "keyup"] as const).map((type) => on(area, type, ask, { capture: true }))
+  return () => {
+    ends.forEach((end) => end())
+    press.end()
+  }
 }

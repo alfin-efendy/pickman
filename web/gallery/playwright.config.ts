@@ -12,6 +12,7 @@ const IN_EACH = [
   "choices.spec.ts",
   "field.spec.ts",
   "focus.spec.ts",
+  "group-presses.spec.ts",
   "groups.spec.ts",
   "input-group.spec.ts",
   "label.spec.ts",
