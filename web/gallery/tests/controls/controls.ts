@@ -1,14 +1,15 @@
 // `test` for the browser tests of the controls. `open` gives the page of a component or of a composition
 // from this folder, on the clock of a case. The user may have a touch screen.
 
-import { test as base, type BrowserContextOptions, type Page } from "@playwright/test"
+import { test as base, type BrowserContext, type BrowserContextOptions, type Page } from "@playwright/test"
 
 import type { Case, Contract } from "../../../../tools/contracts/types"
 import { bundle, openBundle, type Bundle, type Rendered, type Which } from "../runner/bundle"
 import { contracts, fileOf } from "../runner/kit-test"
 import type { Scene, Stage } from "../runner/page"
-import { userOf, withStage } from "../runner/runner"
+import { errorsOf, userOf, withStage } from "../runner/runner"
 import { onServer } from "../sweeps/on-server"
+import type { ServerPage } from "./server"
 import type { Waking } from "./wake"
 
 declare const stage: Stage
@@ -44,7 +45,10 @@ export type Open = <Result>(
 /** A page from a server, and what lets its scripts take it over. Its time is that of the browser. */
 type Sleeping = { page: Page; wake: () => Promise<void> }
 
-type OnServer = { bundle: Bundle; rendered: Rendered }
+type OnServer = { bundle: Bundle; rendered: Record<ServerPage, Rendered> }
+
+/** Opens another page of the server, for a user whose browser may run no scripts. `head` comes behind its own. */
+type FromServer = (name: ServerPage, user?: BrowserContextOptions, head?: string) => Promise<Sleeping>
 
 type Fixtures = {
   open: Open
@@ -52,6 +56,7 @@ type Fixtures = {
   svelte: Which
   served: OnServer
   asleep: Sleeping
+  fromServer: FromServer
 }
 
 export const test = base.extend<
@@ -74,7 +79,10 @@ export const test = base.extend<
       }
       const use = async (page: Page, wrong: string | undefined) => {
         if (wrong !== undefined) throw new Error(wrong)
-        return await take(page)
+        const result = await take(page)
+        const broken = await errorsOf(page)
+        if (broken.length > 0) throw new Error(`it breaks down: ${broken.join("; ")}`)
+        return result
       }
       return withStage(browser, asked, around, use, user)
     }),
@@ -86,7 +94,8 @@ export const test = base.extend<
           bundle("tests/controls/wake.ts", which),
           onServer<typeof import("./server")>("tests/controls/server.ts", which),
         ])
-        return { bundle: scripts, rendered: await renderControls() }
+        const [controls, popovers] = [await renderControls("controls"), await renderControls("popovers")]
+        return { bundle: scripts, rendered: { controls, popovers } }
       }
       await use((which) => {
         if (!made.has(which)) made.set(which, make(which))
@@ -97,12 +106,18 @@ export const test = base.extend<
   ],
   // The first test of each Svelte builds the page, which takes no time from the test itself.
   served: [async ({ servedBy, svelte }, use) => await use(await servedBy(svelte)), { timeout: 120_000 }],
-  asleep: async ({ browser, served }, use) => {
-    const context = await browser.newContext(userOf({}))
-    const page = await openBundle(context, served.bundle, served.rendered)
-    await use({ page, wake: () => page.evaluate(() => (window as never as Waking).wake()) })
-    await context.close()
+  fromServer: async ({ browser, served }, use) => {
+    const contexts: BrowserContext[] = []
+    await use(async (name, user = {}, head = "") => {
+      const context = await browser.newContext({ ...userOf({}), ...user })
+      contexts.push(context)
+      const rendered = served.rendered[name]
+      const page = await openBundle(context, served.bundle, { ...rendered, head: rendered.head + head })
+      return { page, wake: () => page.evaluate(() => (window as never as Waking).wake()) }
+    })
+    for (const context of contexts) await context.close()
   },
+  asleep: async ({ fromServer }, use) => await use(await fromServer("controls")),
 })
 
 /** A user whose screen takes a finger. */

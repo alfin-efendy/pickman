@@ -58,7 +58,7 @@
   // end of Label
 
   // Popover
-  // not built yet
+  import { Popover, PopoverTrigger, PopoverContent } from "@pickman/svelte/popover"
   // end of Popover
 
   // Radio Group
@@ -226,7 +226,16 @@
 <!-- end of Label -->
 
 <!-- Popover -->
-<!-- not built yet -->
+<Popover
+  bind:open={() => true, () => {}}
+  onOpenChange={(value: boolean) => void value}
+  label="label"
+  side="left"
+  align="end"
+>
+  <PopoverTrigger>trigger</PopoverTrigger>
+  <PopoverContent>content</PopoverContent>
+</Popover>
 <!-- end of Popover -->
 
 <!-- Radio Group -->

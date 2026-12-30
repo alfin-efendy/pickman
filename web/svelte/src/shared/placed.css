@@ -1,0 +1,310 @@
+/* The place of a panel beside its trigger. The caller sets two lengths: `--pm-panel-offset` on the panel, which
+   is what lies between it and its trigger, and `--pm-panel-edge` around the place, which is what lies between
+   the panel and the sides of the window. `data-stands` says at which of its sides which one counts. A browser finds
+   the side by itself, and the script says it then: both together need the same room on either side.
+
+   The panel moves along its trigger as far as the sides of the window ask, but never past it: with a trigger
+   that has left the window it leaves the window too.
+
+   A side takes the panel when it has room for all of it, first the one that was asked for. The places that end
+   in -whole take the room there is, and the panel scrolls in there. They hold only on the longer side: their
+   least size is half of what the trigger leaves of the window. `position-try-order` cannot say that, because
+   it also leaves a side that is long enough. */
+
+@position-try --pm-placed-top {
+  top: var(--pm-safe-top);
+  bottom: max(anchor(top), var(--pm-hold-bottom));
+  align-self: end;
+}
+
+@position-try --pm-placed-top-whole {
+  top: var(--pm-safe-top);
+  bottom: max(anchor(top), var(--pm-hold-bottom));
+  align-self: stretch;
+  min-height: calc((100% - var(--pm-safe-top) - var(--pm-panel-below) - anchor-size(height)) / 2 - 1px);
+}
+
+@position-try --pm-placed-bottom {
+  top: max(anchor(bottom), var(--pm-hold-top));
+  bottom: var(--pm-panel-below);
+  align-self: start;
+}
+
+@position-try --pm-placed-bottom-whole {
+  top: max(anchor(bottom), var(--pm-hold-top));
+  bottom: var(--pm-panel-below);
+  align-self: stretch;
+  min-height: calc((100% - var(--pm-safe-top) - var(--pm-panel-below) - anchor-size(height)) / 2 - 1px);
+}
+
+@position-try --pm-placed-left {
+  right: max(anchor(left), var(--pm-hold-right));
+  left: var(--pm-safe-left);
+  width: max-content;
+  justify-self: right;
+}
+
+@position-try --pm-placed-left-whole {
+  right: max(anchor(left), var(--pm-hold-right));
+  left: var(--pm-safe-left);
+  width: auto;
+  justify-self: stretch;
+  min-width: calc((100% - var(--pm-safe-left) - var(--pm-safe-right) - anchor-size(width)) / 2 - 1px);
+}
+
+@position-try --pm-placed-right {
+  right: var(--pm-safe-right);
+  left: max(anchor(right), var(--pm-hold-left));
+  width: max-content;
+  justify-self: left;
+}
+
+@position-try --pm-placed-right-whole {
+  right: var(--pm-safe-right);
+  left: max(anchor(right), var(--pm-hold-left));
+  width: auto;
+  justify-self: stretch;
+  min-width: calc((100% - var(--pm-safe-left) - var(--pm-safe-right) - anchor-size(width)) / 2 - 1px);
+}
+
+@layer pickman {
+  /* What a notch, a status bar or the bar at the lower edge takes of the window. It is nothing unless the page
+     asks for `viewport-fit=cover`. */
+  :root {
+    --pm-safe-top: env(safe-area-inset-top, 0px);
+    --pm-safe-right: env(safe-area-inset-right, 0px);
+    --pm-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --pm-safe-left: env(safe-area-inset-left, 0px);
+  }
+
+  .pm-placed {
+    position: fixed;
+    inset: auto;
+    /* Until the scripts bring it to the top layer. */
+    z-index: 1;
+    position-anchor: var(--pm-panel-mark, var(--pm-panel-trigger));
+    position-visibility: always;
+    display: flex;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+    /* It lies over the page where nothing of the panel is. */
+    pointer-events: none;
+    /* The keyboard of a phone lies over the bar at the lower edge. */
+    --pm-panel-below: max(var(--pm-keyboard, 0px), var(--pm-safe-bottom));
+    /* It does not scroll. Here the script reads both as lengths. */
+    scroll-padding-block: var(--pm-safe-top) var(--pm-panel-below);
+    /* The edges that hold the panel, see below: none of them does. */
+    --pm-hold-top: calc(-infinity * 1px);
+    --pm-hold-right: calc(-infinity * 1px);
+    --pm-hold-bottom: calc(-infinity * 1px);
+    --pm-hold-left: calc(-infinity * 1px);
+    --pm-hold-from: var(--pm-hold-left);
+    --pm-hold-to: var(--pm-hold-right);
+    --pm-panel-from: calc(var(--pm-panel-edge) + var(--pm-safe-left));
+    --pm-panel-to: calc(var(--pm-panel-edge) + var(--pm-safe-right));
+    --pm-panel-over: calc(var(--pm-panel-edge) + var(--pm-safe-top));
+    --pm-panel-under: calc(var(--pm-panel-edge) + var(--pm-panel-below));
+  }
+
+  /* A trigger in the window may be covered by a bar of the device or by the keyboard. The panel then stays at
+     the edge that is free. Only a script knows whether the trigger is in the window. */
+  [data-trigger-in-window] > .pm-placed {
+    --pm-hold-top: var(--pm-safe-top);
+    --pm-hold-right: var(--pm-safe-right);
+    --pm-hold-bottom: var(--pm-panel-below);
+    --pm-hold-left: var(--pm-safe-left);
+  }
+
+  .pm-placed:dir(rtl) {
+    --pm-hold-from: var(--pm-hold-right);
+    --pm-hold-to: var(--pm-hold-left);
+    --pm-panel-from: calc(var(--pm-panel-edge) + var(--pm-safe-right));
+    --pm-panel-to: calc(var(--pm-panel-edge) + var(--pm-safe-left));
+  }
+
+  /* The panel is as large as its content, and smaller where there is less room. */
+  .pm-placed > * {
+    display: grid;
+    flex: none;
+    grid-template: minmax(0, max-content) / minmax(0, max-content);
+  }
+
+  /* What is left over behind the panel. Without anything left, the panel reaches out at the other end. */
+  .pm-placed[data-align="start"]::after,
+  .pm-placed[data-align="end"]::before {
+    flex: 1 1 0;
+    content: "";
+  }
+
+  .pm-placed[data-align="start"] {
+    justify-content: flex-end;
+  }
+
+  .pm-placed[data-align="end"] {
+    justify-content: flex-start;
+  }
+
+  /* Above and below. */
+
+  .pm-placed:is([data-side="top"], [data-side="bottom"]) {
+    & > * {
+      /* Only the script knows how much of the window its scroll bars take. */
+      max-width: calc(var(--pm-panel-window-width, 100dvw) - var(--pm-panel-from) - var(--pm-panel-to));
+    }
+
+    &[data-stands="top"] > * > * {
+      margin-block: var(--pm-panel-edge) var(--pm-panel-offset);
+    }
+
+    &[data-stands="bottom"] > * > * {
+      margin-block: var(--pm-panel-offset) var(--pm-panel-edge);
+    }
+
+    &[data-align="start"] {
+      inset-inline: max(
+          var(--pm-panel-edge) + var(--pm-hold-from),
+          min(
+            max(var(--pm-panel-from), anchor(self-start)),
+            anchor(self-end),
+            100% - var(--pm-panel-edge) - var(--pm-hold-to)
+          )
+        )
+        max(var(--pm-panel-edge) + var(--pm-hold-to), min(var(--pm-panel-to), anchor(self-start)));
+    }
+
+    &[data-align="end"] {
+      inset-inline: max(
+          var(--pm-panel-edge) + var(--pm-hold-from),
+          min(var(--pm-panel-from), anchor(self-end))
+        )
+        max(
+          var(--pm-panel-edge) + var(--pm-hold-to),
+          min(
+            max(var(--pm-panel-to), anchor(self-end)),
+            anchor(self-start),
+            100% - var(--pm-panel-edge) - var(--pm-hold-from)
+          )
+        );
+    }
+
+    &[data-align="center"] {
+      inset-inline: max(
+          var(--pm-panel-edge) + var(--pm-hold-from),
+          min(var(--pm-panel-from), anchor(self-end))
+        )
+        max(var(--pm-panel-edge) + var(--pm-hold-to), min(var(--pm-panel-to), anchor(self-start)));
+      justify-self: anchor-center;
+    }
+  }
+
+  .pm-placed[data-side="top"] {
+    top: var(--pm-safe-top);
+    bottom: max(anchor(top), var(--pm-hold-bottom));
+    align-self: end;
+    position-try-fallbacks: --pm-placed-bottom, --pm-placed-top-whole, --pm-placed-bottom-whole;
+  }
+
+  .pm-placed[data-side="bottom"] {
+    top: max(anchor(bottom), var(--pm-hold-top));
+    bottom: var(--pm-panel-below);
+    align-self: start;
+    position-try-fallbacks: --pm-placed-top, --pm-placed-bottom-whole, --pm-placed-top-whole;
+  }
+
+  /* It is too long for both sides, and the script has looked which one is the longer. */
+
+  .pm-placed[data-whole] {
+    position-try-fallbacks: none;
+    align-self: stretch;
+  }
+
+  .pm-placed[data-whole="top"] {
+    top: var(--pm-safe-top);
+    bottom: max(anchor(top), var(--pm-hold-bottom));
+  }
+
+  .pm-placed[data-whole="bottom"] {
+    top: max(anchor(bottom), var(--pm-hold-top));
+    bottom: var(--pm-panel-below);
+  }
+
+  /* On the left and on the right. */
+
+  .pm-placed:is([data-side="left"], [data-side="right"]) {
+    flex-direction: column;
+    width: max-content;
+
+    & > * {
+      max-width: 100%;
+      max-height: calc(var(--pm-panel-window-height, 100dvh) - var(--pm-panel-over) - var(--pm-panel-under));
+    }
+
+    &[data-stands="left"] > * > * {
+      margin-right: var(--pm-panel-offset);
+      margin-left: var(--pm-panel-edge);
+    }
+
+    &[data-stands="right"] > * > * {
+      margin-right: var(--pm-panel-edge);
+      margin-left: var(--pm-panel-offset);
+    }
+
+    &[data-align="start"] {
+      top: max(
+        var(--pm-panel-edge) + var(--pm-hold-top),
+        min(
+          max(var(--pm-panel-over), anchor(top)),
+          anchor(bottom),
+          100% - var(--pm-panel-edge) - var(--pm-hold-bottom)
+        )
+      );
+      bottom: max(var(--pm-panel-edge) + var(--pm-hold-bottom), min(var(--pm-panel-under), anchor(top)));
+    }
+
+    &[data-align="end"] {
+      top: max(var(--pm-panel-edge) + var(--pm-hold-top), min(var(--pm-panel-over), anchor(bottom)));
+      bottom: max(
+        var(--pm-panel-edge) + var(--pm-hold-bottom),
+        min(
+          max(var(--pm-panel-under), anchor(bottom)),
+          anchor(top),
+          100% - var(--pm-panel-edge) - var(--pm-hold-top)
+        )
+      );
+    }
+
+    &[data-align="center"] {
+      top: max(var(--pm-panel-edge) + var(--pm-hold-top), min(var(--pm-panel-over), anchor(bottom)));
+      bottom: max(var(--pm-panel-edge) + var(--pm-hold-bottom), min(var(--pm-panel-under), anchor(top)));
+      align-self: anchor-center;
+    }
+  }
+
+  .pm-placed[data-side="left"] {
+    right: max(anchor(left), var(--pm-hold-right));
+    left: var(--pm-safe-left);
+    justify-self: right;
+    position-try-fallbacks: --pm-placed-right, --pm-placed-left-whole, --pm-placed-right-whole;
+  }
+
+  .pm-placed[data-side="right"] {
+    right: var(--pm-safe-right);
+    left: max(anchor(right), var(--pm-hold-left));
+    justify-self: left;
+    position-try-fallbacks: --pm-placed-left, --pm-placed-right-whole, --pm-placed-left-whole;
+  }
+
+  /* A panel that has become shorter than all the room that it once took stays at its trigger. */
+  .pm-placed[data-stands="top"] > * {
+    align-content: end;
+  }
+
+  .pm-placed[data-stands="left"] {
+    align-items: flex-end;
+  }
+}

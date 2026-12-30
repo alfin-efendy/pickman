@@ -669,7 +669,7 @@ test.describe("a page from a server whose scripts come late", () => {
 
   test("shows no hover for a finger that was there before them", async ({ browser, served }) => {
     const context = await browser.newContext({ ...FINGER })
-    const page = await openBundle(context, served.bundle, served.rendered)
+    const page = await openBundle(context, served.bundle, served.rendered.controls)
     const { x, y } = (await page.locator("#switch").boundingBox())!
     await page.mouse.move(x + 4, y + 4)
     await page.locator("#button").tap()
