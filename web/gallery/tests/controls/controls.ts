@@ -127,6 +127,18 @@ export const FINGER: BrowserContextOptions = { hasTouch: true }
 export const draw = (page: Page) => page.evaluate(() => stage.draw())
 export const wait = (page: Page, ms: number) => page.evaluate((ms) => stage.wait(ms), ms)
 export const settle = (page: Page) => page.evaluate(() => stage.settle())
+/**
+ * Whether the page rests without any time: nothing moves then. An observer of the browser may tell of a new size only
+ * after the page is drawn, on a busy machine later still, and one more look follows. What asks again and again never rests.
+ */
+export const isAtRest = (page: Page) =>
+  page.evaluate(async () => {
+    for (let round = 0; round < 10; round++) {
+      if (!stage.asksForFrames()) return true
+      await stage.draw()
+    }
+    return false
+  })
 export const set = (page: Page, options: Record<string, unknown>) =>
   page.evaluate(async (options) => {
     await stage.set(options)

@@ -12,6 +12,7 @@ import {
   expect,
   FINGER,
   finger,
+  isAtRest,
   middleOf,
   set,
   settle,
@@ -302,7 +303,7 @@ test.describe("where a panel stands", () => {
       const { panel: again } = await expectInPlace(page, "top")
       expect(near(again.height, high.height)).toBe(true)
       expect(await drawnNow(page)).toMatchObject({ opacity: 1, scale: 1, x: 0, y: 0 })
-      expect(await page.evaluate(() => stage.asksForFrames())).toBe(false)
+      expect(await isAtRest(page)).toBe(true)
     })
   })
 
@@ -485,7 +486,7 @@ test.describe("how a panel moves", () => {
         expectAt(await drawnNow(page), opens, 140, side)
         await wait(page, 60)
         expect(await drawnNow(page)).toMatchObject({ opacity: 1, scale: 1, x: 0, y: 0 })
-        expect(await page.evaluate(() => stage.asksForFrames())).toBe(false)
+        expect(await isAtRest(page)).toBe(true)
 
         await key(page, "Escape")
         await wait(page, 40)
