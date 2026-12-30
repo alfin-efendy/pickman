@@ -144,7 +144,7 @@ describe("what Playwright writes of a failing test", () => {
     expect(named("[chromium] › tests/cases/button.spec.ts:12:3 › Button › is pressed")).toEqual([
       {
         place: "web/gallery/tests/cases/button.spec.ts:12:3",
-        reason: 'the browser test "Button › is pressed" fails in chromium',
+        reason: 'the browser test "Button › is pressed" fails in chromium: Error: no',
       },
     ])
   })
@@ -153,14 +153,46 @@ describe("what Playwright writes of a failing test", () => {
     expect(named("[firefox] › tests\\two words\\button.spec.ts:12:3 › Button")).toEqual([
       {
         place: "web/gallery/tests/two words/button.spec.ts:12:3",
-        reason: 'the browser test "Button" fails in firefox',
+        reason: 'the browser test "Button" fails in firefox: Error: no',
       },
     ])
   })
 
   test("is read without the name of a browser too", () => {
     expect(named("tests/button.spec.ts:12:3 › Button")).toEqual([
-      { place: "web/gallery/tests/button.spec.ts:12:3", reason: 'the browser test "Button" fails' },
+      {
+        place: "web/gallery/tests/button.spec.ts:12:3",
+        reason: 'the browser test "Button" fails: Error: no',
+      },
+    ])
+  })
+
+  test("says why each test fails, without the code and the stack", () => {
+    const text = [
+      "  1) [chromium] › tests/gallery.spec.ts:174:1 › two galleries ─────",
+      "",
+      "    Test timeout of 30000ms exceeded.",
+      "",
+      "    Error: apiRequestContext.get: Request context disposed.",
+      "",
+      "      176 |   try {",
+      "    > 178 |     expect(await status()).toBe(200)",
+      "          |            ^",
+      "        at web/gallery/tests/gallery.spec.ts:178:59",
+      "",
+      "  2) [chromium] › tests/a.spec.ts:3:1 › every folder ─────",
+      "",
+      "    Test timeout of 30000ms exceeded.",
+      "",
+      "    Error Context: test-results/every-folder/error-context.md",
+      "",
+      "  2 failed",
+      "",
+    ].join("\n")
+    const late = "fails in chromium: Test timeout of 30000ms exceeded."
+    expect(fromPlaywright(said(1, text)).map(({ reason }) => reason)).toEqual([
+      `the browser test "two galleries" ${late} / Error: apiRequestContext.get: Request context disposed.`,
+      `the browser test "every folder" ${late}`,
     ])
   })
 
