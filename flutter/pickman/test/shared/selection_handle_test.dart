@@ -213,6 +213,37 @@ void _both(Make make) {
     expect(tester.toolbar, isNotNull);
   });
 
+  testWidgets('a finger resting on a handle does not drag a later Select all', (
+    tester,
+  ) async {
+    await show(tester);
+    await tester.selectWordAt(2.5);
+    final finger = await tester.grab(1);
+    await tester.tapAt(
+      tester.getRect(word('Select all')).intersect(tester.toolbar!).center,
+    );
+    await tester.pump();
+    expect(tester.selected, name);
+    await finger.moveBy(const Offset(-2 * letter, 0));
+    await finger.up();
+    await tester.settleAll();
+    expect(tester.selected, name);
+  });
+
+  testWidgets('a tap on a handle does not reach a replacement text', (
+    tester,
+  ) async {
+    await show(tester);
+    await tester.selectWordAt(2.5);
+    final finger = await tester.startGesture(tester.letterAt(5.8));
+    tester.writing.set('Orange and plums');
+    await tester.pump();
+    expect(tester.selected, 'Orange');
+    await finger.up();
+    await tester.settleAll();
+    expect(tester.selected, 'Orange');
+  });
+
   testWidgets('a tap in the middle of a selection puts the caret there', (
     tester,
   ) async {

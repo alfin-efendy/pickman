@@ -301,6 +301,8 @@ class SelectionToolsState extends State<SelectionTools> {
     if (_value.text != textBefore ||
         _selection.start != before.start ||
         _selection.end != before.end) {
+      // A finger that is only resting on a handle meant the old text and selection. An actual drag goes on.
+      if (_isOn && !_drag.isDragging) _drag.stop();
       _deeds.turns.next();
     }
     if (_isOn && !_hasSelection) {
