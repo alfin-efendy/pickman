@@ -117,6 +117,12 @@ class PanelFocus {
   /// and at once under [reduced] motion.
   KeyEventResult scrollBy(KeyEvent event, {required bool reduced}) {
     if (!scroll.hasClients) return KeyEventResult.ignored;
+    // The shortcuts for moving the caret stand above the panel, in WidgetsApp. A text field has not had
+    // its turn yet, even though its focus node has already passed the key on.
+    if (primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() !=
+        null) {
+      return KeyEventResult.ignored;
+    }
     final position = scroll.position;
     final ScrollPosition(:minScrollExtent, :maxScrollExtent) = position;
     if (maxScrollExtent <= minScrollExtent) return KeyEventResult.ignored;
