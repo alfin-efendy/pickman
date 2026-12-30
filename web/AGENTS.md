@@ -234,7 +234,8 @@ uses it.
   sides keeps its side and its height in between. Otherwise Chromium and WebKit draw it in its full height for a
   moment, and the user is at its start again.
 - A panel moves along its trigger to stay in the window, but never past it: with a trigger out of the window it
-  leaves too. The keyboard of a phone is the exception, and the panel stays above it.
+  leaves too. A trigger that a bar of the device or the keyboard only covers is still in the window: the panel then
+  stays at the free edge. `--pm-hold-…` in `placed.css` does so, once a script has set `data-trigger-in-window`.
 - `--pm-safe-top`, `-right`, `-bottom` and `-left` are what a device takes of the window, from `env(safe-area-inset-…)`.
 - `panelStack` in `panel-stack.ts` knows the open panels, and `hasModal`. It alone listens for Escape and for a press
   outside, and gives each to the topmost that takes it. A panel without `onEscape` or `onPressOutside` lets it through. A

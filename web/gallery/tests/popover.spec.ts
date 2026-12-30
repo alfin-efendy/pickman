@@ -280,6 +280,50 @@ test.describe("where a panel stands", () => {
         )
   })
 
+  test("at the free edge while a bar or the keyboard only covers its trigger, and at its trigger again once that is out of the window", async ({
+    open,
+  }) => {
+    test.slow()
+    /** What covers the window, and where the trigger stands on the page, so that it is covered at `covered`. */
+    const trials = [
+      { by: "a bar below", top: 1350, covered: 1000, gone: 900 },
+      { by: "a bar above", top: 1010, covered: 1000, gone: 1100 },
+      { by: "the keyboard", top: 1350, covered: 1000, gone: 900 },
+    ] as const
+    for (const { by, top, covered, gone } of trials)
+      for (const side of SIDES)
+        for (const align of ["start", "center", "end"] as const) {
+          const name = `${by}, ${side} ${align}`
+          const given = { open: true, side, align, left: 250, top, page: 3000 }
+          await open("a-popover", { window: WINDOW, with: given }, async (page) => {
+            await page.evaluate((by) => {
+              const root = document.documentElement.style
+              if (by === "a bar below") root.setProperty("--pm-safe-bottom", "60px")
+              if (by === "a bar above") root.setProperty("--pm-safe-top", "60px")
+              if (by !== "the keyboard") return
+              Object.defineProperty(visualViewport!, "height", {
+                value: innerHeight - 60,
+                configurable: true,
+              })
+              visualViewport!.dispatchEvent(new Event("resize"))
+            }, by)
+            const scrollTo = async (y: number) => {
+              await page.evaluate((y) => window.scrollTo(0, y), y)
+              await draw(page)
+              return await placeOf(page)
+            }
+            const { panel } = await scrollTo(covered)
+            const free = by === "a bar above" ? panel.top - 60 : WINDOW.height - 60 - panel.bottom
+            expect(near(free, APART), `${name}: ${free} to the free edge`).toBe(true)
+            const { distance, panel: out, trigger } = await scrollTo(gone)
+            expect(near(distance, APART), `${name}: ${distance} to the trigger outside`).toBe(true)
+            // At its side it goes along too.
+            expect(out.bottom, name).toBeGreaterThanOrEqual(trigger.top - APART - 0.6)
+            expect(out.top, name).toBeLessThanOrEqual(trigger.bottom + APART + 0.6)
+          })
+        }
+  })
+
   test("outside of what a device takes of its window, such as a notch and the bar at the lower edge", async ({
     open,
   }) => {
@@ -856,6 +900,29 @@ test.describe("one press and one key close one panel", () => {
     })
   })
 
+  test("an outer panel that turns round on its way out comes back without the inner one", async ({
+    open,
+  }) => {
+    await open("a-popover", { window: WINDOW, with: { inside: "popover" } }, async (page) => {
+      await press(page, "control")
+      await settle(page)
+      await press(page, "inner.control")
+      await settle(page)
+      await set(page, { open: false })
+      const told = [
+        ["onPress", true],
+        ["onPress", "inner true"],
+        ["onPress", "inner false"],
+      ]
+      expect(await events(page)).toEqual(told)
+      await wait(page, 40)
+      await set(page, { open: true })
+      await settle(page)
+      expect([await isThere(page), await isThere(page, "inner.panel")]).toEqual([true, false])
+      expect(await events(page)).toEqual(told)
+    })
+  })
+
   test("a panel goes with the one in which its trigger stands, and tells it once", async ({ open }) => {
     await open("a-popover", { window: WINDOW, with: { inside: "popover" } }, async (page) => {
       await press(page, "control")
@@ -1107,6 +1174,35 @@ test.describe("the focus", () => {
       expect(first.top).toBeGreaterThanOrEqual(panel.top + 4)
       expect(first.bottom).toBeLessThanOrEqual(panel.bottom - 4)
       expect(await page.evaluate(() => scrollY)).toBe(60)
+    })
+  })
+
+  test("in a control of the panel leaves the keys that scroll to the panel", async ({ open }) => {
+    await open("a-popover", { window: WINDOW, with: { height: 1200, page: 3000 } }, async (page) => {
+      await byKey(page)
+      expect(await focusedPart(page)).toBe("first")
+      const scrolled = () => page.evaluate(() => stage.partCalled("panel")!.scrollTop)
+      for (const [name, isOn] of [
+        ["ArrowDown", true],
+        ["PageDown", true],
+        ["End", true],
+        ["ArrowUp", false],
+        ["PageUp", false],
+        ["Home", false],
+      ] as const) {
+        const before = await scrolled()
+        await page.keyboard.press(name)
+        // The browser scrolls smoothly, in its own time.
+        await expect
+          .poll(async () => Math.sign((await scrolled()) - before), { message: name })
+          .toBe(isOn ? 1 : -1)
+        let last = NaN
+        await expect
+          .poll(async () => last === (last = await scrolled()), { message: `${name} rests` })
+          .toBe(true)
+      }
+      expect(await page.evaluate(() => scrollY)).toBe(0)
+      expect(await focusedPart(page)).toBe("first")
     })
   })
 

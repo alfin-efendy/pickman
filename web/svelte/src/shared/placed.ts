@@ -94,9 +94,10 @@ export function placed(trigger: Trigger, side: Side, align: Align): Place {
     follow(layer, moved) {
       const { element, anchor } = trigger
       if (!element) return () => {}
-      const stop = whereverItGoes(element, ({ left, top, width, height }) => {
+      const stop = whereverItGoes(element, ({ left, top, width, height }, isInWindow) => {
         for (const [name, length] of Object.entries({ left, top, width, height }))
           layer.style.setProperty(name, `${length}px`)
+        layer.toggleAttribute("data-trigger-in-window", isInWindow)
         moved()
       })
       // Only now, so that the panel stands beside something at every moment.
@@ -127,19 +128,28 @@ export function placed(trigger: Trigger, side: Side, align: Align): Place {
 
 const LENGTHS = ["left", "top", "width", "height"] as const
 
-/** Tells where an element is in the window, now and each time that this has changed. */
-function whereverItGoes(element: HTMLElement, tell: (place: DOMRect) => void): () => void {
+type Tell = (place: DOMRect, isInWindow: boolean) => void
+
+/**
+ * Tells where an element is in the window, and whether anything of it is in there, now and each time that this has
+ * changed. What a bar or the keyboard covers is in the window all the same.
+ */
+function whereverItGoes(element: HTMLElement, tell: Tell): () => void {
   const window = element.ownerDocument.defaultView!
   let last: DOMRect | undefined
+  let wasInWindow: boolean | undefined
   let leaves: IntersectionObserver | undefined
 
   function look() {
     // While it is hidden it is nowhere.
     if (element.getClientRects().length === 0) return
     const now = element.getBoundingClientRect()
-    if (last && LENGTHS.every((name) => last![name] === now[name])) return
+    const isInWindow =
+      now.bottom > 0 && now.top < window.innerHeight && now.right > 0 && now.left < window.innerWidth
+    if (isInWindow === wasInWindow && last && LENGTHS.every((name) => last![name] === now[name])) return
     last = now
-    tell(now)
+    wasInWindow = isInWindow
+    tell(now, isInWindow)
     watch(now)
   }
 
