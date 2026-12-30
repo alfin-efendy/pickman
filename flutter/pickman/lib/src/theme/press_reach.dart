@@ -57,6 +57,47 @@ class RenderLeadsTo extends RenderProxyBox {
   FocusNode? control;
 }
 
+/// Hears of each press on [child] and around it, and leaves it to whatever lies below, as something that
+/// stands above the page and closes with a press outside does. A press beside a control is brought to that
+/// from under it only when the watch [leaves] it to this control.
+class PressWatch extends SingleChildRenderObjectWidget {
+  const PressWatch({
+    super.key,
+    required this.onDown,
+    required this.leaves,
+    required super.child,
+  });
+
+  final PointerDownEventListener onDown;
+  final bool Function(RenderPressArea control) leaves;
+
+  @override
+  RenderPressWatch createRenderObject(BuildContext context) =>
+      RenderPressWatch(onDown, leaves);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    RenderPressWatch renderObject,
+  ) => renderObject
+    ..onDown = onDown
+    ..leaves = leaves;
+}
+
+class RenderPressWatch extends RenderProxyBoxWithHitTestBehavior {
+  /// Only a press asks for these two, so a change of them draws nothing again.
+  RenderPressWatch(this.onDown, this.leaves)
+    : super(behavior: HitTestBehavior.translucent);
+
+  PointerDownEventListener onDown;
+  bool Function(RenderPressArea control) leaves;
+
+  @override
+  void handleEvent(PointerEvent event, HitTestEntry entry) {
+    if (event is PointerDownEvent) onDown(event);
+  }
+}
+
 class RenderPressArea extends RenderProxyBox {
   /// Only a hit test asks for these two, so a change of them draws nothing again.
   RenderPressArea(this.least, [this.control]);
@@ -338,6 +379,7 @@ class RenderPressReach extends RenderProxyBox {
     );
     for (final target in path) {
       if (inside.containsKey(target)) return false;
+      if (target is RenderPressWatch && target.leaves(control)) continue;
       if (target is RenderObject && leading.any((one) => _isIn(one, target))) {
         continue;
       }
