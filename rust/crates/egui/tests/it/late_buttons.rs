@@ -290,6 +290,11 @@ fn its_buttons_are_seen_at_every_width_and_come_to_rest() {
                         "{zoom} {count} {next}, {passes} passes: {name}"
                     );
                 }
+                // The paddings, the icons, and the gaps: between two Buttons, to the icon and to the text on each side, and
+                // to the Input. Of the rest the Buttons take two thirds at most, and the texts half of what they leave.
+                let room = next as f32 - 8.0 - 32.0 - 8.0 * (count + 1) as f32 - 16.0;
+                let input = stage.part("control").width();
+                assert!(input >= room / 6.0 - 0.1, "{zoom} {count} {next}: {input} of {room}");
                 let gap = stage.part("control").left() - stage.part("startText").right();
                 assert_near(gap, 8.0, 0.1);
             }
