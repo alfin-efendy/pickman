@@ -479,6 +479,34 @@ test.describe("what the page does to the trigger", () => {
     })
   })
 
+  test("moving a panel into a closed root does not bring it in front of the one with the focus", async ({
+    open,
+  }) => {
+    const given = { one: true, two: true }
+    await open("three-popovers", { window: { width: 900, height: 400 }, with: given }, async (page) => {
+      await set(page, { three: true })
+      await settle(page)
+      expect(await focusedPart(page)).toBe("three.first")
+      await page.evaluate(async () => {
+        const host = document.body.appendChild(document.createElement("div"))
+        host.style.cssText = "position: absolute; top: 20px; left: 20px"
+        const root = host.attachShadow({ mode: "closed" })
+        for (const style of document.querySelectorAll("link[rel=stylesheet], style"))
+          root.append(style.cloneNode(true))
+        await Promise.all(
+          [...root.querySelectorAll("link")].map((link) => new Promise((next) => (link.onload = next))),
+        )
+        root.append(document.querySelector("[data-use=one]")!)
+      })
+      await settle(page)
+      expect(await focusedPart(page)).toBe("three.first")
+      await key(page, "Escape")
+      expect(await events(page)).toEqual([["onPress", "three false"]])
+      await key(page, "Escape")
+      expect((await events(page)).slice(1)).toEqual([["onPress", "two false"]])
+    })
+  })
+
   test("a panel that is moved into a shadow root still knows its presses from those outside", async ({
     open,
   }) => {

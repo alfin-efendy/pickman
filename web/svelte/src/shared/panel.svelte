@@ -207,17 +207,19 @@
   /** A value, so that nothing else that the application changes puts it into the stack anew, on top of others. */
   const ownKind = $derived(kind)
   $effect(() => {
-    void home
     if (!open || !layer) return
     const element = layer
-    return panelStack.add({
-      kind: ownKind,
-      element,
-      trigger: () => trigger.element,
-      onEscape: () => close("escape"),
-      onPressOutside: () => close("outside"),
-      raise: comeForward,
-    })
+    const kind = ownKind
+    return untrack(() =>
+      panelStack.add({
+        kind,
+        element,
+        trigger: () => trigger.element,
+        onEscape: () => close("escape"),
+        onPressOutside: () => close("outside"),
+        raise: comeForward,
+      }),
+    )
   })
 
   $effect(() => {

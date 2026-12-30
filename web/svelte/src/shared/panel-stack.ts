@@ -56,7 +56,11 @@ function set(panels: readonly OpenPanel[]): void {
 /** When each panel came to the front of the screen: the later, the further in front. */
 const shown = new WeakMap<HTMLElement, number>()
 let latest = 0
-const cameForward = (element: HTMLElement) => void shown.set(element, ++latest)
+const checkRoot = new WeakMap<HTMLElement, () => void>()
+function cameForward(element: HTMLElement): void {
+  shown.set(element, ++latest)
+  checkRoot.get(element)?.()
+}
 const lastShown = ({ element }: OpenPanel) => shown.get(element) ?? 0
 
 function raise(panel: OpenPanel): void {
@@ -97,9 +101,20 @@ export const panelStack = {
     if (!shown.has(panel.element)) cameForward(panel.element)
     else if (lastShown(panel) < latest) raise(panel)
     arrange()
-    const deafen = listen(panel)
+    let root = panel.element.getRootNode()
+    let deafen = listen(panel)
+    // Moving into another root changes where a press can be heard, not when the panel opened.
+    checkRoot.set(panel.element, () => {
+      const next = panel.element.getRootNode()
+      if (next === root) return
+      root = next
+      const previous = deafen
+      deafen = listen(panel)
+      previous()
+    })
     return () => {
       set(open.filter((other) => other !== panel))
+      checkRoot.delete(panel.element)
       deafen()
     }
   },
