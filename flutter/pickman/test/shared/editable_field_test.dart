@@ -481,6 +481,58 @@ void _both(String component, Finder control, Make make) => group(component, () {
       expect(tester.writing.told, isEmpty);
     }, variant: TargetPlatformVariant.all());
 
+    testWidgets(
+      'an iPhone cannot undo between a focus change and the next frame',
+      (tester) async {
+        final next = FocusNode();
+        addTearDown(next.dispose);
+        await tester.pumpWidget(page(writing(start: 'old')));
+        await tester.tap(control);
+        await tester.pumpAndSettle();
+        await tester.pump(historyTime);
+        await tester.write('fresh');
+        await tester.pump(historyTime);
+        tester.writing.told.clear();
+
+        await tester.pumpWidget(page(writing(focusNode: next, readOnly: true)));
+        expect(next.hasFocus, isTrue);
+        await tester.phoneUndo('undo');
+        expect(tester.writing.told, isEmpty);
+        next.unfocus();
+        await tester.pumpAndSettle();
+        next.requestFocus();
+        await tester.pump();
+        expect(next.hasFocus, isTrue);
+        await tester.phoneUndo('undo');
+        expect(tester.writing.told, isEmpty);
+        expect(tester.shown.text, 'fresh');
+        await tester.pumpWidget(page(writing(focusNode: next)));
+        await tester.phoneUndo('undo');
+        expect(tester.writing.told, ['old']);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets('an iPhone loses the history when the new node is disabled', (
+      tester,
+    ) async {
+      final next = FocusNode();
+      addTearDown(next.dispose);
+      final told = tester.toldOfUndo();
+      await tester.pumpWidget(page(writing(start: 'old')));
+      await tester.tap(control);
+      await tester.pumpAndSettle();
+      await tester.pump(historyTime);
+      await tester.write('fresh');
+      await tester.pump(historyTime);
+      expect(told.last, {'canUndo': true, 'canRedo': false});
+      await tester.pumpWidget(page(writing(focusNode: next, disabled: true)));
+      await tester.pumpAndSettle();
+      expect(next.hasFocus, isFalse);
+      expect(UndoManager.client, isNull);
+      expect(told.last, {'canUndo': false, 'canRedo': false});
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
     testWidgets('undo waits until the text may be changed again', (
       tester,
     ) async {

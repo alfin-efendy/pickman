@@ -157,7 +157,10 @@ class _EditableFieldState extends State<EditableField>
   @override
   void didUpdateWidget(EditableField before) {
     super.didUpdateWidget(before);
-    if (before.readOnly != widget.readOnly) _guardHistoryAfterFrame();
+    if (before.readOnly != widget.readOnly ||
+        before.focusNode != widget.focusNode) {
+      _guardHistoryAfterListeners();
+    }
     if (before.focusNode != widget.focusNode) {
       (before.focusNode ?? _own)?.removeListener(_changed);
       _focus.addListener(_changed);
@@ -188,7 +191,7 @@ class _EditableFieldState extends State<EditableField>
 
   void _changed() {
     setState(() => _hadFocus = _focus.hasFocus);
-    _guardHistoryAfterFrame();
+    _guardHistoryAfterListeners();
   }
 
   /// What would change the text although it is read only, because Flutter does not ask that first.
@@ -203,22 +206,29 @@ class _EditableFieldState extends State<EditableField>
   final _noHistory = _NoHistory();
   UndoManagerClient? _history;
 
-  void _guardHistoryAfterFrame() {
+  void _guardHistoryAfterListeners() {
     if (defaultTargetPlatform != TargetPlatform.iOS) return;
-    // The history takes its place when it hears of the focus, which may be after this widget.
-    SchedulerBinding.instance.addPostFrameCallback((_) {
+    // UndoHistory may hear of the focus after us. Wait for that, not for another frame: an undo can
+    // arrive before then.
+    scheduleMicrotask(() {
       if (mounted) _guardHistory();
     });
   }
 
   void _guardHistory() {
     final client = UndoManager.client;
+    // On a change of node the history may have missed the loss of focus. Release only our own.
+    final ours = switch (client) {
+      final State<UndoHistory<TextEditingValue>> state =>
+        state.mounted && state.widget.value == _text,
+      _ => false,
+    };
     final UndoManagerClient? next;
-    if (!_focus.hasFocus) {
-      if (client != _noHistory) return;
+    if (!_focus.hasFocus || _isDisabled) {
+      if (!ours && client != _noHistory) return;
       next = null;
     } else if (widget.readOnly) {
-      if (client == null || client == _noHistory) return;
+      if (!ours) return;
       _history = client;
       next = _noHistory;
     } else {
