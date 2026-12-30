@@ -9,7 +9,7 @@ use core::ptr;
 
 use egui::text::CCursorRange;
 use egui::text_edit::TextEditState;
-use egui::{Context, Id};
+use egui::{Context, Id, Pos2};
 
 use super::super::kept::{keep, kept};
 use super::pointer::Press;
@@ -58,6 +58,8 @@ pub(super) struct Memory {
     /// How far a field of several lines is scrolled.
     pub scrolled: Scrolled,
     pub press: Option<Press>,
+    /// Where the text was drawn when the user pressed the middle button, including any scrolling.
+    pub origin: Option<Pos2>,
     /// Since when the caret blinks, in seconds.
     pub caret_since: Option<f64>,
 }
@@ -116,6 +118,7 @@ impl Memory {
             composition: last,
             scrolled: Scrolled::default(),
             press: None,
+            origin: None,
             caret_since: None,
         }
     }

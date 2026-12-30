@@ -3,10 +3,12 @@
 use core::any::TypeId;
 use core::ops::Range;
 use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::sync::Arc;
 
 use egui::accesskit::{ActionData, ActionRequest};
 use egui::text::{CCursorRange, CharIndex};
-use egui::{Event, ImeEvent, Key, TextBuffer};
+use egui::{Event, Galley, ImeEvent, Key, TextBuffer, Vec2};
 
 /// What the user did.
 #[derive(Clone, Debug, PartialEq)]
@@ -17,9 +19,20 @@ pub(crate) enum Step {
     Submit,
 }
 
+/// What must happen in the event loop, between two edits.
+pub(super) enum Mark {
+    Submit,
+    /// Put the caret at the middle click before the paste.
+    Point(Vec2),
+    /// Select the whole text before a screen reader replaces it.
+    All,
+}
+
 /// Everything that the user did in one frame, in its order. A slow frame holds several keys.
 pub(super) struct Steps {
     text: String,
+    marks: VecDeque<Mark>,
+    pub galley: Option<Arc<Galley>>,
     pub done: Vec<Step>,
 }
 
@@ -27,8 +40,15 @@ impl Steps {
     pub fn new(text: &str) -> Self {
         Self {
             text: text.to_owned(),
+            marks: VecDeque::new(),
+            galley: None,
             done: Vec::new(),
         }
+    }
+
+    pub fn mark(&mut self, mark: Mark) -> Event {
+        self.marks.push_back(mark);
+        marker()
     }
 
     /// Notes the text as it stands behind an event.
@@ -126,9 +146,19 @@ impl TextBuffer for Buffer<'_> {
 
     fn delete_surrounding_chars(&mut self, range: CCursorRange, before: usize, after: usize) -> CCursorRange {
         if before == 0 && after == 0 {
-            // It is `submit`, and no event of an input method.
-            self.steps.borrow_mut().done.push(Step::Submit);
-            return range;
+            let mut steps = self.steps.borrow_mut();
+            return match steps.marks.pop_front() {
+                Some(Mark::Submit) => {
+                    steps.done.push(Step::Submit);
+                    range
+                }
+                Some(Mark::Point(at)) => steps
+                    .galley
+                    .as_ref()
+                    .map_or(range, |galley| CCursorRange::one(galley.cursor_from_pos(at))),
+                Some(Mark::All) => CCursorRange::select_all_str(self.text),
+                None => range,
+            };
         }
         self.text.delete_surrounding_chars(range, before, after)
     }
@@ -138,9 +168,9 @@ impl TextBuffer for Buffer<'_> {
     }
 }
 
-/// Stands behind an Enter that submits. egui goes through the events by itself and passes over Enter in a field of
-/// one line. This one deletes nothing on both sides of the caret, and so it reaches the `Buffer` in its turn.
-pub(super) fn submit() -> Event {
+/// egui goes through the events by itself. This one deletes nothing on either side of the caret,
+/// and so a mark reaches the `Buffer` in its turn.
+pub(super) fn marker() -> Event {
     Event::Ime(ImeEvent::DeleteSurrounding {
         before_chars: 0,
         after_chars: 0,

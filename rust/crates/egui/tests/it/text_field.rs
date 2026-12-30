@@ -619,6 +619,126 @@ fn by_a_reader(action: Action, id: Id, text: &str) -> Event {
     })
 }
 
+#[test]
+fn a_paste_at_the_pointer_takes_its_turn_between_keys() {
+    let name = Name::default();
+    let mut stage = name.open();
+    let at = stage.part("control").left_center() + vec2(3.0, 0.0);
+    stage.point(at);
+    let paste = |text: &str| Event::MiddleClickPaste {
+        pos: at,
+        text: text.to_owned(),
+    };
+    stage.frame(
+        50.0,
+        vec![text("z"), paste("a\r\nb"), enter(), text("!"), paste("c")],
+    );
+    assert_eq!(
+        name.events.take(),
+        [
+            changed("z"),
+            changed("a bz"),
+            InputEvent::Submit,
+            changed("a b!z"),
+            changed("ca b!z")
+        ]
+    );
+    assert_eq!(*name.value.borrow(), "ca b!z");
+
+    let notes = Notes::default();
+    let mut stage = notes.open();
+    stage.frame(0.0, vec![text("one\ntwo")]);
+    notes.events.take();
+    let pos = stage.part("control").left_center() + vec2(3.0, 5.0);
+    stage.point(pos);
+    stage.frame(
+        50.0,
+        vec![
+            Event::MiddleClickPaste {
+                pos,
+                text: "a".to_owned(),
+            },
+            text("!"),
+        ],
+    );
+    let expected = ["one\natwo", "one\na!two"].map(|s| TextareaEvent::ValueChange(s.to_owned()));
+    assert_eq!(notes.events.take(), expected);
+}
+
+#[test]
+fn a_middle_paste_into_an_unfocused_field_takes_the_focus_for_the_following_keys() {
+    let name = Name::default();
+    let mut stage = name.open();
+    stage.click(pos2(20.0, 20.0));
+    let pos = stage.part("control").center();
+    stage.point(pos);
+    let paste = Event::MiddleClickPaste {
+        pos,
+        text: "a".to_owned(),
+    };
+    stage.frame(50.0, vec![text("before"), paste, text("!")]);
+    assert_eq!(name.events.take(), [changed("a"), changed("a!")]);
+    assert_eq!(stage.focused(), Some(stage.id_of("control")));
+}
+
+#[test]
+fn a_paste_that_moves_the_focus_does_not_copy_the_following_letters_to_both_fields() {
+    for reverse in [false, true] {
+        let plain = RefCell::new(String::new());
+        let password = RefCell::new(String::new());
+        let at = Cell::new(Pos2::ZERO);
+        let mut stage = Stage::open(|ui| {
+            let name = |ui: &mut Ui| show(ui, "Name", InputKind::Text, &mut plain.borrow_mut());
+            if !reverse {
+                name(ui);
+            }
+            let input = Input::new(&mut password.borrow_mut())
+                .label("Key")
+                .kind(InputKind::Password)
+                .show(ui);
+            at.set(input.response.rect.center());
+            if reverse {
+                name(ui);
+            }
+        });
+        stage.key(Key::Tab);
+        if reverse {
+            stage.key(Key::Tab);
+        }
+        stage.point(at.get());
+        let paste = Event::MiddleClickPaste {
+            pos: at.get(),
+            text: "a".to_owned(),
+        };
+        stage.frame(50.0, vec![text("before"), paste, text("!")]);
+        assert_eq!(*password.borrow(), "a!");
+        assert_eq!(*plain.borrow(), "before");
+        stage.frame(0.0, vec![text("?")]);
+        assert_eq!(*password.borrow(), "a!?");
+    }
+}
+
+#[test]
+fn each_value_from_a_screen_reader_takes_its_turn() {
+    for focused in [true, false] {
+        let name = Name::default();
+        let mut stage = name.open();
+        let id = stage.id_of("control");
+        let set = |value| by_a_reader(Action::SetValue, id, value);
+        if !focused {
+            stage.click(pos2(20.0, 20.0));
+        }
+        stage.frame(50.0, vec![set("a"), enter(), set("b\r\nc"), set("")]);
+        let mut expected = vec![changed("a")];
+        if focused {
+            expected.push(InputEvent::Submit);
+        }
+        expected.extend([changed("b c"), changed("")]);
+        assert_eq!(name.events.take(), expected);
+        assert_eq!(stage.focused().is_some(), focused);
+    }
+}
+
 type Way<'a> = &'a dyn Fn(&Stage<'_>) -> Event;
 
 #[test]

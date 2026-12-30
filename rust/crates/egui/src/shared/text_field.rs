@@ -9,7 +9,7 @@ use core::time::Duration;
 use std::cell::RefCell;
 use std::sync::Arc;
 
-use egui::accesskit::{self, Invalid};
+use egui::accesskit::{self, Action, ActionData, Invalid};
 use egui::containers::scroll_area::ScrollBarVisibility;
 use egui::epaint::text::PASSWORD_REPLACEMENT_CHAR;
 use egui::layers::ShapeIdx;
@@ -37,7 +37,7 @@ use crate::theme::{TextStyle, Theme, color32};
 use memory::{Follows, Memory, Scrolled, Whose};
 use pointer::Pointer;
 pub(crate) use typing::Step;
-use typing::{Buffer, Composition, Steps, changes_the_text, is_enter, is_said_by, on_one_line, submit};
+use typing::{Buffer, Composition, Mark, Steps, changes_the_text, is_enter, is_said_by, marker, on_one_line};
 
 /// How wide the caret is. No contract says so, and a line is 1 wide then.
 const CARET: f32 = 1.0;
@@ -188,9 +188,10 @@ impl TextField<'_> {
     /// Draws the text, and takes what the user types.
     fn edit(&mut self, ui: &mut Ui, id: Id, rect: Rect, mut memory: Memory, states: &mut States) -> Typed {
         let ctx = ui.ctx().clone();
-        let steps = RefCell::new(Steps::new(self.value));
+        let mut steps = Steps::new(self.value);
         let pointer = Pointer::of(ui, id, rect, &mut memory.press);
         let is_editable = !self.disabled && !self.read_only && ui.is_enabled();
+        pointer.register_paste(&ctx, id, is_editable);
         let takes_keys = !self.disabled && ui.is_enabled() && ctx.memory(|memory| memory.has_focus(id));
         if !is_editable {
             memory.interrupt(&ctx);
@@ -201,8 +202,12 @@ impl TextField<'_> {
         inside.disabled = self.disabled;
         let mut inside = ui.new_child(inside);
 
-        let keys = takes_keys.then_some(&mut memory.composition);
-        let events = self.change_events(&ctx, id, keys, pointer);
+        let restore = inside
+            .is_enabled()
+            .then(|| Pointer::before_paste(&ctx, id))
+            .flatten();
+        let events = self.change_events(&inside, id, &mut memory, &mut steps);
+        let steps = RefCell::new(steps);
         let mut response = match self.lines {
             Lines::One { .. } => {
                 self.text_edit(&mut inside, id, rect, &mut memory, &steps, pointer)
@@ -212,6 +217,11 @@ impl TextField<'_> {
         };
         if let Some(events) = events {
             ctx.input_mut(|input| input.events = events);
+        }
+        if let Some(target) = restore {
+            ctx.memory_mut(|memory| memory.request_focus(target));
+            ctx.request_discard("the focus moved with a middle paste");
+            ctx.request_repaint();
         }
 
         let mut steps = steps.into_inner();
@@ -266,7 +276,9 @@ impl TextField<'_> {
             // egui does so behind each event that has changed the text.
             steps.borrow_mut().see(buffer.as_str());
             // The letters get their colour when they are painted, so that another theme lays out nothing anew.
-            lay_out(ui, buffer.as_str(), text, lines, width)
+            let galley = lay_out(ui, buffer.as_str(), text, lines, width);
+            steps.borrow_mut().galley = Some(Arc::clone(&galley));
+            galley
         };
         let (mut unchanged, mut changing);
         let buffer: &mut dyn TextBuffer = if self.read_only {
@@ -309,6 +321,7 @@ impl TextField<'_> {
         let from = next_shape(&ctx, ui.layer_id());
         let output = pointer.draw(&ctx, || edit.show(ui));
 
+        memory.origin = Some(output.galley_pos);
         let response = output.response.response;
         // Of a text that scrolls, the paddings above and below stay free.
         let inner = place.shrink2(padding);
@@ -459,27 +472,25 @@ impl TextField<'_> {
     /// Without the focus, there is no composition. A text can still come from a screen reader, and from a press with
     /// the wheel of a mouse.
     fn change_events(
-        &self,
-        ctx: &Context,
+        &mut self,
+        ui: &Ui,
         id: Id,
-        mut composition: Option<&mut Composition>,
-        pointer: Pointer,
+        memory: &mut Memory,
+        steps: &mut Steps,
     ) -> Option<Vec<Event>> {
+        if !ui.is_enabled() {
+            return None;
+        }
+        let ctx = ui.ctx();
         let events = ctx.input(|input| input.events.clone());
         let is_one = matches!(self.lines, Lines::One { .. });
+        let mut focused = ctx.memory(|memory| memory.has_focus(id));
         // An Enter that has just brought the focus here was meant for something else.
-        let submits = is_one && !self.read_only && ctx.memory(|memory| memory.had_focus_last_frame(id));
+        let mut submits = is_one && !self.read_only && ctx.memory(|memory| memory.had_focus_last_frame(id));
         let mut changed = Vec::with_capacity(events.len());
         for (index, event) in events.iter().enumerate() {
-            // egui looks at this event even when the pointer state is hidden from it.
-            if matches!(event, Event::MiddleClickPaste { pos, .. } if !pointer.area.contains(*pos)) {
-                continue;
-            }
-            let is_said = is_said_by(event, events.get(index + 1)) || *event == submit();
-            let is_lost = composition
-                .as_ref()
-                .is_some_and(|composition| composition.is_lost);
-            let is_lost = is_lost && matches!(event, Event::Ime(_));
+            let is_said = is_said_by(event, events.get(index + 1)) || *event == marker();
+            let is_lost = memory.composition.is_lost && matches!(event, Event::Ime(_));
             if is_said || is_lost || self.read_only && changes_the_text(event) {
                 continue;
             }
@@ -488,19 +499,61 @@ impl TextField<'_> {
             } else {
                 Some(event.clone())
             };
-            let Some(event) = event else {
+            let Some(mut event) = event else {
                 continue;
             };
-            if composition
-                .as_mut()
-                .is_some_and(|composition| composition.takes(&event))
+            // egui takes only the first middle paste, after all the keys. Instead move the caret in its
+            // turn, then let egui paste normally. The press is where the text was seen, also when scrolled.
+            if let Event::MiddleClickPaste { pos, text } = event {
+                let Some(target) = Pointer::paste_target(ctx, pos) else {
+                    continue;
+                };
+                if target != id {
+                    // The following keys belong to that field, even if it has yet to be drawn.
+                    focused = false;
+                    continue;
+                }
+                let from_window = ctx.layer_transform_from_global(ui.layer_id());
+                let pos = from_window.map_or(pos, |transform| transform * pos);
+                let origin = memory.origin.unwrap_or(ui.max_rect().min + self.look.padding);
+                ctx.memory_mut(|memory| {
+                    memory.request_focus(id);
+                    memory.interrupt_ime();
+                });
+                focused = true;
+                submits = is_one;
+                changed.push(steps.mark(Mark::Point(pos - origin)));
+                event = Event::Paste(text);
+            }
+            // egui takes only the last SetValue, before all the keys. With the focus it is a replacement
+            // of everything. Without it the editor takes no keys, so note each value before the layout.
+            if let Event::AccessKitActionRequest(request) = &mut event
+                && request.action == Action::SetValue
+                && request.target_node == id.accesskit_id()
+                && request.target_tree == accesskit::TreeId::ROOT
+                && let Some(ActionData::Value(value)) = &request.data
+                && !self.read_only
             {
+                if focused {
+                    changed.push(steps.mark(Mark::All));
+                    request.action = Action::ReplaceSelectedText;
+                } else {
+                    self.value.clone_from(&value.to_string());
+                    steps.see(self.value);
+                    let end = egui::text::CCursorRange::select_all_str(self.value).primary;
+                    memory
+                        .edit
+                        .cursor
+                        .set_char_range(Some(egui::text::CCursorRange::one(end)));
+                }
+            }
+            if !focused || memory.composition.takes(&event) {
                 continue;
             }
             let is_enter = is_enter(&event);
             changed.push(event);
             if submits && is_enter {
-                changed.push(submit());
+                changed.push(steps.mark(Mark::Submit));
             }
         }
         if changed == events {

@@ -200,8 +200,9 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   the same name, place and text. Setting a different password from the application ends the history with either
   kind of id, but keeps the caret.
 - What the user does comes out as a list of `Step`s, in its order: egui goes through the events by itself, and `Buffer`
-  notes the text behind each. `change_events` takes out what the field must not see, puts `submit()` behind each Enter
-  that submits, and gives every event back afterwards. A new way to bring in a text goes through `on_one_line` too.
+  notes the text behind each. `change_events` takes out what the field must not see, marks an Enter that submits,
+  the place of a middle paste and what a screen reader replaces, and gives every event back afterwards. A new way
+  to bring in a text goes through `on_one_line` too.
 - `Composition` follows the word of an input method. It ends with a `Commit`, and also when its letters are no longer
   selected, when the application sets another text and when the field becomes read-only. The first Enter behind its end
   in the same frame, and each one while it goes on, belongs to it: it submits nothing and adds no line.

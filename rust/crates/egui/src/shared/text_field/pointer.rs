@@ -7,6 +7,10 @@ use egui::{Context, Event, Id, Pos2, Rect, Response, SurrenderFocusOn, Ui, Vec2}
 /// of Input and Textarea do not repeat it, because both are larger where they are of any use.
 const LEAST: f32 = 24.0;
 
+/// Where a middle click will paste. The field with the focus may be drawn before this one.
+#[derive(Clone, Copy)]
+struct PasteArea(Rect);
+
 /// Where a button of the mouse went down that is still held.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Press {
@@ -19,7 +23,7 @@ pub(super) struct Press {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Pointer {
     /// The press area in the window, for events with a position of their own.
-    pub area: Rect,
+    area: Rect,
     /// It is in the press area, or went down there and has not let go yet.
     is_inside: bool,
     is_foreign: bool,
@@ -73,6 +77,38 @@ impl Pointer {
             ctx.memory_mut(|memory| memory.surrender_focus(id));
         }
         now
+    }
+
+    pub fn register_paste(self, ctx: &Context, id: Id, editable: bool) {
+        let area = if editable { self.area } else { Rect::NOTHING };
+        super::super::kept::keep(ctx, id, PasteArea(area));
+    }
+
+    pub fn paste_target(ctx: &Context, pos: Pos2) -> Option<Id> {
+        let hits = ctx.interaction_snapshot(|hits| hits.contains_pointer.clone());
+        hits.into_iter().find(|&id| {
+            super::super::kept::kept::<PasteArea>(ctx, id).is_some_and(|area| area.0.contains(pos))
+        })
+    }
+
+    /// When the target of a middle paste was drawn first, the field that had the focus still needs it
+    /// to take the keys before the paste. Return the target to give the focus back to afterwards.
+    pub fn before_paste(ctx: &Context, id: Id) -> Option<Id> {
+        let focused = ctx.memory(|memory| memory.had_focus_last_frame(id).then(|| memory.focused()))??;
+        if focused == id {
+            return None;
+        }
+        let pos = ctx.input(|input| {
+            input.events.iter().skip(1).find_map(|event| match event {
+                Event::MiddleClickPaste { pos, .. } => Some(*pos),
+                _ => None,
+            })
+        })?;
+        if Self::paste_target(ctx, pos) != Some(focused) {
+            return None;
+        }
+        ctx.memory_mut(|memory| memory.request_focus(id));
+        Some(focused)
     }
 
     /// Draws the `TextEdit`. A pointer that is not meant for it is not there for that long.
