@@ -266,6 +266,28 @@ fn it_moves_without_motion() {
     assert_eq!(places(&stage), rest, "and back in one frame");
 }
 
+/// The application gives the focus, and nothing else asks for a frame.
+#[test]
+fn where_egui_draws_once_it_asks_for_the_frame_in_which_the_row_is_right() {
+    let page = Page::new(160.0, 0);
+    let mut stage = page.stage(1);
+    stage.wait(300.0);
+    assert!(stage.is_at_rest());
+    stage
+        .ctx
+        .memory_mut(|memory| memory.request_focus(Id::unique("b5")));
+    let mut frames = 0;
+    loop {
+        stage.frame(16.0, Vec::new());
+        frames += 1;
+        if whole(&stage).contains(&"b5") || stage.is_at_rest() {
+            break;
+        }
+    }
+    assert_whole(&stage, "b5", "it came to rest");
+    assert!(frames <= 2, "{frames}");
+}
+
 #[test]
 fn a_group_with_room_does_not_move_at_all() {
     for (width, before) in [(600.0, 0), (600.0, 3), (600.0, 6), (380.0, 3)] {
@@ -465,7 +487,10 @@ fn a_pressed_button_that_is_cut_comes_into_sight_when_the_group_gets_another_wid
         assert_eq!(cut_ones(&stage)[0].0, name);
         page.width.set(150.0);
         stage.frame(16.0, Vec::new());
-        stage.frame(16.0, Vec::new());
+        if passes == 1 {
+            assert_eq!(stage.next_frame(), Some(0.0), "it asks for the next frame");
+            stage.frame(16.0, Vec::new());
+        }
         assert_eq!(stage.focus(), Some(control(name)));
         assert_whole(&stage, name, &format!("{passes} passes"));
     }

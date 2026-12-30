@@ -349,6 +349,12 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   `draw_content` will find them, so a group that gets another width is right at once. It counts only for the pass in which
   the width changes, because nobody can work out exactly how wide a text gets. An icon Button gets no narrower: what has
   no room ends at the frame.
+- Where the Buttons have no room even so, the row begins at the start of the frame and is cut at its end, as in a browser.
+  `RowSight` moves all of it, the texts and the Input too, as far as it takes to show the Button with the focus with its
+  line, or the Input. It goes back when neither has the focus. A panel that one of the Buttons has opened counts as that
+  Button. While the pointer holds something in the frame, nothing moves, and a Button that the pointer has pressed stays
+  where it is, also when it is cut: a second press in the same place would else meet another one. The page around the
+  group is asked to show no more than the frame (`frame` of `ButtonRoom`).
 - The Buttons stand in a `Ui` of their own, so an icon or a text that comes beside them leaves their ids alone.
 - What has something on a fill and can stand in a disabled Field calls `dimmed_with(ui, field.disabled)`, as Toggle Group
   does. Badge and Tabs do not: they are no control of a Field, and egui dims each of their shapes alone there.
