@@ -94,6 +94,66 @@ test("the placeholder is not the name, and the texts of a group come before that
   })
 })
 
+/** What an input method does: a text in work, the key that ends it, and the text that it leaves. */
+async function inputMethod(page: Page) {
+  const session = await page.context().newCDPSession(page)
+  return {
+    compose: async (text: string) => {
+      const at = text.length
+      await session.send("Input.imeSetComposition", { text, selectionStart: at, selectionEnd: at })
+      await draw(page)
+    },
+    enter: () =>
+      session.send("Input.dispatchKeyEvent", {
+        type: "rawKeyDown",
+        key: "Enter",
+        code: "Enter",
+        windowsVirtualKeyCode: 229,
+      }),
+    commit: async (text: string) => {
+      await session.send("Input.insertText", { text })
+      await draw(page)
+    },
+  }
+}
+
+test("the Enter that ends a composition adds no line to a Textarea, and the next one does", async ({
+  open,
+}) => {
+  await open("Textarea", { with: { label: "Notes" } }, async (page) => {
+    await field(page).focus()
+    const method = await inputMethod(page)
+    await method.compose("か")
+    await method.enter()
+    await method.commit("か")
+    expect(await field(page).inputValue()).toBe("か")
+    await page.keyboard.press("Enter")
+    await draw(page)
+    expect(await field(page).inputValue()).toBe("か\n")
+  })
+})
+
+test("another text of the application during a composition is whole, and submits nothing", async ({
+  open,
+}) => {
+  await open("Input", { with: { label: "Name", value: "ab" } }, async (page) => {
+    await field(page).focus()
+    await page.keyboard.press("End")
+    const method = await inputMethod(page)
+    await method.compose("か")
+    await set(page, { value: "a😀" })
+    await draw(page)
+    expect(await field(page).inputValue()).toBe("a😀")
+    await method.enter()
+    expect((await events(page)).filter(([name]) => name === "onSubmit")).toEqual([])
+    await page.keyboard.type("x")
+    await draw(page)
+    expect(await field(page).inputValue()).toBe("a😀x")
+    await page.keyboard.press("Enter")
+    expect((await events(page)).filter(([name]) => name === "onSubmit")).toEqual([["onSubmit"]])
+  })
+})
+
 test("a composition tells its text as it goes, and its Enter submits nothing", async ({ open }) => {
   await open("Input", { with: { label: "Name" } }, async (page) => {
     await field(page).focus()

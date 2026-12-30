@@ -289,6 +289,38 @@ for (const name of BOTH) {
       })
     })
 
+    test("is changed without a caret inside a character that one sees as one", async ({ open }) => {
+      // Two halves, and a family of three with what joins them.
+      for (const [emoji, inside] of [
+        ["😀", 1],
+        ["👩‍👩‍👧", 3],
+      ] as const)
+        await open("rewritten", { with: { kind, text: "a".repeat(1 + inside) } }, async (page) => {
+          await field(page).focus()
+          await page.keyboard.press("End")
+          await set(page, { text: `a${emoji}b` })
+          const behind = 1 + emoji.length
+          expect(await held(page)).toEqual({ value: `a${emoji}b`, from: behind, to: behind })
+          await type(page, "x")
+          expect((await held(page)).value).toBe(`a${emoji}xb`)
+        })
+    })
+
+    for (const change of [{ readOnly: true }, { disabled: true }])
+      test(`is not taken back by an undo once it is ${Object.keys(change)[0]}`, async ({ open }) => {
+        await open(name, { with: { label } }, async (page) => {
+          await field(page).focus()
+          await type(page, "one")
+          await set(page, change)
+          const before = await events(page)
+          await page.keyboard.press("ControlOrMeta+z")
+          await page.evaluate(() => document.execCommand("undo"))
+          await draw(page)
+          expect((await held(page)).value).toBe("one")
+          expect(await events(page)).toEqual(before)
+        })
+      })
+
     test("does not take the focus when the application changes it", async ({ open }) => {
       await open("rewritten", { with: { kind, text: "one" } }, async (page) => {
         await set(page, { text: "two" })
@@ -536,6 +568,34 @@ test.describe("an Input", () => {
         await type(page, "1,5")
         expect(await optionsNow(page), kind).toMatchObject({ value: "1,5" })
       })
+  })
+
+  test("keeps its text, the focus and the selection when its kind changes, and no undo shows a password", async ({
+    open,
+  }) => {
+    for (const [from, to] of [
+      ["password", "text"],
+      ["text", "password"],
+      ["text", "email"],
+    ])
+      await open("Input", { with: { label, kind: from } }, async (page) => {
+        await field(page).focus()
+        await type(page, "secret")
+        await field(page).evaluate((element: HTMLInputElement) => element.setSelectionRange(1, 3))
+        await set(page, { kind: to })
+        expect(await held(page), `${from} to ${to}`).toEqual({ value: "secret", from: 1, to: 3 })
+        expect(await isFocused(page)).toBe(true)
+      })
+    await open("Input", { with: { label, kind: "password" } }, async (page) => {
+      await field(page).focus()
+      await type(page, "secret")
+      await set(page, { kind: "text", value: "" })
+      for (let time = 0; time < 3; time++) {
+        await page.keyboard.press("ControlOrMeta+z")
+        await draw(page)
+        expect((await held(page)).value).toBe("")
+      }
+    })
   })
 
   test("keeps its text and the focus when a password is shown", async ({ open }) => {
@@ -918,6 +978,59 @@ test.describe("an Input in an Input Group", () => {
       expect(await held(page)).toEqual({ value: "25.00", from: 2, to: 2 })
       await type(page, "9")
       expect((await held(page)).value).toBe("259.00")
+    })
+  })
+})
+
+test.describe("a press on a text of an Input Group", () => {
+  test("leaves a caret, also when nobody was there before or all of the text was selected", async ({
+    open,
+  }) => {
+    await open("input-in-a-group", {}, async (page) => {
+      const isCaret = async () => {
+        const { from, to } = await held(page)
+        return (await isFocused(page)) && from === to
+      }
+      await click(page, "label")
+      expect(await isCaret()).toBe(true)
+      await page.keyboard.press("ControlOrMeta+a")
+      await page.keyboard.press("Tab")
+      expect(await isFocused(page)).toBe(false)
+      await click(page, "label")
+      expect(await isCaret()).toBe(true)
+    })
+  })
+})
+
+test.describe("another Input in the place of the one in a group", () => {
+  const offsetOf = async (page: Page) => {
+    const [moved] = await styleOf(page, "other", "translate")
+    return moved === "none" ? 0 : parseFloat(moved!)
+  }
+
+  test("does not go on with the movement of the first one", async ({ open }) => {
+    for (const invalid of [false, true])
+      await open("input-in-a-group", {}, async (page) => {
+        await set(page, { own: { invalid: true } })
+        await wait(page, 75)
+        expect(await offsetOf(page)).toBeCloseTo(-6, 2)
+        await set(page, { which: 2, own: { invalid } })
+        expect(await offsetOf(page)).toBe(0)
+        await wait(page, 75)
+        expect(await offsetOf(page)).toBe(0)
+        expect(await statesOf(page, "other")).toEqual(invalid ? ["error"] : [])
+      })
+  })
+
+  test("stands still with the error that it starts with, and moves for its next one", async ({ open }) => {
+    await open("input-in-a-group", {}, async (page) => {
+      await set(page, { which: 2, own: { invalid: true } })
+      await wait(page, 75)
+      expect(await offsetOf(page)).toBe(0)
+      await set(page, { own: { invalid: false } })
+      await set(page, { own: { invalid: true } })
+      await wait(page, 75)
+      expect(await offsetOf(page)).toBeCloseTo(-6, 2)
     })
   })
 })

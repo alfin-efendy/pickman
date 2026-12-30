@@ -53,7 +53,7 @@ export type TextField = {
   readonly isInvalid: boolean
   /** Disabled by itself, by a Field or by a `<fieldset>`. */
   readonly isOff: boolean
-  /** Gives it the focus, with the caret where that was last. */
+  /** Gives it the focus with a caret where that was last, and never with a selection. */
   focus(): void
 }
 
@@ -64,6 +64,18 @@ const heldBy = (element: Field, text: string): string =>
 const rootOf = (element: Element) => element.getRootNode() as Document | ShadowRoot
 const hasFocus = (element: Element): boolean => rootOf(element).activeElement === element
 
+const characters = new Intl.Segmenter()
+
+/**
+ * The same place in another text, or behind the character that lies there now, such as an emoji: the next letter
+ * would split it. The end when the text is shorter.
+ */
+function placeIn(text: string, at: number): number {
+  const there = characters.segment(text).containing(at)
+  if (!there) return text.length
+  return there.index === at ? at : there.index + there.segment.length
+}
+
 /** Shows a text. The caret of the user stays, or stands at the end when the text is shorter now. */
 function write(element: Field, text: string): void {
   const next = heldBy(element, text)
@@ -72,7 +84,9 @@ function write(element: Field, text: string): void {
   const { selectionStart, selectionEnd, selectionDirection } = element
   element.value = next
   // Safari would give the focus to a field whose selection is set.
-  if (hasFocus(element)) element.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? "none")
+  if (!hasFocus(element)) return
+  const [from, to] = [placeIn(next, selectionStart ?? 0), placeIn(next, selectionEnd ?? 0)]
+  element.setSelectionRange(from, to, selectionDirection ?? "none")
 }
 
 /** Each document and shadow root in which an element stands. */
@@ -211,7 +225,13 @@ export function textField(options: TextFieldOptions): TextField {
     get isOff() {
       return isOff
     },
-    focus: () => element?.focus(),
+    focus() {
+      if (!element) return
+      // Safari selects all of the text, and every browser what was selected when the focus left.
+      const caret = element.selectionEnd
+      element.focus()
+      if (hasFocus(element)) element.setSelectionRange(caret, caret)
+    },
   }
 }
 

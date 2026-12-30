@@ -10,7 +10,7 @@ export type InputInGroup = {
   readonly isInvalid: boolean
   /** Whether it is disabled, by itself, by the Field around the group or by a `<fieldset>`. */
   readonly isOff: boolean
-  /** Gives it the focus, with the caret where that was last. Does nothing while it is disabled. */
+  /** Gives it the focus with a caret where that was last, never with a selection. Nothing while it is disabled. */
   focus(): void
 }
 

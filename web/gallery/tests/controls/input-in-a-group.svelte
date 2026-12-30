@@ -16,12 +16,14 @@
     /** Whether a Field around the group has an error, and whether it is disabled. */
     fieldError?: boolean
     fieldDisabled?: boolean
+    /** Another number puts another Input in the place of this one. */
+    which?: number
     /** The options of the Input. */
     own?: ComponentProps<typeof Input>
     onPress?: () => void
   }
 
-  let { fieldError = false, fieldDisabled = false, own = {}, onPress }: Props = $props()
+  let { fieldError = false, fieldDisabled = false, which = 1, own = {}, onPress }: Props = $props()
 
   setFieldScope({
     get error() {
@@ -47,6 +49,7 @@
   padding="2 * var(--pm-space-s16)"
   isFocused={input?.isFocused}
   isInvalid={input?.isInvalid}
+  source={input}
   isOff={input?.isOff}
 >
   {#snippet children(frame)}
@@ -55,7 +58,9 @@
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <span id="in-front" data-part="label" {...leads}>$</span>
       <GroupedInput bind:input description="in-front">
-        <Input label="Daily limit" value="25.00" {...own} />
+        {#key which}
+          <Input label="Daily limit" value="25.00" {...own} />
+        {/key}
       </GroupedInput>
       <BesideTheInput isOff={input?.isOff ?? false}>
         <Button data-part="reset" size="sm" label="Reset" {onPress} />

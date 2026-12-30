@@ -34,6 +34,11 @@
     isFocused?: boolean | undefined
     /** Whether it has an error, of its own or of a Field. The frame moves when this becomes true. */
     isInvalid?: boolean | undefined
+    /**
+     * Whose error that is, where this may change: the Input in a group. Another one does not go on with the movement
+     * of the one before, and stands still with the error that it starts with.
+     */
+    source?: unknown
     /** Whether it is disabled, by itself or by a Field. A Field dims all that stands in it, so the frame does not. */
     isOff?: boolean | undefined
     /** What the application gives the element. `frame.style` holds it too. */
@@ -48,6 +53,7 @@
     padding,
     isFocused = false,
     isInvalid = false,
+    source,
     isOff = false,
     style,
     children,
@@ -67,13 +73,14 @@
     return from + (to - from) * (at - last)
   })
 
-  let hadError = untrack(() => isInvalid)
+  let before = untrack(() => ({ source, isInvalid }))
   $effect(() => {
-    if (isInvalid && !hadError) {
+    if (source !== before.source) way.jump(1)
+    else if (isInvalid && !before.isInvalid) {
       way.jump(0)
       way.to(1, motion.x.transition)
     }
-    hadError = isInvalid
+    before = { source, isInvalid }
   })
 
   const listens: Attachment<HTMLElement> = (element) => {
