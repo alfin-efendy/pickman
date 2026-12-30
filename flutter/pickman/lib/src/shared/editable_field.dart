@@ -1,0 +1,381 @@
+/// What an Input and a Textarea share: a text that the user edits, which belongs to the application.
+library;
+
+import 'dart:math' as math;
+import 'dart:ui' show BoxHeightStyle;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import '../theme/theme.dart';
+import 'entry_report.dart';
+import 'field_scope.dart';
+import 'input_group_scope.dart';
+import 'label_name.dart';
+import 'look.dart';
+import 'part.dart';
+import 'text_frame.dart';
+import 'text_style.dart';
+
+/// What the text of an [EditableField] is drawn with, from the look file of its component.
+typedef EditableLook = ({
+  LookText text,
+  Color textColor,
+  LookText placeholder,
+  Color placeholderColor,
+  Color caret,
+  Color selection,
+});
+
+/// How many rows of text a field shows at least and at most.
+typedef Rows = ({int least, int most});
+
+/// A text field on Flutter's [EditableText], with the frame of the kit around it, or with none in an Input
+/// Group. It adds to that:
+///
+/// - the text of the application: what the user changes is told, and the next frame shows [value] again;
+/// - a press, a double and a triple one, a long one and a drag, anywhere in the frame;
+/// - the name and the states for a screen reader, with what a Field, a Label and an Input Group say;
+/// - Enter, which submits only when an input method does not need it.
+///
+/// It has no handles and no toolbar. Both are given to the [EditableText] in here, and both of its
+/// callers get them from here.
+class EditableField extends StatefulWidget {
+  const EditableField({
+    super.key,
+    required this.component,
+    required this.frame,
+    required this.look,
+    required this.label,
+    required this.value,
+    required this.onValueChange,
+    required this.placeholder,
+    required this.readOnly,
+    required this.invalid,
+    required this.disabled,
+    required this.focusNode,
+    this.rows,
+    this.keyboard = TextInputType.text,
+    this.action = TextInputAction.done,
+    this.isObscured = false,
+    this.isCorrected = true,
+    this.onSubmit,
+  });
+
+  /// The name of the component, for what development builds report.
+  final String component;
+
+  final TextFrameLook frame;
+  final EditableLook look;
+
+  final String? label;
+  final String value;
+  final ValueChanged<String>? onValueChange;
+  final String? placeholder;
+  final bool readOnly;
+  final bool invalid;
+  final bool disabled;
+  final FocusNode? focusNode;
+
+  /// Null for a text of one line, in which Enter submits.
+  final Rows? rows;
+
+  /// The keyboard on the screen, and what its Enter says.
+  final TextInputType keyboard;
+  final TextInputAction action;
+
+  /// Shows a dot for each letter, and keeps the text from the memory of the keyboard.
+  final bool isObscured;
+
+  /// Whether the system may correct what is typed, and set other dashes and quotes.
+  final bool isCorrected;
+
+  final VoidCallback? onSubmit;
+
+  @override
+  State<EditableField> createState() => _EditableFieldState();
+}
+
+class _EditableFieldState extends State<EditableField>
+    implements TextSelectionGestureDetectorBuilderDelegate {
+  late final _text = TextEditingController(text: _valueShown);
+  late final _gestures = TextSelectionGestureDetectorBuilder(delegate: this);
+
+  FocusNode? _own;
+  FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
+
+  GroupedInput? _group;
+  var _isDisabled = false;
+
+  @override
+  final editableTextKey = GlobalKey<EditableTextState>();
+
+  @override
+  bool get forcePressEnabled => defaultTargetPlatform == TargetPlatform.iOS;
+
+  @override
+  bool get selectionEnabled => !_isDisabled;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_changed);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final group = InputGroupScope.of(context);
+    if (group != _group) _group?.leave(this);
+    _group = group;
+  }
+
+  @override
+  void didUpdateWidget(EditableField before) {
+    super.didUpdateWidget(before);
+    if (before.focusNode == widget.focusNode) return;
+    (before.focusNode ?? _own)?.removeListener(_changed);
+    _focus.addListener(_changed);
+  }
+
+  @override
+  void deactivate() {
+    _group?.leave(this);
+    super.deactivate();
+  }
+
+  @override
+  void dispose() {
+    _focus.removeListener(_changed);
+    _own?.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
+
+  /// The text of the application, as this field can show it.
+  String get _valueShown => widget.rows == null
+      ? widget.value.replaceAll(_lineEnd, ' ')
+      : widget.value;
+
+  /// Shows the text of the application, where it is not what stands here. The caret stays where it is, or
+  /// goes to the end of a text that is shorter than that.
+  void _follow() {
+    final value = _valueShown;
+    if (value == _text.text) return;
+    final TextSelection(:baseOffset, :extentOffset) = _text.selection;
+    _text.value = TextEditingValue(
+      text: value,
+      selection: TextSelection(
+        baseOffset: math.min(baseOffset, value.length),
+        extentOffset: math.min(extentOffset, value.length),
+      ),
+    );
+  }
+
+  void _tell(String value) {
+    widget.onValueChange?.call(value);
+    // The next frame shows whether the application follows.
+    if (mounted) setState(() {});
+  }
+
+  /// Enter on the keyboard of the system.
+  void _enter() {
+    final composing = _text.value.composing;
+    final isComposing = composing.isValid && !composing.isCollapsed;
+    _text.clearComposing();
+    if (_isOnPhone) {
+      // As the platform does it. A press on the field brings the keyboard back.
+      SystemChannels.textInput.invokeMethod<void>('TextInput.hide').ignore();
+    } else if (isComposing) {
+      // It has only ended the composition.
+      return;
+    }
+    if (!widget.readOnly) widget.onSubmit?.call();
+  }
+
+  /// The keyboard of a phone keeps the Enter that ends a composition to itself. The one that arrives is
+  /// meant as Enter, although the word at the caret is mostly still in composition, in any language.
+  static bool get _isOnPhone => switch (defaultTargetPlatform) {
+    TargetPlatform.android ||
+    TargetPlatform.iOS ||
+    TargetPlatform.fuchsia => true,
+    TargetPlatform.linux ||
+    TargetPlatform.macOS ||
+    TargetPlatform.windows => false,
+  };
+
+  /// Gives the field the focus with the caret, and brings the keyboard.
+  void _takeCaret() {
+    if (!_isDisabled) editableTextKey.currentState?.requestKeyboard();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final EditableField(:frame, :readOnly, :disabled) = widget;
+    final field = FieldScope.of(context);
+    final name = field.label ?? widget.label;
+    final isInvalid = widget.invalid || field.error != null;
+    _isDisabled = disabled || field.disabled;
+    _focus.canRequestFocus = !_isDisabled;
+    _follow();
+    reportNoName(
+      [
+        widget.component,
+        if (widget.placeholder case final example?) '"$example"',
+      ].join(' '),
+      name,
+      widget.focusNode,
+    );
+
+    final states = {
+      if (_focus.hasFocus && !_isDisabled) LookState.focus,
+      if (isInvalid) LookState.error,
+      if (_isDisabled) LookState.disabled,
+    };
+    final group = _group?..tell(this, states, takeCaret: _takeCaret);
+    final content = Align(
+      alignment: widget.rows == null
+          ? AlignmentDirectional.centerStart
+          : AlignmentDirectional.topStart,
+      heightFactor: 1,
+      child: _content(context),
+    );
+
+    return Part(
+      'control',
+      child: NamedByLabel(
+        control: widget.focusNode,
+        properties: SemanticsProperties(
+          label: name,
+          hint: field.hint,
+          isRequired: field.required ? true : null,
+          validationResult: isInvalid
+              ? SemanticsValidationResult.invalid
+              : SemanticsValidationResult.none,
+        ),
+        child: Semantics(
+          enabled: !_isDisabled,
+          onTap: _isDisabled ? null : _takeCaret,
+          onFocus: _isDisabled ? null : _takeCaret,
+          child: TextFieldTapRegion(
+            child: IgnorePointer(
+              ignoring: _isDisabled,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.text,
+                child: _gestures.buildGestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  child: group == null
+                      ? TextFrame(look: frame, states: states, child: content)
+                      // Its press area is as high as the frame of the group.
+                      : ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: frame.height),
+                          child: content,
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The text, with the placeholder below it while there is none.
+  Widget _content(BuildContext context) {
+    final EditableField(:rows, :look, :placeholder) = widget;
+    // The parent of the text, so that no letter builds the frame again.
+    return ListenableBuilder(
+      listenable: _text,
+      builder: (context, editable) => Stack(
+        children: [
+          if (placeholder != null && _text.text.isEmpty)
+            ExcludeSemantics(
+              child: Part(
+                'placeholder',
+                child: Text(
+                  placeholder,
+                  style: look.placeholder.style.copyWith(
+                    color: look.placeholderColor,
+                  ),
+                  maxLines: rows?.most ?? 1,
+                  softWrap: rows != null,
+                  overflow: TextOverflow.clip,
+                ),
+              ),
+            ),
+          editable!,
+          // The focus belongs to the whole control, so the text itself cannot stand in a part of its own:
+          // the part lies on it, where it can be seen and pressed.
+          const Positioned.fill(
+            child: IgnorePointer(child: Part('text', child: SizedBox.expand())),
+          ),
+        ],
+      ),
+      child: rows?.most == 1
+          ? ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: look.text.lineAt(context)),
+              child: _editable(context),
+            )
+          : _editable(context),
+    );
+  }
+
+  Widget _editable(BuildContext context) {
+    final EditableField(:rows, :look, :isObscured, :isCorrected) = widget;
+    final editable = EditableText(
+      key: editableTextKey,
+      controller: _text,
+      focusNode: _focus,
+      readOnly: widget.readOnly || _isDisabled,
+      // Also while it is read only: the caret moves then too.
+      showCursor: true,
+      style: look.text.style.copyWith(color: look.textColor),
+      cursorColor: look.caret,
+      // Where the caret was, while a finger on the space bar of an iPhone moves it.
+      backgroundCursorColor: look.placeholderColor,
+      selectionColor: _focus.hasFocus ? look.selection : null,
+      // As high as its line, as on the web. Flutter leaves the space above the first line out.
+      selectionHeightStyle: BoxHeightStyle.max,
+      // As wide as its text, and never wider than the room.
+      forceLine: rows != null,
+      minLines: rows?.least,
+      // One of several lines that shows only one is held low by a box around it.
+      maxLines: switch (rows) {
+        null => 1,
+        (least: _, most: 1) => null,
+        (least: _, :final most) => most,
+      },
+      keyboardType: widget.keyboard,
+      textInputAction: widget.action,
+      keyboardAppearance: PmTheme.of(context).mode,
+      obscureText: isObscured,
+      autocorrect: isCorrected,
+      enableSuggestions: isCorrected,
+      smartDashesType: isCorrected ? null : SmartDashesType.disabled,
+      smartQuotesType: isCorrected ? null : SmartQuotesType.disabled,
+      enableIMEPersonalizedLearning: !isObscured,
+      onChanged: _tell,
+      onEditingComplete: _enter,
+      // The detector around the frame hears the pointer, and the frame shows the mouse.
+      rendererIgnoresPointer: true,
+      mouseCursor: MouseCursor.defer,
+    );
+    // Flutter takes the line ends out of a text of one line before it asks any other formatter, and two
+    // words would grow together. This one has to come before that.
+    if (rows == null) editable.inputFormatters!.insert(0, _oneLine);
+    // The caret blinks without drawing the page again.
+    return RepaintBoundary(child: editable);
+  }
+}
+
+final _lineEnd = RegExp('\r\n|[\n\r\v\f\u0085\u2028\u2029]');
+
+/// Makes a space of each line end.
+final _oneLine = FilteringTextInputFormatter.deny(
+  _lineEnd,
+  replacementString: ' ',
+);
