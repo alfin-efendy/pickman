@@ -217,6 +217,7 @@ void _both(Make make) {
       expect(tester.selected, 'b c');
       // Its handles would take the finger.
       await tester.tapAt(const Offset(20, 580));
+      await tester.settleAll();
       await tester.selectWordAt(2.5);
       finger = await tester.startGesture(middle + const Offset(-2, 10));
       await finger.moveBy(const Offset(-2 * letter, 0));

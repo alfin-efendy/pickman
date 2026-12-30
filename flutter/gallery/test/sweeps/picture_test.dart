@@ -3,6 +3,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
@@ -136,6 +137,13 @@ void main() {
       }),
     );
     expect(seen.at(_x, _y), _green);
+  });
+
+  testWidgets('shows a text in the clipboard, which the system tells of', (
+    tester,
+  ) async {
+    final seen = await see(tester, exampleOf((_, _) => const _Pasteable()));
+    expect(seen.at(_x, _y), _blue);
   });
 
   testWidgets('shows all motion at its end', (tester) async {
@@ -288,6 +296,30 @@ void main() {
       );
     });
   }
+}
+
+/// Red until the system says what the clipboard holds, green without a text and blue with one.
+class _Pasteable extends StatefulWidget {
+  const _Pasteable();
+
+  @override
+  State<_Pasteable> createState() => _PasteableState();
+}
+
+class _PasteableState extends State<_Pasteable> {
+  var _color = _red;
+
+  @override
+  void initState() {
+    super.initState();
+    Clipboard.hasStrings().then(
+      (has) => setState(() => _color = has ? _blue : _green),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ColoredBox(color: _color, child: const SizedBox(width: 100, height: 48));
 }
 
 /// A red box that begins at the start of the page and goes 200 to the right, once or for ever.
