@@ -12,6 +12,7 @@ use std::sync::Arc;
 use egui::accesskit::{self, Invalid};
 use egui::containers::scroll_area::ScrollBarVisibility;
 use egui::epaint::text::PASSWORD_REPLACEMENT_CHAR;
+use egui::layers::ShapeIdx;
 use egui::response::Flags;
 use egui::style::{ScrollAnimation, ScrollFadeStyle, ScrollStyle, TextCursorStyle};
 use egui::text::LayoutJob;
@@ -27,7 +28,7 @@ use super::input_group_scope::{InputGroupScope, InputInGroup};
 use super::look::States;
 use super::names::needs_a_name;
 use super::part::{mark, part};
-use super::press::{bring_into_view, take_room};
+use super::press::{bring_into_view, next_shape, take_room};
 use super::text_frame::{TextFrameLook, TextFrameState, text_frame};
 use super::texts::text_job;
 use crate::theme::{TextStyle, Theme, color32};
@@ -300,10 +301,12 @@ impl TextField<'_> {
                 escape: true,
             });
         let ctx = ui.ctx().clone();
+        let from = next_shape(&ctx, ui.layer_id());
         let output = pointer.draw(&ctx, || edit.show(ui));
 
         let response = output.response.response;
-        let inner = response.rect.shrink2(padding);
+        // Of a text that scrolls, the paddings above and below stay free.
+        let inner = place.shrink2(padding);
         let mut shown = Rect::from_min_size(output.galley_pos, output.galley.size());
         let mut name = "text";
         if self.value.is_empty() {
@@ -325,6 +328,10 @@ impl TextField<'_> {
             let row = output.galley.pos_from_cursor(range.primary);
             row.translate(output.galley_pos.to_vec2())
         });
+        if matches!(lines, Lines::Several { .. }) {
+            let is_whole = caret.is_some_and(|row| row.intersect(inner).height() > row.height() - NEARLY);
+            cut(ui, from, inner, is_whole);
+        }
         let is_elsewhere = after != before;
         let edited = Edited {
             caret,
@@ -368,7 +375,6 @@ impl TextField<'_> {
             .min_scrolled_height(0.0)
             .content_margin(0.0)
             .animated(false)
-            // A row that is cut shows that there is more, as in the row of Tabs.
             .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden)
             .vertical_scroll_offset(offset);
         let shown = area.show(ui, |ui| {
@@ -532,6 +538,26 @@ impl TextField<'_> {
         });
         field.announce_with(ui, id, beside.as_deref());
     }
+}
+
+/// Cuts what was painted since `from` above and below `inner`. The place in which the pointer presses the text is
+/// that of the clip of egui, so that one cannot be smaller. A caret stands out of its row a little, and is whole
+/// where the row is.
+fn cut(ui: &Ui, from: ShapeIdx, inner: Rect, has_whole_caret: bool) {
+    let to = next_shape(ui.ctx(), ui.layer_id());
+    ui.ctx().graphics_mut(|graphics| {
+        let shapes = graphics.entry(ui.layer_id());
+        for index in from.0..to.0 {
+            shapes.mutate_shape(ShapeIdx(index), |clipped| {
+                let is_line = matches!(clipped.shape, egui::Shape::LineSegment { .. });
+                if !(is_line && has_whole_caret) {
+                    let clip = &mut clipped.clip_rect;
+                    clip.min.y = clip.min.y.max(inner.top());
+                    clip.max.y = clip.max.y.min(inner.bottom());
+                }
+            });
+        }
+    });
 }
 
 /// What came of the `TextEdit`.

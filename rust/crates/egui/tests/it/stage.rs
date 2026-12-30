@@ -74,6 +74,8 @@ pub struct SeenLine {
     pub points: Vec<Pos2>,
     pub width: f32,
     pub color: Color32,
+    /// Outside of this, nothing of it is seen.
+    pub clip: Rect,
 }
 
 impl SeenLine {
@@ -407,6 +409,7 @@ impl<'a> Stage<'a> {
                 points: points.into_iter().map(|point| transform * point).collect(),
                 width: width * transform.scaling,
                 color,
+                clip: clipped.clip_rect,
             })
         };
         self.shapes.iter().filter_map(line).collect()

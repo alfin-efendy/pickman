@@ -3,7 +3,7 @@
 use std::cell::{Cell, RefCell};
 
 use egui::accesskit::{Invalid, Role};
-use egui::{Event, Key, Modifiers, Rect, ScrollArea, Stroke, Ui, vec2};
+use egui::{Event, Key, Modifiers, Rect, ScrollArea, Stroke, Ui, pos2, vec2};
 use pickman_egui::shared::FieldScope;
 use pickman_egui::theme::color32;
 use pickman_egui::{Button, Textarea, TextareaEvent};
@@ -35,7 +35,7 @@ fn rows(count: usize) -> String {
 /// The place of a row in the window, from 0 on.
 fn row(stage: &Stage<'_>, index: usize) -> Rect {
     let top = stage.text().rect.top() + ROW * index as f32;
-    Rect::from_min_size(egui::pos2(stage.text().rect.left(), top), vec2(1.0, ROW))
+    Rect::from_min_size(pos2(stage.text().rect.left(), top), vec2(1.0, ROW))
 }
 
 fn line(stage: &Stage<'_>) -> Seen {
@@ -362,7 +362,7 @@ fn a_page_that_scrolls_follows_the_caret() {
         enter(&mut stage);
         stage.wait(300.0);
     }
-    let page = Rect::from_min_size(egui::pos2(100.0, 100.0), vec2(600.0, 100.0));
+    let page = Rect::from_min_size(pos2(100.0, 100.0), vec2(600.0, 100.0));
     let last = row(&stage, 5);
     assert!(page.expand(1.0).contains_rect(last), "{last} in {page}");
 }
@@ -429,4 +429,73 @@ fn a_text_that_gets_other_rows_stays_where_the_wheel_has_brought_it() {
     // The next letter brings the caret back.
     stage.frame(0.0, vec![Event::Text("!".to_owned())]);
     assert_the_caret_is_seen(&stage);
+}
+
+#[test]
+fn the_rows_are_cut_at_the_padding_above_and_below() {
+    let notes = RefCell::new(rows(20));
+    let mut stage = Stage::open(|ui| {
+        show(ui, &notes);
+    });
+    let control = stage.part("control");
+    let inner = control.shrink2(vec2(0.0, PADDING));
+    let shown = |stage: &Stage<'_>| stage.text().shown.y_range();
+    assert_eq!(shown(&stage), inner.y_range(), "at the start");
+    // Half a row, so that one is cut at each end.
+    stage.point(control.center());
+    wheel(&mut stage, -30.0);
+    assert_near(row(&stage, 0).top(), inner.top() - 30.0, 1.0);
+    assert_eq!(shown(&stage), inner.y_range(), "in the middle");
+    assert_eq!(
+        stage.seen("text").map(|seen| seen.y_range()),
+        Some(inner.y_range())
+    );
+    wheel(&mut stage, -2000.0);
+    assert_eq!(shown(&stage), inner.y_range(), "at the end");
+
+    // The paddings still take a press, and a selection stands in the rows alone.
+    for at in [
+        control.center_bottom() - vec2(0.0, 3.0),
+        control.center_top() + vec2(0.0, 3.0),
+    ] {
+        stage.click(pos2(20.0, 20.0));
+        assert_eq!(stage.focused(), None);
+        stage.click(at);
+        assert_eq!(stage.focus().as_deref(), Some("control"), "{at}");
+    }
+    stage.frame(0.0, vec![with_command(Key::A)]);
+    assert_eq!(shown(&stage), inner.y_range());
+}
+
+#[test]
+fn a_caret_is_cut_with_its_row_and_whole_in_a_whole_one() {
+    let notes = RefCell::new(rows(20));
+    let mut stage = Stage::open(|ui| {
+        ui.visuals_mut().text_cursor.blink = false;
+        show(ui, &notes);
+    });
+    let control = stage.part("control");
+    let inner = control.shrink2(vec2(0.0, PADDING));
+    stage.key(Key::Tab);
+    let caret = |stage: &Stage<'_>| {
+        let mut lines = stage.lines().into_iter();
+        let line = lines.find(|line| line.width > 0.0);
+        let line = line.unwrap_or_else(|| panic!("there is no caret"));
+        (Rect::from_points(&line.points).y_range(), line.clip.y_range())
+    };
+    let (place, clip) = caret(&stage);
+    // egui itself cuts half a point of it at the end of the text.
+    assert!(
+        clip.min <= place.min && place.max - clip.max <= 0.5,
+        "{place:?} in {clip:?}"
+    );
+    // The last row goes down by half of its height.
+    stage.point(control.center());
+    wheel(&mut stage, 10.0);
+    let (place, clip) = caret(&stage);
+    assert!(
+        place.min < inner.bottom() && place.max > inner.bottom(),
+        "{place:?}"
+    );
+    assert_eq!(clip.max, inner.bottom());
 }
