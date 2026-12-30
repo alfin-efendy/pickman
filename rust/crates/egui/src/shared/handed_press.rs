@@ -90,9 +90,8 @@ pub(crate) fn hand_on(
     let last = before.map(|before| before.of);
     let is_other = last.is_some_and(|last| last.control != of.control);
     let is_called_so = last.is_none_or(|last| last.name == of.name);
-    let is_there = |control: Id| kept::<Here>(ctx, control).is_some_and(|here| here.frame == frame);
     let after = last.filter(|_| is_other).map(|last| last.control);
-    let replaces = is_other && is_called_so && !was_here && !after.is_some_and(is_there);
+    let replaces = is_other && is_called_so && !was_here;
     let now = Stands {
         of,
         takes,

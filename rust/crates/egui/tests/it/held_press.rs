@@ -200,6 +200,38 @@ fn a_press_that_is_held_does_nothing_to_another_record_that_comes_under_the_poin
 }
 
 #[test]
+fn a_new_record_takes_no_press_from_the_one_before_that_has_moved_up() {
+    // Red stood here, and is drawn before the new one now.
+    for passes in [1, 2] {
+        for what in EVERYTHING {
+            for is_at_once in [false, true] {
+                let records = Records::new(&["blue", "red"]);
+                let mut stage = Stage::open(|ui| records.show(ui, what));
+                stage.draws_at_most(passes);
+                let at = Records::point(&stage, what, "red");
+                stage.point(at);
+                stage.frame(10.0, hold(at, false));
+                stage.frame(10.0, Vec::new());
+                *records.names.borrow_mut() = vec!["red", "green"];
+                if !is_at_once {
+                    stage.frame(10.0, Vec::new());
+                }
+                stage.frame(10.0, lift(at, false));
+                stage.rest();
+                // In the frame of letting go, the press is that of the one that the user saw.
+                let wanted: &[&str] = if is_at_once && what != What::Button {
+                    &["red"]
+                } else {
+                    &[]
+                };
+                let case = format!("{what:?}, at once: {is_at_once}, {passes} passes");
+                assert_eq!(records.take(&stage, what), wanted, "{case}");
+            }
+        }
+    }
+}
+
+#[test]
 fn what_changes_in_the_frame_of_letting_go_leaves_the_press_to_what_the_user_saw() {
     let mut wrong = Vec::new();
     for passes in [1, 2] {
