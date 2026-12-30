@@ -473,27 +473,37 @@ fn commit(text: &str) -> Event {
 
 #[test]
 fn an_enter_that_ends_a_composition_submits_nothing() {
+    // For egui, a second one that comes before the first was let go is a repeat, which submits nothing anyway.
     let enter = || key_event(Key::Enter, true, false);
+    let release = || key_event(Key::Enter, false, false);
     for ends in [
         vec![enter(), commit("に")],
         vec![commit("に"), enter()],
         vec![preedit(""), commit("に"), enter()],
+        vec![enter(), preedit(""), commit("に")],
     ] {
         let name = Name::default();
         let mut stage = Stage::open(|ui| name.show(ui, |input| input));
         stage.key(Key::Tab);
         stage.frame(0.0, vec![preedit("n")]);
-        stage.frame(0.0, vec![preedit("に")]);
-        stage.rest();
+        stage.frame(0.0, vec![preedit("ni")]);
+        assert_eq!(name.take_events(), [changed("n"), changed("ni")]);
         // One that only chooses a word leaves the composition as it is.
         stage.frame(0.0, vec![enter()]);
+        stage.frame(0.0, vec![release()]);
+        assert_eq!((name.value(), name.take_events()), ("ni".to_owned(), vec![]));
         stage.frame(0.0, ends.clone());
-        stage.rest();
-        assert!(!name.take_events().contains(&InputEvent::Submit), "{ends:?}");
+        assert_eq!(name.take_events(), [changed("に")], "{ends:?}");
         assert_eq!(name.value(), "に");
-        stage.frame(0.0, vec![key_event(Key::Enter, false, false)]);
+        // While it is held it submits nothing either.
+        stage.frame(50.0, vec![enter()]);
+        stage.frame(0.0, vec![release()]);
+        assert_eq!(name.take_events(), [], "{ends:?}");
         stage.frame(0.0, vec![enter()]);
-        stage.rest();
+        stage.frame(50.0, vec![enter()]);
+        stage.frame(0.0, vec![release()]);
+        assert_eq!(name.take_events(), [InputEvent::Submit], "{ends:?}");
+        stage.key(Key::Enter);
         assert_eq!(name.take_events(), [InputEvent::Submit], "{ends:?}");
     }
 }
@@ -508,8 +518,8 @@ fn a_text_that_the_application_sets_during_a_composition_loses_no_letter() {
     stage.rest();
     stage.frame(0.0, vec![preedit("に")]);
     stage.frame(0.0, vec![commit("に")]);
-    let value = name.value();
-    assert_eq!(value.replace('に', ""), "Alfina", "{value}");
+    // The next word stands where the caret was, and nothing of the text of the application has gone.
+    assert_eq!(name.value(), "Alにfina");
 }
 
 #[test]
