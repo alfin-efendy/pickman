@@ -205,8 +205,9 @@ Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Pre
   put quiet frames behind each step, and those hide what goes wrong between two frames.
 - A panel that the user closes gets its content once more in that frame, with the input as if the frame had ended
   there (`panel/until.rs`), and is out of `panel_stack` behind it. The rest of the window gets the whole frame. The
-  panel asks for a second pass so that an application that keeps it open can say so before the next press. Where
-  the application allows only one pass, that press can reach the page instead. A component that knows beforehand
+  panel asks for a second pass so that an application that keeps it open can say so before the next press. So one
+  that may refuse a close needs `max_passes` of 2, which egui has by default. Where it allows only one pass, what the
+  user does behind the close can reach what lies below the panel, also when both came in one slow frame. A component that knows beforehand
   that it stays open says so with `stays_open`, so that it is in the stack without a gap. A modal one needs that.
 - Where another panel is open inside one that the application closes, `draw` is called once more, without any event
   and in a pass that egui throws away: only so does the inner one tell that it is closed too.
