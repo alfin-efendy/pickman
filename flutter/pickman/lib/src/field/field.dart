@@ -247,8 +247,10 @@ class _HelpText extends _Words {
 /// Knows when the focus comes to the control of a Field.
 class _FocusOfControl {
   _FocusOfControl(this._isOfControl) {
-    FocusManager.instance.addListener(_look);
+    _manager.addListener(_look);
   }
+
+  final _manager = FocusManager.instance;
 
   final bool Function(FocusNode node) _isOfControl;
   var _isThere = false;
@@ -260,7 +262,7 @@ class _FocusOfControl {
   var _frames = 0;
 
   void _look() {
-    final node = FocusManager.instance.primaryFocus;
+    final node = _manager.primaryFocus;
     final isThere = node != null && _isOfControl(node);
     if (isThere && !_isThere) _count(2);
     _isThere = isThere;
@@ -278,7 +280,7 @@ class _FocusOfControl {
   }
 
   void dispose() {
-    FocusManager.instance.removeListener(_look);
+    _manager.removeListener(_look);
     _frames = 0;
   }
 }
