@@ -12,6 +12,7 @@ mod moving;
 mod names;
 mod panel;
 mod panel_events;
+mod panel_in_a_group;
 mod panel_view;
 mod part;
 mod press;
