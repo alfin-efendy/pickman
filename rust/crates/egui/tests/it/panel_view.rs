@@ -2,7 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use egui::{Event, Id, Key, Modifiers, Rect, Ui, UiBuilder, pos2, vec2};
+use egui::{Event, Id, Key, Modifiers, Rect, TouchPhase, Ui, UiBuilder, pos2, vec2};
 use pickman_egui::shared::{part, use_as};
 use pickman_egui::{Button, ButtonSize, Popover, PopoverSide, RadioGroup, RadioGroupItem};
 
@@ -227,4 +227,162 @@ fn a_panel_around_the_one_with_the_focus_does_not_scroll() {
     stage.frame(16.0, down(Key::PageDown));
     stage.rest();
     assert_near(scrolled(&stage, start), 0.0, 0.01);
+}
+
+// The control with the focus.
+
+/// Twenty Buttons, and the focus on one of them.
+fn at_button(held: &Held, index: usize) -> Stage<'_> {
+    let mut stage = held.opened(|ui| {
+        for index in 0..20 {
+            named(ui, &format!("control {index}"));
+        }
+    });
+    for _ in 0..index {
+        stage.key(Key::Tab);
+    }
+    assert_eq!(stage.focus(), Some(format!("control {index}.control")));
+    stage
+}
+
+/// Whether all of the control with the focus is in view, with its line.
+#[track_caller]
+fn assert_in_view(stage: &Stage<'_>, about: &str) {
+    let name = stage.focus().expect("a focus");
+    let place = stage.part(&name);
+    assert_eq!(stage.seen(&name), Some(place), "{about}: {name}");
+    let panel = stage.part("panel");
+    assert!(
+        panel.expand(0.01).contains_rect(place.expand(4.0)),
+        "{about}: its line"
+    );
+}
+
+#[test]
+fn the_control_with_the_focus_stays_in_view_when_the_panel_changes() {
+    let changes: [(&str, usize, fn(&Held, &mut Stage<'_>)); 5] = [
+        ("the window gets lower", 4, |_, stage| {
+            stage.size(vec2(800.0, 290.0));
+        }),
+        // There is less room above the trigger than there was below.
+        ("the panel goes to the other side", 7, |held, _| {
+            held.at.set(pos2(300.0, 250.0));
+            held.side.set(PopoverSide::Top);
+        }),
+        ("the page scrolls", 8, |held, _| held.at.set(pos2(300.0, 290.0))),
+        ("something comes above it", 4, |held, _| held.above.set(700.0)),
+        ("something above it goes away", 12, |held, _| held.above.set(1.0)),
+    ];
+    for (about, index, change) in changes {
+        let held = Held::default();
+        if about.contains("goes away") {
+            held.above.set(400.0);
+        }
+        let mut stage = at_button(&held, index);
+        assert_in_view(&stage, about);
+        change(&held, &mut stage);
+        // Already in the first frame.
+        stage.frame(16.0, Vec::new());
+        assert_in_view(&stage, about);
+        stage.wait(400.0);
+        assert_in_view(&stage, about);
+        assert!(stage.is_at_rest(), "{about}");
+        assert!(held.open.get(), "{about}");
+    }
+}
+
+#[test]
+fn the_control_with_the_focus_stays_in_view_while_the_window_gets_lower_in_every_frame() {
+    for passes in [1, 2] {
+        let held = Held::default();
+        let mut stage = at_button(&held, 8);
+        stage.draws_at_most(passes);
+        for height in (290..600).rev().step_by(15) {
+            stage.size(vec2(800.0, f32::from(height as u16)));
+            stage.frame(16.0, Vec::new());
+            if passes > 1 {
+                assert_in_view(&stage, &format!("{height}"));
+            }
+        }
+        // Where egui draws each frame once, it comes a frame later.
+        stage.rest();
+        assert_in_view(&stage, "in the end");
+    }
+}
+
+fn wheel(way: f32) -> Event {
+    Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        source: egui::MouseWheelSource::Unknown,
+        delta: vec2(0.0, way),
+        phase: TouchPhase::Move,
+        modifiers: Modifiers::NONE,
+    }
+}
+
+#[test]
+fn a_control_that_the_user_has_scrolled_away_stays_away() {
+    let ways: [(&str, fn(&mut Stage<'_>)); 2] = [
+        ("the wheel", |stage| {
+            stage.point(stage.part("panel").center());
+            stage.frame(16.0, vec![wheel(-900.0)]);
+        }),
+        ("a key", |stage| stage.key(Key::End)),
+    ];
+    for (about, scrolls) in ways {
+        let held = Held::default();
+        held.above.set(10.0);
+        let mut stage = at_button(&held, 2);
+        scrolls(&mut stage);
+        stage.wait(1000.0);
+        assert_eq!(stage.focus().as_deref(), Some("control 2.control"), "{about}");
+        assert_eq!(stage.seen("control 2.control"), None, "{about}");
+        // Neither another window nor another content pulls the user back.
+        stage.size(vec2(800.0, 500.0));
+        stage.wait(100.0);
+        held.above.set(30.0);
+        stage.wait(100.0);
+        assert_eq!(stage.seen("control 2.control"), None, "{about}");
+        // The next one that gets the focus comes into view.
+        stage.key(Key::Tab);
+        assert_in_view(&stage, about);
+    }
+}
+
+#[test]
+fn a_control_that_the_application_gives_the_focus_comes_into_view_when_it_opens() {
+    let (held, asks) = (Held::default(), Cell::new(false));
+    let mut stage = held.stage(|ui| {
+        named(ui, "first");
+        ui.allocate_space(vec2(10.0, 900.0));
+        let wanted = use_as(ui, "wanted", |ui| Button::new("Wanted").show(ui));
+        if asks.take() {
+            wanted.response.request_focus();
+        }
+    });
+    asks.set(true);
+    held.open.set(true);
+    stage.wait(400.0);
+    assert_eq!(stage.focus().as_deref(), Some("wanted.control"));
+    assert_in_view(&stage, "it opens");
+}
+
+/// As a log that grows above it all the time.
+#[test]
+fn the_wheel_wins_also_while_the_content_changes_in_every_frame() {
+    let held = Held::default();
+    held.above.set(10.0);
+    let mut stage = at_button(&held, 2);
+    stage.point(stage.part("panel").center());
+    for frame in 0..60_u8 {
+        held.above.set(10.0 + f32::from(frame));
+        let events = if frame < 20 {
+            vec![wheel(-40.0)]
+        } else {
+            Vec::new()
+        };
+        stage.frame(16.0, events);
+    }
+    assert_eq!(stage.seen("control 2.control"), None);
+    assert_eq!(stage.focus().as_deref(), Some("control 2.control"));
 }

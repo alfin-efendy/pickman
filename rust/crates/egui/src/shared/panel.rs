@@ -32,6 +32,7 @@ use crate::theme::{Theme, frame_time, soft_shadow};
 
 use stack::{Left, Open, each_shape, in_window, set_area};
 use until::draw_until;
+use view::Followed;
 
 pub(super) use stack::remembered_panels;
 pub use stack::{PanelClose, PanelKind, PanelStack, StackedPanel, panel_stack};
@@ -152,6 +153,7 @@ pub(super) struct PanelState {
     claim: Option<Claim>,
     /// Whether the focus was in it, or in a panel that was opened from inside it.
     had_focus: bool,
+    followed: Option<Followed>,
 }
 
 /// A panel that opens takes the focus. In this same frame the application may give it to a control of its own, or a panel
@@ -402,6 +404,7 @@ impl PanelState {
             has_controls: true,
             claim: None,
             had_focus: false,
+            followed: None,
         }
     }
 
