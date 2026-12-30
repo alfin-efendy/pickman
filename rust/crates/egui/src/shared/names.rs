@@ -38,7 +38,35 @@ fn hand_on(ctx: &Context, control: Id, or_else: Else) {
     ctx.request_repaint();
 }
 
-/// Who gets a press when the control is not there or takes none.
+/// Whether a control takes a press now, when it is drawn already. A group does when one of its entries does.
+pub(crate) fn takes_press(ctx: &Context, control: Id) -> bool {
+    enabled(ctx, control, false).unwrap_or(true)
+}
+
+/// A control disabled in the last pass was still there, and no replacement may take its press.
+pub(super) fn took_press(ctx: &Context, control: Id) -> Option<bool> {
+    enabled(ctx, control, true)
+}
+
+fn enabled(ctx: &Context, control: Id, previous: bool) -> Option<bool> {
+    ctx.viewport(|viewport| {
+        let pass = if previous {
+            &viewport.prev_pass
+        } else {
+            &viewport.this_pass
+        };
+        let widgets = &pass.widgets;
+        widgets.get(control).map(|control| {
+            if !control.enabled || control.sense.interactive() {
+                return control.enabled;
+            }
+            let mut others = widgets.get_layer(control.layer_id);
+            others.any(|one| one.enabled && one.sense.interactive() && control.rect.intersects(one.rect))
+        })
+    })
+}
+
+/// Who gets a press when the control is not there.
 #[derive(Clone, Copy)]
 enum Else {
     /// Nobody asks.
@@ -76,14 +104,10 @@ impl Plugin for Names {
         self.missing.retain(|(of, ..)| *of != window);
         self.arrived.retain(|(of, _)| *of != window);
         for (_, control, or_else) in self.presses.extract_if(.., |(of, ..)| *of == window) {
-            let is_there = ui.ctx().viewport(|viewport| {
-                let widget = viewport.prev_pass.widgets.get(control);
-                widget.is_some_and(|widget| widget.enabled)
-            });
-            let control = match or_else {
-                Else::Other(other) if !is_there => other,
-                Else::Nobody if !is_there => continue,
-                _ => control,
+            let control = match (or_else, took_press(ui.ctx(), control)) {
+                (Else::Itself, _) | (_, Some(true)) => control,
+                (Else::Other(other), None) if took_press(ui.ctx(), other) == Some(true) => other,
+                _ => continue,
             };
             // Not before now: egui takes the focus from what lies beside the click.
             focus_by_pointer(ui.ctx(), control);

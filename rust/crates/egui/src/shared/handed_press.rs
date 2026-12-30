@@ -1,9 +1,10 @@
 //! A part whose press is meant for another control: a Label, the label of a Field, and the ground of an Input Group.
 
-use egui::{Context, Id, Rect};
+use egui::{Context, Id};
 
 use super::kept::{keep, kept};
-use super::names::{press_control, press_control_or};
+pub(crate) use super::names::takes_press;
+use super::names::{press_control_or, took_press};
 use super::press::{Press, end_press};
 
 /// The control for which a press on such a part is meant.
@@ -46,14 +47,19 @@ struct Here {
 fn before(ctx: &Context, press: &Press) -> Option<Stands> {
     let frame = ctx.cumulative_frame_nr();
     let last = kept::<LastStands>(ctx, press.response.id)?;
-    let is_again = last.frame == frame;
-    let before = if is_again { last.before } else { Some(last.now) };
+    if last.frame == frame {
+        return last.before;
+    }
+    let before = last.now;
     let was_here = |control: Id| {
         let here = kept::<Here>(ctx, control);
         here.is_some_and(|here| here.frame < frame || here.was_here)
     };
-    before.map(|before| Stands {
-        takes: before.takes && !(press.was_held && before.after.is_some_and(was_here)),
+    // A Label may be drawn before the control. Only now is it known whether that control took a press.
+    Some(Stands {
+        takes: before.takes
+            && took_press(ctx, before.of.control) == Some(true)
+            && !(press.was_held && before.after.is_some_and(was_here)),
         ..before
     })
 }
@@ -111,22 +117,8 @@ pub(crate) fn hand_on(
         // Whether that one is still there shows only when all of the frame is drawn.
         press_control_or(ctx, after, (replaces && takes).then_some(of.control));
     } else if goes_on && is_needed(of.control) {
-        press_control(ctx, of.control);
+        press_control_or(ctx, of.control, None);
     }
-}
-
-/// Whether a control takes a press now, when it is drawn already. A group does when one of its entries does.
-pub(crate) fn takes_press(ctx: &Context, control: Id) -> bool {
-    ctx.viewport(|viewport| {
-        let widgets = &viewport.this_pass.widgets;
-        widgets.get(control).is_none_or(|control| {
-            let is_group = !control.sense.interactive();
-            let mut others = widgets.get_layer(control.layer_id).filter(|_| is_group);
-            let is_in_it = |rect: Rect| control.rect.intersects(rect);
-            let entry = others.find(|one| one.enabled && one.sense.interactive() && is_in_it(one.rect));
-            control.enabled && (!is_group || entry.is_some())
-        })
-    })
 }
 
 /// Whether the pointer has pressed a part in this frame that hands its press on to another control, such as the label

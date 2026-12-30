@@ -261,6 +261,34 @@ fn what_changes_in_the_frame_of_letting_go_leaves_the_press_to_what_the_user_saw
 }
 
 #[test]
+fn a_control_disabled_on_release_is_not_replaced_by_a_new_record_above_it() {
+    for passes in [1, 2] {
+        for what in [What::FieldLabel, What::Label, What::Ground] {
+            let insert = Cell::new(false);
+            let records = Records::default();
+            let mut stage = Stage::open(|ui| {
+                if insert.get() {
+                    use_as(ui, "red", |ui| records.record(ui, what, "red"));
+                    ui.disable();
+                }
+                use_as(ui, "blue", |ui| records.record(ui, what, "blue"));
+            });
+            stage.draws_at_most(passes);
+            let at = Records::point(&stage, what, "blue");
+            stage.press_down(at);
+            insert.set(true);
+            stage.let_go(at);
+            stage.rest();
+            assert_eq!(
+                records.take(&stage, what),
+                Vec::<&str>::new(),
+                "{passes} {what:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn another_control_in_the_same_field_or_group_takes_the_press_of_the_one_before() {
     for passes in [1, 2] {
         for what in ["Field", "group"] {
@@ -367,7 +395,21 @@ fn a_button_that_counts_something_in_its_label_keeps_its_press() {
 type Pressed = fn(&mut Ui, bool) -> bool;
 
 /// Each with the part on which it is pressed.
-const CONTROLS: [(&str, &str, Pressed); 9] = [
+const CONTROLS: [(&str, &str, Pressed); 11] = [
+    ("Label before a disabled control", "text", |ui, disabled| {
+        let id = Id::unique("switch");
+        let mut is_on = false;
+        Label::new("Active").control(id).show(ui);
+        Switch::new("On", &mut is_on).id(id).disabled(disabled).show(ui);
+        is_on
+    }),
+    ("Label behind a disabled control", "text", |ui, disabled| {
+        let id = Id::unique("switch");
+        let mut is_on = false;
+        Switch::new("On", &mut is_on).id(id).disabled(disabled).show(ui);
+        Label::new("Active").control(id).show(ui);
+        is_on
+    }),
     ("Button", "control", |ui, disabled| {
         Button::new("Save").disabled(disabled).show(ui).pressed()
     }),
