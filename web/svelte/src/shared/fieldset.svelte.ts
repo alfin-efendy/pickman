@@ -28,7 +28,7 @@ const disables = (fieldset: HTMLFieldSetElement, element: Element) =>
   fieldset.disabled && !fieldset.querySelector(":scope > legend")?.contains(element)
 
 /** Finds the controls in a part of the page that has changed. */
-const WATCHED = "data-in-fieldset"
+const WATCHED = "data-hears-fieldset"
 
 /** All controls in one document or shadow root. They share one observer, so a page of many hears a change once. */
 type Watch = {
