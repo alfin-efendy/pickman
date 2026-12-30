@@ -24,11 +24,18 @@ pub fn announce(ctx: &Context, text: impl Into<String>, role: Announcement) {
 
 /// The same for what follows from the state of a component, and not from a press or a key. Each pass of a frame finds
 /// it out anew, and only that of the last one is said: what egui throws away, nobody has seen. Whoever may call it
-/// calls `will_announce` in an earlier frame.
-pub(super) fn announce_at_end(ctx: &Context, text: impl Into<String>, role: Announcement) {
+/// calls `will_announce` in an earlier frame. A control taking over another's message does so only if that other
+/// control has gone by the end of the pass.
+pub(super) fn announce_at_end(ctx: &Context, text: &str, role: Announcement, replaces: Option<Id>) {
     let said = ctx.plugin_or_default::<Said>();
-    let (window, pass) = (ctx.viewport_id(), ctx.cumulative_pass_nr());
-    said.lock().at_end.push((window, pass, role, text.into()));
+    let message = Pending {
+        window: ctx.viewport_id(),
+        pass: ctx.cumulative_pass_nr(),
+        role,
+        text: text.to_owned(),
+        replaces,
+    };
+    said.lock().at_end.push(message);
     ctx.request_repaint();
 }
 
@@ -44,7 +51,15 @@ struct Said {
     count: u64,
     texts: BTreeMap<(Announcement, ViewportId), OfFrame>,
     /// What this pass says when it is the last one of its frame.
-    at_end: Vec<(ViewportId, u64, Announcement, String)>,
+    at_end: Vec<Pending>,
+}
+
+struct Pending {
+    window: ViewportId,
+    pass: u64,
+    role: Announcement,
+    text: String,
+    replaces: Option<Id>,
 }
 
 impl Said {
@@ -75,10 +90,13 @@ impl Plugin for Said {
     fn on_end_pass(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx();
         let (window, pass) = (ctx.viewport_id(), ctx.cumulative_pass_nr());
-        let at_end: Vec<_> = self.at_end.extract_if(.., |(of, ..)| *of == window).collect();
+        let at_end: Vec<_> = self.at_end.extract_if(.., |one| one.window == window).collect();
         let is_last = !ctx.will_discard();
-        for (_, _, role, text) in at_end.into_iter().filter(|(_, of, ..)| is_last && *of == pass) {
-            self.say(ctx, text, role);
+        let is_here = |id| ctx.viewport(|viewport| viewport.this_pass.widgets.contains(id));
+        for message in at_end {
+            if is_last && message.pass == pass && !message.replaces.is_some_and(is_here) {
+                self.say(ctx, message.text, message.role);
+            }
         }
         ctx.input(|input| {
             self.texts

@@ -1461,6 +1461,40 @@ fn a_field_that_comes_before_another_one_with_its_label_has_a_history_of_its_own
 }
 
 #[test]
+fn a_new_field_does_not_say_the_error_that_the_previous_one_was_about_to_say() {
+    for passes in [1, 2] {
+        for (stays, keeps_error) in [(true, true), (true, false), (false, false)] {
+            let (insert, error) = (Cell::new(false), Cell::new(""));
+            let mut stage = Stage::open(|ui| {
+                let show = |ui: &mut Ui, id: &str, error: &str| {
+                    Field::new("Name").error(error).show(ui, |ui| {
+                        Input::new(&mut String::new()).id(Id::unique(id)).show(ui);
+                    });
+                };
+                if insert.get() {
+                    show(ui, "new", WRONG);
+                }
+                if !insert.get() || stays {
+                    show(ui, "old", error.get());
+                }
+            });
+            stage.draws_at_most(passes);
+            let mut heard = Heard::default();
+            error.set(WRONG);
+            heard.frames(&mut stage, vec![vec![]]);
+            insert.set(true);
+            if !keeps_error {
+                error.set("");
+            }
+            heard.rest(&mut stage);
+            // When the old control goes, the new one is its replacement and the Field says its error once.
+            let wanted: &[&str] = if keeps_error || !stays { &[WRONG] } else { &[] };
+            assert_eq!(heard.texts(), wanted, "{passes} {stays} {keeps_error}");
+        }
+    }
+}
+
+#[test]
 fn an_error_goes_on_entering_when_the_control_becomes_another_one() {
     for passes in [2, 1] {
         let way = |swaps: bool| {

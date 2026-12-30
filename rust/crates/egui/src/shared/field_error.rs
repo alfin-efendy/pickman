@@ -164,8 +164,9 @@ pub(crate) fn follow_error(
             let was_there = ctx.memory(|memory| memory.had_focus_last_frame(of.control));
             let comes = !waits.had_focus && (has_focus || was_there);
             if !(waits.has_said_it || comes) {
-                // Only when this pass is the one that the user gets.
-                announce_at_end(ctx, text, Announcement::Status);
+                // Even with a single pass, a message inherited from another control is its own to say if that
+                // control is drawn further down the page.
+                announce_at_end(ctx, text, Announcement::Status, after);
             }
         }
     }
