@@ -216,3 +216,28 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   and is not since the text has other rows. What the wheel has taken away stays away. The rows are cut at the
   padding behind the drawing, because the clip of egui is also the place that takes a press.
 - egui drops the focus with Enter in a `singleline`, unless `return_key` is None.
+
+## Input Group and Field of egui
+
+`components/input_group.rs` and `components/field.rs`, with `drawn_late.rs`, `field_error.rs` and `field_scope.rs` in
+`shared/`.
+
+- An Input Group draws its Input first. A Button before it calls the application in the moment in which it is drawn, so
+  it has to know by then whether the Input is disabled. `DrawnLate` keeps the order of Tab all the same: `stand_here`
+  holds the places of the Buttons by their ids of the last frame, and `show` draws them later. The order for a screen
+  reader is that in which the `Ui`s are made, not that in which something is drawn in them.
+- The frame of a group and the error of a Field hang on the id of the control, not on their own place. So they go with a
+  control that has an `.id(…)` when a list gets another order. `text_frame_of` takes that id from `draw`.
+- Whatever hands its press on to another control, such as a label or the free room of a group, draws that control in
+  `without_pointer(ctx, hands_on(ctx, &press), …)`. egui takes the focus away with each click beside a control, and the
+  application would be told of a loss that nobody has seen.
+- A Field learns from `FieldScope::announce` who its control is. A new control has to call it, or the label does not press
+  it. `FieldScope::show` closes the scope for this answer too, so a Button beside an Input is never taken for the control.
+- `follow_error` says a new error one frame after it has come, because the focus of a Label and of Shift and Tab comes only
+  then. A Field that is not drawn any more says nothing. Each pass of a frame begins with how the last frame ended, so an
+  error that only a discarded pass has had is none.
+- A gap that depends on the control is that of the last pass, and a change asks for a second one.
+- What has something on a fill and can stand in a disabled Field calls `dimmed_with(ui, field.disabled)`, as Toggle Group
+  does. Badge and Tabs do not: they are no control of a Field, and egui dims each of their shapes alone there.
+- The number of widgets that a component takes in its own `Ui` never depends on its options. Else everything behind it
+  gets other automatic ids, and an Input there loses its focus and its undo.

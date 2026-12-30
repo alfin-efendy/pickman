@@ -849,3 +849,92 @@ fn an_icon_of_the_application_gets_its_place_and_its_colour() {
     let color = color32(Colors::DARK.muted_foreground);
     assert_eq!(seen.get(), Some((stage.part("startIcon"), color)));
 }
+
+#[test]
+fn a_press_on_a_button_that_is_disabled_alone_does_nothing() {
+    let limit = Limit::default();
+    let mut stage = Stage::open(|ui| {
+        limit.show(ui, |group| {
+            group.end_buttons(|ui| {
+                let reset = Button::new("Reset").size(ButtonSize::Sm).disabled(true);
+                use_as(ui, "Reset", |ui| reset.show(ui));
+            })
+        });
+    });
+    stage.click(stage.part("Reset.control").center());
+    assert_eq!(stage.focus(), None);
+}
+
+#[test]
+fn where_egui_draws_once_it_is_right_in_the_next_frame_and_no_disabled_button_fires() {
+    let limit = Limit::default();
+    limit.disabled.set(true);
+    let is_there = Cell::new(false);
+    let mut stage = Stage::open(|ui| {
+        if is_there.get() {
+            limit.full(ui);
+        }
+    });
+    stage.draws_at_most(1);
+    is_there.set(true);
+    stage.frame(0.0, both());
+    assert!(!stage.is_at_rest(), "it asks for the next frame");
+    stage.frame(0.0, Vec::new());
+    assert!(limit.take_presses().is_empty());
+    let (paste, input) = (stage.part("Paste.control"), stage.part("input.control"));
+    assert!(paste.right() < input.left());
+    let half = color32(LIGHT.border).gamma_multiply(Opacity::BASE.disabled);
+    assert_eq!(frame(&stage).line.color, half);
+}
+
+#[test]
+fn what_is_typed_and_pressed_in_one_slow_frame_is_all_told_once() {
+    // On the free room, and with each Button by a screen reader.
+    for name in ["", "Paste", "Reset"] {
+        let limit = Limit::default();
+        let mut stage = Stage::open(|ui| limit.full(ui));
+        stage.click(stage.part("input.control").center());
+        stage.key(Key::End);
+        let at = stage.part("endText").center();
+        stage.point(at);
+        let typed = |text: &str| Event::Text(text.to_owned());
+        let mut events = vec![typed("1"), typed("2")];
+        if name.is_empty() {
+            events.extend([button(at, true), button(at, false)]);
+        } else {
+            events.push(click_of_a_screen_reader(Id::unique(name)));
+        }
+        stage.frame(0.0, events);
+        stage.rest();
+        let changes = ["25.001", "25.0012"].map(|value| InputEvent::ValueChange(value.to_owned()));
+        assert_eq!(limit.events.take(), changes, "{name}");
+        let (pressed, focused) = if name.is_empty() {
+            (vec![], "input")
+        } else {
+            (vec![name], name)
+        };
+        assert_eq!(limit.take_presses(), pressed);
+        assert_eq!(stage.focus(), Some(format!("{focused}.control")));
+        assert_eq!(limit.losses.get() > 0, !name.is_empty(), "{name}");
+    }
+}
+
+#[test]
+fn a_pointer_that_holds_something_else_shows_no_hover() {
+    let limit = Limit::default();
+    let mut stage = Stage::open(|ui| {
+        limit.full(ui);
+        limit.button(ui, "Behind");
+    });
+    stage.press_down(stage.part("Behind.control").center());
+    stage.point(stage.part("endText").center());
+    stage.wait(200.0);
+    assert_eq!(frame(&stage).line.color, color32(LIGHT.border));
+    stage.let_go(stage.part("endText").center());
+    stage.wait(200.0);
+    assert_eq!(frame(&stage).line.color, color32(LIGHT.border_strong));
+    // One that has pressed a Button of the group is still in it.
+    stage.press_down(stage.part("Reset.control").center());
+    stage.wait(200.0);
+    assert_eq!(frame(&stage).line.color, color32(LIGHT.border_strong));
+}

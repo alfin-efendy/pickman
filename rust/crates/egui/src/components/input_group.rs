@@ -102,8 +102,8 @@ impl<'a> InputGroup<'a> {
 
     /// Draws it around the Input that `input` draws, and gives back what that gives.
     ///
-    /// Everything belongs to the application in the order in which one sees it, for Tab and for a screen reader. The
-    /// Input is drawn first all the same: only then the Buttons before it know whether they are disabled.
+    /// Tab and a screen reader go through it as one sees it, but the Input is drawn first: only then the Buttons before
+    /// it know whether they are disabled. So `input` runs before `start_buttons`, and `end_buttons` last.
     pub fn show<R>(self, ui: &mut Ui, input: impl FnOnce(&mut Ui) -> R) -> R {
         let theme = Theme::of(ui.ctx());
         let ctx = ui.ctx().clone();

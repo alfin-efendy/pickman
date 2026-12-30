@@ -1133,3 +1133,65 @@ fn a_control_of_the_application_can_answer_as_well() {
     stage.click(stage.part("label").center());
     assert_eq!(stage.focused(), Some(id));
 }
+
+#[test]
+fn the_errors_of_two_fields_with_one_label_are_both_said() {
+    let has_errors = Cell::new(false);
+    let mut stage = Stage::open(|ui| {
+        for _ in 0..2 {
+            let error = if has_errors.get() { WRONG } else { "" };
+            Field::new("Command").error(error).show(ui, CONTROLS[0].2);
+        }
+    });
+    has_errors.set(true);
+    let mut heard = Heard::default();
+    heard.rest(&mut stage);
+    assert_eq!(heard.texts(), [WRONG, WRONG]);
+}
+
+#[test]
+fn an_error_and_the_letter_that_brings_it_are_told_in_their_order() {
+    // The error depends on the text, and the application sets both in one slow frame.
+    let (value, error) = (RefCell::new("ab".to_owned()), Cell::new(None));
+    let mut stage = Stage::open(|ui| {
+        let mut field = Field::new("Name").description(HELP);
+        if let Some(error) = error.get() {
+            field = field.error(error);
+        }
+        let answer = field.show(ui, |ui| Input::new(&mut value.borrow_mut()).show(ui));
+        if answer.changed() {
+            error.set((value.borrow().len() > 3).then_some(WRONG));
+        }
+    });
+    stage.key(Key::Tab);
+    stage.key(Key::End);
+    let mut heard = Heard::default();
+    let typed = |text: &str| Event::Text(text.to_owned());
+    let back = || key_event(Key::Backspace, true, false);
+    // It comes and goes within the frame, so nobody ever has it.
+    heard.frames(&mut stage, vec![vec![typed("c"), typed("d"), back()], vec![]]);
+    heard.rest(&mut stage);
+    assert_eq!((value.borrow().as_str(), error.get()), ("abc", None));
+    assert!(heard.texts().is_empty());
+    heard.frames(&mut stage, vec![vec![typed("d"), typed("e")], vec![]]);
+    heard.rest(&mut stage);
+    assert_eq!(value.borrow().as_str(), "abcde");
+    assert_eq!(heard.texts(), [WRONG], "the focus was there before");
+    assert_eq!(stage.node(Role::TextInput).description(), Some(WRONG));
+}
+
+#[test]
+fn where_egui_draws_once_the_gap_is_right_in_the_next_frame() {
+    let is_there = Cell::new(false);
+    let mut stage = Stage::open(|ui| {
+        if is_there.get() {
+            Name::default().show(ui, CONTROLS[3].2);
+        }
+    });
+    stage.draws_at_most(1);
+    is_there.set(true);
+    stage.frame(0.0, Vec::new());
+    assert!(!stage.is_at_rest(), "it asks for the next frame");
+    stage.frame(0.0, Vec::new());
+    assert_eq!(gaps(&stage, "list"), [12.0, 12.0]);
+}

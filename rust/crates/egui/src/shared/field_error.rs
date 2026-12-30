@@ -130,9 +130,7 @@ pub(crate) fn follow_error(
     }
     let id = key(of.control);
     let [opacity, y] = ["opacity", "y"].map(|name| id.with((name, now.turn)));
-    let has_begun = earlier.as_ref().is_some_and(|earlier| earlier.turn == now.turn);
-    let appears = before.as_ref().is_some_and(|before| before.turn != now.turn);
-    if appears && !has_begun {
+    if before.as_ref().is_some_and(|before| before.turn != now.turn) {
         motion.opacity.begin(ctx, opacity, None);
         motion.y.begin(ctx, y, None);
     }
