@@ -193,7 +193,8 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   a password too. So `Memory` keeps it for one field in one window, and egui has it only while the field is drawn.
   `TextEditState::load(ctx, id)` finds nothing of a field of the kit. A field that is not drawn in a frame has lost it, and
   so has one that takes one line or several, becomes a password or none, has another name behind an automatic id, or
-  shows another text from elsewhere in memory. One whose `label` changes while the user types needs an `.id(…)`.
+  shows another text from elsewhere in memory, or any other password that the application sets. One whose `label` changes
+  while the user types needs an `.id(…)`, and so do two that follow each other in one place with a copy of their text.
 - What the user does comes out as a list of `Step`s, in its order: egui goes through the events by itself, and `Buffer`
   notes the text behind each. `change_events` takes out what the field must not see, puts `submit()` behind each Enter
   that submits, and gives every event back afterwards. A new way to bring in a text goes through `on_one_line` too.

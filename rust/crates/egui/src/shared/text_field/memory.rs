@@ -35,13 +35,15 @@ impl Whose {
     /// Whether a field is still the one of the last frame, which has left this text.
     ///
     /// A text that stands elsewhere may only have moved, as in a list that grows. Then it is the same, and not
-    /// empty, as the texts of two fields often are.
+    /// empty, as the texts of two fields often are. Another password may be that of another account.
     fn is_still(&self, last: &Self, value: &str, left: &str) -> bool {
+        let is_same = value == left;
         let has_moved = self.place != last.place;
         self.is_one == last.is_one
             && self.is_password == last.is_password
             && self.name == last.name
-            && (!has_moved || value == left && !value.is_empty())
+            && (is_same || !self.is_password)
+            && (!has_moved || is_same && !value.is_empty())
     }
 }
 

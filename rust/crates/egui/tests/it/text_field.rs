@@ -724,3 +724,23 @@ fn the_caret_of_a_read_only_field_blinks_and_is_gone_without_the_focus() {
     stage.wait(250.0);
     assert_eq!(stage.next_frame(), None);
 }
+
+#[test]
+fn undo_does_not_bring_back_a_password_that_the_application_has_replaced() {
+    let value = RefCell::new(String::new());
+    let mut stage = Stage::open(|ui| {
+        show(ui, "Key", InputKind::Password, &mut value.borrow_mut());
+    });
+    stage.key(Key::Tab);
+    for part in ["one", " two"] {
+        stage.frame(0.0, vec![text(part)]);
+        stage.wait(SETTLES);
+    }
+    // What the user has typed since can still be undone.
+    undo(&mut stage);
+    assert_eq!(*value.borrow(), "one");
+    *value.borrow_mut() = "another".to_owned();
+    stage.wait(SETTLES);
+    undo(&mut stage);
+    assert_eq!(*value.borrow(), "another");
+}
