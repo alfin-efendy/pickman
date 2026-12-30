@@ -1,5 +1,5 @@
 // What every example of every page keeps to: it rests, it grows with the text, it can be read without
-// JavaScript, and its window holds all of it. A new page is found by itself, and so is a new example.
+// JavaScript, from a server with the newest Svelte and with the oldest, and its window holds all of it. A new page is found by itself, and so is a new example.
 //
 //     bun run playwright test sweeps.spec --grep "spinner,"      the examples of one page
 //
@@ -15,7 +15,7 @@ import { cutsOf } from "./sweeps/text"
 
 test.describe.configure({ mode: "parallel" })
 
-const { examples, around, render } = await openGallery()
+const { examples, around, render, oldest } = await openGallery()
 
 for (const exhibit of [...around, ...examples]) {
   const name = `${exhibit.page}, ${exhibit.example.name}`
@@ -30,7 +30,7 @@ for (const exhibit of [...around, ...examples]) {
   })
 
   test(`${name}: can be read without JavaScript`, async ({ browser }) => {
-    expect(await missingWithoutScripts(browser, exhibit, render)).toEqual([])
+    expect(await missingWithoutScripts(browser, exhibit, render, await oldest())).toEqual([])
   })
 
   // No picture is made of what stands around the pages.
