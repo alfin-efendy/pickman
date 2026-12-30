@@ -100,6 +100,7 @@
         isChosen={item === chosen}
         {isInvalid}
         {isOff}
+        isBarred={disabled || field.disabled === true}
         {stop}
         {glide}
         onChoose={() => choose(item.value)}
@@ -108,7 +109,13 @@
     {/each}
   </div>
   {#if name !== undefined && chosen}
-    <input type="hidden" {name} form={rest.form} value={chosen.value} disabled={isOff} />
+    <input
+      type="hidden"
+      {name}
+      form={rest.form}
+      value={chosen.value}
+      disabled={disabled || field.disabled === true}
+    />
   {/if}
 </div>
 

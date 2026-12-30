@@ -126,8 +126,8 @@ pub fn spinner_size() -> f32 {
     12.0
 }
 
-/// `label.y`, when: the old label or variant leaves.
-pub const LABEL_Y_WHEN_THE_OLD_LABEL_OR_VARIANT_LEAVES_MOTION: Movement = Movement {
+/// `label.y`, when: the old label leaves.
+pub const LABEL_Y_WHEN_THE_OLD_LABEL_LEAVES_MOTION: Movement = Movement {
     unit: MovementUnit::Px,
     from: Some(0.0),
     to: Some(-8.0),
@@ -142,8 +142,8 @@ pub const LABEL_Y_WHEN_THE_OLD_LABEL_OR_VARIANT_LEAVES_MOTION: Movement = Moveme
     reduced: Reduced::Jump,
 };
 
-/// `label.y`, when: the new label or variant enters.
-pub const LABEL_Y_WHEN_THE_NEW_LABEL_OR_VARIANT_ENTERS_MOTION: Movement = Movement {
+/// `label.y`, when: the new label enters.
+pub const LABEL_Y_WHEN_THE_NEW_LABEL_ENTERS_MOTION: Movement = Movement {
     unit: MovementUnit::Px,
     from: Some(8.0),
     to: Some(0.0),
@@ -157,6 +157,39 @@ pub const LABEL_Y_WHEN_THE_NEW_LABEL_OR_VARIANT_ENTERS_MOTION: Movement = Moveme
     delay: Duration::ZERO,
     repeats: false,
     reduced: Reduced::Jump,
+};
+
+/// `label.opacity`, when: the old label leaves.
+pub const LABEL_OPACITY_WHEN_THE_OLD_LABEL_LEAVES_MOTION: Movement = Movement {
+    unit: MovementUnit::None,
+    from: Some(1.0),
+    to: Some(0.0),
+    values: &[],
+    at: &[],
+    timing: Timing::Own(Transition::Timed {
+        duration: Motion::BASE.duration_d120,
+        curve: Motion::BASE.curve_out,
+    }),
+    delay: Duration::ZERO,
+    repeats: false,
+    reduced: Reduced::Jump,
+};
+
+/// `label.opacity`, when: the new label enters.
+pub const LABEL_OPACITY_WHEN_THE_NEW_LABEL_ENTERS_MOTION: Movement = Movement {
+    unit: MovementUnit::None,
+    from: Some(0.0),
+    to: Some(1.0),
+    values: &[],
+    at: &[],
+    timing: Timing::Own(Transition::Spring(Spring {
+        stiffness: Motion::BASE.spring_swap_stiffness,
+        damping: Motion::BASE.spring_swap_damping,
+        mass: Motion::BASE.spring_swap_mass,
+    })),
+    delay: Duration::ZERO,
+    repeats: false,
+    reduced: Reduced::Keep,
 };
 
 /// `badge.width`, when: the label changes.

@@ -138,7 +138,9 @@ impl<'a> Textarea<'a> {
                 placeholder: look::placeholder_text(self.mono),
                 placeholder_color: look::placeholder_color(&theme.colors),
                 caret: look::caret_color(&theme.colors),
+                caret_width: look::caret_width(),
                 selection: look::selection_fill(&theme.colors),
+                press_area: look::press_area(),
             },
             frame,
         };

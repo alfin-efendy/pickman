@@ -63,7 +63,13 @@
 
 {#snippet sent()}
   {#if name !== undefined && checked}
-    <input type="hidden" {name} form={rest.form} value={value ?? "on"} disabled={isOff} />
+    <input
+      type="hidden"
+      {name}
+      form={rest.form}
+      value={value ?? "on"}
+      disabled={disabled || field.disabled === true}
+    />
   {/if}
 {/snippet}
 
@@ -92,7 +98,7 @@
     "aria-labelledby": rest["aria-labelledby"],
     id: id ?? field.id,
     role: "checkbox",
-    disabled: isOff,
+    disabled: disabled || field.disabled === true,
     form: rest.form,
     "aria-checked": mixed ? "mixed" : checked,
   }}

@@ -85,6 +85,14 @@ Tabs::new("Settings", items, &mut value).show(ui);
 
 A name with dots, such as `color.border`, is a token of the kit. Any other length is in px: CSS pixels on the web, logical pixels in Flutter and points in egui. It is the size at a text size of 100%: icons and Spinners grow with the text.
 
+### `root`
+
+The list, and the panel of the chosen tab below it.
+
+| Property | Value |
+|---|---|
+| Gap | web and egui, compact window: `space.s16`<br>web and egui, wide window: `space.s24`<br>Flutter: `space.s16` |
+
 ### `list`
 
 When the tabs do not fit, it scrolls sideways and keeps the chosen tab in view.

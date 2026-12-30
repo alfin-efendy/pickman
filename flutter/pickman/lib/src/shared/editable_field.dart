@@ -13,7 +13,7 @@ import 'package:flutter/widgets.dart';
 
 import '../theme/press_reach.dart';
 import '../theme/theme.dart';
-import '../tokens/tokens.dart';
+import 'caret.dart';
 import 'entry_report.dart';
 import 'field_scope.dart';
 import 'input_group_scope.dart';
@@ -32,6 +32,7 @@ typedef EditableLook = ({
   LookText placeholder,
   Color placeholderColor,
   Color caret,
+  double caretWidth,
   Color selection,
 });
 
@@ -64,6 +65,7 @@ class EditableField extends StatefulWidget {
     required this.invalid,
     required this.disabled,
     required this.focusNode,
+    required this.pressArea,
     this.rows,
     this.keyboard = TextInputType.text,
     this.action = TextInputAction.done,
@@ -87,6 +89,9 @@ class EditableField extends StatefulWidget {
   final bool disabled;
   final FocusNode? focusNode;
 
+  /// The smallest press area, in both directions. A Textarea of one row is drawn lower.
+  final double pressArea;
+
   /// Null for a text of one line, in which Enter submits.
   final Rows? rows;
 
@@ -109,9 +114,6 @@ class EditableField extends StatefulWidget {
   @override
   State<EditableField> createState() => _EditableFieldState();
 }
-
-/// The smallest press area, in both directions. A Textarea of one row is drawn lower.
-final _pressArea = PmControl.base.touchMd;
 
 class _EditableFieldState extends State<EditableField>
     implements TextSelectionGestureDetectorBuilderDelegate {
@@ -429,7 +431,7 @@ class _EditableFieldState extends State<EditableField>
       'control',
       child: TakesFieldLabel(
         child: PressArea(
-          least: _pressArea,
+          least: widget.pressArea,
           control: widget.focusNode,
           child: NamedByLabel(
             control: widget.focusNode,
@@ -515,7 +517,7 @@ class _EditableFieldState extends State<EditableField>
 
   Widget _editable(BuildContext context) {
     final EditableField(:rows, :look, :isObscured, :isCorrected) = widget;
-    final editable = EditableText(
+    final text = EditableText(
       key: editableTextKey,
       controller: _text,
       focusNode: _focus,
@@ -523,7 +525,7 @@ class _EditableFieldState extends State<EditableField>
       // Also while it is read only: the caret moves then too.
       showCursor: true,
       style: look.text.style.copyWith(color: look.textColor),
-      cursorColor: look.caret,
+      cursorColor: Caret.hidden(look.caret),
       // Where the caret was, while a finger on the space bar of an iPhone moves it.
       backgroundCursorColor: look.placeholderColor,
       selectionColor: _hasFocus ? look.selection : null,
@@ -557,7 +559,13 @@ class _EditableFieldState extends State<EditableField>
     );
     // Flutter takes the line ends out of a text of one line before it asks any other formatter, and two
     // words would grow together. This one has to come before that.
-    if (rows == null) editable.inputFormatters!.insert(0, _oneLine);
+    if (rows == null) text.inputFormatters!.insert(0, _oneLine);
+    final editable = Caret(
+      editable: editableTextKey,
+      width: look.caretWidth,
+      color: look.caret,
+      child: text,
+    );
     return Actions(
       actions: widget.readOnly ? _changes : const {},
       // The caret blinks without drawing the page again.

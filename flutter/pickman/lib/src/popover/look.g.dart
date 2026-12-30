@@ -54,6 +54,8 @@ class PopoverLook {
 
   Color panelLine() => colors.border;
 
+  double panelLineWidth() => 1.0;
+
   PmBoxShadow panelShadow() => PmShadow.base.panel;
 
   /// `panel.opacity`. When it opens.

@@ -43,7 +43,7 @@ pub use cut_text::{CutText, cut_job, cut_text};
 pub use digits::digits;
 pub(crate) use drawn_late::DrawnLate;
 pub use entries::{Entry, EntryInk, EntryLook, EntryRow, entry_ids, first_with_each_value, report_values};
-pub use exchange::{ExchangeKey, exchange};
+pub use exchange::{ExchangeFades, ExchangeKey, exchange};
 pub(crate) use field_error::{ErrorMotion, ErrorNow, ErrorOf, follow_error};
 pub(crate) use field_scope::ControlInField;
 pub use field_scope::FieldScope;

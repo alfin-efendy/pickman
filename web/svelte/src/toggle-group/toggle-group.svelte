@@ -112,6 +112,7 @@
           isChosen={values.includes(item.value)}
           isOneOfMany={multiple}
           {isOff}
+          isBarred={disabled || field.disabled === true}
           {stop}
           {glide}
           onChoose={() => choose(item.value)}

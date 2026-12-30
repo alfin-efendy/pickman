@@ -2,6 +2,10 @@
 
 @layer pickman {
   @scope (.pm-textarea, :is(.pm-textarea-control, .pm-textarea-text, .pm-textarea-placeholder, .pm-textarea-caret, .pm-textarea-selection):not(:is(.pm-textarea, .pm-textarea-control, .pm-textarea-text, .pm-textarea-placeholder, .pm-textarea-caret, .pm-textarea-selection) *)) to (.pm-textarea) {
+    :scope:where(:scope, :scope *) {
+      --pm-textarea-press-area: 24px;
+    }
+
     .pm-textarea-control:where(:scope, :scope *) {
       box-sizing: border-box;
       box-shadow: inset 0 0 0 var(--pm-textarea-control-line-width) var(--pm-textarea-control-line);
@@ -86,6 +90,7 @@
 
     .pm-textarea-caret:where(:scope, :scope *) {
       box-sizing: border-box;
+      width: 1px;
       color: var(--pm-color-foreground);
     }
 

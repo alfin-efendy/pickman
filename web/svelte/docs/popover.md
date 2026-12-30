@@ -93,6 +93,7 @@ It grows from the corner nearest to the trigger. Its movement counts away from t
 | Corner radius | `radius.panel` |
 | Fill | `color.background` |
 | Line | `color.border` |
+| Line width | 1 |
 | Shadow | `shadow.panel` |
 
 ## Options

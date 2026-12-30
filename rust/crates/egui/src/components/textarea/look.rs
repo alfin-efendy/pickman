@@ -136,6 +136,10 @@ pub fn placeholder_color(colors: &Colors) -> Color {
     colors.muted_foreground
 }
 
+pub fn caret_width() -> f32 {
+    1.0
+}
+
 pub fn caret_color(colors: &Colors) -> Color {
     colors.foreground
 }
@@ -143,6 +147,11 @@ pub fn caret_color(colors: &Colors) -> Color {
 /// Selection: Behind the selected text.
 pub fn selection_fill(colors: &Colors) -> Color {
     colors.selection
+}
+
+/// How wide and how high the area that takes a press is at least.
+pub fn press_area() -> f32 {
+    24.0
 }
 
 /// Its width where the parent sets no limit. Else it is as wide as its parent allows.

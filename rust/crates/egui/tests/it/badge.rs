@@ -16,6 +16,16 @@ use crate::stage::{SeenText, Stage, assert_near, light};
 const LIGHT: Colors = Colors::LIGHT;
 const MOTION: Motion = Motion::BASE;
 
+const D120: Transition = Transition::Timed {
+    duration: MOTION.duration_d120,
+    curve: MOTION.curve_out,
+};
+const SWAP: Transition = Transition::Spring(Spring {
+    stiffness: MOTION.spring_swap_stiffness,
+    damping: MOTION.spring_swap_damping,
+    mass: MOTION.spring_swap_mass,
+});
+
 /// What an application shows: a label, and the variant with it.
 struct Held {
     label: RefCell<&'static str>,
@@ -59,6 +69,11 @@ fn fading(from: Color, to: Color, ms: f64) -> Color32 {
     color32(Color::from_parts(parts))
 }
 
+/// How much of a label is seen that has this colour.
+fn opacity(text: &SeenText, whole: Color) -> f32 {
+    f32::from(text.color.a()) / f32::from(color32(whole).a())
+}
+
 fn find(texts: &[SeenText], label: &str) -> Option<SeenText> {
     texts.iter().find(|seen| seen.text == label).cloned()
 }
@@ -71,15 +86,7 @@ fn the_old_label_leaves_upwards_and_the_new_one_enters_from_below() {
     let before = stage.part("badge").width();
     held.set("Connected", BadgeVariant::Success);
     stage.rest();
-    let leaves = Transition::Timed {
-        duration: MOTION.duration_d120,
-        curve: MOTION.curve_out,
-    };
-    let swap = Transition::Spring(Spring {
-        stiffness: MOTION.spring_swap_stiffness,
-        damping: MOTION.spring_swap_damping,
-        mass: MOTION.spring_swap_mass,
-    });
+    let (leaves, swap) = (D120, SWAP);
     let glide = Transition::Spring(Spring {
         stiffness: MOTION.spring_glide_stiffness,
         damping: MOTION.spring_glide_damping,
@@ -88,7 +95,8 @@ fn the_old_label_leaves_upwards_and_the_new_one_enters_from_below() {
     // 8 on both sides of the text.
     let after = find(&stage.texts(), "Connected").map_or(0.0, |text| text.rect.width() + 16.0);
     let mut now = 0.0;
-    for ms in [0.0, 60.0, 120.0, 300.0] {
+    let mut furthest = 0.0_f32;
+    for ms in [0.0, 30.0, 60.0, 90.0, 120.0, 240.0, 300.0] {
         stage.wait(ms - now);
         now = ms;
         let (texts, badge) = (stage.texts(), stage.part("badge"));
@@ -101,7 +109,8 @@ fn the_old_label_leaves_upwards_and_the_new_one_enters_from_below() {
                     0.01,
                 );
                 assert_near(text.rect.left(), old.left(), 0.01);
-                assert_eq!(text.color, color32(LIGHT.destructive_text));
+                let fades = on_its_way(leaves, 1.0, 0.0, ms);
+                assert_eq!(text.color, color32(LIGHT.destructive_text).gamma_multiply(fades));
                 assert!(ms < 120.0);
             }
             None => assert!(ms >= 120.0, "the old label is gone after {ms} ms"),
@@ -114,23 +123,37 @@ fn the_old_label_leaves_upwards_and_the_new_one_enters_from_below() {
                 .all(|text| badge.expand(0.01).contains_rect(text.shown))
         );
 
+        // Its spring goes further than its end, and its opacity does not.
+        let fades = on_its_way(swap, 0.0, 1.0, ms);
+        furthest = furthest.max(fades);
         let ink = fading(LIGHT.destructive_text, LIGHT.success_text, ms);
-        assert_eq!(new.color, ink, "after {ms} ms");
+        assert_eq!(new.color, ink.gamma_multiply(fades.min(1.0)), "after {ms} ms");
         let fill = fading(LIGHT.destructive_tint, LIGHT.success_tint, ms);
         assert_eq!(stage.fill().fill, fill, "after {ms} ms");
         let line = fading(LIGHT.destructive_tint_hover, LIGHT.success_tint_hover, ms);
         assert!(stage.line(line).is_some(), "the line after {ms} ms");
     }
+    assert!(furthest > 1.0, "{furthest}");
 }
 
 #[test]
 fn a_label_that_changes_again_piles_nothing_up() {
     let held = Held::new("One", BadgeVariant::Secondary);
     let mut stage = Stage::open(|ui| held.show(ui));
-    for label in ["Two", "Three", "Four"] {
+    let mut before = 1.0;
+    for (old, label) in [("One", "Two"), ("Two", "Three"), ("Three", "Four")] {
         held.set(label, BadgeVariant::Secondary);
         stage.rest();
+        let texts = stage.texts();
+        let old = find(&texts, old).expect("the old label");
+        assert_near(opacity(&old, LIGHT.muted_foreground), before, 0.01);
+        if let Some(new) = find(&texts, label) {
+            assert_eq!(new.color.a(), 0);
+        }
         stage.wait(30.0);
+        let new = find(&stage.texts(), label).expect("the new label");
+        before = opacity(&new, LIGHT.muted_foreground);
+        assert!((0.05..0.6).contains(&before), "{before}");
     }
     let texts = stage.texts();
     let labels: Vec<_> = texts.iter().map(|text| text.text.as_str()).collect();
@@ -159,7 +182,7 @@ fn the_same_label_moves_nothing_and_a_new_variant_only_the_colours() {
 }
 
 #[test]
-fn under_reduced_motion_only_the_colours_take_their_time() {
+fn under_reduced_motion_the_old_label_is_gone_at_once_and_the_new_one_fades_in() {
     let theme = Theme {
         motion: MotionPreference::Reduced,
         ..light()
@@ -169,10 +192,19 @@ fn under_reduced_motion_only_the_colours_take_their_time() {
     let before = stage.text().rect;
     held.set("Connected", BadgeVariant::Success);
     stage.frame(0.0, Vec::new());
-    let text = stage.text();
-    assert_eq!((text.text.as_str(), text.rect.min), ("Connected", before.min));
-    assert_near(stage.part("badge").width(), text.rect.width() + 16.0, 0.01);
-    assert_eq!(text.color, color32(LIGHT.destructive_text));
+    assert!(find(&stage.texts(), "Not connected").is_none());
+    stage.wait(60.0);
+    let texts = stage.texts();
+    assert_eq!(texts.len(), 1);
+    let new = find(&texts, "Connected").expect("the new label");
+    assert_eq!(new.rect.min, before.min);
+    assert_near(stage.part("badge").width(), new.rect.width() + 16.0, 0.01);
+    let ink = fading(LIGHT.destructive_text, LIGHT.success_text, 60.0);
+    let fades = on_its_way(SWAP, 0.0, 1.0, 60.0);
+    assert_eq!(new.color, ink.gamma_multiply(fades));
+    stage.wait(660.0);
+    assert_eq!(stage.text().color, color32(LIGHT.success_text));
+    assert!(stage.is_at_rest());
 }
 
 #[test]
@@ -368,7 +400,13 @@ fn no_ink_of_the_old_theme_is_left_while_the_labels_change() {
                 };
                 assert_ne!(color32(ink), old, "the themes differ in it");
                 for text in stage.some_texts() {
-                    assert_eq!(text.color, color32(ink), "{} after {wait} ms", text.text);
+                    let faded = color32(ink).gamma_multiply(opacity(&text, ink));
+                    let channels = text.color.to_array().into_iter().zip(faded.to_array());
+                    for (got, wanted) in channels {
+                        // Each of the two was rounded.
+                        let differs = got.abs_diff(wanted);
+                        assert!(differs <= 1, "{} after {wait} ms: {:?}", text.text, text.color);
+                    }
                 }
             }
         }
@@ -403,4 +441,76 @@ fn two_announcements_of_one_kind_in_one_frame_are_both_said_in_their_order_and_o
         }
     }
     assert_eq!(said, ["a", "b", "c", "c", "d", "d"]);
+}
+
+#[test]
+fn both_labels_stay_within_the_place_of_the_label_while_a_spinner_or_an_icon_comes_or_goes() {
+    /// A label, and what stands in front of it.
+    type Shows = (&'static str, BadgeVariant, Option<&'static str>);
+    const NOT: Shows = ("Not connected", BadgeVariant::Destructive, None);
+    const LOADS: Shows = ("Connecting…", BadgeVariant::Secondary, Some("spinner"));
+    const DONE: Shows = ("Connected", BadgeVariant::Success, None);
+    const SHOWS: Shows = ("On", BadgeVariant::Success, Some("icon"));
+    let mut wrong = Vec::new();
+    for (from, to) in [
+        (NOT, LOADS),
+        (LOADS, NOT),
+        (LOADS, DONE),
+        (NOT, SHOWS),
+        (SHOWS, NOT),
+        (SHOWS, LOADS),
+    ] {
+        let now = Cell::new(from);
+        let mut stage = Stage::open(|ui| {
+            let (label, variant, front) = now.get();
+            let badge = Badge::new(label)
+                .variant(variant)
+                .loading(front == Some("spinner"));
+            let badge = if front == Some("icon") {
+                badge.icon(Icon::Check)
+            } else {
+                badge
+            };
+            badge.show(ui);
+        });
+        now.set(to);
+        stage.rest();
+        let mut passed = 0;
+        for step in 0..50 {
+            if step > 0 {
+                stage.wait(if step < 10 { 15.0 } else { 30.0 });
+            }
+            let badge = stage.part("badge");
+            let start =
+                to.2.map_or(badge.left() + 8.0, |front| stage.part(front).right() + 6.0);
+            let texts = stage.texts();
+            passed += texts.len() - 1;
+            for text in texts {
+                let is_inside =
+                    text.shown.left() > start - 0.01 && text.shown.right() < badge.right() - 8.0 + 0.6;
+                if text.shown.is_positive() && !is_inside {
+                    wrong.push(format!(
+                        "{} to {}, step {step}: {} at {:?}, and its place is {start}..{}",
+                        from.0,
+                        to.0,
+                        text.text,
+                        text.shown,
+                        badge.right() - 8.0
+                    ));
+                }
+            }
+        }
+        assert!(
+            passed > 5,
+            "{} to {}: both were seen {passed} times",
+            from.0,
+            to.0
+        );
+        // A Badge that loads goes on pulsing.
+        assert!(stage.is_at_rest() || to.2 == Some("spinner"));
+        // At rest nothing is cut.
+        let text = stage.text();
+        assert_eq!(text.shown, text.rect, "{}", to.0);
+    }
+    assert!(wrong.is_empty(), "{} wrong:\n{}", wrong.len(), wrong.join("\n"));
 }

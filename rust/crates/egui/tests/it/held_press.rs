@@ -6,11 +6,11 @@ use std::cell::{Cell, RefCell};
 use egui::{Event, Id, Pos2, Rect, TouchPhase, Ui, UiBuilder, vec2};
 use pickman_egui::shared::use_as;
 use pickman_egui::{
-    Button, ButtonSize, Checkbox, Field, Input, InputGroup, Label, RadioGroup, RadioGroupItem, Switch,
-    Toggle, ToggleGroup, ToggleGroupItem,
+    Button, ButtonSize, Checkbox, Field, Input, InputGroup, Label, Popover, RadioGroup, RadioGroupItem,
+    Switch, Tabs, TabsItem, Toggle, ToggleGroup, ToggleGroupItem,
 };
 
-use crate::stage::{Stage, button};
+use crate::stage::{Stage, button, key_event};
 
 fn touch(phase: TouchPhase, pos: Pos2) -> Event {
     Event::Touch {
@@ -775,6 +775,146 @@ fn a_control_without_an_id_is_told_by_its_name_while_it_is_held() {
             assert!(done.take().is_empty(), "{control}, at once: {is_at_once}");
             stage.click(at);
             assert_eq!(done.take(), ["red"], "{control}");
+        }
+    }
+}
+
+/// Draws a control that is off or not, and gives whether it was pressed. The part is the one that takes the press.
+type Draws = fn(&mut Ui, bool) -> bool;
+
+#[test]
+fn a_control_that_was_off_for_a_moment_while_it_was_held_does_nothing() {
+    let controls: [(&str, &str, Draws); 9] = [
+        ("Button", "control", |ui, off| {
+            Button::new("Two").disabled(off).show(ui).pressed()
+        }),
+        ("Button that loads", "control", |ui, off| {
+            Button::new("Two").loading(off).show(ui).pressed()
+        }),
+        ("Switch", "track", |ui, off| {
+            let mut is_on = false;
+            Switch::new("Two", &mut is_on).disabled(off).show(ui);
+            is_on
+        }),
+        ("Toggle", "control", |ui, off| {
+            let mut is_on = false;
+            Toggle::new("Two", &mut is_on).disabled(off).show(ui);
+            is_on
+        }),
+        ("Checkbox", "square", |ui, off| {
+            let mut is_on = false;
+            Checkbox::new("Two", &mut is_on).disabled(off).show(ui);
+            is_on
+        }),
+        ("RadioGroup", "ring/two", |ui, off| {
+            let mut value = Some("one".to_owned());
+            let items = ["one", "two"].map(|it| RadioGroupItem::new(it, it));
+            RadioGroup::new(items.into(), &mut value)
+                .label("Group")
+                .disabled(off)
+                .show(ui);
+            value.as_deref() == Some("two")
+        }),
+        ("ToggleGroup", "item/two", |ui, off| {
+            let mut value = Some("one".to_owned());
+            let items = ["one", "two"].map(|it| ToggleGroupItem::new(it, it));
+            ToggleGroup::new(items.into(), &mut value)
+                .label("Group")
+                .disabled(off)
+                .show(ui);
+            value.as_deref() == Some("two")
+        }),
+        ("Tabs", "tab/two", |ui, off| {
+            let mut value = Some("one".to_owned());
+            let items = ["one", "two"].map(|it| TabsItem::new(it, it).disabled(off));
+            Tabs::new("Group", items.into(), &mut value).show(ui);
+            value.as_deref() == Some("two")
+        }),
+        ("Popover", "control", |ui, off| {
+            let mut open = false;
+            Popover::new("More")
+                .open(&mut open)
+                .trigger(|ui| {
+                    Button::new("Two").disabled(off).show(ui);
+                })
+                .show(ui, |_| {});
+            open
+        }),
+    ];
+    let mut wrong = Vec::new();
+    for (control, part, draw) in controls {
+        for passes in [1, 2] {
+            for by_finger in [false, true] {
+                for is_off_first in [false, true] {
+                    let (is_off, count) = (Cell::new(is_off_first), Cell::new(0));
+                    let mut stage = Stage::open(|ui| {
+                        if draw(ui, is_off.get()) {
+                            count.set(count.get() + 1);
+                        }
+                    });
+                    stage.draws_at_most(passes);
+                    let case =
+                        format!("{control}, {passes} passes, finger {by_finger}, off before {is_off_first}");
+                    let at = stage.part(part).center();
+                    stage.point(at);
+                    stage.frame(10.0, hold(at, by_finger));
+                    is_off.set(true);
+                    stage.frame(10.0, Vec::new());
+                    is_off.set(false);
+                    stage.frame(10.0, Vec::new());
+                    stage.frame(10.0, lift(at, by_finger));
+                    stage.rest();
+                    if count.take() != 0 {
+                        wrong.push(case.clone());
+                    }
+                    stage.point(at);
+                    stage.frame(10.0, hold(at, by_finger));
+                    stage.frame(10.0, lift(at, by_finger));
+                    stage.rest();
+                    let next = count.take();
+                    if next != 1 {
+                        wrong.push(format!("{case}, the next one: {next}"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{} wrong:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[test]
+fn a_key_that_is_held_while_a_control_is_off_for_a_moment_presses_nothing_more() {
+    for key in [egui::Key::Space, egui::Key::Enter] {
+        for is_off_first in [false, true] {
+            let (is_off, count) = (Cell::new(false), Cell::new(0));
+            let id = Id::unique("held");
+            let mut stage = Stage::open(|ui| {
+                if Button::new("Two")
+                    .id(id)
+                    .disabled(is_off.get())
+                    .show(ui)
+                    .pressed()
+                {
+                    count.set(count.get() + 1);
+                }
+            });
+            stage.key(egui::Key::Tab);
+            is_off.set(is_off_first);
+            stage.rest();
+            stage.frame(10.0, vec![key_event(key, true, false)]);
+            let before = u32::from(!is_off_first);
+            assert_eq!(count.get(), before, "{key:?}");
+            is_off.set(true);
+            stage.rest();
+            is_off.set(false);
+            stage.ctx.memory_mut(|memory| memory.request_focus(id));
+            stage.rest();
+            stage.frame(10.0, vec![key_event(key, true, true)]);
+            stage.frame(10.0, vec![key_event(key, false, false)]);
+            stage.rest();
+            assert_eq!(count.get(), before, "{key:?}, off before: {is_off_first}");
+            stage.frame(10.0, vec![key_event(key, true, false)]);
+            assert_eq!(count.get(), before + 1, "{key:?}, the next one");
         }
     }
 }

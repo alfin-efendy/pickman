@@ -178,8 +178,12 @@ class _PmBadgeState extends State<PmBadge> with TickerProviderStateMixin {
             'label',
             child: Exchange(
               id: label,
-              leave: BadgeLook.labelYWhenTheOldLabelOrVariantLeavesMotion,
-              enter: BadgeLook.labelYWhenTheNewLabelOrVariantEntersMotion,
+              leave: BadgeLook.labelYWhenTheOldLabelLeavesMotion,
+              enter: BadgeLook.labelYWhenTheNewLabelEntersMotion,
+              fades: (
+                leave: BadgeLook.labelOpacityWhenTheOldLabelLeavesMotion,
+                enter: BadgeLook.labelOpacityWhenTheNewLabelEntersMotion,
+              ),
               width: BadgeLook.badgeWidthMotion,
               // Up to the edges of the badge.
               room: math.max(0, look.badgeHeight() - line) / 2,

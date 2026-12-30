@@ -43,6 +43,7 @@ import ThreePopovers from "./three-popovers.svelte"
 import TwoPanels from "./two-panels.svelte"
 import StretchedItem from "./stretched-item.svelte"
 import TextsInAForm from "./texts-in-a-form.svelte"
+import WhileHeld from "./while-held.svelte"
 import WithALabel from "./with-a-label.svelte"
 
 const compositions: { [name: string]: Component<any> } = {
@@ -84,6 +85,7 @@ const compositions: { [name: string]: Component<any> } = {
   "texts-in-a-form": TextsInAForm,
   "three-popovers": ThreePopovers,
   "two-panels": TwoPanels,
+  "while-held": WhileHeld,
   "with-a-label": WithALabel,
 }
 

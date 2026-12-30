@@ -26,8 +26,8 @@ import 'trigger_scope.dart';
 /// - Focus holds while the control has the focus and the user came to it with the keyboard. A press
 ///   gives the control the focus too.
 ///
-/// A press that is on its way is lost for good when the control is disabled or busy in the meantime, also when
-/// it is so no more once the pointer lets go. A [PressGate] around it shuts it without a build.
+/// A press that is on its way is lost for good when the control is disabled or busy when it begins or in the
+/// meantime, also when it is so no more once the pointer lets go. A [PressGate] around it shuts it without a build.
 ///
 /// In the trigger of a panel it also opens and closes that, and is announced as expanded or not. While a
 /// panel is open, a press outside only closes it, also one of a screen reader: the control does not get it,
@@ -206,8 +206,8 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     setState(() {
       _pointer = event.pointer;
       _position = event.position;
-      _isInside = _counts =
-          _gate.allowsPress?.call(context, event.position) ?? true;
+      _isInside = _gate.allowsPress?.call(context, event.position) ?? true;
+      _counts = _isInside && _takesPress;
     });
     if (_gate.isShut != null) _follow(event.pointer);
   }

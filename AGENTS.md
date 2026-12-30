@@ -154,6 +154,7 @@ colour that cannot be read on what it stands on.
   than one with `//`.
 - `platforms` has one line for each platform, with an empty line between them. A branch that builds
   one platform changes only that line.
+- A part with a `line` says its `lineWidth` too, so that no platform writes one itself.
 - A part of a component is named in a case only when it stands in `parts`, a trigger too. A part of
   another component also needs the contract of that component.
 - A text is measured on the fill of its own part, or without one on the part that `on` names. A

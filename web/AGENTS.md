@@ -126,7 +126,7 @@ a list to change.
 - What scrolls does not centre its content, or does so with `safe center`: when that is too long, nobody can
   scroll to its start.
 - Without JavaScript an example has to show the same texts, names and colours as with it, before its
-  steps. So a server renders what is open at the start, and no text waits for a script to fade in. A
+  steps, from a server with the newest Svelte and with the oldest. So a server renders what is open at the start, and no text waits for a script to fade in. A
   stylesheet may fade it in. The copy of a label in a pill, which is `aria-hidden`, may come from a script:
   a label counts in the colours that one sees, so the chosen one has to look chosen from the start. What
   only a script puts behind a text, such as the highlight of a row, may be missing when the text can be
@@ -146,8 +146,12 @@ the component starts.
   all that stands in it.
 - The press is the browser's `click`, which also comes from a key, a label and a screen reader, so a control
   is a `<button>` or a link. `keys: ["Space"]` is for what is not pressed with Enter.
+- A press that was cancelled does not come back, even when a fieldset is disabled and enabled in one turn.
+  `pressable` refuses the click, so a form is not sent either. A separate click of a script, a screen reader or a
+  label still counts on a control that can be pressed. A trial for each control stands in `held-press.spec.ts`.
 - The focus line shows only when a key brought the focus. A press or a script that moves the focus does
-  nothing for it. A `tabindex` stands on every control, because Safari then gives it the focus on a click.
+  nothing for it. A `tabindex` stands on every enabled control, because Safari then gives it the focus on a click.
+  A disabled link has none, whatever the application gave it.
   Before its scripts run, a control has the line from `:focus-visible` of the browser, in `press.css`. Where the
   line stands on a part inside the control, that rule has to go to the part too.
 - `shrink` names the variable of `look.css` with the scale. `{@attach press.shrinks}` goes to what shrinks: all of
@@ -162,6 +166,8 @@ the component starts.
   `description` and `error` are ids of elements. `{...describedBy(field, rest)}` behind `{...rest}` announces
   them. Whoever holds a second control beside the one of the Field calls `setFieldScope` for it.
 - `fade(…)` in `fade.ts` is the time and the curve of a CSS transition for a colour, d160 without an argument.
+- No `<svelte:element>` stands where the focus or a selection can be: the oldest Svelte puts it in once more when
+  the scripts take over a page from a server, and both are lost. Button, Typography and Card write their elements.
 - A control keeps its size where a parent stretches what stands in it: `fit-content`, and not `align-self`, which
   would take the place in the row from the application.
 - `test` from `web/gallery/tests/controls/controls.ts` opens a component, or a composition of that folder such as
@@ -192,7 +198,12 @@ how they go together.
 - `tabStop({ … })` in `tab-stop.svelte.ts` is the one entry of a group in the order of Tab: the one with the focus
   while the focus is in the group, and else the chosen one or the first.
 - `fieldsetAround()` in `fieldset.svelte.ts` tells whether a `<fieldset disabled>` disables the control. Take it
-  together with `disabled`, so that the control is dimmed and shows neither hover nor press.
+  together with `disabled`, so that the control is dimmed and shows neither hover nor press. The attribute `disabled`
+  is written without it: the browser knows of the fieldset by itself, also when the control has been moved. All
+  controls of a document or a shadow root share one `MutationObserver`, which looks only at what was added, taken out
+  or turned. While a control is off the page, a shared `ResizeObserver` sees it return even in another shadow root.
+  A link without its styles may have no size to observe, so an `IntersectionObserver` sees it come into view, and
+  the link checks its fieldsets again before a click, which a script can give it before either observer runs.
 - A Label looks after the `aria-labelledby` that it gives to its control, as long as both are there. A control does
   nothing for it. While the control has that name, the Label itself is `aria-hidden`: each name and each
   description is heard once.

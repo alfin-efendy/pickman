@@ -1,6 +1,7 @@
 <script lang="ts">
   // Controls that a server renders, and that the scripts of the page take over later.
   import { Button } from "@pickman/svelte/button"
+  import { Card } from "@pickman/svelte/card"
   import { Checkbox } from "@pickman/svelte/checkbox"
   import { Input } from "@pickman/svelte/input"
   import { RadioGroup } from "@pickman/svelte/radio-group"
@@ -8,7 +9,9 @@
   import { Tabs } from "@pickman/svelte/tabs"
   import { Textarea } from "@pickman/svelte/textarea"
   import { Theme } from "@pickman/svelte/theme"
+  import { Toggle } from "@pickman/svelte/toggle"
   import { ToggleGroup } from "@pickman/svelte/toggle-group"
+  import { Typography } from "@pickman/svelte/typography"
 
   import InputInAGroup from "./input-in-a-group.svelte"
   import OwnDrawing from "./own-drawing.svelte"
@@ -64,4 +67,14 @@
     <Textarea id="long-hint" label="An example" placeholder={Array(15).fill("ab").join("\n")} />
   </form>
   <div id="group"><InputInAGroup own={{ invalid: true, disabled: true }} /></div>
+  <fieldset disabled>
+    <Toggle id="off-toggle" label="Bold" />
+    <Button id="off-button" label="Save changes" />
+    <Button id="off-link" label="Help" href="#help" />
+    <Switch id="off-switch" label="Reduce motion" />
+  </fieldset>
+  <Card id="card" title="Account">
+    <Button id="in-a-card" label="Sign out" />
+    <Typography id="text" text="Shown in shared sessions." />
+  </Card>
 </Theme>

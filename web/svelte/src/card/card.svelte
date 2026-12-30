@@ -18,6 +18,7 @@
   let found = $state.raw<Found>()
 
   const hasTexts = $derived(title !== undefined || description !== undefined)
+  const heading = { "data-part": "title", class: "pm-card-title text" }
 </script>
 
 <div
@@ -31,9 +32,20 @@
       {#if hasTexts}
         <div data-part="texts" class="pm-card-texts column texts">
           {#if title !== undefined}
-            <svelte:element this={`h${level}`} data-part="title" class="pm-card-title text">
-              {title}
-            </svelte:element>
+            <!-- Not one <svelte:element>, for the reason that Typography gives. -->
+            {#if level === 1}
+              <h1 {...heading}>{title}</h1>
+            {:else if level === 2}
+              <h2 {...heading}>{title}</h2>
+            {:else if level === 3}
+              <h3 {...heading}>{title}</h3>
+            {:else if level === 4}
+              <h4 {...heading}>{title}</h4>
+            {:else if level === 5}
+              <h5 {...heading}>{title}</h5>
+            {:else}
+              <h6 {...heading}>{title}</h6>
+            {/if}
           {/if}
           {#if description !== undefined}
             <p data-part="description" class="pm-card-description text">{description}</p>

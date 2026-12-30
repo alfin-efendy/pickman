@@ -80,7 +80,7 @@ In place of the description. It has the role status and is announced when it app
 | Option | Type | Default | Platforms | Notes |
 |---|---|---|---|---|
 | `label` | string | required | all | Becomes the name of the control. Checkbox, Switch and Toggle keep their own label as their name. |
-| `control` | content | required | all | Any control of the kit. |
+| `control` | content | required | all | Any control of the kit but Tabs, which switch between parts of a page and have no `disabled` of their own. |
 | `description` | string | none | all | A help text below the control. |
 | `error` | string | none | all | Takes the place of the description and makes the control invalid. |
 | `required` | boolean | `false` | all | Announced only. |

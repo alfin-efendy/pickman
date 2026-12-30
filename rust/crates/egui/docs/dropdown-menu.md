@@ -42,6 +42,7 @@ It grows from the corner nearest to the trigger. Its movement counts away from t
 | Corner radius | `radius.panel` |
 | Fill | `color.background` |
 | Line | `color.border` |
+| Line width | 1 |
 | Shadow | `shadow.panel` |
 
 ### `highlight`
@@ -194,7 +195,7 @@ Only in Flutter: the row that leads back from a submenu. It has the look of a ro
 | `ArrowUp` | On the trigger: opens the menu with the last row active. In the menu: goes to the row before, with loop. | all |
 | `Home`, `End` | Goes to the first or the last row. | all |
 | `A letter` | Goes to the next row that starts with it, or with the word that the letters form. | all |
-| `ArrowRight` | Opens the submenu of the active row, as Enter and Space do. | all |
+| `ArrowRight` | Opens the submenu of the active row, as Enter and Space do. The first row of its own is active then, in Flutter too, and not the row that leads back. | all |
 | `ArrowLeft` | Closes the submenu only. | all |
 | `Escape` | Closes the submenu, or the menu when none is open, and returns the focus. | all |
 | `Tab` | Closes the menu and moves on. | all |
@@ -222,7 +223,7 @@ Only in Flutter: the row that leads back from a submenu. It has the look of a ro
 
 ## Differences between platforms
 
-- **Flutter**: The menu stays at its trigger. A submenu takes the place of the list, with a row to go back that carries the name of the submenu and the icon `chevron`, turned to the start.
+- **Flutter**: The menu stays at its trigger. A submenu takes the place of the list, with a row to go back that carries the name of the submenu and the icon `chevron`, turned to the start. After ArrowRight, Enter or Space, the first row of the submenu itself is active, and not the row to go back.
 
 ## Wording
 

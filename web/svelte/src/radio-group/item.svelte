@@ -13,13 +13,15 @@
     isInvalid: boolean
     /** The whole group is disabled. */
     isOff: boolean
+    /** By the application, and not by a fieldset, of which the browser knows. */
+    isBarred: boolean
     stop: TabStop
     glide: Gliding
     onChoose: () => void
     onKey: (event: KeyboardEvent) => void
   }
 
-  let { item, isChosen, isInvalid, isOff, stop, glide, onChoose, onKey }: Props = $props()
+  let { item, isChosen, isInvalid, isOff, isBarred, stop, glide, onChoose, onKey }: Props = $props()
 
   const { ringScale, ringLine } = radioGroupMotion
 
@@ -69,7 +71,7 @@
   control={{
     "data-part": `ring/${value}`,
     role: "radio",
-    disabled: isOff || item.disabled === true,
+    disabled: isBarred || item.disabled === true,
     tabindex: stop.value === value ? 0 : -1,
     "aria-checked": isChosen,
     onfocus: () => stop.enter(value),
