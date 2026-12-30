@@ -1,13 +1,15 @@
 <script lang="ts">
-  // A group in a fieldset, which HTML can disable with all that stands in it.
+  // A control in a fieldset, which HTML can disable with all that stands in it.
+  import { Button } from "@pickman/svelte/button"
   import { Checkbox } from "@pickman/svelte/checkbox"
   import { RadioGroup } from "@pickman/svelte/radio-group"
+  import { Switch } from "@pickman/svelte/switch"
   import { Tabs } from "@pickman/svelte/tabs"
   import { Toggle } from "@pickman/svelte/toggle"
   import { ToggleGroup } from "@pickman/svelte/toggle-group"
 
   type Props = {
-    kind?: "toggle-group" | "tabs" | "radio-group" | "checkbox" | "toggle"
+    kind?: "toggle-group" | "tabs" | "radio-group" | "checkbox" | "toggle" | "button" | "link" | "switch"
     fieldset?: boolean
     /** It stands in the legend, which a disabled fieldset leaves alone. */
     isInLegend?: boolean
@@ -44,6 +46,15 @@
     <Checkbox label="One" {disabled} onCheckedChange={onPress} />
   {:else if kind === "toggle"}
     <Toggle label="One" {disabled} onPressedChange={onPress} />
+  {:else if kind === "button" || kind === "link"}
+    <Button
+      label="One"
+      href={kind === "link" ? "#one" : undefined}
+      {disabled}
+      onPress={() => onPress?.("pressed")}
+    />
+  {:else if kind === "switch"}
+    <Switch label="One" {disabled} onCheckedChange={onPress} />
   {:else}
     <ToggleGroup label="Group" {items} value="one" {disabled} onValueChange={onPress} />
   {/if}

@@ -367,7 +367,8 @@ test("the focus stays with its entry when the application sorts the entries or a
 test("no key changes anything in a group that is disabled while it has the focus, or by a fieldset", async ({
   open,
 }) => {
-  for (const kind of ["toggle-group", "tabs", "radio-group", "checkbox", "toggle"])
+  const kinds = ["toggle-group", "tabs", "radio-group", "checkbox", "toggle", "button", "link", "switch"]
+  for (const kind of kinds)
     for (const how of ["disabled", "fieldset"]) {
       await open("in-a-fieldset", { with: { kind } }, async (page) => {
         await page.keyboard.press("Tab")

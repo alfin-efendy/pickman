@@ -706,6 +706,27 @@ for (const svelte of ["newest", "oldest"] as const)
         ).toEqual({ isSame: true, told: [] })
       })
 
+    test("has disabled what stands in a disabled fieldset, and dims it with the scripts", async ({
+      asleep: { page, wake },
+    }) => {
+      const look = (id: string) =>
+        page.locator(`#off-${id}`).evaluate((it) => ({
+          disabled: it.matches(":disabled, [aria-disabled=true]:not([href])"),
+          opacity: getComputedStyle(it).opacity,
+          states: it.getAttributeNames().filter((name) => name.startsWith("data-state-")),
+        }))
+      const all = ["toggle", "button", "switch"]
+      // No server knows of the fieldset. The browser disables what is no link.
+      for (const id of all) expect(await look(id), id).toEqual({ disabled: true, opacity: "1", states: [] })
+      await wake()
+      for (const id of [...all, "link"]) {
+        await page.locator(`#off-${id}`).hover({ force: true })
+        await expect(page.locator(`#off-${id}`), id).toHaveCSS("opacity", "0.5")
+        expect((await look(id)).disabled, id).toBe(true)
+        expect((await look(id)).states, id).toEqual(["data-state-disabled"])
+      }
+    })
+
     for (const [what, text] of [
       ["#text", "Shown in shared sessions."],
       ["#card [data-part=title]", "Account"],

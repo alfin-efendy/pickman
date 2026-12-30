@@ -7,6 +7,7 @@
   import { cutText } from "../shared/cut-text"
   import { fade } from "../shared/fade"
   import { describedBy, fieldScope } from "../shared/field-scope"
+  import { fieldsetAround } from "../shared/fieldset.svelte"
   import { pressable } from "../shared/press.svelte"
   import type { Props, Rest } from "../shared/rest"
   import Spinner from "../spinner/spinner.svelte"
@@ -39,7 +40,10 @@
   const { controlScale, controlFill, spinnerWidth, spinnerScale } = buttonMotion
 
   const field = fieldScope()
-  const isOff = $derived(disabled || field.disabled === true)
+  const fieldset = fieldsetAround()
+  /** Whether it dims itself. A Field dims all that stands in it. */
+  const isDimmed = $derived((disabled || fieldset.isDisabled) && !field.disabled)
+  const isOff = $derived(isDimmed || field.disabled === true)
   /** In the icon sizes the label is not drawn. */
   const isIcon = $derived(size === "iconSm" || size === "icon" || size === "iconLg")
 
@@ -72,7 +76,7 @@
     class: ["pm-button pm-button-control", rest.class],
     "data-variant": variant,
     "data-size": size,
-    "data-state-disabled": (disabled && !field.disabled) || undefined,
+    "data-state-disabled": isDimmed || undefined,
     "aria-label": accessibleName ?? (isIcon ? label : rest["aria-label"]),
     "aria-busy": loading || undefined,
   })
@@ -151,6 +155,7 @@
     style:--pm-press-scale={press.scale}
     style:--pm-button-fade={fade(controlFill.transition)}
     {@attach press.shrinks}
+    {@attach fieldset.watches}
   >
     {@render content()}
   </button>
@@ -161,6 +166,7 @@
     style:--pm-press-scale={press.scale}
     style:--pm-button-fade={fade(controlFill.transition)}
     {@attach press.shrinks}
+    {@attach fieldset.watches}
   >
     {@render content()}
   </a>
