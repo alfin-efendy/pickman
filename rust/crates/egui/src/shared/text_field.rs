@@ -399,9 +399,12 @@ impl TextField<'_> {
             }
             let event = if is_one { on_one_line(event) } else { event.clone() };
             let is_of_a_word = composition.takes(&event);
+            if is_of_a_word {
+                continue;
+            }
             let is_enter = is_enter(&event);
             changed.push(event);
-            if submits && is_enter && !is_of_a_word {
+            if submits && is_enter {
                 changed.push(submit());
             }
         }

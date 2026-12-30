@@ -437,3 +437,47 @@ fn only_the_key_that_ends_a_composition_submits_nothing() {
     stage.frame(50.0, vec![commit("a"), enter()]);
     assert_eq!(name.events.take(), [changed("a"), InputEvent::Submit]);
 }
+
+#[test]
+fn in_a_textarea_the_key_that_ends_a_composition_adds_no_line() {
+    for (events, value) in [
+        (vec![commit("に"), enter()], "に"),
+        (vec![preedit(""), commit("に"), enter()], "に"),
+        (vec![enter(), commit("に")], "に"),
+        // The next one adds a line, also in the same slow frame.
+        (vec![commit("に"), enter(), release(), enter()], "に\n"),
+        (vec![commit("に"), text("!"), enter()], "に!\n"),
+    ] {
+        let notes = Notes::default();
+        let mut stage = notes.open();
+        stage.frame(0.0, vec![preedit("ni")]);
+        stage.frame(50.0, events.clone());
+        assert_eq!(*notes.value.borrow(), value, "{events:?}");
+        // Nor does it while it is still held.
+        if value == "に" {
+            stage.frame(50.0, vec![enter()]);
+            assert_eq!(*notes.value.borrow(), value, "{events:?}");
+        }
+        stage.frame(0.0, vec![release()]);
+        stage.frame(0.0, vec![enter()]);
+        assert_eq!(*notes.value.borrow(), format!("{value}\n"), "{events:?}");
+        // One that is held adds a line each time.
+        stage.frame(50.0, vec![enter()]);
+        assert_eq!(*notes.value.borrow(), format!("{value}\n\n"), "{events:?}");
+    }
+}
+
+#[test]
+fn an_enter_that_a_textarea_does_not_take_stays_there_for_the_application() {
+    let notes = Notes::default();
+    let seen = Cell::new(0);
+    let mut stage = Stage::open(|ui| {
+        let mut value = notes.value.borrow_mut();
+        Textarea::new(&mut value).label("Notes").show(ui);
+        seen.set(seen.get() + ui.input(|input| input.num_presses(Key::Enter)));
+    });
+    stage.key(Key::Tab);
+    stage.frame(0.0, vec![preedit("ni")]);
+    stage.frame(0.0, vec![commit("に"), enter()]);
+    assert_eq!((notes.value.borrow().as_str(), seen.get()), ("に", 1));
+}
