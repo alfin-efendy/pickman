@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 /// Stands around an [EditableText] whose caret is thinner than the 2 that Flutter gives it, so that its text
@@ -34,7 +36,7 @@ class CaretRoom extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Padding(
-      padding: EdgeInsets.only(right: _flutters - caret),
+      padding: EdgeInsets.only(right: math.max(0, _flutters - caret)),
       child: child,
     );
     return isOneLine

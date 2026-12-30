@@ -126,7 +126,7 @@ a list to change.
 - What scrolls does not centre its content, or does so with `safe center`: when that is too long, nobody can
   scroll to its start.
 - Without JavaScript an example has to show the same texts, names and colours as with it, before its
-  steps. So a server renders what is open at the start, and no text waits for a script to fade in. A
+  steps, from a server with the newest Svelte and with the oldest. So a server renders what is open at the start, and no text waits for a script to fade in. A
   stylesheet may fade it in. The copy of a label in a pill, which is `aria-hidden`, may come from a script:
   a label counts in the colours that one sees, so the chosen one has to look chosen from the start. What
   only a script puts behind a text, such as the highlight of a row, may be missing when the text can be
@@ -162,6 +162,8 @@ the component starts.
   `description` and `error` are ids of elements. `{...describedBy(field, rest)}` behind `{...rest}` announces
   them. Whoever holds a second control beside the one of the Field calls `setFieldScope` for it.
 - `fade(…)` in `fade.ts` is the time and the curve of a CSS transition for a colour, d160 without an argument.
+- No `<svelte:element>` stands where the focus or a selection can be: the oldest Svelte puts it in once more when
+  the scripts take over a page from a server, and both are lost. Button, Typography and Card write their elements.
 - A control keeps its size where a parent stretches what stands in it: `fit-content`, and not `align-self`, which
   would take the place in the row from the application.
 - `test` from `web/gallery/tests/controls/controls.ts` opens a component, or a composition of that folder such as

@@ -258,6 +258,8 @@ gets, such as handles or a toolbar, the other gets there too.
   - undo, redo and the exchange of two letters change a text that is read only. `_changes` shuts them, and `_NoHistory`
     the undo of an iPhone, which asks no action.
 - A press area of 48 stands around the control, for a Textarea of one row.
+- `EditableText` keeps room for its caret beside the text. `CaretRoom` holds what ours leaves of that, so the text stands,
+  wraps and is cut as with the caret of 2 that Flutter has. It cuts a long line itself, so `clipBehavior` comes from it.
 - `TextFrame` is the frame of everything that looks like an Input. Its caller hands it a `TextFrameLook` from its look
   file and the states focus, error and disabled. It finds hover out by itself, moves when an error appears, dims once,
   and not inside a Field that is disabled.
