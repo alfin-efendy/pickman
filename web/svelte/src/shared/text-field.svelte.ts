@@ -210,7 +210,11 @@ export function textField(options: TextFieldOptions): TextField {
     [createAttachmentKey()]: edits,
     [createAttachmentKey()]: (field: Field) => untrack(() => named(field)),
     [createAttachmentKey()]: fieldset.watches,
-    [createAttachmentKey()]: onReset(() => (options.value = start)),
+    [createAttachmentKey()]: onReset((late) => {
+      // When the event was stopped, the browser has reset the text already. Keep a later edit.
+      if (late && element && element.value !== heldBy(element, start)) return
+      options.value = start
+    }),
   }
 
   return {

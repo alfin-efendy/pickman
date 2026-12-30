@@ -3,7 +3,10 @@
   import { Button } from "@pickman/svelte/button"
   import { getAllContexts, mount, onDestroy, unmount } from "svelte"
 
-  let { mode = "open", onPress }: { mode?: ShadowRootMode; onPress?: () => void } = $props()
+  import TextsInAForm from "./texts-in-a-form.svelte"
+
+  type Props = { mode?: ShadowRootMode; forms?: boolean; onPress?: () => void }
+  let { mode = "open", forms = false, onPress }: Props = $props()
 
   const context = getAllContexts()
   const drawn: object[] = []
@@ -12,6 +15,10 @@
     const root = host.attachShadow({ mode })
     for (const style of document.querySelectorAll("link[rel=stylesheet], style"))
       root.append(style.cloneNode(true))
+    if (forms) {
+      drawn.push(mount(TextsInAForm, { target: root, props: {}, context }))
+      return
+    }
     drawn.push(mount(Button, { target: root, props: { label: "Save changes", onPress }, context }))
     // A closed root is known only to whoever made it.
     Object.assign(host, { control: root.querySelector("[data-pressable]") })

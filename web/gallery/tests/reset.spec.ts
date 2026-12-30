@@ -92,6 +92,34 @@ for (const [kind, { change, changed, sent }] of Object.entries(KINDS))
         })
       })
 
+    test("a refusal of a second reset does not undo a first one that was stopped", async ({ open }) => {
+      await open("owned-elsewhere", { with: { kind } }, async (page) => {
+        await change(page)
+        await page.evaluate(() => {
+          const form = document.querySelector<HTMLFormElement>("#owner")!
+          form.addEventListener("reset", (event) => event.stopImmediatePropagation(), { once: true })
+          form.reset()
+          form.addEventListener("reset", (event) => event.preventDefault(), { once: true })
+          form.reset()
+        })
+        expect(await states(page)).toEqual(start(kind))
+      })
+    })
+
+    test("a listener added on the way can still refuse the reset", async ({ open }) => {
+      await open("owned-elsewhere", { with: { kind } }, async (page) => {
+        await change(page)
+        await page.evaluate(() => {
+          const form = document.querySelector<HTMLFormElement>("#owner")!
+          form.addEventListener("reset", () => {
+            window.addEventListener("reset", (event) => event.preventDefault(), { once: true })
+          })
+          form.reset()
+        })
+        expect(await states(page)).toEqual(now())
+      })
+    })
+
     test("keeps its state when the application refuses the reset, also at the very end", async ({ open }) => {
       for (const where of ["#owner", "body", "window"])
         await open("owned-elsewhere", { with: { kind } }, async (page) => {
@@ -109,6 +137,66 @@ for (const [kind, { change, changed, sent }] of Object.entries(KINDS))
         })
     })
   })
+
+for (const kind of ["input", "textarea"]) {
+  test(`a ${kind} follows a change of form in the reset handler`, async ({ open }) => {
+    await open("owned-elsewhere", { with: { kind } }, async (page) => {
+      await page.getByRole("textbox").fill("new")
+      const move = (from: string, to: string) =>
+        page.evaluate(
+          ([from, to]) => {
+            const form = document.querySelector<HTMLFormElement>(`#${from}`)!
+            const field = document.querySelector("input, textarea")!
+            form.addEventListener("reset", () => field.setAttribute("form", to), { once: true })
+            form.reset()
+          },
+          [from, to] as const,
+        )
+      await move("owner", "around")
+      expect(await states(page)).toEqual({ ...START, text: "new", shown: "new" })
+      await move("owner", "owner")
+      expect(await states(page)).toEqual(start(kind))
+    })
+  })
+
+  test(`a stopped reset does not take back the next edit in a ${kind}`, async ({ open }) => {
+    await open("owned-elsewhere", { with: { kind } }, async (page) => {
+      await page.getByRole("textbox").fill("new")
+      await page.evaluate(() => {
+        const form = document.querySelector<HTMLFormElement>("#owner")!
+        form.addEventListener("reset", (event) => event.stopImmediatePropagation())
+        form.reset()
+        const field = document.querySelector<HTMLInputElement>("input, textarea")!
+        field.value = "later"
+        field.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+      expect(await states(page)).toEqual({ ...START, text: "later", shown: "later" })
+    })
+  })
+}
+
+test("a stopped reset in a shadow root reaches both fields there and none elsewhere", async ({ open }) => {
+  await open("in-shadow-roots", { with: { forms: true } }, async (page) => {
+    const first = page.locator("#first")
+    const second = page.locator("#second")
+    const start = JSON.stringify(["harbour at example.com", "one\ntwo"])
+    for (const host of [first, second]) {
+      // Read the binding outside the form: a reset in WebKit replaces the text node of an output in it.
+      await host.locator("output").evaluate((output) => output.setAttribute("form", ""))
+      expect(await host.locator("output").textContent()).toBe(start)
+      await host.locator("input").fill("new")
+      await host.locator("textarea").fill("more")
+      expect(await host.locator("output").textContent()).toBe(JSON.stringify(["new", "more"]))
+    }
+    await first.locator("form").evaluate((form: HTMLFormElement) => {
+      form.addEventListener("reset", (event) => event.stopImmediatePropagation())
+      form.reset()
+    })
+    await draw(page)
+    expect(await first.locator("output").textContent()).toBe(start)
+    expect(await second.locator("output").textContent()).toBe(JSON.stringify(["new", "more"]))
+  })
+})
 
 test("a script that resets a form finds the first text in the application right after it", async ({
   open,
