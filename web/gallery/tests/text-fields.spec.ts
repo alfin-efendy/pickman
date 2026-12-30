@@ -935,6 +935,26 @@ test.describe("a Textarea", () => {
       })
     })
 
+    test(`stays within maxRows with a placeholder of any length, at every text size, ${how}`, async ({
+      open,
+    }) => {
+      const WRAPS = "Answer in Indonesian. ".repeat(40)
+      const placeholders = [9, 15, 40].map((count) => Array(count).fill("ab").join("\n"))
+      for (const scale of [1, 2])
+        await openIt(open, {}, async (page) => {
+          await page.evaluate((scale) => (document.documentElement.style.fontSize = `${scale * 100}%`), scale)
+          await sized(page)
+          for (const placeholder of [...placeholders, WRAPS]) {
+            await set(page, { own: { placeholder } })
+            await sized(page)
+            const { height } = await boxOf(page, "control")
+            expect(height, `${placeholder.length} letters at ${scale * 100}%`).toBe(8 * 20 * scale + 24)
+            await set(page, { own: { placeholder, maxRows: 3 } })
+            expect((await boxOf(page, "control")).height).toBe(3 * 20 * scale + 24)
+          }
+        })
+    })
+
     test(`leaves the style of the application as it is when its rows are counted, ${how}`, async ({
       open,
     }) => {
@@ -1218,7 +1238,7 @@ for (const svelte of ["newest", "oldest"] as const)
     test("has the text, the frame, the height and the error from the start", async ({
       asleep: { page, wake },
     }) => {
-      const ids = ["input", "invalid", "textarea", "group > div", "hint"]
+      const ids = ["input", "invalid", "textarea", "group > div", "hint", "long-hint"]
       const before = await Promise.all(ids.map((id) => look(page, id)))
       expect(before[0]).toMatchObject({
         value: "Alfina",
@@ -1239,6 +1259,8 @@ for (const svelte of ["newest", "oldest"] as const)
       })
       // It has no text, and a placeholder of three lines.
       expect(before[4]).toMatchObject({ value: "", height: 3 * 20 + 24 })
+      // One that is longer than `maxRows`.
+      expect(before[5]).toMatchObject({ value: "", height: 8 * 20 + 24 })
       await wake()
       expect(await Promise.all(ids.map((id) => look(page, id)))).toEqual(before)
       expect(JSON.parse(await page.locator("#texts output").innerText())).toEqual({

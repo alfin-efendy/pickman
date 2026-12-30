@@ -41,9 +41,15 @@
   let counted = $state(untrack(() => linesOf(value || (placeholder ?? ""))))
   const most = $derived(Math.max(minRows, maxRows))
   const rows = $derived(Math.min(most, Math.max(minRows, counted)))
+  /** Whether that is how the lines wrap. A server knows it only of a text that is too long anyway. */
+  let isMeasured = $state(false)
+  const isExact = $derived(isMeasured || counted >= most)
 
-  const count = (element: HTMLTextAreaElement) => void (counted = countRows(element))
-  /** WebKit forgets the padding when it gives a field the height of its placeholder. */
+  const count = (element: HTMLTextAreaElement) => {
+    counted = countRows(element)
+    isMeasured = true
+  }
+  /** WebKit forgets the padding, and `max-height` too, when it gives a field the height of its placeholder. */
   const isCounted = (element: HTMLTextAreaElement) => isHint || !growsByItself(element)
 
   const text = textField({
@@ -103,7 +109,7 @@
       {...rest satisfies Rest<TextareaOptions, Attributes>}
       {...text.control as HTMLTextareaAttributes}
       {...frame}
-      class={["pm-textarea pm-textarea-control pm-textarea-text", rest.class]}
+      class={["pm-textarea pm-textarea-control pm-textarea-text", { counted: isHint && isExact }, rest.class]}
       data-mono={mono || undefined}
       value={between}
       defaultValue={text.start}
@@ -144,6 +150,10 @@
       /* The line of the frame and its corners show below the scroll bar. */
       scrollbar-color: var(--pm-color-outline) transparent;
       resize: none;
+    }
+
+    .counted {
+      height: calc(var(--pm-textarea-min-rows) * 1lh + 2 * var(--pm-space-s12));
     }
 
     .pm-textarea[data-state-error] {

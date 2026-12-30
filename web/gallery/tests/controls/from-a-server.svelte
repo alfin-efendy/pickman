@@ -61,6 +61,7 @@
   <form id="old-lines">
     <Textarea id="old" label="From an old file" bind:value={old} />
     <output>{JSON.stringify(old)}</output>
+    <Textarea id="long-hint" label="An example" placeholder={Array(15).fill("ab").join("\n")} />
   </form>
   <div id="group"><InputInAGroup own={{ invalid: true, disabled: true }} /></div>
 </Theme>
