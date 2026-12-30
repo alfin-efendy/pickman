@@ -5,6 +5,7 @@
 
   import type { Contents as Found } from "../shared/content-scope"
   import Contents from "../shared/contents.svelte"
+  import { firstInOrder } from "../shared/keep-focus"
   import Panel from "../shared/panel.svelte"
   import { placed } from "../shared/placed"
   import type { Props, Rest } from "../shared/rest"
@@ -122,6 +123,8 @@
     {motion}
     place={placed(trigger, side, align)}
     onClose={() => change(false)}
+    firstFocus={(panel) => firstInOrder(panel) ?? panel}
+    onTabOut={() => change(false)}
   >
     {@render found?.["content"]?.()}
   </Panel>

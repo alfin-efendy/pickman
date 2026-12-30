@@ -5,7 +5,7 @@
   export type PanelMotion = { readonly opacity: Passage; readonly scale: Passage; readonly away: Passage }
 
   /** Why the user wants it closed. `gone`: what it belongs to goes, so nobody chose it. */
-  export type Closing = "escape" | "outside" | "tab" | "gone"
+  export type Closing = "escape" | "outside" | "gone"
 </script>
 
 <script lang="ts">
@@ -20,12 +20,13 @@
   import { Presence, startOf } from "../behavior/presence"
   import { moving } from "../theme/moving"
   import { setFieldScope } from "./field-scope"
-  import { canHaveFocus, firstInOrder, focusedAround, keepsFocus } from "./keep-focus"
+  import { bringIntoView, canHaveFocus, focusedAround, keepsFocus } from "./keep-focus"
   import { panelStack, type PanelKind } from "./panel-stack"
   import type { Growth, Place, Trigger } from "./placed"
   import { setTriggerScope } from "./trigger-scope"
 
   type Props = Omit<HTMLAttributes<HTMLElement>, "children"> & {
+    /** Whether its owner wants it open. A panel that stands in one that leaves goes with that. */
     open: boolean
     /** Its place in the stack. */
     kind?: PanelKind
@@ -39,11 +40,15 @@
     isByKey?: boolean | undefined
     /** The user wants it closed. It stays as long as `open` says so. */
     onClose: (why: Closing) => void
+    /** What has the focus when it has opened. Without it, the focus stays where it is. */
+    firstFocus?: ((panel: HTMLElement) => HTMLElement) | undefined
+    /** Tab has taken the focus out of it. Without it, nothing happens then. */
+    onTabOut?: (() => void) | undefined
     children?: Snippet | undefined
   }
 
   let {
-    open,
+    open: wanted,
     kind = "panel",
     place,
     motion,
@@ -51,6 +56,8 @@
     control,
     isByKey,
     onClose,
+    firstFocus,
+    onTabOut,
     children,
     ...rest
   }: Props = $props()
@@ -62,6 +69,7 @@
   /** The panel in which this one stands, if any. */
   const AROUND = "pickman panel around"
   const around = getContext<{ readonly isOpen: boolean } | undefined>(AROUND)
+  const open = $derived(wanted && (around?.isOpen ?? true))
   setContext(AROUND, {
     get isOpen() {
       return open
@@ -84,7 +92,16 @@
   let layer = $state<HTMLElement>()
   let box = $state<HTMLElement>()
   let panel = $state<HTMLElement>()
+  let content = $state<HTMLElement>()
   let growth = $state.raw<Growth>()
+
+  /** Something has changed around it or in it. */
+  const settle = () =>
+    untrack(() => {
+      if (!box || !panel) return
+      place.settle?.(box, panel)
+      growth = place.growth(box)
+    })
 
   /** Why it closes, as long as nobody has drawn that. */
   let why: Closing | undefined
@@ -138,9 +155,6 @@
       window.addEventListener(name, end, { capture: true, signal })
   }
 
-  // Before anything asks where it stands.
-  $effect(() => (layer ? place.follow?.(layer) : undefined))
-
   let wasOpen = untrack(() => open)
   $effect(() => {
     const isOpen = open
@@ -148,7 +162,11 @@
       if (isOpen === wasOpen) return
       wasOpen = isOpen
       presence.follow()
-      if (isOpen && panel) giveFocus(firstInOrder(panel) ?? panel, isByKey)
+      settle()
+      const first = isOpen && panel && firstFocus?.(panel)
+      if (!first) return
+      giveFocus(first, isByKey)
+      if (first !== panel) bringIntoView(first, panel!)
     })
   })
 
@@ -176,7 +194,7 @@
   })
 
   $effect(() => {
-    if (open && around && !around.isOpen) untrack(() => close("gone"))
+    if (wanted && !open) untrack(() => close("gone"))
   })
 
   /** Nothing on the page lies over it or cuts it off there. A server and a page without scripts do without. */
@@ -185,15 +203,18 @@
     layer.showPopover()
   }
 
+  /** An attachment, because it has to be over the trigger before the focus comes and scrolls the panel. */
+  const overTrigger: Attachment<HTMLElement> = (layer) => place.follow?.(layer, settle)
+
   $effect(() => {
-    if (!layer || !box) return
-    const [top, inside] = [layer, box]
+    if (!layer || !box || !content) return
+    const top = layer
     const sizes = new ResizeObserver(() => {
       // It leaves the top layer when the application moves it, as in a list that is sorted.
       if (top.isConnected && !top.matches(":popover-open")) top.showPopover()
-      growth = place.growth(inside)
+      settle()
     })
-    sizes.observe(inside)
+    for (const element of [box, content]) sizes.observe(element)
     return () => sizes.disconnect()
   })
 
@@ -206,6 +227,7 @@
       // A user who has zoomed in sees a piece of the window only, and that covers nothing.
       const covered = seen.scale === 1 ? window.innerHeight - seen.offsetTop - seen.height : 0
       layer.style.setProperty("--pm-keyboard", `${Math.max(0, covered)}px`)
+      settle()
     }
     look()
     const ends = new AbortController()
@@ -218,14 +240,13 @@
   const tab = ({ key, altKey, ctrlKey, metaKey }: KeyboardEvent) =>
     void (isTabbing = key === "Tab" && !altKey && !ctrlKey && !metaKey)
 
-  /** With the focus on its way out by Tab, the panel closes and does not hold it back. */
   function leave({ relatedTarget }: FocusEvent) {
     if (!isTabbing || !open || layer?.contains(relatedTarget as Node | null)) return
     isTabbing = false
-    close("tab")
+    onTabOut?.()
   }
 
-  const instead = () => (open && panel ? (firstInOrder(panel) ?? panel) : null)
+  const instead = () => (open && panel ? firstFocus?.(panel) : null)
 </script>
 
 {#if phase !== "gone"}
@@ -238,6 +259,7 @@
     onkeyup={() => (isTabbing = false)}
     onfocusout={leave}
     {@attach inTopLayer}
+    {@attach overTrigger}
     {@attach aboveKeyboard}
   >
     <div {...place.box} bind:this={box} data-stands={growth?.side}>
@@ -255,7 +277,8 @@
           style:transform-origin={growth?.origin}
           {@attach keepsFocus(instead)}
         >
-          {@render children?.()}
+          <!-- Its size tells what the panel would need, also while that is lower and scrolls. -->
+          <div bind:this={content}>{@render children?.()}</div>
         </div>
       </div>
     </div>

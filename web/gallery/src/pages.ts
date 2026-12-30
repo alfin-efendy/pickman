@@ -16,6 +16,8 @@ export type Example = Pick<Written, "name" | "moves" | "do" | "window" | "textSc
   // Whatever a component of a page takes stands in `given`.
   component: Component<any>
   given?: { [property: string]: unknown }
+  /** What it takes in place of that on the live page, where it stands among others. */
+  live?: { [property: string]: unknown }
 }
 
 export type Page = { name: string; title: string; examples: Example[] }
@@ -29,13 +31,22 @@ const titleOf = (name: string) => name.charAt(0).toUpperCase() + name.slice(1).r
 const FIRST = ["tokens", "motion"]
 const place = (name: string) => (FIRST.includes(name) ? FIRST.indexOf(name) : FIRST.length)
 
+/**
+ * Panels that are open from the start would cover each other on one page, and take each other's presses. Alone
+ * in its window, for a picture, a case or a sweep, an example is as its file has it.
+ */
+const closed = (example: Written): Written =>
+  example.with?.["open"] === true ? { ...example, with: { ...example.with, open: false } } : example
+
 /** The examples of a component. The first one is written by hand, so that the documentation can show it. */
 const examplesOf = (of: KitComponent): Example[] =>
   of.gallery.examples
     .filter(({ only }) => only?.includes("web") ?? true)
     .map((example, index) => ({
       ...example,
-      ...(index === 0 ? { component: of.example } : { component: Shown, given: { of, example } }),
+      ...(index === 0
+        ? { component: of.example, ...(example.with?.["open"] === true && { live: { open: false } }) }
+        : { component: Shown, given: { of, example }, live: { of, example: closed(example) } }),
     }))
 
 const ofComponents = [...kit].map(([name, of]) => ({ name, examples: examplesOf(of) }))

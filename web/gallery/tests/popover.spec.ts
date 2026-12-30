@@ -206,6 +206,30 @@ test.describe("where a panel stands", () => {
       )
   })
 
+  test("where the user has scrolled it to, whatever changes in it and around it", async ({ open }) => {
+    for (const side of SIDES)
+      for (const top of [120, 260])
+        await open(
+          "a-popover",
+          { window: WINDOW, with: { open: true, side, top, left: 250, height: 900, page: 3000 } },
+          async (page) => {
+            const scrolledTo = () => page.evaluate(() => Math.round(stage.partCalled("panel")!.scrollTop))
+            await page.evaluate(() => void (stage.partCalled("panel")!.scrollTop = 300))
+            await draw(page)
+            const changes: [string, () => Promise<unknown>][] = [
+              ["its content", () => set(page, { height: 1000 })],
+              ["the page scrolls", () => page.evaluate(() => window.scrollTo(0, 20))],
+              ["the window", () => page.setViewportSize({ width: 580, height: 420 })],
+            ]
+            for (const [name, change] of changes) {
+              await change()
+              await draw(page)
+              expect(await scrolledTo(), `${name}, ${side} at ${top}`).toBe(300)
+            }
+          },
+        )
+  })
+
   test("on the left and on the right in the whole height of the window, and no higher", async ({ open }) => {
     for (const side of ["left", "right"] as const)
       await open(
@@ -236,17 +260,52 @@ test.describe("where a panel stands", () => {
   test("above the keyboard of a phone also when that covers its trigger", async ({ open }) => {
     for (const side of SIDES)
       for (const align of ["start", "center", "end"] as const)
-        await open("a-popover", { window: WINDOW, with: { open: true, side, align, left: 250, top: 330 } }, async (page) => {
-          await page.evaluate(() => {
-            Object.defineProperty(visualViewport!, "height", { value: innerHeight - 200, configurable: true })
-            visualViewport!.dispatchEvent(new Event("resize"))
-          })
-          await draw(page)
-          const { top, bottom, height } = await boxOf(page, "panel")
-          expect(near(bottom, 200 - APART), `${side} ${align} ends at ${bottom}`).toBe(true)
-          expect(top).toBeGreaterThanOrEqual(APART)
-          expect(near(height, 92)).toBe(true)
-        })
+        await open(
+          "a-popover",
+          { window: WINDOW, with: { open: true, side, align, left: 250, top: 330 } },
+          async (page) => {
+            await page.evaluate(() => {
+              Object.defineProperty(visualViewport!, "height", {
+                value: innerHeight - 200,
+                configurable: true,
+              })
+              visualViewport!.dispatchEvent(new Event("resize"))
+            })
+            await draw(page)
+            const { top, bottom, height } = await boxOf(page, "panel")
+            expect(near(bottom, 200 - APART), `${side} ${align} ends at ${bottom}`).toBe(true)
+            expect(top).toBeGreaterThanOrEqual(APART)
+            expect(near(height, 92)).toBe(true)
+          },
+        )
+  })
+
+  test("outside of what a device takes of its window, such as a notch and the bar at the lower edge", async ({
+    open,
+  }) => {
+    const safe = { top: 40, right: 50, bottom: 30, left: 60 }
+    /** The trigger near an edge along which the panel then moves, or on the longer side of which it scrolls. */
+    const trials = [
+      { side: "bottom", align: "start", left: 480, width: 200, edge: "right" },
+      { side: "bottom", align: "end", left: 20, width: 200, edge: "left" },
+      { side: "bottom", align: "center", left: 480, width: 200, edge: "right" },
+      { side: "bottom", align: "start", dir: "rtl", left: 480, width: 200, edge: "left" },
+      { side: "right", align: "start", left: 250, top: 330, edge: "bottom" },
+      { side: "left", align: "end", left: 280, top: 20, edge: "top" },
+      { side: "bottom", align: "start", top: 120, height: 900, edge: "bottom" },
+      { side: "top", align: "start", top: 260, height: 900, edge: "top" },
+    ] as const
+    for (const { edge, ...given } of trials)
+      await open("a-popover", { window: WINDOW, with: { open: true, ...given } }, async (page) => {
+        await page.evaluate((safe) => {
+          for (const [side, length] of Object.entries(safe))
+            document.documentElement.style.setProperty(`--pm-safe-${side}`, `${length}px`)
+        }, safe)
+        await draw(page)
+        const { left, top, right, bottom } = await boxOf(page, "panel")
+        const apart = { left, top, right: WINDOW.width - right, bottom: WINDOW.height - bottom }
+        expect(near(apart[edge], safe[edge] + APART), `${JSON.stringify(given)}: ${apart[edge]}`).toBe(true)
+      })
   })
 
   test("in its place again when its content gets larger or smaller, without a movement", async ({ open }) => {
@@ -785,7 +844,9 @@ test.describe("one press and one key close one panel", () => {
       ]
       expect(await events(page)).toEqual(gone)
       expect(await isThere(page, "inner.panel")).toBe(true)
-      expect(await page.evaluate(() => stage.partCalled("inner.panel")!.closest("[inert]") !== null)).toBe(true)
+      expect(await page.evaluate(() => stage.partCalled("inner.panel")!.closest("[inert]") !== null)).toBe(
+        true,
+      )
       if (browserName === "chromium") expect(await timesHeard(page, "Inner")).toBe(0)
       await key(page, "Escape")
       await page.mouse.click(x, y)
@@ -841,14 +902,18 @@ test.describe("a panel for a finger", () => {
   test("closes only what was on top when the finger went down", async ({ open }) => {
     const outside = { x: 560, y: 380 }
     // Another panel opens while the finger is down.
-    await open("two-panels", { window: WINDOW, with: { first: true }, user: FINGER }, async (page) => {
-      const one = await finger(page)
-      await one.down({ x: 20, y: 20 })
-      await set(page, { second: true })
-      await one.up()
-      await settle(page)
-      expect(await events(page)).toEqual([])
-    })
+    await open(
+      "two-panels",
+      { window: WINDOW, with: { first: true, kind: "panel" }, user: FINGER },
+      async (page) => {
+        const one = await finger(page)
+        await one.down({ x: 20, y: 20 })
+        await set(page, { second: true })
+        await one.up()
+        await settle(page)
+        expect(await events(page)).toEqual([])
+      },
+    )
     // Escape closes the inner one, and the finger must not close the outer one after it.
     await open("a-popover", { window: WINDOW, with: { inside: "popover" }, user: FINGER }, async (page) => {
       for (const part of ["control", "inner.control"]) {
@@ -890,7 +955,10 @@ test.describe("a panel for a finger", () => {
       const inside = { x: left + 40, y: top + 70, id: 1 }
       const outside = { x: 560, y: 380, id: 2 }
       const session = await page.context().newCDPSession(page)
-      const send = async (type: "touchStart" | "touchEnd", touchPoints: { x: number; y: number; id: number }[]) => {
+      const send = async (
+        type: "touchStart" | "touchEnd",
+        touchPoints: { x: number; y: number; id: number }[],
+      ) => {
         await session.send("Input.dispatchTouchEvent", { type, touchPoints })
         await draw(page)
       }
@@ -1214,7 +1282,9 @@ test.describe("a panel stands apart from its trigger", () => {
 
 test.describe("the base of all panels", () => {
   const inFront = (page: Page) =>
-    page.evaluate(() => document.elementFromPoint(300, 105)?.closest("[data-part]")?.getAttribute("data-part"))
+    page.evaluate(() =>
+      document.elementFromPoint(300, 105)?.closest("[data-part]")?.getAttribute("data-part"),
+    )
 
   test("lies in the order of the kinds, whatever has opened last, and keeps the focus where it is", async ({
     open,

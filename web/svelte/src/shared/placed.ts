@@ -44,8 +44,13 @@ export type Place = {
   readonly box: HTMLAttributes<HTMLElement>
   /** Looks where the box stands now. Only a browser with scripts can tell. */
   growth(box: HTMLElement): Growth
-  /** Keeps the layer, which stands around the box in the top layer, over what the panel stands beside. */
-  follow?(layer: HTMLElement): () => void
+  /**
+   * Keeps the layer, which stands around the box in the top layer, over what the panel stands beside, and calls
+   * `moved` each time that this has gone elsewhere.
+   */
+  follow?(layer: HTMLElement, moved: () => void): () => void
+  /** Settles anew where the panel stands. Called when the room around it or its content has changed. */
+  settle?(box: HTMLElement, panel: HTMLElement): void
 }
 
 const OPPOSITE = { top: "bottom", right: "left", bottom: "top", left: "right" } as const
@@ -86,16 +91,36 @@ export function placed(trigger: Trigger, side: Side, align: Align): Place {
       }
     },
 
-    follow(layer) {
+    follow(layer, moved) {
       const { element, anchor } = trigger
       if (!element) return () => {}
+      const stop = whereverItGoes(element, ({ left, top, width, height }) => {
+        for (const [name, length] of Object.entries({ left, top, width, height }))
+          layer.style.setProperty(name, `${length}px`)
+        moved()
+      })
+      // Only now, so that the panel stands beside something at every moment.
       const mark = `${anchor}-mark`
       layer.style.setProperty("anchor-name", mark)
       layer.style.setProperty("--pm-panel-mark", mark)
-      return whereverItGoes(element, ({ left, top, width, height }) => {
-        for (const [name, length] of Object.entries({ left, top, width, height }))
-          layer.style.setProperty(name, `${length}px`)
-      })
+      return stop
+    },
+
+    // To find a side, and in WebKit with each change around it, a browser draws the panel in its full height for
+    // a moment. Where it scrolls, it then forgets how far. So a panel that is too long for both sides keeps the
+    // side and the height that it has got, until this looks again.
+    settle(box, panel) {
+      if (side === "left" || side === "right" || !trigger.element) return
+      const room = box.firstElementChild as HTMLElement
+      const { scrollTop } = panel
+      box.removeAttribute("data-whole")
+      room.style.gridTemplateRows = ""
+      if (panel.scrollHeight <= panel.clientHeight) return
+      // Both are read before either is written: WebKit needs a while to settle again.
+      const [stands, { height }] = [sideOf(box, trigger.element, side), room.getBoundingClientRect()]
+      box.setAttribute("data-whole", stands)
+      room.style.gridTemplateRows = "minmax(0, " + height + "px)"
+      panel.scrollTop = scrollTop
     },
   }
 }

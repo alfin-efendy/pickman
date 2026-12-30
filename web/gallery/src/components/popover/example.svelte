@@ -4,7 +4,7 @@
 
   import Area from "./area.svelte"
 
-  let open = $state(true)
+  let { open = $bindable(true) }: { open?: boolean } = $props()
 </script>
 
 <Area height={320} outside>

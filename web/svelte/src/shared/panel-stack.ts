@@ -98,11 +98,10 @@ function hear(window: Window, signal: AbortSignal): void {
   const topmost = (takes: "onEscape" | "onPressOutside") =>
     open.findLast((panel) => panel[takes] && panel.element.ownerDocument.defaultView === window)
 
-  /** A finger that is down, and what it went down on. */
-  let finger: { id: number; path: EventTarget[] } | undefined
+  /** A finger that is down, what it went down on, and the panel that was on top then. */
+  let finger: { id: number; path: EventTarget[]; panel: OpenPanel | undefined } | undefined
 
-  function press(path: EventTarget[]): void {
-    const panel = topmost("onPressOutside")
+  function press(panel: OpenPanel | undefined, path: EventTarget[]): void {
     if (!panel || path.includes(panel.element)) return
     const trigger = panel.trigger?.()
     if (!trigger || !path.includes(trigger)) panel.onPressOutside!()
@@ -111,9 +110,10 @@ function hear(window: Window, signal: AbortSignal): void {
   window.addEventListener(
     "pointerdown",
     (event) => {
-      if (event.pointerType === "mouse") return press(event.composedPath())
+      const [panel, path] = [topmost("onPressOutside"), event.composedPath()]
+      if (event.pointerType === "mouse") return press(panel, path)
       // It may be about to scroll the page, and the browser then takes it over.
-      if (event.isPrimary) finger = { id: event.pointerId, path: event.composedPath() }
+      if (event.isPrimary) finger = { id: event.pointerId, path, panel }
     },
     { capture: true, signal },
   )
@@ -123,11 +123,18 @@ function hear(window: Window, signal: AbortSignal): void {
       const lifted = finger
       if (lifted?.id !== pointerId) return
       finger = undefined
-      press(lifted.path)
+      // Meanwhile that one may have closed, or another one opened. The finger meant neither.
+      if (lifted.panel === topmost("onPressOutside")) press(lifted.panel, lifted.path)
     },
     { capture: true, signal },
   )
-  window.addEventListener("pointercancel", () => (finger = undefined), { capture: true, signal })
+  window.addEventListener(
+    "pointercancel",
+    ({ pointerId }) => {
+      if (finger?.id === pointerId) finger = undefined
+    },
+    { capture: true, signal },
+  )
 
   // What stands in the panel gets the key first, and may need it for itself.
   window.addEventListener(

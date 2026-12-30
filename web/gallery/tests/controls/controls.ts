@@ -46,7 +46,10 @@ type OnServer = { bundle: Bundle; rendered: Record<ServerPage, Rendered> }
 /** Opens another page of the server, for a user whose browser may run no scripts. */
 type FromServer = (name: ServerPage, user?: BrowserContextOptions) => Promise<Sleeping>
 
-export const test = base.extend<{ open: Open; asleep: Sleeping; fromServer: FromServer }, { controls: Bundle; served: OnServer }>({
+export const test = base.extend<
+  { open: Open; asleep: Sleeping; fromServer: FromServer },
+  { controls: Bundle; served: OnServer }
+>({
   controls: [
     async ({ playwright: _ }, use) => await use(await bundle("tests/controls/page.ts")),
     { scope: "worker" },

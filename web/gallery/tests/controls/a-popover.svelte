@@ -80,7 +80,13 @@
 
 {#snippet popover()}
   <div class="place" style:inset-inline-start="{left}px" style:top="{top}px">
-    <Popover bind:open={() => open, (value) => (open = value && !refuses)} label="Settings" {side} {align} onOpenChange={onPress}>
+    <Popover
+      bind:open={() => open, (value) => (open = value && !refuses)}
+      label="Settings"
+      {side}
+      {align}
+      onOpenChange={onPress}
+    >
       <PopoverTrigger>
         {#if trigger === "another"}
           <Button data-part="control" label="Other settings" />

@@ -19,6 +19,23 @@ const FOCUSABLE =
 export const firstInOrder = (area: HTMLElement): HTMLElement | undefined =>
   [...area.querySelectorAll<HTMLElement>(FOCUSABLE)].find((one) => one.tabIndex >= 0 && canHaveFocus(one))
 
+/**
+ * Scrolls an area, and what scrolls in it, as far as it takes to see an element that stands in it. The page
+ * stays where it is, which no browser promises. The element keeps the padding of the area as its distance.
+ */
+export function bringIntoView(element: HTMLElement, area: HTMLElement): void {
+  // An area that is about to grow is drawn smaller than it is.
+  const scale = area.getBoundingClientRect().height / area.offsetHeight || 1
+  for (let at = element.parentElement; at && area.contains(at); at = at.parentElement) {
+    const [room, own] = [at.getBoundingClientRect(), element.getBoundingClientRect()]
+    const { paddingTop, paddingBottom } = getComputedStyle(at)
+    const above = (room.top - own.top) / scale + parseFloat(paddingTop)
+    const below = (own.bottom - room.bottom) / scale + parseFloat(paddingBottom)
+    if (above > 0) at.scrollTop -= above
+    else if (below > 0) at.scrollTop += below
+  }
+}
+
 /** What has the focus on the page around an element, or null when nobody has it. */
 export function focusedAround(element: Element): Element | null {
   const root = element.getRootNode() as Document | ShadowRoot
