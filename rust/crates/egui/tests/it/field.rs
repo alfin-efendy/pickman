@@ -1368,7 +1368,11 @@ fn an_error_of_the_frame_in_which_reduced_motion_ends_enters_from_above() {
 fn an_error_that_is_gone_when_the_frame_is_done_is_not_said() {
     // It has stood there for a frame, and would be said now. The application takes it back in the middle of the
     // frame, and has egui draw it once more.
-    for (what, wanted) in [("clear", vec![]), ("replace", vec![WRONG_TOO]), ("remove", vec![])] {
+    for (what, wanted) in [
+        ("clear", vec![]),
+        ("replace", vec![WRONG_TOO]),
+        ("remove", vec![]),
+    ] {
         for passes in [2, 1] {
             let field = Name::default();
             let (is_there, changes) = (Cell::new(true), Cell::new(false));
@@ -1475,7 +1479,13 @@ fn an_error_goes_on_entering_when_the_control_becomes_another_one() {
             field.error.set(Some(WRONG));
             stage.frame(0.0, Vec::new());
             let mut way = Vec::new();
-            for (ms, is_other) in [(15.0, false), (0.0, true), (10.0, true), (40.0, false), (50.0, true)] {
+            for (ms, is_other) in [
+                (15.0, false),
+                (0.0, true),
+                (10.0, true),
+                (40.0, false),
+                (50.0, true),
+            ] {
                 is_second.set(is_other && swaps);
                 stage.frame(ms, Vec::new());
                 way.push(entrance(&stage, place));

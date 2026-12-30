@@ -3,7 +3,7 @@
 use egui::response::Flags;
 use egui::{Context, Event, Id, Pos2, Rect, Response, SurrenderFocusOn, Ui, Vec2};
 
-use super::super::press::without_pointer;
+use super::super::handed_press::without_pointer;
 
 /// The smallest press area of every control, in both directions, as section 1 of the components says. The contracts
 /// of Input and Textarea do not repeat it, because both are larger where they are of any use.

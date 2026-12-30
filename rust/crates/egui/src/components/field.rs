@@ -9,8 +9,9 @@ use pickman_tokens::Color;
 
 use crate::shared::look::States;
 use crate::shared::{
-    ErrorMotion, ErrorNow, ErrorOf, FieldScope, PressOptions, TakesFocus, digits, follow_error, hands_on,
-    keep, kept, mark, moved, part, plain_text, press_control, pressable, without_pointer, wrapped,
+    ControlInField, ErrorMotion, ErrorNow, ErrorOf, FieldScope, MeantFor, PressOptions, TakesFocus, digits,
+    follow_error, hand_on, hands_on, keep, kept, mark, moved, part, plain_text, pressable, takes_press,
+    without_pointer, wrapped,
 };
 use crate::theme::{TextStyle, Theme, color32};
 
@@ -126,10 +127,10 @@ impl Field {
         let size = place.min_rect().size();
         at.y += size.y;
         widest = widest.max(size.x);
-        if let (Some(label), Some(control)) = (&label, found)
-            && label.fires
-        {
-            press_control(&ctx, control.id);
+        if let (Some(label), Some(ControlInField { id: control, .. })) = (&label, found) {
+            let name = Id::unique(&self.label);
+            let takes = !is_disabled && takes_press(&ctx, control);
+            hand_on(&ctx, label, MeantFor { control, name }, takes, |_| true);
         }
         if let Some(label) = &label {
             // A control that keeps its own name has it beside that, as a text. Any other says it itself.

@@ -6,7 +6,7 @@ use egui::{Id, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2};
 use crate::shared::look::{IconOption, States};
 use crate::shared::{
     ButtonRoom, ButtonWidth, CutText, FieldScope, PressOptions, PressScale, Surface, cut_text, fading, moved,
-    part, pressable, spinner_ring, take_room,
+    name_of, part, pressable_as, spinner_ring, take_room,
 };
 use crate::theme::{Theme, color32, paint_icon, report};
 use look::{ButtonAnswer, ButtonEvent, ButtonSize, ButtonVariant};
@@ -139,7 +139,11 @@ impl<'a> Button<'a> {
         let most = row.as_ref().map_or(f32::INFINITY, |row| row.most);
         let label_in = |room: f32| style.map(|style| cut_text(ui, &self.label, style, room - around));
         let label = label_in(ui.available_width().min(most));
-        let is_in_a_row = row.is_some();
+        // Another Button may get its place in the row, or the place of the whole row.
+        let name = match &row {
+            Some(row) => self.id.is_none().then(|| Id::unique((&self.label, row.whose))),
+            None => name_of(self.id, Some(&self.label), &field),
+        };
         if let Some(row) = row {
             let width = |label: Option<CutText>| label.map_or(height, |label| around + label.width());
             let natural = width(label_in(f32::INFINITY));
@@ -167,10 +171,7 @@ impl<'a> Button<'a> {
             }),
             ..PressOptions::new(look::press_area())
         };
-        let mut press = pressable(ui, id, rect, options);
-        if is_in_a_row && self.id.is_none() {
-            ButtonRoom::check(ui, id, &self.label, &mut press);
-        }
+        let press = pressable_as(ui, id, rect, options, name);
         let (response, states) = (press.response, press.states);
         let name = self.accessible_name.as_ref().unwrap_or(&self.label);
         response.widget_info(|| WidgetInfo::labeled(Role::Button, response.enabled(), name));

@@ -207,7 +207,7 @@ impl TextField<'_> {
             .then(|| Pointer::before_paste(&ctx, id))
             .flatten();
         let group = InputGroupScope::of(ui);
-        let lifts = group.as_ref().map_or(&[][..], InputGroupScope::lifts);
+        let lifts = group.as_ref().map_or(&[][..], |group| group.lifts(id));
         let events = self.change_events(&inside, id, &mut memory, &mut steps, lifts);
         let steps = RefCell::new(steps);
         let mut response = match self.lines {

@@ -11,9 +11,10 @@ use pickman_tokens::Colors;
 
 use crate::shared::look::{Content, IconOption, States};
 use crate::shared::{
-    ButtonRoom, ButtonWidth, DrawnLate, FieldScope, InputGroupScope, Press, PressOptions, TakesFocus, TextFrameLook,
-    TextFrameState, cut_text, draw_content, expect_size, hands_on, keep, kept, known_size, mark, part,
-    press_control, pressable, take_room, text_frame_of, widest_that_fits, without_pointer,
+    ButtonRoom, ButtonWidth, DrawnLate, FieldScope, InputGroupScope, MeantFor, Press, PressOptions,
+    TakesFocus, TextFrameLook, TextFrameState, cut_text, draw_content, expect_size, hand_on, hands_on, keep,
+    kept, known_size, mark, part, pressable, stood_for, take_room, text_frame_of, widest_that_fits,
+    without_pointer,
 };
 use crate::theme::{Theme, color32, paint_icon, report};
 
@@ -208,7 +209,8 @@ impl<'a> InputGroup<'a> {
             };
             let ground = pressable(ui, id.with("ground"), rect, ground);
             part(ui, "frame", &ground.response);
-            let way = Way::of(ui, &ground);
+            let pressed = stood_for(&ctx, &ground);
+            let way = Way::of(ui, &ground, pressed);
             let is_pressed = !way.lifts.is_empty();
 
             let colors = [
@@ -276,7 +278,7 @@ impl<'a> InputGroup<'a> {
             let inner = UiBuilder::new().scope_id(id.with("input")).max_rect(place);
             let mut inner = ui.new_child(inner.layout(Layout::top_down(Align::Min)));
             inner.shrink_clip_rect(rect);
-            let group = InputGroupScope::new(beside).pressed(way.lifts);
+            let group = InputGroupScope::new(beside).pressed(pressed, way.lifts);
             let hides = hands_on(&ctx, &ground);
             let drawn = without_pointer(&ctx, hides, || group.show(&mut inner, input));
             let said = group.said();
@@ -288,13 +290,19 @@ impl<'a> InputGroup<'a> {
             states.disabled = said.is_some_and(|input| input.disabled) || field.disabled;
             states.hover = !states.disabled && is_hovered(ui, &ground.response);
             let takes_focus = said.filter(|_| !states.disabled && ui.is_enabled());
-            if let Some(input) = takes_focus {
-                if ground.states.hover && way.is_on_the_ground {
-                    ctx.set_cursor_icon(CursorIcon::Text);
-                }
-                if is_pressed && !input.focus {
-                    press_control(&ctx, input.id);
-                }
+            if takes_focus.is_some() && ground.states.hover && way.is_on_the_ground {
+                ctx.set_cursor_icon(CursorIcon::Text);
+            }
+            if let Some(input) = said {
+                let of = MeantFor {
+                    control: input.id,
+                    name: Id::unique(&field.label),
+                };
+                let ground = Press {
+                    fires: is_pressed,
+                    ..ground
+                };
+                hand_on(&ctx, &ground, of, takes_focus.is_some(), |_| !input.focus);
             }
 
             // The Buttons get nothing of the Field but that they are disabled.
@@ -314,7 +322,8 @@ impl<'a> InputGroup<'a> {
                     return Vec::new();
                 };
                 let row = |ui: &mut Ui| draw_content(ui, id, at.min, width, draw);
-                beside().show(ui, |ui| ButtonRoom::show(ui, most, row)).1
+                let whose = Id::unique((said.map(|input| input.id), &field.label));
+                beside().show(ui, |ui| ButtonRoom::show(ui, most, whose, row)).1
             };
             let mut widths = [Vec::new(), Vec::new()];
             if let Some((late, draw)) = start_buttons {
@@ -419,12 +428,12 @@ impl Side {
 struct Way {
     /// Nothing else lies over the ground where it is, not even a Button that is disabled.
     is_on_the_ground: bool,
-    /// The events with which it has let go on the ground, on which it went down too.
+    /// The events with which it has let go on the ground or on the Input, having gone down on the ground.
     lifts: Vec<usize>,
 }
 
 impl Way {
-    fn of(ui: &Ui, ground: &Press) -> Self {
+    fn of(ui: &Ui, ground: &Press, input: Option<Id>) -> Self {
         /// Whether the pointer went down on the ground, and not on a control.
         #[derive(Clone, Copy)]
         struct Began(bool);
@@ -434,13 +443,14 @@ impl Way {
         let from_window = ctx.layer_transform_from_global(ui.layer_id());
         let last = kept::<Began>(ctx, id);
         let (is_on_the_ground, began, mut lifts) = ctx.viewport(|viewport| {
-            let is_on_top = |at: Pos2| {
+            let top = |at: Pos2| {
                 let at = from_window.map_or(at, |transform| transform * at);
                 let widgets = viewport.prev_pass.widgets.get_layer(ui.layer_id());
                 let widgets =
                     widgets.filter(|widget| widget.sense.interactive() && widget.interact_rect.contains(at));
-                widgets.last().is_some_and(|widget| widget.id == id)
+                widgets.last().map(|widget| widget.id)
             };
+            let is_ground = |at: Pos2| top(at) == Some(id);
             let mut began = last;
             let mut lifts = Vec::new();
             for (index, event) in viewport.input.events.iter().enumerate() {
@@ -451,17 +461,19 @@ impl Way {
                     ..
                 } = event
                 {
+                    let from_ground = began.is_some_and(|Began(is_on_the_ground)| is_on_the_ground);
                     if pressed {
-                        began = Some(Began(is_on_top(pos)));
-                    } else if began.take().is_some_and(|Began(is_on_the_ground)| is_on_the_ground)
-                        && is_on_top(pos)
-                    {
+                        began = Some(Began(is_ground(pos)));
+                        continue;
+                    }
+                    began = None;
+                    if from_ground && (is_ground(pos) || input.is_some() && top(pos) == input) {
                         lifts.push(index);
                     }
                 }
             }
             let at = viewport.input.pointer.interact_pos();
-            (at.is_some_and(is_on_top), began, lifts)
+            (at.is_some_and(is_ground), began, lifts)
         });
         if let Some(began) = began {
             keep(ctx, id, began);

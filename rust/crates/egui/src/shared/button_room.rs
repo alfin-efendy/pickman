@@ -5,9 +5,6 @@ use std::sync::Arc;
 use egui::mutex::Mutex;
 use egui::{Id, Ui, UiBuilder, UiStackInfo};
 
-use super::kept::{keep, kept};
-use super::press::Press;
-
 /// The name of the room among the tags that a `Ui` of egui carries.
 const TAG: &str = "pickman room for buttons";
 
@@ -39,6 +36,9 @@ impl ButtonWidth {
 pub(crate) struct ButtonRoom {
     /// No Button is wider, unless it cannot get narrower.
     pub most: f32,
+    /// What the row belongs to, such as an Input Group. It tells its Buttons from those of another one that has its
+    /// place in the next frame.
+    pub whose: Id,
     seen: Arc<Mutex<Vec<ButtonWidth>>>,
 }
 
@@ -55,31 +55,17 @@ impl ButtonRoom {
         self.seen.lock().push(width);
     }
 
-    /// Takes the press from a Button that has taken the place of another one while the pointer held that. Without an id
-    /// of the application, both have the same.
-    pub fn check(ui: &Ui, id: Id, label: &str, press: &mut Press) {
-        #[derive(Clone)]
-        struct HeldAs(String);
-
-        let ctx = ui.ctx();
-        let held_as = kept::<HeldAs>(ctx, id);
-        let is_another = held_as.as_ref().is_some_and(|HeldAs(held)| held != label);
-        if ctx.input(|input| input.pointer.primary_down())
-            && let Some(held_as) = held_as.or_else(|| press.states.pressed.then(|| HeldAs(label.to_owned())))
-        {
-            keep(ctx, id, held_as);
-        }
-        if is_another {
-            press.states.pressed = false;
-            press.fires &= !ctx.input(|input| input.pointer.primary_released());
-        }
-    }
-
-    /// Draws Buttons that are at most this wide, and gives how wide each may be, in their order.
-    pub fn show<R>(ui: &mut Ui, most: f32, draw: impl FnOnce(&mut Ui) -> R) -> (R, Vec<ButtonWidth>) {
+    /// Draws the Buttons of `whose` that are at most this wide, and gives how wide each may be, in their order.
+    pub fn show<R>(
+        ui: &mut Ui,
+        most: f32,
+        whose: Id,
+        draw: impl FnOnce(&mut Ui) -> R,
+    ) -> (R, Vec<ButtonWidth>) {
         let seen = Arc::<Mutex<Vec<ButtonWidth>>>::default();
         let room = Self {
             most,
+            whose,
             seen: Arc::clone(&seen),
         };
         let info = UiStackInfo::default().with_tag_value(TAG, room);

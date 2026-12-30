@@ -5,7 +5,7 @@ use egui::{Id, Ui};
 
 use crate::shared::look::States;
 use crate::shared::{
-    PressOptions, TakesFocus, faint, name_control, part, plain_text, press_control, pressable, take_room,
+    MeantFor, PressOptions, TakesFocus, faint, hand_on, name_control, part, plain_text, pressable, take_room,
     wrapped,
 };
 use crate::theme::{Theme, color32};
@@ -74,8 +74,14 @@ impl Label {
         let press = pressable(ui, id, place, options);
         part(ui, "text", &press.response);
         ui.painter().galley(place.min, galley, color32(color));
-        if press.fires {
-            press_control(ui.ctx(), control);
-        }
+        let name = Id::unique(&self.text);
+        // Whether the control itself is disabled, it knows best.
+        hand_on(
+            ui.ctx(),
+            &press,
+            MeantFor { control, name },
+            !self.disabled,
+            |_| true,
+        );
     }
 }

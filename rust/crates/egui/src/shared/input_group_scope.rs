@@ -27,6 +27,7 @@ pub struct InputInGroup {
 pub struct InputGroupScope {
     /// The texts beside the Input. They are announced with it, before what a Field says.
     pub texts: Option<String>,
+    pressed: Option<Id>,
     lifts: Vec<usize>,
     said: Arc<Mutex<Option<InputInGroup>>>,
 }
@@ -48,16 +49,22 @@ impl InputGroupScope {
         }
     }
 
-    /// With these events of the frame, the pointer has pressed the group beside its Input. The caret stays where it is
+    /// With these events of the frame, the pointer has pressed the group beside this Input. The caret stays where it is
     /// then, and nothing stays selected. What the user has typed before in the same frame still replaces what was.
     #[must_use]
-    pub(crate) fn pressed(mut self, lifts: Vec<usize>) -> Self {
+    pub(crate) fn pressed(mut self, input: Option<Id>, lifts: Vec<usize>) -> Self {
+        self.pressed = input;
         self.lifts = lifts;
         self
     }
 
-    pub(crate) fn lifts(&self) -> &[usize] {
-        &self.lifts
+    /// The events that press this Input.
+    pub(crate) fn lifts(&self, input: Id) -> &[usize] {
+        if self.pressed == Some(input) {
+            &self.lifts
+        } else {
+            &[]
+        }
     }
 
     /// The group that `ui` stands in, if there is one. It does not reach into a panel, which has a layer of its

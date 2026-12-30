@@ -8,8 +8,9 @@ use egui::{
     Sense, Ui, UiBuilder, Vec2, WidgetRect, accesskit,
 };
 
+use super::field_scope::FieldScope;
 use super::focus::{focus_by_pointer, focused_by_key};
-use super::kept::{keep, kept};
+use super::kept::{forget, keep, kept};
 use super::look::{Movement, States};
 use super::names::pressed_by_label;
 use crate::theme::Theme;
@@ -79,6 +80,8 @@ pub struct Press {
     pub fires: bool,
     /// The scale of this frame, for `moved`.
     pub scale: f32,
+    /// Whether the pointer that holds or presses it was down already before this frame.
+    pub(crate) was_held: bool,
 }
 
 /// Makes `rect` a control that is pressed. It draws nothing.
@@ -87,9 +90,24 @@ pub struct Press {
 /// - Pressed begins when the pointer goes down, and holds while it is down in the press area.
 /// - Where the pointer also moves what stands behind the control, such as a list under a finger, it presses
 ///   nothing once it has gone more than 6, wherever it lets go.
+/// - A press belongs to the control on which it began. It is over, and does not come back, as soon as the control is
+///   disabled, has moved away from under the pointer or is not drawn any more.
+/// - What the user saw decides what a press meets: the place that the control had in the last frame.
 /// - A press gives the control the focus too. The state focus holds only when the keyboard brought it.
 /// - The other keys do nothing but Tab, so the arrow keys and Escape leave the focus where it is.
 pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Press {
+    pressable_as(ui, id, rect, options, None)
+}
+
+/// The same for a control whose id comes only from its place. `name` tells it from another one that has this place in
+/// the next frame, because a press that one of them has got is none of the other.
+pub(crate) fn pressable_as(
+    ui: &mut Ui,
+    id: Id,
+    rect: Rect,
+    options: PressOptions,
+    name: Option<Id>,
+) -> Press {
     let area = press_area(ui, id, rect, options.least);
     // egui disables a whole piece of the window. It is made in any case, because egui counts the pieces, and
     // what stands behind the control has to keep its ids.
@@ -109,25 +127,35 @@ pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Pres
     }
     let takes_press = response.enabled() && !options.busy;
 
-    let pointer = Pointer::of(ctx, &response);
+    let was_there = ctx.viewport(|viewport| viewport.prev_pass.widgets.get(id).copied());
+    let target = Target {
+        id,
+        layer: response.layer_id,
+        seen: was_there.map_or(response.interact_rect, |widget| widget.interact_rect),
+        area: response.interact_rect,
+        is_over: response.contains_pointer(),
+        takes_press: response.enabled() && is_still(ctx, id, name),
+    };
+    let pointer = Pointer::of(ctx, &target);
+    pointer.remember(ctx, &target);
     if pointer.goes_down && may_focus {
         focus_by_pointer(ctx, id);
     }
     let by_key = goes_down(ctx, id, options.keys)
         || ctx.input(|input| input.has_accesskit_action_request(id, accesskit::Action::Click));
     let by_label = options.by_label && pressed_by_label(ctx, id);
-    let fires = takes_press && (pointer.lets_go_inside || by_key || by_label);
+    let fires = takes_press && (!pointer.lifts.is_empty() || by_key || by_label);
     if fires && by_key && may_focus {
         // A panel that opens now gives the focus back to this control.
         response.request_focus();
     }
 
     // A press that takes longer is none for egui any more, and then nothing is under the mouse.
-    let is_hovered = response.hovered() || response.enabled() && pointer.holds;
+    let is_hovered = response.hovered() || response.enabled() && pointer.holds();
     keep_focus(ctx, id);
     let states = States {
         hover: is_hovered && pointer.is_inside && !pointer.is_finger,
-        pressed: takes_press && pointer.is_inside && pointer.holds,
+        pressed: takes_press && pointer.is_inside && pointer.holds(),
         focus: focused_by_key(ctx, id),
         ..States::default()
     };
@@ -143,31 +171,8 @@ pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Pres
         states,
         fires,
         scale,
+        was_held: pointer.was_held,
     }
-}
-
-/// Whether the pointer has pressed a part in this frame that hands its press on to another control, such as the label
-/// of a Field: while it holds the part, and when it lets go. That control is drawn `without_pointer` then, or egui
-/// would take the focus from it as with every click beside it.
-pub(crate) fn hands_on(ctx: &Context, press: &Press) -> bool {
-    #[derive(Clone, Copy)]
-    struct WasHeld(bool);
-
-    let id = press.response.id;
-    let was_held = kept::<WasHeld>(ctx, id).is_some_and(|WasHeld(was_held)| was_held);
-    let is_held = press.response.is_pointer_button_down_on();
-    keep(ctx, id, WasHeld(is_held));
-    was_held || is_held || press.fires
-}
-
-/// Draws a control from which the pointer is hidden, or not.
-pub(crate) fn without_pointer<R>(ctx: &Context, is_hidden: bool, draw: impl FnOnce() -> R) -> R {
-    let hidden = is_hidden.then(|| ctx.input_mut(|input| core::mem::take(&mut input.pointer)));
-    let drawn = draw();
-    if let Some(pointer) = hidden {
-        ctx.input_mut(|input| input.pointer = pointer);
-    }
-    drawn
 }
 
 /// Where a control takes a press: in its own place, and around it as far as nothing else is pressed or
@@ -225,11 +230,58 @@ pub(super) fn own_place(ctx: &Context, id: Id) -> Option<Rect> {
     kept::<OwnPlace>(ctx, id).map(|OwnPlace(place)| place)
 }
 
-/// The pointer went down on a control, and has not let go yet.
+/// What tells a control from another one, for `pressable_as`: its label and that of the Field around it. With an id of
+/// the application it needs none. A number in the label may count something while the control is held.
+pub(crate) fn name_of(own: Option<Id>, label: Option<&str>, field: &FieldScope) -> Option<Id> {
+    let words = |text: &str| -> String { text.chars().filter(|letter| !letter.is_numeric()).collect() };
+    let names = [label, field.label.as_deref()].map(|name| name.map(words));
+    own.is_none().then(|| Id::unique(names))
+}
+
+/// Whether a control has the name that it had in the last frame. Each pass of a frame asks anew.
+fn is_still(ctx: &Context, id: Id, name: Option<Id>) -> bool {
+    #[derive(Clone, Copy)]
+    struct Named {
+        frame: u64,
+        before: Option<Id>,
+        now: Id,
+    }
+
+    let Some(now) = name else {
+        return true;
+    };
+    let frame = ctx.cumulative_frame_nr();
+    let before = kept::<Named>(ctx, id).and_then(|last| {
+        let is_again = last.frame == frame;
+        if is_again { last.before } else { Some(last.now) }
+    });
+    keep(ctx, id, Named { frame, before, now });
+    before.is_none_or(|before| before == now)
+}
+
+/// The press that this control holds is over, because of something that only shows behind it.
+pub(crate) fn end_press(ctx: &Context, id: Id) {
+    if let Some(last) = kept::<LastHeld>(ctx, id) {
+        keep(ctx, id, LastHeld { ends: true, ..last });
+    }
+}
+
+/// How a pass has left the press on a control. Only the first pass of a frame gets its events, but only the last one
+/// knows whether the press is over.
+#[derive(Clone, Copy)]
+struct LastHeld {
+    frame: u64,
+    held: Held,
+    ends: bool,
+    /// Where the control took its press before this frame, and where it does now.
+    seen: Rect,
+    area: Rect,
+}
+
+/// The pointer went down on a control, and has not let go yet. One that was not there in the last frame holds
+/// nothing.
 #[derive(Clone, Copy)]
 struct Held {
-    /// The last frame of which this is known.
-    frame: u64,
     /// Whether it was over the control then, and nothing covered it.
     is_over: bool,
     /// Where in the window it went down.
@@ -246,15 +298,36 @@ impl Held {
     }
 }
 
+/// A control, as the pointer meets it.
+struct Target {
+    id: Id,
+    layer: LayerId,
+    /// Where the user has seen it take a press, in the last frame.
+    seen: Rect,
+    /// Where it does so now.
+    area: Rect,
+    /// Whether the pointer is over it now.
+    is_over: bool,
+    /// Without this, what the pointer does here is nothing to it.
+    takes_press: bool,
+}
+
 /// What the pointer does with a control in this frame.
 struct Pointer {
     /// It has just gone down on the control.
     goes_down: bool,
-    /// It went down on the control and has not let go yet.
-    holds: bool,
+    /// How it is held down on the control, while it is.
+    held: Option<Held>,
+    /// Where the control took its press before this frame.
+    seen: Rect,
+    /// The press is over, although the pointer still holds.
+    ends: bool,
+    /// Whether it was held before this frame, and has not gone down anew.
+    was_held: bool,
     /// It is in the press area, and nothing covers the control there.
     is_inside: bool,
-    lets_go_inside: bool,
+    /// The events with which it lets go inside.
+    lifts: Vec<usize>,
     is_finger: bool,
 }
 
@@ -262,19 +335,20 @@ impl Pointer {
     /// egui calls it a click only while it is short and hardly moves, and also when it is a little outside.
     /// So this looks at where the button goes down and where it lets go. It goes through the events one by
     /// one, because a slow frame holds several: a finger can go down, scroll and let go in one.
-    fn of(ctx: &Context, response: &Response) -> Self {
-        let from_window = ctx.layer_transform_from_global(response.layer_id);
+    fn of(ctx: &Context, target: &Target) -> Self {
+        let from_window = ctx.layer_transform_from_global(target.layer);
         let in_layer = |at: Pos2| from_window.map_or(at, |transform| transform * at);
-        let is_in_area = |at: Pos2| response.interact_rect.contains(in_layer(at));
-        let is_over = response.contains_pointer();
+        let is_in_area = |at: Pos2| target.area.contains(in_layer(at));
+        let was_in_area = |at: Pos2| target.seen.contains(in_layer(at));
         let most = ctx.options(|options| options.input_options.max_click_dist);
 
-        // An id can stand in two windows, and each has a control of its own.
-        let key = response.id.with(("held", ctx.viewport_id()));
         let frame = ctx.cumulative_frame_nr();
-        // A control that was not there in the last frame holds nothing.
-        let last = ctx.data(|data| data.get_temp::<Held>(key));
-        let mut held = last.filter(|last| last.frame + 1 >= frame);
+        let last = kept::<LastHeld>(ctx, target.id);
+        let is_again = last.is_some_and(|last| last.frame == frame);
+        let seen = last.map_or(target.seen, |last| if is_again { last.seen } else { last.area });
+        let last = last.filter(|last| is_again || !last.ends);
+        let mut held = last.map(|last| last.held);
+        let was_held = held.is_some() && !is_again;
         if let Some(held) = &mut held {
             // An application can begin to drag something at any time.
             held.drags |= ctx.dragged_id().is_some();
@@ -282,29 +356,42 @@ impl Pointer {
 
         // egui looks what is pressed only where the pointer is at the end of the frame. By then it may have left
         // the control on which it went down.
-        let origin = ctx.input(|input| input.pointer.press_origin());
-        let is_top_layer = origin.and_then(|at| ctx.layer_id_at(at)) == Some(response.layer_id);
+        let mut downs: Vec<_> = ctx.input(|input| {
+            let downs = input
+                .events
+                .iter()
+                .enumerate()
+                .filter_map(|(index, event)| match event {
+                    Event::PointerButton {
+                        pos, pressed: true, ..
+                    } => Some((index, *pos)),
+                    _ => None,
+                });
+            downs.collect()
+        });
+        downs.retain(|(_, at)| ctx.layer_id_at(*at) == Some(target.layer));
         let is_at =
             |widget: &WidgetRect, at: Pos2| widget.enabled && widget.interact_rect.contains(in_layer(at));
 
-        let (mut goes_down, mut lets_go_inside) = (false, false);
+        let (mut goes_down, mut lifts) = (false, Vec::new());
         let (is_inside, is_down, is_finger) = ctx.viewport(|viewport| {
             let input = &viewport.input;
             let at = input.pointer.latest_pos();
-            let is_hit = viewport.hits.click.is_some_and(|hit| hit.id == response.id);
-            let is_on_top = |at: Pos2| {
-                let widgets = viewport.prev_pass.widgets.get_layer(response.layer_id);
+            let is_hit = viewport.hits.click.is_some_and(|hit| hit.id == target.id);
+            let is_on_top = |index: usize, at: Pos2| {
+                let widgets = viewport.prev_pass.widgets.get_layer(target.layer);
                 let taking = widgets.filter(|widget| widget.sense.interactive() && is_at(widget, at));
-                is_top_layer && taking.last().is_some_and(|widget| widget.id == response.id)
+                downs.iter().any(|(down, _)| *down == index)
+                    && taking.last().is_some_and(|widget| widget.id == target.id)
             };
             // egui knows from the last frame what is dragged from here. Under the very first finger, a list
             // scrolls only from this frame on, which has drawn by now what is behind the control.
             let drags = |at: Pos2| {
-                let mut widgets = viewport.this_pass.widgets.get_layer(response.layer_id);
+                let mut widgets = viewport.this_pass.widgets.get_layer(target.layer);
                 is_hit && viewport.hits.drag.is_some()
                     || widgets.any(|widget| widget.sense.senses_drag() && is_at(widget, at))
             };
-            for event in &input.events {
+            for (index, event) in input.events.iter().enumerate() {
                 let (&Event::PointerMoved(pos)
                 | &Event::PointerButton {
                     pos,
@@ -320,44 +407,61 @@ impl Pointer {
                 };
                 let before = held.take();
                 if pressed {
-                    goes_down = (is_hit || is_on_top(pos)) && is_in_area(pos);
+                    let is_on_it = (is_hit || is_on_top(index, pos)) && was_in_area(pos);
+                    goes_down = target.takes_press && is_on_it;
                     held = goes_down.then(|| Held {
-                        frame,
                         is_over: true,
                         origin: pos,
                         drags: drags(pos),
                     });
                 } else if let Some(before) = before {
                     // Where the pointer has gone on since, or a finger has left, what was before counts.
-                    let is_over = is_over || at != Some(pos) && before.is_over;
-                    lets_go_inside |= is_over && is_in_area(pos);
+                    let is_over = target.is_over || at != Some(pos) && before.is_over;
+                    if target.takes_press && is_over && was_in_area(pos) {
+                        lifts.push(index);
+                    }
                 }
             }
-            let is_inside = is_over && at.is_some_and(is_in_area);
+            let is_inside = target.is_over && at.is_some_and(is_in_area);
             (is_inside, input.pointer.primary_down(), input.any_touches())
         });
-        // An application can have taken the lift out of the events.
-        let held = held.filter(|_| is_down);
-        ctx.data_mut(|data| match held {
-            Some(held) => {
-                data.insert_temp(
-                    key,
-                    Held {
-                        frame,
-                        is_over,
-                        ..held
-                    },
-                );
-            }
-            None => data.remove::<Held>(key),
-        });
+        // It has moved away from under the pointer, and not the pointer from it.
+        let at = ctx.input(|input| input.pointer.latest_pos());
+        let has_left = at.is_some_and(|at| seen.contains(in_layer(at)) && !is_in_area(at));
         Self {
             goes_down,
-            holds: held.is_some(),
+            // An application can have taken the lift out of the events.
+            held: held.filter(|_| is_down),
+            seen,
+            was_held: was_held && !goes_down,
+            ends: !target.takes_press || has_left,
             is_inside,
-            lets_go_inside,
+            lifts,
             is_finger,
         }
+    }
+
+    /// Keeps for the next frame how the control is held down.
+    fn remember(&self, ctx: &Context, target: &Target) {
+        match self.held {
+            Some(held) => {
+                let is_over = target.is_over;
+                let last = LastHeld {
+                    frame: ctx.cumulative_frame_nr(),
+                    held: Held { is_over, ..held },
+                    ends: self.ends,
+                    seen: self.seen,
+                    area: target.area,
+                };
+                keep(ctx, target.id, last);
+            }
+            None => forget::<LastHeld>(ctx, target.id),
+        }
+    }
+
+    /// It went down on the control and has not let go yet.
+    fn holds(&self) -> bool {
+        self.held.is_some() && !self.ends
     }
 }
 

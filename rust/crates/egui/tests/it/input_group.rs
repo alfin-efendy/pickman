@@ -1128,7 +1128,7 @@ fn the_input_keeps_a_sixth_of_the_room_beside_buttons_icons_and_texts_that_want_
 }
 
 #[test]
-fn a_press_counts_only_when_it_ends_on_the_free_room_too() {
+fn a_press_on_the_free_room_counts_when_it_ends_there_or_on_the_input() {
     let limit = Limit::default();
     let mut stage = Stage::open(|ui| limit.full(ui));
     let frame = stage.part("frame");
@@ -1147,7 +1147,9 @@ fn a_press_counts_only_when_it_ends_on_the_free_room_too() {
         (text.center(), reset.center(), false),
         (text.center(), frame.right_center() + vec2(3.0, 0.0), false),
         (gap, reset.center(), false),
-        (gap, input.center(), false),
+        (gap, input.center(), true),
+        (text.center(), input.left_center() + vec2(1.0, 0.0), true),
+        (icon.center(), input.center(), true),
         (reset.center(), gap, false),
     ];
     for (from, to, counts) in ways {
@@ -1295,11 +1297,29 @@ fn a_press_on_its_free_room_comes_in_its_turn_among_the_keys_of_a_slow_frame() {
         ("ABC", vec![], all(), vec![typed("x")], vec!["xABC"]),
         ("ABC", vec![], all(), vec![], vec![]),
         // The word of an input method.
-        ("", vec![composed("ni")], vec![commits("に")], vec![], vec!["ni", "に"]),
-        ("", vec![], vec![composed("ni"), commits("に")], vec![], vec!["ni", "に"]),
+        (
+            "",
+            vec![composed("ni")],
+            vec![commits("に")],
+            vec![],
+            vec!["ni", "に"],
+        ),
+        (
+            "",
+            vec![],
+            vec![composed("ni"), commits("に")],
+            vec![],
+            vec!["ni", "に"],
+        ),
         // The press has ended it, so its letters stay as they are.
         ("", vec![composed("ni")], vec![], vec![commits("に")], vec!["ni"]),
-        ("", vec![composed("ni")], vec![], vec![typed("x")], vec!["ni", "nix"]),
+        (
+            "",
+            vec![composed("ni")],
+            vec![],
+            vec![typed("x")],
+            vec!["ni", "nix"],
+        ),
     ];
     for passes in [2, 1] {
         for (index, (start, first, before, behind, wanted)) in cases.iter().enumerate() {
