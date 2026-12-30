@@ -270,24 +270,39 @@ gets, such as handles or a toolbar, the other gets there too.
 ## The handles and the toolbar of a text field
 
 `SelectionTools` in `shared/selection_tools.dart` stands around the `EditableText` of `EditableField`, so every text
-field has them. It says when they are there and what the buttons do, `selection_layer.dart` where they stand, and
-`selection_toolbar.dart` is the row of buttons. Input and Textarea take the look from `input/selection_look.dart`.
+field has them. It says when they are there. Beside it, `selection_deeds.dart` has what the buttons, a screen reader and
+the keys do, `selection_drag.dart` a finger on a handle, `selection_layer.dart` where the text is,
+`selection_places.dart` where that puts the handles and the toolbar, `selection_toolbar.dart` the row of buttons and
+`selection_system_menu.dart` the menu of an iPhone. Input and Textarea take the look from `input/selection_look.dart`.
 
 - Flutter's own selection overlay stays off: `EditableText` gets neither `selectionControls` nor a `contextMenuBuilder`.
   It fades in 150 ms, keeps invisible handles that take the finger, and shows its toolbar before the clipboard has
   answered.
 - They stand in the overlay of the root Navigator and in the tree of widgets below the field, as a panel does, but they
-  are no panel of the stack. A press on them reaches nothing below, so no panel around the field hears of it.
+  are no panel of the stack. A press on them reaches nothing below but the text, so no panel around the field hears of it.
+- A press, an action of a screen reader and an answer of the system belong to the selection that stood there when they
+  began. `SelectionTurns` has a token for that, which each of them keeps and compares at its end. Whatever is new and
+  takes a while does the same, and never asks what the field is by then.
+- `ClipboardWatch` asks whether there is a text to paste while the field has the focus, also without a toolbar, and takes
+  the answer to its last question only. The notifier of Flutter takes any answer.
+- `SelectionRoom` places the handles and the toolbar together: a press area moves over and keeps its 48, and the toolbar
+  covers no drop where there is another place. It holds numbers alone, so test a new case there.
 - `RenderSelectionLayer` looks where the text is while it paints, so they stand right in the frame in which anything has
-  moved it. What is out of view is not drawn, and leaves the tree with the next frame.
+  moved it. In a `CompositedTransformFollower` they are one frame late, because Flutter knows that place only after the
+  frame. What is out of view is not drawn, and leaves the tree with the next frame.
+- A handle takes only a drag, which begins with the next letter. When the finger lets go before that, the text below gets
+  the whole press at once, and it gets each press of a mouse as it comes. So a gesture of the text works there too.
+- An end of a selection stands before or behind a letter that one sees as one. A password shows a dot for each code unit,
+  so what takes an offset from a point goes through `wholeLetters`.
 - `_Gestures` calls `show()` for each gesture of a finger or a pen that selects something. What takes them away stands in
-  `SelectionTools` alone: a tap elsewhere, a mouse, a key, a caret in another place, a change by the user, the focus.
+  `SelectionTools` alone: a tap elsewhere, a mouse, a key, Back, a caret in another place, a change by the user, the focus.
 - Escape is heard before the tree of focus nodes, because a panel around the field gets the key before the shortcuts do.
+  Back on Android comes through `PanelBack` with a callback, which the stack of the panels calls before it closes one.
 - The toolbar waits for `Clipboard.hasStrings`. In a test without `tester.clipboard()` of `text_stage.dart` nobody
-  answers and it never comes. In the gallery, `Alone` answers that there is a text.
+  answers and it never comes. In the gallery, `Alone` answers that there is a text, and nothing else.
 - The menu of an iPhone needs an open connection to the keyboard, or an assertion of Flutter fails. A change that closes
   the connection takes the menu away first.
-- `selection_stage.dart` has the finders and the gestures for tests.
+- `selection_stage.dart` has the finders and the gestures for tests. `reachOf` finds a press area by pressing.
 
 ## Input Group and Field in Flutter
 
