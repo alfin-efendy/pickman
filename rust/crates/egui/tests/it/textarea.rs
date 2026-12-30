@@ -7,7 +7,7 @@ use egui::{Event, Key, Modifiers, Rect, ScrollArea, Stroke, Ui, vec2};
 use pickman_egui::shared::FieldScope;
 use pickman_egui::theme::color32;
 use pickman_egui::{Button, Textarea, TextareaEvent};
-use pickman_tokens::{Colors, Opacity};
+use pickman_tokens::{Colors, Opacity, Radius};
 
 use crate::stage::{Seen, Stage, assert_near, key_event};
 
@@ -71,7 +71,7 @@ fn it_grows_with_its_text_in_the_same_frame_and_scrolls_beyond_eight_rows() {
     stage.key(Key::Tab);
     for row_number in 1..=9 {
         stage.frame(0.0, vec![Event::Text(row_number.to_string())]);
-        let high = 2.0 * PADDING + ROW * f32::max(2.0, f32::min(8.0, row_number as f32));
+        let high = 2.0 * PADDING + ROW * (row_number as f32).clamp(2.0, 8.0);
         assert_eq!(height(&stage), high, "with {row_number} rows");
         assert_eq!(line(&stage).rect.height(), high);
         let control = stage.part("control");
@@ -205,7 +205,7 @@ fn a_long_line_wraps_between_the_paddings() {
         control.height(),
         2.0 * PADDING + ROW * text.galley.rows.len() as f32
     );
-    assert_eq!(line(&stage).radius, 24.0_f32.min(line(&stage).radius));
+    assert_eq!(line(&stage).radius, Radius::BASE.container);
 }
 
 #[test]

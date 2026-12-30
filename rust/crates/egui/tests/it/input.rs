@@ -659,7 +659,7 @@ fn the_caret_begins_with_the_focus_blinks_and_asks_only_for_its_own_frames() {
     stage.wait(700.0);
     stage.key(Key::Tab);
     let there = caret(&stage).unwrap_or_else(|| panic!("there is no caret"));
-    assert_eq!(there.color, color32(LIGHT.foreground));
+    assert_eq!((there.width, there.color), (1.0, color32(LIGHT.foreground)));
     stage.wait(400.0);
     assert!(stage.is_at_rest(), "only the caret still asks");
     assert!(caret(&stage).is_some());

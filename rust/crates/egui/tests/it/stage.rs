@@ -314,7 +314,7 @@ impl<'a> Stage<'a> {
 
     /// After how many milliseconds the last frame asks for another one, if it does.
     pub fn next_frame(&self) -> Option<f64> {
-        (self.next < Duration::MAX).then(|| self.next.as_secs_f64() * 1000.0)
+        (self.next < Duration::MAX).then_some(self.next.as_secs_f64() * 1000.0)
     }
 
     /// Every rectangle, in the order in which they are painted.

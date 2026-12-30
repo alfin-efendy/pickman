@@ -168,3 +168,25 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
 - The colour of a line fades in d160, and with `line_motion` of `Surface` as the contract has it.
 - `Stage` in `rust/crates/egui/tests/it/stage.rs` is a window with a mouse, a keyboard and a clock for the
   tests of a control. It gives the parts, the rectangles and the texts as they are seen, with their scale.
+
+## The text fields of egui
+
+They stand in `shared/` too: `text_frame.rs`, `text_field.rs` and `input_group_scope.rs`.
+
+- `text_frame(ui, state, draw)` draws the frame of Input, Textarea, Input Group, Select and Combobox. `state` has the
+  id, the place, the states that are known before, and `look`, which gives the look of the caller for some states.
+  `draw` gets `&mut States` and writes into them what it finds out, such as a focus that came with this very press.
+  The line is painted behind it, so it is right in the same frame. The error moves and `disabled` dims all that `draw`
+  has painted in this layer. So nothing in it dims itself: a Button gets a `FieldScope` with `disabled`.
+- `InputGroupScope::new(texts)`, then `group.show(ui, …)` around the Input, then `group.said()`: its id, focus, error
+  and `disabled`, already in this frame. What is drawn before the Input knows only those of the last one.
+  `press_control(ctx, said.id)` puts the caret into the Input.
+- `TextField` is the `TextEdit` of Input and Textarea. It gets a `Style` of its own, because nothing of the style of the
+  application may show, and one of its `StyleProvider`s could only make it higher. Only whether the caret blinks comes
+  from there: the harness of the tests switches it off by that, so the sweep for rest sees no request of it.
+- The kit lets the caret blink itself, from the focus on. The placeholder is not the `hint_text` of egui, which
+  would stand for one frame in the place of the first letter.
+- When a Textarea gets another height or follows its caret, it asks for a second pass, so nobody sees the frame
+  before. A test of it draws one frame and looks, without `rest()`.
+- egui drops the focus with Enter in a `singleline`, unless `return_key` is None. An Enter in a frame in which an input
+  method composes is no Enter of the user.

@@ -28,6 +28,9 @@ use super::text_frame::{TextFrameLook, TextFrameState, text_frame};
 use super::texts::text_job;
 use crate::theme::{TextStyle, Theme, color32};
 
+/// How wide the caret is. No contract says so, and a line is 1 wide then.
+const CARET: f32 = 1.0;
+
 /// How many lines a field takes, and how high it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Lines {
@@ -404,18 +407,16 @@ impl TextField<'_> {
             ..
         } = self.look;
         let mut style = Style::default();
-        // The contract gives the caret no width, so it has that of egui.
-        let own = TextCursorStyle::default();
         let visuals = &mut style.visuals;
         visuals.text_cursor = TextCursorStyle {
             stroke: if caret.is_on {
-                Stroke::new(own.stroke.width, color32(color))
+                Stroke::new(CARET, color32(color))
             } else {
                 Stroke::NONE
             },
             // `Caret` does that, which begins with the focus.
             blink: false,
-            ..own
+            ..TextCursorStyle::default()
         };
         visuals.selection.bg_fill = color32(selection);
         visuals.selection.stroke.color = color32(text_color);
