@@ -160,9 +160,9 @@ things of its focus than Popover does.
 - `Panel` holds `open` when the application does not, and brings the parts together: `panel_stack.dart` has the order,
   Escape and Back, `panel_presses.dart` the pointers, `panel_focus.dart` the focus, `panel_back.dart` what a route and
   Android have to know, `trigger_place.dart` the place of the trigger. It draws nothing. Its `builder` gets a
-  `PanelScene` with the `trigger`, the `window`, the `screen`, the `scroll` and the `presence`, and draws into the whole window. It
-  puts a `PanelBody` around what the panel itself is, without a scrim: that has the role and the name, and takes the
-  focus when nothing in it can. What the builder draws beside it, such as a scrim, is outside.
+  `PanelScene` with the `trigger`, the `window`, the `screen`, the `scroll` and the `presence`, and draws into the
+  whole window. It puts a `PanelBody` around what the panel itself is, without a scrim: that has the role and the name,
+  and takes the focus when nothing in it can. What the builder draws beside it, such as a scrim, is outside.
 - Its caller says what is special: `firstFocus` gives the control that has the focus first, or is null for a panel that
   takes none, `onTabPastEnd` says what Tab does at the ends, and `closesOutside` whether a press outside closes it. One
   that does not lets the press through to a panel below, unless `isModal`.
