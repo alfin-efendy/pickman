@@ -40,16 +40,19 @@
     onOther,
     ...group
   }: Props = $props()
-</script>
 
-{#snippet drawn(button: OfAButton)}
-  {@const it = {
+  const given = (button: OfAButton) => ({
     size: "sm" as const,
     ...button,
     "data-part": `button/${button.label}`,
     onPress: () => onPress?.(button.label),
-  }}
-  {#if wrapped}<div class="around"><Button {...it} /></div>{:else}<Button {...it} />{/if}
+  })
+</script>
+
+{#snippet drawn(button: OfAButton)}
+  {#if wrapped}<div class="around"><Button {...given(button)} /></div>{:else}<Button
+      {...given(button)}
+    />{/if}
 {/snippet}
 
 {#snippet all(buttons: OfAButton[])}

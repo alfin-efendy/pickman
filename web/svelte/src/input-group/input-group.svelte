@@ -3,6 +3,7 @@
 
   import type { Snippet } from "svelte"
   import type { Attachment } from "svelte/attachments"
+  import type { HTMLAttributes } from "svelte/elements"
   import { on } from "svelte/events"
 
   import type { Contents as Found } from "../shared/content-scope"
@@ -112,6 +113,55 @@
   <span data-part={name} {id} class={look} aria-hidden="true" {...cut.attributes}>{cut.text}</span>
 {/snippet}
 
+{#snippet row(
+  frame: HTMLAttributes<HTMLElement>,
+  { hasStartButtons, hasEndButtons, start, end }: ReturnType<typeof ends>,
+)}
+  <div
+    data-part="frame"
+    {...rest satisfies Rest<InputGroupOptions>}
+    {...frame}
+    class={["pm-input-group pm-input-group-frame", rest.class]}
+    data-start-buttons={hasStartButtons ? "set" : undefined}
+    data-end-buttons={hasEndButtons ? "set" : undefined}
+    style:--pm-input-group-icon={inRem(iconGrid)}
+    style:--pm-input-group-gaps="calc({start.gaps} + {end.gaps})"
+    style:--pm-input-group-first="calc({start.fixed})"
+    style:--pm-input-group-last="calc({end.fixed})"
+    {@attach leads}
+  >
+    {#if found?.["startButtons"]}
+      <Buttons bind:count={first} isOff={input?.isOff ?? false} children={found["startButtons"]} />
+    {/if}
+    <div class={["middle", { away: hasStartButtons && start.isBare, off: hasEndButtons && end.isBare }]}>
+      {#if !start.isBare}
+        <span class="pm-input-group-start-entries entries first">
+          {#if startIcon !== undefined}{@render drawn(
+              startIcon,
+              "startIcon",
+              "pm-input-group-start-icon",
+            )}{/if}
+          {#if before}{@render said(cutBefore, `${uid}-start`, "startText", "pm-input-group-start-text")}{/if}
+        </span>
+      {/if}
+      <div bind:this={place} class="input">
+        <GroupedInput bind:input {description}>
+          <Contents owner="InputGroup" bind:found children={inside} />
+        </GroupedInput>
+      </div>
+      {#if !end.isBare}
+        <span class="pm-input-group-end-entries entries">
+          {#if behind}{@render said(cutBehind, `${uid}-end`, "endText", "pm-input-group-end-text")}{/if}
+          {#if endIcon !== undefined}{@render drawn(endIcon, "endIcon", "pm-input-group-end-icon")}{/if}
+        </span>
+      {/if}
+    </div>
+    {#if found?.["endButtons"]}
+      <Buttons bind:count={last} isOff={input?.isOff ?? false} children={found["endButtons"]} />
+    {/if}
+  </div>
+{/snippet}
+
 <TextFrame
   look="pm-input-group-frame"
   motion={{ x, line, ring }}
@@ -123,57 +173,7 @@
   isOff={input?.isOff}
   style={rest.style}
 >
-  {#snippet children(frame)}
-    {@const { hasStartButtons, hasEndButtons, start, end } = ends()}
-    <div
-      data-part="frame"
-      {...rest satisfies Rest<InputGroupOptions>}
-      {...frame}
-      class={["pm-input-group pm-input-group-frame", rest.class]}
-      data-start-buttons={hasStartButtons ? "set" : undefined}
-      data-end-buttons={hasEndButtons ? "set" : undefined}
-      style:--pm-input-group-icon={inRem(iconGrid)}
-      style:--pm-input-group-gaps="calc({start.gaps} + {end.gaps})"
-      style:--pm-input-group-first="calc({start.fixed})"
-      style:--pm-input-group-last="calc({end.fixed})"
-      {@attach leads}
-    >
-      {#if found?.["startButtons"]}
-        <Buttons bind:count={first} isOff={input?.isOff ?? false} children={found["startButtons"]} />
-      {/if}
-      <div class={["middle", { away: hasStartButtons && start.isBare, off: hasEndButtons && end.isBare }]}>
-        {#if !start.isBare}
-          <span class="pm-input-group-start-entries entries first">
-            {#if startIcon !== undefined}{@render drawn(
-                startIcon,
-                "startIcon",
-                "pm-input-group-start-icon",
-              )}{/if}
-            {#if before}{@render said(
-                cutBefore,
-                `${uid}-start`,
-                "startText",
-                "pm-input-group-start-text",
-              )}{/if}
-          </span>
-        {/if}
-        <div bind:this={place} class="input">
-          <GroupedInput bind:input {description}>
-            <Contents owner="InputGroup" bind:found children={inside} />
-          </GroupedInput>
-        </div>
-        {#if !end.isBare}
-          <span class="pm-input-group-end-entries entries">
-            {#if behind}{@render said(cutBehind, `${uid}-end`, "endText", "pm-input-group-end-text")}{/if}
-            {#if endIcon !== undefined}{@render drawn(endIcon, "endIcon", "pm-input-group-end-icon")}{/if}
-          </span>
-        {/if}
-      </div>
-      {#if found?.["endButtons"]}
-        <Buttons bind:count={last} isOff={input?.isOff ?? false} children={found["endButtons"]} />
-      {/if}
-    </div>
-  {/snippet}
+  {#snippet children(frame)}{@render row(frame, ends())}{/snippet}
 </TextFrame>
 
 <style>
