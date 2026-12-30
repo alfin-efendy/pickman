@@ -172,12 +172,17 @@ extension Fields on WidgetTester {
           clip.text =
               (call.arguments as Map<Object?, Object?>)['text'] as String?;
         case 'Clipboard.getData':
+          await clip.gives?.future;
           return {'text': clip.text};
         case 'Clipboard.hasStrings':
           clip.asked++;
           await clip.answers?.future;
           if (clip.fails) throw PlatformException(code: 'no clipboard');
           return {'value': clip.text?.isNotEmpty ?? false};
+        case 'ContextMenu.showSystemContextMenu':
+          clip.menu = SystemMenu.of(call.arguments as Map<Object?, Object?>);
+        case 'ContextMenu.hideSystemContextMenu':
+          clip.menu = null;
       }
       return null;
     });
@@ -188,14 +193,44 @@ extension Fields on WidgetTester {
   }
 }
 
+/// The menu of an iPhone for a text: where it points to, and the names of its entries.
+class SystemMenu {
+  SystemMenu.of(Map<Object?, Object?> asked)
+    : place = switch (asked['targetRect']) {
+        {
+          'x': final double x,
+          'y': final double y,
+          'width': final double width,
+          'height': final double height,
+        } =>
+          Rect.fromLTWH(x, y, width, height),
+        final other => throw TestFailure('$other is no place'),
+      },
+      items = [
+        for (final item in asked['items']! as List<Object?>)
+          _nameOf((item! as Map<Object?, Object?>)['type']! as String),
+      ];
+
+  final Rect place;
+  final List<String> items;
+
+  static String _nameOf(String type) => type.split('.').last;
+}
+
 class Clip {
   String? text;
+
+  /// The menu that the system shows, or null while it shows none.
+  SystemMenu? menu;
 
   /// How often somebody has asked whether there is a text in it.
   int asked = 0;
 
   /// The answer to that waits for this one.
   Completer<void>? answers;
+
+  /// The text that is in it waits for this one.
+  Completer<void>? gives;
 
   /// Whether the system has only an error for an answer.
   bool fails = false;
