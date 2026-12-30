@@ -66,6 +66,8 @@ impl Share {
                 input.has_touch_screen(),
             )
         });
+        // A finger that goes down may still scroll.
+        let counts = is_click || !is_touch;
         let surrenders = !is_over
             && match gives_up {
                 SurrenderFocusOn::Presses => is_press,
@@ -85,11 +87,10 @@ impl Share {
                     let on = pressed_at(ctx, pos);
                     let is_here = on.is_some_and(|on| on.id == id);
                     let takes = on.is_some_and(|on| on.sense.is_focusable());
-                    // A finger that goes down may still scroll.
-                    let comes = !has && is_here && pressed && (is_click || !is_touch);
+                    let comes = !has && is_here && pressed && counts;
                     // Where the pointer went down in an earlier frame, egui takes the focus for its lift.
                     let leaves = if pressed {
-                        takes || !reads
+                        takes && counts || !reads
                     } else {
                         !goes_down && surrenders
                     };

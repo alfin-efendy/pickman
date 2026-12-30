@@ -332,17 +332,14 @@ impl<'a> Walk<'a> {
         let Some(trigger) = panel.trigger.filter(|trigger| !self.has_left(trigger.layer)) else {
             return;
         };
-        let is_open = self.open.iter().any(|open| open.layer.id == id);
         if self.refused.contains(&(id, at)) {
-            // The panels that open behind it have the same turns either way.
-            self.turns += u64::from(!is_open);
             return;
         }
         self.focus = Some(Focus {
             control: trigger.control,
             layer: trigger.layer,
         });
-        if is_open {
+        if self.open.iter().any(|open| open.layer.id == id) {
             self.leaves(panel.layer);
         } else {
             self.turns += 1;

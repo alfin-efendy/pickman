@@ -421,6 +421,25 @@ fn a_press_behind_what_may_have_closed_a_panel_does_not_reach_its_content() {
     }
 }
 
+/// A finger closes the panel that was the topmost when it went down (P18), and that is the one whose trigger took nothing.
+#[test]
+fn a_finger_beside_behind_such_a_lift_closes_the_topmost_panel_when_it_is_lifted() {
+    let finger = &HOLDS[1];
+    for passes in [2, 1] {
+        for (turns, wanted) in [
+            (Turns::Disabled, vec!["middle=false"]),
+            (Turns::Stays, vec!["middle=false", "left=false"]),
+        ] {
+            let app = App::new(Stand::Beside(2), false);
+            let (mut stage, at) = app.stage(passes);
+            let first = [(finger.lift)(at), (finger.down)(NOWHERE)].concat();
+            let frames = [first, (finger.lift)(NOWHERE)];
+            let heard = app.after(&mut stage, finger, turns, &frames);
+            assert_eq!(heard, wanted, "{turns:?}, {passes} passes");
+        }
+    }
+}
+
 /// Who gets Escape is settled before the trigger is drawn, as if that took the press. `Popover::open` says so.
 #[test]
 fn escape_that_closes_a_lone_panel_behind_such_a_lift_reaches_the_application_too() {

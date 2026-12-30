@@ -6,7 +6,7 @@ use std::cell::{Cell, RefCell};
 
 use egui::accesskit::{Action, ActionData, ActionRequest, TreeId};
 use egui::{Event, Id, ImeEvent, Key, Modifiers, Pos2, TouchDeviceId, TouchId, TouchPhase, Ui, pos2, vec2};
-use pickman_egui::shared::use_as;
+use pickman_egui::shared::{focused_by_key, use_as};
 use pickman_egui::{
     Button, ButtonSize, Field, Input, InputEvent, InputGroup, InputKind, Label, Textarea, TextareaEvent,
 };
@@ -369,6 +369,11 @@ fn tab_and_a_press_in_one_frame_give_no_letter_to_a_wrong_field() {
             let came_out = page.after(stage, &[acts.concat()]);
             assert_eq!(came_out, came(heard, Some(focus)), "{acts:?}, {passes} passes");
         }
+        // Against the order of the drawing.
+        let one = click(place(stage, "one.control"));
+        page.begins(stage, "two");
+        let came_out = page.after(stage, &[[key(Key::Tab), one, x].concat()]);
+        assert_eq!(came_out, came(&["one=x"], Some("one.control")), "{passes} passes");
     });
 }
 
@@ -531,6 +536,36 @@ fn a_press_over_several_frames_leaves_the_letters_to_who_has_the_focus() {
     });
 }
 
+/// It may still scroll the page. The focus comes only when it is lifted where it was.
+#[test]
+fn a_finger_that_goes_down_on_a_field_takes_no_letters_yet() {
+    page(|page, stage, passes| {
+        let two = place(stage, "two.control");
+        let touch = tap(two);
+        let (down, lift) = touch.split_at(3);
+        page.begins(stage, "one");
+        let events = [down.to_vec(), letter(Key::X)].concat();
+        let wanted = came(&["one=x"], Some("one.control"));
+        assert_eq!(page.after(stage, &[events]), wanted, "{passes} passes");
+        let wanted = came(&["two=x"], Some("two.control"));
+        let events = [lift.to_vec(), Vec::new(), letter(Key::X)];
+        assert_eq!(page.after(stage, &events), wanted, "{passes} passes");
+    });
+}
+
+/// What a Label was pressed for in the last frame has the focus from the beginning of this one.
+#[test]
+fn letters_in_the_frame_behind_a_press_on_a_label_belong_to_its_control() {
+    page(|page, stage, passes| {
+        let label = click(place(stage, "label.text"));
+        let below = click(place(stage, "below.control"));
+        page.begins(stage, "one");
+        let frames = [label, [letter(Key::A), below].concat()];
+        let wanted = came(&["below", "two=a"], Some("below.control"));
+        assert_eq!(page.after(stage, &frames), wanted, "{passes} passes");
+    });
+}
+
 /// The next frame begins with the pointer elsewhere. It has nothing to do with the press before.
 #[test]
 fn what_the_pointer_does_behind_a_press_changes_nothing_of_it() {
@@ -571,6 +606,8 @@ fn letters_behind_a_press_stand_where_the_pointer_has_put_the_caret() {
                 let focus = format!("{field}.control");
                 let came_out = page.after(stage, &frames(&acts)[index]);
                 assert_eq!(came_out, came(&[&told], Some(&focus)), "{passes} passes");
+                let id = Id::unique(field);
+                assert!(!focused_by_key(&stage.ctx, id), "the pointer brought the focus");
             }
         }
     });
