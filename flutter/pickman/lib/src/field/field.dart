@@ -102,12 +102,21 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
     if (error == null) return;
     // Another text of an error that shows already moves nothing.
     if (before._error == null) _isEntering = true;
+    // An application may give the new control the very same focus node. Then the focus manager tells of
+    // no change, but the node is attached to another place after the build.
+    final node = FocusManager.instance.primaryFocus;
+    final place = node?.context;
     // Whether the control says it is known one frame later: an application may move the focus there only
     // after the frame that shows the error.
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // The control has said it already, also when the focus leaves it now.
-      final isSaid = _focus.hasJustCome;
+      final isSaid =
+          _focus.hasJustCome ||
+          (node != null &&
+              node.hasPrimaryFocus &&
+              node.context != place &&
+              _says.controlOf(node) != null);
       setState(() => _isDue = !isSaid);
     });
   }

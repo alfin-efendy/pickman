@@ -838,6 +838,33 @@ void main() {
       }
     }
 
+    for (final name in ['Switch', 'Input Group', 'Textarea']) {
+      testWidgets('hears it with the new $name on the same focus node', (
+        tester,
+      ) async {
+        final ear = Ear(tester);
+        final focus = FocusNode();
+        addTearDown(focus.dispose);
+        await ear.show(show(nameField(focusNode: focus)));
+        focus.requestFocus();
+        await ear.pass();
+        final next = controls(focusNode: focus)[name]!;
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => focus.requestFocus(),
+        );
+        await ear.show(show(nameField(control: next, error: fault)));
+        await ear.pass();
+        expect(focus.hasFocus, isTrue);
+        expect(announcedAs(tester, focusedLabel(tester)!).hint, fault);
+        expect(ear.heard, isEmpty);
+        // An error that changes after that is announced on its own.
+        await ear.show(show(nameField(control: next, error: 'Too long.')));
+        await ear.pass();
+        expect(ear.heard, ['Too long.']);
+        ear.dispose();
+      });
+    }
+
     testWidgets('hears it once when the focus comes with it and goes again', (
       tester,
     ) async {
