@@ -8,14 +8,14 @@ class SelectionTurns {
   var _stay = Object();
   var _now = Object();
 
-  /// This selection of this text. Something that acts on it uses it up.
+  /// This selection of this text.
   Object get now => _now;
 
   /// This text of the application, and the focus and the right to change it. What the user types or selects
   /// goes on in the same one.
   Object get stay => _stay;
 
-  /// Another selection is there, another text, or something has acted.
+  /// Another selection is there, another text, or what stood at it has gone.
   void next() => _now = Object();
 
   /// The focus has gone, the field may do something else than before, or the application has set another text.

@@ -288,6 +288,22 @@ void _both(Make make) {
       expect(tester.writing.told, ['Alfinathere Kusumawardhani']);
     });
 
+    testWidgets('can do the next thing after one that changed nothing', (
+      tester,
+    ) async {
+      final clip = await begin(tester);
+      await tester.strike(LogicalKeyboardKey.escape);
+      await tester.settleAll();
+      clip.text = '';
+      does(tester, paste);
+      await tester.settleAll();
+      expect(tester.writing.told, isEmpty);
+      clip.text = 'one';
+      does(tester, paste);
+      await tester.settleAll();
+      expect(tester.writing.told, ['one Kusumawardhani']);
+    });
+
     testWidgets('can paste what a key has copied', (tester) async {
       await begin(tester, copied: null);
       expect(canPaste(tester), isFalse);

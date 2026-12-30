@@ -38,10 +38,9 @@ class SelectionDeeds {
     ];
   }
 
-  /// Does it to what is selected now. One press does one thing, so this uses the turn up.
+  /// Does it to what is selected now.
   void act(SelectionDeed deed) {
     const cause = SelectionChangedCause.toolbar;
-    turns.next();
     switch (deed) {
       case SelectionDeed.cut:
         editable()!.cutSelection(cause);
