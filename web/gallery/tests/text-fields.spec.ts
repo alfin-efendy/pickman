@@ -2,6 +2,9 @@
 // application that changes the text itself, forms, and how a Textarea grows. It runs in three browsers,
 // because each edits a text in its own way. What only Chromium lets a test do stands in text-input.spec.ts.
 
+import { readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
+
 import type { Page } from "@playwright/test"
 
 import { decode } from "../../../tools/pictures/png"
@@ -953,6 +956,81 @@ test.describe("a Textarea", () => {
             expect((await boxOf(page, "control")).height).toBe(3 * 20 * scale + 24)
           }
         })
+    })
+
+    test(`counts its rows again in another font of the theme, ${how}`, async ({ open }) => {
+      for (const kind of ["value", "placeholder"]) {
+        const own = { [kind]: "iiiiii ".repeat(16) }
+        await open("in-another-font", { with: { own } }, async (page) => {
+          if (isOld) await page.addStyleTag({ content: "textarea { field-sizing: fixed !important }" })
+          const high = async () => {
+            await sized(page)
+            return (await boxOf(page, "control")).height
+          }
+          /** As high as one that starts in this font. */
+          const fresh = async (which: number) => {
+            await set(page, { which })
+            return await high()
+          }
+          const narrow = await fresh(2)
+          await set(page, { sans: "'JetBrains Mono'" })
+          const wide = await high()
+          expect(wide, kind).toBeGreaterThan(narrow)
+          expect(await fresh(3), kind).toBe(wide)
+          await set(page, { sans: "Inter" })
+          expect(await high(), kind).toBe(narrow)
+        })
+      }
+    })
+
+    test(`counts its rows again when its font comes late, ${how}`, async ({ open }) => {
+      const file = fileURLToPath(new URL("../../svelte/src/tokens/fonts/Inter.woff2", import.meta.url))
+      for (const kind of ["value", "placeholder"]) {
+        const own = { [kind]: "iiiiii ".repeat(16) }
+        await open("in-another-font", { with: { own, sans: "'JetBrains Mono'" } }, async (page) => {
+          if (isOld) await page.addStyleTag({ content: "textarea { field-sizing: fixed !important }" })
+          let send = () => {}
+          const isSent = new Promise<void>((resolve) => (send = resolve))
+          await page.route("**/late.woff2", async (route) => {
+            await isSent
+            await route.fulfill({ contentType: "font/woff2", body: readFileSync(file) })
+          })
+          await page.addStyleTag({
+            content: "@font-face { font-family: Late; src: url(/late.woff2); font-display: swap }",
+          })
+          const high = async () => {
+            await sized(page)
+            return (await boxOf(page, "control")).height
+          }
+          await set(page, { sans: "Late, 'JetBrains Mono'", which: 2 })
+          const before = await high()
+          send()
+          await page.evaluate(() => document.fonts.ready)
+          expect(await page.evaluate(() => document.fonts.check("14px Late"))).toBe(true)
+          const after = await high()
+          expect(after, kind).toBeLessThan(before)
+          await set(page, { which: 3 })
+          expect(await high(), kind).toBe(after)
+        })
+      }
+    })
+
+    test(`counts the rows of its placeholder again at another text size, ${how}`, async ({ open }) => {
+      const own = { placeholder: "Answer in Indonesian. Say what you change." }
+      await openIt(open, own, async (page) => {
+        const rows = async (scale: number) => {
+          await page.evaluate((scale) => (document.documentElement.style.fontSize = `${scale * 100}%`), scale)
+          await sized(page)
+          return ((await boxOf(page, "control")).height - 24) / (20 * scale)
+        }
+        expect(await rows(1)).toBe(2)
+        const large = await rows(2)
+        expect(large).toBeGreaterThan(2)
+        await set(page, { isShown: false })
+        await set(page, { isShown: true })
+        expect(await rows(2)).toBe(large)
+        expect(await rows(1)).toBe(2)
+      })
     })
 
     test(`leaves the style of the application as it is when its rows are counted, ${how}`, async ({

@@ -2,6 +2,7 @@
 // attribute `rows` gives it the height.
 
 import type { Attachment } from "svelte/attachments"
+import { on } from "svelte/events"
 
 import { asIf } from "../shared/as-if"
 
@@ -29,25 +30,44 @@ export function countRows(element: HTMLTextAreaElement): number {
   return Math.round(text / parseFloat(lineHeight))
 }
 
-/** Calls `count` when the lines may wrap elsewhere: the field is wider or narrower, or its text is larger. */
-export const onNewSize =
+/**
+ * Calls `count` when the lines may wrap elsewhere: the field is wider or narrower, its text is larger, or it has
+ * another font, of the theme or one that comes late.
+ */
+export const onNewLines =
   (
     isCounted: (element: HTMLTextAreaElement) => boolean,
     count: (element: HTMLTextAreaElement) => void,
   ): Attachment<HTMLTextAreaElement> =>
   (element) => {
     let asked: number | undefined
+    const page = element.ownerDocument
+    let isThere = true
     // In the next frame, because a size that changes while sizes are told is an error of the page.
-    const sizes = new ResizeObserver(() => {
-      if (!isCounted(element)) return
+    const ask = () => {
+      if (!isThere || !isCounted(element)) return
       asked ??= requestAnimationFrame(() => {
         asked = undefined
         count(element)
+        waitForFont()
       })
-    })
+    }
+    /** WebKit tells of a font that comes late with this promise alone, and not with the event below. */
+    const waitForFont = () => {
+      if (page.fonts.status === "loading") void page.fonts.ready.then(ask)
+    }
+    waitForFont()
+    const sizes = new ResizeObserver(ask)
     sizes.observe(element)
+    // No field is told of its font. The theme writes that into the head of the page, as every stylesheet stands there.
+    const styles = new MutationObserver(ask)
+    styles.observe(page.head, { childList: true, subtree: true, characterData: true })
+    const fonts = on(page.fonts, "loadingdone", ask)
     return () => {
+      isThere = false
       sizes.disconnect()
+      styles.disconnect()
+      fonts()
       if (asked !== undefined) cancelAnimationFrame(asked)
     }
   }

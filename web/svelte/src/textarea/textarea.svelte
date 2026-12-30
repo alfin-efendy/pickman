@@ -8,7 +8,7 @@
   import { inRem, textField } from "../shared/text-field.svelte"
   import TextFrame from "../shared/text-frame.svelte"
   import { textareaDefaults, textareaMotion, textareaNumbers, type TextareaOptions } from "./look"
-  import { countRows, growsByItself, linesOf, onNewSize } from "./rows"
+  import { countRows, growsByItself, linesOf, onNewLines } from "./rows"
 
   /** `minRows` and `maxRows` stand for `rows`, and `readOnly` for the attribute of that name. */
   type Attributes = Omit<
@@ -83,12 +83,12 @@
     },
     onText(element) {
       // Another placeholder or another font has other lines.
-      void [placeholder, mono]
+      void [placeholder, mono, rest.class, rest.style]
       if (isCounted(element as HTMLTextAreaElement)) count(element as HTMLTextAreaElement)
     },
   })
 
-  const sizes = onNewSize(isCounted, count)
+  const lines = onNewLines(isCounted, count)
 
   /** A server writes the text between the tags, where HTML drops one line end at the start. */
   const between = typeof document === "undefined" ? text.start.replace(/^(?=[\r\n])/, "\n") : undefined
@@ -121,7 +121,7 @@
       style:--pm-textarea-max-rows={most}
       style:--pm-text-field-finger-size={inRem(fingerTextSize)}
       style:--pm-text-field-finger-line={inRem(fingerLineHeight)}
-      {@attach sizes}></textarea>
+      {@attach lines}></textarea>
   {/snippet}
 </TextFrame>
 
