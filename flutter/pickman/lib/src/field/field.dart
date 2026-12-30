@@ -87,7 +87,7 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _focus = _FocusOfControl(_isOfControl);
+    _focus = _FocusOfControl((node) => _says.controlOf(node) != null);
   }
 
   @override
@@ -123,18 +123,18 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  /// Whether a node belongs to the control, and not to something beside or above it, such as a Button of an
-  /// Input Group: that one has a scope of its own.
-  bool _isOfControl(FocusNode node) =>
-      node.context?.getInheritedWidgetOfExactType<FieldScope>()?.control ==
-      _says;
-
-  /// The one of a Radio Group and of a Toggle Group is the entry that Tab reaches.
   void _pressLabel() {
-    final control = _around.traversalDescendants
-        .where(_isOfControl)
-        .firstOrNull;
-    if (control != null) PressFromLabel.on(control);
+    // Not only what Tab reaches: an application may keep a control out of its order.
+    final nodes = [
+      for (final node in _around.descendants)
+        if (node.canRequestFocus)
+          if (_says.controlOf(node) case final control?) (control, node),
+    ];
+    if (nodes.isEmpty) return;
+    // From the inside to the outside. The outermost one of a group passes the focus on to the entry that Tab
+    // would reach.
+    final (_, node) = nodes.lastWhere((one) => one.$1 == nodes.first.$1);
+    PressFromLabel.on(node);
   }
 
   @override

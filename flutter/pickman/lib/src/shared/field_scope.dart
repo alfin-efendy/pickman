@@ -71,6 +71,17 @@ class FieldControl extends ChangeNotifier {
   /// Whether it is a Radio Group, which stands further from the texts.
   bool get isRadioGroup => _takers.containsValue(true);
 
+  /// The control in the Field that a focus node belongs to, or null when it belongs to something beside or
+  /// above it, such as a Button of an Input Group: that one has a scope of its own. It is the same for all
+  /// nodes of one control, and another one when another control takes its place.
+  Object? controlOf(FocusNode node) {
+    final context = node.context;
+    final scope = context?.getInheritedWidgetOfExactType<FieldScope>();
+    if (scope?.control != this) return null;
+    final taker = context!.findAncestorStateOfType<_TakesFieldLabelState>();
+    return taker != null && _takers.containsKey(taker) ? taker : context;
+  }
+
   void _tell(Object taker, {required bool isRadioGroup}) {
     if (_takers[taker] == isRadioGroup) return;
     _takers[taker] = isRadioGroup;

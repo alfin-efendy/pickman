@@ -421,6 +421,50 @@ void main() {
       semantics.dispose();
     });
 
+    for (final (name, focused, changes) in <(String, String, Object?)>[
+      ('Input', 'Name', null),
+      ('Textarea', 'Name', null),
+      ('Input Group', 'Name', null),
+      ('Radio Group', 'Two', null),
+      ('Toggle Group', 'Two', null),
+      ('Checkbox', 'Own', true),
+      ('Switch', 'Own', true),
+      ('Toggle', 'Own', null),
+      ('Button', 'Own', null),
+    ]) {
+      for (final (way, wrap, skips)
+          in <(String, Widget Function(Widget), bool)>[
+            ('with a focus node that Tab skips', (child) => child, true),
+            (
+              'below something that Tab skips',
+              (child) => ExcludeFocusTraversal(child: child),
+              false,
+            ),
+          ]) {
+        testWidgets('leads to a $name $way', (tester) async {
+          final semantics = tester.ensureSemantics();
+          final focus = FocusNode(skipTraversal: skips);
+          addTearDown(focus.dispose);
+          final told = <Object>[];
+          await tester.pumpWidget(
+            show(
+              nameField(
+                control: wrap(
+                  controls(onChange: told.add, focusNode: focus)[name]!,
+                ),
+              ),
+            ),
+          );
+          final corner = tester.getTopLeft(find.text('Name'));
+          await tester.tapAt(corner + const Offset(2, 2));
+          await tester.pump();
+          expect(focusedLabel(tester), focused);
+          expect(told, [?changes]);
+          semantics.dispose();
+        });
+      }
+    }
+
     testWidgets('leads to the control that stands there now', (tester) async {
       final nodes = [FocusNode(), FocusNode()];
       addTearDown(() {
