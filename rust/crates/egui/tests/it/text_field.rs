@@ -726,6 +726,28 @@ fn the_caret_of_a_read_only_field_blinks_and_is_gone_without_the_focus() {
 }
 
 #[test]
+fn a_password_that_the_application_sets_keeps_the_caret_but_not_the_undo() {
+    let value = RefCell::new("abc".to_owned());
+    let events = RefCell::new(Vec::new());
+    let mut stage = Stage::open(|ui| {
+        let changes = show(ui, "Key", InputKind::Password, &mut value.borrow_mut());
+        events.borrow_mut().extend(changes);
+    });
+    stage.key(Key::Tab);
+    stage.key(Key::Home);
+    stage.key(Key::ArrowRight);
+    *value.borrow_mut() = "other".to_owned();
+    stage.rest();
+    undo(&mut stage);
+    assert_eq!(events.take(), []);
+    stage.frame(0.0, vec![text("!")]);
+    assert_eq!(events.take(), [changed("o!ther")]);
+    *value.borrow_mut() = "x".to_owned();
+    stage.frame(0.0, vec![text("!")]);
+    assert_eq!(events.take(), [changed("x!")]);
+}
+
+#[test]
 fn undo_does_not_bring_back_a_password_that_the_application_has_replaced() {
     let value = RefCell::new(String::new());
     let mut stage = Stage::open(|ui| {

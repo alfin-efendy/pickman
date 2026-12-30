@@ -42,7 +42,6 @@ impl Whose {
         self.is_one == last.is_one
             && self.is_password == last.is_password
             && self.name == last.name
-            && (is_same || !self.is_password)
             && (!has_moved || is_same && !value.is_empty())
     }
 }
@@ -93,6 +92,12 @@ impl Memory {
         {
             // The next letters of the composition must not replace a piece of the new text.
             last.interrupt(ctx);
+            if last.whose.is_password {
+                // Keep only the position, not a selection or any earlier password.
+                let caret = last.edit.cursor.char_range().map(|range| range.primary);
+                last.edit = TextEditState::default();
+                last.edit.cursor.set_char_range(caret.map(CCursorRange::one));
+            }
         }
         let last = match last {
             Some(last) if whose.is_still(&last.whose, value, &last.left) => return Self { whose, ..last },
