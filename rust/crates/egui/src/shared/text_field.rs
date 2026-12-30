@@ -202,7 +202,7 @@ impl TextField<'_> {
         let mut inside = ui.new_child(inside);
 
         let keys = takes_keys.then_some(&mut memory.composition);
-        let events = self.change_events(&ctx, id, keys);
+        let events = self.change_events(&ctx, id, keys, pointer);
         let mut response = match self.lines {
             Lines::One { .. } => {
                 self.text_edit(&mut inside, id, rect, &mut memory, &steps, pointer)
@@ -463,6 +463,7 @@ impl TextField<'_> {
         ctx: &Context,
         id: Id,
         mut composition: Option<&mut Composition>,
+        pointer: Pointer,
     ) -> Option<Vec<Event>> {
         let events = ctx.input(|input| input.events.clone());
         let is_one = matches!(self.lines, Lines::One { .. });
@@ -470,6 +471,10 @@ impl TextField<'_> {
         let submits = is_one && !self.read_only && ctx.memory(|memory| memory.had_focus_last_frame(id));
         let mut changed = Vec::with_capacity(events.len());
         for (index, event) in events.iter().enumerate() {
+            // egui looks at this event even when the pointer state is hidden from it.
+            if matches!(event, Event::MiddleClickPaste { pos, .. } if !pointer.area.contains(*pos)) {
+                continue;
+            }
             let is_said = is_said_by(event, events.get(index + 1)) || *event == submit();
             let is_lost = composition
                 .as_ref()

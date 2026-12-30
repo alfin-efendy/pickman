@@ -18,6 +18,8 @@ pub(super) struct Press {
 /// The pointer in this frame.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Pointer {
+    /// The press area in the window, for events with a position of their own.
+    pub area: Rect,
     /// It is in the press area, or went down there and has not let go yet.
     is_inside: bool,
     is_foreign: bool,
@@ -30,8 +32,9 @@ impl Pointer {
         let ctx = ui.ctx();
         let area = Rect::from_center_size(rect.center(), rect.size().max(Vec2::splat(LEAST)));
         let area = area.intersect(ui.clip_rect());
-        let from_window = ctx.layer_transform_from_global(ui.layer_id());
-        let is_in = |at: Pos2| area.contains(from_window.map_or(at, |transform| transform * at));
+        let to_window = ctx.layer_transform_to_global(ui.layer_id());
+        let area = to_window.map_or(area, |transform| transform * area);
+        let is_in = |at: Pos2| area.contains(at);
         let gives_up = ctx.options(|options| options.input_options.surrender_focus_on);
 
         let (now, leaves) = ctx.viewport(|viewport| {
@@ -55,6 +58,7 @@ impl Pointer {
             }
             let is_over = input.pointer.interact_pos().is_some_and(is_in);
             let now = Self {
+                area,
                 is_inside: held.map_or(is_over, |press| press.is_inside),
                 is_foreign: held.is_some_and(|press| press.is_foreign),
             };
@@ -90,7 +94,7 @@ impl Pointer {
     /// Takes out of the answer of egui what is not so.
     pub fn correct(self, response: &mut Response) {
         if !self.is_inside {
-            response.flags -= Flags::HOVERED;
+            response.flags -= Flags::HOVERED | Flags::CONTAINS_POINTER | Flags::CLICKED;
         }
         if self.is_foreign {
             response.flags -=

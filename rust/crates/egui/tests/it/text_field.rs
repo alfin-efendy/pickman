@@ -722,6 +722,45 @@ fn a_pointer_beside_it_brings_neither_hover_nor_the_focus() {
 }
 
 #[test]
+fn a_press_beside_the_field_does_not_paste_or_report_a_hit() {
+    for multiline in [false, true] {
+        let value = RefCell::new(String::new());
+        let hit = Cell::new(false);
+        let mut stage = Stage::open(|ui| {
+            let mut value = value.borrow_mut();
+            let response = if multiline {
+                Textarea::new(&mut value).label("Notes").show(ui).response
+            } else {
+                Input::new(&mut value).label("Name").show(ui).response
+            };
+            if response.contains_pointer() || response.clicked() {
+                hit.set(true);
+            }
+        });
+        let control = stage.part("control");
+        let paste = |pos| Event::MiddleClickPaste {
+            pos,
+            text: "a".to_owned(),
+        };
+        for pos in beside(control) {
+            stage.point(pos);
+            stage.frame(0.0, vec![paste(pos)]);
+            assert_eq!(*value.borrow(), "", "{pos}");
+            assert_eq!(stage.focused(), None, "{pos}");
+            stage.click(pos);
+            assert!(!hit.get(), "{pos}");
+        }
+        // The pointer has already moved on by the time the field sees this paste.
+        stage.point(control.center());
+        stage.frame(0.0, vec![paste(beside(control)[0])]);
+        assert_eq!(*value.borrow(), "");
+        stage.frame(0.0, vec![paste(control.center())]);
+        assert_eq!(*value.borrow(), "a");
+        assert!(hit.get());
+    }
+}
+
+#[test]
 fn a_click_beside_it_takes_the_focus_away_as_any_click_elsewhere() {
     let name = Name::default();
     let mut stage = name.open();
