@@ -3,8 +3,11 @@
 
 import type { Page } from "@playwright/test"
 
-import { draw, events, expect, settle, test } from "./controls/controls"
+import { boxOf, draw, events, expect, settle, test } from "./controls/controls"
 import { APART, focusedPart, isThere, near, placeOf, press } from "./controls/on-a-popover"
+import type { Stage } from "./runner/page"
+
+declare const stage: Stage
 
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } })
 test.skip(({ browserName }) => browserName === "firefox", "Firefox shows no scroll bar in a test")
@@ -33,6 +36,27 @@ async function drag(page: Page, from: readonly [number, number], to: readonly [n
   await settle(page)
 }
 
+test("a panel is not wider or higher than what the scroll bars leave of the window", async ({ open }) => {
+  const small = { width: 300, height: 400 }
+  for (const align of ["start", "center", "end"] as const) {
+    const given = { open: true, align, left: 80, top: 100, width: 700, page: 2500 }
+    await open("a-popover", { window: small, with: given }, async (page) => {
+      await showBars(page)
+      const { left, right } = await boxOf(page, "panel")
+      const wanted = [APART, small.width - BAR - APART]
+      expect([left, right].map(Math.round), align).toEqual(wanted)
+    })
+  }
+  const given = { open: true, side: "right", left: 80, top: 100, height: 900 }
+  await open("a-popover", { window: { width: 500, height: 400 }, with: given }, async (page) => {
+    await showBars(page)
+    await page.evaluate(() => (document.body.style.width = "2000px"))
+    await draw(page)
+    const { top, bottom } = await boxOf(page, "panel")
+    expect([top, bottom]).toEqual([APART, 400 - BAR - APART])
+  })
+})
+
 test("a press on the scroll bar of the page closes nothing, and the panel follows", async ({ open }) => {
   for (const dir of ["ltr", "rtl"] as const) {
     const given = { left: 200, top: 100, page: 2500 }
@@ -43,18 +67,16 @@ test("a press on the scroll bar of the page closes nothing, and the panel follow
       await press(page, "control")
       await settle(page)
       expect(await focusedPart(page)).toBe("first")
-      const pressedAt = page.evaluate(
-        () =>
-          new Promise<number>((next) =>
-            window.addEventListener("pointerdown", ({ clientX }) => next(clientX), { once: true }),
-          ),
-      )
+      await page.evaluate(() => {
+        const say = ({ clientX }: PointerEvent) => void (document.body.title = String(clientX))
+        window.addEventListener("pointerdown", say, { once: true })
+      })
       // WebKit has it at the left there, and counts from its other side.
       const isAtLeft = dir === "rtl" && test.info().project.name === "webkit"
       const x = isAtLeft ? 6 : 594
       // Below the piece that one drags, where the page goes on by a window.
       await page.mouse.click(x, 300)
-      expect(await pressedAt).toBe(isAtLeft ? 6 - BAR : x)
+      expect(await page.evaluate(() => document.body.title)).toBe(String(isAtLeft ? 6 - BAR : x))
       await expect.poll(() => page.evaluate(() => scrollY), { message: dir }).toBeGreaterThan(20)
       await settle(page)
       expect(await events(page), dir).toEqual([["onPress", true]])
@@ -104,4 +126,16 @@ test("nor does one on the scroll bar of an area of the page, on whichever side i
         await settle(page)
         expect((await events(page)).slice(1), `${dir} ${scale}`).toEqual([["onPress", false]])
       })
+})
+
+test("nor does one on the scroll bar of the panel itself", async ({ open }) => {
+  await open("a-popover", { window: { width: 600, height: 400 }, with: { height: 900 } }, async (page) => {
+    await showBars(page)
+    await press(page, "control")
+    await settle(page)
+    const { right, top } = await boxOf(page, "panel")
+    await drag(page, [right - 6, top + 24], [right - 6, top + 60])
+    await expect.poll(() => page.evaluate(() => stage.partCalled("panel")!.scrollTop)).toBeGreaterThan(0)
+    expect(await events(page)).toEqual([["onPress", true]])
+  })
 })

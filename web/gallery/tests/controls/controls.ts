@@ -7,7 +7,7 @@ import type { Case, Contract } from "../../../../tools/contracts/types"
 import { bundle, openBundle, type Bundle, type Rendered } from "../runner/bundle"
 import { contracts, fileOf } from "../runner/kit-test"
 import type { Scene, Stage } from "../runner/page"
-import { userOf, withStage } from "../runner/runner"
+import { errorsOf, userOf, withStage } from "../runner/runner"
 import { onServer } from "../sweeps/on-server"
 import type { ServerPage } from "./server"
 import type { Waking } from "./wake"
@@ -43,8 +43,8 @@ type Sleeping = { page: Page; wake: () => Promise<void> }
 
 type OnServer = { bundle: Bundle; rendered: Record<ServerPage, Rendered> }
 
-/** Opens another page of the server, for a user whose browser may run no scripts. */
-type FromServer = (name: ServerPage, user?: BrowserContextOptions) => Promise<Sleeping>
+/** Opens another page of the server, for a user whose browser may run no scripts. `head` comes behind its own. */
+type FromServer = (name: ServerPage, user?: BrowserContextOptions, head?: string) => Promise<Sleeping>
 
 export const test = base.extend<
   { open: Open; asleep: Sleeping; fromServer: FromServer },
@@ -65,7 +65,10 @@ export const test = base.extend<
       }
       const use = async (page: Page, wrong: string | undefined) => {
         if (wrong !== undefined) throw new Error(wrong)
-        return await take(page)
+        const result = await take(page)
+        const broken = await errorsOf(page)
+        if (broken.length > 0) throw new Error(`it breaks down: ${broken.join("; ")}`)
+        return result
       }
       return withStage(browser, asked, around, use, user)
     }),
@@ -82,10 +85,11 @@ export const test = base.extend<
   ],
   fromServer: async ({ browser, served }, use) => {
     const contexts: BrowserContext[] = []
-    await use(async (name, user = {}) => {
+    await use(async (name, user = {}, head = "") => {
       const context = await browser.newContext({ ...userOf({}), ...user })
       contexts.push(context)
-      const page = await openBundle(context, served.bundle, served.rendered[name])
+      const rendered = served.rendered[name]
+      const page = await openBundle(context, served.bundle, { ...rendered, head: rendered.head + head })
       return { page, wake: () => page.evaluate(() => (window as never as Waking).wake()) }
     })
     for (const context of contexts) await context.close()

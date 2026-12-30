@@ -3,8 +3,18 @@
 
 import type { Page } from "@playwright/test"
 
-import { draw, events, expect, set, settle, test, wait } from "./controls/controls"
-import { focusedPart, isThere, key, press, WINDOW } from "./controls/on-a-popover"
+import { boxOf, draw, events, expect, set, settle, test, wait, type Box } from "./controls/controls"
+import {
+  APART,
+  expectInPlace,
+  focusedPart,
+  isThere,
+  key,
+  near,
+  placeOf,
+  press,
+  WINDOW,
+} from "./controls/on-a-popover"
 import type { Stage } from "./runner/page"
 
 declare const stage: Stage
@@ -310,6 +320,440 @@ test.describe("a press outside", () => {
       ])
       expect([await isThere(page), await isThere(page, "inner.panel")]).toEqual([false, false])
       expect(await focusedPart(page)).toBe("control")
+    })
+  })
+})
+
+test.describe("what the page does to the trigger", () => {
+  const openByKey = async (page: Page) => {
+    await page.locator("[data-part=control]").focus()
+    await key(page, "Enter")
+    await settle(page)
+  }
+
+  /** What an application may do to an element of its page, by its own scripts and beside Svelte. */
+  const change = (page: Page, selector: string, does: "hide" | "make invisible" | "skip" | "remove") =>
+    page.evaluate(
+      ([selector, does]) => {
+        const element = document.querySelector<HTMLElement>(selector)!
+        if (does === "hide") element.style.display = "none"
+        else if (does === "make invisible") element.style.visibility = "hidden"
+        else if (does === "skip") element.style.setProperty("content-visibility", "hidden")
+        else element.remove()
+      },
+      [selector, does] as const,
+    )
+
+  for (const [name, selector, does] of [
+    ["is made invisible", "[data-part=control]", "make invisible"],
+    ["is hidden", "[data-part=control]", "hide"],
+    ["is taken out of the page", "[data-part=trigger]", "remove"],
+    ["stands in something that is hidden", ".place", "hide"],
+    ["stands in something that is made invisible", ".place", "make invisible"],
+    ["stands in something whose content is skipped", ".place", "skip"],
+    ["is taken out of the page with all of the Popover", ".place", "remove"],
+  ] as const)
+    test(`the panel closes and says so once when the trigger ${name}`, async ({ open }) => {
+      await open("a-popover", { window: WINDOW, with: {} }, async (page) => {
+        await openByKey(page)
+        await change(page, selector, does)
+        await draw(page)
+        const told = [
+          ["onPress", true],
+          ["onPress", false],
+        ]
+        expect(await events(page)).toEqual(told)
+        // Nothing else that happens on the page asks a second time.
+        await page.evaluate(() => (document.body.title = "Another one"))
+        await settle(page)
+        expect(await isThere(page)).toBe(false)
+        expect(await focusedPart(page)).toBe("BODY")
+        // It has left the stack, so the key is that of the page again.
+        await page.evaluate(() => {
+          const say = (event: Event) =>
+            queueMicrotask(() => (document.body.title = String(event.defaultPrevented)))
+          window.addEventListener("keydown", say)
+        })
+        await key(page, "Escape")
+        expect(await page.evaluate(() => document.body.title)).toBe("false")
+        expect(await events(page)).toEqual(told)
+      })
+    })
+
+  /** Takes an element out and puts it in again in one turn, as a list does that is sorted. */
+  const move = (page: Page, selector: string) =>
+    page.evaluate((selector) => {
+      const element = document.querySelector(selector)!
+      element.parentElement!.append(element)
+    }, selector)
+
+  test("a panel stays open, in its place and with the focus when the application moves it", async ({
+    open,
+  }) => {
+    await open("a-popover", { window: WINDOW, with: {} }, async (page) => {
+      await openByKey(page)
+      await key(page, "Tab")
+      expect(await focusedPart(page)).toBe("second")
+      await move(page, ".place")
+      expect(await focusedPart(page)).toBe("second")
+      await settle(page)
+      expect(await page.evaluate(() => stage.isSeen("panel"))).toBe(true)
+      await expectInPlace(page, "bottom")
+      expect(await focusedPart(page)).toBe("second")
+      expect(await events(page)).toEqual([["onPress", true]])
+    })
+  })
+
+  test("and what has the focus far down in it can still be seen then", async ({ open }) => {
+    await open("popover-with-a-field", { window: WINDOW, with: { what: "far apart" } }, async (page) => {
+      await openByKey(page)
+      await key(page, "Tab")
+      expect(await focusedPart(page)).toBe("second")
+      await page.evaluate(() => {
+        const popover = document.querySelector(".pm-popover")!
+        popover.parentElement!.append(popover)
+      })
+      await settle(page)
+      expect(await focusedPart(page)).toBe("second")
+      const [panel, second] = [await boxOf(page, "panel"), await boxOf(page, "second")]
+      expect(second.top).toBeGreaterThanOrEqual(panel.top)
+      expect(second.bottom).toBeLessThanOrEqual(panel.bottom)
+    })
+  })
+
+  test("nor does it close one that stands in it, which lies in front of it as before", async ({ open }) => {
+    const given = { open: true, inside: "popover", innerOpen: true, left: 100, width: 280 }
+    await open("a-popover", { window: WINDOW, with: given }, async (page) => {
+      for (const selector of [".place", "[data-use=inner]"]) {
+        await move(page, selector)
+        await settle(page)
+        expect(await events(page), selector).toEqual([])
+        expect(await inFrontAt(page, "inner.panel"), selector).toBe("More")
+      }
+      await key(page, "Escape")
+      expect(await events(page)).toEqual([["onPress", "inner false"]])
+    })
+  })
+
+  test("nor does it change which of several is in front", async ({ open }) => {
+    const given = { one: true, two: true, three: true }
+    await open("three-popovers", { window: { width: 900, height: 400 }, with: given }, async (page) => {
+      await set(page, { one: false })
+      await wait(page, 16)
+      await set(page, { one: true })
+      await settle(page)
+      for (const selector of ["[data-use=one]", "[data-use=three]", "#all"]) {
+        await move(page, selector)
+        await settle(page)
+        // The boxes have changed their places, and the panel of the first one still covers a piece of the others.
+        const order = await page.evaluate(() => {
+          const panels = [...document.querySelectorAll<HTMLElement>("[role=dialog]")]
+          const [left, right] = [
+            Math.max(...panels.map((one) => one.getBoundingClientRect().left)),
+            Math.min(...panels.map((one) => one.getBoundingClientRect().right)),
+          ]
+          const there = document.elementsFromPoint((left + right) / 2, 130)
+          const names = there.map((one) => one.closest("[role=dialog]")?.getAttribute("aria-label"))
+          return [...new Set(names.filter(Boolean))]
+        })
+        expect(order, selector).toEqual(["one", "three", "two"])
+      }
+      for (let time = 0; time < 3; time++) await key(page, "Escape")
+      expect(await events(page)).toEqual(["one", "three", "two"].map((name) => ["onPress", `${name} false`]))
+    })
+  })
+
+  test("a panel that is moved into a shadow root still knows its presses from those outside", async ({
+    open,
+  }) => {
+    await open("a-popover", { window: WINDOW, with: { left: 140 } }, async (page) => {
+      await openByKey(page)
+      const at = await page.evaluate(async () => {
+        const host = document.createElement("div")
+        document.body.append(host)
+        const root = host.attachShadow({ mode: "closed" })
+        for (const style of document.querySelectorAll("link[rel=stylesheet], style"))
+          root.append(style.cloneNode(true))
+        const links = [...root.querySelectorAll("link")]
+        const look = Promise.all(links.map((link) => new Promise((next) => (link.onload = next))))
+        const first = stage.partCalled("first")!
+        await look
+        root.append(document.querySelector(".place")!)
+        await stage.settle()
+        const { left, top, width, height } = first.getBoundingClientRect()
+        return [left + width / 2, top + height / 2] as const
+      })
+      await page.mouse.click(...at)
+      await settle(page)
+      expect((await events(page)).slice(1)).toEqual([["onOther", "first"]])
+      await page.mouse.click(560, 380)
+      await settle(page)
+      expect((await events(page)).slice(2)).toEqual([["onPress", false]])
+    })
+  })
+
+  /** Adds to the style of an element, and lets the browser draw it. */
+  const style = async (page: Page, selector: string, css: string) => {
+    await page.evaluate(
+      ([selector, css]) => void (document.querySelector<HTMLElement>(selector)!.style.cssText += css),
+      [selector, css] as const,
+    )
+    await draw(page)
+  }
+
+  test("a panel follows it wherever it goes, step by step", async ({ open }) => {
+    await open("a-popover", { window: WINDOW, with: { open: true, left: 60, top: 140 } }, async (page) => {
+      for (const x of [120, 150, 151, 20, 23]) {
+        await style(page, ".place", `; transform: translateX(${x}px)`)
+        const { trigger, panel } = await expectInPlace(page, "bottom")
+        expect(near(trigger.left, 60 + x)).toBe(true)
+        expect(near(panel.left, trigger.left), `${x}: ${panel.left}`).toBe(true)
+      }
+    })
+  })
+
+  test("also while an area hides some of it or all of it", async ({ open }) => {
+    // What is hidden: nothing, a half, and everything.
+    for (const scrolled of [0, 150, 200])
+      await open(
+        "a-popover",
+        { window: WINDOW, with: { open: true, left: 60, top: 130, area: 200 } },
+        async (page) => {
+          const follows = async (what: string) => {
+            const { panel, trigger, distance } = await placeOf(page)
+            const isAlong = near(panel.left, trigger.left) && near(distance, APART)
+            expect(isAlong, `${scrolled}, ${what}: ${JSON.stringify({ panel, trigger })}`).toBe(true)
+          }
+          await page.evaluate((top) => {
+            const area = document.querySelector<HTMLElement>(".area")!
+            area.style.overflow = "hidden"
+            area.scrollTop = top
+          }, scrolled)
+          await draw(page)
+          await follows("scrolled")
+          await style(page, ".place", "; transform: translateX(90px)")
+          await follows("moved")
+          await style(page, ".place", "; transform: translateX(93px)")
+          await follows("moved a little")
+        },
+      )
+  })
+
+  test("also when only the browser knows that something above it has got another size", async ({ open }) => {
+    await open(
+      "a-popover",
+      { window: { width: 600, height: 700 }, with: { open: true, left: 60, top: 0, area: 100 } },
+      async (page) => {
+        // All of it is hidden, so that nothing but the change itself can tell.
+        await page.evaluate(() => {
+          const place = document.querySelector<HTMLElement>(".place")!
+          place.style.cssText = "position: relative; margin-top: 120px; margin-left: 60px"
+          const above = `<img id="image" style="display: block">
+            <textarea id="field" style="display: block; field-sizing: content"></textarea>`
+          place.insertAdjacentHTML("beforebegin", above)
+          document.querySelector<HTMLElement>(".area")!.style.overflow = "hidden"
+        })
+        await draw(page)
+        const goesDown = async (what: string, change: () => Promise<unknown>) => {
+          const { top } = (await placeOf(page)).trigger
+          await change()
+          await draw(page)
+          const { trigger, distance } = await placeOf(page)
+          expect(trigger.top, what).toBeGreaterThan(top + 20)
+          expect(near(distance, APART), `${what}: ${distance}`).toBe(true)
+        }
+        await goesDown("an image", () =>
+          page.evaluate(async () => {
+            const image = document.querySelector<HTMLImageElement>("#image")!
+            const drawing = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"/>'
+            const isLoaded = new Promise((next) => image.addEventListener("load", next))
+            image.src = URL.createObjectURL(new Blob([drawing], { type: "image/svg+xml" }))
+            await isLoaded
+          }),
+        )
+        await goesDown("a text", () => page.locator("#field").fill("one\ntwo\nthree\nfour"))
+      },
+    )
+  })
+
+  test("a high panel costs a page that scrolls no more than a low one", async ({ open, browserName }) => {
+    test.skip(browserName !== "chromium", "only Chromium counts how often it lays out a page")
+    const layouts = (height: number) =>
+      open(
+        "a-popover",
+        { window: WINDOW, with: { open: true, left: 220, top: 150, page: 3000, height } },
+        async (page) => {
+          const session = await page.context().newCDPSession(page)
+          await session.send("Performance.enable")
+          const count = async () => {
+            const { metrics } = await session.send("Performance.getMetrics")
+            return metrics.find(({ name }) => name === "LayoutCount")!.value
+          }
+          const before = await count()
+          await page.evaluate(async () => {
+            for (let step = 1; step <= 30; step++) {
+              scrollTo(0, step * 2)
+              await stage.draw()
+            }
+          })
+          return (await count()) - before
+        },
+      )
+    const [low, high] = [await layouts(60), await layouts(900)]
+    expect(low).toBeLessThanOrEqual(31)
+    expect(high).toBeLessThanOrEqual(31)
+  })
+})
+
+/** The page of a server, once its scripts have taken it over. Its time is that of the browser. */
+test.describe("in the time of the browser", () => {
+  /** How far the panel is at most from where it belongs, in the frames that are drawn in so many ms. */
+  const farthest = (page: Page, ms: number) =>
+    page.evaluate(async (ms) => {
+      const [trigger, panel] = ["trigger", "panel"].map((part) =>
+        document.querySelector(`#bottom [data-part=${part}]`)!,
+      )
+      let far = 0
+      for (const end = performance.now() + ms; performance.now() < end;) {
+        await new Promise((next) => requestAnimationFrame(() => setTimeout(next)))
+        const [from, to] = [trigger!.getBoundingClientRect(), panel!.getBoundingClientRect()]
+        far = Math.max(far, Math.abs(to.left - from.left), Math.abs(to.top - from.bottom - 8))
+      }
+      return far
+    }, ms)
+
+  test("a panel goes with a trigger that a transition or an animation takes along", async ({
+    fromServer,
+  }) => {
+    const { page, wake } = await fromServer("popovers")
+    await wake()
+    await farthest(page, 100)
+    await page.evaluate(() => {
+      const place = document.getElementById("bottom")!
+      place.style.transition = "transform 400ms linear"
+      place.getBoundingClientRect()
+      place.style.transform = "translateX(160px)"
+    })
+    // One frame of it is 7 px long.
+    expect(await farthest(page, 700)).toBeLessThan(20)
+    expect(await farthest(page, 50)).toBeLessThan(1)
+    // Of one that a script starts, the browser tells only that the trigger has left its place.
+    await page.evaluate(() => {
+      const way = [{ transform: "translateX(160px)" }, { transform: "translateX(0)" }]
+      document.getElementById("bottom")!.animate(way, { duration: 400, fill: "forwards" })
+    })
+    expect(await farthest(page, 700)).toBeLessThan(80)
+    expect(await farthest(page, 50)).toBeLessThan(1)
+  })
+
+  test("a panel at rest asks for no frame, whatever fades or turns on the page", async ({ fromServer }) => {
+    const { page, wake } = await fromServer("popovers")
+    await wake()
+    await page.evaluate(() => {
+      const fades = [{ opacity: 1 }, { opacity: 0.5 }]
+      document.getElementById("bottom")!.animate(fades, { duration: 400, iterations: Infinity })
+      const other = document.createElement("div")
+      other.style.cssText = "position: fixed; left: 0; top: 0; width: 20px; height: 20px"
+      document.body.append(other)
+      other.animate([{ rotate: "0deg" }, { rotate: "360deg" }], { duration: 400, iterations: Infinity })
+    })
+    await farthest(page, 300)
+    const asked = await page.evaluate(async () => {
+      const ask = window.requestAnimationFrame
+      let asked = 0
+      window.requestAnimationFrame = (frame) => {
+        asked++
+        return ask.call(window, frame)
+      }
+      await new Promise((next) => setTimeout(next, 500))
+      return asked
+    })
+    expect(asked).toBe(0)
+  })
+})
+
+test.describe("the place of a panel", () => {
+  const edgesOf = ({ left, top, right, bottom }: Box) => ({
+    left,
+    top,
+    right: WINDOW.width - right,
+    bottom: WINDOW.height - bottom,
+  })
+
+  test("is on the new side, and as high as it needs, when the side changes while it is open", async ({
+    open,
+  }) => {
+    const given = { open: true, left: 250, top: 130, height: 1100 }
+    await open("a-popover", { window: WINDOW, with: given }, async (page) => {
+      await expectInPlace(page, "bottom")
+      for (const [side, height, wanted] of [
+        ["left", 1100, 400 - 2 * APART],
+        ["left", 40, 72],
+        ["bottom", 1100, 400 - 170 - 2 * APART],
+        ["right", 40, 72],
+        ["right", 1100, 400 - 2 * APART],
+        ["top", 40, 72],
+      ] as const) {
+        await set(page, { side, height })
+        await settle(page)
+        const { panel, side: found } = await placeOf(page)
+        const name = `${side} ${height}`
+        expect(found, name).toBe(side)
+        expect(near(panel.height, wanted), `${name}: ${panel.height}`).toBe(true)
+      }
+    })
+  })
+
+  test("counts in the lengths of a page that is zoomed, or of a piece of it", async ({ open }) => {
+    for (const hasNoWord of [false, true])
+      for (const selector of ["html", ".place"])
+        for (const zoom of [1.25, 0.8]) {
+          const given = { open: true, left: 180, top: 80, height: 60 }
+          await open("a-popover", { window: WINDOW, with: given }, async (page) => {
+            const name = `${selector} ${zoom}`
+            await page.evaluate(
+              ([selector, zoom, hasNoWord]) => {
+                // Browsers of January 2026 do not all tell the zoom of an element.
+                if (hasNoWord) delete (Element.prototype as { currentCSSZoom?: number }).currentCSSZoom
+                document.querySelector<HTMLElement>(selector)!.style.setProperty("zoom", String(zoom))
+              },
+              [selector, zoom, hasNoWord] as const,
+            )
+            await draw(page)
+            const { side, distance, panel, trigger } = await placeOf(page)
+            expect(side, name).toBe("bottom")
+            expect(near(distance, APART * zoom), `${name}: ${distance}`).toBe(true)
+            expect(near(panel.left, trigger.left), `${name}: ${panel.left}`).toBe(true)
+            // It scrolls in the room that is left, and keeps to the window.
+            await set(page, { height: 900 })
+            await draw(page)
+            const { panel: high } = await placeOf(page)
+            expect(near(WINDOW.height - high.bottom, APART * zoom), `${name}: ${high.bottom}`).toBe(true)
+            await set(page, { side: "right" })
+            await draw(page)
+            const edges = edgesOf((await placeOf(page)).panel)
+            expect(near(edges.top, APART * zoom), `${name}: ${edges.top}`).toBe(true)
+            expect(near(edges.bottom, APART * zoom), `${name}: ${edges.bottom}`).toBe(true)
+          })
+        }
+  })
+
+  test("is the other side for as long as that has room, also when the first one has it again", async ({
+    open,
+  }) => {
+    const given = { open: true, left: 180, top: 300, page: 3000 }
+    await open("a-popover", { window: WINDOW, with: given }, async (page) => {
+      const sideAt = async (y: number) => {
+        await page.evaluate((y) => scrollTo(0, y), y)
+        await draw(page)
+        return (await placeOf(page)).side
+      }
+      expect(await sideAt(0)).toBe("top")
+      // 150 above the trigger and 210 below it, where 108 are enough.
+      expect(await sideAt(150)).toBe("top")
+      expect(await sideAt(280)).toBe("bottom")
+      expect(await sideAt(150)).toBe("bottom")
+      expect(await sideAt(0)).toBe("top")
     })
   })
 })

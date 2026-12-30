@@ -44,6 +44,9 @@
     get element() {
       return element
     },
+    get control() {
+      return control
+    },
   }
 
   /** The user opens or closes it. */
@@ -84,13 +87,6 @@
       return
     }
     hadControl = true
-    if (!open) return
-    // It may only be hidden.
-    const seen = new ResizeObserver(() => {
-      if (control.isConnected && control.getClientRects().length === 0) change(false)
-    })
-    seen.observe(control)
-    return () => seen.disconnect()
   })
 
   $effect(() => {

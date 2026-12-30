@@ -95,6 +95,8 @@
     pointer-events: none;
     /* The keyboard of a phone lies over the bar at the lower edge. */
     --pm-panel-below: max(var(--pm-keyboard, 0px), var(--pm-safe-bottom));
+    /* It does not scroll. Here the script reads both as lengths. */
+    scroll-padding-block: var(--pm-safe-top) var(--pm-panel-below);
     /* The edges that hold the panel, see below: none of them does. */
     --pm-hold-top: -1000000px;
     --pm-hold-right: -1000000px;
@@ -150,7 +152,8 @@
 
   .pm-placed:is([data-side="top"], [data-side="bottom"]) {
     & > * {
-      max-width: calc(100dvw - var(--pm-panel-from) - var(--pm-panel-to));
+      /* Only the script knows how much of the window its scroll bars take. */
+      max-width: calc(var(--pm-panel-window-width, 100dvw) - var(--pm-panel-from) - var(--pm-panel-to));
     }
 
     & > * > * {
@@ -208,7 +211,7 @@
     position-try-fallbacks: --pm-placed-top, --pm-placed-bottom-whole, --pm-placed-top-whole;
   }
 
-  /* It is too long for both sides, and a script has looked which one is the longer. */
+  /* It is too long for both sides, and the script has looked which one is the longer. */
 
   .pm-placed[data-whole] {
     position-try-fallbacks: none;
@@ -233,7 +236,7 @@
 
     & > * {
       max-width: 100%;
-      max-height: calc(100dvh - var(--pm-panel-over) - var(--pm-panel-under));
+      max-height: calc(var(--pm-panel-window-height, 100dvh) - var(--pm-panel-over) - var(--pm-panel-under));
     }
 
     & > * > * {

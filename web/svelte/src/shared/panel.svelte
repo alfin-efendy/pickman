@@ -16,13 +16,16 @@
   import { getContext, onDestroy, setContext, untrack, type Snippet } from "svelte"
   import type { Attachment } from "svelte/attachments"
   import type { HTMLAttributes } from "svelte/elements"
+  import { on } from "svelte/events"
 
   import { Presence, startOf } from "../behavior/presence"
   import { moving } from "../theme/moving"
   import { setFieldScope } from "./field-scope"
   import { bringIntoView, canHaveFocus, focusedAround, keepsFocus } from "./keep-focus"
+  import { windowAround, zoomOf } from "./lengths"
   import { panelStack, type PanelKind } from "./panel-stack"
   import type { Growth, Place, Trigger } from "./placed"
+  import { rootsOf } from "./roots"
   import { setTriggerScope } from "./trigger-scope"
 
   type Props = Omit<HTMLAttributes<HTMLElement>, "children"> & {
@@ -73,6 +76,8 @@
     readonly inside: Set<Other>
     /** Shows it in front of all others. */
     comeForward: () => void
+    /** Shows it again when the application has moved it, the outer one first. */
+    comeBack: () => void
   }
   const AROUND = "pickman panel around"
   const around = getContext<Other | undefined>(AROUND)
@@ -83,6 +88,7 @@
     },
     inside: new Set(),
     comeForward,
+    comeBack,
   }
   setContext(AROUND, self)
   around?.inside.add(self)
@@ -107,12 +113,18 @@
   let content = $state<HTMLElement>()
   let growth = $state.raw<Growth>()
 
+  /** It stands elsewhere now, and maybe on its other side. */
+  const moved = () =>
+    untrack(() => {
+      if (box) growth = place.growth(box)
+    })
+
   /** Something has changed around it or in it. */
   const settle = () =>
     untrack(() => {
       if (!box || !panel) return
       place.settle?.(box, panel)
-      growth = place.growth(box)
+      moved()
     })
 
   /** Why it closes, as long as nobody has drawn that. */
@@ -178,7 +190,7 @@
       const first = isOpen && panel && firstFocus?.(panel)
       if (!first) return
       giveFocus(first, isByKey)
-      if (first !== panel) bringIntoView(first, panel!)
+      show(first)
     })
   })
 
@@ -190,6 +202,7 @@
   })
 
   $effect(() => {
+    void home
     if (!open || !layer) return
     const element = layer
     return panelStack.add({
@@ -213,32 +226,90 @@
   function comeForward() {
     if (!layer?.isConnected) return
     const there = focusedAround(layer)
-    const isLined = there?.matches(":focus-visible")
-    layer.hidePopover()
+    const wasShown = layer.matches(":popover-open")
+    const had = there ? { element: there as HTMLElement, isLined: there.matches(":focus-visible") } : held
+    if (wasShown) layer.hidePopover()
     layer.showPopover()
+    home = layer.getRootNode()
     // An element with `autofocus` takes the focus each time.
-    if (there && focusedAround(layer) !== there) giveFocus(there as HTMLElement, isLined)
+    if (had && (there || !wasShown) && focusedAround(layer) !== had.element) {
+      giveFocus(had.element, had.isLined)
+      // What was moved is at its start again.
+      if (!wasShown) show(had.element)
+    }
     for (const inner of self.inside) if (!inner.isOpen) inner.comeForward()
   }
+
+  /** The browser shows it no more when the application moves it, as in a list that is sorted. */
+  function comeBack() {
+    around?.comeBack()
+    if (!layer?.isConnected || layer.matches(":popover-open")) return
+    comeForward()
+    panelStack.showed(layer)
+  }
+
+  /** The document or the shadow root in which it stands. */
+  let home = $state.raw<Node>()
 
   /** Nothing on the page lies over it or cuts it off there. A server and a page without scripts do without. */
   const inTopLayer: Attachment<HTMLElement> = (layer) => {
     layer.popover = "manual"
     layer.showPopover()
+    home = layer.getRootNode()
+  }
+
+  // Before the page is drawn, so that nobody sees it go, and nothing takes what stands in it for hidden.
+  $effect(() => {
+    void home
+    if (!layer) return
+    const moves = new MutationObserver(comeBack)
+    for (const root of rootsOf(layer)) moves.observe(root, { childList: true, subtree: true })
+    return () => moves.disconnect()
+  })
+
+  /** What has the focus in it. It has it again after a move of all of it, of which not every browser tells. */
+  let held: { element: HTMLElement; isLined: boolean } | undefined
+  const remembersFocus: Attachment<HTMLElement> = (layer) => {
+    const ends = [
+      on(layer, "focusin", ({ target }) => {
+        const element = target as HTMLElement
+        held = { element, isLined: element.matches(":focus-visible") }
+      }),
+      on(layer, "focusout", ({ relatedTarget }) => {
+        if (relatedTarget) return (held = undefined)
+        // Chromium tells so too of what is moved, and before that has happened.
+        queueMicrotask(() => {
+          if (layer.matches(":popover-open") && focusedAround(layer) === null) held = undefined
+        })
+      }),
+      on(layer, "pointerdown", () => void (held &&= { ...held, isLined: false })),
+    ]
+    return () => ends.forEach((end) => end())
+  }
+
+  /** Its owner hears once that the trigger has gone, and may leave it open. */
+  let isToldOfLoss = false
+  function there(isThere: boolean) {
+    if (isThere || !open) isToldOfLoss = false
+    else if (!isToldOfLoss) {
+      isToldOfLoss = true
+      close("gone")
+    }
   }
 
   /** An attachment, because it has to be over the trigger before the focus comes and scrolls the panel. */
-  const overTrigger: Attachment<HTMLElement> = (layer) => place.follow?.(layer, settle)
+  const overTrigger: Attachment<HTMLElement> = (layer) => {
+    void home
+    void trigger.element
+    const now = place
+    return untrack(() => now.follow?.(layer, moved, there))
+  }
 
+  // Not the size of its box, which this changes: the browser would tell of a loop.
   $effect(() => {
-    if (!layer || !box || !content) return
-    const top = layer
-    const sizes = new ResizeObserver(() => {
-      // It leaves the top layer when the application moves it, as in a list that is sorted.
-      if (top.isConnected && !top.matches(":popover-open")) top.showPopover()
-      settle()
-    })
-    for (const element of [box, content]) sizes.observe(element)
+    if (!content) return
+    const sizes = new ResizeObserver(settle)
+    sizes.observe(content)
     return () => sizes.disconnect()
   })
 
@@ -249,7 +320,8 @@
     if (!seen) return
     const look = () => {
       // A user who has zoomed in sees a piece of the window only, and that covers nothing.
-      const covered = seen.scale === 1 ? window.innerHeight - seen.offsetTop - seen.height : 0
+      const all = seen.scale === 1 ? windowAround(layer)?.height : undefined
+      const covered = all === undefined ? 0 : all - (seen.offsetTop + seen.height) / zoomOf(layer)
       layer.style.setProperty("--pm-keyboard", `${Math.max(0, covered)}px`)
       settle()
     }
@@ -271,6 +343,7 @@
   }
 
   const instead = () => (open && panel ? firstFocus?.(panel) : null)
+  const show = (element: HTMLElement) => panel && bringIntoView(element, panel)
 </script>
 
 {#if phase !== "gone"}
@@ -283,6 +356,7 @@
     onkeyup={() => (isTabbing = false)}
     onfocusout={leave}
     {@attach inTopLayer}
+    {@attach remembersFocus}
     {@attach overTrigger}
     {@attach aboveKeyboard}
   >

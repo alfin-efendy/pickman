@@ -29,6 +29,7 @@ import OwnIcons from "./own-icons.svelte"
 import PanelThatChanges from "./panel-that-changes.svelte"
 import Panels from "./panels.svelte"
 import PopoverInShadowRoots from "./popover-in-shadow-roots.svelte"
+import PopoverWithAField from "./popover-with-a-field.svelte"
 import ThreePopovers from "./three-popovers.svelte"
 import PopoverOnItsOwn from "./popover-on-its-own.svelte"
 import PopoverInAField from "./popover-in-a-field.svelte"
@@ -63,6 +64,7 @@ const compositions: { [name: string]: Component<any> } = {
   "popover-in-a-field": PopoverInAField,
   "popover-in-shadow-roots": PopoverInShadowRoots,
   "popover-on-its-own": PopoverOnItsOwn,
+  "popover-with-a-field": PopoverWithAField,
   "stretched-item": StretchedItem,
   "three-popovers": ThreePopovers,
   "two-panels": TwoPanels,

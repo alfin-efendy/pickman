@@ -15,7 +15,9 @@
 import "./placed.css"
 
 import type { HTMLAttributes } from "svelte/elements"
-import { on } from "svelte/events"
+
+import { windowAround, zoomOf } from "./lengths"
+import { whereabouts } from "./whereabouts"
 
 export type Side = "top" | "right" | "bottom" | "left"
 export type Align = "start" | "center" | "end"
@@ -25,6 +27,8 @@ export type Trigger = {
   /** The name that its element has as `anchor-name`, such as `--pm-popover-c1`. */
   readonly anchor: string
   readonly element: HTMLElement | undefined
+  /** What the user sees of it, if that is another element: once it cannot be seen, the trigger has gone. */
+  readonly control?: HTMLElement | undefined
 }
 
 /** How a panel moves: away from its trigger, and out of the point that lies nearest to it. */
@@ -46,9 +50,9 @@ export type Place = {
   growth(box: HTMLElement): Growth
   /**
    * Keeps the layer, which stands around the box in the top layer, over what the panel stands beside, and calls
-   * `moved` each time that this has gone elsewhere.
+   * `moved` each time that this has gone elsewhere. `there` hears each time whether it can still be seen.
    */
-  follow?(layer: HTMLElement, moved: () => void): () => void
+  follow?(layer: HTMLElement, moved: () => void, there?: (isThere: boolean) => void): () => void
   /** Settles anew where the panel stands. Called when the room around it or its content has changed. */
   settle?(box: HTMLElement, panel: HTMLElement): void
 }
@@ -66,8 +70,43 @@ function sideOf(box: HTMLElement, trigger: HTMLElement, asked: Side): Side {
   return there.x < here.x ? "left" : "right"
 }
 
+/** Whether a user can see it, or could scroll to it. */
+const isThere = (element: HTMLElement) =>
+  element.isConnected && element.checkVisibility({ visibilityProperty: true })
+
 /** The place beside a trigger. */
 export function placed(trigger: Trigger, side: Side, align: Align): Place {
+  /** Works out anew where all of it stands, and says whether something has changed. */
+  let arrange: (() => boolean) | undefined
+  const isBeside = side === "left" || side === "right"
+
+  /**
+   * To find a side, and in WebKit with each change around it, a browser draws the panel in its full height for a
+   * moment. Where it scrolls, it then forgets how far. So the script finds out by itself that a panel is too long
+   * for both sides, and says on which one it stands and how high it is there.
+   */
+  function wholeSide(
+    box: HTMLElement,
+    trigger: { top: number; bottom: number },
+    window: number,
+    isIn: boolean,
+  ) {
+    if (isBeside) return
+    const panel = box.firstElementChild!.firstElementChild!
+    const { marginTop, marginBottom } = getComputedStyle(panel)
+    const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(box)
+    const [top, bottom] = [parseFloat(scrollPaddingTop), window - parseFloat(scrollPaddingBottom)]
+    const room = {
+      top: (isIn ? Math.min(trigger.top, bottom) : trigger.top) - top,
+      bottom: bottom - (isIn ? Math.max(trigger.bottom, top) : trigger.bottom),
+    }
+    const needs = panel.scrollHeight + parseFloat(marginTop) + parseFloat(marginBottom)
+    if (needs <= Math.max(room.top, room.bottom)) return
+    const other = OPPOSITE[side] as "top" | "bottom"
+    const stands = room[other] > room[side as "top" | "bottom"] ? other : (side as "top" | "bottom")
+    return { side: stands, height: room[stands] }
+  }
+
   return {
     box: {
       class: "pm-placed",
@@ -79,7 +118,6 @@ export function placed(trigger: Trigger, side: Side, align: Align): Place {
     growth(box) {
       const now = trigger.element ? sideOf(box, trigger.element, side) : side
       const edge = OPPOSITE[now]
-      const isBeside = now === "left" || now === "right"
       const isFromRight = !isBeside && getComputedStyle(box).direction === "rtl"
       const along = (isFromRight ? TURNED : SHARE)[align]
       const way = now === "right" || now === "bottom" ? 1 : -1
@@ -91,98 +129,57 @@ export function placed(trigger: Trigger, side: Side, align: Align): Place {
       }
     },
 
-    follow(layer, moved) {
+    follow(layer, moved, there) {
       const { element, anchor } = trigger
       if (!element) return () => {}
-      const stop = whereverItGoes(element, ({ left, top, width, height }, isInWindow) => {
-        for (const [name, length] of Object.entries({ left, top, width, height }))
-          layer.style.setProperty(name, `${length}px`)
-        layer.toggleAttribute("data-trigger-in-window", isInWindow)
-        moved()
-      })
-      // Only now, so that the panel stands beside something at every moment.
+      const box = layer.firstElementChild as HTMLElement
+      const room = box.firstElementChild as HTMLElement
       const mark = `${anchor}-mark`
       layer.style.setProperty("anchor-name", mark)
       layer.style.setProperty("--pm-panel-mark", mark)
-      return stop
+      let last = ""
+
+      // It reads everything before it writes anything, so a page that scrolls is laid out once for each frame.
+      arrange = () => {
+        // While it is hidden it is nowhere.
+        if (element.getClientRects().length === 0) return false
+        const [at, zoom, window] = [element.getBoundingClientRect(), zoomOf(layer), windowAround(layer)]
+        if (!window) return false
+        const isIn =
+          at.bottom > 0 && at.top < window.height * zoom && at.right > 0 && at.left < window.width * zoom
+        const lengths = {
+          left: at.left / zoom,
+          top: at.top / zoom,
+          width: at.width / zoom,
+          height: at.height / zoom,
+          "--pm-panel-window-width": window.width,
+          "--pm-panel-window-height": window.height,
+        }
+        const whole = wholeSide(box, { top: lengths.top, bottom: at.bottom / zoom }, window.height, isIn)
+        const { scrollPadding } = getComputedStyle(box)
+        const now = JSON.stringify([lengths, isIn, whole, scrollPadding])
+        if (now === last) return false
+        last = now
+        for (const [name, length] of Object.entries(lengths)) layer.style.setProperty(name, `${length}px`)
+        layer.toggleAttribute("data-trigger-in-window", isIn)
+        if (whole) box.setAttribute("data-whole", whole.side)
+        else box.removeAttribute("data-whole")
+        room.style.gridTemplateRows = whole ? `minmax(0, ${whole.height}px)` : ""
+        return true
+      }
+
+      const stop = whereabouts(element, layer, () => {
+        there?.(isThere(trigger.control ?? element))
+        const hasMoved = arrange!()
+        if (hasMoved) moved()
+        return hasMoved
+      })
+      return () => {
+        arrange = undefined
+        stop()
+      }
     },
 
-    // To find a side, and in WebKit with each change around it, a browser draws the panel in its full height for
-    // a moment. Where it scrolls, it then forgets how far. So a panel that is too long for both sides keeps the
-    // side and the height that it has got, until this looks again.
-    settle(box, panel) {
-      if (side === "left" || side === "right" || !trigger.element) return
-      const room = box.firstElementChild as HTMLElement
-      const { scrollTop } = panel
-      box.removeAttribute("data-whole")
-      room.style.gridTemplateRows = ""
-      if (panel.scrollHeight <= panel.clientHeight) return
-      // Both are read before either is written: WebKit needs a while to settle again.
-      const [stands, { height }] = [sideOf(box, trigger.element, side), room.getBoundingClientRect()]
-      box.setAttribute("data-whole", stands)
-      room.style.gridTemplateRows = "minmax(0, " + height + "px)"
-      panel.scrollTop = scrollTop
-    },
+    settle: () => void arrange?.(),
   }
-}
-
-const LENGTHS = ["left", "top", "width", "height"] as const
-
-type Tell = (place: DOMRect, isInWindow: boolean) => void
-
-/**
- * Tells where an element is in the window, and whether anything of it is in there, now and each time that this has
- * changed. What a bar or the keyboard covers is in the window all the same.
- */
-function whereverItGoes(element: HTMLElement, tell: Tell): () => void {
-  const window = element.ownerDocument.defaultView!
-  let last: DOMRect | undefined
-  let wasInWindow: boolean | undefined
-  let leaves: IntersectionObserver | undefined
-
-  function look() {
-    // While it is hidden it is nowhere.
-    if (element.getClientRects().length === 0) return
-    const now = element.getBoundingClientRect()
-    const isInWindow =
-      now.bottom > 0 && now.top < window.innerHeight && now.right > 0 && now.left < window.innerWidth
-    if (isInWindow === wasInWindow && last && LENGTHS.every((name) => last![name] === now[name])) return
-    last = now
-    wasInWindow = isInWindow
-    tell(now, isInWindow)
-    watch(now)
-  }
-
-  // It also moves when something above it grows, and no browser tells of that. But one tells when an element
-  // leaves an area, and this area is just as large as the element.
-  function watch({ left, top, right, bottom }: DOMRect) {
-    leaves?.disconnect()
-    const { clientWidth, clientHeight } = element.ownerDocument.documentElement
-    const margins = [top, clientWidth - right, clientHeight - bottom, left]
-    let isFirst = true
-    leaves = new IntersectionObserver(
-      () => {
-        if (!isFirst) look()
-        isFirst = false
-      },
-      {
-        root: element.ownerDocument,
-        rootMargin: margins.map((margin) => `${-Math.floor(margin)}px`).join(" "),
-        threshold: [0, 0.25, 0.5, 0.75, 1],
-      },
-    )
-    leaves.observe(element)
-  }
-
-  look()
-  const sizes = new ResizeObserver(look)
-  sizes.observe(element)
-  const ends = [
-    // Of any area in which it may stand.
-    on(window, "scroll", look, { capture: true, passive: true }),
-    on(window, "resize", look),
-    () => sizes.disconnect(),
-    () => leaves?.disconnect(),
-  ]
-  return () => ends.forEach((end) => end())
 }
