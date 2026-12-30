@@ -29,6 +29,10 @@ class PmSelect extends PmBadge {
   const PmSelect(super.child, {super.key});
 }
 
+class PmInputGroup extends PmBadge {
+  const PmInputGroup(super.child, {super.key});
+}
+
 class PmTypography extends PmBadge {
   const PmTypography(super.child, {super.key});
 }
@@ -278,6 +282,11 @@ void main() {
       fault: '"$_words" is cut',
     ),
     _trial(
+      'a text of an Input Group that is none of the two beside its Input',
+      (_, _) => PmInputGroup(room(child: const Part('frame', child: _line))),
+      fault: '"$_words" is cut',
+    ),
+    _trial(
       'a text that keeps its size',
       // RichText follows the size of the user only when it is told to.
       (_, _) => RichText(
@@ -397,6 +406,11 @@ void main() {
       'the one line of a closed Select',
       (_, _) => PmSelect(room(child: const Part('trigger', child: _line))),
     ),
+    for (final part in ['startText', 'endText'])
+      _trial(
+        'the $part of an Input Group',
+        (_, _) => PmInputGroup(room(child: Part(part, child: _line))),
+      ),
     _trial(
       'a Typography that has an ellipsis on its last line',
       (_, _) => const PmTypography(_twoLines),
