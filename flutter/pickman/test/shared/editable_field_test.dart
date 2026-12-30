@@ -729,6 +729,26 @@ void _both(String component, Finder control, Make make) => group(component, () {
       }, variant: TargetPlatformVariant.all());
     }
 
+    testWidgets('a long press keeps selecting words when read only ends', (
+      tester,
+    ) async {
+      await tester.pumpWidget(wide(readOnly: true));
+      await tester.tapAt(tester.letterAt(1));
+      await tester.pumpAndSettle();
+      await tester.pump(kDoubleTapTimeout);
+      final finger = await tester.startGesture(tester.letterAt(9.5));
+      await tester.pump(kLongPressTimeout + ms50);
+      expect(tester.selected, 'Kusumawardhani');
+      await tester.pumpWidget(wide());
+      await finger.moveTo(tester.letterAt(2.5));
+      await tester.pump();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.selected, text);
+      expect(tester.editable.renderEditable.floatingCursorOn, isFalse);
+    }, variant: TargetPlatformVariant.all());
+
     testWidgets('a mouse selects by dragging', (tester) async {
       await tester.pumpWidget(wide());
       final mouse = await tester.startGesture(

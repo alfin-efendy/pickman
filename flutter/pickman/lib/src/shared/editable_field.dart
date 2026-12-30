@@ -571,12 +571,12 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
     ),
   );
 
-  /// Where the first word of a long press begins, for one that Flutter would give to the caret.
+  /// Where the first word of a long press begins. Keep it even in a read-only text: if it becomes
+  /// editable under the finger, Flutter would move a floating cursor that it never started.
   TextPosition? _word;
 
-  bool get _wouldMoveCaret => switch (defaultTargetPlatform) {
-    TargetPlatform.iOS ||
-    TargetPlatform.macOS => renderEditable.hasFocus && !renderEditable.readOnly,
+  bool get _keepWord => switch (defaultTargetPlatform) {
+    TargetPlatform.iOS || TargetPlatform.macOS => renderEditable.hasFocus,
     TargetPlatform.android ||
     TargetPlatform.fuchsia ||
     TargetPlatform.linux ||
@@ -585,7 +585,7 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
 
   @override
   void onSingleLongTapStart(LongPressStartDetails details) {
-    if (!delegate.selectionEnabled || !_wouldMoveCaret) {
+    if (!delegate.selectionEnabled || !_keepWord) {
       return super.onSingleLongTapStart(details);
     }
     renderEditable.selectWord(cause: SelectionChangedCause.longPress);
