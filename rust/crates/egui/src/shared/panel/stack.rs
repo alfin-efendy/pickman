@@ -3,8 +3,11 @@
 use std::collections::HashMap;
 
 use egui::layers::ShapeIdx;
-use egui::{AreaState, Context, Event, Id, LayerId, Order, Plugin, Rect, Shape, Ui, ViewportId};
+use egui::{
+    AreaState, Context, Event, Id, InputState, LayerId, Order, Plugin, RawInput, Rect, Shape, Ui, ViewportId,
+};
 
+use super::until::Until;
 use super::walk::{Finger, Step, Walk, What};
 use super::{PanelChange, PanelOptions, PanelState, leave};
 use crate::shared::trigger_scope::Trigger;
@@ -129,8 +132,12 @@ pub(super) struct OfWindow {
     /// Those of the last pass, from the bottom to the top.
     last: Vec<Open>,
     closed: Vec<Open>,
+    /// The input as the last pass has left it, while something may close.
+    before: Option<InputState>,
     /// What the user has done in this pass, all of it, and with the panels.
     events: Vec<Event>,
+    /// Those of the events that nobody else hears.
+    taken: Vec<usize>,
     steps: Vec<Step>,
     finger: Finger,
     /// The same before this pass.
@@ -138,15 +145,26 @@ pub(super) struct OfWindow {
     /// A control that has got the focus back while the pointer was still down. egui takes it again when the
     /// pointer lets go elsewhere.
     pub gives_back: Option<Id>,
+    /// What had the focus behind the last pass.
+    focused: Option<Id>,
     /// How many panels have been opened.
     pub turns: u64,
     pub panels: HashMap<Id, PanelState>,
 }
 
+/// What the user has done with one panel.
+#[derive(Default)]
+pub(super) struct Told {
+    pub changes: Vec<PanelChange>,
+    /// Its turn, when the last one opens it.
+    pub turn: Option<u64>,
+    /// The event that has closed it first.
+    end: Option<usize>,
+}
+
 impl OfWindow {
-    /// What the user has done with this panel, each of it a change, and its turn when that opens it. `options` say
-    /// how it was before.
-    pub fn changes(&self, id: Id, options: &PanelOptions<'_>) -> (Vec<PanelChange>, Option<u64>) {
+    /// What the user has done with this panel. `options` say how it was before.
+    pub fn told(&self, id: Id, options: &PanelOptions<'_>) -> Told {
         // Only now is it known whether the trigger is still there, and takes a press.
         let trigger = options.trigger.filter(|_| options.toggles);
         let is_pressed = trigger.is_some_and(|trigger| trigger.fires);
@@ -155,8 +173,8 @@ impl OfWindow {
             true => PanelChange::Closes(PanelClose::Trigger),
             false => PanelChange::Opens,
         };
-        let (mut is_open, mut turn) = (options.is_open, None);
-        let (mut changes, mut is_known) = (Vec::new(), false);
+        let mut told = Told::default();
+        let (mut is_open, mut is_known) = (options.is_open, false);
         for step in self.steps.iter().filter(|step| step.panel == id) {
             let change = match step.what {
                 What::Press { by_key } => {
@@ -170,15 +188,29 @@ impl OfWindow {
                 What::Closes(_) => continue,
             };
             is_open = change == PanelChange::Opens || options.stays_open;
-            turn = is_open.then_some(step.turn);
-            changes.push(change);
+            if !is_open {
+                told.end = told.end.or(Some(step.at));
+            }
+            told.turn = is_open.then_some(step.turn);
+            told.changes.push(change);
         }
         // Such as one by a Label, or on a trigger that was not there in the last frame.
         if is_pressed && !is_known {
-            changes.push(press(is_open));
-            turn = None;
+            told.changes.push(press(is_open));
+            told.turn = None;
         }
-        (changes, turn)
+        told
+    }
+
+    /// What the content of a panel gets of this frame, when the user has closed it in the middle.
+    pub fn until(&self, told: &Told) -> Option<Until> {
+        let end = told.end?;
+        let behind = (end..self.events.len()).filter(|index| !self.taken.contains(index));
+        Some(Until {
+            before: self.before.clone()?,
+            events: self.events[..end].to_vec(),
+            behind: behind.count(),
+        })
     }
 
     /// Whether a layer is that of this panel, or of one that was opened from inside it.
@@ -228,6 +260,13 @@ impl Plugin for Panels {
         "pickman panels"
     }
 
+    fn input_hook(&mut self, ctx: &Context, input: &mut RawInput) {
+        if let Some(window) = self.windows.get_mut(&input.viewport_id) {
+            let may_close = !input.events.is_empty() && !window.panels.is_empty();
+            window.before = may_close.then(|| ctx.input_for(input.viewport_id, InputState::clone));
+        }
+    }
+
     fn on_begin_pass(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx();
         ctx.input(|input| {
@@ -249,6 +288,7 @@ impl Plugin for Panels {
         if let Some(window) = self.windows.get_mut(&ctx.viewport_id()) {
             window.stack(ctx);
             window.give_back(ctx);
+            window.focused = ctx.memory(|memory| memory.focused());
             if !ctx.will_discard() {
                 window.panels.retain(|_, state| leave(ctx, state));
             }
@@ -269,12 +309,18 @@ impl OfWindow {
     fn hear(&mut self, ctx: &Context) {
         self.events = ctx.input(|input| input.events.clone());
         self.last_finger = self.finger;
-        let taken = self.walk(ctx);
+        self.taken = self.walk(ctx);
         ctx.input_mut(|input| {
-            for index in taken.into_iter().rev() {
-                input.events.remove(index);
+            for index in self.taken.iter().rev() {
+                input.events.remove(*index);
             }
         });
+        // egui itself has heard it already, and has taken the focus from its own widgets, such as a text field.
+        if let Some(focused) = self.focused.filter(|_| !self.taken.is_empty())
+            && ctx.memory(|memory| memory.focused().is_none())
+        {
+            ctx.memory_mut(|memory| memory.request_focus(focused));
+        }
     }
 
     /// Gives the events that nobody else may hear.

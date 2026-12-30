@@ -4,7 +4,9 @@
 use std::cell::{Cell, RefCell};
 
 use egui::accesskit::Role;
-use egui::{Event, Id, Key, Pos2, Rect, TouchDeviceId, TouchId, TouchPhase, Ui, UiBuilder, pos2, vec2};
+use egui::{
+    Event, Id, Key, Pos2, Rect, TextEdit, TouchDeviceId, TouchId, TouchPhase, Ui, UiBuilder, pos2, vec2,
+};
 use pickman_egui::shared::{panel_stack, part, remembered, use_as};
 use pickman_egui::{Button, ButtonSize, Popover, PopoverEvent, PopoverSide};
 
@@ -636,4 +638,146 @@ fn a_trigger_and_a_dismissal_find_the_panel_that_is_open_then() {
         outer.assert(&stage, &[false], false, "its trigger");
         assert_eq!(stage.focus().as_deref(), Some("outer.control"));
     }
+}
+
+/// What the user does in one frame with an open panel, and what is pressed by it.
+type Behind = (
+    &'static str,
+    fn(&Stage<'_>) -> Vec<Event>,
+    &'static [&'static str],
+);
+
+// What comes behind the end of a panel.
+
+#[test]
+fn what_comes_behind_its_end_does_not_reach_the_content() {
+    let cases: [Behind; 8] = [
+        (
+            "Escape, the lift",
+            |stage| both(key(Key::Escape), vec![button(at(stage, "first"), false)]),
+            &[],
+        ),
+        (
+            "Escape, a click",
+            |stage| both(key(Key::Escape), click(at(stage, "second"))),
+            &[],
+        ),
+        (
+            "Escape, a tap",
+            |stage| both(key(Key::Escape), tap(at(stage, "second"))),
+            &[],
+        ),
+        // Enter reaches the trigger, which has the focus by then.
+        ("Escape, Enter", |_| both(key(Key::Escape), key(Key::Enter)), &[]),
+        (
+            "a click beside, Enter",
+            |_| both(click(NOWHERE), key(Key::Enter)),
+            &[],
+        ),
+        // What comes before it does.
+        (
+            "the lift, Escape",
+            |stage| both(vec![button(at(stage, "first"), false)], key(Key::Escape)),
+            &["first"],
+        ),
+        (
+            "Enter, Escape",
+            |_| both(key(Key::Enter), key(Key::Escape)),
+            &["first"],
+        ),
+        (
+            "a click on another Button",
+            |stage| click(at(stage, "after")),
+            &["after"],
+        ),
+    ];
+    for ms in FRAMES {
+        for (name, events, pressed) in &cases {
+            let (page, one) = (Page::default(), popover(false));
+            let mut stage = page.stage(&one);
+            one.opens(&mut stage);
+            if name.contains("the lift") {
+                stage.press_down(at(&stage, "first"));
+            }
+            let events = events(&stage);
+            stage.frame(ms, events);
+            stage.wait(400.0);
+            let about = format!("{name}, {ms} ms");
+            assert_eq!(one.events.borrow().first(), Some(&false), "{about}");
+            assert_eq!(*page.pressed.borrow(), *pressed, "{about}");
+        }
+    }
+}
+
+/// Neither does it reach a widget of egui, which asks egui and not the kit.
+#[test]
+fn what_comes_behind_its_end_does_not_reach_a_widget_of_egui() {
+    let (clicks, text) = (Cell::new(0), RefCell::new(String::new()));
+    let (page, one) = (Page::default(), popover(false));
+    let mut stage = Stage::open(|ui| {
+        one.show(&page, ui, |ui| {
+            let response = ui.button("Plain");
+            clicks.set(clicks.get() + u32::from(response.clicked()));
+            part(ui, "plain", &response);
+            let response = ui.add(TextEdit::singleline(&mut *text.borrow_mut()));
+            part(ui, "text", &response);
+        });
+    });
+    one.opens(&mut stage);
+    let place = stage.part("plain").center();
+    stage.frame(100.0, both(key(Key::Escape), click(place)));
+    stage.wait(400.0);
+    one.assert(&stage, &[false], false, "Escape");
+    assert_eq!(clicks.get(), 0);
+
+    one.opens(&mut stage);
+    stage.press_down(place);
+    stage.frame(100.0, both(vec![button(place, false)], key(Key::Escape)));
+    stage.wait(400.0);
+    one.assert(&stage, &[false], false, "Escape");
+    assert_eq!(clicks.get(), 1, "what comes before it does");
+
+    one.opens(&mut stage);
+    stage.click(stage.part("text").center());
+    let events = [
+        vec![Event::Text("in".into())],
+        key(Key::Escape),
+        vec![Event::Text("behind".into())],
+    ];
+    stage.frame(100.0, events.concat());
+    stage.wait(400.0);
+    one.assert(&stage, &[false], false, "Escape");
+    assert_eq!(*text.borrow(), "in");
+}
+
+/// The page hears all of the frame, and so does what the application draws behind the panel.
+#[test]
+fn what_comes_behind_its_end_reaches_the_rest() {
+    let (page, one, heard) = (Page::default(), popover(false), RefCell::new(Vec::new()));
+    let mut stage = Stage::open(|ui| {
+        one.show(&page, ui, |ui| {
+            page.button(ui, "first");
+            ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, Key::A));
+        });
+        page.button_at(ui, "after", pos2(600.0, 100.0));
+        let keys = ui.input(|input| {
+            let keys = input.events.iter().filter_map(|event| match event {
+                Event::Key {
+                    key, pressed: true, ..
+                } => Some(*key),
+                _ => None,
+            });
+            keys.collect::<Vec<_>>()
+        });
+        heard.borrow_mut().extend(keys);
+    });
+    one.opens(&mut stage);
+    let down = |key| key_event(key, true, false);
+    let keys = [Key::A, Key::B, Key::Escape, Key::C].map(down);
+    let after = at(&stage, "after");
+    stage.frame(100.0, both(keys.into(), click(after)));
+    stage.wait(400.0);
+    one.assert(&stage, &[false], false, "Escape");
+    assert_eq!(*page.pressed.borrow(), ["after"]);
+    assert_eq!(*heard.borrow(), [Key::B, Key::C], "what the panel has not taken");
 }

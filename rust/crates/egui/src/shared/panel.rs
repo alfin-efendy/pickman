@@ -2,6 +2,7 @@
 //! what closes it. What is special about one kind comes from the component.
 
 mod stack;
+mod until;
 mod walk;
 
 use core::time::Duration;
@@ -29,6 +30,7 @@ use super::trigger_scope::Trigger;
 use crate::theme::{Theme, frame_time, soft_shadow};
 
 use stack::{Left, Open, each_shape, in_window, set_area};
+use until::draw_until;
 
 pub(super) use stack::remembered_panels;
 pub use stack::{PanelClose, PanelKind, PanelStack, StackedPanel, panel_stack};
@@ -181,13 +183,14 @@ pub fn panel<R>(
     options: &PanelOptions<'_>,
     draw: impl FnOnce(&mut Ui) -> R,
 ) -> PanelAnswer<R> {
-    let (known, changes, turn) = in_window(ctx, |window| {
+    let (known, told, until) = in_window(ctx, |window| {
         window.pass = Some(ctx.cumulative_pass_nr());
         if options.is_open {
             window.stays(ctx, id);
         }
-        let (changes, turn) = window.changes(id, options);
-        (window.panels.remove(&id), changes, turn)
+        let told = window.told(id, options);
+        let until = window.until(&told).filter(|_| options.is_open);
+        (window.panels.remove(&id), told, until)
     });
     let stand = Stand::of(options, known.as_ref());
     let layer = LayerId::new(options.kind.order(), id);
@@ -211,8 +214,11 @@ pub fn panel<R>(
         state.stand = stand.unwrap_or(state.stand);
         state
     });
-    let (Some(stand), true) = (stand, options.is_open || options.ends_open(&changes)) else {
-        if !changes.is_empty() && options.takes_focus() && ctx.memory(|memory| memory.focused().is_none()) {
+    let (Some(stand), true) = (stand, options.is_open || options.ends_open(&told.changes)) else {
+        if !told.changes.is_empty()
+            && options.takes_focus()
+            && ctx.memory(|memory| memory.focused().is_none())
+        {
             // It was open for a moment, and nobody has seen it.
             focus_trigger(ctx, options);
         }
@@ -221,7 +227,7 @@ pub fn panel<R>(
             window.panels.extend(known.map(|state| (id, state)));
         });
         return PanelAnswer {
-            changes,
+            changes: told.changes,
             closes: None,
             inner: None,
         };
@@ -229,13 +235,13 @@ pub fn panel<R>(
 
     let mut state = known.unwrap_or_else(|| PanelState::new(layer, stand));
     // Also when the user has closed it and opened it again.
-    open.rises = !state.is_open || changes.contains(&PanelChange::Opens);
+    open.rises = !state.is_open || told.changes.contains(&PanelChange::Opens);
     if open.rises {
         state.is_open = true;
         state.moves_focus = options.takes_focus();
         state.turn = in_window(ctx, |window| {
             window.gives_back = None;
-            turn.unwrap_or_else(|| {
+            told.turn.unwrap_or_else(|| {
                 window.turns += 1;
                 window.turns
             })
@@ -250,10 +256,10 @@ pub fn panel<R>(
     in_window(ctx, |window| window.now.push(open));
 
     let before = marked(ctx);
-    let inner = state.draw(ctx, id, options, is_new, draw);
+    let inner = draw_until(ctx, until, || state.draw(ctx, id, options, is_new, draw));
     state.finish(ctx, before);
     // A panel in it may have turned out to be open still. Then a dismissal was meant for that one.
-    let (mut changes, _) = in_window(ctx, |window| window.changes(id, options));
+    let mut changes = in_window(ctx, |window| window.told(id, options)).changes;
     let ends_open = options.ends_open(&changes);
     let by_tab = ends_open.then(|| state.move_focus(ctx, id, options)).flatten();
     changes.extend(by_tab.map(PanelChange::Closes));
