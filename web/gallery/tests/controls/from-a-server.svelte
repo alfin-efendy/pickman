@@ -15,6 +15,7 @@
 
   let name = $state("Alfina")
   let notes = $state("\none\ntwo\nthree")
+  let old = $state("\rfirst\rsecond")
   const told = $state<string[]>([])
   const tell = (value: string) => void told.push(value)
 
@@ -56,6 +57,10 @@
     <Textarea id="hint" label="More" placeholder={"one\ntwo\nthree"} />
     <output>{JSON.stringify({ name, notes, told })}</output>
     <button type="reset">Reset</button>
+  </form>
+  <form id="old-lines">
+    <Textarea id="old" label="From an old file" bind:value={old} />
+    <output>{JSON.stringify(old)}</output>
   </form>
   <div id="group"><InputInAGroup own={{ invalid: true, disabled: true }} /></div>
 </Theme>

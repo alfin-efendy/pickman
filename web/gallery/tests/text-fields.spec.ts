@@ -1132,6 +1132,19 @@ for (const svelte of ["newest", "oldest"] as const)
         .toBe(await shadowIn(page, "ring", 2))
     })
 
+    test("keeps an empty line at the start, also one that ends as on an old Mac", async ({
+      asleep: { page, wake },
+    }) => {
+      const old = page.locator("#old")
+      await expect(old).toHaveValue("\nfirst\nsecond")
+      await old.click()
+      await page.keyboard.press("ControlOrMeta+End")
+      await page.keyboard.type("!")
+      await wake()
+      await expect(old).toHaveValue("\nfirst\nsecond!")
+      await expect(page.locator("#old-lines output")).toHaveText(JSON.stringify("\nfirst\nsecond!"))
+    })
+
     test("keeps what the user has typed before, tells it once, and a reset brings the first text", async ({
       asleep: { page, wake },
     }) => {

@@ -82,7 +82,7 @@
   const sizes = onNewSize(isCounted, count)
 
   /** A server writes the text between the tags, where HTML drops one line end at the start. */
-  const between = typeof document === "undefined" ? text.start.replace(/^(?=\r?\n)/, "\n") : undefined
+  const between = typeof document === "undefined" ? text.start.replace(/^(?=[\r\n])/, "\n") : undefined
 </script>
 
 <TextFrame
