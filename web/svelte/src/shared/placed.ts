@@ -144,7 +144,7 @@ export function placed(trigger: Trigger, side: Side, align: Align): Place {
       // It reads everything before it writes anything, so a page that scrolls is laid out once for each frame.
       arrange = () => {
         // While it is hidden it is nowhere.
-        if (element.getClientRects().length === 0) return false
+        if (!room.firstElementChild?.isConnected || element.getClientRects().length === 0) return false
         const [at, zoom, window] = [element.getBoundingClientRect(), zoomOf(layer), windowAround(layer)]
         if (!window) return false
         const isIn =

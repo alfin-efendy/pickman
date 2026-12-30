@@ -248,7 +248,10 @@
   /** The browser shows it no more when the application moves it, as in a list that is sorted. */
   function comeBack() {
     around?.comeBack()
-    if (!layer?.isConnected || layer.matches(":popover-open")) return
+    if (!layer) return
+    // An application can remove the layer or the panel itself while its trigger still stands on the page.
+    if (!layer.isConnected || !panel?.isConnected) return there(false)
+    if (layer.matches(":popover-open")) return
     comeForward()
     panelStack.showed(layer)
   }
@@ -295,7 +298,7 @@
   /** Its owner hears once that the trigger has gone, and may leave it open. */
   let isToldOfLoss = false
   function there(isThere: boolean) {
-    if (isThere || !open) isToldOfLoss = false
+    if (!open || (isThere && panel?.isConnected)) isToldOfLoss = false
     else if (!isToldOfLoss) {
       isToldOfLoss = true
       close("gone")

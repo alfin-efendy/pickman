@@ -366,6 +366,8 @@ test.describe("what the page does to the trigger", () => {
     ["stands in something that is made invisible", ".place", "make invisible"],
     ["stands in something whose content is skipped", ".place", "skip"],
     ["is taken out of the page with all of the Popover", ".place", "remove"],
+    ["is left without the layer", "[popover]", "remove"],
+    ["is left without the panel", "[data-part=panel]", "remove"],
   ] as const)
     test(`the panel closes and says so once when the trigger ${name}`, async ({ open }) => {
       await open("a-popover", { window: WINDOW, with: {} }, async (page) => {
