@@ -388,14 +388,18 @@ class _Control {
     if (_takes(result)) return true;
     final reached = {for (final entry in result.path) entry.target};
     final isCovered = reached.any(
-      (target) =>
-          target is RenderObject &&
-          _isOverlay(target.parent) &&
-          target != _layer,
+      (target) => target is RenderObject && _isInLayerAbove(target),
     );
     return isCovered ||
         _others.any((other) => other.listeners.any(reached.contains));
   }
+
+  /// Whether it stands in an entry of the overlay that does not hold this control. A panel there may hear a
+  /// press on the page without hiding the page, as one does that closes with it.
+  bool _isInLayerAbove(RenderObject target) => switch (_layerOf(target)) {
+    final layer? => !_isIn(layer, listeners.first),
+    null => false,
+  };
 
   bool _hears(HitTestResult result) =>
       result.path.any((entry) => listeners.contains(entry.target));
