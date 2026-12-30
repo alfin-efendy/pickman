@@ -79,6 +79,14 @@ class _AskingState extends State<_Asking> {
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
+/// [child] in a panel that follows its place, as those of the kit do. Flutter looks in each frame where that
+/// is, and asks for none.
+Widget following(Widget child) => OverlayPortal.overlayChildLayoutBuilder(
+  controller: OverlayPortalController()..show(),
+  overlayChildBuilder: (_, _) => Center(child: child),
+  child: const SizedBox(width: 100, height: 48),
+);
+
 void main() {
   Future<List<String>> sweep(
     WidgetTester tester,
@@ -95,6 +103,18 @@ void main() {
       'a loop of the kit that is not marked',
       runs,
       (_, _) => looping(),
+      const {},
+    ),
+    (
+      'a ticker in an open panel',
+      moves,
+      (options, emit) => following(turning(options, emit)),
+      const {},
+    ),
+    (
+      'a loop of the kit in an open panel',
+      runs,
+      (_, _) => following(looping()),
       const {},
     ),
     (
@@ -136,6 +156,7 @@ void main() {
 
   for (final (name, mount, example) in <(String, Mount, Json)>[
     ('what does not move', (_, _) => box('control'), const {}),
+    ('an open panel', (_, _) => following(box('panel')), const {}),
     ('what moves for ever and says so', turning, const {'moves': true}),
     (
       'what has moved and arrived',
