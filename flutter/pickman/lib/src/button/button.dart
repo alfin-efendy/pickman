@@ -101,6 +101,7 @@ class _PmButtonState extends State<PmButton>
       'control',
       child: Pressable(
         least: look.pressArea(),
+        pressName: label,
         disabled: disabled || field.disabled,
         focusNode: widget.focusNode,
         onPress: loading ? null : () => widget.onPress?.call(),

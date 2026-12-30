@@ -1,6 +1,7 @@
-// Every example of the egui gallery comes to rest and holds at a zoom factor of 2. The sweeps are tests
-// of the gallery and write down what they found; this check names the page and the example. The check of
-// the tests, which comes first, has taken away what an earlier run wrote.
+// Every example of the egui gallery comes to rest and holds at a zoom factor of 2, and what opens in one
+// leaves nothing behind. The sweeps are tests of the gallery and write down what they found; this check
+// names the page and the example. The check of the tests, which comes first, has taken away what an earlier
+// run wrote.
 
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -10,7 +11,11 @@ import type { CheckInput, CheckResult, Failure } from "../types"
 export const part = "rust"
 
 /** The sweeps by the names of their files, and what an example does when it is right. */
-const SWEEPS = { rest: "come to rest", size: "hold at a zoom factor of 2" }
+const SWEEPS = {
+  rest: "come to rest",
+  size: "hold at a zoom factor of 2",
+  leaks: "close 200 times without leaving anything behind",
+}
 
 type Swept = {
   /** How many were looked at. */

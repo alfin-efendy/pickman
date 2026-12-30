@@ -20,7 +20,20 @@ Write `import { InputGroup, InputGroupStartButtons, InputGroupEndButtons } from 
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmInputGroup(
+  start: r'$',
+  end: 'per day',
+  input: PmInput(
+    label: 'Daily limit',
+    kind: PmInputKind.decimal,
+    value: limit,
+    onValueChange: (value) => setState(() => limit = value),
+  ),
+);
+```
 
 ### Rust
 

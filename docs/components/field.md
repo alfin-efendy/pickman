@@ -20,7 +20,18 @@ Write `import { Field } from "@pickman/svelte/field"` and use it inside the `<Th
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmField(
+  label: 'Name',
+  description: 'Shown to the agent and in shared sessions.',
+  control: PmInput(
+    value: name,
+    onValueChange: (value) => setState(() => name = value),
+  ),
+);
+```
 
 ### Rust
 
