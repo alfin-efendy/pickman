@@ -42,7 +42,7 @@
   // end of Field
 
   // Input
-  // not built yet
+  import { Input } from "@pickman/svelte/input"
   // end of Input
 
   // Input Group
@@ -86,7 +86,7 @@
   // end of Tabs
 
   // Textarea
-  // not built yet
+  import { Textarea } from "@pickman/svelte/textarea"
   // end of Textarea
 
   // Toast
@@ -186,7 +186,19 @@
 <!-- end of Field -->
 
 <!-- Input -->
-<!-- not built yet -->
+<Input
+  label="label"
+  bind:value={() => "value", () => {}}
+  onValueChange={(value: string) => void value}
+  placeholder="placeholder"
+  kind="decimal"
+  mono={true}
+  readOnly={true}
+  invalid={true}
+  disabled={true}
+  name="name"
+  onSubmit={() => {}}
+/>
 <!-- end of Input -->
 
 <!-- Input Group -->
@@ -279,7 +291,19 @@
 <!-- end of Tabs -->
 
 <!-- Textarea -->
-<!-- not built yet -->
+<Textarea
+  label="label"
+  bind:value={() => "value", () => {}}
+  onValueChange={(value: string) => void value}
+  placeholder="placeholder"
+  mono={true}
+  minRows={1}
+  maxRows={1}
+  readOnly={true}
+  invalid={true}
+  disabled={true}
+  name="name"
+/>
 <!-- end of Textarea -->
 
 <!-- Toast -->

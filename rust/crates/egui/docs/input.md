@@ -10,7 +10,11 @@ One line of text.
 
 ### Svelte
 
-Not built yet.
+Write `import { Input } from "@pickman/svelte/input"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Input label="Name" bind:value={name} />
+```
 
 ### Dart
 
@@ -26,7 +30,11 @@ PmInput(
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Input;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Input::new(&mut name).label("Name").show(ui);
+```
 
 ## Parts
 

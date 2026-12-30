@@ -3,11 +3,11 @@
   "name": "Textarea",
   "use": "Several lines of text.",
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": true,
 
-    "egui": "Not built yet."
+    "egui": true
   },
   "options": {
     "label": { "type": "string", "required": "outsideField", "about": "A Field around it draws it." },

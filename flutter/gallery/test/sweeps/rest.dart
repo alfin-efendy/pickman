@@ -1,6 +1,5 @@
 // When nothing moves, nothing is drawn again (R15): an example that has come to rest asks for no frame.
 
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman_gallery/pages.dart';
 
@@ -39,7 +38,7 @@ Future<String?> _unrest(Stage stage) async {
     await stage.tester.binding.delayed(_quiet);
     if (!stage.asksForFrames) return null;
   }
-  return SchedulerBinding.instance.transientCallbackCount > 0
+  return stage.tickers > 0
       ? 'a ticker runs, although nothing says that it moves'
       : 'it is drawn again and again, although nothing moves';
 }

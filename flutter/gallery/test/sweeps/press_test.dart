@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
+import 'package:pickman/src/theme/press_reach.dart';
 import 'package:pickman_gallery/choices.dart';
 import 'package:pickman_gallery/frame.dart';
 import 'package:pickman_gallery/gallery.dart';
@@ -107,6 +108,26 @@ const _press = {
   ],
 };
 
+/// Hears of each press on the page from above, and hides nothing of the page.
+const closing = Above(
+  Listener(
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: _closes,
+    child: SizedBox.expand(),
+  ),
+);
+
+/// The same as a panel of the kit has it, which closes with a press outside.
+final watched = Above(
+  PressWatch(
+    onDown: _closes,
+    leaves: (_) => false,
+    child: const SizedBox.expand(),
+  ),
+);
+
+void _closes(PointerDownEvent event) {}
+
 void main() {
   Future<List<String>> sweep(WidgetTester tester, Mount mount, Json example) =>
       smallPressesOf(tester, exampleOf(mount, example), contract: trial);
@@ -116,6 +137,26 @@ void main() {
       'a button that is 47 wide',
       '"Save" is 47 by 48',
       (_, _) => button('Save', width: 47),
+      const {},
+    ),
+    (
+      'a button that is 47 wide under a panel that a press outside closes',
+      '"Save" is 47 by 48',
+      (_, _) => stack([button('Save', width: 47), watched]),
+      const {},
+    ),
+    (
+      'a Switch under such a panel that something around it clips',
+      '"Motion" is 48 by 28',
+      (_, _) =>
+          stack([const ClipRect(child: PmSwitch(label: 'Motion')), watched]),
+      const {},
+    ),
+    (
+      'the same under what hears of each press and is none of the kit',
+      '"Motion" is 48 by 28',
+      (_, _) =>
+          stack([const ClipRect(child: PmSwitch(label: 'Motion')), closing]),
       const {},
     ),
     (
@@ -434,6 +475,15 @@ void main() {
         ),
         const {},
       ),
+    (
+      'a small control of the kit under a panel that a press outside closes',
+      '',
+      (_, _) => stack([
+        const PmButton(label: 'Below', size: PmButtonSize.sm),
+        watched,
+      ]),
+      const {},
+    ),
     (
       'a page under a panel',
       '',

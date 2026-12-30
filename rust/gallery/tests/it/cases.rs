@@ -51,7 +51,10 @@ fn checkbox() {
 // end of Field
 
 // Input
-// not built yet
+#[test]
+fn input() {
+    crate::run_cases("input");
+}
 // end of Input
 
 // Input Group
@@ -116,7 +119,10 @@ fn tabs() {
 // end of Tabs
 
 // Textarea
-// not built yet
+#[test]
+fn textarea() {
+    crate::run_cases("textarea");
+}
 // end of Textarea
 
 // Toast

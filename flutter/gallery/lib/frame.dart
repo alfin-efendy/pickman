@@ -3,6 +3,7 @@ import 'package:pickman/pickman.dart';
 
 import 'choices.dart';
 import 'gallery.dart';
+import 'live_page.dart';
 import 'pages.dart';
 import 'press.dart';
 
@@ -75,7 +76,7 @@ class PageFrame extends StatelessWidget {
                   child: Text(example.name, style: text.heading),
                 ),
               ),
-              ExampleInRoom(example),
+              LivePage(child: ExampleInRoom(example)),
             ],
           ),
       ],

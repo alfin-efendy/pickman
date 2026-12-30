@@ -43,7 +43,8 @@ mod checkbox;
 // end of Field
 
 // Input
-// not built yet
+#[path = "input.rs"]
+mod input;
 // end of Input
 
 // Input Group
@@ -94,7 +95,8 @@ mod tabs;
 // end of Tabs
 
 // Textarea
-// not built yet
+#[path = "textarea.rs"]
+mod textarea;
 // end of Textarea
 
 // Toast

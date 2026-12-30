@@ -10,7 +10,11 @@ Several lines of text.
 
 ### Svelte
 
-Not built yet.
+Write `import { Textarea } from "@pickman/svelte/textarea"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Textarea label="Instructions for every session" bind:value={instructions} />
+```
 
 ### Dart
 
@@ -26,7 +30,13 @@ PmTextarea(
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Textarea;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Textarea::new(&mut instructions)
+    .label("Instructions for every session")
+    .show(ui);
+```
 
 ## Parts
 

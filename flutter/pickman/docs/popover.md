@@ -26,7 +26,32 @@ Write `import { Popover, PopoverTrigger, PopoverContent } from "@pickman/svelte/
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmPopover(
+  open: open,
+  onOpenChange: (value) => setState(() => open = value),
+  trigger: const PmButton(label: 'Settings'),
+  label: 'Settings',
+  content: const Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 8,
+    children: [
+      Flexible(
+        child: PmButton(
+          label: 'Reset',
+          variant: PmButtonVariant.outline,
+          size: PmButtonSize.sm,
+        ),
+      ),
+      Flexible(
+        child: PmButton(label: 'Apply', size: PmButtonSize.sm),
+      ),
+    ],
+  ),
+);
+```
 
 ### Rust
 
