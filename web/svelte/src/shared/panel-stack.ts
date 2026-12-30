@@ -237,7 +237,9 @@ function hear(window: Window, signal: AbortSignal): (event: PointerEvent) => voi
   window.addEventListener(
     "keydown",
     (event) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return
+      if (event.key !== "Escape" || event.defaultPrevented) return
+      // An input method has a word in work. Safari ends that first, and then only the number of the key says so.
+      if (event.isComposing || event.keyCode === 229) return
       const panel = topmost("onEscape")
       if (!panel) return
       event.preventDefault()

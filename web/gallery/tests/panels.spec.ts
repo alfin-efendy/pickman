@@ -852,3 +852,154 @@ test.describe("the place of a panel", () => {
     })
   })
 })
+
+test.describe("the focus and the keys in a panel", () => {
+  const openByKey = async (page: Page) => {
+    await page.locator("[data-part=control]").focus()
+    await key(page, "Enter")
+    await settle(page)
+  }
+  const withAField = (what: string) => ({ window: WINDOW, with: { what } })
+  const scrolled = (page: Page) =>
+    page.evaluate(() => [Math.round(stage.partCalled("panel")!.scrollTop), Math.round(scrollY)])
+
+  test("what gets the focus from a control that is disabled can be seen, and the page does not scroll", async ({
+    open,
+  }) => {
+    await open("popover-with-a-field", withAField("far apart"), async (page) => {
+      await page.evaluate(() => scrollTo(0, 20))
+      await draw(page)
+      await openByKey(page)
+      expect(await focusedPart(page)).toBe("first")
+      await set(page, { disabled: true })
+      await settle(page)
+      expect(await focusedPart(page)).toBe("second")
+      const [panel, second] = [await boxOf(page, "panel"), await boxOf(page, "second")]
+      expect(second.top).toBeGreaterThanOrEqual(panel.top)
+      expect(second.bottom).toBeLessThanOrEqual(panel.bottom)
+      expect((await scrolled(page))[1]).toBe(20)
+    })
+  })
+
+  test("goes first to what Tab would go to: a text that can be edited, or the chosen radio", async ({
+    open,
+  }) => {
+    for (const what of ["editable", "not to be edited", "radios"])
+      await open("popover-with-a-field", withAField(what), async (page) => {
+        await openByKey(page)
+        expect(await focusedPart(page), what).toBe("first")
+        if (what !== "editable") return
+        await page.keyboard.type("Oh, ")
+        const text = await page.evaluate(() => stage.partCalled("first")!.textContent)
+        expect(text).toContain("Oh, ")
+      })
+  })
+
+  for (const what of ["input", "textarea"] as const)
+    test(`a word in work in a text field takes Escape for itself, and so does the application: ${what}`, async ({
+      open,
+    }) => {
+      await open("popover-with-a-field", withAField(what), async (page) => {
+        await openByKey(page)
+        expect(await focusedPart(page)).toBe("first")
+        // Safari ends the word before it tells of the key, which then has the number of a key of an input method.
+        for (const composing of [{ isComposing: true }, { keyCode: 229 }])
+          expect(
+            await page.evaluate((composing) => {
+              const init = { key: "Escape", bubbles: true, cancelable: true, composed: true, ...composing }
+              return stage.partCalled("first")!.dispatchEvent(new KeyboardEvent("keydown", init))
+            }, composing),
+          ).toBe(true)
+        await settle(page)
+        expect(await events(page)).toEqual([["onPress", true]])
+
+        await page.evaluate(() => {
+          const prevent = (event: Event) => event.preventDefault()
+          stage.partCalled("first")!.addEventListener("keydown", prevent, { once: true })
+        })
+        await key(page, "Escape")
+        expect(await events(page)).toEqual([["onPress", true]])
+        expect(await focusedPart(page)).toBe("first")
+        await key(page, "Escape")
+        await settle(page)
+        expect(await events(page)).toEqual([
+          ["onPress", true],
+          ["onPress", false],
+        ])
+        expect(await focusedPart(page)).toBe("control")
+      })
+    })
+
+  for (const what of ["input", "textarea"] as const)
+    test(`the arrows, Home and End stay in a text field: ${what}`, async ({ open }) => {
+      await open("popover-with-a-field", withAField(what), async (page) => {
+        await openByKey(page)
+        const caret = () =>
+          page.evaluate(
+            () => (stage.partCalled("first") as HTMLInputElement | HTMLTextAreaElement).selectionStart,
+          )
+        await page.evaluate(() => (stage.partCalled("first") as HTMLInputElement).setSelectionRange(3, 3))
+        for (const [name, wanted] of [
+          ["ArrowRight", 4],
+          ["ArrowLeft", 3],
+          ["End", 6],
+          ["Home", 0],
+        ] as const) {
+          await key(page, name)
+          await draw(page)
+          expect(await caret(), name).toBe(wanted)
+          expect(await scrolled(page), name).toEqual([0, 0])
+        }
+        for (const name of ["ArrowDown", "ArrowUp"]) {
+          await key(page, name)
+          await draw(page)
+          expect(await scrolled(page), name).toEqual([0, 0])
+          expect(await focusedPart(page), name).toBe("first")
+        }
+      })
+    })
+
+  test("a panel that has the focus itself scrolls with the keys, and the page does not", async ({ open }) => {
+    const given = { inside: "text", height: 1200, page: 3000 }
+    await open("a-popover", { window: WINDOW, with: given }, async (page) => {
+      await openByKey(page)
+      expect(await focusedPart(page)).toBe("panel")
+      for (const [name, isOn] of [
+        ["ArrowDown", true],
+        ["PageDown", true],
+        ["End", true],
+        ["ArrowUp", false],
+        ["PageUp", false],
+        ["Home", false],
+      ] as const) {
+        const [before = 0] = await scrolled(page)
+        await page.keyboard.press(name)
+        // The browser scrolls smoothly, in its own time.
+        await expect
+          .poll(async () => Math.sign((await scrolled(page))[0]! - before), { message: name })
+          .toBe(isOn ? 1 : -1)
+        let last = NaN
+        await expect
+          .poll(async () => last === (last = (await scrolled(page))[0]!), { message: `${name} rests` })
+          .toBe(true)
+      }
+      expect((await scrolled(page))[1]).toBe(0)
+      expect(await focusedPart(page)).toBe("panel")
+    })
+  })
+
+  test("Escape leaves it to nobody when the trigger was disabled meanwhile", async ({ open }) => {
+    await open("a-popover", { window: WINDOW, with: {} }, async (page) => {
+      await openByKey(page)
+      await set(page, { disabled: true })
+      await key(page, "Escape")
+      await settle(page)
+      expect(await isThere(page)).toBe(false)
+      expect(await focusedPart(page)).toBe("BODY")
+      expect(await events(page)).toEqual([
+        ["onPress", true],
+        ["onPress", false],
+      ])
+    })
+  })
+})

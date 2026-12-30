@@ -17,7 +17,21 @@ const FOCUSABLE =
 
 /** The first thing in an area that Tab goes to. */
 export const firstInOrder = (area: HTMLElement): HTMLElement | undefined =>
-  [...area.querySelectorAll<HTMLElement>(FOCUSABLE)].find((one) => one.tabIndex >= 0 && canHaveFocus(one))
+  [...area.querySelectorAll<HTMLElement>(FOCUSABLE)].find((one) => isInOrder(one) && canHaveFocus(one))
+
+function isInOrder(element: HTMLElement): boolean {
+  // Of the radios with one name, Tab goes to the chosen one alone.
+  if (element.matches("input[type=radio]:not(:checked)")) {
+    const { form, name } = element as HTMLInputElement
+    const all = (form ?? (element.getRootNode() as ParentNode)).querySelectorAll<HTMLInputElement>(
+      "input[type=radio]:checked",
+    )
+    if ([...all].some((one) => one.name === name && name !== "" && one.form === form && canHaveFocus(one)))
+      return false
+  }
+  // A text that can be edited is in the order without a `tabindex`, and the browser names none.
+  return element.tabIndex >= 0 || (element.isContentEditable && !element.hasAttribute("tabindex"))
+}
 
 /**
  * Scrolls an area, and what scrolls in it, as far as it takes to see an element that stands in it. The page
@@ -47,10 +61,14 @@ export function focusedAround(element: Element): Element | null {
 /**
  * Keeps the focus in an area when a change of the page takes it from what has it there. An element that only
  * got another place has it back, and else `instead` gets it. The focus line shows if it did before. Who has
- * put the focus elsewhere, or has given it away, is left alone.
+ * put the focus elsewhere, or has given it away, is left alone. `arrives` hears who has got it: the browser does
+ * not scroll to that, because it would scroll the page too.
  */
 export const keepsFocus =
-  (instead: () => HTMLElement | null | undefined): Attachment<HTMLElement> =>
+  (
+    instead: () => HTMLElement | null | undefined,
+    arrives?: (element: HTMLElement) => void,
+  ): Attachment<HTMLElement> =>
   (area) => {
     let held: { element: HTMLElement; isLined: boolean } | undefined
 
@@ -73,6 +91,7 @@ export const keepsFocus =
       // can take it now, a later change to the area must not claim it.
       held = undefined
       next?.focus({ preventScroll: true, focusVisible: isLined } as FocusOptions)
+      if (next) arrives?.(next)
     }
 
     const changes = new MutationObserver(look)

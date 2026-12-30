@@ -380,7 +380,7 @@
             : `${growth.x * away.value}px ${growth.y * away.value}px`}
           style:transform-origin={growth?.origin}
           {@attach asWritten}
-          {@attach keepsFocus(instead)}
+          {@attach keepsFocus(instead, show)}
         >
           <!-- Its size tells what the panel would need, also while that is lower and scrolls. -->
           <div bind:this={content}>{@render children?.()}</div>
