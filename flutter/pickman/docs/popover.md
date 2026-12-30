@@ -10,7 +10,19 @@ A small panel with controls that belong to its trigger.
 
 ### Svelte
 
-Not built yet.
+Write `import { Popover, PopoverTrigger, PopoverContent } from "@pickman/svelte/popover"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Popover bind:open label="Settings">
+  <PopoverTrigger><Button label="Settings" /></PopoverTrigger>
+  <PopoverContent>
+    <div style="display: flex; gap: var(--pm-space-s8)">
+      <Button label="Reset" variant="outline" size="sm" />
+      <Button label="Apply" size="sm" onPress={() => (open = false)} />
+    </div>
+  </PopoverContent>
+</Popover>
+```
 
 ### Dart
 

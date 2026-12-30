@@ -3,7 +3,7 @@
   "name": "Popover",
   "use": "A small panel with controls that belong to its trigger.",
   "platforms": {
-    "web": "Not built yet.",
+    "web": true,
 
     "flutter": true,
 

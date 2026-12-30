@@ -213,3 +213,32 @@ for (const path of ["/", "/tokens", "/motion"]) {
     expect(await tooWide()).toEqual([])
   })
 }
+
+test("the live page starts with every panel closed, and each opens", async ({ page, gallery }) => {
+  await page.goto(`${gallery}/popover`)
+  const first = page.locator("[data-example=bottom]")
+  const second = page.locator("[data-example=top]")
+  await expect(first.getByRole("button", { name: "Settings" })).toHaveAttribute("data-listens", "")
+  await expect(page.locator("[data-example]")).toHaveCount(10)
+  await expect(page.locator("[data-part=panel]")).toHaveCount(0)
+  for (const example of [first, second]) {
+    await example.getByRole("button", { name: "Settings" }).click()
+    await expect(page.locator("[data-part=panel]")).toHaveCount(1)
+    await expect(example.locator("[data-part=panel]")).toHaveCount(1)
+  }
+})
+
+test("a Popover that nothing can open is told in development builds", async ({ page, gallery }) => {
+  const told: string[] = []
+  page.on("console", (line) => line.type() === "warning" && told.push(line.text()))
+  await page.route("**/trial", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html><title>trial</title><body></body>" }),
+  )
+  await page.goto(`${gallery}/trial`)
+  await page.evaluate((path) => import(path), "/tests/controls/popovers-in-development.ts")
+  await expect(page.getByRole("button")).toHaveCount(1)
+  expect(told.sort()).toEqual([
+    'pickman: Popover "A text": nothing in its <PopoverTrigger> opens it. Put a Button of the kit there.',
+    'pickman: Popover "Alone": it has no <PopoverTrigger>, so it stands beside nothing.',
+  ])
+})

@@ -14,6 +14,8 @@ import { on } from "svelte/events"
 
 import type { Transition } from "../behavior/spring"
 import { moving } from "../theme/moving"
+import { rootsOf } from "./roots"
+import { triggerScope } from "./trigger-scope"
 
 export type PressOptions = {
   /** It reacts to nothing, and Tab skips it. That it is announced so and dimmed is up to the component. */
@@ -43,6 +45,8 @@ export type Pressable = {
 export function pressable(options: PressOptions): Pressable {
   const { keys = ["Enter", "Space"], shrink } = options
   const takesPress = $derived(!options.disabled && !options.busy)
+  /** The panel that it opens, if any. */
+  const trigger = triggerScope()
 
   let isHovered = $state(false)
   /** The pointer that went down on the control, until it lets go. */
@@ -146,7 +150,11 @@ export function pressable(options: PressOptions): Pressable {
     }
 
     function click(event: MouseEvent) {
-      if (takesPress) return options.onPress?.()
+      if (takesPress) {
+        options.onPress?.()
+        // Only a pointer counts its clicks.
+        return trigger.onPress?.(event.detail === 0)
+      }
       // Nobody hears of it, as with a button that HTML itself disables.
       event.preventDefault()
       event.stopImmediatePropagation()
@@ -155,6 +163,7 @@ export function pressable(options: PressOptions): Pressable {
     // On a page from a server, the user may have come before the scripts. A finger leaves a hover behind
     // that is none, so where there may be one, the mouse has to move first.
     element.dataset["listens"] = ""
+    const leavesTrigger = trigger.onControl?.(element)
     isLined = hasFocus() && element.matches(":focus-visible")
     const mayBeTouch = "(hover: none), (any-pointer: coarse)"
     isHovered = element.matches(":hover") && !windowOf(element).matchMedia(mayBeTouch).matches
@@ -173,6 +182,7 @@ export function pressable(options: PressOptions): Pressable {
       on(element, "click", click),
     ]
     return () => {
+      leavesTrigger?.()
       forgetPointer()
       ends.forEach((end) => end())
     }
@@ -190,6 +200,9 @@ export function pressable(options: PressOptions): Pressable {
         // The place in the order of Tab that it has anyway. Written down, Safari gives it the focus on a
         // click too, as every other browser does.
         tabindex: options.disabled ? undefined : 0,
+        "aria-haspopup": trigger.opens,
+        "aria-expanded": trigger.isOpen,
+        "aria-controls": trigger.panel,
         [listening]: listens,
       }
     },
@@ -212,12 +225,6 @@ export function pressable(options: PressOptions): Pressable {
 
 /** The one in which the control stands. An application may draw into another one than that of its script. */
 const windowOf = (element: Element) => element.ownerDocument.defaultView!
-
-/** The document or the shadow root in which the control stands, and then each one around that. */
-function rootsOf(element: Element): Node[] {
-  const root = element.getRootNode()
-  return [root, ...("host" in root ? rootsOf((root as ShadowRoot).host) : [])]
-}
 
 const isIn = ({ left, top, right, bottom }: DOMRect, { clientX: x, clientY: y }: MouseEvent) =>
   x >= left && x < right && y >= top && y < bottom

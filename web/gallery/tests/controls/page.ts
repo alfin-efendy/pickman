@@ -8,6 +8,7 @@ import { openStage } from "../runner/page"
 import AField from "./a-field.svelte"
 import AGroup from "./a-group.svelte"
 import AnInputGroup from "./an-input-group.svelte"
+import APopover from "./a-popover.svelte"
 import Announces from "./announces.svelte"
 import Beside from "./beside.svelte"
 import ByHand from "./by-hand.svelte"
@@ -35,9 +36,16 @@ import OwnedElsewhere from "./owned-elsewhere.svelte"
 import OwnIcons from "./own-icons.svelte"
 import PanelThatChanges from "./panel-that-changes.svelte"
 import Panels from "./panels.svelte"
+import PopoverInAField from "./popover-in-a-field.svelte"
+import PopoverInAGroup from "./popover-in-a-group.svelte"
+import PopoverInShadowRoots from "./popover-in-shadow-roots.svelte"
+import PopoverOnItsOwn from "./popover-on-its-own.svelte"
+import PopoverWithAField from "./popover-with-a-field.svelte"
 import Rewritten from "./rewritten.svelte"
 import Rooms from "./rooms.svelte"
 import ShownLater from "./shown-later.svelte"
+import ThreePopovers from "./three-popovers.svelte"
+import TwoPanels from "./two-panels.svelte"
 import StretchedItem from "./stretched-item.svelte"
 import TextsInAForm from "./texts-in-a-form.svelte"
 import WithALabel from "./with-a-label.svelte"
@@ -46,6 +54,7 @@ const compositions: { [name: string]: Component<any> } = {
   "a-field": AField,
   "a-group": AGroup,
   "an-input-group": AnInputGroup,
+  "a-popover": APopover,
   announces: Announces,
   beside: Beside,
   "by-hand": ByHand,
@@ -73,11 +82,18 @@ const compositions: { [name: string]: Component<any> } = {
   "owned-elsewhere": OwnedElsewhere,
   "panel-that-changes": PanelThatChanges,
   panels: Panels,
+  "popover-in-a-field": PopoverInAField,
+  "popover-in-a-group": PopoverInAGroup,
+  "popover-in-shadow-roots": PopoverInShadowRoots,
+  "popover-on-its-own": PopoverOnItsOwn,
+  "popover-with-a-field": PopoverWithAField,
   rewritten: Rewritten,
   rooms: Rooms,
   "shown-later": ShownLater,
   "stretched-item": StretchedItem,
   "texts-in-a-form": TextsInAForm,
+  "three-popovers": ThreePopovers,
+  "two-panels": TwoPanels,
   "with-a-label": WithALabel,
 }
 
