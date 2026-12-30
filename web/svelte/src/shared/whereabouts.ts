@@ -39,8 +39,11 @@ export function whereabouts(element: HTMLElement, own: Element, look: () => void
   let frame: number | undefined
   let leaves: IntersectionObserver | undefined
   let last = ""
+  let stopped = false
 
   function check(): void {
+    // An intersection already queued when another observer took the panel away can still arrive.
+    if (stopped) return
     look()
     const { left, top, right, bottom } = element.getBoundingClientRect()
     const { clientWidth, clientHeight } = document.documentElement
@@ -110,5 +113,8 @@ export function whereabouts(element: HTMLElement, own: Element, look: () => void
     for (const name of SOON) ends.push(on(root as Document, name, soon, { capture: true, passive: true }))
   }
   check()
-  return () => ends.forEach((end) => end())
+  return () => {
+    stopped = true
+    ends.forEach((end) => end())
+  }
 }

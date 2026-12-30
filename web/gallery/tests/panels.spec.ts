@@ -587,6 +587,36 @@ test.describe("what the page does to the trigger", () => {
     })
   })
 
+  test("a panel taken away as the trigger leaves the window stops following it", async ({ open }) => {
+    await open("a-popover", { window: WINDOW }, async (page) => {
+      const left = await page.evaluate(async () => {
+        const sheet = new CSSStyleSheet()
+        document.adoptedStyleSheets.push(sheet)
+        // An application takes the component away in its own observer. The browser may still be about to
+        // tell the panel of that very same move.
+        const gone = new Promise<ReturnType<typeof stage.close>>((resolve) => {
+          const watch = new IntersectionObserver(
+            ([entry]) => {
+              if (entry!.isIntersecting) return
+              watch.disconnect()
+              resolve(stage.close())
+            },
+            { root: document },
+          )
+          watch.observe(stage.partCalled("trigger")!)
+        })
+        await stage.set({ open: true })
+        await stage.settle()
+        if (!stage.isSeen("panel")) throw new Error("the panel never opened")
+        sheet.replaceSync(".place { transform: translateX(1000px) }")
+        return await gone
+      })
+      expect(left).toEqual({ timers: false, frames: false })
+      expect(await events(page)).toEqual([])
+      expect(await isThere(page)).toBe(false)
+    })
+  })
+
   test("also while an area hides some of it or all of it", async ({ open }) => {
     // What is hidden: nothing, a half, and everything.
     for (const scrolled of [0, 150, 200])
