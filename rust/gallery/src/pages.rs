@@ -8,7 +8,7 @@ mod tokens;
 
 use std::sync::LazyLock;
 
-use eframe::egui::Ui;
+use eframe::egui::{Ui, UiBuilder, UiStackInfo};
 
 /// One page, which is opened by its name.
 #[derive(Clone, Copy, Debug)]
@@ -53,6 +53,22 @@ pub static PAGES: LazyLock<Vec<Page>> =
 #[must_use]
 pub fn window_of(page: &str, example: &str) -> Option<[f32; 2]> {
     (page == "tokens" && example == "colors").then_some([1200.0, 1000.0])
+}
+
+/// The mark of the live page among the tags that a `Ui` of egui carries.
+const LIVE: &str = "live page";
+
+/// Draws an example among all the others of its page.
+pub fn on_the_page(ui: &mut Ui, draw: fn(&mut Ui)) {
+    let info = UiStackInfo::default().with_tag_value(LIVE, ());
+    ui.scope_builder(UiBuilder::new().ui_stack_info(info), draw);
+}
+
+/// Whether what an example shows open is open at its start. On the live page it is not, because the open ones would
+/// cover each other and take each other's presses. Alone, it stands as `design/gallery/` says.
+#[must_use]
+pub fn starts_open(ui: &Ui) -> bool {
+    !ui.stack().iter().any(|stack| stack.tags().contains(LIVE))
 }
 
 /// The page of that name.

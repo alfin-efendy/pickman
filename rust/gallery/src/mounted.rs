@@ -4,6 +4,7 @@ use eframe::egui::{Id, Ui};
 
 use crate::mounts::{COMPONENTS, Mount};
 use crate::options::Options;
+use crate::pages::starts_open;
 
 /// Draws an example of `design/gallery/`: the component alone, or in the fixture that the example names.
 ///
@@ -24,6 +25,10 @@ pub fn mounted(ui: &mut Ui, component: &str, example: &str, fixture: Option<&str
     let Some(mount) = mount else {
         panic!("{component} cannot be drawn alone, so its example {example} needs a fixture");
     };
+    let mut options = options;
+    if options.flag("open") == Some(true) {
+        options.set("open", starts_open(ui));
+    }
     kept(ui, Id::unique((component, example)), options, mount);
 }
 
