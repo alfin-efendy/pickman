@@ -41,6 +41,8 @@ class GroupedInput extends ChangeNotifier {
     Set<LookState> states, {
     required VoidCallback takeCaret,
   }) {
+    // Another one may be built before the old one goes. Then the old one has gone now.
+    if (_input != null && _input != input) _set(null);
     _input = input;
     _takeCaret = takeCaret;
     _set(states);

@@ -196,6 +196,97 @@ void main() {
     expect(state(tester).input.hasError, isTrue);
   });
 
+  testWidgets('another Input that starts with an error ends a movement', (
+    tester,
+  ) async {
+    await tester.pumpWidget(show(limit));
+    final x = tester.getTopLeft(control).dx;
+    await tester.pumpWidget(show(wrong));
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(tester.getTopLeft(control).dx - x, closeTo(-6, 0.01));
+    await tester.pumpWidget(
+      show(
+        const PmInput(key: ValueKey('other'), label: 'Other', invalid: true),
+      ),
+    );
+    // Its place at once, and for as long as the movement would have lasted.
+    for (var moment = 0; moment < 30; moment++) {
+      expect(tester.getTopLeft(control).dx, x);
+      await tester.pump(ms16);
+    }
+    // An error of its own that appears moves it as any other.
+    const right = PmInput(key: ValueKey('other'), label: 'Other');
+    await tester.pumpWidget(show(right));
+    await tester.pumpWidget(
+      show(
+        const PmInput(key: ValueKey('other'), label: 'Other', invalid: true),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(tester.getTopLeft(control).dx - x, closeTo(-6, 0.01));
+  });
+
+  testWidgets('a group may go, or change its place, during a movement', (
+    tester,
+  ) async {
+    final key = GlobalKey();
+    Widget at(Alignment place, PmInput input) => page(
+      Align(
+        key: ValueKey(place),
+        alignment: place,
+        child: SizedBox(width: 400, child: Group(input, key: key)),
+      ),
+    );
+    await tester.pumpWidget(at(Alignment.topLeft, limit));
+    await tester.pumpWidget(at(Alignment.topLeft, wrong));
+    await tester.pump(const Duration(milliseconds: 75));
+    await tester.pumpWidget(at(Alignment.bottomLeft, wrong));
+    expect(tester.takeException(), isNull);
+    // It still hears its Input in the new place.
+    await tester.pumpWidget(at(Alignment.bottomLeft, limit));
+    await tester.pumpAndSettle();
+    expect(drawnBy(group).first.color, light.border);
+    final x = tester.getTopLeft(control).dx;
+    await tester.pumpWidget(at(Alignment.bottomLeft, wrong));
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(tester.getTopLeft(control).dx - x, closeTo(-6, 0.01));
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an Input that comes before the old one goes is another one', (
+    tester,
+  ) async {
+    // Flutter builds the new one of a row first, so the group never stands without an Input.
+    final input = GroupedInput();
+    addTearDown(input.dispose);
+    final told = <Set<LookState>?>[];
+    input.states.addListener(() => told.add(input.states.value));
+    Widget row(String name, {required bool invalid}) => page(
+      InputGroupScope(
+        input: input,
+        child: Row(
+          children: [
+            const Text('\$'),
+            Expanded(
+              key: ValueKey(name),
+              child: PmInput(label: name, invalid: invalid),
+            ),
+            const Text('USD'),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(row('one', invalid: false));
+    expect(told, [isEmpty]);
+    await tester.pumpWidget(row('two', invalid: true));
+    expect(told, [
+      isEmpty,
+      isNull,
+      {LookState.error},
+    ]);
+  });
+
   testWidgets('a disabled Input dims the frame once, in the first frame', (
     tester,
   ) async {

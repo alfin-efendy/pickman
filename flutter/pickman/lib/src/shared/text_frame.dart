@@ -120,9 +120,21 @@ class _TextFrameState extends State<TextFrame> with TickerProviderStateMixin {
     widget.input?.states.addListener(_take);
   }
 
+  /// When all of the group leaves the page, its Input says so after this widget has lost its place there.
+  @override
+  void deactivate() {
+    widget.input?.states.removeListener(_take);
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    widget.input?.states.addListener(_take);
+  }
+
   @override
   void dispose() {
-    widget.input?.states.removeListener(_take);
     _line.dispose();
     _ring.dispose();
     _lineWidth.dispose();
@@ -140,8 +152,9 @@ class _TextFrameState extends State<TextFrame> with TickerProviderStateMixin {
     final input = widget.input;
     final said = input == null ? widget.states : input.states.value;
     if (said == null) {
-      // The Input has gone, or is not built yet.
+      // The Input has gone, or is not built yet. A movement was for its error alone.
       _hadError = null;
+      _way.jump(1);
       return;
     }
     final isDisabled = said.contains(LookState.disabled);
