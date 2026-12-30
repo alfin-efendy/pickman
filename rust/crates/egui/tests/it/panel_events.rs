@@ -254,6 +254,27 @@ fn one_that_is_no_longer_there_keeps_nothing() {
     }
 }
 
+// The very first panel.
+
+#[test]
+fn the_first_panel_of_a_window_stands_in_the_stack_at_once() {
+    for ms in FRAMES {
+        let (page, one, is_there) = (Page::default(), popover(false), Cell::new(false));
+        let mut stage = Stage::open(|ui| {
+            if is_there.get() {
+                one.show(&page, ui, |ui| page.button(ui, "first"));
+            }
+        });
+        is_there.set(true);
+        one.open.set(true);
+        stage.frame(ms, Vec::new());
+        assert!(is_shown(&stage, "one"), "{ms} ms");
+        stage.frame(ms, key(Key::Escape));
+        stage.wait(400.0);
+        one.assert(&stage, &[false], false, &format!("{ms} ms"));
+    }
+}
+
 fn two() -> (Page, One, One) {
     let inner = One {
         side: PopoverSide::Right,

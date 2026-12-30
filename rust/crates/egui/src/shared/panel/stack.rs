@@ -68,15 +68,22 @@ impl PanelStack {
 /// The panels that are open in this window, as the last frame has left them.
 #[must_use]
 pub fn panel_stack(ctx: &Context) -> PanelStack {
-    let panels = in_window(ctx, |window| {
-        let panels = window.last.iter().map(|open| StackedPanel {
-            id: open.layer.id,
-            kind: open.kind,
-            is_modal: open.is_modal,
-        });
-        panels.collect()
+    let last = in_window(ctx, |window| {
+        // In the middle of a pass, what it has drawn until now is not all.
+        if window.pass.is_some_and(|pass| pass != ctx.cumulative_pass_nr()) {
+            stacked(&window.now)
+        } else {
+            window.last.clone()
+        }
     });
-    PanelStack { panels }
+    let panels = last.into_iter().map(|open| StackedPanel {
+        id: open.layer.id,
+        kind: open.kind,
+        is_modal: open.is_modal,
+    });
+    PanelStack {
+        panels: panels.collect(),
+    }
 }
 
 /// An open panel, with what the stack has to know of it.
@@ -99,6 +106,9 @@ pub(super) struct Open {
 pub(super) struct OfWindow {
     /// Those that this pass has drawn, in that order.
     pub now: Vec<Open>,
+    /// The pass that has drawn them, until its end. Of the first one that an application has, egui tells no end:
+    /// the plugin came in the middle of it.
+    pub pass: Option<u64>,
     /// Those of the last pass, from the bottom to the top.
     last: Vec<Open>,
     /// What the user has closed in this pass.
@@ -169,6 +179,9 @@ impl Plugin for Panels {
             self.windows.retain(|window, _| windows.contains_key(window));
         });
         if let Some(window) = self.windows.get_mut(&ctx.viewport_id()) {
+            if window.pass.is_some() {
+                window.stack(ctx);
+            }
             window.now.clear();
             window.closed.clear();
             window.close_by_input(ctx);
@@ -178,8 +191,7 @@ impl Plugin for Panels {
     fn on_end_pass(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx();
         if let Some(window) = self.windows.get_mut(&ctx.viewport_id()) {
-            window.last = stacked(&window.now);
-            paint_in_order(ctx, &window.last);
+            window.stack(ctx);
             window.give_back(ctx);
             if !ctx.will_discard() {
                 window.panels.retain(|_, state| leave(ctx, state));
@@ -189,6 +201,13 @@ impl Plugin for Panels {
 }
 
 impl OfWindow {
+    /// Behind a pass: those that it has drawn are the open ones.
+    fn stack(&mut self, ctx: &Context) {
+        self.pass = None;
+        self.last = stacked(&self.now);
+        paint_in_order(ctx, &self.last);
+    }
+
     /// Looks at the keys and the presses of this pass one after the other, before anything is drawn. Each of them
     /// closes one panel at most, the topmost.
     fn close_by_input(&mut self, ctx: &Context) {

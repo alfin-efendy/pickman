@@ -370,3 +370,32 @@ fn a_panel_opens_in_one_window_only_and_closes_there() {
     windows.wait(30);
     assert_eq!(is_open(&windows.parts), [false, false]);
 }
+
+/// The very first panel of the application, and the first one of a second window.
+#[test]
+fn the_first_panel_of_each_window_closes_in_its_second_frame() {
+    for first in [0, 1] {
+        let open = [Cell::new(false), Cell::new(false)];
+        let mut windows = Windows::open(|ui, is_first| {
+            let is_open = &open[usize::from(!is_first)];
+            if is_open.get() {
+                let mut value = true;
+                let popover = Popover::new("Settings").open(&mut value).trigger(|ui| {
+                    Button::new("Settings").show(ui);
+                });
+                popover.show(ui, |ui| {
+                    Button::new("Inside").show(ui);
+                });
+                is_open.set(value);
+            }
+        });
+        for window in [first, 1 - first] {
+            open[window].set(true);
+            windows.frame(Vec::new());
+            let mut events = [Vec::new(), Vec::new()];
+            events[window] = vec![key_event(Key::Escape, true, false)];
+            windows.frames(events);
+            assert!(!open[window].get(), "window {window}, the first one {first}");
+        }
+    }
+}

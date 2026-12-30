@@ -199,6 +199,7 @@ pub fn panel<R>(
     }
     state.pass = ctx.cumulative_pass_nr();
     let closed = in_window(ctx, |window| {
+        window.pass = Some(state.pass);
         window.now.push(Open {
             layer: state.layer,
             kind: options.kind,
