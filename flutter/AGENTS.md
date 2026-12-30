@@ -288,6 +288,7 @@ field has them. It says when they are there and what the buttons do, `selection_
 - The menu of an iPhone needs an open connection to the keyboard, or an assertion of Flutter fails. A change that closes
   the connection takes the menu away first.
 - `selection_stage.dart` has the finders and the gestures for tests.
+
 ## Input Group and Field in Flutter
 
 - `GroupRow` builds the Input before everything else in the group, because what stands beside it asks in the same
