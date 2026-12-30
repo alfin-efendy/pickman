@@ -120,7 +120,8 @@ class _PanelState extends State<Panel>
   var _hadControl = false;
   var _isTriggerGone = false;
 
-  bool _hasOverlay = false;
+  /// The overlay of the whole application, which it stands in.
+  OverlayState? _overlay;
   bool _isMuted = false;
 
   /// The page or the dialog that it stands in, and those around that.
@@ -137,7 +138,7 @@ class _PanelState extends State<Panel>
 
   bool get _isOpen => widget.open ?? _own;
 
-  bool get _wanted => _isOpen && !_isTriggerGone && _hasOverlay;
+  bool get _wanted => _isOpen && !_isTriggerGone && _overlay != null;
 
   @override
   PanelKind get kind => widget.kind;
@@ -177,7 +178,7 @@ class _PanelState extends State<Panel>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _hasOverlay = Overlay.maybeOf(context, rootOverlay: true) != null;
+    _overlay = Overlay.maybeOf(context, rootOverlay: true);
     _isMuted = !TickerMode.valuesOf(context).enabled;
     _around = context.findAncestorStateOfType<State>();
     _outer = PanelScope.maybeOf(context);
@@ -361,13 +362,16 @@ class _PanelState extends State<Panel>
 
   var _hearsBack = false;
 
+  /// The one that has told Android of it.
+  OverlayState? _teller;
+
   void _joinBack() {
     if (_hearsBack) return;
     _hearsBack = true;
     for (final route in _routes) {
       route.registerPopEntry(_back);
     }
-    if (_routes.isEmpty) _tellBack(true);
+    if (_routes.isEmpty) _tellBack(_teller = _overlay!);
   }
 
   void _leaveBack() {
@@ -376,13 +380,18 @@ class _PanelState extends State<Panel>
     for (final route in _routes) {
       route.unregisterPopEntry(_back);
     }
-    if (_routes.isEmpty && panelStack.panels.isEmpty) _tellBack(false);
+    if (_routes.isEmpty) _tellBack(_teller!);
   }
 
   /// Android asks an application for Back only when it wants to hear of it. A route says so by itself.
-  void _tellBack(bool wantsBack) => _afterFrame(
-    () => NavigationNotification(canHandlePop: wantsBack).dispatch(context),
-  );
+  /// The overlay does it here, because it is still there when the panel is not.
+  static void _tellBack(OverlayState overlay) => SchedulerBinding.instance
+    ..addPostFrameCallback((_) {
+      if (!overlay.mounted) return;
+      NavigationNotification(canHandlePop: panelStack.top != null)
+          .dispatch(overlay.context);
+    })
+    ..ensureVisualUpdate();
 
   void _goDown(PointerDownEvent event) {
     final hit = HitTestResult();
@@ -414,11 +423,7 @@ class _PanelState extends State<Panel>
   void dispose() {
     final wasOpen = _presence.isIn && _asked != false;
     panelStack.remove(this);
-    if (_hearsBack) {
-      for (final route in _routes) {
-        route.unregisterPopEntry(_back);
-      }
-    }
+    _leaveBack();
     _watchPages(false);
     _presence.dispose();
     _controls.dispose();
@@ -453,7 +458,7 @@ class _PanelState extends State<Panel>
       controls: _controls,
       child: KeyedSubtree(key: _triggerKey, child: widget.trigger),
     );
-    if (!_hasOverlay) {
+    if (_overlay == null) {
       if (_isOpen) _reportNoOverlay();
       return trigger;
     }

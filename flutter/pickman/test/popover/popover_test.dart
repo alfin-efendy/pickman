@@ -907,9 +907,8 @@ void main() {
       expect(isThere(), isFalse);
     });
 
-    testWidgets('closes it in an application without a Navigator', (
-      tester,
-    ) async {
+    /// What the application tells Android of whether it wants to hear of Back.
+    List<Object?> heardByAndroid(WidgetTester tester) {
       final said = <Object?>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
@@ -927,6 +926,41 @@ void main() {
         ),
       );
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      return said;
+    }
+
+    testWidgets('is not asked for any more when an open one is taken out of an '
+        'application without a Navigator', (tester) async {
+      final said = heardByAndroid(tester);
+      Widget show(int popovers) => PmTheme(
+        child: WidgetsApp(
+          color: light.background,
+          builder: (_, _) => Overlay.wrap(
+            child: Column(
+              children: [
+                for (var one = 0; one < popovers; one++)
+                  Setting(open: true, content: box(100, 40)),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(show(2));
+      await tester.pumpAndSettle();
+      expect(said.toSet(), {true});
+      said.clear();
+      await tester.pumpWidget(show(1));
+      await tester.pumpAndSettle();
+      expect(said, isNot(contains(false)), reason: 'one is still open');
+      await tester.pumpWidget(show(0));
+      await tester.pumpAndSettle();
+      expect(said.lastOrNull, isFalse);
+    });
+
+    testWidgets('closes it in an application without a Navigator', (
+      tester,
+    ) async {
+      final said = heardByAndroid(tester);
       await tester.pumpWidget(
         PmTheme(
           child: WidgetsApp(
