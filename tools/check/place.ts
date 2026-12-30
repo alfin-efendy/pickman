@@ -21,3 +21,11 @@ export function placeIn(root: string, path: string, folder = ""): string {
   const same = (text: string) => (/^[A-Za-z]:/.test(base) ? text.toLowerCase() : text)
   return same(written).startsWith(same(base)) ? written.slice(base.length) : written
 }
+
+/** A text in which every whole path below the root is written relative to it, also one as an address. */
+export function placesIn(root: string, text: string): string {
+  const base = slashes(root).replace(/\/$/, "").split("/").map(RegExp.escape).join("[\\\\/]+")
+  const flags = /^[A-Za-z]:/.test(root) ? "gi" : "g"
+  const below = new RegExp(`(?:file:/{2,3})?(?<![\\w.-])(${base}[\\\\/][^\\s'"]*)`, flags)
+  return text.replace(below, (_, path: string) => placeIn(root, path))
+}

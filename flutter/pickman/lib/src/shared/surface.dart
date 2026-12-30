@@ -98,29 +98,17 @@ class _SurfacePainter extends CustomPainter {
   final MovingColor line;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final edge = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      Radius.circular(surface.radius),
-    );
-    if (fill.value.a > 0) canvas.drawRRect(edge, Paint()..color = fill.value);
-
-    void stroke(Color color, double width, {required double outside}) =>
-        canvas.drawRRect(
-          // A stroke lies half on each side of its path.
-          edge.inflate(outside + width / 2),
-          Paint()
-            ..color = color
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = width,
-        );
-    if (line.value.a > 0 && surface.lineWidth > 0) {
-      stroke(line.value, surface.lineWidth, outside: -surface.lineWidth);
-    }
-    if (surface.ring case final ring?) {
-      stroke(ring, surface.ringWidth, outside: surface.ringGap);
-    }
-  }
+  void paint(Canvas canvas, Size size) => paintGround(
+    canvas,
+    size,
+    radius: surface.radius,
+    fill: fill.value,
+    line: line.value,
+    lineWidth: surface.lineWidth,
+    ring: surface.ring,
+    ringWidth: surface.ringWidth,
+    ringGap: surface.ringGap,
+  );
 
   // A fade asks for a new picture by itself.
   @override
@@ -130,6 +118,37 @@ class _SurfacePainter extends CustomPainter {
       surface.ring != before.surface.ring ||
       surface.ringWidth != before.surface.ringWidth ||
       surface.ringGap != before.surface.ringGap;
+}
+
+/// Draws the ground of a part, as [Surface] does it.
+void paintGround(
+  Canvas canvas,
+  Size size, {
+  required double radius,
+  required Color fill,
+  required Color line,
+  required double lineWidth,
+  required Color? ring,
+  required double ringWidth,
+  required double ringGap,
+}) {
+  final edge = RRect.fromRectAndRadius(
+    Offset.zero & size,
+    Radius.circular(radius),
+  );
+  if (fill.a > 0) canvas.drawRRect(edge, Paint()..color = fill);
+
+  void stroke(Color color, double width, {required double outside}) =>
+      canvas.drawRRect(
+        // A stroke lies half on each side of its path.
+        edge.inflate(outside + width / 2),
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width,
+      );
+  if (line.a > 0 && lineWidth > 0) stroke(line, lineWidth, outside: -lineWidth);
+  if (ring != null && ring.a > 0) stroke(ring, ringWidth, outside: ringGap);
 }
 
 /// Gives the texts, the icons and the ring of a Spinner in [child] one [color], which fades to the next

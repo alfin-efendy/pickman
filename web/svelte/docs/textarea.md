@@ -14,7 +14,15 @@ Not built yet.
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmTextarea(
+  label: 'Instructions for every session',
+  value: instructions,
+  onValueChange: (value) => setState(() => instructions = value),
+);
+```
 
 ### Rust
 

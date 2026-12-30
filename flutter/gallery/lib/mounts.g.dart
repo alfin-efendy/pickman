@@ -48,7 +48,7 @@ import 'components/checkbox/example.dart' as checkboxPage;
 // end of Field
 
 // Input
-// not built yet
+import 'components/input/example.dart' as inputPage;
 // end of Input
 
 // Input Group
@@ -98,7 +98,7 @@ import 'components/tabs/settings.dart' as tabsPage;
 // end of Tabs
 
 // Textarea
-// not built yet
+import 'components/textarea/example.dart' as textareaPage;
 // end of Textarea
 
 // Toast
@@ -296,7 +296,22 @@ Widget mountCheckbox(Map<String, Object?> options, Emit emit) {
 // end of Field
 
 // Input
-// not built yet
+/// Input with the options of a case.
+Widget mountInput(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmInput(
+    label: given.text('label'),
+    value: given.text('value') ?? '',
+    onValueChange: (String value) => emit('onValueChange', value),
+    placeholder: given.text('placeholder'),
+    kind: given.choice('kind', PmInputKind.values) ?? PmInputKind.text,
+    mono: given.flag('mono') ?? false,
+    readOnly: given.flag('readOnly') ?? false,
+    invalid: given.flag('invalid') ?? false,
+    disabled: given.flag('disabled') ?? false,
+    onSubmit: () => emit('onSubmit'),
+  );
+}
 // end of Input
 
 // Input Group
@@ -434,7 +449,22 @@ PmTabsItem _tabsItem(CaseOptions given, Emit emit, {required Widget Function(Map
 // end of Tabs
 
 // Textarea
-// not built yet
+/// Textarea with the options of a case.
+Widget mountTextarea(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmTextarea(
+    label: given.text('label'),
+    value: given.text('value') ?? '',
+    onValueChange: (String value) => emit('onValueChange', value),
+    placeholder: given.text('placeholder'),
+    mono: given.flag('mono') ?? false,
+    minRows: given.number('minRows') ?? 2,
+    maxRows: given.number('maxRows') ?? 8,
+    readOnly: given.flag('readOnly') ?? false,
+    invalid: given.flag('invalid') ?? false,
+    disabled: given.flag('disabled') ?? false,
+  );
+}
 // end of Textarea
 
 // Toast
@@ -568,7 +598,10 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Field
 
   // Input
-  // not built yet
+  'input': MountedComponent(
+    mount: mountInput,
+    example: inputPage.example,
+  ),
   // end of Input
 
   // Input Group
@@ -647,7 +680,10 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Tabs
 
   // Textarea
-  // not built yet
+  'textarea': MountedComponent(
+    mount: mountTextarea,
+    example: textareaPage.example,
+  ),
   // end of Textarea
 
   // Toast
