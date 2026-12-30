@@ -1184,7 +1184,21 @@ test.describe("the focus", () => {
 })
 
 test.describe("a panel stands apart from its trigger", () => {
-  test("it keeps by itself whether it is open, and an application may keep it closed", async ({ open }) => {
+  test("it keeps by itself whether it is open when the application does not", async ({ open }) => {
+    for (const start of [undefined, false, true])
+      await open("popover-on-its-own", { with: start === undefined ? {} : { start } }, async (page) => {
+        const first = start ?? false
+        expect(await isThere(page), `${start} at the start`).toBe(first)
+        for (const wanted of [!first, first, !first]) {
+          await press(page, "control")
+          await settle(page)
+          expect(await isThere(page), `from ${start} to ${wanted}`).toBe(wanted)
+        }
+        expect(await events(page)).toEqual([!first, first, !first].map((value) => ["onPress", value]))
+      })
+  })
+
+  test("an application may keep it closed, and hears that the user wants it open", async ({ open }) => {
     await open("a-popover", { window: WINDOW, with: { refuses: true } }, async (page) => {
       await press(page, "control")
       await settle(page)
