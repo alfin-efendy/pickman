@@ -10,7 +10,11 @@ Several lines of text.
 
 ### Svelte
 
-Its example is missing: `web/gallery/src/components/textarea/example.svelte`.
+Write `import { Textarea } from "@pickman/svelte/textarea"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Textarea label="Instructions for every session" bind:value={instructions} />
+```
 
 ### Dart
 
