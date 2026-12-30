@@ -639,17 +639,17 @@ impl PanelState {
         };
         let focused = ctx.memory(|memory| memory.focused());
         if let Some(claim) = self.claim.take() {
-            if claim.holds(ctx, options) {
-                let given = first.unwrap_or(id);
-                focus(given);
-                self.claim = ctx.will_discard().then_some(Claim {
+            let holds = claim.holds(ctx, options);
+            let given = first.unwrap_or(id);
+            let wanted = in_window(ctx, |window| window.claim(self.layer, given, focused, holds));
+            if let Some(wanted) = wanted {
+                focus(wanted);
+                self.claim = (wanted == given && ctx.will_discard()).then_some(Claim {
                     given: Some(given),
                     ..claim
                 });
-                self.had_focus = true;
-            } else {
-                self.had_focus = self.holds_focus(ctx, focused);
             }
+            self.had_focus = self.holds_focus(ctx, wanted.or(focused));
             return None;
         }
         let had_focus = self.had_focus;

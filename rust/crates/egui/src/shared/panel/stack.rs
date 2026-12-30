@@ -149,6 +149,8 @@ pub(super) struct OfWindow {
     /// A control that has got the focus back while the pointer was still down. egui takes it again when the
     /// pointer lets go elsewhere.
     pub gives_back: Option<Id>,
+    /// Of those that have opened in this pass: the highest one that took the focus, and where it put it.
+    claimed: Option<(LayerId, Id)>,
     /// What had the focus behind the last pass.
     focused: Option<Id>,
     /// The text field in which an input method has a word in work.
@@ -299,6 +301,7 @@ impl Plugin for Panels {
                 window.stack(ctx);
             }
             window.now.clear();
+            window.claimed = None;
             window.now_closed.clear();
             window.leaving.clear();
             window.hear(ctx);
@@ -401,6 +404,23 @@ impl OfWindow {
                 ..panel
             });
         }
+    }
+
+    /// Several panels may open in a different order than that of their calls. A focus given by another panel
+    /// is no wish of the application. Its trigger too may have just taken the focus with a press.
+    pub fn claim(&mut self, layer: LayerId, control: Id, focused: Option<Id>, holds: bool) -> Option<Id> {
+        if !holds && !self.claimed.is_some_and(|(_, given)| Some(given) == focused) {
+            return None;
+        }
+        if let Some((other, given)) = self.claimed {
+            let both = |open: &Open| open.layer == layer || open.layer == other;
+            let top = stacked(&self.now).into_iter().rfind(both);
+            if top.is_some_and(|top| top.layer == other) {
+                return Some(given);
+            }
+        }
+        self.claimed = Some((layer, control));
+        Some(control)
     }
 
     /// Gives a control the focus once more when egui has taken it for the lift of the pointer that had closed a

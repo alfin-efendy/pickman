@@ -699,10 +699,31 @@ fn of_two_that_open_in_one_frame_the_later_one_is_the_topmost() {
     let stack = panel_stack(&stage.ctx).panels.into_iter();
     let stack: Vec<_> = stack.map(|panel| panel.id).collect();
     assert_eq!(stack, ["other", "one"].map(Id::unique));
+    assert_eq!(stage.focus().as_deref(), Some("in one.control"));
     stage.frame(16.0, key(Key::Escape));
     stage.wait(400.0);
     one.assert(&stage, &[true, false], false, "the topmost");
     other.assert(&stage, &[true], true, "the one below");
+}
+
+#[test]
+fn when_the_application_opens_two_together_the_top_one_takes_the_focus() {
+    let page = Page::default();
+    let one = One::new("one", pos2(120.0, 200.0));
+    let other = One::new("other", pos2(500.0, 200.0));
+    let mut stage = Stage::open(|ui| {
+        for one in [&one, &other] {
+            one.show(&page, ui, |ui| page.button(ui, &format!("in {}", one.name)));
+        }
+    });
+    one.open.set(true);
+    other.open.set(true);
+    stage.frame(16.0, Vec::new());
+    assert_eq!(
+        panel_stack(&stage.ctx).top().map(|top| top.id),
+        Some(Id::unique("other"))
+    );
+    assert_eq!(stage.focus().as_deref(), Some("in other.control"));
 }
 
 #[test]
