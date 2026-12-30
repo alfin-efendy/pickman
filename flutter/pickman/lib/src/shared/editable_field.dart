@@ -201,6 +201,7 @@ class _EditableFieldState extends State<EditableField>
 
   void _changed() {
     setState(() => _hadFocus = _focus.hasFocus);
+    if (!_hadFocus) _tools.currentState?.leave();
     _guardHistoryAfterListeners();
   }
 
@@ -274,6 +275,7 @@ class _EditableFieldState extends State<EditableField>
         extentOffset: kept(extentOffset),
       ),
     );
+    _tools.currentState?.replaced();
   }
 
   void _tell(String value) {

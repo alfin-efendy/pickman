@@ -10,8 +10,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'clipboard_watch.dart';
 import 'selection_layer.dart';
 import 'selection_toolbar.dart';
+import 'selection_turn.dart';
 
 /// What [SelectionTools] are drawn with. Its caller takes all of it from its look file.
 typedef SelectionToolsLook = ({
@@ -72,11 +74,13 @@ class SelectionToolsState extends State<SelectionTools> {
   /// Whether the toolbar belongs to them, also while it is not to be seen.
   var _hasToolbar = false;
 
-  /// Counts how often they came, for an answer of the clipboard that comes too late.
-  var _turn = 0;
+  /// What a press and an answer belong to.
+  final _turns = SelectionTurns();
 
-  /// Whether it is known what the clipboard holds. No button comes later, under the finger.
-  var _isClipboardKnown = false;
+  late final _clipboard = ClipboardWatch(_answered);
+
+  /// Whether it is known what can be pasted. No button comes later, under the finger.
+  bool get _isKnown => widget.readOnly || _clipboard.isKnown;
 
   /// What the layer saw last. Null until it has looked.
   SelectionView? _view;
@@ -84,7 +88,8 @@ class SelectionToolsState extends State<SelectionTools> {
   /// The fingers on the text.
   final _fingers = <int>{};
 
-  late var _selection = widget.text.selection;
+  late var _value = widget.text.value;
+  TextSelection get _selection => _value.selection;
 
   /// What scrolls the text: the field itself, and everything around it.
   List<ScrollableState> _around = const [];
@@ -103,7 +108,7 @@ class SelectionToolsState extends State<SelectionTools> {
 
   bool get _showsToolbar =>
       hasToolbar &&
-      _isClipboardKnown &&
+      _isKnown &&
       _fingers.isEmpty &&
       !_isDragging &&
       !_scrolls.any((one) => one.isScrollingNotifier.value) &&
@@ -120,22 +125,22 @@ class SelectionToolsState extends State<SelectionTools> {
         if (!readOnly) SelectionDeed.cut,
         SelectionDeed.copy,
       ],
-      if (!readOnly && _canPaste) SelectionDeed.paste,
+      if (!readOnly && _clipboard.hasText) SelectionDeed.paste,
       // Nothing could be done with a password that is read only.
       if (length > 0 && !isAll && !(readOnly && isObscured))
         SelectionDeed.selectAll,
     ];
   }
 
-  bool get _canPaste =>
-      widget.editable.currentState?.clipboardStatus.value ==
-      ClipboardStatus.pasteable;
-
   @override
   void initState() {
     super.initState();
     widget.text.addListener(_textChanged);
+    _watchClipboard();
   }
+
+  void _watchClipboard() =>
+      _clipboard.isOn = widget.hasFocus && !widget.readOnly;
 
   @override
   void didChangeDependencies() {
@@ -155,12 +160,14 @@ class SelectionToolsState extends State<SelectionTools> {
   @override
   void didUpdateWidget(SelectionTools before) {
     super.didUpdateWidget(before);
-    if (!widget.hasFocus && before.hasFocus) hide();
-    // Nobody has asked while nothing could be pasted. The menu of the system needs the keyboard too, which
-    // comes back with the next frame.
-    if (_isOn && before.readOnly && !widget.readOnly) {
-      unawaited(_askClipboard());
+    if (!widget.hasFocus && before.hasFocus) leave();
+    if (widget.readOnly != before.readOnly ||
+        widget.isObscured != before.isObscured) {
+      _turns.leave();
     }
+    // The menu of the system needs the keyboard too, which comes back with the next frame when a text is not
+    // read only any more. The answer comes after that.
+    _watchClipboard();
   }
 
   @override
@@ -171,6 +178,7 @@ class SelectionToolsState extends State<SelectionTools> {
     for (final pointer in _fingers) {
       GestureBinding.instance.pointerRouter.removeRoute(pointer, _onFinger);
     }
+    _clipboard.isOn = false;
     _systemMenu?.dispose();
     _drag.dispose();
     super.dispose();
@@ -204,11 +212,10 @@ class SelectionToolsState extends State<SelectionTools> {
       _view = null;
       FocusManager.instance.addEarlyKeyEventHandler(_onKey);
       GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
-      widget.editable.currentState!.clipboardStatus.addListener(_change);
     }
     _watchScrolls();
-    unawaited(_askClipboard());
-    _change();
+    _clipboard.ask();
+    _answered();
     // The field asks for the focus with the same gesture, and may not get it.
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (mounted && _isOn && !widget.hasFocus) hide();
@@ -234,6 +241,7 @@ class SelectionToolsState extends State<SelectionTools> {
   void _stop() {
     if (!_isOn) return;
     _isOn = _hasToolbar = _isDragging = false;
+    _turns.next();
     _elsewhere.clear();
     _onTools.clear();
     _systemMenu?.hide();
@@ -241,25 +249,25 @@ class SelectionToolsState extends State<SelectionTools> {
       FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
     }
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
-    widget.editable.currentState?.clipboardStatus.removeListener(_change);
     for (final scroll in _scrolls) {
       scroll.isScrollingNotifier.removeListener(_change);
     }
     _scrolls = const [];
   }
 
-  /// Asks whether there is a text to paste. It reads none.
-  Future<void> _askClipboard() async {
-    final turn = ++_turn;
-    _isClipboardKnown = false;
-    if (!widget.readOnly) {
-      // It reports an error itself, and then holds nothing that can be pasted.
-      await widget.editable.currentState!.clipboardStatus.update();
-      if (turn != _turn || !_isOn || !mounted) return;
-    }
-    _isClipboardKnown = true;
+  /// The field has lost the focus.
+  void leave() {
+    _turns.leave();
+    hide();
+  }
+
+  /// The application has set another text.
+  void replaced() => _turns.leave();
+
+  /// It is known what the clipboard holds, or it is asked anew.
+  void _answered() {
     // At a caret where nothing can act there is nothing to take away again.
-    if (!_hasSelection && _deeds.isEmpty) return hide();
+    if (_isOn && _isKnown && !_hasSelection && _deeds.isEmpty) return hide();
     _change();
   }
 
@@ -280,8 +288,13 @@ class SelectionToolsState extends State<SelectionTools> {
 
   /// The text or what is selected of it has changed, by the user or by the application.
   void _textChanged() {
-    final before = _selection;
-    _selection = widget.text.selection;
+    final TextEditingValue(text: textBefore, selection: before) = _value;
+    _value = widget.text.value;
+    if (_value.text != textBefore ||
+        _selection.start != before.start ||
+        _selection.end != before.end) {
+      _turns.next();
+    }
     if (_isOn && !_hasSelection) {
       final isSameCaret =
           before.isCollapsed && before.extentOffset == _selection.extentOffset;
@@ -466,61 +479,72 @@ class SelectionToolsState extends State<SelectionTools> {
 
   // What the buttons do.
 
-  void _press(SelectionDeed deed) {
-    // A second finger may let go of another button before the toolbar has gone.
-    if (_showsToolbar) _do(deed);
+  /// Does it for a press that began in [turn].
+  void _press(SelectionDeed deed, Object turn) {
+    if (turn == _turns.now && _showsToolbar) _do(deed);
   }
 
   /// Does it for the toolbar or for a screen reader.
   void _do(SelectionDeed deed) {
     final editable = widget.editable.currentState!;
     const cause = SelectionChangedCause.toolbar;
+    // One press does one thing. Another finger may let go of another button before the toolbar has gone.
+    _turns.next();
     switch (deed) {
       case SelectionDeed.cut:
         hide();
         editable.cutSelection(cause);
+        _clipboard.ask();
       case SelectionDeed.copy:
         hideToolbar();
         // On Android it takes the selection back too.
         editable.copySelection(cause);
+        _clipboard.ask();
       case SelectionDeed.paste:
         hide();
-        unawaited(_paste(editable));
+        final turn = _turns.now;
+        unawaited(_paste(cause, isLate: () => turn != _turns.now));
       case SelectionDeed.selectAll:
         editable.selectAll(cause);
     }
   }
 
-  /// As `EditableTextState.pasteText`, which takes the focus back when the user has gone on before the system
-  /// answers, and fails when the field has gone.
-  Future<void> _paste(EditableTextState editable) async {
-    final String? copied;
-    try {
-      copied = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
-    } catch (exception, stack) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: exception,
-          stack: stack,
-          library: 'pickman',
-          context: ErrorDescription('while pasting a text'),
-        ),
-      );
-      return;
-    }
-    if (copied == null || !mounted || !widget.hasFocus || widget.readOnly) {
-      return;
-    }
-    final value = editable.textEditingValue;
-    final TextEditingValue(:selection) = value;
+  /// As `EditableTextState.pasteText`, which pastes into whatever stands there when the system answers, takes the
+  /// focus back when the user has gone on, and fails when the field has gone.
+  Future<void> _paste(
+    SelectionChangedCause cause, {
+    required bool Function() isLate,
+  }) async {
+    if (widget.readOnly || !_selection.isValid) return;
+    final copied = await textInClipboard();
+    if (copied == null || !mounted || isLate()) return;
+    final TextEditingValue(:selection) = _value;
     if (!selection.isValid) return;
-    editable.userUpdateTextEditingValue(
-      value
+    widget.editable.currentState!.userUpdateTextEditingValue(
+      _value
           .copyWith(selection: TextSelection.collapsed(offset: selection.end))
           .replaced(selection, copied),
-      SelectionChangedCause.toolbar,
+      cause,
     );
   }
+
+  /// What a key does with the clipboard. The user goes on before the system answers, so what a key pastes goes
+  /// to where the caret is then.
+  late final _keyDeeds = <Type, Action<Intent>>{
+    PasteTextIntent: Action<PasteTextIntent>.overridable(
+      defaultAction: CallbackAction<PasteTextIntent>(
+        onInvoke: (intent) {
+          final stay = _turns.stay;
+          return _paste(intent.cause, isLate: () => stay != _turns.stay);
+        },
+      ),
+      context: context,
+    ),
+    CopySelectionTextIntent: Action<CopySelectionTextIntent>.overridable(
+      defaultAction: _CopyByKey(_clipboard.ask),
+      context: context,
+    ),
+  };
 
   /// Shows the menu of the system, or takes it away.
   void _followSystemMenu() {
@@ -579,8 +603,12 @@ class SelectionToolsState extends State<SelectionTools> {
       });
     }
     final canAct = widget.hasFocus ? _deeds : const <SelectionDeed>[];
-    VoidCallback? action(SelectionDeed deed) =>
-        canAct.contains(deed) ? () => _do(deed) : null;
+    final turn = _turns.now;
+    VoidCallback? action(SelectionDeed deed) => canAct.contains(deed)
+        ? () {
+            if (turn == _turns.now) _do(deed);
+          }
+        : null;
     return Semantics(
       onCut: action(SelectionDeed.cut),
       onCopy: action(SelectionDeed.copy),
@@ -589,7 +617,7 @@ class SelectionToolsState extends State<SelectionTools> {
         controller: _portal,
         overlayLocation: OverlayChildLocation.rootOverlay,
         overlayChildBuilder: _buildLayer,
-        child: widget.child,
+        child: Actions(actions: _keyDeeds, child: widget.child),
       ),
     );
   }
@@ -622,7 +650,12 @@ class SelectionToolsState extends State<SelectionTools> {
           hasStart: _hasSelection && (view?.start ?? true),
           hasEnd: _hasSelection && (view?.end ?? true),
           toolbar: _showsToolbar && !_usesSystemMenu
-              ? SelectionToolbar(look: toolbar, deeds: _deeds, onPress: _press)
+              ? SelectionToolbar(
+                  look: toolbar,
+                  deeds: _deeds,
+                  turn: _turns.now,
+                  onPress: _press,
+                )
               : null,
           onView: _seen,
           onHandle: _takeHandle,
@@ -650,5 +683,18 @@ class _HandleDrag extends PanGestureRecognizer {
   void didStopTrackingLastPointer(int pointer) {
     super.didStopTrackingLastPointer(pointer);
     isFree = true;
+  }
+}
+
+/// Copies or cuts as Flutter does, and says so.
+class _CopyByKey extends Action<CopySelectionTextIntent> {
+  _CopyByKey(this.onCopy);
+
+  final VoidCallback onCopy;
+
+  @override
+  void invoke(CopySelectionTextIntent intent) {
+    callingAction?.invoke(intent);
+    onCopy();
   }
 }

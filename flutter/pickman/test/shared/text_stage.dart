@@ -185,6 +185,7 @@ extension Fields on WidgetTester {
           if (clip.fails) throw PlatformException(code: 'no clipboard');
           return {'value': clip.text?.isNotEmpty ?? false};
         case 'ContextMenu.showSystemContextMenu':
+          clip.menus++;
           clip.menu = SystemMenu.of(call.arguments as Map<Object?, Object?>);
         case 'ContextMenu.hideSystemContextMenu':
           clip.menu = null;
@@ -227,6 +228,9 @@ class Clip {
 
   /// The menu that the system shows, or null while it shows none.
   SystemMenu? menu;
+
+  /// How often it was asked to show one.
+  int menus = 0;
 
   /// How often somebody has asked whether there is a text in it.
   int asked = 0;

@@ -83,12 +83,19 @@ class SelectionToolbar extends StatelessWidget {
     super.key,
     required this.look,
     required this.deeds,
+    required this.turn,
     required this.onPress,
   });
 
   final SelectionToolbarLook look;
   final List<SelectionDeed> deeds;
-  final ValueChanged<SelectionDeed> onPress;
+
+  /// The selection that they are for. With another one all of them are other buttons, so a finger that holds one
+  /// does nothing any more.
+  final Object turn;
+
+  /// Is told of a press, and of the turn that it began in.
+  final void Function(SelectionDeed deed, Object turn) onPress;
 
   @override
   Widget build(BuildContext context) => NotificationListener<Notification>(
@@ -143,11 +150,11 @@ class SelectionToolbar extends StatelessWidget {
     final word = deed.wordIn(PmTheme.of(context).words);
     return Part(
       'toolbarItem/${deed.part}',
-      key: ValueKey(deed),
+      key: ValueKey((deed, turn)),
       child: Pressable(
         least: look.pressArea,
         semantics: SemanticsProperties(button: true, label: word),
-        onPress: () => onPress(deed),
+        onPress: () => onPress(deed, turn),
         builder: (context, states) => Surface(
           radius: look.itemRadius,
           fill: look.itemFill(
