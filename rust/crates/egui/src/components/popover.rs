@@ -76,11 +76,6 @@ impl<'a> Popover<'a> {
     /// Popover is open again as soon as it is called again. Whoever stops calling it, such as a page that shows
     /// something else, sets the value to false. One that stands in the panel of another Popover is told that it is
     /// closed when that one closes.
-    ///
-    /// An application that may refuse a close sets the value back to true when the answer says no. It needs a second
-    /// drawing pass for that: `max_passes` of 2 or more in the `Options` of egui, which has 2 by default. Then the panel
-    /// never leaves. With one pass, what the user does behind the close can reach what lies below the panel, also when
-    /// both came in one slow frame.
     #[must_use]
     pub fn open(mut self, open: &'a mut bool) -> Self {
         self.open = Some(open);

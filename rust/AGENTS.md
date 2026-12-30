@@ -197,8 +197,7 @@ Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Pre
   that order: with `toggles`, a press on the trigger is one of them. The component takes each over and tells it.
   `closes` is the last one, for a component that only closes.
 - `panel/walk.rs` is the only place that looks what the user did. Before anything is drawn it goes through the events
-  of the frame, and knows behind each of them which panels are open and what has the focus. What depends on a trigger
-  that may have changed comes in the next frame, see "What waits for the next frame in egui". So a slow frame with a
+  of the frame, and knows behind each of them which panels are open and what has the focus. So a slow frame with a
   press on the trigger and Escape is one opening and one closing. Whether a trigger is pressed it asks the shared
   press, which gives the events by their index. What a new kind of panel does with a key or a press belongs there, and
   nowhere else.
@@ -206,11 +205,9 @@ Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Pre
   put quiet frames behind each step, and those hide what goes wrong between two frames.
 - A panel that the user closes gets its content once more in that frame, with the input as if the frame had ended
   there (`panel/until.rs`), and is out of `panel_stack` behind it. The rest of the window gets the whole frame. The
-  panel asks for a second pass so that an application that keeps it open can say so before the next press. So one
-  that may refuse a close needs `max_passes` of 2, which egui has by default. Where it allows only one pass, what the
-  user does behind the close can reach what lies below the panel, also when both came in one slow frame. A component
-  that knows beforehand that it stays open says so with `stays_open`, so that it is in the stack without a gap. A modal
-  one needs that.
+  panel asks for a second pass so that an application that keeps it open can say so before the next press. Where
+  the application allows only one pass, that press can reach the page instead. A component that knows beforehand
+  that it stays open says so with `stays_open`, so that it is in the stack without a gap. A modal one needs that.
 - Where another panel is open inside one that the application closes, `draw` is called once more, without any event
   and in a pass that egui throws away: only so does the inner one tell that it is closed too.
 - egui may draw each frame more than once, and only the first pass has the events. What a component keeps has to be
@@ -292,22 +289,6 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   and is not since the text has other rows. What the wheel has taken away stays away. The rows are cut at the
   padding behind the drawing, because the clip of egui is also the place that takes a press.
 - egui drops the focus with Enter in a `singleline`, unless `return_key` is None.
-
-## What waits for the next frame in egui
-
-A slow frame can hold letters and a press on something else. Who has the focus behind that press shows only when all of
-the frame is drawn. So `shared/in_turn.rs` ends the frame there, before egui reads the events, and the next one, which
-follows at once, begins with the rest. Then each event acts as if it had come in a frame of its own.
-
-- Where a text field of the kit is drawn, a frame ends between keys, a press and Tab, before a press in another place, and
-  around an Escape when the focus is new. In any other window it ends only before a text behind a press or Tab, because
-  that may bring a field. Two presses in one place stay together, for a double click.
-- With Shift and Tab, and with a Label, the focus comes one frame later. Keys wait for it.
-- With a panel open, a frame ends behind a press on a trigger. Only the drawing tells whether the trigger still takes it,
-  and Escape behind it closes one panel or the other. With none open it does not end there: `panel/walk.rs` goes on.
-- So a test that sends such a frame draws the next ones before it looks, as with `stage.rest()`, and a new control that
-  takes keys or presses by itself calls `in_turn` or `text_in_turn` in every frame.
-- What waits of the word of an input method is lost when a press on the Input Group has ended that word.
 
 ## Input Group and Field of egui
 

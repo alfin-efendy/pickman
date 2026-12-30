@@ -438,49 +438,6 @@ fn a_press_cannot_go_through_a_panel_that_the_application_keeps_open() {
     }
 }
 
-/// As the documentation of `Popover::open` says: the application needs two passes to refuse a close.
-#[test]
-fn with_one_pass_a_press_goes_through_a_panel_that_the_application_keeps_open() {
-    // In a window with a text field, a press behind a key of the same slow frame comes in the next one.
-    for (passes, has_text, in_one_frame, wanted) in [
-        (2, false, false, Some("first")),
-        (1, false, false, Some("below")),
-        (2, true, false, Some("first")),
-        (1, true, false, Some("below")),
-        (2, true, true, Some("first")),
-        (1, true, true, Some("below")),
-        // Without one, nobody gets a press that began on a panel in the frame that closes it.
-        (2, false, true, None),
-        (1, false, true, None),
-    ] {
-        let page = Page::default();
-        let one = One::new("one", pos2(580.0, 40.0));
-        let mut stage = Stage::open(|ui| {
-            page.button_at(ui, "below", pos2(600.0, 100.0));
-            if has_text {
-                Input::new(&mut String::new()).label("Name").show(ui);
-            }
-            one.show(&page, ui, |ui| page.button(ui, "first"));
-            one.open.set(one.open.get() || !one.events.borrow().is_empty());
-        });
-        stage.draws_at_most(passes);
-        one.opens(&mut stage);
-        let inside = at(&stage, "first");
-        assert!(stage.part("below.control").contains(inside));
-        if in_one_frame {
-            stage.frame(100.0, both(key(Key::Escape), click(inside)));
-        } else {
-            stage.frame(16.0, key(Key::Escape));
-            stage.frame(16.0, click(inside));
-        }
-        stage.wait(400.0);
-        let about = format!("{passes} passes, text: {has_text}, one frame: {in_one_frame}");
-        let pressed: Vec<_> = wanted.into_iter().collect();
-        assert_eq!(*page.pressed.borrow(), pressed, "{about}");
-        assert!(one.open.get(), "{about}");
-    }
-}
-
 /// It says that the user has closed it, and the application does not follow.
 #[test]
 fn a_panel_that_the_application_keeps_open_stays_the_topmost() {

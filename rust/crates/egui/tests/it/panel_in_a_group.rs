@@ -297,14 +297,13 @@ fn a_key_behind_a_step_back_out_of_a_panel_presses_no_button_before_an_input_in_
     // The Button is drawn last and yet comes first, so this Tab leads out of the panel.
     for passes in [2, 1] {
         let (is_open, presses) = (Cell::new(true), Cell::new(0));
-        let events = RefCell::new(Vec::new());
         let mut stage = Stage::open(|ui| {
             let mut open = is_open.get();
             let popover = Popover::new("Limits").open(&mut open);
             let trigger = |ui: &mut Ui| {
                 Button::new("Limits").show(ui);
             };
-            let answer = popover.trigger(trigger).show(ui, |ui| {
+            popover.trigger(trigger).show(ui, |ui| {
                 let group = InputGroup::new().start_buttons(|ui| {
                     let paste = Button::new("Paste").size(ButtonSize::Sm).id(Id::unique("paste"));
                     presses.set(presses.get() + u32::from(paste.show(ui).pressed()));
@@ -314,7 +313,6 @@ fn a_key_behind_a_step_back_out_of_a_panel_presses_no_button_before_an_input_in_
                 });
             });
             is_open.set(open);
-            events.borrow_mut().extend(answer.events);
         });
         stage.draws_at_most(passes);
         stage.wait(300.0);
@@ -323,9 +321,6 @@ fn a_key_behind_a_step_back_out_of_a_panel_presses_no_button_before_an_input_in_
         stage.rest();
         stage.frame(10.0, vec![tab_back(), key_event(Key::Enter, true, false)]);
         stage.wait(300.0);
-        assert_eq!(presses.get(), 0, "{passes}");
-        // The trigger has the focus behind that Tab, so Enter is for the trigger.
-        let changes = [false, true].map(PopoverEvent::OpenChange);
-        assert_eq!(events.take(), changes, "{passes}");
+        assert_eq!((presses.get(), is_open.get()), (0, false), "{passes}");
     }
 }

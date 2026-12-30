@@ -10,7 +10,6 @@ use egui::{
 use super::until::Until;
 use super::walk::{Finger, Step, Walk, What};
 use super::{PanelChange, PanelOptions, PanelState, forget, leave};
-use crate::shared::in_turn::{Triggers, in_turn, press_in_turn};
 use crate::shared::trigger_scope::Trigger;
 
 /// What a panel is, from the bottom of the stack to its top.
@@ -224,21 +223,6 @@ impl OfWindow {
         told
     }
 
-    /// What has to be known before the next frame hears of a press on a trigger.
-    fn triggers(&self) -> Triggers {
-        let all = self.last.iter().chain(&self.closed);
-        let left = self.closed.iter().filter(|panel| panel.left.is_some());
-        Triggers {
-            all: all
-                .filter(|panel| panel.toggles)
-                .filter_map(|panel| panel.trigger)
-                .collect(),
-            // An application may keep one open that the user has closed.
-            open: self.last.len() + left.count(),
-            composes: self.composing.is_some(),
-        }
-    }
-
     /// Whether a panel that was opened from inside this one is still open.
     pub fn has_inner(&self, panel: LayerId) -> bool {
         let mut open = self.last.iter().filter(|open| open.layer != panel);
@@ -279,8 +263,6 @@ pub(super) fn is_within<'a>(
 /// Reads or changes what is known of the panels of this window. Nothing in `body` may ask for a panel, because they
 /// are locked meanwhile.
 pub(super) fn in_window<R>(ctx: &Context, body: impl FnOnce(&mut OfWindow) -> R) -> R {
-    // First, because egui asks the plugins in the order in which they came, and `input_hook` needs what is left.
-    in_turn(ctx);
     let panels = ctx.plugin_or_default::<Panels>();
     let mut panels = panels.lock();
     body(panels.windows.entry(ctx.viewport_id()).or_default())
@@ -337,7 +319,6 @@ impl Plugin for Panels {
         let ctx = ui.ctx();
         if let Some(window) = self.windows.get_mut(&ctx.viewport_id()) {
             window.stack(ctx);
-            press_in_turn(ctx, window.triggers());
             window.give_back(ctx);
             window.focused = ctx.memory(|memory| memory.focused());
             if !ctx.will_discard() {
