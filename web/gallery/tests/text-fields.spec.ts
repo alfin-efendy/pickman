@@ -1186,7 +1186,9 @@ test.describe("a Textarea", () => {
       })
     })
 
-    test(`does not move the page when it grows at its end, ${how}`, async ({ open }) => {
+    test(`does not move the page when its rows are counted, nor when it grows at its end, ${how}`, async ({
+      open,
+    }) => {
       await openIt(open, { value: LINES.slice(0, 6).join("\n") }, async (page) => {
         await page.addStyleTag({ content: "body { padding-top: 1500px; height: auto }" })
         await field(page).focus()
@@ -1194,7 +1196,14 @@ test.describe("a Textarea", () => {
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
         const before = await page.evaluate(() => scrollY)
         expect(before).toBeGreaterThan(500)
+        const [top, high] = [(await boxOf(page, "control")).top, (await boxOf(page, "control")).height]
         await type(page, "a")
+        expect(await page.evaluate(() => scrollY)).toBe(before)
+        expect((await boxOf(page, "control")).height).toBe(high)
+        await page.keyboard.press("Enter")
+        await type(page, "b")
+        expect((await boxOf(page, "control")).height).toBe(high + 20)
+        expect((await boxOf(page, "control")).top).toBe(top)
         expect(await page.evaluate(() => scrollY)).toBe(before)
       })
     })
