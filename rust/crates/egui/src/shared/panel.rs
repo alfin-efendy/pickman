@@ -143,7 +143,7 @@ pub(super) struct PanelState {
     pass: u64,
     turn: u64,
     stand: Stand,
-    /// With all of its content. None before that was drawn.
+    /// As wide as it is seen, and as high as all of its content. None before that was drawn.
     size: Option<Vec2>,
     /// How it was drawn last. One that leaves is no more than that, so nobody can press or hear it.
     picture: Picture,
@@ -501,8 +501,8 @@ impl PanelState {
             }
             drawn
         });
-        let size = drawn.content_size;
-        let place = Rect::from_min_size(corner, size.min(vec2(width, max_height)));
+        let size = vec2(drawn.content_size.x.min(width), drawn.content_size.y);
+        let place = Rect::from_min_size(corner, vec2(size.x, size.y.min(max_height)));
 
         let above = ui.painter().add(Shape::Noop);
         ui.painter()

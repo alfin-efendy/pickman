@@ -1479,3 +1479,91 @@ fn the_next_panel_with_the_same_id_begins_anew() {
         assert_near(hidden(&stage), 0.0, 0.01);
     }
 }
+
+/// More Buttons in one row than the panel is wide.
+fn wide<'a>(held: &'a Held) -> Stage<'a> {
+    Stage::open(|ui| {
+        let mut open = held.open.get();
+        let place = UiBuilder::new().max_rect(Rect::from_min_size(held.at.get(), vec2(200.0, 40.0)));
+        ui.scope_builder(place, |ui| {
+            let popover = Popover::new("Settings")
+                .open(&mut open)
+                .side(held.side.get())
+                .align(held.align.get())
+                .trigger(|ui| held.button(ui, "trigger"));
+            popover.show(ui, |ui| {
+                ui.horizontal(|ui| (1..=9).for_each(|index| held.button(ui, &format!("Apply {index}"))));
+            });
+        });
+        held.open.set(open);
+    })
+}
+
+#[test]
+fn a_content_that_is_too_wide_leaves_the_panel_at_its_trigger() {
+    let sides = [
+        PopoverSide::Top,
+        PopoverSide::Right,
+        PopoverSide::Bottom,
+        PopoverSide::Left,
+    ];
+    let aligns = [PopoverAlign::Start, PopoverAlign::Center, PopoverAlign::End];
+    for side in sides {
+        for align in aligns {
+            let held = Held::default();
+            held.side.set(side);
+            held.align.set(align);
+            held.at.set(pos2(370.0, 280.0));
+            let mut stage = wide(&held);
+            held.open.set(true);
+            stage.wait(400.0);
+            let (panel, trigger) = (stage.part("panel"), stage.part("trigger.control"));
+            let about = format!("{side:?}, {align:?}: {panel} at {trigger}");
+            assert_near(panel.width(), 320.0, 0.01);
+            assert_near(panel.height(), 64.0, 0.01);
+            let gap = match side {
+                PopoverSide::Top => trigger.top() - panel.bottom(),
+                PopoverSide::Right => panel.left() - trigger.right(),
+                PopoverSide::Bottom => panel.top() - trigger.bottom(),
+                PopoverSide::Left => trigger.left() - panel.right(),
+            };
+            assert!((gap - 8.0).abs() < 0.51, "{about}");
+            let is_across = matches!(side, PopoverSide::Top | PopoverSide::Bottom);
+            let along = |rect: Rect| if is_across { rect.x_range() } else { rect.y_range() };
+            let (panel_along, trigger_along) = (along(panel), along(trigger));
+            let off = match align {
+                PopoverAlign::Start => panel_along.min - trigger_along.min,
+                PopoverAlign::Center => panel_along.center() - trigger_along.center(),
+                PopoverAlign::End => panel_along.max - trigger_along.max,
+            };
+            assert!(off.abs() < 0.51, "{about}");
+
+            // While it leaves too.
+            held.open.set(false);
+            stage.frame(0.0, Vec::new());
+            assert_same_place(surface(&stage).expect("it leaves").rect, panel);
+        }
+    }
+}
+
+#[test]
+fn a_content_that_is_too_wide_scrolls_in_a_window_that_becomes_narrow_and_wide_again() {
+    let held = Held::default();
+    held.at.set(pos2(20.0, 100.0));
+    let mut stage = wide(&held);
+    held.open.set(true);
+    stage.wait(400.0);
+    // In the first frame of each size.
+    for (size, width) in [
+        (vec2(200.0, 600.0), 184.0),
+        (vec2(800.0, 600.0), 320.0),
+        (vec2(250.0, 600.0), 234.0),
+    ] {
+        stage.resize(size);
+        let (panel, trigger) = (stage.part("panel"), stage.part("trigger.control"));
+        assert_near(panel.width(), width, 0.01);
+        assert_near(panel.top(), trigger.bottom() + 8.0, 0.01);
+        assert_near(panel.left(), if width < 320.0 { 8.0 } else { 20.0 }, 0.01);
+    }
+    assert!(stage.is_at_rest());
+}
