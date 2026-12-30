@@ -12,6 +12,7 @@ class PressGate extends InheritedWidget {
   const PressGate({
     super.key,
     required ValueListenable<bool> this.isShut,
+    required this.allowsPress,
     required this.isKnownByName,
     required super.child,
   });
@@ -19,7 +20,11 @@ class PressGate extends InheritedWidget {
   /// Lets everything through, whatever stands around it.
   const PressGate.none({super.key, required super.child})
     : isShut = null,
+      allowsPress = null,
       isKnownByName = false;
+
+  /// Where the group cuts its controls off, a press ends too. The point is in window coordinates.
+  final bool Function(BuildContext context, Offset point)? allowsPress;
 
   /// It may change while other widgets are built or laid out.
   final ValueListenable<bool>? isShut;
@@ -36,7 +41,9 @@ class PressGate extends InheritedWidget {
 
   @override
   bool updateShouldNotify(PressGate before) =>
-      isShut != before.isShut || isKnownByName != before.isKnownByName;
+      isShut != before.isShut ||
+      allowsPress != before.allowsPress ||
+      isKnownByName != before.isKnownByName;
 
   /// A Button may already be built when the Input shuts the gate. Read it again when the semantics are made.
   Widget announce({required bool disabled, required Widget child}) =>

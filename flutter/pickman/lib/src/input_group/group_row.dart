@@ -58,6 +58,12 @@ class GroupRow extends MultiChildRenderObjectWidget {
   /// That of the frame, at which a row that is too long is cut off.
   final double radius;
 
+  /// For a press already on its way to a Button, or brought to one beside the point that was pressed.
+  static bool allowsPress(BuildContext context, Offset point) {
+    final row = context.findAncestorRenderObjectOfType<_RenderGroupRow>()!;
+    return !row._isCut || row._frame.contains(row.globalToLocal(point));
+  }
+
   @override
   RenderObject createRenderObject(BuildContext context) =>
       _RenderGroupRow(this, Directionality.of(context));
@@ -297,9 +303,17 @@ class _RenderGroupRow extends RenderBox
   double? computeDistanceToActualBaseline(TextBaseline baseline) =>
       defaultComputeDistanceToFirstActualBaseline(baseline);
 
+  RRect get _frame => RRect.fromRectAndRadius(
+    Offset.zero & size,
+    Radius.circular(_row.radius),
+  ).scaleRadii();
+
   @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      defaultHitTestChildren(result, position: position);
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    // Where the frame cuts the row off, let neither the Button nor the ground behind it take the press.
+    if (_isCut && !_frame.contains(position)) return true;
+    return defaultHitTestChildren(result, position: position);
+  }
 
   /// Whether the row is longer than its room.
   var _isCut = false;
@@ -327,7 +341,7 @@ class _RenderGroupRow extends RenderBox
       needsCompositing,
       offset,
       frame,
-      RRect.fromRectAndRadius(frame, Radius.circular(_row.radius)).scaleRadii(),
+      _frame,
       defaultPaint,
       oldLayer: _clip.layer,
     );

@@ -179,7 +179,8 @@ class _PressableState extends State<Pressable> with FocusFromKey {
   /// know only where it stood when the pointer went down.
   bool _isInArea(Offset position) {
     final object = context.findRenderObject()! as RenderPressArea;
-    return object.area.contains(object.globalToLocal(position));
+    return object.area.contains(object.globalToLocal(position)) &&
+        (_gate.allowsPress?.call(context, position) ?? true);
   }
 
   void _press() {
@@ -205,7 +206,8 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     setState(() {
       _pointer = event.pointer;
       _position = event.position;
-      _isInside = _counts = true;
+      _isInside = _counts =
+          _gate.allowsPress?.call(context, event.position) ?? true;
     });
     if (_gate.isShut != null) _follow(event.pointer);
   }

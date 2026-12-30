@@ -289,6 +289,7 @@ class _Dependent extends StatelessWidget {
         isKnown: isDisabled,
         child: PressGate(
           isShut: input.isShut,
+          allowsPress: GroupRow.allowsPress,
           isKnownByName: isKnownByName,
           child: FieldScope(disabled: isDisabled, child: child),
         ),
