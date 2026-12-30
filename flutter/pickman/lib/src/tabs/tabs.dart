@@ -110,36 +110,39 @@ class _PmTabsState extends State<PmTabs> {
       for (final PmTabsItem(:value, :disabled) in items)
         (value: value, disabled: disabled),
     ]);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // The panel is as wide as the parent allows, and the list as wide as its tabs.
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          heightFactor: 1,
-          child: GroupFocus(
-            entries: entries,
-            direction: GroupDirection.row,
-            chosen: [if (chosen != null) entries[chosen].id],
-            onMove: _choose,
-            builder: (context, group) =>
-                Part('list', child: _list(look, chosen, entries, group)),
-          ),
-        ),
-        if (chosen != null) ...[
-          SizedBox(height: look.rootGap()),
-          Part(
-            'panel/${items[chosen].value}',
-            child: _Panel(
-              look: look,
-              value: items[chosen].value,
-              label: items[chosen].label,
-              child: items[chosen].content,
+    return Part(
+      'root',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The panel is as wide as the parent allows, and the list as wide as its tabs.
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            heightFactor: 1,
+            child: GroupFocus(
+              entries: entries,
+              direction: GroupDirection.row,
+              chosen: [if (chosen != null) entries[chosen].id],
+              onMove: _choose,
+              builder: (context, group) =>
+                  Part('list', child: _list(look, chosen, entries, group)),
             ),
           ),
+          if (chosen != null) ...[
+            SizedBox(height: look.rootGap()),
+            Part(
+              'panel/${items[chosen].value}',
+              child: _Panel(
+                look: look,
+                value: items[chosen].value,
+                label: items[chosen].label,
+                child: items[chosen].content,
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 

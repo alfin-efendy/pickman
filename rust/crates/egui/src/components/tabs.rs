@@ -97,6 +97,7 @@ impl<'a> Tabs<'a> {
             }
             answer
         });
+        mark(ui, "root", id.with("root"), shown.response.rect);
         shown.inner
     }
 
