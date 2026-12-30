@@ -12,8 +12,15 @@ export const canHaveFocus = (element: HTMLElement): boolean =>
   !element.closest("[inert]") &&
   element.checkVisibility({ visibilityProperty: true })
 
+const FOCUSABLE =
+  "a[href], button, input, select, textarea, summary, iframe, audio[controls], video[controls], [tabindex], [contenteditable]"
+
+/** The first thing in an area that Tab goes to. */
+export const firstInOrder = (area: HTMLElement): HTMLElement | undefined =>
+  [...area.querySelectorAll<HTMLElement>(FOCUSABLE)].find((one) => one.tabIndex >= 0 && canHaveFocus(one))
+
 /** What has the focus on the page around an element, or null when nobody has it. */
-function focusedAround(element: Element): Element | null {
+export function focusedAround(element: Element): Element | null {
   const root = element.getRootNode() as Document | ShadowRoot
   const { activeElement, body } = element.ownerDocument
   const there = root.activeElement ?? activeElement

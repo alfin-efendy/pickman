@@ -10,7 +10,7 @@ A small panel with controls that belong to its trigger.
 
 ### Svelte
 
-Not built yet.
+Its example is missing: `web/gallery/src/components/popover/example.svelte`.
 
 ### Dart
 
