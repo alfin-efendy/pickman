@@ -75,8 +75,14 @@ fn tab_goes_by_the_buttons_that_are_there_in_this_very_frame() {
         // The one that has the focus goes, in the frame of the key.
         (All, Without("A"), "A", "B"),
         (All, Without("B"), "B", "Input"),
+        (All, NoneBefore, "A", "Input"),
+        (All, NoneBefore, "B", "Input"),
     ];
     let back = [
+        (All, NoneBefore, "A", "Before"),
+        (All, NoneBefore, "B", "Before"),
+        (All, Disabled("B"), "B", "A"),
+        (All, Without("B"), "B", "A"),
         (All, All, "Input", "B"),
         (All, All, "A", "Before"),
         (All, All, "C", "Input"),

@@ -276,10 +276,9 @@ impl<'a> InputGroup<'a> {
             let rows = ids.map(|id| id.with("row"));
             let mut start = child(ui, rows[0]);
             let [start_buttons, end_buttons] = buttons;
-            let start_buttons = start_buttons.map(|draw| {
-                let late = DrawnLate::stand_here(&start, ids[0].with("in the order"));
-                (late, draw)
-            });
+            // Even when the whole row has gone, Tab may be leaving one of its Buttons in this frame.
+            let late = (has_buttons[0] || !row.widths[0].is_empty())
+                .then(|| DrawnLate::stand_here(&start, ids[0].with("in the order")));
 
             let left = rect.left() + sides[0].width();
             let right = (rect.right() - sides[1].width()).max(left);
@@ -336,9 +335,11 @@ impl<'a> InputGroup<'a> {
                 beside().show(ui, |ui| ButtonRoom::show(ui, most, whose, row)).1
             };
             let mut widths = [Vec::new(), Vec::new()];
-            if let Some((late, draw)) = start_buttons {
+            if let Some(late) = late {
                 let input = takes_focus.map(|input| input.id);
-                widths[0] = late.show(&mut start, input, |ui| show_buttons(ui, 0, draw));
+                widths[0] = late.show(&mut start, input, |ui| {
+                    start_buttons.map_or_else(Vec::new, |draw| show_buttons(ui, 0, draw))
+                });
             }
             draw_side(&mut child(ui, ids[1]), 1);
             let mut end = child(ui, rows[1]);

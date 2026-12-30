@@ -138,8 +138,23 @@ impl DrawnLate {
         let now = focused(ctx);
         let is_back = self.way == Some(FocusDirection::Previous);
         let is_gone = |id: &Id| self.last.contains(id) && !stops.contains(id);
-        if let Some(gone) = now.filter(is_gone) {
-            if !is_back {
+        let departure = if is_back { now.or(self.from) } else { now };
+        if let Some(gone) = departure.filter(is_gone) {
+            if is_back {
+                // The step back was scheduled before the row. A Button that still stands before the missing one
+                // takes precedence over the control outside the group.
+                let earlier = self.last.iter().take_while(|stop| **stop != gone);
+                if let Some(wanted) = earlier.filter(|stop| stops.contains(stop)).last() {
+                    // egui drops the focus when the Button is disabled. Let the stand-in leave in its place.
+                    let from = now.unwrap_or_else(|| {
+                        ctx.memory_mut(|memory| memory.request_focus(self.id));
+                        self.id
+                    });
+                    stand(ctx, *wanted, layer);
+                    step_back(ctx, from, layer);
+                    ctx.request_repaint();
+                }
+            } else {
                 let mut behind = self.last.iter().skip_while(|stop| **stop != gone);
                 let next = behind.find(|stop| self.way.is_some() && stops.contains(stop));
                 ctx.memory_mut(|memory| {
