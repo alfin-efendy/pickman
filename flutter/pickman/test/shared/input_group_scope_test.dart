@@ -254,6 +254,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a moving group keeps its movement only for the same Input', (
+    tester,
+  ) async {
+    final key = GlobalKey();
+    Widget at(Alignment place, PmInput input) => page(
+      Align(
+        key: ValueKey(place),
+        alignment: place,
+        child: SizedBox(width: 400, child: Group(input, key: key)),
+      ),
+    );
+    await tester.pumpWidget(at(Alignment.topLeft, limit));
+    final x = tester.getTopLeft(control).dx;
+    await tester.pumpWidget(at(Alignment.topLeft, wrong));
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(tester.getTopLeft(control).dx - x, closeTo(-6, 0.01));
+    await tester.pumpWidget(at(Alignment.bottomLeft, wrong));
+    expect(tester.getTopLeft(control).dx - x, closeTo(-6, 0.01));
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(tester.getTopLeft(control).dx - x, closeTo(6, 0.01));
+    await tester.pumpWidget(
+      at(
+        Alignment.topLeft,
+        const PmInput(key: ValueKey('other'), label: 'Other', invalid: true),
+      ),
+    );
+    expect(tester.getTopLeft(control).dx, x);
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(tester.getTopLeft(control).dx, x);
+    expect(state(tester).input.hasError, isTrue);
+  });
+
   testWidgets('an Input that comes before the old one goes is another one', (
     tester,
   ) async {

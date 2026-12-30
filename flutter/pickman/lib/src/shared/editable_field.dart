@@ -179,13 +179,10 @@ class _EditableFieldState extends State<EditableField>
   }
 
   @override
-  void deactivate() {
-    _group?.leave(this);
-    super.deactivate();
-  }
-
-  @override
   void dispose() {
+    // Deactivation alone may just move the group with this same Input. A different group is handled
+    // in didChangeDependencies, and a replacement Input tells the group itself.
+    _group?.leave(this);
     _focus.removeListener(_changed);
     if (UndoManager.client == _noHistory) UndoManager.client = null;
     _own?.dispose();
