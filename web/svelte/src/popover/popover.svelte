@@ -93,7 +93,10 @@
   })
 
   $effect(() => {
-    if (!found?.["trigger"]) report(`Popover "${label}"`, "it has no <PopoverTrigger>, so it stands nowhere.")
+    const name = `Popover "${label}"`
+    if (!found?.["trigger"]) report(name, "it has no <PopoverTrigger>, so it stands beside nothing.")
+    else if (!hadControl)
+      report(name, "nothing in its <PopoverTrigger> opens it. Put a Button of the kit there.")
   })
 </script>
 
@@ -103,12 +106,7 @@
   style:--pm-panel-edge="{popoverNumbers.edgeDistance}px"
 >
   <Contents owner="Popover" bind:found {children} />
-  <div
-    bind:this={element}
-    data-part="trigger"
-    class="pm-popover-trigger"
-    style:anchor-name={trigger.anchor}
-  >
+  <div bind:this={element} data-part="trigger" class="pm-popover-trigger" style:anchor-name={trigger.anchor}>
     {@render found?.["trigger"]?.()}
   </div>
   <Panel

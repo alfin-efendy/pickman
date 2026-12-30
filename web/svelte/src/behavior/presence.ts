@@ -24,7 +24,8 @@ export type Movement = { readonly mover: Mover; readonly passage: Passage }
 export type Phase = "entering" | "open" | "leaving" | "gone"
 
 /** Where a mover stands before the first movement. */
-export const startOf = ({ opens, closes }: Passage, isOpen: boolean): number => (isOpen ? opens.to : closes.to)
+export const startOf = ({ opens, closes }: Passage, isOpen: boolean): number =>
+  isOpen ? opens.to : closes.to
 
 export class Presence {
   readonly #isOpen: () => boolean

@@ -12,7 +12,7 @@
   <Popover bind:open label="Settings">
     <PopoverTrigger><Button label="Settings" /></PopoverTrigger>
     <PopoverContent>
-      <div style="display: flex; gap: 8px">
+      <div style="display: flex; gap: var(--pm-space-s8)">
         <Button label="Reset" variant="outline" size="sm" />
         <Button label="Apply" size="sm" onPress={() => (open = false)} />
       </div>

@@ -12,6 +12,15 @@ declare const stage: Stage
 
 export const TIMES = 200
 
+/** It closes in three ways, one after another. */
+const WAYS = 3
+
+/**
+ * How often it opens before anything is counted: what is made once and kept is no leak. The last time it
+ * closes in the same way as the last of the 200, because a browser holds on to what had the focus last.
+ */
+export const BEFORE = WAYS + (TIMES % WAYS)
+
 /** Whether something on a page opens: every contract calls that option by this name. */
 export const opens = ({ asked: { contract } }: Exhibit): boolean => Object.hasOwn(contract.options, "open")
 
@@ -53,7 +62,14 @@ const openAndClose = (page: Page, times: number) =>
         ;(document.activeElement ?? document.body).dispatchEvent(key)
       },
       () => {
-        const given = { bubbles: true, composed: true, pointerType: "mouse", isPrimary: true, clientX: 1, clientY: 1 }
+        const given = {
+          bubbles: true,
+          composed: true,
+          pointerType: "mouse",
+          isPrimary: true,
+          clientX: 1,
+          clientY: 1,
+        }
         const there = document.elementFromPoint(1, 1) ?? document.body
         for (const name of ["pointerdown", "pointerup", "click"])
           there.dispatchEvent(new PointerEvent(name, given))
@@ -71,24 +87,23 @@ const openAndClose = (page: Page, times: number) =>
   }, times)
 
 /** What there is more or less of when a panel has opened and closed 200 times. An empty list: nothing. */
-export async function leaksOf(browser: Browser, exhibit: Exhibit, times = TIMES): Promise<string[]> {
+export async function leaksOf(browser: Browser, exhibit: Exhibit): Promise<string[]> {
   const { with: given, ...example } = exhibit.example
   const closed = { ...exhibit, example: { ...example, with: { ...given, open: false } } }
   try {
     return await openAlone(browser, closed, {}, async (page) => {
       const session = await page.context().newCDPSession(page)
       await session.send("Performance.enable")
-      // What is made once and kept is no leak.
-      const wrong = await openAndClose(page, 3)
+      const wrong = await openAndClose(page, BEFORE)
       if (wrong !== undefined) return [wrong]
       const before = await count(page, session)
-      await openAndClose(page, times)
+      await openAndClose(page, TIMES)
       const after = await count(page, session)
       const names = Object.keys(before) as (keyof Counts)[]
       return [
         ...names
           .filter((name) => after[name] !== before[name])
-          .map((name) => `it had ${before[name]} ${name}, and has ${after[name]} after ${times} openings`),
+          .map((name) => `it had ${before[name]} ${name}, and has ${after[name]} after ${TIMES} openings`),
         ...(await breaksIn(page)),
       ]
     })

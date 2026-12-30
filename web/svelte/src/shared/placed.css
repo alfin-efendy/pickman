@@ -170,7 +170,11 @@
 
     &[data-align="end"] {
       top: var(--pm-panel-edge);
-      bottom: clamp(var(--pm-panel-edge) + var(--pm-panel-below), anchor(bottom), 100% - var(--pm-panel-edge));
+      bottom: clamp(
+        var(--pm-panel-edge) + var(--pm-panel-below),
+        anchor(bottom),
+        100% - var(--pm-panel-edge)
+      );
     }
 
     &[data-align="center"] {

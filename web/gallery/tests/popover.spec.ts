@@ -5,7 +5,19 @@ import type { Page } from "@playwright/test"
 
 import { transitionAt, type Timed } from "../../svelte/src/behavior/spring"
 import { popoverMotion } from "../../svelte/src/popover/look"
-import { boxOf, draw, events, expect, FINGER, finger, middleOf, set, settle, test, wait } from "./controls/controls"
+import {
+  boxOf,
+  draw,
+  events,
+  expect,
+  FINGER,
+  finger,
+  middleOf,
+  set,
+  settle,
+  test,
+  wait,
+} from "./controls/controls"
 import { timesHeard } from "./controls/heard"
 import { wholeLine, lineAround } from "./controls/pixels"
 import { test as onGallery } from "./gallery-server"
@@ -91,16 +103,23 @@ test.describe("where a panel stands", () => {
   for (const side of SIDES)
     test(`beside its trigger, along its start, its middle or its end: ${side}`, async ({ open }) => {
       for (const align of ["start", "center", "end"] as const)
-        await open("a-popover", { window: WINDOW, with: { open: true, side, align, left: 250 } }, async (page) => {
-          const { panel, trigger } = await expectInPlace(page, side)
-          const [from, to] = side === "top" || side === "bottom" ? (["left", "right"] as const) : (["top", "bottom"] as const)
-          const along = {
-            start: panel[from] - trigger[from],
-            center: (panel[from] + panel[to] - trigger[from] - trigger[to]) / 2,
-            end: panel[to] - trigger[to],
-          }
-          expect(near(along[align], 0), `${align} is off by ${along[align]}`).toBe(true)
-        })
+        await open(
+          "a-popover",
+          { window: WINDOW, with: { open: true, side, align, left: 250 } },
+          async (page) => {
+            const { panel, trigger } = await expectInPlace(page, side)
+            const [from, to] =
+              side === "top" || side === "bottom"
+                ? (["left", "right"] as const)
+                : (["top", "bottom"] as const)
+            const along = {
+              start: panel[from] - trigger[from],
+              center: (panel[from] + panel[to] - trigger[from] - trigger[to]) / 2,
+              end: panel[to] - trigger[to],
+            }
+            expect(near(along[align], 0), `${align} is off by ${along[align]}`).toBe(true)
+          },
+        )
     })
 
   test("along the end of its trigger on the left, where one reads from right to left", async ({ open }) => {
@@ -140,7 +159,12 @@ test.describe("where a panel stands", () => {
             const [from, to] = isUpright ? (["left", "right"] as const) : (["top", "bottom"] as const)
             const length = isUpright ? WINDOW.width : WINDOW.height
             // Only what does not fit is moved: the end of a trigger may have room for it.
-            const own = align === "start" ? trigger[from] : align === "end" ? trigger[to] - (panel[to] - panel[from]) : (trigger[from] + trigger[to] - panel[to] + panel[from]) / 2
+            const own =
+              align === "start"
+                ? trigger[from]
+                : align === "end"
+                  ? trigger[to] - (panel[to] - panel[from])
+                  : (trigger[from] + trigger[to] - panel[to] + panel[from]) / 2
             const least = APART
             const most = length - APART - (panel[to] - panel[from])
             const wanted = Math.min(Math.max(own, least), most)
@@ -164,26 +188,34 @@ test.describe("where a panel stands", () => {
       ["bottom", 260, "top"],
       ["top", 260, "top"],
     ] as const)
-      await open("a-popover", { window: WINDOW, with: { open: true, side, top, height: 900 } }, async (page) => {
-        const { panel, trigger } = await expectInPlace(page, longer)
-        const room = longer === "top" ? trigger.top : WINDOW.height - trigger.bottom
-        expect(near(panel.height, room - 2 * APART)).toBe(true)
-        const scrolled = await page.evaluate(() => {
-          const panel = stage.partCalled("panel")!
-          panel.scrollTop = 1e6
-          return [panel.scrollTop + panel.clientHeight, panel.scrollHeight]
-        })
-        expect(near(scrolled[0]!, scrolled[1]!)).toBe(true)
-        expect(scrolled[1]).toBeGreaterThan(900)
-      })
+      await open(
+        "a-popover",
+        { window: WINDOW, with: { open: true, side, top, height: 900 } },
+        async (page) => {
+          const { panel, trigger } = await expectInPlace(page, longer)
+          const room = longer === "top" ? trigger.top : WINDOW.height - trigger.bottom
+          expect(near(panel.height, room - 2 * APART)).toBe(true)
+          const scrolled = await page.evaluate(() => {
+            const panel = stage.partCalled("panel")!
+            panel.scrollTop = 1e6
+            return [panel.scrollTop + panel.clientHeight, panel.scrollHeight]
+          })
+          expect(near(scrolled[0]!, scrolled[1]!)).toBe(true)
+          expect(scrolled[1]).toBeGreaterThan(900)
+        },
+      )
   })
 
   test("on the left and on the right in the whole height of the window, and no higher", async ({ open }) => {
     for (const side of ["left", "right"] as const)
-      await open("a-popover", { window: WINDOW, with: { open: true, side, left: 250, height: 900 } }, async (page) => {
-        const { panel } = await expectInPlace(page, side)
-        expect(near(panel.height, WINDOW.height - 2 * APART)).toBe(true)
-      })
+      await open(
+        "a-popover",
+        { window: WINDOW, with: { open: true, side, left: 250, height: 900 } },
+        async (page) => {
+          const { panel } = await expectInPlace(page, side)
+          expect(near(panel.height, WINDOW.height - 2 * APART)).toBe(true)
+        },
+      )
   })
 
   test("no wider than its contract says, nor than a narrow window", async ({ open }) => {
@@ -233,7 +265,9 @@ test.describe("where a panel stands", () => {
 })
 
 test.describe("a panel stays at its trigger", () => {
-  test("while the page scrolls, also out of the window, and changes its side on the way", async ({ open }) => {
+  test("while the page scrolls, also out of the window, and changes its side on the way", async ({
+    open,
+  }) => {
     const given = { open: true, top: 300, page: 3000 }
     await open("a-popover", { window: WINDOW, with: given }, async (page) => {
       const scrollTo = async (y: number) => {
@@ -454,7 +488,9 @@ test.describe("how a panel moves", () => {
     })
   })
 
-  test("only by its opacity under reduced motion, also when that is turned on on its way", async ({ open }) => {
+  test("only by its opacity under reduced motion, also when that is turned on on its way", async ({
+    open,
+  }) => {
     await open("a-popover", { window: WINDOW, with: {} }, async (page) => {
       await press(page, "control")
       await wait(page, 32)
@@ -794,7 +830,9 @@ test.describe("the focus", () => {
     })
   })
 
-  test("returns to the trigger when the application closes the panel, which tells nothing", async ({ open }) => {
+  test("returns to the trigger when the application closes the panel, which tells nothing", async ({
+    open,
+  }) => {
     await open("a-popover", { window: WINDOW, with: {} }, async (page) => {
       await press(page, "control")
       await settle(page)
@@ -902,7 +940,22 @@ test.describe("a panel stands apart from its trigger", () => {
     })
   })
 
-  test("nothing on the page lies over it, nor cuts it off, also after it was moved there", async ({ open }) => {
+  test("its trigger ends with an ellipsis where a parent is too narrow, as it would alone", async ({ open }) => {
+    await open("a-popover", { window: WINDOW, with: { open: true } }, async (page) => {
+      const { width } = await boxOf(page, "control")
+      await page.evaluate(() => (document.querySelector<HTMLElement>(".place")!.style.width = "60px"))
+      await draw(page)
+      expect(width).toBeGreaterThan(80)
+      expect((await boxOf(page, "control")).width).toBe(60)
+      const label = page.locator("[data-part=control] [data-part=label]")
+      expect(await label.evaluate((one) => one.scrollWidth > one.clientWidth)).toBe(true)
+      await expectInPlace(page, "bottom")
+    })
+  })
+
+  test("nothing on the page lies over it, nor cuts it off, also after it was moved there", async ({
+    open,
+  }) => {
     await open("a-popover", { window: WINDOW, with: { open: true, top: 100, area: 260 } }, async (page) => {
       const isInFront = () =>
         page.evaluate(() => {
@@ -929,7 +982,10 @@ test.describe("a panel stands apart from its trigger", () => {
 
 onGallery.describe("a page from a server", () => {
   onGallery("shows an open panel in its place before a script runs", async ({ browser, gallery }) => {
-    const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1000, height: 900 } })
+    const context = await browser.newContext({
+      javaScriptEnabled: false,
+      viewport: { width: 1000, height: 900 },
+    })
     const page = await context.newPage()
     await page.goto(`${gallery}/popover`)
     for (const name of ["bottom", "top", "right", "left"] as const) {
@@ -973,4 +1029,19 @@ onGallery.describe("a page from a server", () => {
     await expect(reset).toBeFocused()
     expect(await place()).toEqual([true, true])
   })
+})
+
+onGallery("a Popover that nothing can open is told in development builds", async ({ page, gallery }) => {
+  const told: string[] = []
+  page.on("console", (line) => line.type() === "warning" && told.push(line.text()))
+  await page.route("**/trial", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html><title>trial</title><body></body>" }),
+  )
+  await page.goto(`${gallery}/trial`)
+  await page.evaluate((path) => import(path), "/tests/controls/popovers-in-development.ts")
+  await expect(page.getByRole("button")).toHaveCount(1)
+  expect(told.sort()).toEqual([
+    'pickman: Popover "A text": nothing in its <PopoverTrigger> opens it. Put a Button of the kit there.',
+    'pickman: Popover "Alone": it has no <PopoverTrigger>, so it stands beside nothing.',
+  ])
 })

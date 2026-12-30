@@ -45,6 +45,8 @@ for (const exhibit of [...around, ...examples]) {
 
 for (const name of new Set(examples.filter(opens).map(({ page }) => page)))
   test(`${name}: leaves nothing behind after 200 openings`, async ({ browser }) => {
+    // Half a minute on a machine that does nothing else.
+    test.setTimeout(120_000)
     const exhibit = openedOf(examples.filter(({ page }) => page === name))
     expect(exhibit, "an example beside the first one, whose options can be set").toBeDefined()
     expect(await leaksOf(browser, exhibit!)).toEqual([])

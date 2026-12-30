@@ -1,7 +1,10 @@
 // Trial pages for the sweep that opens and closes a panel 200 times: each leaves one thing behind.
 
-import { leaksOf, openedOf, opens, TIMES } from "./leaks"
+import { BEFORE, leaksOf, openedOf, opens, TIMES } from "./leaks"
 import { expect, test } from "./trial/trial"
+
+// Each opens 200 times, in a page that draws.
+test.describe.configure({ mode: "parallel", timeout: 120_000 })
 
 test.describe("a panel leaves something behind", () => {
   test("a listener for each opening, on the window", async ({ browser, trial }) => {
@@ -15,7 +18,7 @@ test.describe("a panel leaves something behind", () => {
   test("a timer that is still to come", async ({ browser, trial }) => {
     const opens = () => void setTimeout(() => {}, 1e9)
     expect(await leaksOf(browser, trial({ opens }))).toEqual([
-      "it had 3 timers, and has 203 after 200 openings",
+      `it had ${BEFORE} timers, and has ${BEFORE + TIMES} after 200 openings`,
     ])
   })
 
@@ -42,7 +45,9 @@ test.describe("a panel leaves something behind", () => {
       void requestAnimationFrame(function frame() {
         requestAnimationFrame(frame)
       })
-    expect(await leaksOf(browser, trial({ opens }))).toEqual(["something still moves 10 s after it has opened"])
+    expect(await leaksOf(browser, trial({ opens }))).toEqual([
+      "something still moves 10 s after it has opened",
+    ])
   })
 })
 
