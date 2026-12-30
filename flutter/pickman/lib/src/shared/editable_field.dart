@@ -287,40 +287,37 @@ class _EditableFieldState extends State<EditableField>
   /// The text, with the placeholder below it while there is none.
   Widget _content(BuildContext context) {
     final EditableField(:rows, :look, :placeholder) = widget;
-    // The parent of the text, so that no letter builds the frame again.
-    return ListenableBuilder(
-      listenable: _text,
-      builder: (context, editable) => Stack(
-        children: [
-          if (placeholder != null && _text.text.isEmpty)
-            ExcludeSemantics(
-              child: Part(
-                'placeholder',
-                child: Text(
-                  placeholder,
-                  style: look.placeholder.style.copyWith(
-                    color: look.placeholderColor,
-                  ),
-                  maxLines: rows?.most ?? 1,
-                  softWrap: rows != null,
-                  overflow: TextOverflow.clip,
+    final editable = _editable(context);
+    return Stack(
+      children: [
+        if (placeholder != null && _text.text.isEmpty)
+          ExcludeSemantics(
+            child: Part(
+              'placeholder',
+              child: Text(
+                placeholder,
+                style: look.placeholder.style.copyWith(
+                  color: look.placeholderColor,
                 ),
+                maxLines: rows?.most ?? 1,
+                softWrap: rows != null,
+                overflow: TextOverflow.clip,
               ),
             ),
-          editable!,
-          // The focus belongs to the whole control, so the text itself cannot stand in a part of its own:
-          // the part lies on it, where it can be seen and pressed.
-          const Positioned.fill(
-            child: IgnorePointer(child: Part('text', child: SizedBox.expand())),
           ),
-        ],
-      ),
-      child: rows?.most == 1
-          ? ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: look.text.lineAt(context)),
-              child: _editable(context),
-            )
-          : _editable(context),
+        if (rows?.most == 1)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: look.text.lineAt(context)),
+            child: editable,
+          )
+        else
+          editable,
+        // The focus belongs to the whole control, so the text itself cannot stand in a part of its own:
+        // the part lies on it, where it can be seen and pressed.
+        const Positioned.fill(
+          child: IgnorePointer(child: Part('text', child: SizedBox.expand())),
+        ),
+      ],
     );
   }
 
