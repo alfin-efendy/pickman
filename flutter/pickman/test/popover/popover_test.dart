@@ -14,134 +14,14 @@ import 'package:pickman/src/shared/panel_stack.dart';
 import 'package:pickman/src/shared/placed.dart';
 
 import '../shared/stage.dart';
+import 'application.dart';
 
-const light = PmColors.light;
-const ms40 = Duration(milliseconds: 40);
-const ms60 = Duration(milliseconds: 60);
-
-/// Holds whether a Popover is open, as an application does.
-class Setting extends StatefulWidget {
-  const Setting({
-    super.key,
-    this.open = false,
-    this.takes = true,
-    this.name = 'Settings',
-    this.content = const _Controls(),
-    this.side = PmPopoverSide.bottom,
-    this.align = PmPopoverAlign.start,
-    this.hasTrigger = true,
-    this.focusNode,
-  });
-
-  final bool open;
-
-  /// Whether the application takes what the Popover says.
-  final bool takes;
-
-  final String name;
-  final Widget content;
-  final PmPopoverSide side;
-  final PmPopoverAlign align;
-  final bool hasTrigger;
-  final FocusNode? focusNode;
-
-  @override
-  State<Setting> createState() => SettingState();
-}
-
-class SettingState extends State<Setting> {
-  late bool open = widget.open;
-
-  /// Every value that the Popover has told.
-  final told = <bool>[];
-
-  void set({required bool open}) => setState(() => this.open = open);
-
-  @override
-  Widget build(BuildContext context) => PmPopover(
-    open: open,
-    onOpenChange: (value) {
-      told.add(value);
-      if (widget.takes) setState(() => open = value);
-    },
-    trigger: widget.hasTrigger
-        ? PmButton(label: widget.name, focusNode: widget.focusNode)
-        : const SizedBox(width: 10, height: 10),
-    label: '${widget.name} panel',
-    content: widget.content,
-    side: widget.side,
-    align: widget.align,
-  );
-}
-
-class _Controls extends StatelessWidget {
-  const _Controls();
-
-  @override
-  Widget build(BuildContext context) => const Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      PmButton(label: 'Reset'),
-      PmButton(label: 'Apply'),
-    ],
-  );
-}
-
-/// What a page has beside the Popover, which tells its press.
-class Beside extends StatelessWidget {
-  const Beside(this.label, this.told, {super.key, this.size = PmButtonSize.md});
-
-  final String label;
-  final List<String> told;
-  final PmButtonSize size;
-
-  @override
-  Widget build(BuildContext context) =>
-      PmButton(label: label, size: size, onPress: () => told.add(label));
-}
-
-/// A box that asks the Popover for a size of its own.
-Widget box(double width, double height) =>
-    SizedBox(width: width, height: height);
-
-/// An application with a Navigator, whose page holds [child].
-Widget page(
-  Widget child, {
-  bool reduced = false,
-  PmMode mode = PmMode.light,
-  PmPrimary? primary,
-  TextDirection direction = TextDirection.ltr,
-  GlobalKey<NavigatorState>? navigator,
-}) => PmTheme(
-  mode: mode,
-  primary: primary,
-  motion: reduced ? PmMotionSetting.reduced : PmMotionSetting.system,
-  child: WidgetsApp(
-    navigatorKey: navigator,
-    color: light.background,
-    builder: (_, child) =>
-        Directionality(textDirection: direction, child: child!),
-    pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
-      settings: settings,
-      transitionDuration: Duration.zero,
-      reverseTransitionDuration: Duration.zero,
-      pageBuilder: (context, _, _) => builder(context),
-    ),
-    home: child,
-  ),
-);
-
-/// [child] with its upper left corner at a point of the window.
-Widget at(double left, double top, Widget child) => Stack(
-  children: [Positioned(left: left, top: top, child: child)],
-);
+export 'application.dart';
 
 void main() {
   SettingState setting(WidgetTester tester) =>
       tester.state(find.byType(Setting));
 
-  Finder button(String label) =>
-      find.byWidgetPredicate((one) => one is PmButton && one.label == label);
   final trigger = button('Settings');
 
   /// The panel on the screen, as large as it is drawn now.
@@ -174,11 +54,6 @@ void main() {
     await press(tester, trigger);
     await tester.pumpAndSettle();
     expect(isThere(), isTrue);
-  }
-
-  Future<void> escape(WidgetTester tester) async {
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
   }
 
   group('its look', () {
@@ -257,7 +132,7 @@ void main() {
       );
       await open(tester);
       final corner = panel(tester).topLeft;
-      await escape(tester);
+      await pressEscape(tester);
       expect(
         [opacity(tester), panel(tester).size],
         [1.0, const Size(200, 100)],
@@ -475,7 +350,7 @@ void main() {
         ),
       );
       await open(tester);
-      await escape(tester);
+      await pressEscape(tester);
       await tester.pump(ms40);
       expect(isThere(), isTrue);
       await tester.tap(button('Other'), warnIfMissed: false);
@@ -498,7 +373,7 @@ void main() {
         ),
       );
       await open(tester);
-      await escape(tester);
+      await pressEscape(tester);
       await tester.pump(ms40);
       expect(isThere(), isTrue);
       await tester.tapAt(
@@ -874,7 +749,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        page(Center(child: Setting(content: const _Controls()))),
+        page(Center(child: Setting(content: const Controls()))),
       );
       await tab(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -1047,7 +922,7 @@ void main() {
 
   group('the focus', () {
     /// Two Buttons around the trigger.
-    Widget three(List<String> pressed, {Widget content = const _Controls()}) =>
+    Widget three(List<String> pressed, {Widget content = const Controls()}) =>
         page(
           Column(
             children: [
@@ -1069,7 +944,7 @@ void main() {
       await open(tester);
       expect(focused(tester), 'Reset');
       expect(ringOf(button('Reset')), isNull);
-      await escape(tester);
+      await pressEscape(tester);
       await tester.pumpAndSettle();
       expect(focused(tester), 'Settings');
       expect(ringOf(trigger), isNotNull, reason: 'a key brought it back');
@@ -1191,7 +1066,7 @@ void main() {
       await tester.pumpAndSettle();
       await tab(tester);
       expect(focused(tester), 'Apply');
-      await escape(tester);
+      await pressEscape(tester);
       await tester.pumpAndSettle();
       expect([isThere(), focused(tester)], [isFalse, 'Settings']);
       semantics.dispose();
@@ -1215,7 +1090,7 @@ void main() {
       await open(tester);
       other.requestFocus();
       await tester.pump();
-      await escape(tester);
+      await pressEscape(tester);
       await tester.pumpAndSettle();
       expect(isThere(), isFalse);
       expect(other.hasPrimaryFocus, isTrue);
@@ -1237,10 +1112,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       await open(tester);
-      await escape(tester);
+      await pressEscape(tester);
       await tester.pumpAndSettle();
       expect([isThere(), trigger.evaluate().length], [isFalse, 1]);
-      await escape(tester);
+      await pressEscape(tester);
       await tester.pumpAndSettle();
       expect(trigger, findsNothing);
     });
@@ -1269,7 +1144,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(button('In the dialog'));
       expect(pressed, ['In the dialog']);
-      await escape(tester);
+      await pressEscape(tester);
       await tester.pumpAndSettle();
       expect(button('In the dialog'), findsNothing);
       expect(
@@ -1279,7 +1154,7 @@ void main() {
           [true],
         ],
       );
-      await escape(tester);
+      await pressEscape(tester);
       await tester.pumpAndSettle();
       expect(isThere(), isFalse);
     });
@@ -1389,11 +1264,11 @@ void main() {
         'outer one', (tester) async {
       final semantics = tester.ensureSemantics();
       await openBoth(tester);
-      await escape(tester);
+      await pressEscape(tester);
       await tester.pumpAndSettle();
       expect(find.byType(Placed), findsOneWidget);
       expect(focusedLabel(tester), 'Inner');
-      await escape(tester);
+      await pressEscape(tester);
       await tester.pumpAndSettle();
       expect([isThere(), focusedLabel(tester)], [isFalse, 'Outer']);
       semantics.dispose();
@@ -1674,7 +1549,7 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
     expect([isAbove('One'), isAbove('Two')], [true, false]);
-    await escape(tester);
+    await pressEscape(tester);
     await tester.pumpAndSettle();
     expect(isAbove('Two'), isTrue);
     expect(called('One').open, isFalse);
@@ -1713,9 +1588,9 @@ void main() {
         page(const Center(child: Setting(open: true, takes: false))),
       );
       await tester.pumpAndSettle();
-      await escape(tester);
+      await pressEscape(tester);
       await tester.pumpAndSettle();
-      await escape(tester);
+      await pressEscape(tester);
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
       expect(isThere(), isTrue);
