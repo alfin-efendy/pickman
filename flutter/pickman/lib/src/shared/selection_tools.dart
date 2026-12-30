@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'clipboard_watch.dart';
+import 'panel_back.dart';
 import 'selection_drag.dart';
 import 'selection_layer.dart';
 import 'selection_system_menu.dart';
@@ -193,6 +195,7 @@ class SelectionToolsState extends State<SelectionTools> {
       GestureBinding.instance.pointerRouter.removeRoute(pointer, _onFinger);
     }
     _clipboard.isOn = false;
+    _back.release();
     _systemMenu.dispose();
     _drag.dispose();
     super.dispose();
@@ -351,16 +354,18 @@ class SelectionToolsState extends State<SelectionTools> {
       if (_fingers.contains(pointer) || _onTools.contains(pointer)) return;
       if (isMouse(event.kind)) return hide();
       _elsewhere[pointer] = position;
+      _followBack();
     } else if (event is PointerMoveEvent) {
       // One that goes further scrolls the page, and that takes nothing away.
       final start = _elsewhere[pointer];
       if (start != null && (position - start).distance > kTouchSlop) {
         _elsewhere.remove(pointer);
+        _followBack();
       }
     } else if (event is PointerUpEvent || event is PointerCancelEvent) {
       _onTools.remove(pointer);
       final isTap = _elsewhere.remove(pointer) != null;
-      if (isTap && event is PointerUpEvent) hide();
+      if (isTap) event is PointerUpEvent ? hide() : _followBack();
     }
   }
 
@@ -415,6 +420,22 @@ class SelectionToolsState extends State<SelectionTools> {
   bool get _isSeen =>
       _showsToolbar ||
       _hasSelection && (_view == null || _view!.start || _view!.end);
+
+  // Back on Android.
+
+  late final _back = PanelBack(hide);
+
+  /// Has Back take them away while something is on the screen. A press elsewhere takes them away too and may well be
+  /// on a button that leaves the page, which asks the page as Back does. So they do not keep that meanwhile.
+  void _followBack() {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    _isOn && _isSeen && _elsewhere.isEmpty
+        ? _back.keep(
+            routesAround(context),
+            Overlay.of(context, rootOverlay: true),
+          )
+        : _back.release();
+  }
 
   // The handles.
 
@@ -567,6 +588,7 @@ class SelectionToolsState extends State<SelectionTools> {
 
   @override
   Widget build(BuildContext context) {
+    _followBack();
     if (_systemMenu.isShown || _usesSystemMenu && _isOn) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
         _followSystemMenu();

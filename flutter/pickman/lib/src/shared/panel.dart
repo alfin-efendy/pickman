@@ -222,13 +222,7 @@ class _PanelState extends State<Panel>
     _outer = PanelScope.maybeOf(context);
     _place.standIn(context);
 
-    final routes = <ModalRoute<Object?>>[];
-    BuildContext? at = context;
-    while (at != null) {
-      final route = ModalRoute.of(at);
-      if (route != null) routes.add(route);
-      at = route?.navigator?.context;
-    }
+    final routes = routesAround(context);
     if (!listEquals(routes, _routes)) {
       _back.release();
       _watchPages(false);
