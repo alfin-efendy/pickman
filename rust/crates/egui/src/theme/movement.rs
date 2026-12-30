@@ -100,7 +100,8 @@ pub fn frame_time(ctx: &Context) -> f64 {
 }
 
 /// How many values and loops are remembered, in all windows.
-pub(crate) fn remembered_movements(ctx: &Context) -> usize {
+#[must_use]
+pub fn remembered_movements(ctx: &Context) -> usize {
     with_kit(ctx, |kit| {
         kit.movements.movements.len() + kit.movements.loops.len()
     })
