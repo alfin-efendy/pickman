@@ -29,6 +29,26 @@ test("every folder of a page is found, and of a component every example that the
   }
 })
 
+test("alone in its window, an example is open or closed as its file says, the first one too", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000)
+  const { examples } = await openGallery()
+  const written = (page: string, name: string) => {
+    const file = readFileSync(join(ROOT, "design", "gallery", `${page}.json`), "utf8")
+    return (JSON.parse(file) as Written).examples.find((one) => one.name === name)!
+  }
+  const all = examples.filter(({ asked }) => Object.hasOwn(asked.contract.options, "open"))
+  expect(all.some(({ isByHand }) => isByHand)).toBe(true)
+  for (const exhibit of all) {
+    const { page: name, example } = exhibit
+    const isOpen = await openAlone(browser, exhibit, {}, (page) =>
+      page.evaluate(() => document.querySelector(":popover-open, dialog[open]") !== null),
+    )
+    expect(isOpen, `${name}, ${example.name}`).toBe(written(name, example.name).with?.["open"] === true)
+  }
+})
+
 test("a component gets what its page gives it, in the browser and on a server", async ({
   browser,
   trial,

@@ -25,7 +25,7 @@ type Found = Omit<Exhibit, "asked"> & { contract: Contract; component: string }
 
 /** Every example of every page. The first one of a component stands in a file, and takes no options. */
 export const examples: Found[] = pages.flatMap(({ name: page, examples }) =>
-  examples.map(({ component, given, ...example }) => ({
+  examples.map(({ component, given, live: _, ...example }) => ({
     page,
     example: component === Shown ? (given as ComponentProps<typeof Shown>).example : bare(example),
     isByHand: component !== Shown,
