@@ -2,7 +2,7 @@
   // The frame of a text field: its line and its ring in every state, its width, and the movement when an error
   // appears. It draws no element itself: `children` gets what the frame needs, for the element that is it.
   //
-  //   <TextFrame motion={…} ownWidth={…} padding="…" {isFocused} {isInvalid} {isOff} style={rest.style}>
+  //   <TextFrame look="pm-input-control" motion={…} ownWidth={…} padding="…" {isFocused} {isInvalid} {isOff} style={rest.style}>
   //     {#snippet children(frame)}<input {...rest} {...frame} class="pm-input pm-input-control" />{/snippet}
   //   </TextFrame>
   //
@@ -22,6 +22,8 @@
   import { growsByItself } from "./field-sizing"
 
   type Props = {
+    /** The class that brings the look. Its variables hold the colour and the width of the line. */
+    look: string
     /** The movements of its contract, from `look.ts`. */
     motion: {
       readonly x: { readonly values: readonly number[]; readonly transition: Timed }
@@ -50,6 +52,7 @@
   }
 
   let {
+    look,
     motion,
     ownWidth,
     padding,
@@ -147,6 +150,8 @@
     style: [
       `--pm-text-frame-own-width: ${ownWidth}px`,
       `--pm-text-frame-padding: calc(${padding})`,
+      `--pm-text-frame-line: var(--${look}-line)`,
+      `--pm-text-frame-line-width: var(--${look}-line-width)`,
       `--pm-text-frame-line-fade: ${fade(motion.line.transition)}`,
       `--pm-text-frame-ring-fade: ${fade(motion.ring.transition)}`,
       lacks !== 0 && `--pm-text-frame-lacks: ${lacks}px`,

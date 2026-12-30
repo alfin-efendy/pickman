@@ -1,3 +1,11 @@
+/* The colour of the line alone fades. A `box-shadow` that fades would bring its width along, which is there at once,
+   and has to be under reduced motion. */
+@property --pm-text-frame-line {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
 @layer pickman {
   :where([data-text-frame]) {
     /* As wide as its parent allows. Its own width counts where that asks how wide it wants to be:
@@ -11,7 +19,7 @@
     /* Without an error there is a ring too, but it is clear. */
     outline-color: transparent;
     transition:
-      box-shadow var(--pm-text-frame-line-fade),
+      --pm-text-frame-line var(--pm-text-frame-line-fade),
       outline-color var(--pm-text-frame-ring-fade);
   }
 
@@ -27,6 +35,7 @@
   /* The ring fades in and out, which a ring that is taken away cannot. Said twice, it counts more than look.css.
      Where the system chooses the colours, there are no shadows, and this ring is the frame. */
   [data-text-frame][data-text-frame] {
+    box-shadow: inset 0 0 0 var(--pm-text-frame-line-width) var(--pm-text-frame-line);
     outline-style: solid;
   }
 

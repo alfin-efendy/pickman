@@ -95,7 +95,8 @@ export const test = base.extend<
     },
     { scope: "worker" },
   ],
-  served: async ({ servedBy, svelte }, use) => await use(await servedBy(svelte)),
+  // The first test of each Svelte builds the page, which takes no time from the test itself.
+  served: [async ({ servedBy, svelte }, use) => await use(await servedBy(svelte)), { timeout: 120_000 }],
   asleep: async ({ browser, served }, use) => {
     const context = await browser.newContext(userOf({}))
     const page = await openBundle(context, served.bundle, served.rendered)

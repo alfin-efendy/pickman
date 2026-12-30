@@ -113,6 +113,7 @@
   {@render field(undefined)}
 {:else}
   <TextFrame
+    look="pm-input-control"
     motion={{ x, line, ring }}
     {ownWidth}
     padding="2 * var(--pm-space-s16)"

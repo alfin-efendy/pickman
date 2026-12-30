@@ -18,7 +18,7 @@ import InAFieldset from "./in-a-fieldset.svelte"
 import InAForm from "./in-a-form.svelte"
 import InAFrame from "./in-a-frame.svelte"
 import InAList from "./in-a-list.svelte"
-import InAnotherFont from "./in-another-font.svelte"
+import InAnotherTheme from "./in-another-theme.svelte"
 import InANarrowRoom from "./in-a-narrow-room.svelte"
 import InRows from "./in-rows.svelte"
 import InShadowRoots from "./in-shadow-roots.svelte"
@@ -52,7 +52,7 @@ const compositions: { [name: string]: Component<any> } = {
   "in-a-frame": InAFrame,
   "in-a-list": InAList,
   "in-a-narrow-room": InANarrowRoom,
-  "in-another-font": InAnotherFont,
+  "in-another-theme": InAnotherTheme,
   "in-rows": InRows,
   "in-shadow-roots": InShadowRoots,
   "input-in-a-group": InputInAGroup,

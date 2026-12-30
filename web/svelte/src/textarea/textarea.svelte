@@ -96,6 +96,7 @@
 </script>
 
 <TextFrame
+  look="pm-textarea-control"
   motion={{ x, line, ring }}
   {ownWidth}
   padding="2 * var(--pm-space-s16)"
@@ -139,18 +140,22 @@
          so the line is the outline here, inside the edge, and the ring is the shadow around it. */
       padding-block: 0;
       border-block: var(--pm-space-s12) solid transparent;
-      outline-color: var(--pm-textarea-control-line);
-      outline-width: var(--pm-textarea-control-line-width);
-      outline-offset: calc(-1 * var(--pm-textarea-control-line-width));
-      /* `ringWidth` of the contract, which look.css gives to the outline alone. */
-      box-shadow: 0 0 0 var(--pm-space-s2) var(--ring);
+      outline-color: var(--pm-text-frame-line);
+      outline-width: var(--pm-text-frame-line-width);
+      outline-offset: calc(-1 * var(--pm-text-frame-line-width));
       --ring: transparent;
       transition:
-        outline-color var(--pm-text-frame-line-fade),
+        --pm-text-frame-line var(--pm-text-frame-line-fade),
         box-shadow var(--pm-text-frame-ring-fade);
       /* The line of the frame and its corners show below the scroll bar. */
       scrollbar-color: var(--pm-color-outline) transparent;
       resize: none;
+    }
+
+    /* It counts more than the line that the frame draws there. */
+    .pm-textarea[data-text-frame] {
+      /* `ringWidth` of the contract, which look.css gives to the outline alone. */
+      box-shadow: 0 0 0 var(--pm-space-s2) var(--ring);
     }
 
     .counted {

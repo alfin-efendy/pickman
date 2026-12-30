@@ -44,6 +44,7 @@
 </script>
 
 <TextFrame
+  look="pm-input-control"
   motion={{ x: inputMotion.controlX, line: inputMotion.controlLine, ring: inputMotion.controlRing }}
   ownWidth={inputNumbers.ownWidth}
   padding="2 * var(--pm-space-s16)"

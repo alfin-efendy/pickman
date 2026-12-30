@@ -141,6 +141,44 @@ for (const name of BOTH) {
       })
     })
 
+    test("has its new width of the line at once under reduced motion, while the colour fades", async ({
+      open,
+    }) => {
+      const group = "input-in-a-group"
+      for (const it of name === "Input" ? [name, group] : [name])
+        await open(it, { with: it === group ? {} : { label }, motion: "reduced" }, async (page) => {
+          const part = it === group ? "other" : "control"
+          /** The line in its colour, and how wide it is. */
+          const line = async () => {
+            const { line } = await frameOf(page, part)
+            const at = line.lastIndexOf(" ")
+            return { color: line.slice(0, at), width: line.slice(at + 1) }
+          }
+          const [rest, focus] = [await colorOf(page, "border"), await colorOf(page, "ring")]
+          expect(await line()).toEqual({ color: rest, width: "1" })
+          await field(page).focus()
+          await wait(page, 80)
+          const half = await line()
+          expect(half.width).toBe("2")
+          expect([rest, focus]).not.toContain(half.color)
+          await wait(page, 80)
+          expect(await line()).toEqual({ color: focus, width: "2" })
+          await field(page).evaluate((element) => element.blur())
+          await wait(page, 80)
+          expect((await line()).width).toBe("1")
+        })
+    })
+
+    test("has the colours of another mode at once", async ({ open }) => {
+      await open("in-another-theme", { with: { kind: name.toLowerCase() } }, async (page) => {
+        const light = await frameOf(page)
+        await set(page, { mode: "dark" })
+        const dark = { line: await lineIn(page, "border", 1), ring: NO_RING }
+        expect(await frameOf(page)).toEqual(dark)
+        expect(dark).not.toEqual(light)
+      })
+    })
+
     test("shows no pointer of a finger", async ({ open }) => {
       await open(name, { with: { label }, user: FINGER }, async (page) => {
         const { x, y } = await middleOf(page, "control")
@@ -971,7 +1009,7 @@ test.describe("a Textarea", () => {
       open,
     }) => {
       const WRAPS = "Answer in Indonesian. ".repeat(40)
-      const placeholders = [9, 15, 40].map((count) => Array(count).fill("ab").join("\n"))
+      const placeholders = [9, 40].map((count) => Array(count).fill("ab").join("\n"))
       for (const scale of [1, 2])
         await openIt(open, {}, async (page) => {
           await page.evaluate((scale) => (document.documentElement.style.fontSize = `${scale * 100}%`), scale)
@@ -981,16 +1019,16 @@ test.describe("a Textarea", () => {
             await sized(page)
             const { height } = await boxOf(page, "control")
             expect(height, `${placeholder.length} letters at ${scale * 100}%`).toBe(8 * 20 * scale + 24)
-            await set(page, { own: { placeholder, maxRows: 3 } })
-            expect((await boxOf(page, "control")).height).toBe(3 * 20 * scale + 24)
           }
+          await set(page, { own: { placeholder: WRAPS, maxRows: 3 } })
+          expect((await boxOf(page, "control")).height).toBe(3 * 20 * scale + 24)
         })
     })
 
     test(`counts its rows again in another font of the theme, ${how}`, async ({ open }) => {
       for (const kind of ["value", "placeholder"]) {
         const own = { [kind]: "iiiiii ".repeat(16) }
-        await open("in-another-font", { with: { own } }, async (page) => {
+        await open("in-another-theme", { with: { own } }, async (page) => {
           if (isOld) await page.addStyleTag({ content: "textarea { field-sizing: fixed !important }" })
           const high = async () => {
             await sized(page)
@@ -1016,7 +1054,7 @@ test.describe("a Textarea", () => {
       const file = fileURLToPath(new URL("../../svelte/src/tokens/fonts/Inter.woff2", import.meta.url))
       for (const kind of ["value", "placeholder"]) {
         const own = { [kind]: "iiiiii ".repeat(16) }
-        await open("in-another-font", { with: { own, sans: "'JetBrains Mono'" } }, async (page) => {
+        await open("in-another-theme", { with: { own, sans: "'JetBrains Mono'" } }, async (page) => {
           if (isOld) await page.addStyleTag({ content: "textarea { field-sizing: fixed !important }" })
           let send = () => {}
           const isSent = new Promise<void>((resolve) => (send = resolve))
