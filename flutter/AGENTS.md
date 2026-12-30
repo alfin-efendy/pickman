@@ -154,32 +154,60 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
 ## The panels of Flutter
 
 What opens above the page stands on `Panel` in `shared/panel.dart`. Popover shows how the pieces go together.
-`test/shared/panel_test.dart` has a modal panel that does not stand beside its trigger.
+`test/shared/panel_test.dart` has a modal panel that does not stand beside its trigger, and one that says other
+things of its focus than Popover does.
 
-- `Panel` has the state, the place in the stack, the press outside, Escape and Back, the focus and its return, the
-  entrance and the exit. It draws nothing. Its `builder` gets a `PanelScene` with the `trigger`, the `window` down to
-  the on-screen keyboard and the `presence`, and draws into the whole window. It puts a `PanelBody` around what the
-  panel itself is, without a scrim: that has the role and the name, and takes the focus when nothing in it can.
+- `Panel` holds `open` when the application does not, and brings the parts together: `panel_stack.dart` has the order,
+  Escape and Back, `panel_presses.dart` the pointers, `panel_focus.dart` the focus, `panel_back.dart` what a route and
+  Android have to know, `trigger_place.dart` the place of the trigger. It draws nothing. Its `builder` gets a
+  `PanelScene` with the `trigger`, the `window`, the `screen` and the `presence`, and draws into the whole window. It
+  puts a `PanelBody` around what the panel itself is, without a scrim: that has the role and the name, and takes the
+  focus when nothing in it can. What the builder draws beside it, such as a scrim, is outside.
+- Its caller says what is special: `firstFocus` gives the control that has the focus first, or is null for a panel that
+  takes none, `onTabPastEnd` says what Tab does at the ends, and `closesOutside` whether a press outside closes it. One
+  that does not lets the press through to a panel below, unless `isModal`.
 - `Placed` puts a panel beside its trigger with `placePanel` and moves it by the three `PlacedMove`s. A panel that
   leaves one out has it at rest. `presenceMove(opens, closes)` makes a move out of the two movements of a contract.
 - `placePanel` is given the reading direction, because start and end change sides where text runs to the left. The
-  gap and the distance to the edges come from the contract.
+  gap and the distance to the edges come from the contract. Its `window` ends at the safe areas and at the on-screen
+  keyboard, and `screen` is all of it: a panel goes with a trigger that has left the screen, and stays in the window
+  beside one that is only covered.
 - `Presence` has no clock and `MovingPresence` has one. Of a panel that only moves, nothing is left to wait for
   under reduced motion: it is there and gone at once.
+- A `Panel` enters and leaves in its `build`, with the motion setting of that frame. What belongs to a change of the
+  page only sets what the build reads.
 - The panel stands in the overlay of the root Navigator, and in the tree of widgets below its trigger. So it has the
   theme, the text size and the direction of that place. What a scope says to the trigger is not meant for it: a new
-  scope such as `FieldScope` gets an empty one of its kind in `_buildPanel`.
-- Without an Overlay above it a panel reports that and does not open. `app()` of `test/shared/stage.dart` has none.
+  scope such as `FieldScope` gets an empty one of its kind in `_drawPanel`.
+- Without an Overlay above it a panel reports that and does not open. `app()` of `test/shared/stage.dart` has none,
+  `page()` of `test/popover/application.dart` has one.
 - `panelStack` closes one panel for each Escape, Back and press outside, the topmost. A panel under a route of the
-  application hears nothing. `PanelKind` has the order of the kinds, but a panel is drawn above all that opened
-  before it: a kind that has to stay above what opens later calls `show()` of its portal again.
-- The press outside is taken before anything on the page gets it, and the page still scrolls. What looks at the
+  application hears nothing. `PanelKind` has the order of the kinds, in the stack and on the screen: when one opens, those
+  of a later kind `rise` above it again, one frame later. The stack tells its listeners after the frame in which a panel
+  came or went, so a widget may build then.
+- A panel that begins to leave is out of the stack at once, with every panel that stands in it: `PanelScope` tells
+  those, and each closes as if its trigger had gone. No press, no key and no screen reader reaches any of them.
+- Each pointer belongs to the panel that it went down for: in it, on its trigger, or outside of it. When that panel
+  leaves, a press in it or on its trigger is cancelled, and one outside closes nothing any more, whatever has opened
+  since. The press outside is taken before anything on the page gets it, and the page still scrolls. What looks at the
   pointer itself, as `Pressable` does for its pressed look, asks `panelStack.hasTaken(event.pointer)`.
+- A screen reader presses without a pointer. A control that does not stand on `Pressable` asks
+  `panelStack.closeForPress(…)` before it does what that wants. Flutter gives no way to stop it at what is no control of
+  the kit.
+- The layer that hears of a press outside is a `PressWatch`. `PressReach` knows it: beside a small control the press goes
+  to that only when it is the trigger. The sweep for press areas lets each watch step aside while it presses.
 - A `Pressable` in a `TriggerScope` tells the panel of its press and of its focus node, and is announced as expanded
   or not. When the last one leaves an open panel, that closes, tells the application once and leaves the focus alone.
-  So it does when its page is left, or hidden by a `Visibility` such as that of an `IndexedStack`.
+  So it does when its page is left, or hidden by a `Visibility` such as that of an `IndexedStack`. When the whole
+  Popover leaves the tree, the application is told only while the nearest `State` around it lives.
+- An open panel keeps its row in a list that builds only some. The row then has no place, so the panel goes on from where
+  the trigger was last, as far as the lists around it scroll.
 - An open panel follows its trigger with a callback in each frame that asks for no frame. `Stage.tickers` leaves it
   out, so ask that and not `SchedulerBinding.transientCallbackCount`.
+- On a page of the gallery every panel starts closed, because its examples share one window: `LivePage` stands around
+  them. `Mounted` sees to it. The first example, which is written by hand, starts with `LivePage.opensPanels(context)`.
 - `flutter/gallery/test/leaks_test.dart` opens and closes the second example of every page whose contract has the
-  option `open`, 200 times. It compares the elements in the tree and what `objectsHeld()` finds in memory: a
-  listener that is left behind is one more `_Closure`. `flutter test test/leaks_test.dart --name popover` runs one.
+  option `open`, 200 times, and sees each time that a panel is there and gone. It compares the elements in the tree and
+  what `objectsHeld()` finds in memory: a listener that is left behind is one more `_Closure`, and one that is
+  registered twice stands in a list twice. What is only counted in a number, as in `HashedObserverList`, it cannot see.
+  `flutter test test/leaks_test.dart --name popover` runs one.
