@@ -323,8 +323,10 @@ class _EditableFieldState extends State<EditableField>
     final editable = editableTextKey.currentState!;
     // It listens to the window from each gain of the focus to the loss, and this loss it has not heard.
     WidgetsBinding.instance.removeObserver(editable);
-    if (_isDisabled) {
+    if (_isDisabled || !_focus.canRequestFocus) {
+      // A parent may have excluded the field from focus in the same build.
       _disconnect(editable);
+      _text.clearComposing();
     } else {
       // It leaves the selection alone, where a focus from outside may select all.
       editable.requestKeyboard();

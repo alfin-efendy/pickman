@@ -994,6 +994,36 @@ void _both(String component, Finder control, Make make) => group(component, () {
       expect(tester.testTextInput.isVisible, isFalse);
     }, variant: TargetPlatformVariant.all());
 
+    testWidgets('ends typing if a parent excludes the new node from focus', (
+      tester,
+    ) async {
+      Widget withParent(FocusNode node, {required bool allowsFocus}) => page(
+        Focus(
+          descendantsAreFocusable: allowsFocus,
+          child: writing(focusNode: node),
+        ),
+      );
+      await tester.pumpWidget(withParent(one, allowsFocus: true));
+      await tester.tap(control);
+      await tester.pump();
+      await tester.write('abc', composing: const TextRange(start: 0, end: 3));
+      expect(one.hasPrimaryFocus, isTrue);
+      await tester.pumpWidget(withParent(other, allowsFocus: false));
+      await tester.pumpAndSettle();
+      expect(one.hasFocus, isFalse);
+      expect(other.hasFocus, isFalse);
+      expect(tester.testTextInput.hasAnyClients, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(tester.shown.composing, TextRange.empty);
+      expect(tester.writing.told, ['abc']);
+      await tester.pumpWidget(withParent(other, allowsFocus: true));
+      await tester.tap(control);
+      await tester.pump();
+      expect(other.hasPrimaryFocus, isTrue);
+      await tester.write('abcd');
+      expect(tester.writing.told, ['abc', 'abcd']);
+    }, variant: TargetPlatformVariant.all());
+
     testWidgets('without the focus leaves it where it is', (tester) async {
       final elsewhere = FocusNode();
       addTearDown(elsewhere.dispose);
