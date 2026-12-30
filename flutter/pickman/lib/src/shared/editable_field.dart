@@ -638,6 +638,16 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
 
   @override
   void onSingleTapUp(TapDragUpDetails details) {
+    if (tools().wasThirdTap) {
+      return onTripleTapDown(
+        TapDragDownDetails(
+          globalPosition: details.globalPosition,
+          localPosition: details.localPosition,
+          kind: details.kind,
+          consecutiveTapCount: 3,
+        ),
+      );
+    }
     final before = _before;
     super.onSingleTapUp(
       TapDragUpDetails(
@@ -669,7 +679,9 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
   @override
   void onDoubleTapDown(TapDragDownDetails details) {
     super.onDoubleTapDown(details);
-    _showForFinger();
+    if (_isFinger && delegate.selectionEnabled) {
+      tools().show(doubleTap: details.globalPosition);
+    }
   }
 
   @override

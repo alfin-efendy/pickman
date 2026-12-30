@@ -160,6 +160,23 @@ void _both(Make make) {
       expect(tester.words, ['Cut', 'Copy', 'Paste']);
     }, variant: TargetPlatformVariant.all());
 
+    testWidgets('a third tap counts from the down, not the later release', (
+      tester,
+    ) async {
+      await show(tester, start: 'a b c');
+      final at = tester.letterAt(2.5);
+      await tester.tapAt(at);
+      await tester.pump(ms50);
+      await tester.tapAt(at);
+      await tester.pump(kDoubleTapTimeout - ms50);
+      expect(tester.selected, 'b');
+      final third = await tester.startGesture(at);
+      await tester.pump(ms50 * 2);
+      await third.up();
+      await tester.settleAll();
+      expect(tester.selected, 'a b c');
+    }, variant: TargetPlatformVariant.all());
+
     for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.stylus]) {
       testWidgets('a tap with ${kind.name} puts the caret there, and a second '
           'one shows the toolbar', (tester) async {

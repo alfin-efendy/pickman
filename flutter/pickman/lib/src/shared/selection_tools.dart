@@ -1,6 +1,7 @@
 /// The handles and the toolbar of a text field: what brings them, what they do, and what takes them away.
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -210,7 +211,9 @@ class SelectionToolsState extends State<SelectionTools> {
   }
 
   /// A finger has selected something, or wants the toolbar at the caret.
-  void show() {
+  void show({Offset? doubleTap}) {
+    _second = doubleTap;
+    _waitForThird();
     final wasOn = _isOn;
     _isOn = _hasToolbar = true;
     // A finger that is on a handle meant the selection before.
@@ -248,6 +251,8 @@ class SelectionToolsState extends State<SelectionTools> {
   void _stop() {
     if (!_isOn) return;
     _isOn = _hasToolbar = false;
+    _second = null;
+    _series?.cancel();
     _drag.stop();
     _deeds.turns.next();
     _elsewhere.clear();
@@ -322,8 +327,25 @@ class SelectionToolsState extends State<SelectionTools> {
   /// The pointers on the handles and on the toolbar.
   final _onTools = <int>{};
 
+  // Flutter counts from the second up to the third down. On a handle it gets that down only on release,
+  // so remember one that arrived in time. The double tap itself can be recognised before or after its up.
+  Offset? _second;
+  Timer? _series;
+  int? _third;
+  bool get wasThirdTap => _wasThirdTap;
+  var _wasThirdTap = false;
+
+  void _waitForThird() {
+    _series?.cancel();
+    if (_second != null && _fingers.isEmpty) {
+      _series = Timer(kDoubleTapTimeout, () => _second = null);
+    }
+  }
+
   /// A pointer goes down on the field.
   void goDown(PointerDownEvent event) {
+    _wasThirdTap = event.pointer == _third;
+    _second = null;
     if (isMouse(event.kind)) return hide();
     if (!_fingers.add(event.pointer)) return;
     GestureBinding.instance.pointerRouter.addRoute(event.pointer, _onFinger);
@@ -334,6 +356,7 @@ class SelectionToolsState extends State<SelectionTools> {
     if (event is! PointerUpEvent && event is! PointerCancelEvent) return;
     GestureBinding.instance.pointerRouter.removeRoute(event.pointer, _onFinger);
     _fingers.remove(event.pointer);
+    if (_second != null) _waitForThird();
     if (_isOn) _change();
   }
 
@@ -443,6 +466,13 @@ class SelectionToolsState extends State<SelectionTools> {
       return;
     }
     _onTools.add(event.pointer);
+    if (_second case final at?
+        when _series?.isActive == true &&
+            (at - event.position).distance <= kDoubleTapSlop) {
+      _third = event.pointer;
+      _second = null;
+      _series?.cancel();
+    }
     _drag.take(event, isStart: isStart);
   }
 
