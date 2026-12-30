@@ -70,6 +70,7 @@ impl One {
             side: Side::Bottom,
             align: Align::Start,
             focus: self.focus,
+            toggles: false,
             closes_with_tab: true,
             look: PanelLook {
                 fill: colors.background,

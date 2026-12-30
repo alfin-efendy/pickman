@@ -9,8 +9,8 @@ use pickman_behavior::placement::{Align, Side};
 
 use crate::shared::look::Content;
 use crate::shared::{
-    PanelFocus, PanelKind, PanelLook, PanelMotion, PanelMovements, PanelOptions, TriggerScope, keep, kept,
-    mark, panel,
+    PanelChange, PanelFocus, PanelKind, PanelLook, PanelMotion, PanelMovements, PanelOptions, TriggerScope,
+    keep, kept, mark, panel,
 };
 use crate::theme::{Theme, report};
 use look::{PopoverAlign, PopoverAnswer, PopoverEvent, PopoverSide};
@@ -119,13 +119,7 @@ impl<'a> Popover<'a> {
         });
         let trigger = drawn.inner;
         match trigger {
-            Some(trigger) => {
-                mark(ui, "trigger", id.with("trigger"), trigger.place);
-                if trigger.fires {
-                    let to = !*open;
-                    change(open, to);
-                }
-            }
+            Some(trigger) => mark(ui, "trigger", id.with("trigger"), trigger.place),
             // The application would not learn of it otherwise.
             None if *open => change(open, false),
             None => {}
@@ -151,6 +145,7 @@ impl<'a> Popover<'a> {
                 PopoverAlign::End => Align::End,
             },
             focus: PanelFocus::FirstControl,
+            toggles: true,
             closes_with_tab: true,
             look: PanelLook {
                 fill: look::panel_fill(&theme.colors),
@@ -176,8 +171,8 @@ impl<'a> Popover<'a> {
             },
         };
         let shown = panel(ui.ctx(), id, &options, content);
-        if shown.closes.is_some() {
-            change(open, false);
+        for to in shown.changes {
+            change(open, to == PanelChange::Opens);
         }
         if is_own {
             // Also when it is closed: a frame that egui draws once more would else find what was before.

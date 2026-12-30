@@ -3,9 +3,11 @@
 use std::collections::HashMap;
 
 use egui::layers::ShapeIdx;
-use egui::{AreaState, Context, Event, Id, Key, LayerId, Order, Plugin, Pos2, Rect, Shape, Ui, ViewportId};
+use egui::{AreaState, Context, Id, LayerId, Order, Plugin, Rect, Shape, Ui, ViewportId};
 
-use super::{PanelState, leave};
+use super::walk::{Finger, Step, Walk, What};
+use super::{PanelChange, PanelOptions, PanelState, leave};
+use crate::shared::trigger_scope::Trigger;
 
 /// What a panel is, from the bottom of the stack to its top.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -35,6 +37,8 @@ pub enum PanelClose {
     Outside,
     /// Tab past its last control, or Shift and Tab before its first one.
     Tab,
+    /// A press on its trigger, where that opens and closes it.
+    Trigger,
 }
 
 /// An open panel.
@@ -86,15 +90,17 @@ pub fn panel_stack(ctx: &Context) -> PanelStack {
     }
 }
 
-/// An open panel, with what the stack has to know of it.
+/// A panel, with what the stack has to know of it.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Open {
     /// Its id is that of the panel.
     pub layer: LayerId,
     pub kind: PanelKind,
     pub is_modal: bool,
-    /// Where its trigger takes a press.
-    pub trigger: Option<(LayerId, Rect)>,
+    pub trigger: Option<Trigger>,
+    /// Whether a press on the trigger opens and closes it.
+    pub toggles: bool,
+    pub takes_focus: bool,
     /// How many panels had been opened before it.
     pub turn: u64,
     /// Whether it opens in this pass.
@@ -109,12 +115,14 @@ pub(super) struct OfWindow {
     /// The pass that has drawn them, until its end. Of the first one that an application has, egui tells no end:
     /// the plugin came in the middle of it.
     pub pass: Option<u64>,
+    /// Those that were called in this pass and are not open.
+    pub now_closed: Vec<Open>,
     /// Those of the last pass, from the bottom to the top.
     last: Vec<Open>,
-    /// What the user has closed in this pass.
-    closed: Vec<(Id, PanelClose)>,
-    /// A finger that went down beside a panel, and has not moved away since. With the turn of that panel.
-    finger: Option<(u64, Pos2)>,
+    closed: Vec<Open>,
+    /// What the user has done with them in this pass.
+    steps: Vec<Step>,
+    finger: Finger,
     /// A control that has got the focus back while the pointer was still down. egui takes it again when the
     /// pointer lets go elsewhere.
     pub gives_back: Option<Id>,
@@ -124,25 +132,60 @@ pub(super) struct OfWindow {
 }
 
 impl OfWindow {
-    /// How the user has closed this panel.
-    pub fn closed(&self, id: Id) -> Option<PanelClose> {
-        let mut closed = self.closed.iter();
-        closed.find(|(panel, _)| *panel == id).map(|(_, how)| *how)
+    /// What the user has done with this panel, each of it a change, and its turn when that opens it. `options` say
+    /// how it was before.
+    pub fn changes(&self, id: Id, options: &PanelOptions<'_>) -> (Vec<PanelChange>, Option<u64>) {
+        // Only now is it known whether the trigger is still there, and takes a press.
+        let trigger = options.trigger.filter(|_| options.toggles);
+        let is_pressed = trigger.is_some_and(|trigger| trigger.fires);
+        let takes_press = trigger.is_some_and(|trigger| trigger.keys.is_some());
+        let press = |is_open: bool| match is_open {
+            true => PanelChange::Closes(PanelClose::Trigger),
+            false => PanelChange::Opens,
+        };
+        let (mut is_open, mut turn) = (options.is_open, None);
+        let (mut changes, mut is_known) = (Vec::new(), false);
+        for step in self.steps.iter().filter(|step| step.panel == id) {
+            let change = match step.what {
+                What::Press { by_key } => {
+                    is_known = true;
+                    if !(is_pressed || by_key && takes_press) {
+                        continue;
+                    }
+                    press(is_open)
+                }
+                What::Closes(how) if is_open => PanelChange::Closes(how),
+                What::Closes(_) => continue,
+            };
+            is_open = change == PanelChange::Opens;
+            turn = is_open.then_some(step.turn);
+            changes.push(change);
+        }
+        // Such as one by a Label, or on a trigger that was not there in the last frame.
+        if is_pressed && !is_known {
+            changes.push(press(is_open));
+            turn = None;
+        }
+        (changes, turn)
     }
 
     /// Whether a layer is that of this panel, or of one that was opened from inside it.
     pub fn is_within(&self, layer: LayerId, panel: LayerId) -> bool {
         // Those of this pass first. One that is not drawn any more stands only in the last.
         let find = |layer: LayerId| {
-            let mut all = self.now.iter().chain(&self.last);
+            let mut all = self.now.iter().chain(&self.last).chain(&self.closed);
             all.find(|open| open.layer == layer)
         };
         is_within(layer, panel, find)
     }
 }
 
-fn is_within<'a>(layer: LayerId, panel: LayerId, find: impl Fn(LayerId) -> Option<&'a Open>) -> bool {
-    let around = |layer: &LayerId| find(*layer)?.trigger.map(|(around, _)| around);
+pub(super) fn is_within<'a>(
+    layer: LayerId,
+    panel: LayerId,
+    find: impl Fn(LayerId) -> Option<&'a Open>,
+) -> bool {
+    let around = |layer: &LayerId| find(*layer)?.trigger.map(|trigger| trigger.layer);
     core::iter::successors(Some(layer), around).any(|layer| layer == panel)
 }
 
@@ -183,8 +226,8 @@ impl Plugin for Panels {
                 window.stack(ctx);
             }
             window.now.clear();
-            window.closed.clear();
-            window.close_by_input(ctx);
+            window.now_closed.clear();
+            window.hear(ctx);
         }
     }
 
@@ -205,75 +248,29 @@ impl OfWindow {
     fn stack(&mut self, ctx: &Context) {
         self.pass = None;
         self.last = stacked(&self.now);
+        self.closed = core::mem::take(&mut self.now_closed);
         paint_in_order(ctx, &self.last);
     }
 
-    /// Looks at the keys and the presses of this pass one after the other, before anything is drawn. Each of them
-    /// closes one panel at most, the topmost.
-    fn close_by_input(&mut self, ctx: &Context) {
-        let mut open = self.last.clone();
-        if open.is_empty() {
-            self.finger = None;
-            return;
-        }
-        let (events, touches) = ctx.input(|input| {
-            let events = input.events.clone();
-            (events, input.any_touches())
-        });
-        let most = ctx.options(|options| options.input_options.max_click_dist);
-        let is_finger = touches || events.iter().any(|event| matches!(event, Event::Touch { .. }));
-        let mut taken = Vec::new();
-        for (index, event) in events.iter().enumerate() {
-            let closes = match *event {
-                Event::Key {
-                    key: Key::Escape,
-                    pressed: true,
-                    repeat: false,
-                    modifiers,
-                    ..
-                } if modifiers.is_none() => {
-                    let top = open.iter().rfind(|open| open.kind != PanelKind::Toast);
-                    taken.extend(top.map(|_| index));
-                    top.map(|top| (top.layer.id, PanelClose::Escape))
-                }
-                Event::PointerButton {
-                    pos, pressed: true, ..
-                } => {
-                    let beside = beside(ctx, &open, pos);
-                    // A finger may still scroll the page.
-                    self.finger = beside.filter(|_| is_finger).map(|panel| (panel.turn, pos));
-                    beside
-                        .filter(|_| !is_finger)
-                        .map(|panel| (panel.layer.id, PanelClose::Outside))
-                }
-                Event::PointerMoved(pos) => {
-                    self.finger = self.finger.filter(|(_, from)| from.distance(pos) <= most);
-                    None
-                }
-                Event::PointerButton {
-                    pos, pressed: false, ..
-                } => {
-                    let finger = self.finger.take();
-                    let lifted = finger.filter(|(_, from)| from.distance(pos) <= most);
-                    // Another panel may have opened since, or this one have closed.
-                    let top = closing_with_a_press(&open);
-                    let top = top.filter(|top| lifted.is_some_and(|(turn, _)| turn == top.turn));
-                    top.map(|top| (top.layer.id, PanelClose::Outside))
-                }
-                Event::PointerGone => {
-                    self.finger = None;
-                    None
-                }
-                _ => None,
-            };
-            if let Some(closes) = closes
-                && open.iter().any(|open| open.layer.id == closes.0)
-            {
-                open.retain(|open| open.layer.id != closes.0);
-                self.closed.push(closes);
-            }
-        }
-        // Nothing else closes with the same key.
+    /// Goes through what the user did, before anything is drawn.
+    fn hear(&mut self, ctx: &Context) {
+        let events = ctx.input(|input| input.events.clone());
+        let mut walk = Walk::new(
+            ctx,
+            self.last.clone(),
+            self.closed.clone(),
+            self.finger,
+            self.turns,
+        );
+        walk.go(&events);
+        let Walk {
+            finger,
+            turns,
+            steps,
+            taken,
+            ..
+        } = walk;
+        (self.finger, self.turns, self.steps) = (finger, turns, steps);
         ctx.input_mut(|input| {
             for index in taken.into_iter().rev() {
                 input.events.remove(index);
@@ -295,46 +292,15 @@ impl OfWindow {
     }
 }
 
-/// The topmost panel that a press beside it closes. That is no Tooltip and no Toast.
-fn closing_with_a_press(open: &[Open]) -> Option<Open> {
-    let mut open = open.iter();
-    open.rfind(|open| open.kind <= PanelKind::Panel).copied()
-}
-
-/// The same when the pointer goes down beside it.
-fn beside(ctx: &Context, open: &[Open], at: Pos2) -> Option<Open> {
-    let top = closing_with_a_press(open)?;
-    let Some(layer) = ctx.layer_id_at(at) else {
-        return Some(top);
-    };
-    if let Some((trigger, area)) = top.trigger
-        && trigger == layer
-        && area.contains(at)
-    {
-        return None;
-    }
-    let find = |layer: LayerId| open.iter().find(|open| open.layer == layer);
-    let is_inside = if layer == top.layer || find(layer).is_some() {
-        is_within(layer, top.layer, find)
-    } else {
-        // What the application itself has laid over the panel belongs to it, such as the list of a ComboBox.
-        ctx.memory(|memory| {
-            let place = |wanted| memory.layer_ids().position(|layer| layer == wanted);
-            layer.order >= top.layer.order && place(layer) > place(top.layer)
-        })
-    };
-    (!is_inside).then_some(top)
-}
-
 /// Those that were drawn, from the bottom to the top. A panel stands above all of its kind that were opened before
 /// it, and always above the one that it was opened from.
-fn stacked(drawn: &[Open]) -> Vec<Open> {
+pub(super) fn stacked(drawn: &[Open]) -> Vec<Open> {
     let mut opened = drawn.to_vec();
     opened.sort_by_key(|open| open.turn);
     let mut stack: Vec<Open> = Vec::new();
     for open in opened {
         let below = |below: &Open| {
-            below.kind <= open.kind || open.trigger.is_some_and(|(layer, _)| layer == below.layer)
+            below.kind <= open.kind || open.trigger.is_some_and(|trigger| trigger.layer == below.layer)
         };
         let at = stack.iter().rposition(below).map_or(0, |at| at + 1);
         stack.insert(at, open);

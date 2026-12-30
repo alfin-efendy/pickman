@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use egui::mutex::Mutex;
-use egui::{Id, LayerId, Rect, Ui, UiBuilder, UiStackInfo};
+use egui::{Id, Key, LayerId, Rect, Ui, UiBuilder, UiStackInfo};
 
 use super::look::States;
 
@@ -36,6 +36,8 @@ pub struct Trigger {
     pub states: States,
     /// Whether it was pressed, with a pointer, a key or a screen reader.
     pub fires: bool,
+    /// The keys that press it. None when it takes no press.
+    pub(super) keys: Option<&'static [Key]>,
 }
 
 impl TriggerScope {
@@ -67,6 +69,7 @@ impl TriggerScope {
             layer: ui.layer_id(),
             states: States::default(),
             fires: false,
+            keys: None,
         });
         let trigger = told.lock().take().or(there)?;
         // The application may have moved the whole layer.

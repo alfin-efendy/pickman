@@ -4,7 +4,7 @@
 use std::cell::{Cell, RefCell};
 
 use egui::accesskit::Role;
-use egui::{Event, Id, Key, Pos2, Rect, Ui, UiBuilder, pos2, vec2};
+use egui::{Event, Id, Key, Pos2, Rect, TouchDeviceId, TouchId, TouchPhase, Ui, UiBuilder, pos2, vec2};
 use pickman_egui::shared::{panel_stack, part, remembered, use_as};
 use pickman_egui::{Button, ButtonSize, Popover, PopoverEvent, PopoverSide};
 
@@ -124,6 +124,18 @@ impl Page {
             self.redraw(ui);
         })
     }
+
+    /// One in another. The panel of the inner one stands beside that of the outer one.
+    fn nested<'a>(&'a self, outer: &'a One, inner: &'a One) -> Stage<'a> {
+        Stage::open(move |ui| {
+            outer.show(self, ui, |ui| {
+                self.button(ui, "first");
+                inner.show(self, ui, |ui| self.button(ui, "deep"));
+            });
+            self.button_at(ui, "after", pos2(600.0, 100.0));
+            self.redraw(ui);
+        })
+    }
 }
 
 /// Whether a panel is open: a screen reader finds it, and it stands in the stack.
@@ -152,9 +164,31 @@ fn click(at: Pos2) -> Vec<Event> {
     vec![Event::PointerMoved(at), button(at, true), button(at, false)]
 }
 
+fn tap(at: Pos2) -> Vec<Event> {
+    let touch = |phase| Event::Touch {
+        device_id: TouchDeviceId(0),
+        id: TouchId(1),
+        phase,
+        pos: at,
+        force: None,
+    };
+    vec![
+        touch(TouchPhase::Start),
+        Event::PointerMoved(at),
+        button(at, true),
+        touch(TouchPhase::End),
+        button(at, false),
+        Event::PointerGone,
+    ]
+}
+
 /// A key goes down and up again.
 fn key(key: Key) -> Vec<Event> {
     vec![key_event(key, true, false), key_event(key, false, false)]
+}
+
+fn both(one: Vec<Event>, other: Vec<Event>) -> Vec<Event> {
+    [one, other].concat()
 }
 
 fn popover(is_own: bool) -> One {
@@ -281,4 +315,211 @@ fn two() -> (Page, One, One) {
         ..One::new("inner", pos2(320.0, 300.0))
     };
     (Page::default(), One::new("outer", pos2(300.0, 200.0)), inner)
+}
+
+/// What the user does in one frame, what the Popover tells, and what has the focus in the end.
+type Slow = (
+    &'static str,
+    fn(&Stage<'_>) -> Vec<Event>,
+    &'static [bool],
+    &'static str,
+);
+
+#[track_caller]
+fn in_one_frame(is_open: bool, cases: &[Slow]) {
+    for ms in FRAMES {
+        for redraws in 0..=1 {
+            for (name, events, told, focus) in cases {
+                let (page, one) = (Page::default(), popover(false));
+                let mut stage = page.stage(&one);
+                stage.draws_at_most(3);
+                stage.key(Key::Tab);
+                stage.key(Key::Tab);
+                assert_eq!(stage.focus().as_deref(), Some("one.control"));
+                if is_open {
+                    one.opens(&mut stage);
+                }
+                page.redraws.set(redraws);
+                let events = events(&stage);
+                stage.frame(ms, events);
+                let about = format!("{name}, {ms} ms, {redraws} times more");
+                assert_eq!(*one.events.borrow(), *told, "{about}");
+                stage.wait(400.0);
+                let is_open = told.last().copied().unwrap_or(is_open);
+                one.assert(&stage, told, is_open, &about);
+                assert_eq!(stage.focus().as_deref(), Some(*focus), "{about}");
+            }
+        }
+    }
+}
+
+// Several things in one frame.
+
+#[test]
+fn each_press_on_a_trigger_and_each_dismissal_counts_in_its_order() {
+    let cases: [Slow; 9] = [
+        (
+            "click, Escape",
+            |stage| both(click(at(stage, "one")), key(Key::Escape)),
+            &[true, false],
+            "one.control",
+        ),
+        (
+            "tap, Escape",
+            |stage| both(tap(at(stage, "one")), key(Key::Escape)),
+            &[true, false],
+            "one.control",
+        ),
+        (
+            "Enter, Escape",
+            |_| both(key(Key::Enter), key(Key::Escape)),
+            &[true, false],
+            "one.control",
+        ),
+        (
+            "Escape, click",
+            |stage| both(key(Key::Escape), click(at(stage, "one"))),
+            &[true],
+            "first.control",
+        ),
+        (
+            "two clicks",
+            |stage| both(click(at(stage, "one")), click(at(stage, "one"))),
+            &[true, false],
+            "one.control",
+        ),
+        (
+            "two taps",
+            |stage| both(tap(at(stage, "one")), tap(at(stage, "one"))),
+            &[true, false],
+            "one.control",
+        ),
+        (
+            "three clicks",
+            |stage| {
+                let at = at(stage, "one");
+                [click(at), click(at), click(at)].concat()
+            },
+            &[true, false, true],
+            "first.control",
+        ),
+        (
+            "click, click beside",
+            |stage| both(click(at(stage, "one")), click(NOWHERE)),
+            &[true, false],
+            "one.control",
+        ),
+        (
+            "Enter, click beside",
+            |_| both(key(Key::Enter), click(NOWHERE)),
+            &[true, false],
+            "one.control",
+        ),
+    ];
+    in_one_frame(false, &cases);
+}
+
+#[test]
+fn an_open_one_closes_and_opens_in_the_order_of_what_the_user_does() {
+    let cases: [Slow; 8] = [
+        (
+            "Escape, click",
+            |stage| both(key(Key::Escape), click(at(stage, "one"))),
+            &[false, true],
+            "first.control",
+        ),
+        (
+            "click, Escape",
+            |stage| both(click(at(stage, "one")), key(Key::Escape)),
+            &[false],
+            "one.control",
+        ),
+        (
+            "two clicks",
+            |stage| both(click(at(stage, "one")), click(at(stage, "one"))),
+            &[false, true],
+            "first.control",
+        ),
+        (
+            "click beside, click",
+            |stage| both(click(NOWHERE), click(at(stage, "one"))),
+            &[false, true],
+            "first.control",
+        ),
+        (
+            "tap beside, tap",
+            |stage| both(tap(NOWHERE), tap(at(stage, "one"))),
+            &[false, true],
+            "first.control",
+        ),
+        (
+            "Escape, click, Escape",
+            |stage| [key(Key::Escape), click(at(stage, "one")), key(Key::Escape)].concat(),
+            &[false, true, false],
+            "one.control",
+        ),
+        (
+            "Escape, Enter",
+            |_| both(key(Key::Escape), key(Key::Enter)),
+            &[false, true],
+            "first.control",
+        ),
+        (
+            "Escape twice",
+            |_| both(key(Key::Escape), key(Key::Escape)),
+            &[false],
+            "one.control",
+        ),
+    ];
+    in_one_frame(true, &cases);
+}
+
+#[test]
+fn a_trigger_and_a_dismissal_find_the_panel_that_is_open_then() {
+    for ms in FRAMES {
+        // The press on the second trigger closes the first one, and Escape the second.
+        let page = Page::default();
+        let one = One::new("one", pos2(120.0, 200.0));
+        let other = One::new("other", pos2(500.0, 200.0));
+        let mut stage = Stage::open(|ui| {
+            for one in [&one, &other] {
+                one.show(&page, ui, |ui| page.button(ui, &format!("in {}", one.name)));
+            }
+        });
+        one.opens(&mut stage);
+        let trigger = at(&stage, "other");
+        stage.frame(ms, both(click(trigger), key(Key::Escape)));
+        stage.wait(400.0);
+        one.assert(&stage, &[false], false, "the click");
+        other.assert(&stage, &[true, false], false, "the click and Escape");
+        assert_eq!(stage.focus().as_deref(), Some("other.control"));
+
+        // Also with the trigger inside a panel: Escape closes what it has opened, and not the outer one.
+        let (page, outer, inner) = two();
+        let mut stage = page.nested(&outer, &inner);
+        outer.opens(&mut stage);
+        let trigger = at(&stage, "inner");
+        stage.frame(ms, both(click(trigger), key(Key::Escape)));
+        stage.wait(400.0);
+        inner.assert(&stage, &[true, false], false, "opened and closed");
+        outer.assert(&stage, &[], true, "it stays");
+        assert_eq!(stage.focus().as_deref(), Some("inner.control"));
+
+        // Escape closes the inner one, and its trigger opens it again.
+        inner.opens(&mut stage);
+        stage.frame(ms, both(key(Key::Escape), click(trigger)));
+        stage.wait(400.0);
+        inner.assert(&stage, &[false, true], true, "closed and opened");
+        outer.assert(&stage, &[], true, "it stays");
+        assert_eq!(stage.focus().as_deref(), Some("deep.control"));
+
+        // The trigger of the outer one closes the inner one when the button goes down, and then its own.
+        inner.events.borrow_mut().clear();
+        let trigger = at(&stage, "outer");
+        stage.frame(ms, click(trigger));
+        stage.wait(400.0);
+        inner.assert(&stage, &[false], false, "a press outside");
+        outer.assert(&stage, &[false], false, "its trigger");
+        assert_eq!(stage.focus().as_deref(), Some("outer.control"));
+    }
 }

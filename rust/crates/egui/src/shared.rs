@@ -41,8 +41,8 @@ pub use group::{GroupFocus, group_focus};
 pub(crate) use kept::{keep, kept};
 pub use names::{name_control, needs_a_name, press_control};
 pub use panel::{
-    PanelAnswer, PanelClose, PanelFocus, PanelKind, PanelLook, PanelMotion, PanelMovements, PanelOptions,
-    PanelStack, StackedPanel, panel, panel_stack,
+    PanelAnswer, PanelChange, PanelClose, PanelFocus, PanelKind, PanelLook, PanelMotion, PanelMovements,
+    PanelOptions, PanelStack, StackedPanel, panel, panel_stack,
 };
 pub(crate) use part::mark;
 pub use part::{Drawn, Part, drawn, part, record_parts, use_as};

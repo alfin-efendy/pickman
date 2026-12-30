@@ -2,6 +2,7 @@
 //! what closes it. What is special about one kind comes from the component.
 
 mod stack;
+mod walk;
 
 use core::time::Duration;
 
@@ -55,6 +56,8 @@ pub struct PanelOptions<'a> {
     pub side: Side,
     pub align: Align,
     pub focus: PanelFocus,
+    /// Whether a press on the trigger opens it and closes it. A Tooltip does not take one so.
+    pub toggles: bool,
     /// Whether Tab closes it when that leads out of it.
     pub closes_with_tab: bool,
     pub look: PanelLook,
@@ -105,12 +108,22 @@ pub struct PanelMovements {
 }
 
 /// What came of a panel in this frame.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct PanelAnswer<R> {
-    /// The user has closed it. It is up to the component to take over that it is no longer open.
+    /// What the user has done with it, in that order. It is up to the component to take over whether it is open now.
+    pub changes: Vec<PanelChange>,
+    /// How the user has closed it, when it was open before and is not behind the last change.
     pub closes: Option<PanelClose>,
     /// What `draw` gave. None while the panel is not open.
     pub inner: Option<R>,
+}
+
+/// The user has opened a panel or closed it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PanelChange {
+    /// By a press on its trigger, where that `toggles` it.
+    Opens,
+    Closes(PanelClose),
 }
 
 /// What is known of a panel from frame to frame.
@@ -164,60 +177,85 @@ pub fn panel<R>(
     options: &PanelOptions<'_>,
     draw: impl FnOnce(&mut Ui) -> R,
 ) -> PanelAnswer<R> {
-    let nothing = PanelAnswer {
-        closes: None,
-        inner: None,
-    };
-    let known = in_window(ctx, |window| window.panels.remove(&id));
+    let (known, mut changes, turn) = in_window(ctx, |window| {
+        window.pass = Some(ctx.cumulative_pass_nr());
+        let (changes, turn) = window.changes(id, options);
+        (window.panels.remove(&id), changes, turn)
+    });
+    let ends_open = (changes.last()).map_or(options.is_open, |last| *last == PanelChange::Opens);
     let stand = Stand::of(options, known.as_ref());
-    let (Some(stand), true) = (stand, options.is_open) else {
-        if let Some(mut state) = known {
-            if state.is_open {
-                give_focus_back(ctx, options, &state);
-            }
+    let layer = LayerId::new(options.kind.order(), id);
+    let mut open = Open {
+        layer,
+        kind: options.kind,
+        is_modal: options.is_modal,
+        trigger: options.trigger,
+        toggles: options.toggles,
+        takes_focus: options.takes_focus(),
+        turn: 0,
+        rises: false,
+    };
+    let known = known.map(|mut state| {
+        if state.is_open && !options.is_open {
+            give_focus_back(ctx, options, &state);
             state.is_open = false;
-            state.stand = stand.unwrap_or(state.stand);
-            in_window(ctx, |window| window.panels.insert(id, state));
         }
-        return nothing;
+        state.stand = stand.unwrap_or(state.stand);
+        state
+    });
+    let (Some(stand), true) = (stand, options.is_open || ends_open) else {
+        if !changes.is_empty() && options.takes_focus() && ctx.memory(|memory| memory.focused().is_none()) {
+            // It was open for a moment, and nobody has seen it.
+            focus_trigger(ctx, options);
+        }
+        in_window(ctx, |window| {
+            window.now_closed.push(open);
+            window.panels.extend(known.map(|state| (id, state)));
+        });
+        return PanelAnswer {
+            changes,
+            closes: None,
+            inner: None,
+        };
     };
 
-    let mut state = known.unwrap_or_else(|| PanelState::new(LayerId::new(options.kind.order(), id), stand));
-    state.stand = stand;
-    let rises = !state.is_open;
-    if rises {
+    let mut state = known.unwrap_or_else(|| PanelState::new(layer, stand));
+    // Also when the user has closed it and opened it again.
+    open.rises = !state.is_open || ends_open && !changes.is_empty();
+    if open.rises {
         state.is_open = true;
         state.moves_focus = options.takes_focus();
         state.turn = in_window(ctx, |window| {
-            window.turns += 1;
-            window.turns
+            window.gives_back = None;
+            turn.unwrap_or_else(|| {
+                window.turns += 1;
+                window.turns
+            })
         });
     }
+    open.turn = state.turn;
     let is_new = state.presence.stage() == PresenceStage::Gone;
     if state.step(ctx, true) == PresenceStage::Entering {
         ctx.request_repaint();
     }
     state.pass = ctx.cumulative_pass_nr();
-    let closed = in_window(ctx, |window| {
-        window.pass = Some(state.pass);
-        window.now.push(Open {
-            layer: state.layer,
-            kind: options.kind,
-            is_modal: options.is_modal,
-            trigger: options.trigger.map(|trigger| (trigger.layer, trigger.area)),
-            turn: state.turn,
-            rises,
-        });
-        window.closed(id)
-    });
+    in_window(ctx, |window| window.now.push(open));
 
     let before = marked(ctx);
     let inner = state.draw(ctx, id, options, is_new, draw);
     state.finish(ctx, before);
 
-    let closes = closed.or_else(|| state.move_focus(ctx, id, options));
+    if ends_open {
+        let by_tab = state.move_focus(ctx, id, options);
+        changes.extend(by_tab.map(PanelChange::Closes));
+    }
+    let closes = changes.last().and_then(|last| match last {
+        PanelChange::Closes(how) if options.is_open => Some(*how),
+        _ => None,
+    });
     in_window(ctx, |window| window.panels.insert(id, state));
     PanelAnswer {
+        changes,
         closes,
         inner: Some(inner),
     }
@@ -583,8 +621,13 @@ fn give_focus_back(ctx: &Context, options: &PanelOptions<'_>, state: &PanelState
         Some(_) => state.holds_focus(ctx, focused),
         None => state.had_focus,
     };
-    let control = options.trigger.and_then(|trigger| trigger.control);
-    if let Some(control) = control.filter(|_| has_focus && options.takes_focus()) {
+    if has_focus && options.takes_focus() {
+        focus_trigger(ctx, options);
+    }
+}
+
+fn focus_trigger(ctx: &Context, options: &PanelOptions<'_>) {
+    if let Some(control) = options.trigger.and_then(|trigger| trigger.control) {
         ctx.memory_mut(|memory| memory.request_focus(control));
         ctx.request_repaint();
         if ctx.input(|input| input.pointer.any_down()) {
