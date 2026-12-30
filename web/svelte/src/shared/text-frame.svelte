@@ -117,8 +117,11 @@
 
   const listens: Attachment<HTMLElement> = (element) => {
     const page = element.ownerDocument
-    const enter = ({ pointerType }: PointerEvent) => {
-      if (pointerType !== "touch") isHovered = true
+    const enter = ({ pointerType, target }: PointerEvent) => {
+      if (pointerType === "touch") return
+      // A panel on a Button of a group stands in the frame, but one sees it above the page.
+      const above = (target as Element).closest("[popover]")
+      isHovered = !above || !element.contains(above)
     }
 
     // On a page from a server the mouse may have been there first. A finger leaves a hover behind that is none.
