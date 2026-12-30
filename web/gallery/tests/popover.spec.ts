@@ -233,6 +233,22 @@ test.describe("where a panel stands", () => {
       )
   })
 
+  test("above the keyboard of a phone also when that covers its trigger", async ({ open }) => {
+    for (const side of SIDES)
+      for (const align of ["start", "center", "end"] as const)
+        await open("a-popover", { window: WINDOW, with: { open: true, side, align, left: 250, top: 330 } }, async (page) => {
+          await page.evaluate(() => {
+            Object.defineProperty(visualViewport!, "height", { value: innerHeight - 200, configurable: true })
+            visualViewport!.dispatchEvent(new Event("resize"))
+          })
+          await draw(page)
+          const { top, bottom, height } = await boxOf(page, "panel")
+          expect(near(bottom, 200 - APART), `${side} ${align} ends at ${bottom}`).toBe(true)
+          expect(top).toBeGreaterThanOrEqual(APART)
+          expect(near(height, 92)).toBe(true)
+        })
+  })
+
   test("in its place again when its content gets larger or smaller, without a movement", async ({ open }) => {
     await open("a-popover", { window: WINDOW, with: { open: true, top: 200, height: 40 } }, async (page) => {
       await expectInPlace(page, "bottom")
@@ -638,6 +654,46 @@ test.describe("one press and one key close one panel", () => {
     })
   })
 
+  test("a press beside a low trigger, in its press area, closes the panel and does not open it again", async ({
+    open,
+  }) => {
+    await open("a-popover", { window: WINDOW, with: { isLow: true } }, async (page) => {
+      const { left, right, top, height } = await boxOf(page, "control")
+      expect(height).toBe(12)
+      const beside = async () => {
+        await page.mouse.click((left + right) / 2, top - 4)
+        await settle(page)
+        return await isThere(page)
+      }
+      expect(await beside()).toBe(true)
+      expect(await beside()).toBe(false)
+      expect(await events(page)).toEqual([
+        ["onPress", true],
+        ["onPress", false],
+      ])
+    })
+  })
+
+  test("a press that began in the panel presses nothing once that leaves", async ({ open }) => {
+    await open("a-popover", { window: WINDOW, with: {} }, async (page) => {
+      await opened(page)
+      const { x, y } = await middleOf(page, "first")
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await draw(page)
+      await key(page, "Escape")
+      expect(await isThere(page)).toBe(true)
+      await page.mouse.up()
+      await settle(page)
+      expect(await events(page)).toEqual([
+        ["onPress", true],
+        ["onPress", false],
+      ])
+      expect(await isThere(page)).toBe(false)
+      expect(await focusedPart(page)).toBe("control")
+    })
+  })
+
   test("a press inside it closes nothing", async ({ open }) => {
     await open("a-popover", { window: WINDOW, with: {} }, async (page) => {
       await opened(page)
@@ -711,6 +767,34 @@ test.describe("one press and one key close one panel", () => {
     })
   })
 
+  test("the inner one takes nothing more once the application has closed the outer one", async ({
+    open,
+    browserName,
+  }) => {
+    await open("a-popover", { window: WINDOW, with: { inside: "popover" } }, async (page) => {
+      await press(page, "control")
+      await settle(page)
+      await press(page, "inner.control")
+      await settle(page)
+      const { x, y } = await middleOf(page, "inner.first")
+      await set(page, { open: false })
+      const gone = [
+        ["onPress", true],
+        ["onPress", "inner true"],
+        ["onPress", "inner false"],
+      ]
+      expect(await events(page)).toEqual(gone)
+      expect(await isThere(page, "inner.panel")).toBe(true)
+      expect(await page.evaluate(() => stage.partCalled("inner.panel")!.closest("[inert]") !== null)).toBe(true)
+      if (browserName === "chromium") expect(await timesHeard(page, "Inner")).toBe(0)
+      await key(page, "Escape")
+      await page.mouse.click(x, y)
+      await settle(page)
+      expect(await events(page)).toEqual(gone)
+      expect([await isThere(page), await isThere(page, "inner.panel")]).toEqual([false, false])
+    })
+  })
+
   test("a panel goes with the one in which its trigger stands, and tells it once", async ({ open }) => {
     await open("a-popover", { window: WINDOW, with: { inside: "popover" } }, async (page) => {
       await press(page, "control")
@@ -751,6 +835,81 @@ test.describe("a panel for a finger", () => {
         ["onPress", false],
       ])
       expect(await focusedPart(page)).toBe("control")
+    })
+  })
+
+  test("closes only what was on top when the finger went down", async ({ open }) => {
+    const outside = { x: 560, y: 380 }
+    // Another panel opens while the finger is down.
+    await open("two-panels", { window: WINDOW, with: { first: true }, user: FINGER }, async (page) => {
+      const one = await finger(page)
+      await one.down({ x: 20, y: 20 })
+      await set(page, { second: true })
+      await one.up()
+      await settle(page)
+      expect(await events(page)).toEqual([])
+    })
+    // Escape closes the inner one, and the finger must not close the outer one after it.
+    await open("a-popover", { window: WINDOW, with: { inside: "popover" }, user: FINGER }, async (page) => {
+      for (const part of ["control", "inner.control"]) {
+        const { x, y } = await middleOf(page, part)
+        await page.touchscreen.tap(x, y)
+        await settle(page)
+      }
+      const one = await finger(page)
+      await one.down(outside)
+      await key(page, "Escape")
+      await one.up()
+      await settle(page)
+      expect([await isThere(page), await isThere(page, "inner.panel")]).toEqual([true, false])
+      expect((await events(page)).slice(2)).toEqual([["onPress", "inner false"]])
+    })
+    // Escape closes the only one.
+    await open("a-popover", { window: WINDOW, with: {}, user: FINGER }, async (page) => {
+      const { x, y } = await middleOf(page, "control")
+      await page.touchscreen.tap(x, y)
+      await settle(page)
+      const one = await finger(page)
+      await one.down(outside)
+      await key(page, "Escape")
+      await one.up()
+      await settle(page)
+      expect(await events(page)).toEqual([
+        ["onPress", true],
+        ["onPress", false],
+      ])
+    })
+  })
+
+  test("closes once under two fingers, and not when the second one alone is outside", async ({ open }) => {
+    await open("a-popover", { window: WINDOW, with: {}, user: FINGER }, async (page) => {
+      const { x, y } = await middleOf(page, "control")
+      await page.touchscreen.tap(x, y)
+      await settle(page)
+      const { left, top } = await boxOf(page, "panel")
+      const inside = { x: left + 40, y: top + 70, id: 1 }
+      const outside = { x: 560, y: 380, id: 2 }
+      const session = await page.context().newCDPSession(page)
+      const send = async (type: "touchStart" | "touchEnd", touchPoints: { x: number; y: number; id: number }[]) => {
+        await session.send("Input.dispatchTouchEvent", { type, touchPoints })
+        await draw(page)
+      }
+      await send("touchStart", [inside])
+      await send("touchStart", [inside, outside])
+      await send("touchEnd", [inside])
+      await send("touchEnd", [])
+      await settle(page)
+      expect(await events(page)).toEqual([["onPress", true]])
+      const other = { x: 500, y: 380, id: 1 }
+      await send("touchStart", [other])
+      await send("touchStart", [other, outside])
+      await send("touchEnd", [outside])
+      await send("touchEnd", [])
+      await settle(page)
+      expect(await events(page)).toEqual([
+        ["onPress", true],
+        ["onPress", false],
+      ])
     })
   })
 
@@ -866,6 +1025,45 @@ test.describe("the focus", () => {
     })
   })
 
+  test("goes to a first control far down in the panel, which scrolls to it, and the page does not", async ({
+    open,
+  }) => {
+    const given = { height: 1200, before: 700, page: 3000 }
+    await open("a-popover", { window: WINDOW, with: given }, async (page) => {
+      await page.evaluate(() => window.scrollTo(0, 60))
+      await draw(page)
+      await byKey(page)
+      expect(await focusedPart(page)).toBe("first")
+      const [panel, first] = [await boxOf(page, "panel"), await boxOf(page, "first")]
+      // With the room of its line around it.
+      expect(first.top).toBeGreaterThanOrEqual(panel.top + 4)
+      expect(first.bottom).toBeLessThanOrEqual(panel.bottom - 4)
+      expect(await page.evaluate(() => scrollY)).toBe(60)
+    })
+  })
+
+  test("goes on in the order of the page when the trigger was disabled meanwhile", async ({ open }) => {
+    for (const [name, part] of [
+      ["Tab", "after"],
+      // The trigger cannot have it, and this stands before it.
+      ["Shift+Tab", "plain"],
+    ] as const)
+      await open("a-popover", { window: WINDOW, with: { inside: "text", before: 1 } }, async (page) => {
+        await byKey(page)
+        await set(page, { disabled: true })
+        await settle(page)
+        expect(await focusedPart(page)).toBe("panel")
+        await key(page, name)
+        await settle(page)
+        expect(await isThere(page)).toBe(false)
+        expect(await focusedPart(page), name).toBe(part)
+        expect(await events(page)).toEqual([
+          ["onPress", true],
+          ["onPress", false],
+        ])
+      })
+  })
+
   test("stays where the user has put it outside, also when Escape closes the panel", async ({ open }) => {
     await open("a-popover", { window: WINDOW, with: { open: true } }, async (page) => {
       await page.locator("[data-part=after]").focus()
@@ -918,6 +1116,16 @@ test.describe("the focus", () => {
 })
 
 test.describe("a panel stands apart from its trigger", () => {
+  test("it keeps by itself whether it is open, and an application may keep it closed", async ({ open }) => {
+    await open("a-popover", { window: WINDOW, with: { refuses: true } }, async (page) => {
+      await press(page, "control")
+      await settle(page)
+      expect(await isThere(page)).toBe(false)
+      expect(await events(page)).toEqual([["onPress", true]])
+      expect(await focusedPart(page)).toBe("control")
+    })
+  })
+
   test("a disabled trigger opens nothing", async ({ open }) => {
     await open("a-popover", { window: WINDOW, with: { disabled: true } }, async (page) => {
       await press(page, "control")
@@ -1004,55 +1212,88 @@ test.describe("a panel stands apart from its trigger", () => {
   })
 })
 
-onGallery.describe("a page from a server", () => {
-  onGallery("shows an open panel in its place before a script runs", async ({ browser, gallery }) => {
-    const context = await browser.newContext({
-      javaScriptEnabled: false,
-      viewport: { width: 1000, height: 900 },
-    })
-    const page = await context.newPage()
-    await page.goto(`${gallery}/popover`)
-    for (const name of ["bottom", "top", "right", "left"] as const) {
-      const example = page.locator(`[data-example=${name}]`)
-      const panel = (await example.locator("[data-part=panel]").boundingBox())!
-      const trigger = (await example.locator("[data-part=trigger]").boundingBox())!
-      const apart = {
-        top: trigger.y - panel.y - panel.height,
-        right: panel.x - trigger.x - trigger.width,
-        bottom: panel.y - trigger.y - trigger.height,
-        left: trigger.x - panel.x - panel.width,
-      }[name]
-      expect(near(apart, APART), `${name}: ${apart}`).toBe(true)
-      expect(await example.getByRole("button", { name: "Reset" }).isVisible()).toBe(true)
-    }
-    await context.close()
+test.describe("the base of all panels", () => {
+  const inFront = (page: Page) =>
+    page.evaluate(() => document.elementFromPoint(300, 105)?.closest("[data-part]")?.getAttribute("data-part"))
+
+  test("lies in the order of the kinds, whatever has opened last, and keeps the focus where it is", async ({
+    open,
+  }) => {
+    for (const [kind, part, hears] of [
+      ["dialog", "control", "first"],
+      ["panel", "label", "second"],
+      ["tooltip", "label", "second"],
+    ] as const)
+      await open("two-panels", { window: WINDOW, with: { first: true, kind } }, async (page) => {
+        await page.locator("[data-part=other]").focus()
+        await set(page, { second: true })
+        await settle(page)
+        expect(await inFront(page), kind).toBe(part)
+        expect(await focusedPart(page), kind).toBe("other")
+        await key(page, "Escape")
+        expect(await events(page)).toEqual([["onPress", `${hears} escape`]])
+      })
   })
 
-  onGallery("keeps what the user has in the panel when the scripts come", async ({ page, gallery }) => {
-    let start = () => {}
-    const held = new Promise<void>((resolve) => (start = resolve))
-    await page.route("**/src/main.ts*", async (route) => {
-      await held
-      await route.continue()
+  test("takes no focus and hears nothing of Tab unless its owner wants it", async ({ open }) => {
+    await open("two-panels", { window: WINDOW, with: {} }, async (page) => {
+      await set(page, { first: true })
+      await settle(page)
+      expect(await focusedPart(page)).toBe("BODY")
+      await page.locator("[data-part=other]").focus()
+      await key(page, "Tab")
+      expect(await focusedPart(page)).not.toBe("other")
+      expect(await events(page)).toEqual([])
+      const role = await page.evaluate(() => stage.partCalled("control")!.closest("[role]"))
+      expect(role).toBe(null)
     })
-    await page.goto(`${gallery}/popover`, { waitUntil: "commit" })
-    const example = page.locator("[data-example=bottom]")
-    const reset = example.getByRole("button", { name: "Reset" })
-    await reset.focus()
-    await expect(example.locator(".pm-placed")).toHaveCSS("position", "fixed")
-    // The letters may come later than the page, so its width may still change.
-    const place = async () => {
-      const panel = (await example.locator("[data-part=panel]").boundingBox())!
-      const trigger = (await example.locator("[data-part=trigger]").boundingBox())!
-      return [near(panel.y - trigger.y - trigger.height, APART), near(panel.x, trigger.x)]
-    }
-    expect(await place()).toEqual([true, true])
-    start()
-    await expect(reset).toHaveAttribute("data-listens", "")
-    await expect(example.locator("[popover=manual] [data-part=panel]")).toHaveCount(1)
-    await expect(reset).toBeFocused()
-    expect(await place()).toEqual([true, true])
   })
+})
+
+test.describe("a page from a server", () => {
+  const apartIn = async (page: Page, side: Side) => {
+    const panel = (await page.locator(`#${side} [data-part=panel]`).boundingBox())!
+    const trigger = (await page.locator(`#${side} [data-part=trigger]`).boundingBox())!
+    return {
+      top: trigger.y - panel.y - panel.height,
+      right: panel.x - trigger.x - trigger.width,
+      bottom: panel.y - trigger.y - trigger.height,
+      left: trigger.x - panel.x - panel.width,
+    }[side]
+  }
+
+  test("shows an open panel in its place before a script runs", async ({ fromServer }) => {
+    const { page } = await fromServer("popovers", { javaScriptEnabled: false })
+    for (const side of SIDES) {
+      const apart = await apartIn(page, side)
+      expect(near(apart, APART), `${side}: ${apart}`).toBe(true)
+      expect(await page.locator(`#${side}`).getByRole("button", { name: "Reset" }).isVisible()).toBe(true)
+    }
+  })
+
+  test("keeps what the user has in the panel when the scripts come", async ({ fromServer }) => {
+    const { page, wake } = await fromServer("popovers")
+    const reset = page.locator("#bottom").getByRole("button", { name: "Reset" })
+    await reset.focus()
+    await wake()
+    await expect(page.locator("[popover=manual] [data-part=panel]")).toHaveCount(4)
+    await expect(reset).toBeFocused()
+    for (const side of SIDES) expect(near(await apartIn(page, side), APART), side).toBe(true)
+  })
+})
+
+onGallery("the live page starts with every panel closed, and each opens", async ({ page, gallery }) => {
+  await page.goto(`${gallery}/popover`)
+  const first = page.locator("[data-example=bottom]")
+  const second = page.locator("[data-example=top]")
+  await expect(first.getByRole("button", { name: "Settings" })).toHaveAttribute("data-listens", "")
+  await expect(page.locator("[data-example]")).toHaveCount(10)
+  await expect(page.locator("[data-part=panel]")).toHaveCount(0)
+  for (const example of [first, second]) {
+    await example.getByRole("button", { name: "Settings" }).click()
+    await expect(page.locator("[data-part=panel]")).toHaveCount(1)
+    await expect(example.locator("[data-part=panel]")).toHaveCount(1)
+  }
 })
 
 onGallery("a Popover that nothing can open is told in development builds", async ({ page, gallery }) => {

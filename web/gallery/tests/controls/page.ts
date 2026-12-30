@@ -29,6 +29,7 @@ import OwnIcons from "./own-icons.svelte"
 import PanelThatChanges from "./panel-that-changes.svelte"
 import Panels from "./panels.svelte"
 import PopoverInAField from "./popover-in-a-field.svelte"
+import TwoPanels from "./two-panels.svelte"
 import StretchedItem from "./stretched-item.svelte"
 import WithALabel from "./with-a-label.svelte"
 
@@ -58,6 +59,7 @@ const compositions: { [name: string]: Component<any> } = {
   panels: Panels,
   "popover-in-a-field": PopoverInAField,
   "stretched-item": StretchedItem,
+  "two-panels": TwoPanels,
   "with-a-label": WithALabel,
 }
 

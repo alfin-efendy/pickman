@@ -32,6 +32,12 @@
     /** Whether something can have the focus behind the Popover. */
     isLast?: boolean
     disabled?: boolean
+    /** How far down in the panel its first control stands. */
+    before?: number
+    /** Whether the trigger is lower than the smallest press area. */
+    isLow?: boolean
+    /** An application that keeps it closed, whatever the user asks for. */
+    refuses?: boolean
     /** The area around it scrolls, and not the page. */
     area?: number
     onPress?: (value: unknown) => void
@@ -53,6 +59,9 @@
     trigger = "there",
     isLast = false,
     disabled = false,
+    before: above = 0,
+    isLow = false,
+    refuses = false,
     area,
     onPress,
     onOther,
@@ -71,7 +80,7 @@
 
 {#snippet popover()}
   <div class="place" style:inset-inline-start="{left}px" style:top="{top}px">
-    <Popover bind:open label="Settings" {side} {align} onOpenChange={onPress}>
+    <Popover bind:open={() => open, (value) => (open = value && !refuses)} label="Settings" {side} {align} onOpenChange={onPress}>
       <PopoverTrigger>
         {#if trigger === "another"}
           <Button data-part="control" label="Other settings" />
@@ -80,12 +89,13 @@
             data-part="control"
             label="Settings"
             {disabled}
-            style={trigger === "hidden" ? "display: none" : undefined}
+            style={trigger === "hidden" ? "display: none" : isLow ? "min-height: 0; height: 12px" : undefined}
           />
         {/if}
       </PopoverTrigger>
       <PopoverContent>
         <div data-part="content" style:width="{width}px" style:height="{height}px">
+          {#if above > 0}<div style:height="{above}px"></div>{/if}
           {#if inside === "text"}
             Nothing to set.
           {:else}

@@ -1,7 +1,7 @@
 // `test` for the browser tests of the controls. `open` gives the page of a component or of a composition
 // from this folder, on the clock of a case. The user may have a touch screen.
 
-import { test as base, type BrowserContextOptions, type Page } from "@playwright/test"
+import { test as base, type BrowserContext, type BrowserContextOptions, type Page } from "@playwright/test"
 
 import type { Case, Contract } from "../../../../tools/contracts/types"
 import { bundle, openBundle, type Bundle, type Rendered } from "../runner/bundle"
@@ -9,6 +9,7 @@ import { contracts, fileOf } from "../runner/kit-test"
 import type { Scene, Stage } from "../runner/page"
 import { userOf, withStage } from "../runner/runner"
 import { onServer } from "../sweeps/on-server"
+import type { ServerPage } from "./server"
 import type { Waking } from "./wake"
 
 declare const stage: Stage
@@ -40,9 +41,12 @@ type Open = <Result>(name: string, around: Around, use: (page: Page) => Promise<
 /** A page from a server, and what lets its scripts take it over. Its time is that of the browser. */
 type Sleeping = { page: Page; wake: () => Promise<void> }
 
-type OnServer = { bundle: Bundle; rendered: Rendered }
+type OnServer = { bundle: Bundle; rendered: Record<ServerPage, Rendered> }
 
-export const test = base.extend<{ open: Open; asleep: Sleeping }, { controls: Bundle; served: OnServer }>({
+/** Opens another page of the server, for a user whose browser may run no scripts. */
+type FromServer = (name: ServerPage, user?: BrowserContextOptions) => Promise<Sleeping>
+
+export const test = base.extend<{ open: Open; asleep: Sleeping; fromServer: FromServer }, { controls: Bundle; served: OnServer }>({
   controls: [
     async ({ playwright: _ }, use) => await use(await bundle("tests/controls/page.ts")),
     { scope: "worker" },
@@ -68,16 +72,22 @@ export const test = base.extend<{ open: Open; asleep: Sleeping }, { controls: Bu
         bundle("tests/controls/wake.ts"),
         onServer<typeof import("./server")>("tests/controls/server.ts"),
       ])
-      await use({ bundle: scripts, rendered: await renderControls() })
+      const [controls, popovers] = [await renderControls("controls"), await renderControls("popovers")]
+      await use({ bundle: scripts, rendered: { controls, popovers } })
     },
     { scope: "worker" },
   ],
-  asleep: async ({ browser, served }, use) => {
-    const context = await browser.newContext(userOf({}))
-    const page = await openBundle(context, served.bundle, served.rendered)
-    await use({ page, wake: () => page.evaluate(() => (window as never as Waking).wake()) })
-    await context.close()
+  fromServer: async ({ browser, served }, use) => {
+    const contexts: BrowserContext[] = []
+    await use(async (name, user = {}) => {
+      const context = await browser.newContext({ ...userOf({}), ...user })
+      contexts.push(context)
+      const page = await openBundle(context, served.bundle, served.rendered[name])
+      return { page, wake: () => page.evaluate(() => (window as never as Waking).wake()) }
+    })
+    for (const context of contexts) await context.close()
   },
+  asleep: async ({ fromServer }, use) => await use(await fromServer("controls")),
 })
 
 /** A user whose screen takes a finger. */
