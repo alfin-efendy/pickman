@@ -1,12 +1,11 @@
 //! Which piece of a row is seen that stands in a frame without room for all of it, as the Buttons of an Input Group.
 
-use egui::{Context, FocusDirection, Id, Rangef, Rect, Ui};
+use egui::{Context, Id, Rangef, Rect, Ui};
 
-use super::drawn_late::tab;
 use super::focus::{focused_by_key, focused_by_press};
 use super::kept::{keep, kept};
 use super::panel::triggers_to;
-use super::press::{own_place, with_line};
+use super::press::with_line;
 use super::scroll_row::in_view;
 
 /// How far the row has moved to its start. It stands at its start as long as none of its Buttons has the focus, moves as
@@ -65,9 +64,7 @@ impl RowSight {
         });
         let pixel = 1.0 / ctx.pixels_per_point();
         let show = |from: f32, place: Rangef| in_view(from, place, room, pixel);
-        // egui goes back only behind the pass, so until the next frame nobody knows where that leads.
-        let goes_back = focused.is_none() && tab(ctx) == Some(FocusDirection::Previous);
-        let wanted = if is_held(ui, row.frame) || goes_back {
+        let wanted = if is_held(ui, row.frame) {
             // What is held must not move away.
             row.at
         } else if let Some((_, place)) = button {
@@ -114,14 +111,11 @@ pub(crate) fn widgets_until_now(ui: &Ui) -> usize {
 /// Those that have been drawn since and take the focus, with their places.
 pub(crate) fn buttons_since(ui: &Ui, count: usize) -> Vec<(Id, Rect)> {
     let layer = ui.layer_id();
-    let found: Vec<_> = ui.ctx().viewport(|viewport| {
+    ui.ctx().viewport(|viewport| {
         let widgets = viewport.this_pass.widgets.get_layer(layer).skip(count);
         let found = widgets.filter(|widget| widget.enabled && widget.sense.is_focusable());
         found.map(|widget| (widget.id, widget.rect)).collect()
-    });
-    // The press area of a small one is larger than the Button.
-    let place = |(id, area): (Id, Rect)| (id, own_place(ui.ctx(), id).unwrap_or(area));
-    found.into_iter().map(place).collect()
+    })
 }
 
 /// Whether the pointer is down and went down in the frame.

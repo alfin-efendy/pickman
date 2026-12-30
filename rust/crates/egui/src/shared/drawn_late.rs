@@ -182,7 +182,7 @@ fn focused(ctx: &Context) -> Option<Id> {
 }
 
 /// Where Tab leads in this pass. As in egui, the last one counts.
-pub(super) fn tab(ctx: &Context) -> Option<FocusDirection> {
+fn tab(ctx: &Context) -> Option<FocusDirection> {
     ctx.input(|input| {
         input.events.iter().rev().find_map(|event| match event {
             Event::Key {

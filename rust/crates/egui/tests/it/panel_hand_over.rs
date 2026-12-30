@@ -7,7 +7,7 @@ use egui::{Event, Id, Key, Pos2, Rect, Ui, UiBuilder, pos2, vec2};
 use pickman_egui::shared::{panel_stack, use_as};
 use pickman_egui::{Button, ButtonSize, Popover, PopoverEvent};
 
-use crate::stage::{Stage, button, key_event};
+use crate::stage::{Stage, button, key_event, tab_back};
 
 /// Beside every control and every panel.
 const NOWHERE: Pos2 = pos2(120.0, 550.0);
@@ -232,7 +232,7 @@ fn it_is_so_when_the_user_has_closed_the_first_one_in_that_frame() {
         vec![Event::PointerMoved(at), button(at, true)]
     }
     type Does = fn(&Stage<'_>, &str) -> Vec<Event>;
-    let ways: [(&str, Does, Does); 4] = [
+    let ways: [(&str, Does, Does); 5] = [
         (
             "Escape",
             |_, _| vec![key_event(Key::Escape, true, false)],
@@ -243,6 +243,7 @@ fn it_is_so_when_the_user_has_closed_the_first_one_in_that_frame() {
             |_, _| vec![key_event(Key::Tab, true, false)],
             |_, _| vec![key_event(Key::Tab, false, false)],
         ),
+        ("Shift and Tab", |_, _| vec![tab_back()], |_, _| Vec::new()),
         (
             "a press beside it",
             |_, _| down(NOWHERE),

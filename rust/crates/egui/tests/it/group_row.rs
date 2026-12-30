@@ -454,6 +454,45 @@ fn the_row_waits_until_the_pointer_lets_go() {
     }
 }
 
+/// It stays cut only as long as the user sees it where he has pressed it.
+#[test]
+fn a_pressed_button_that_is_cut_comes_into_sight_when_the_group_gets_another_width() {
+    for passes in [2, 1] {
+        let page = Page::new(160.0, 0);
+        let mut stage = page.stage(passes);
+        let (name, piece) = cut_ones(&stage)[0];
+        stage.click(piece.center());
+        assert_eq!(cut_ones(&stage)[0].0, name);
+        page.width.set(150.0);
+        stage.frame(16.0, Vec::new());
+        stage.frame(16.0, Vec::new());
+        assert_eq!(stage.focus(), Some(control(name)));
+        assert_whole(&stage, name, &format!("{passes} passes"));
+    }
+}
+
+/// Of a pixel that is only half there, nothing asks for one frame after the other.
+#[test]
+fn it_comes_to_rest_at_every_width() {
+    for passes in [2, 1] {
+        for before in [0, 3, 6] {
+            for width in [160.0, 161.3, 161.5, 161.7] {
+                let page = Page::new(width, before);
+                let mut stage = page.stage(passes);
+                for name in ["b0", "input", "b5"] {
+                    give_focus(&mut stage, name);
+                    // The caret of the Input blinks.
+                    stage.wait(300.0);
+                    assert!(
+                        stage.is_at_rest(),
+                        "{passes} passes, {before} before, {width}, {name}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn a_press_on_the_free_room_reaches_the_input_and_moves_nothing_before_it_ends() {
     for passes in [2, 1] {
@@ -494,10 +533,11 @@ fn a_screen_reader_brings_a_button_into_sight_and_presses_one_that_is_not() {
                     // The mouse was used last, so nothing here is by the keyboard.
                     stage.click(pos2(120.0, 450.0));
                     stage.frame(16.0, vec![by_screen_reader(action, name)]);
-                    if passes == 1 {
+                    let about = format!("{passes} passes, {width}, {before} before, {action:?}");
+                    if passes == 1 && !whole(&stage).contains(&name) {
+                        assert_eq!(stage.next_frame(), Some(0.0), "{about}: it asks for the next one");
                         stage.frame(16.0, Vec::new());
                     }
-                    let about = format!("{passes} passes, {width}, {before} before, {action:?}");
                     assert_eq!(stage.focus(), Some(control(name)), "{about}");
                     assert_whole(&stage, name, &about);
                     stage.rest();

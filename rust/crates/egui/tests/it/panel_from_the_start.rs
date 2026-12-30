@@ -3,7 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use egui::accesskit::Role;
+use egui::accesskit::{Action, ActionRequest, Role, TreeId};
 use egui::{Event, Id, Key, Pos2, Rect, Ui, UiBuilder, pos2, vec2};
 use pickman_egui::shared::{panel_stack, use_as};
 use pickman_egui::theme::color32;
@@ -499,6 +499,38 @@ fn one_that_goes_with_its_page_and_comes_back_stands_there_at_once_each_time() {
                 one.assert(&stage, true, &[], &about);
             }
         }
+    }
+}
+
+/// The user opens it in the very frame in which it comes, as with a screen reader that still knows its trigger.
+#[test]
+fn one_that_the_user_opens_in_its_first_frame_moves_and_takes_the_focus() {
+    for passes in PASSES {
+        let (one, is_there) = (one(), Cell::new(true));
+        one.open.set(false);
+        let mut stage = first_frame(passes, &light(), |ui| {
+            if is_there.get() {
+                one.show(ui, |_| ());
+            }
+        });
+        stage.rest();
+        let press = Event::AccessKitActionRequest(ActionRequest {
+            action: Action::Click,
+            target_tree: TreeId::ROOT,
+            target_node: stage.id_of("one.control").accesskit_id(),
+            data: None,
+        });
+        is_there.set(false);
+        stage.rest();
+        is_there.set(true);
+        stage.frame(16.0, vec![press]);
+        stage.frame(16.0, Vec::new());
+        assert!(
+            looks(&stage).iter().all(|(_, alpha)| *alpha < 255),
+            "{passes} passes"
+        );
+        assert_eq!(stage.focus().as_deref(), Some("first.control"), "{passes} passes");
+        one.assert(&stage, true, &[true], "the user did it");
     }
 }
 
