@@ -284,6 +284,25 @@ void _both(Make make) {
       expect(tester.selected, text.substring(7, 8), reason: 'past the other');
       expect(tester.handles[0].left - tester.handles[1].right, letter);
     });
+
+    testWidgets('of a text in both directions hangs where its end is', (
+      tester,
+    ) async {
+      await show(tester, start: 'abc שלום');
+      await tester.selectWordAt(1.5);
+      expect(tester.selected, 'abc');
+      await tester.choose('Select all');
+      final [start, end] = tester.handles;
+      expect(start.topRight, tester.letters(0, 1).bottomLeft);
+      // The text ends at the left of the Hebrew word, so the drop hangs to the left there.
+      expect(end.topRight, tester.letters(4, 5).bottomLeft);
+      final finger = await tester.grab(1);
+      await finger.moveBy(const Offset(2 * letter, 0));
+      await finger.up();
+      await tester.settleAll();
+      expect(tester.selected, 'abc של');
+      expect(tester.handles[1].topRight, tester.letters(6, 7).bottomLeft);
+    });
   });
 
   group('the toolbar', () {
@@ -391,6 +410,24 @@ void _both(Make make) {
       clip.answers!.complete();
       await tester.settleAll();
       expectNone(tester);
+    });
+
+    testWidgets('waits for the answer to its own question', (tester) async {
+      final clip = await show(tester);
+      await tester.pump();
+      final first = clip.answers = Completer();
+      await tester.selectWordAt(2.5);
+      await tester.tapAt(const Offset(20, 580));
+      await tester.settleAll();
+      final second = clip.answers = Completer();
+      await tester.selectWordAt(9.5);
+      first.complete();
+      await tester.settleAll();
+      expect(tester.handles, hasLength(2));
+      expect(tester.toolbar, isNull);
+      second.complete();
+      await tester.settleAll();
+      expect(tester.words, ['Cut', 'Copy', 'Paste', 'Select all']);
     });
 
     testWidgets('comes without "Paste" when the clipboard has an error', (
