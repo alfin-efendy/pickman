@@ -343,7 +343,9 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
   - What makes a control that one is the `id` of the application, or without one its name for a screen reader. So a Button
     whose label counts seconds keeps its press only with an `id`. An `id` on another element is another control.
   - A click that belongs to no gesture counts: that of a `<label>`, of a script and of a screen reader.
-  - Before the first group or Field is on the page, nobody keeps a record.
+  - Before the first group, Field or Label is on the page, nobody keeps a record.
+- `leadsTo(find, isDisabled)` in `label-press.ts` is the press on a label, for a Label and for the label of a Field alike. It
+  asks the same record.
 - In an Input Group, the Buttons of both ends stand in the row of the frame itself, with `display: contents` around them,
   so that the widest of all gets narrower first. Between them stands one box with the rest, which begins with a third of the
   room. `flex: 10000 0 0px` with `max-width: max-content` is what fills them up from nothing, all alike.

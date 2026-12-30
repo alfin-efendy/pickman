@@ -263,6 +263,41 @@ test.describe("the label of a Field", () => {
   })
 })
 
+test.describe("a Label that stands alone", () => {
+  const CHANGES: { [name: string]: Change } = {
+    "nothing happens": { steps: [{}], counts: true },
+    "its control is disabled, and enabled": { steps: [{ own: { disabled: true } }, { own: {} }] },
+    "its control was disabled, and is enabled": { start: { own: { disabled: true } }, steps: [{ own: {} }] },
+    "it is disabled itself, and enabled": { steps: [{ isOff: true }, { isOff: false }] },
+    "another control with the same id": { start: { kind: "checkbox" }, steps: [{ kind: "switch" }] },
+    "another name of the control": { steps: [{ own: { label: "Another one" } }], counts: true },
+  }
+  for (const way of POINTERS)
+    test(`that the ${way} holds belongs to its control`, async ({ open, browserName }) => {
+      test.skip(way === "finger" && browserName !== "chromium", NO_FINGER)
+      const user = way === "finger" ? FINGER : {}
+      for (const [name, { start = {}, steps, counts = false }] of Object.entries(CHANGES))
+        await open("labels", { with: start, user }, async (page) => {
+          const held = await hold(page, way, '[data-part="other"]')
+          for (const step of steps) await set(page, step)
+          await held.up()
+          await draw(page)
+          await expectTold(page, counts ? 1 : 0, name)
+          const now = (await told(page)).length
+          await (await hold(page, way, '[data-part="other"]')).up()
+          await expectTold(page, now + 1, `${name}, the next press`)
+        })
+    })
+
+  test("leads to its control when a script presses it, right behind a press elsewhere", async ({ open }) => {
+    await open("labels", {}, async (page) => {
+      await page.mouse.click(600, 600)
+      await clickOn(page, '[data-part="other"]')
+      expect(await told(page)).toHaveLength(1)
+    })
+  })
+})
+
 test("a press on the text of a group belongs to its Input", async ({ open }) => {
   const changes: { [name: string]: Change } = {
     "nothing happens": { steps: [{}], counts: true },

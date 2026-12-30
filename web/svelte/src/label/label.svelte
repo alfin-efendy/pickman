@@ -3,7 +3,8 @@
 
   import type { Attachment } from "svelte/attachments"
 
-  import { pressFromLabel } from "../shared/label-press"
+  import { rootOf } from "../shared/held-press"
+  import { leadsTo } from "../shared/label-press"
   import type { Props, Rest } from "../shared/rest"
   import { labelDefaults, type LabelOptions } from "./look"
 
@@ -76,15 +77,10 @@
     }
   }
 
-  const leads: Attachment<HTMLElement> = (element) => {
-    const press = (event: MouseEvent) => {
-      if (disabled) return event.preventDefault()
-      const root = element.getRootNode() as Document | ShadowRoot
-      pressFromLabel(event, control === undefined ? null : controlIn(root, control))
-    }
-    element.addEventListener("click", press)
-    return () => element.removeEventListener("click", press)
-  }
+  const leads = leadsTo(
+    (label) => (control === undefined ? null : controlIn(rootOf(label), control)),
+    () => disabled,
+  )
 </script>
 
 <label

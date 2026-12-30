@@ -7,8 +7,8 @@
 
   import { errorSaid } from "../shared/field-error"
   import type { ControlOfField } from "../shared/field-scope"
-  import { heldPress, isOff, nameOf, ownIdOf, rootOf, type Target } from "../shared/held-press"
-  import { pressFromLabel } from "../shared/label-press"
+  import { rootOf } from "../shared/held-press"
+  import { leadsTo } from "../shared/label-press"
   import type { Props, Rest } from "../shared/rest"
   import { moving } from "../theme/moving"
   import Control from "./control.svelte"
@@ -59,28 +59,13 @@
 
   const holdsFocus = (it: HTMLElement | null) => it !== null && it.contains(rootOf(it).activeElement)
 
-  /** The label does what a Label does, and takes the focus from nobody who is there already. */
-  const leads: Attachment<HTMLElement> = (label) => {
-    function controlOf(at: Element): Target | undefined {
-      const it = element()
-      if (disabled || !label.contains(at) || (it && isOff(it))) return undefined
-      const own = it && ownIdOf(it)
-      return own ? [label, it, own] : [label, it, nameOf(label), it && nameOf(it)]
-    }
-    const press = heldPress(label, controlOf)
-    const ends = [
-      on(label, "mousedown", (event) => {
-        if (holdsFocus(element())) event.preventDefault()
-      }),
-      on(label, "click", (event) => {
-        const control = controlOf(label)
-        if (control && press.allows(event, control)) pressFromLabel(event, element())
-        else event.preventDefault()
-      }),
-      press.end,
-    ]
-    return () => ends.forEach((end) => end())
-  }
+  const leads = leadsTo(element, () => disabled)
+
+  /** Its label takes the focus from nobody who is there already. */
+  const leavesFocus: Attachment<HTMLElement> = (label) =>
+    on(label, "mousedown", (event) => {
+      if (holdsFocus(element())) event.preventDefault()
+    })
 </script>
 
 <div
@@ -100,6 +85,7 @@
     for={control?.takesFor ? (control.id ?? `${uid}-control`) : undefined}
     aria-hidden={control?.takesLabel || undefined}
     {@attach leads}
+    {@attach leavesFocus}
   >
     {label}
   </label>
