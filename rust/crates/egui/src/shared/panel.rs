@@ -3,6 +3,7 @@
 
 mod stack;
 mod until;
+mod view;
 mod walk;
 
 use core::time::Duration;
@@ -12,7 +13,7 @@ use egui::emath::{GuiRounding as _, TSTransform};
 use egui::epaint::ClippedShape;
 use egui::epaint::shape_transform::adjust_colors;
 use egui::scroll_area::{self, ScrollArea};
-use egui::style::{ScrollAnimation, ScrollFadeStyle, ScrollStyle};
+use egui::style::{ScrollFadeStyle, ScrollStyle};
 use egui::{
     Align as Along, Color32, Context, Event, FocusDirection, Id, IdSalt, Key, LayerId, Layout, Pos2, Rect,
     Sense, Shape, Ui, UiBuilder, Vec2, pos2, vec2,
@@ -25,7 +26,6 @@ use pickman_tokens::{BoxShadow, Color, Colors, Cubic};
 use super::focus::focused_by_press;
 use super::look::{Movement, Reduced};
 use super::part::{hide_parts, marked, part};
-use super::press::{bring_into_view, keep_focus};
 use super::surface::Surface;
 use super::trigger_scope::Trigger;
 use crate::theme::{Theme, frame_time, soft_shadow};
@@ -461,6 +461,8 @@ impl PanelState {
             .max_height(max_height)
             .min_scrolled_width(0.0)
             .min_scrolled_height(0.0)
+            // A key and the focus take it there at once, already in the next pass.
+            .animated(false)
             .content_margin(0.0);
         if is_new {
             // Neither the place nor the speed of an earlier panel with this id counts.
@@ -491,14 +493,8 @@ impl PanelState {
             let mut inside = ui.new_child(inside);
             let drawn = draw(&mut inside);
             ui.expand_to_include_rect(inside.min_rect().expand2(look.padding));
-            if has_focus {
-                scroll_with_keys(ui, id, max_height);
-            }
-            if self.claim.is_some_and(|claim| claim.holds(ctx, options))
-                && let Some((_, first)) = self.first_focus(ctx, id, options)
-            {
-                bring_into_view(ui, first);
-            }
+            let seen = ui.min_rect().size().min(vec2(width, max_height));
+            self.show_focus(ui, id, options, Rect::from_min_size(corner, seen));
             drawn
         });
         let size = vec2(drawn.content_size.x.min(width), drawn.content_size.y);
@@ -669,27 +665,6 @@ impl PanelState {
             })
         });
         layer.is_some_and(|layer| in_window(ctx, |window| window.is_within(layer, self.layer)))
-    }
-}
-
-/// Scrolls a panel that has the focus itself, because no control in it can bring the rest into view. `page` is how
-/// much of it is seen at once.
-fn scroll_with_keys(ui: &Ui, id: Id, page: f32) {
-    keep_focus(ui.ctx(), id);
-    let line = Theme::of(ui.ctx()).text.body_line;
-    let all = ui.min_rect().height();
-    let ways = [
-        (Key::ArrowUp, line),
-        (Key::ArrowDown, -line),
-        (Key::PageUp, page),
-        (Key::PageDown, -page),
-        (Key::Home, all),
-        (Key::End, -all),
-    ];
-    for (key, way) in ways {
-        if ui.input(|input| input.key_pressed(key)) {
-            ui.scroll_with_delta_animation(vec2(0.0, way), ScrollAnimation::none());
-        }
     }
 }
 

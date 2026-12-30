@@ -10,6 +10,7 @@ mod moving;
 mod names;
 mod panel;
 mod panel_events;
+mod panel_view;
 mod part;
 mod press;
 mod reports;

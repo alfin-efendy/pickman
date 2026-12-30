@@ -145,8 +145,13 @@ impl<'a> Stage<'a> {
 
     /// Makes the window as large as this.
     pub fn resize(&mut self, size: Vec2) {
-        self.size = size;
+        self.size(size);
         self.rest();
+    }
+
+    /// The same for the next frame, which is still to come.
+    pub fn size(&mut self, size: Vec2) {
+        self.size = size;
     }
 
     /// Something of the device covers the edges of the window.

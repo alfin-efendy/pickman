@@ -8,7 +8,7 @@ use egui::{
     Sense, Ui, UiBuilder, Vec2, WidgetRect, accesskit,
 };
 
-use super::focus::{focus_by_key, focus_by_pointer, focused_by_key};
+use super::focus::{focus_by_key, focus_by_pointer, focused_by_key, leave_arrows};
 use super::kept::{keep, kept};
 use super::look::{Movement, States};
 use super::names::pressed_by_label;
@@ -429,7 +429,7 @@ fn goes_down(ctx: &Context, id: Id, keys: &[Key]) -> bool {
 
 /// Leaves the focus here when an arrow key or Escape is pressed.
 pub(crate) fn keep_focus(ctx: &Context, id: Id) {
-    ctx.memory_mut(|memory| {
+    let has_focus = ctx.memory_mut(|memory| {
         if memory.has_focus(id) {
             // egui drops the focus with Escape before the next frame is drawn, unless it knows this.
             let filter = EventFilter {
@@ -440,14 +440,21 @@ pub(crate) fn keep_focus(ctx: &Context, id: Id) {
             // At the end of the frame, it would go to the nearest control with an arrow key.
             memory.move_focus(FocusDirection::None);
         }
+        memory.has_focus(id)
     });
+    if has_focus {
+        leave_arrows(ctx, id);
+    }
 }
 
 /// Scrolls what `ui` stands in, so that a part is seen with the focus line around it.
 pub(crate) fn bring_into_view(ui: &Ui, rect: Rect) {
-    // The line takes 4 on each side.
-    let shown = rect.expand(Theme::of(ui.ctx()).space.s4);
-    ui.scroll_to_rect_animation(shown, None, ScrollAnimation::none());
+    ui.scroll_to_rect_animation(with_line(ui, rect), None, ScrollAnimation::none());
+}
+
+/// What a control takes with its focus line, which takes 4 on each side.
+pub(super) fn with_line(ui: &Ui, rect: Rect) -> Rect {
+    rect.expand(Theme::of(ui.ctx()).space.s4)
 }
 
 /// Takes room of exactly this size in the layout.

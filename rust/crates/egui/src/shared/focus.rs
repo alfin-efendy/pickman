@@ -51,6 +51,24 @@ pub(super) fn focused_by_press(ctx: &Context, id: Id) -> bool {
     })
 }
 
+/// egui does not move the focus from this control with an arrow key.
+pub(super) fn leave_arrows(ctx: &Context, id: Id) {
+    let source = ctx.plugin_or_default::<Source>();
+    let mut source = source.lock();
+    source.windows.entry(ctx.viewport_id()).or_default().leaves_arrows = Some(id);
+}
+
+/// Whether an arrow key is free while this control has the focus: egui does not use it. When the control itself does, it
+/// takes the key out of the events.
+pub(super) fn leaves_arrows(ctx: &Context, id: Id) -> bool {
+    let source = ctx.plugin_opt::<Source>();
+    source.is_some_and(|source| {
+        let source = source.lock();
+        let source = source.windows.get(&ctx.viewport_id());
+        source.is_some_and(|source| source.leaves_arrows == Some(id))
+    })
+}
+
 /// The window, what has the focus there, and whether the pointer was touched last.
 fn now(ctx: &Context) -> (ViewportId, Option<Id>, bool) {
     let focused = ctx.memory(|memory| memory.focused());
@@ -71,6 +89,8 @@ struct OfWindow {
     is_by_pointer: bool,
     /// The control that a press in this frame gave the focus.
     pressed: Option<Id>,
+    /// The control from which this pass leads no arrow key away.
+    leaves_arrows: Option<Id>,
 }
 
 impl OfWindow {
@@ -101,5 +121,6 @@ impl Plugin for Source {
         let window = self.windows.entry(window).or_default();
         window.see(focused, by_pointer);
         window.pressed = window.pressed.filter(|_| !is_last);
+        window.leaves_arrows = None;
     }
 }
