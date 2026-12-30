@@ -52,12 +52,21 @@ impl fmt::Debug for TextFrameState<'_> {
     }
 }
 
-/// Whether there was an error in the last frame, and how often one has appeared. Each one moves the frame under
-/// an id of its own, so it begins anew also while the last one still moves it.
-#[derive(Clone, Copy)]
-struct LastError {
+/// Whether there is an error, and how often one has appeared. Each one moves the frame under an id of its own, so it
+/// begins anew also while the last one still moves it.
+#[derive(Clone, Copy, Default)]
+struct Error {
     is_there: bool,
     turn: u64,
+}
+
+/// A frame can be drawn several times, and only the last time counts. So each pass begins with how the frame before
+/// has ended.
+#[derive(Clone, Copy)]
+struct LastError {
+    frame: u64,
+    before: Option<Error>,
+    now: Error,
 }
 
 /// How the last frame was dimmed.
@@ -143,11 +152,16 @@ pub(crate) fn text_frame_of<R>(
     surface.paint_corners(&inside, id, rect, look.radius);
 
     let key = id.with("error");
-    let last = kept::<LastError>(&ctx, key);
+    let frame = ctx.cumulative_frame_nr();
+    let before = kept::<LastError>(&ctx, key).and_then(|last| {
+        let is_again = last.frame == frame;
+        if is_again { last.before } else { Some(last.now) }
+    });
     let is_there = states.error;
-    let appears = is_there && last.is_some_and(|last| !last.is_there);
-    let turn = last.map_or(0, |last| last.turn) + u64::from(appears);
-    keep(&ctx, key, LastError { is_there, turn });
+    let appears = is_there && before.is_some_and(|before| !before.is_there);
+    let turn = before.unwrap_or_default().turn + u64::from(appears);
+    let now = Error { is_there, turn };
+    keep(&ctx, key, LastError { frame, before, now });
     let way = passing(&ctx, key.with(turn), look.error_motion, appears);
     shift(ui, from, vec2(way, 0.0));
     drawn
