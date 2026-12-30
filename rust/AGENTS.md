@@ -107,7 +107,9 @@ two sweeps go over every page with it, so a new page needs no line there.
   own, to scale it, ties the two with `ctx.set_sublayer`.
 - `sweeps::every_page_that_opens_leaves_nothing_behind` takes one example of each page whose contract has the option
   `open`, opens and closes it 200 times, and counts the values of egui, those of the kit and the layers. It sets
-  `open` in the options, so the example has to be one that the gallery mounts. It fails when nothing opens.
+  `open` in the options, so the example has to be one that the gallery mounts. Before the first opening and behind each
+  closing nothing may stand over the page, and in between a panel has to stand in `panel_stack` and be seen as a part.
+  The base of the panels sees to both. The areas that egui knows are counted for themselves, because it never forgets one.
 - `49-rust-sweeps.ts` names the page and the example. In `rust/`, `cargo test --package pickman-gallery
   --test it sweeps::every` runs all of them.
 - The first example of a page is written by hand, so no step of it can be `set`.
