@@ -4,15 +4,18 @@
   import { Input } from "@pickman/svelte/input"
   import { Textarea } from "@pickman/svelte/textarea"
 
-  let { kind = "input" }: { kind?: "input" | "textarea" } = $props()
+  /** Another number for `which` mounts them anew. */
+  let { kind = "input", which = 1 }: { kind?: "input" | "textarea"; which?: number } = $props()
 </script>
 
 {#snippet field(id: string)}
-  {#if kind === "input"}
-    <Input {id} label={id} />
-  {:else}
-    <Textarea {id} label={id} />
-  {/if}
+  {#key which}
+    {#if kind === "input"}
+      <Input {id} label={id} />
+    {:else}
+      <Textarea {id} label={id} />
+    {/if}
+  {/key}
 {/snippet}
 
 <div style:width="500px">{@render field("wide")}</div>

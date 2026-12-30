@@ -9,10 +9,6 @@ import { asIf } from "../shared/as-if"
 /** What a server knows of the rows of a text. How its lines wrap, only a browser can tell. */
 export const linesOf = (text: string): number => text.split(/\r\n?|\n/).length
 
-/** Whether the browser gives the field the height of its text. */
-export const growsByItself = (element: HTMLTextAreaElement): boolean =>
-  getComputedStyle(element).getPropertyValue("field-sizing") === "content"
-
 /** How many rows the text of a field takes as it stands on the page, or its placeholder while there is none. */
 export function countRows(element: HTMLTextAreaElement): number {
   const { marginBottom, lineHeight } = getComputedStyle(element)

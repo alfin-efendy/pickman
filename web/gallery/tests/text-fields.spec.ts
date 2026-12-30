@@ -625,6 +625,35 @@ for (const name of BOTH) {
     })
   })
 
+  test(`${name} has the same widths in a browser without field-sizing, at every text size`, async ({
+    open,
+  }) => {
+    await open("rooms", { with: { kind: name.toLowerCase() } }, async (page) => {
+      const widths = async () => {
+        // It is measured when its size has changed, and has another one after that.
+        for (let time = 0; time < 2; time++) await draw(page)
+        const fields = page.locator(name === "Input" ? "input" : "textarea")
+        const all = fields.evaluateAll((all) =>
+          all.map((one) => {
+            const [own, room] = [one, one.parentElement!].map((box) => box.getBoundingClientRect().width)
+            return [one.id, { own: Math.round(own!), room: Math.round(room!) }]
+          }),
+        )
+        return Object.fromEntries(await all) as Record<string, { own: number; room: number }>
+      }
+      const scaled = (scale: number) =>
+        page.evaluate((scale) => void (document.documentElement.style.fontSize = `${scale * 100}%`), scale)
+      const [normal, , large] = [await widths(), await scaled(2), await widths()]
+      await page.addStyleTag({ content: "input, textarea { field-sizing: fixed !important }" })
+      await set(page, { which: 2 })
+      expect(await widths()).toEqual(large)
+      await scaled(1)
+      expect(await widths()).toEqual(normal)
+      for (const all of [normal, large])
+        expect([all["inline-block"], all["max-content"]]).toEqual(Array(2).fill({ own: 208, room: 208 }))
+    })
+  })
+
   test(`${name} has a text of 16 on a line of 24 for a finger, also with mono`, async ({ open }) => {
     const height = name === "Input" ? 40 : 2 * 24 + 2 * 12
     for (const mono of [false, true])

@@ -16,8 +16,10 @@
 
   import type { Timed } from "../behavior/spring"
   import { moving } from "../theme/moving"
+  import { asIf } from "./as-if"
   import { fade } from "./fade"
   import { fieldScope } from "./field-scope"
+  import { growsByItself } from "./field-sizing"
 
   type Props = {
     /** The movements of its contract, from `look.ts`. */
@@ -83,6 +85,31 @@
     before = { source, isInvalid }
   })
 
+  /** What the width that the browser gives the element by itself lacks of `ownWidth`, in px. */
+  let lacks = $state(0)
+  /** Firefox without `field-sizing` gives a text field the width of 20 letters, whatever a stylesheet says. */
+  const keepsOwnWidth: Attachment<HTMLElement> = (element) => {
+    if (!element.matches("input, textarea") || growsByItself(element)) return
+    const itself = { width: "max-content", "min-width": "0", "max-width": "none", flex: "none" }
+    const measure = () => {
+      lacks = ownWidth - asIf(element, itself, () => parseFloat(getComputedStyle(element).width))
+    }
+    untrack(measure)
+    // Other letters give it another width, wherever that counts.
+    let asked: number | undefined
+    const sizes = new ResizeObserver(() => {
+      asked ??= requestAnimationFrame(() => {
+        asked = undefined
+        measure()
+      })
+    })
+    sizes.observe(element)
+    return () => {
+      sizes.disconnect()
+      if (asked !== undefined) cancelAnimationFrame(asked)
+    }
+  }
+
   const listens: Attachment<HTMLElement> = (element) => {
     const page = element.ownerDocument
     const enter = ({ pointerType }: PointerEvent) => {
@@ -108,7 +135,7 @@
     ]
     return () => ends.forEach((end) => end())
   }
-  const listening = createAttachmentKey()
+  const [listening, keeping] = [createAttachmentKey(), createAttachmentKey()]
 
   const frame = $derived({
     "data-text-frame": "",
@@ -122,12 +149,14 @@
       `--pm-text-frame-padding: calc(${padding})`,
       `--pm-text-frame-line-fade: ${fade(motion.line.transition)}`,
       `--pm-text-frame-ring-fade: ${fade(motion.ring.transition)}`,
+      lacks !== 0 && `--pm-text-frame-lacks: ${lacks}px`,
       x !== 0 && `translate: ${x}px`,
       style,
     ]
       .filter(Boolean)
       .join("; "),
     [listening]: listens,
+    [keeping]: keepsOwnWidth,
   })
 </script>
 

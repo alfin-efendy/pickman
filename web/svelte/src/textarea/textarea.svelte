@@ -4,11 +4,12 @@
   import { untrack } from "svelte"
   import type { HTMLTextareaAttributes } from "svelte/elements"
 
+  import { growsByItself } from "../shared/field-sizing"
   import type { Props, Rest } from "../shared/rest"
   import { inRem, textField } from "../shared/text-field.svelte"
   import TextFrame from "../shared/text-frame.svelte"
   import { textareaDefaults, textareaMotion, textareaNumbers, type TextareaOptions } from "./look"
-  import { countRows, growsByItself, linesOf, onNewLines } from "./rows"
+  import { countRows, linesOf, onNewLines } from "./rows"
 
   /** `minRows` and `maxRows` stand for `rows`, and `readOnly` for the attribute of that name. */
   type Attributes = Omit<

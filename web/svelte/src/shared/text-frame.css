@@ -15,6 +15,15 @@
       outline-color var(--pm-text-frame-ring-fade);
   }
 
+  /* Where the parent asks how wide it wants to be, a percentage counts as 0, and the margin mends that width. In
+     its place, 100% is the width of the parent: then so much is taken off that no margin is left. */
+  :is(input, textarea)[data-text-frame] {
+    margin-inline-end: calc(
+      max(0px, var(--pm-text-frame-lacks, 0px) - 1000 * 100%) +
+        min(0px, var(--pm-text-frame-lacks, 0px) + 1000 * 100%)
+    );
+  }
+
   /* The ring fades in and out, which a ring that is taken away cannot. Said twice, it counts more than look.css.
      Where the system chooses the colours, there are no shadows, and this ring is the frame. */
   [data-text-frame][data-text-frame] {
