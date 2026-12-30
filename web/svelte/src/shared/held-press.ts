@@ -105,11 +105,35 @@ function gesturesIn(root: Root): Gestures {
     settle()
   }
 
+  // A transform can carry the control away without a change to the tree or a scroll. Watch the place
+  // of the down. The hit test in look decides: the press area need not shrink with the Button.
+  const places = new Map<Gesture, IntersectionObserver>()
+  function watchPlace(element: Element, { clientX, clientY }: Point) {
+    const { ownerDocument } = element
+    const { clientWidth, clientHeight } = ownerDocument.documentElement
+    const top = Math.floor(clientY)
+    const left = Math.floor(clientX)
+    const leaves = new IntersectionObserver(look, {
+      root: ownerDocument,
+      rootMargin: `${-top}px ${left + 1 - clientWidth}px ${top + 1 - clientHeight}px ${-left}px`,
+    })
+    leaves.observe(element)
+    return leaves
+  }
+
   let stopWatching: (() => void) | undefined
   /** Watches the page while something is held, and never else. */
   function settle() {
-    const isHeld = [...all.values()].some(({ target, liftedAt }) => target && liftedAt === undefined)
-    if (!isHeld) {
+    const held = [...all.values()].filter(({ target, liftedAt }) => target && liftedAt === undefined)
+    for (const [gesture, observer] of places) {
+      if (held.includes(gesture)) continue
+      observer.disconnect()
+      places.delete(gesture)
+    }
+    for (const gesture of held)
+      if (gesture.point && !places.has(gesture))
+        places.set(gesture, watchPlace(gesture.target![0], gesture.point))
+    if (held.length === 0) {
       stopWatching?.()
       stopWatching = undefined
     } else if (!stopWatching) {

@@ -347,6 +347,27 @@ test.describe("a press whose Button stands under the pointer again at the end", 
       to,
     )
 
+  test("an animation may move a Button a little, but not away and back", async ({ open }) => {
+    await open(ROW, {}, async (page) => {
+      for (const distance of [3, 200]) {
+        await roundTrip(page, true, async () => {
+          // A movement of the browser changes nothing in the tree and scrolls nothing.
+          await page.locator(BUTTON).evaluate(async (button, distance) => {
+            const group = button.closest(".pm-input-group")!
+            const move = group.animate({ transform: ["none", `translateY(${distance}px)`] }, 1000)
+            move.pause()
+            move.currentTime = 900
+            await stage.draw()
+            await stage.draw()
+            move.cancel()
+            await stage.draw()
+          }, distance)
+        })
+        expect(await told(page), `${distance}px`).toEqual(["Save"])
+      }
+    })
+  })
+
   for (const leaves of [true, false])
     test(`counts only when it has stood still, while the pointer ${leaves ? "was elsewhere" : "stayed"}`, async ({
       open,
