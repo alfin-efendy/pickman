@@ -195,10 +195,11 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   so has one that takes one line or several, becomes a password or none, has another name behind an automatic id, or
   shows another text from elsewhere in memory. One whose `label` changes while the user types needs an `.id(…)`, and
   so do two that follow each other in one place with a copy of their text.
-- Give each account's password an `.id(…)` of its own for full undo and redo. With an automatic id, typing at the
-  end can be undone, but removing or replacing letters ends the history, even by undo: the next field may have
-  the same name, place and text. Setting a different password from the application ends the history with either
-  kind of id, but keeps the caret.
+- An application that switches accounts in place must give each account's password a distinct `.id(…)`, even
+  when the passwords are equal. With the same automatic id, label, kind, `String` and text in consecutive frames,
+  the editor treats them as one field. Only typing at the end of a password can then be undone: removing or
+  replacing letters ends the history, even by undo. An explicit id allows full undo and redo. Setting a different
+  password from the application ends the history with either kind of id, but keeps the caret.
 - What the user does comes out as a list of `Step`s, in its order: egui goes through the events by itself, and `Buffer`
   notes the text behind each. `change_events` takes out what the field must not see, marks an Enter that submits,
   the place of a middle paste and what a screen reader replaces, and gives every event back afterwards. A new way
