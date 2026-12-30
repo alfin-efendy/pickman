@@ -61,7 +61,8 @@ mod label;
 // end of Label
 
 // Popover
-// not built yet
+#[path = "popover.rs"]
+mod popover;
 // end of Popover
 
 // Radio Group

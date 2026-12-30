@@ -12,6 +12,7 @@ use super::focus::{focus_by_pointer, focused_by_key};
 use super::kept::{keep, kept};
 use super::look::{Movement, States};
 use super::names::pressed_by_label;
+use super::trigger_scope::{Trigger, TriggerScope};
 use crate::theme::Theme;
 
 /// How a control takes a press.
@@ -88,6 +89,7 @@ pub struct Press {
 /// - Where the pointer also moves what stands behind the control, such as a list under a finger, it presses
 ///   nothing once it has gone more than 6, wherever it lets go.
 /// - A press gives the control the focus too. The state focus holds only when the keyboard brought it.
+/// - Where it is the trigger of a panel, it tells that panel all of this.
 /// - The other keys do nothing but Tab, so the arrow keys and Escape leave the focus where it is.
 pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Press {
     let area = press_area(ui, id, rect, options.least);
@@ -138,6 +140,15 @@ pub fn pressable(ui: &mut Ui, id: Id, rect: Rect, options: PressOptions) -> Pres
         let target = (scale.of)(states);
         scale.motion.toward(ui.ctx(), id.with("scale"), target)
     });
+    let trigger = Trigger {
+        control: may_focus.then_some(id),
+        place: rect,
+        area: response.interact_rect,
+        layer: response.layer_id,
+        states,
+        fires,
+    };
+    TriggerScope::tell(ui, trigger);
     Press {
         response,
         states,

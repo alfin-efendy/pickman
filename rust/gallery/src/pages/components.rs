@@ -173,7 +173,21 @@ pub static PAGES: &[Page] = &[
     // end of Label
 
     // Popover
-    // not built yet
+    Page {
+        name: "popover",
+        examples: &[
+            Example { name: "bottom", moves: false, draw: crate::components::popover::example::example },
+            Example { name: "top", moves: false, draw: |ui| mounted(ui, "popover", "top", Some("settings"), Options::default().with("label", "Settings").with("open", true).with("side", "top")) },
+            Example { name: "right", moves: false, draw: |ui| mounted(ui, "popover", "right", Some("settings"), Options::default().with("label", "Settings").with("open", true).with("side", "right")) },
+            Example { name: "left", moves: false, draw: |ui| mounted(ui, "popover", "left", Some("settings"), Options::default().with("label", "Settings").with("open", true).with("side", "left")) },
+            Example { name: "align-center", moves: false, draw: |ui| mounted(ui, "popover", "align-center", Some("settings"), Options::default().with("label", "Settings").with("open", true).with("align", "center")) },
+            Example { name: "align-end", moves: false, draw: |ui| mounted(ui, "popover", "align-end", Some("settings"), Options::default().with("label", "Settings").with("open", true).with("align", "end")) },
+            Example { name: "closed", moves: false, draw: |ui| mounted(ui, "popover", "closed", Some("settings"), Options::default().with("label", "Settings")) },
+            Example { name: "higher-than-its-window", moves: false, draw: |ui| mounted(ui, "popover", "higher-than-its-window", Some("rules"), Options::default().with("label", "Settings").with("open", true)) },
+            Example { name: "long-text", moves: false, draw: |ui| mounted(ui, "popover", "long-text", Some("text"), Options::default().with("label", "Every rule of this project").with("open", true)) },
+            Example { name: "large-text", moves: false, draw: |ui| mounted(ui, "popover", "large-text", Some("settings"), Options::default().with("label", "Settings").with("open", true)) },
+        ],
+    },
     // end of Popover
 
     // Radio Group

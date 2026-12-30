@@ -5,6 +5,9 @@ use std::collections::HashMap;
 
 use egui::{Context, Id, Plugin, Ui, ViewportId};
 
+use super::panel_stack::remembered_panels;
+use crate::theme::remembered_movements;
+
 /// What was kept under this id in the last frame of this window, or earlier in this one.
 pub(crate) fn kept<T: Any + Clone + Send + Sync>(ctx: &Context, id: Id) -> Option<T> {
     let kept = ctx.plugin_opt::<Kept>()?;
@@ -21,6 +24,16 @@ pub(crate) fn keep<T: Any + Clone + Send + Sync>(ctx: &Context, id: Id, value: T
     let key = (ctx.viewport_id(), id, TypeId::of::<T>());
     let frame = ctx.cumulative_frame_nr();
     kept.lock().values.insert(key, (frame, Box::new(value)));
+}
+
+/// How many values the kit remembers for its components, in all windows. A test tells by it whether something stays
+/// behind that is no longer drawn.
+#[must_use]
+pub fn remembered(ctx: &Context) -> usize {
+    let kept = ctx
+        .plugin_opt::<Kept>()
+        .map_or(0, |kept| kept.lock().values.len());
+    kept + remembered_panels(ctx) + remembered_movements(ctx)
 }
 
 type Key = (ViewportId, Id, TypeId);

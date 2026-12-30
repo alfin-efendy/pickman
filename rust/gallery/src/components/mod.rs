@@ -8,8 +8,8 @@
 
 // Badge
 pub mod badge {
-    pub mod example;
     pub mod connection;
+    pub mod example;
 }
 // end of Badge
 
@@ -22,9 +22,9 @@ pub mod button {
 // Card
 pub mod card {
     pub mod example;
+    pub mod with_action;
     pub mod with_content;
     pub mod with_footer;
-    pub mod with_action;
 }
 // end of Card
 
@@ -61,8 +61,8 @@ pub mod checkbox {
 // Item
 pub mod item {
     pub mod example;
-    pub mod with_switch;
     pub mod with_media_and_actions;
+    pub mod with_switch;
 }
 // end of Item
 
@@ -75,7 +75,12 @@ pub mod label {
 // end of Label
 
 // Popover
-// not built yet
+pub mod popover {
+    pub mod example;
+    pub mod rules;
+    pub mod settings;
+    pub mod text;
+}
 // end of Popover
 
 // Radio Group

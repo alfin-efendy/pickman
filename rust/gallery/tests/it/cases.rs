@@ -73,7 +73,10 @@ fn label() {
 // end of Label
 
 // Popover
-// not built yet
+#[test]
+fn popover() {
+    crate::run_cases("popover");
+}
 // end of Popover
 
 // Radio Group

@@ -128,7 +128,16 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Label
 
     // Popover
-    // not built yet
+    Mounted {
+        name: "popover",
+        mount: None,
+        example: ("bottom", crate::components::popover::example::example),
+        fixtures: &[
+            ("settings", crate::components::popover::settings::settings),
+            ("text", crate::components::popover::text::text),
+            ("rules", crate::components::popover::rules::rules),
+        ],
+    },
     // end of Popover
 
     // Radio Group
@@ -433,7 +442,37 @@ pub fn mount_label(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>) {
 // end of Label
 
 // Popover
-// not built yet
+use pickman_egui::{Popover, PopoverAlign, PopoverEvent, PopoverSide};
+
+/// Popover with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_popover(ui: &mut egui::Ui, options: &mut Options, emit: &mut Emit<'_>, trigger: pickman_egui::shared::look::Content<'_>, content: pickman_egui::shared::look::Content<'_>) {
+    let mut open_value = options.flag("open");
+    let mut component = Popover::new(options.needed("label", options.text("label")));
+    component = component.trigger(trigger);
+    if let Some(side) = options.text("side").and_then(PopoverSide::named) {
+        component = component.side(side);
+    }
+    if let Some(align) = options.text("align").and_then(PopoverAlign::named) {
+        component = component.align(align);
+    }
+    if let Some(open) = &mut open_value {
+        component = component.open(open);
+    }
+    let answer = component.show(ui, content);
+    if let Some(open) = open_value {
+        options.set("open", open);
+    }
+    emit_popover(&answer.events, emit);
+}
+
+/// Tells `emit` each event of a Popover, in the words of its contract.
+pub fn emit_popover(events: &[PopoverEvent], emit: &mut Emit<'_>) {
+    for event in events {
+        match event {
+            PopoverEvent::OpenChange(value) => emit("onOpenChange", Some((*value).into())),
+        }
+    }
+}
 // end of Popover
 
 // Radio Group

@@ -66,7 +66,9 @@ pub use label::Label;
 // end of Label
 
 // Popover
-// not built yet
+mod popover;
+pub use popover::Popover;
+pub use popover::look::{PopoverAlign, PopoverAnswer, PopoverEvent, PopoverSide};
 // end of Popover
 
 // Radio Group

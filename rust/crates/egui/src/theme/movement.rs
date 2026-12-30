@@ -92,6 +92,20 @@ pub fn moving<T: Moves>(ctx: &Context, id: Id, target: T, transition: Transition
     }
 }
 
+/// The time of this frame, in seconds. It stands still while a frame is drawn a second time.
+#[must_use]
+pub fn frame_time(ctx: &Context) -> f64 {
+    let now = Now::of(ctx);
+    with_kit(ctx, |kit| kit.movements.time(now))
+}
+
+/// How many values and loops are remembered, in all windows.
+pub(crate) fn remembered_movements(ctx: &Context) -> usize {
+    with_kit(ctx, |kit| {
+        kit.movements.movements.len() + kit.movements.loops.len()
+    })
+}
+
 /// The values that a loop goes through: `&[1.0, 0.4, 1.0]`, or this with `keep`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Loop<'a> {
