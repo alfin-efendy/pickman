@@ -90,6 +90,42 @@ test.describe("what stands in a panel", () => {
   })
 })
 
+test.describe("a panel on a Button of an Input Group ends what the group does to its Buttons", () => {
+  test("a label in there changes its Switch, and so does the Switch itself", async ({ open }) => {
+    for (const around of ["group", "group in a field"] as const)
+      await open(HERE, { window, with: { around, open: true, hasSwitch: true } }, async (page) => {
+        for (const selector of ["label", "[role=switch]"])
+          await click(page, `[data-use="sounds"] ${selector}`)
+        expect(await told(page, "onPress"), around).toEqual(["sounds true", "sounds false"])
+      })
+  })
+
+  test("a Button in there that gets another name while a key holds it is pressed as elsewhere", async ({
+    open,
+  }) => {
+    await open(HERE, { window, with: { open: true } }, async (page) => {
+      await part(page, "inside").focus()
+      await page.keyboard.down("Enter")
+      await set(page, { inside: "Once more" })
+      await page.keyboard.down("Enter")
+      await page.keyboard.up("Enter")
+      await draw(page)
+      expect(await told(page, "onPress")).toEqual(["Go", "Once more"])
+    })
+  })
+
+  test("a Button in there keeps no room for an ellipsis, and that of the group does", async ({ open }) => {
+    await open(HERE, { window, with: { open: true } }, async (page) => {
+      const tight = (name: string) =>
+        part(page, name).evaluate(
+          (button) => button.querySelector<HTMLElement>("[data-cut-text]")!.dataset["tight"] ?? null,
+        )
+      expect(await tight("control")).toBe("cut")
+      expect(await tight("inside")).toBe(null)
+    })
+  })
+})
+
 test.describe("a press beside the text of an Input", () => {
   test("closes a panel elsewhere, and gives the Input the focus once", async ({ open }) => {
     for (const text of ["startText", "endText", "label"])

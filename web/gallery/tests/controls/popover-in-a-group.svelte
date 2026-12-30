@@ -6,6 +6,7 @@
   import { Input } from "@pickman/svelte/input"
   import { InputGroup, InputGroupEndButtons } from "@pickman/svelte/input-group"
   import { Popover, PopoverContent, PopoverTrigger } from "@pickman/svelte/popover"
+  import { Switch } from "@pickman/svelte/switch"
 
   type Props = {
     around?: "group" | "field" | "group in a field"
@@ -17,6 +18,10 @@
     isOff?: boolean
     /** The width of all of it, in px. */
     room?: number
+    /** What the Button in the panel is called. */
+    inside?: string
+    /** Whether a Switch stands there too, in a Field of its own. */
+    hasSwitch?: boolean
     open?: boolean
     elsewhere?: boolean
     onPress?: (what: string) => void
@@ -30,6 +35,8 @@
     invalid = false,
     isOff = false,
     room = 400,
+    inside = "Go",
+    hasSwitch = false,
     open = $bindable(false),
     elsewhere = $bindable(false),
     onPress,
@@ -42,7 +49,12 @@
     <PopoverTrigger><Button data-part="control" label="Settings" size="sm" /></PopoverTrigger>
     <PopoverContent>
       <Input data-part="first" label="Colour" value="abcdef" />
-      <Button data-part="inside" label="Go" size="sm" onPress={() => onPress?.("Go")} />
+      <Button data-part="inside" label={inside} size="sm" onPress={() => onPress?.(inside)} />
+      {#if hasSwitch}
+        <Field data-use="sounds" label="Sounds">
+          <Switch label="On" onCheckedChange={(now) => onPress?.(`sounds ${now}`)} />
+        </Field>
+      {/if}
       <Field data-use="inner" label="Notes" description="Kept here.">
         <InputGroup start="#" end="in it"><Input data-part="second" value="12" /></InputGroup>
       </Field>

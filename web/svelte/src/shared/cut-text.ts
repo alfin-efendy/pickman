@@ -24,8 +24,11 @@ const ROUNDING = 0.1
 
 const KEY = Symbol("pickman tight room")
 
-/** For what gives its Buttons less room than they ask for. Each of them keeps room for the ellipsis of its label. */
-export const setTightRoom = (): void => void setContext(KEY, true)
+/**
+ * For what gives its Buttons less room than they ask for. Each of them keeps room for the ellipsis of its label. A
+ * panel calls it with `false`: what stands in there has room of its own.
+ */
+export const setTightRoom = (isTight = true): void => void setContext(KEY, isTight)
 
 /** A text of one or two letters is hardly wider than an ellipsis, and stays whole. */
 const isShort = (text: string) => [...text].length <= 2
