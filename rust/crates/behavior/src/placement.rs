@@ -151,6 +151,43 @@ pub fn place_panel(trigger: Place, panel: PanelSize, window: Place, side: Side, 
     }
 }
 
+/// The same on a screen of which something covers the edges, such as a notch or an on-screen keyboard. `window` is what is
+/// free of that. A trigger that is only covered has not left, so its panel stays at the edge that is free.
+#[must_use]
+pub fn place_panel_on_screen(
+    trigger: Place,
+    panel: PanelSize,
+    window: Place,
+    screen: Place,
+    side: Side,
+    align: Align,
+) -> Placed {
+    let across = seen_from(Span::across(trigger), Span::across(window), Span::across(screen));
+    let down = seen_from(Span::down(trigger), Span::down(window), Span::down(screen));
+    place_panel(across.0.with(down.0), panel, across.1.with(down.1), side, align)
+}
+
+/// Where a trigger and its window are for the panel, in one direction. One that is covered stands at the edge that is free.
+/// One that is out of the screen has gone past that edge, so the window reaches as far there.
+fn seen_from(trigger: Span, window: Span, screen: Span) -> (Span, Span) {
+    let gone = trigger.beyond(screen);
+    if gone == 0.0 {
+        return (trigger.moved(-trigger.beyond(window)), window);
+    }
+    let window = if gone < 0.0 {
+        Span {
+            start: screen.start,
+            ..window
+        }
+    } else {
+        Span {
+            end: screen.end,
+            ..window
+        }
+    };
+    (trigger, window)
+}
+
 /// From where to where something goes in one direction.
 #[derive(Clone, Copy)]
 struct Span {
@@ -170,6 +207,16 @@ impl Span {
         Self {
             start: place.top,
             end: place.top + place.height,
+        }
+    }
+
+    /// The rectangle that goes from here to there across, and down as `down` does.
+    fn with(self, down: Self) -> Place {
+        Place {
+            left: self.start,
+            top: down.start,
+            width: self.end - self.start,
+            height: down.end - down.start,
         }
     }
 
@@ -209,7 +256,7 @@ impl Span {
 
 #[cfg(test)]
 mod tests {
-    use super::{Align, PanelSize, Place, Placed, Side, grows_from, place_panel};
+    use super::{Align, PanelSize, Place, Placed, Side, grows_from, place_panel, place_panel_on_screen};
 
     const WINDOW: Place = place(0.0, 0.0, 800.0, 600.0);
     /// In the middle of the window.
@@ -339,6 +386,41 @@ mod tests {
         // Sideways it holds on to it too.
         assert_eq!(of(800.0, 284.0), (Side::Bottom, 592.0, 324.0));
         assert_eq!(of(850.0, 284.0), (Side::Bottom, 642.0, 324.0));
+    }
+
+    #[test]
+    fn a_trigger_that_is_only_covered_keeps_its_panel_at_the_free_edge() {
+        // A notch of 50 above and a keyboard of 200 below.
+        let free = place(0.0, 50.0, 800.0, 350.0);
+        let of = |top, side| {
+            let trigger = place(350.0, top, 100.0, 32.0);
+            at(place_panel_on_screen(
+                trigger,
+                PANEL,
+                free,
+                WINDOW,
+                side,
+                Align::Start,
+            ))
+        };
+        // It stands beside a trigger that is in the open.
+        assert_eq!(of(100.0, Side::Bottom), (Side::Bottom, 350.0, 140.0));
+        // Then a piece of that is covered, then all of it, and in the end the last of it is at the edge.
+        assert_eq!(of(20.0, Side::Bottom), (Side::Bottom, 350.0, 60.0));
+        for top in [18.0, 10.0, 0.0, -32.0] {
+            assert_eq!(of(top, Side::Bottom), (Side::Bottom, 350.0, 58.0), "{top}");
+            assert_eq!(of(top, Side::Right), (Side::Right, 458.0, 58.0), "{top}");
+        }
+        for top in [400.0, 500.0, 600.0] {
+            assert_eq!(of(top, Side::Bottom), (Side::Top, 350.0, 272.0), "{top}");
+        }
+        // Only what is out of the window takes its panel along, 8 away from it.
+        assert_eq!(of(-33.0, Side::Bottom), (Side::Bottom, 350.0, 7.0));
+        assert_eq!(of(601.0, Side::Bottom), (Side::Top, 350.0, 473.0));
+        // Beside the notch nothing covers it.
+        let trigger = place(-101.0, 100.0, 100.0, 32.0);
+        let placed = place_panel_on_screen(trigger, PANEL, free, WINDOW, Side::Bottom, Align::Start);
+        assert_eq!(at(placed), (Side::Bottom, 7.0, 140.0));
     }
 
     #[test]

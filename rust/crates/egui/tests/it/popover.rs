@@ -1178,6 +1178,40 @@ fn it_keeps_its_distance_to_what_covers_the_edges_of_the_window() {
 }
 
 #[test]
+fn it_stays_at_the_free_edge_while_its_trigger_is_only_covered() {
+    let held = Held::default();
+    let mut stage = held.opened();
+    stage.covers(egui::epaint::MarginF32 {
+        left: 0.0,
+        right: 0.0,
+        top: 50.0,
+        bottom: 200.0,
+    });
+    // The Button is 32 high.
+    for (top, wanted) in [
+        (60.0, 100.0),
+        (5.0, 58.0),
+        (-31.0, 58.0),
+        (-60.0, -20.0),
+        (5.0, 58.0),
+    ] {
+        held.at.set(pos2(300.0, top));
+        stage.frame(16.0, Vec::new());
+        let seen = surface(&stage).expect("it is open").rect;
+        assert_near(seen.top(), wanted, 0.01);
+        assert_same_place(stage.part("panel"), seen);
+    }
+    let height = stage.part("panel").height();
+    for (top, wanted) in [(450.0, 392.0), (590.0, 392.0), (620.0, 612.0)] {
+        held.at.set(pos2(300.0, top));
+        stage.frame(16.0, Vec::new());
+        assert_near(stage.part("panel").bottom(), wanted, 0.01);
+        assert_near(stage.part("panel").height(), height, 0.01);
+    }
+    assert!(held.open.get());
+}
+
+#[test]
 fn a_press_that_began_in_it_presses_nothing_while_it_leaves() {
     for opens_again in [false, true] {
         let held = Held::default();

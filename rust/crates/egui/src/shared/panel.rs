@@ -18,7 +18,7 @@ use egui::{
     Align as Along, Color32, Context, Event, FocusDirection, HighlightState, Id, Key, LayerId, Layout, Pos2,
     Rect, Sense, Shape, Ui, UiBuilder, Vec2, pos2, vec2,
 };
-use pickman_behavior::placement::{Align, PanelSize, Place, Placed, Side, grows_from, place_panel};
+use pickman_behavior::placement::{Align, PanelSize, Place, Placed, Side, grows_from, place_panel_on_screen};
 use pickman_behavior::presence::{Passage, Presence, PresenceStage};
 use pickman_behavior::spring::Transition;
 use pickman_tokens::{BoxShadow, Color, Colors, Cubic};
@@ -358,14 +358,16 @@ impl Stand {
         })
     }
 
-    fn place(&self, size: Vec2, window: Rect) -> Placed {
+    fn place(&self, ctx: &Context, size: Vec2) -> Placed {
         let size = PanelSize {
             width: size.x,
             height: size.y,
             offset: self.offset,
             edge_distance: self.edge_distance,
         };
-        place_panel(self.trigger, size, place_of(window), self.side, self.align)
+        // The first one leaves out what a notch or a status bar covers.
+        let (window, screen) = (place_of(ctx.content_rect()), place_of(ctx.viewport_rect()));
+        place_panel_on_screen(self.trigger, size, window, screen, self.side, self.align)
     }
 }
 
@@ -431,8 +433,8 @@ impl PanelState {
         let width = look.max_width.min(most.x);
         let placed = self
             .size
-            .map(|size| self.stand.place(size, window))
-            .unwrap_or_else(|| self.stand.place(vec2(width, 0.0), window));
+            .map(|size| self.stand.place(ctx, size))
+            .unwrap_or_else(|| self.stand.place(ctx, vec2(width, 0.0)));
         // As long as nobody knows how high the content is, it may be as high as the window.
         let max_height = self.size.map_or(most.y, |_| placed.max_height);
         let corner = corner_of(ctx, placed);
@@ -525,8 +527,7 @@ impl PanelState {
     /// another size now, egui draws the frame once more, so nobody sees that.
     fn finish(&mut self, ctx: &Context, parts: usize) {
         let place = self.picture.place;
-        let window = ctx.content_rect();
-        let wanted = self.stand.place(self.size.unwrap_or_default(), window);
+        let wanted = self.stand.place(ctx, self.size.unwrap_or_default());
         let way = corner_of(ctx, wanted) - place.min;
         let height = self.size.map_or(0.0, |size| size.y.min(wanted.max_height));
         let is_as_high = (height - place.height()).abs() <= NEAR;
@@ -710,7 +711,7 @@ pub(super) fn leave(ctx: &Context, state: &mut PanelState) -> bool {
         return false;
     }
     let size = state.size.unwrap_or_default();
-    let wanted = state.stand.place(size, ctx.content_rect());
+    let wanted = state.stand.place(ctx, size);
     let way = corner_of(ctx, wanted) - state.picture.place.min;
     ctx.graphics_mut(|graphics| {
         let shapes = graphics.entry(state.layer);
