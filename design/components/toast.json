@@ -35,6 +35,7 @@
       "radius": { "description": { "set": "{radius.panel}", "unset": "{radius.full}" } },
       "fill": "{color.background}",
       "line": "{color.borderStrong}",
+      "lineWidth": 1,
       "ring": { "state": { "focus": "{color.ring}" } },
       "ringWidth": 2,
       "ringGap": 2,

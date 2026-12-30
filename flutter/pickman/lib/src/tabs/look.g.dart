@@ -52,6 +52,8 @@ class TabsLook {
   /// How much larger icons and Spinners are with the text of the user, from the theme.
   final double iconScale;
 
+  double rootGap() => PmSpace.base.s16;
+
   Color? listFill({required PmTabsVariant variant}) => switch (variant) {
     PmTabsVariant.pill => colors.card,
     PmTabsVariant.line => null,

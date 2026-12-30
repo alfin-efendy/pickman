@@ -85,6 +85,7 @@ As high as its rows and the padding. The focus line shows whenever it has the fo
 
 | Property | Value |
 |---|---|
+| Width | 1 |
 | Colour | `color.foreground` |
 
 ### `selection`
@@ -119,6 +120,7 @@ Behind the selected text.
 - A screen reader announces it as `textbox`, by its `label`.
 - A screen reader announces the states invalid, required and disabled.
 - Its look changes in the states hover, focus, error and disabled.
+- Its press area is at least 24 by 24 (web and egui) and 48 by 48 (Flutter).
 
 | Key | What it does | Platforms |
 |---|---|---|
@@ -142,6 +144,7 @@ Behind the selected text.
 ## Differences between platforms
 
 - **web**: On devices whose main pointer is a finger, the text is 16 on a line of 24, also with `mono`, because Safari on iOS zooms the page for smaller text.
+- **web**: A browser draws its own caret. The kit gives it only the colour, and not the width of the part `caret`.
 - **Flutter**: Flutter has no text field outside Material and Cupertino, so the kit builds it on `EditableText`: tap, double tap and long press, two handles, and a toolbar with "Cut", "Copy", "Paste" and "Select all". A magnifier is left out.
 - **Flutter**: The toolbar shows only what can act: "Copy" and "Select all" while `readOnly`, neither "Cut" nor "Copy" for a password, and no "Paste" with an empty clipboard.
 - **Flutter**: On iOS the kit uses the system's own menu through `SystemContextMenu`. A read-only field gets the kit's toolbar there too, because the system has no menu for it.

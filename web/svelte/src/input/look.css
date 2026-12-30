@@ -2,6 +2,10 @@
 
 @layer pickman {
   @scope (.pm-input, :is(.pm-input-control, .pm-input-text, .pm-input-placeholder, .pm-input-caret, .pm-input-selection, .pm-input-handle, .pm-input-toolbar, .pm-input-toolbar-item):not(:is(.pm-input, .pm-input-control, .pm-input-text, .pm-input-placeholder, .pm-input-caret, .pm-input-selection, .pm-input-handle, .pm-input-toolbar, .pm-input-toolbar-item) *)) to (.pm-input) {
+    :scope:where(:scope, :scope *) {
+      --pm-input-press-area: 24px;
+    }
+
     .pm-input-control:where(:scope, :scope *) {
       box-sizing: border-box;
       box-shadow: inset 0 0 0 var(--pm-input-control-line-width) var(--pm-input-control-line);
@@ -86,6 +90,7 @@
 
     .pm-input-caret:where(:scope, :scope *) {
       box-sizing: border-box;
+      width: 1px;
       color: var(--pm-color-foreground);
     }
 
@@ -103,7 +108,7 @@
 
     .pm-input-toolbar:where(:scope, :scope *) {
       box-sizing: border-box;
-      box-shadow: inset 0 0 0 1px var(--pm-input-toolbar-line), var(--pm-input-toolbar-shadow);
+      box-shadow: inset 0 0 0 var(--pm-input-toolbar-line-width) var(--pm-input-toolbar-line), var(--pm-input-toolbar-shadow);
       --pm-input-toolbar-offset: 8px;
       padding-inline: var(--pm-space-s8);
       padding-block: var(--pm-space-s8);
@@ -112,6 +117,7 @@
       border-radius: var(--pm-radius-panel);
       background-color: var(--pm-color-background);
       --pm-input-toolbar-line: var(--pm-color-border);
+      --pm-input-toolbar-line-width: 1px;
       --pm-input-toolbar-shadow: var(--pm-shadow-panel);
     }
 

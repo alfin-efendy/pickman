@@ -78,9 +78,14 @@ class TextareaLook {
 
   Color placeholderColor() => colors.mutedForeground;
 
+  double caretWidth() => 1.0;
+
   Color caretColor() => colors.foreground;
 
   Color selectionFill() => colors.selection;
+
+  /// The smallest press area, in both directions.
+  double pressArea() => 48.0;
 
   /// `control.x`. When an error appears, and not when only its text changes.
   static final LookMotion controlXMotion = LookMotion(

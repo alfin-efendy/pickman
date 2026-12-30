@@ -18,13 +18,7 @@ import '../shared/surface.dart';
 import '../shared/text_style.dart';
 import '../theme/moving.dart';
 import '../theme/theme.dart';
-import '../tokens/tokens.dart';
 import 'look.g.dart';
-
-/// Between the list and the panel. The contract names no distance and leaves it to each platform. This is
-/// the one between the tabs and the first card in `mockups/settings-phone.png`, and it keeps the press
-/// area of a control at the top of the panel away from that of the tabs.
-final _panelGap = PmSpace.base.s16;
 
 /// Switches between parts of one page, as in:
 /// ```dart
@@ -134,7 +128,7 @@ class _PmTabsState extends State<PmTabs> {
           ),
         ),
         if (chosen != null) ...[
-          SizedBox(height: _panelGap),
+          SizedBox(height: look.rootGap()),
           Part(
             'panel/${items[chosen].value}',
             child: _Panel(

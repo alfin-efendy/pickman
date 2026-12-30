@@ -175,6 +175,7 @@ Only in Flutter: the card from the bottom that holds the list.
 | Corner radius | `radius.container` |
 | Fill | `color.background` |
 | Line | `color.border` |
+| Line width | 1 |
 | Shadow | `shadow.dialog` |
 
 ### `cardTitle`

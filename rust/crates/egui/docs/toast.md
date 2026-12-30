@@ -40,6 +40,7 @@ The newest stands in front, and only that one can be read, pressed and swiped. I
 | Gap | `space.s8` |
 | Fill | `color.background` |
 | Line | `color.borderStrong` |
+| Line width | 1 |
 | Ring | focus: `color.ring` |
 | Ring width | 2 |
 | Gap to the ring | 2 |

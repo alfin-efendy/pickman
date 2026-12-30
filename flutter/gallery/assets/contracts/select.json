@@ -118,6 +118,7 @@
       "radius": "{radius.container}",
       "fill": "{color.background}",
       "line": "{color.border}",
+      "lineWidth": 1,
       "shadow": "{shadow.dialog}"
     },
     "cardTitle": {

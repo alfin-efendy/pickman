@@ -29,6 +29,10 @@
     "stretch": { "type": "boolean", "default": false, "about": "All tabs equally wide." }
   },
   "parts": {
+    "root": {
+      "about": "The list, and the panel of the chosen tab below it.",
+      "gap": { "device": { "pointer": { "window": { "compact": "{space.s16}", "wide": "{space.s24}" } }, "touch": "{space.s16}" } }
+    },
     "list": {
       "about": "When the tabs do not fit, it scrolls sideways and keeps the chosen tab in view.",
       "fill": { "variant": { "pill": "{color.card}", "line": "none" } },

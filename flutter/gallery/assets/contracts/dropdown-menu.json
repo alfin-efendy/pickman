@@ -69,6 +69,7 @@
       "radius": "{radius.panel}",
       "fill": "{color.background}",
       "line": "{color.border}",
+      "lineWidth": 1,
       "shadow": "{shadow.panel}"
     },
     "highlight": {

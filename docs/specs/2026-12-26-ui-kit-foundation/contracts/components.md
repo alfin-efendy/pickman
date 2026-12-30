@@ -312,6 +312,7 @@ Switches between parts of one page.
 | mark of the chosen tab | a pill in `primary.fill`, text `primary.on` | a line 1 high in `primary.outline` on the lower edge, text `foreground` |
 
 - The mark glides on the spring `pill`. In `pill`, the text changes its colour exactly at its edge.
+- The panel stands 24 below the list, and 16 below the breakpoint `compact` and in Flutter.
 - The new panel enters with opacity and 4 to 0 from below, in `d200` on `out`. The old one goes at once.
 - When the tabs do not fit, the list scrolls sideways and keeps the chosen tab in view.
 - Keys as in a group in a row, with `loop`. Moving also chooses. Tab goes from the list into the panel.
@@ -484,7 +485,7 @@ Event: `onSubmit`, on Enter. It carries no value, and it does not fire while the
 |---|---|
 | control | height `control.md`, padding 16, radius `full`, no fill |
 | line | `border`; `borderStrong` under the pointer; focus: 2 wide in `ring`; error: 1 wide in `destructive.outline`, plus a ring of 2 outside it in `destructive.tintHover`; focus and error: 2 wide in `destructive.outline`, plus that ring |
-| text | `body` in `foreground`, placeholder in `mutedForeground`, caret in `foreground`, selected text on `selection` |
+| text | `body` in `foreground`, placeholder in `mutedForeground`, caret 1 wide in `foreground`, selected text on `selection` |
 
 - When the error appears, the control moves sideways through 0, −6, 6, −4, 4, −2, 0 in 450 ms, evenly. A change of the error text does not repeat it. Every control with the frame of an Input does the same: Textarea, Input Group, Select and Combobox.
 - On the web, on devices whose main pointer is a finger, the text is 16 on a line of 24, also with `mono`, because Safari on iOS zooms the page for smaller text.

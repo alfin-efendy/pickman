@@ -127,6 +127,37 @@ describe("the pill of Toggle Group and Tabs", () => {
   })
 })
 
+test("the panel of Tabs stands 24 below the list, and 16 in a narrow window and in Flutter", () => {
+  const { gap } = contract("Tabs").parts["root"] ?? {}
+  expect(at(gap, { device: "pointer", window: "wide" })).toEqual(["{space.s24}"])
+  expect(at(gap, { device: "pointer", window: "compact" })).toEqual(["{space.s16}"])
+  expect(at(gap, { device: "touch" })).toEqual(["{space.s16}"])
+})
+
+test("every line has its width in the contract", () => {
+  const without = design.contracts.flatMap(({ name, parts }) =>
+    Object.entries(parts)
+      .filter(([, { line, lineWidth }]) => line !== undefined && lineWidth === undefined)
+      .map(([part]) => `${name}: ${part}`),
+  )
+  expect(without).toEqual([])
+  expect(contract("Popover").parts["panel"]!.lineWidth).toBe(1)
+})
+
+describe("a text field", () => {
+  for (const name of ["Input", "Textarea"]) {
+    test(`${name}: the caret is 1 wide, and a browser draws its own`, () => {
+      expect(contract(name).parts["caret"]!.width).toBe(1)
+      expect(contract(name).differences?.["web"]?.join(" ")).toContain("A browser draws its own caret")
+    })
+    test(`${name}: the press area is at least 24 with a pointer and 48 with a finger`, () => {
+      const { press } = contract(name).access
+      expect(at(press, { device: "pointer" })).toEqual([24])
+      expect(at(press, { device: "touch" })).toEqual([48])
+    })
+  }
+})
+
 test("what takes the focus from the keyboard shows the focus line", () => {
   for (const [name, ...parts] of [
     ["Toggle", "control"],

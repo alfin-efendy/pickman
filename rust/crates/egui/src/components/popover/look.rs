@@ -137,6 +137,10 @@ pub fn panel_line(colors: &Colors) -> Color {
     colors.border
 }
 
+pub fn panel_line_width() -> f32 {
+    1.0
+}
+
 pub fn panel_shadow() -> BoxShadow {
     Shadow::BASE.panel
 }

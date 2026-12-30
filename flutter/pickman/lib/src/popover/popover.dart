@@ -111,6 +111,7 @@ class PmPopover extends StatelessWidget {
             shadow: look.panelShadow(),
             fill: look.panelFill(),
             line: look.panelLine(),
+            lineWidth: look.panelLineWidth(),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(look.panelRadius()),
               child: ScrollConfiguration(

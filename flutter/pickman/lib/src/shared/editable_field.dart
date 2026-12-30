@@ -13,7 +13,7 @@ import 'package:flutter/widgets.dart';
 
 import '../theme/press_reach.dart';
 import '../theme/theme.dart';
-import '../tokens/tokens.dart';
+import 'caret_room.dart';
 import 'entry_report.dart';
 import 'field_scope.dart';
 import 'input_group_scope.dart';
@@ -32,6 +32,7 @@ typedef EditableLook = ({
   LookText placeholder,
   Color placeholderColor,
   Color caret,
+  double caretWidth,
   Color selection,
 });
 
@@ -64,6 +65,7 @@ class EditableField extends StatefulWidget {
     required this.invalid,
     required this.disabled,
     required this.focusNode,
+    required this.pressArea,
     this.rows,
     this.keyboard = TextInputType.text,
     this.action = TextInputAction.done,
@@ -87,6 +89,9 @@ class EditableField extends StatefulWidget {
   final bool disabled;
   final FocusNode? focusNode;
 
+  /// The smallest press area, in both directions. A Textarea of one row is drawn lower.
+  final double pressArea;
+
   /// Null for a text of one line, in which Enter submits.
   final Rows? rows;
 
@@ -109,9 +114,6 @@ class EditableField extends StatefulWidget {
   @override
   State<EditableField> createState() => _EditableFieldState();
 }
-
-/// The smallest press area, in both directions. A Textarea of one row is drawn lower.
-final _pressArea = PmControl.base.touchMd;
 
 class _EditableFieldState extends State<EditableField>
     implements TextSelectionGestureDetectorBuilderDelegate {
@@ -429,7 +431,7 @@ class _EditableFieldState extends State<EditableField>
       'control',
       child: TakesFieldLabel(
         child: PressArea(
-          least: _pressArea,
+          least: widget.pressArea,
           control: widget.focusNode,
           child: NamedByLabel(
             control: widget.focusNode,
@@ -479,7 +481,13 @@ class _EditableFieldState extends State<EditableField>
   /// The text, with the placeholder below it while there is none.
   Widget _content(BuildContext context) {
     final EditableField(:rows, :look, :placeholder) = widget;
-    final editable = _editable(context);
+    final isOneLine = rows == null;
+    final editable = CaretRoom(
+      caret: look.caretWidth,
+      editable: editableTextKey,
+      isOneLine: isOneLine,
+      child: _editable(context),
+    );
     return Stack(
       children: [
         if (placeholder != null && _text.text.isEmpty)
@@ -524,6 +532,8 @@ class _EditableFieldState extends State<EditableField>
       showCursor: true,
       style: look.text.style.copyWith(color: look.textColor),
       cursorColor: look.caret,
+      cursorWidth: look.caretWidth,
+      clipBehavior: CaretRoom.clip(isOneLine: rows == null),
       // Where the caret was, while a finger on the space bar of an iPhone moves it.
       backgroundCursorColor: look.placeholderColor,
       selectionColor: _hasFocus ? look.selection : null,
