@@ -390,36 +390,65 @@ void main() {
       }
     });
 
-    testWidgets('a Field loses it when its control has a name of its own, no '
-        'key and then another name', (tester) async {
-      for (final (fieldKey, key) in [
-        (null, null),
-        (null, const ValueKey('own')),
-        (const ValueKey('field'), null),
-      ]) {
-        final told = <String>[];
-        Widget at(String own) => labelled(
-          Builder(
-            builder: (_) => PmSwitch(
+    for (final (kind, make, changes)
+        in <(String, Widget Function(Key?, String, VoidCallback), bool)>[
+          (
+            'Switch',
+            (key, label, tell) => PmSwitch(
               key: key,
-              label: own,
+              label: label,
               focusNode: focus,
-              onCheckedChange: (_) => told.add(own),
+              onCheckedChange: (_) => tell(),
             ),
+            true,
           ),
-          isInField: true,
-          key: fieldKey,
-        );
-        await tester.pumpWidget(at('One'));
-        final pointer = await tester.startGesture(tester.getCenter(text));
-        await tester.pumpWidget(at('Two'));
-        final isSame = fieldKey != null || key != null;
-        expect(await letGo(tester, pointer), isSame);
-        expect(told, [if (isSame) 'Two']);
-        await tester.pumpAndSettle();
-        await tester.pumpWidget(const SizedBox());
-      }
-    });
+          (
+            'Checkbox',
+            (key, label, tell) => PmCheckbox(
+              key: key,
+              label: label,
+              focusNode: focus,
+              onCheckedChange: (_) => tell(),
+            ),
+            true,
+          ),
+          (
+            'Toggle',
+            (key, label, _) =>
+                PmToggle(key: key, label: label, focusNode: focus),
+            false,
+          ),
+          (
+            'Button',
+            (key, label, _) =>
+                PmButton(key: key, label: label, focusNode: focus),
+            false,
+          ),
+        ]) {
+      testWidgets('a Field loses it when its $kind has no key and then another '
+          'name of its own', (tester) async {
+        for (final (fieldKey, key) in [
+          (null, null),
+          (null, const ValueKey('own')),
+          (const ValueKey('field'), null),
+        ]) {
+          final told = <String>[];
+          Widget at(String own) => labelled(
+            Builder(builder: (_) => make(key, own, () => told.add(own))),
+            isInField: true,
+            key: fieldKey,
+          );
+          await tester.pumpWidget(at('One'));
+          final pointer = await tester.startGesture(tester.getCenter(text));
+          await tester.pumpWidget(at('Two'));
+          final isSame = fieldKey != null || key != null;
+          expect(await letGo(tester, pointer), isSame);
+          expect(told, [if (isSame && changes) 'Two']);
+          await tester.pumpAndSettle();
+          await tester.pumpWidget(const SizedBox());
+        }
+      });
+    }
   });
 
   group('a press on a text of a group belongs to the Input by the name that is '

@@ -54,7 +54,8 @@ class PanelPlace {
 ///
 /// Where it fits on neither side of the trigger, it covers a piece of that and keeps its distance to the
 /// edge, because what leaves the window cannot be reached. Above or below the trigger it scrolls in the room
-/// that there is, and covers the trigger only where there is none at all.
+/// that there is, and covers the trigger only where there is none at all. Then it keeps its distance to every
+/// edge until all of the trigger has left the window.
 PanelPlace placePanel(
   Rect trigger,
   Size panel,
@@ -95,6 +96,13 @@ PanelPlace placePanel(
       PanelAlign.end when isMirrored => start,
       _ => end - size,
     };
+    if (covers) {
+      // There is no edge of the trigger to keep to. How far it has gone is how far the panel goes with it.
+      final gone =
+          math.max(0.0, start - window.right) +
+          math.min(0.0, end - window.left);
+      return clampDouble(at - gone, low, math.max(low, high - size)) + gone;
+    }
     final inWindow = clampDouble(at, low, math.max(low, high - size));
     // It slides no further than along the trigger, and so leaves the window with it.
     return clampDouble(inWindow, start - size, end);

@@ -191,6 +191,37 @@ void main() {
       ));
     });
 
+    test('and keeps 8 to the edge as long as any of the trigger is in it', () {
+      // The numbers of egui, for a trigger that goes out at the right and at the left by and by.
+      const panel = Size(160, 80);
+      for (final side in [PanelSide.bottom, PanelSide.top]) {
+        for (final direction in TextDirection.values) {
+          for (final align in PanelAlign.values) {
+            double left(double trigger) => placePanel(
+              Rect.fromLTWH(trigger, 8, 100, 104),
+              panel,
+              wide,
+              side,
+              align,
+              screen: wide,
+              direction: direction,
+            ).position.dx;
+            for (final at in [300.0, 350.0, 384.0, 389.0]) {
+              expect(left(at), 222, reason: '$at $side $align $direction');
+            }
+            for (final at in [-20.0, -94.0, -99.0]) {
+              expect(left(at), 8, reason: '$at $side $align $direction');
+            }
+            // Once it is out, the panel goes with it, from where it was.
+            expect(left(390), 222);
+            expect(left(400), 232);
+            expect(left(-100), 8);
+            expect(left(-110), -2);
+          }
+        }
+      }
+    });
+
     test('and not while there is any room beside the trigger', () {
       const trigger = Rect.fromLTWH(20, 40, 100, 40);
       expect(place(trigger, panel: high, within: wide), (
