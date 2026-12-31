@@ -380,7 +380,8 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
     when the click has come. `heldPress(area, find, hear)` tells the group so. A Button that was pressed keeps the row
     where it is.
   - A frame that clips keeps the place that it had scrolled to, and goes there again with the next focus. `goBack`
-    puts it to 0.
+    puts it to 0, but not when the window loses the focus: that comes back to the same Button. No test here sees
+    this, because Playwright gives every page the focus.
   - Not every browser tells when what has the focus is replaced, taken out or put in elsewhere. `isFocused` of the
     Input knows it, so the group follows that too.
 - A server cannot count the elements at an end, so there each Button tells itself through the `join` of its Field scope. What

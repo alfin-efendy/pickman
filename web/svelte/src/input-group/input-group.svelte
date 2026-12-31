@@ -109,9 +109,6 @@
       return holder !== null && frame.contains(holder)
     }
 
-    /** Whether the stylesheet lets the row move for a Button, or for what stands in a panel on one. */
-    const isInsideButtons = () => frame.matches(":has([data-buttons] :focus)")
-
     const isCut = () => frame.scrollWidth > frame.clientWidth
 
     /**
@@ -156,7 +153,9 @@
       if (isHeld) return
       observers.forEach((one) => one.disconnect())
       observers = []
-      if (!isInsideButtons()) goBack()
+      // The stylesheet lets the row move for a Button, and for what stands in a panel on one. When the window loses the
+      // focus, that keeps it for when the window is back.
+      if (!focused || !isInButtons(focused)) goBack()
       if (!control?.matches(":focus-visible")) return
       const show = () => showAll(control)
       show()
@@ -201,7 +200,7 @@
         "focusout",
         ({ relatedTarget: next }) => {
           // What gets it in the frame, or in a panel on a Button there, tells so itself. Here nobody has it yet.
-          if (!next || !frame.contains(next as Element)) follow(null)
+          if (!next || !frame.contains(next as Element)) look()
         },
         { capture: true },
       ),
