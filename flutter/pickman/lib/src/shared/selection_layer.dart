@@ -409,6 +409,10 @@ class RenderSelectionLayer extends RenderBox
     }
   }
 
+  /// Where in the window a finger rests that what lies below has too. It may look there in each frame whether it is
+  /// still what the finger is on, so the layer is not there at this very point.
+  Offset? restsAt;
+
   var _isAside = false;
 
   /// Does this as if nothing of the layer were there, also for what looks where a press ends.
@@ -424,6 +428,10 @@ class RenderSelectionLayer extends RenderBox
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     if (_isAside) return false;
+    if (restsAt case final at?
+        when (localToGlobal(position) - at).distance < 1) {
+      return false;
+    }
     final SelectionPlaces(:toolbar, :areas) = _places;
     if (toolbar != null) {
       final isHit = result.addWithPaintOffset(

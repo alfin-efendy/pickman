@@ -56,21 +56,6 @@ void main() {
     );
   }
 
-  /// A point of [target] in the press area of a handle and not on its drop.
-  Offset besideDrop(WidgetTester tester, Rect target, {required bool isStart}) {
-    final drop = tester.handles[isStart ? 0 : 1];
-    final shared = tester.reachOf(isStart: isStart).intersect(target);
-    expect(shared.width > 0 && shared.height > 0, isTrue);
-    for (final point in [
-      shared.topCenter + const Offset(0, 2),
-      shared.bottomCenter - const Offset(0, 2),
-      shared.centerRight - const Offset(2, 0),
-    ]) {
-      if (!drop.inflate(1).contains(point)) return point;
-    }
-    throw TestFailure('the drop covers all of it');
-  }
-
   void expectNone(WidgetTester tester) {
     expect(tester.handles, isEmpty);
     expect(tester.toolbar, isNull);
@@ -83,8 +68,7 @@ void main() {
       await showGroup(tester);
       await tester.selectWordAt(5.5);
       expect(tester.selected, 'two');
-      final at = besideDrop(
-        tester,
+      final at = tester.besideDrop(
         tester.getRect(find.byType(PmButton)),
         isStart: false,
       );
@@ -100,8 +84,7 @@ void main() {
       await showGroup(tester);
       await tester.selectWordAt(1.5);
       expect(tester.selected, 'one');
-      final at = besideDrop(
-        tester,
+      final at = tester.besideDrop(
         tester.getRect(find.text('from')),
         isStart: true,
       );
@@ -118,8 +101,7 @@ void main() {
       'presses nothing', (tester) async {
     await showGroup(tester);
     await tester.selectWordAt(5.5);
-    final at = besideDrop(
-      tester,
+    final at = tester.besideDrop(
       tester.getRect(find.byType(PmButton)),
       isStart: false,
     );
@@ -137,23 +119,22 @@ void main() {
     expect(tester.toolbar, isNotNull);
   });
 
-  testWidgets('a finger that rests over the Button holds the handle', (
+  testWidgets('a finger that rests over the Button and is lifted presses it', (
     tester,
   ) async {
     await showGroup(tester);
     await tester.selectWordAt(5.5);
-    final at = besideDrop(
-      tester,
+    final at = tester.besideDrop(
       tester.getRect(find.byType(PmButton)),
       isStart: false,
     );
     final finger = await tester.startGesture(at);
     await tester.pump(const Duration(seconds: 1));
+    expect(told, isEmpty);
     await finger.up();
     await tester.settleAll();
-    expect(told, isEmpty);
-    expect(tester.selected, 'two');
-    expect(tester.toolbar, isNotNull);
+    expect(told, ['Go']);
+    expectNone(tester);
   });
 
   testWidgets('a press on the drop stays with the handle, also over the '
@@ -194,6 +175,7 @@ void main() {
               Listener(
                 onPointerDown: (_) => told.add('down'),
                 onPointerUp: (_) => told.add('up'),
+                onPointerCancel: (_) => told.add('cancel'),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => told.add('tap'),
@@ -209,7 +191,7 @@ void main() {
     );
     await tester.selectWordAt(5.5);
     final card = tester.getRect(find.byKey(const Key('card')));
-    final at = besideDrop(tester, card, isStart: false);
+    final at = tester.besideDrop(card, isStart: false);
     final router = GestureBinding.instance.pointerRouter;
     router.addGlobalRoute(hold);
     addTearDown(() => router.removeGlobalRoute(hold));
@@ -227,7 +209,7 @@ void main() {
     await finger.moveBy(const Offset(0, -60));
     await finger.up();
     await tester.settleAll();
-    expect(told, isEmpty);
+    expect(told, ['down', 'cancel']);
     expect(tester.getRect(find.byKey(const Key('card'))), card);
   });
 

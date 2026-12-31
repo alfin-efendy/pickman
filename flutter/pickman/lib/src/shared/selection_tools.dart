@@ -27,8 +27,9 @@ typedef SelectionToolsLook = ({
 });
 
 /// Stands around the [EditableText] in [child], and shows two handles and a toolbar for what a finger or a pen
-/// has selected there. They stand in the overlay of the whole application and belong to the field: a press on
-/// them takes no focus and is none outside of it.
+/// has selected there. They stand in the overlay of the whole application and belong to the field: a press on the
+/// toolbar or on a drop takes no focus and is none outside of it. Beside its drop, a handle takes only a drag, and any
+/// other press is one on what lies there.
 ///
 /// The gestures of the field call [SelectionToolsState.show] and [SelectionToolsState.hide]. All else that takes
 /// them away it finds out by itself: a tap elsewhere, a mouse, a key, another selection, the focus that goes.
@@ -268,8 +269,13 @@ class SelectionToolsState extends State<SelectionTools> {
   /// The field has lost the focus.
   void leave() {
     _deeds.turns.leave();
+    // What lies beside a drop may take the focus as soon as a finger is down there. A drag brings it back.
+    final mayDrag = _onPage.values.any((press) => !isMouse(press.down.kind));
+    if (mayDrag && _focus.canRequestFocus) return;
     hide();
   }
+
+  FocusNode get _focus => widget.editable.currentState!.widget.focusNode;
 
   /// The application has set another text.
   void replaced() => _deeds.turns.leave();
@@ -433,35 +439,55 @@ class SelectionToolsState extends State<SelectionTools> {
 
   late final _drag = HandleDrag(
     editable: () => widget.editable.currentState,
-    onStart: _change,
+    onStart: () {
+      _leavePage();
+      if (!_focus.hasFocus) widget.editable.currentState!.requestKeyboard();
+      _change();
+    },
     // The toolbar may have gone with a copy, and comes back for the new selection.
     onEnd: show,
   );
 
-  /// A mouse means what lies below the handle, and takes both of them away there.
+  /// A press means what lies below the handle: the text, or beside the drop whatever else is on top there. That is
+  /// settled when it goes down. A mouse takes both handles away there, and a finger may also begin to drag one.
   void _goDownOnHandle(PointerDownEvent event, HandleEntry at) {
+    final isText = _isTextAt(event, at.layer);
     if (isMouse(event.kind)) {
-      if (!_pressText(event) && !at.isOnDrop) _pressPage(event, at.layer);
+      if (isText && _pressText(event)) return;
+      if (!at.isOnDrop) _pressPage(event, at.layer);
       return;
     }
     _onTools.add(event.pointer);
-    if (_second case final at?
-        when _series?.isActive == true &&
-            (at - event.position).distance <= kDoubleTapSlop) {
+    if (_second case final second?
+        when isText &&
+            _series?.isActive == true &&
+            (second - event.position).distance <= kDoubleTapSlop) {
       _third = event.pointer;
       _second = null;
       _series?.cancel();
     }
-    _drag.take(event, isStart: at.isStart);
+    final isTaken = _drag.take(event, isStart: at.isStart, mayBeTap: isText);
+    if (isTaken && !isText && !at.isOnDrop) _pressPage(event, at.layer);
   }
 
   void _followOnHandle(PointerEvent event, HandleEntry at) {
-    if (_onPage.containsKey(event.pointer)) return _goOnOnPage(event, at.layer);
-    if (event is PointerUpEvent) _goUpOnHandle(event, at);
+    final PointerEvent(:pointer, :position) = event;
+    final isOver = event is PointerUpEvent || event is PointerCancelEvent;
+    if (_onPage[pointer] case final press?) {
+      if (isOver || isMouse(press.down.kind)) {
+        _goOnOnPage(event);
+      } else if ((position - press.down.position).distance > kTouchSlop) {
+        _leavePage();
+      }
+      if (isOver) _drag.stop();
+    } else if (event is PointerUpEvent) {
+      _goUpOnHandle(event, at);
+    }
+    if (isOver && mounted && _isOn && !_focus.hasFocus) hide();
   }
 
-  /// A tap means what lies below the handle too: the text, or beside the drop whatever else is there. Only now is
-  /// it known to be one, so that gets all of it at once, before this pointer leaves its recognizers and its arena.
+  /// A tap on the text. Only now is it known to be one, so the text gets all of it at once, before this pointer
+  /// leaves its recognizers and its arena.
   void _goUpOnHandle(PointerUpEvent event, HandleEntry at) {
     final down = _drag.tapOf(event);
     if (down == null) return;
@@ -473,19 +499,16 @@ class SelectionToolsState extends State<SelectionTools> {
       // The text has the down through addPointer. Close its arena before the real up reaches it, without
       // sending another down to every listener in the application.
       GestureBinding.instance.gestureArena.close(down.pointer);
-    } else if (!at.isOnDrop) {
+    } else if (!at.isOnDrop && _isTextAt(tap, at.layer)) {
+      // Below its frame, where its press area goes on.
       _pressPage(tap, at.layer);
-      _goOnOnPage(event, at.layer);
+      _goOnOnPage(event);
     }
   }
 
-  /// What each pointer has met that went down beside a drop and not on the text.
-  final _onPage = <int, HitTestResult>{};
-
-  /// Gives a press beside a drop to what lies there, as a press of its own from its beginning: a Button and what an
-  /// application has there need every event of it, and this pointer belongs to the handle.
-  void _pressPage(PointerDownEvent down, RenderSelectionLayer layer) {
-    final hits = _onPage[down.pointer] = HitTestResult();
+  /// Whether the text is on top below a handle, and not something that lies over it.
+  bool _isTextAt(PointerDownEvent down, RenderSelectionLayer layer) {
+    final hits = HitTestResult();
     layer.stepAside(
       () => WidgetsBinding.instance.hitTestInView(
         hits,
@@ -493,18 +516,65 @@ class SelectionToolsState extends State<SelectionTools> {
         View.of(context).viewId,
       ),
     );
-    _goOnOnPage(down, layer);
+    final field = widget.surface.currentContext!.findRenderObject();
+    return hits.path.any((at) => at.target == field);
   }
 
-  void _goOnOnPage(PointerEvent event, RenderSelectionLayer layer) {
-    final isOver = event is PointerUpEvent || event is PointerCancelEvent;
-    final hits = isOver
-        ? _onPage.remove(event.pointer)
-        : _onPage[event.pointer];
-    // The pointers of Flutter count from 1 upwards.
-    final own = (event.original ?? event).copyWith(pointer: -event.pointer);
-    layer.stepAside(() => GestureBinding.instance.dispatchEvent(own, hits));
+  /// The pointers that went down beside a drop and not on the text, as long as what lies there has them.
+  final _onPage = <int, _PagePress>{};
+
+  /// Gives a press beside a drop to what lies there, as a press of its own from its beginning: a Button and what an
+  /// application has there judge it by their own rules, and this pointer belongs to the handle.
+  void _pressPage(PointerDownEvent down, RenderSelectionLayer layer) {
+    // Flutter would keep the events of such a finger back, until the layer is no longer aside.
+    if (GestureBinding.instance.resamplingEnabled && !isMouse(down.kind)) {
+      return;
+    }
+    _onPage[down.pointer] = _PagePress(down, layer);
+    _goOnOnPage(down);
+    if (!isMouse(down.kind)) layer.restsAt = down.position;
   }
+
+  /// A finger hands on no move: what lies there would go with it, as a list does, while it may still be a drag.
+  void _goOnOnPage(PointerEvent event) {
+    final press = _onPage[event.pointer]!;
+    if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _onPage.remove(event.pointer);
+      press.layer.restsAt = null;
+    }
+    if (event is PointerUpEvent) press.tapOutside?.call();
+    // The pointers of Flutter count from 1 upwards. The binding has to know this one, or nobody could cancel it.
+    final own = (event.original ?? event).copyWith(pointer: -event.pointer);
+    press.layer.stepAside(
+      () => GestureBinding.instance.handlePointerEvent(own),
+    );
+  }
+
+  /// The finger drags the handle, and what lies there has lost it.
+  void _leavePage() {
+    for (final PointerDownEvent(:pointer, :kind, :position, :viewId) in [
+      for (final press in _onPage.values) press.down,
+    ]) {
+      if (isMouse(kind)) continue;
+      _goOnOnPage(
+        PointerCancelEvent(
+          pointer: pointer,
+          kind: kind,
+          position: position,
+          viewId: viewId,
+        ),
+      );
+    }
+  }
+
+  /// Flutter takes the focus from a text field for some presses outside, with their down. One beside a drop does so
+  /// when it is lifted, because until then it may be a drag.
+  late final _tapOutside = _TapOutside((down, again) {
+    final press = _onPage[-down.pointer];
+    if (press == null || isMouse(down.kind)) return false;
+    press.tapOutside = again;
+    return true;
+  });
 
   /// Gives a press on a handle to the text below it, if there is some.
   bool _pressText(PointerDownEvent down) {
@@ -588,7 +658,16 @@ class SelectionToolsState extends State<SelectionTools> {
             if (turn == _deeds.turns.now) _do(deed);
           }
         : null;
-    final child = Actions(actions: _byKey, child: widget.child);
+    final child = Actions(
+      actions: {
+        ..._byKey,
+        EditableTextTapOutsideIntent: Action.overridable(
+          defaultAction: _tapOutside,
+          context: context,
+        ),
+      },
+      child: widget.child,
+    );
     return Semantics(
       onCut: action(SelectionDeed.cut),
       onCopy: action(SelectionDeed.copy),
@@ -655,5 +734,34 @@ class SelectionToolsState extends State<SelectionTools> {
         onFollow: _followOnHandle,
       ),
     );
+  }
+}
+
+/// A press beside a drop, for what lies there.
+class _PagePress {
+  _PagePress(this.down, this.layer);
+
+  final PointerDownEvent down;
+
+  /// The one of the handle, which the press does not see.
+  final RenderSelectionLayer layer;
+
+  /// What the field does about a press outside of it, once this is known to be one.
+  VoidCallback? tapOutside;
+}
+
+/// Does what Flutter does, unless [waits] takes the press and does it later.
+class _TapOutside extends ContextAction<EditableTextTapOutsideIntent> {
+  _TapOutside(this.waits);
+
+  final bool Function(PointerDownEvent down, VoidCallback again) waits;
+
+  @override
+  void invoke(EditableTextTapOutsideIntent intent, [BuildContext? context]) {
+    void again() {
+      if (context!.mounted) Actions.maybeInvoke(context, intent);
+    }
+
+    if (!waits(intent.pointerDownEvent, again)) callingAction?.invoke(intent);
   }
 }

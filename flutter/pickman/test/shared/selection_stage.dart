@@ -85,6 +85,21 @@ extension Tools on WidgetTester {
     return reach;
   }
 
+  /// A point of [target] in the press area of a handle and not on its drop.
+  Offset besideDrop(Rect target, {required bool isStart}) {
+    final drop = handles[isStart ? 0 : 1];
+    final shared = reachOf(isStart: isStart).intersect(target);
+    expect(shared.width > 0 && shared.height > 0, isTrue);
+    for (final point in [
+      shared.topCenter + const Offset(0, 2),
+      shared.bottomCenter - const Offset(0, 2),
+      shared.centerRight - const Offset(2, 0),
+    ]) {
+      if (!drop.inflate(1).contains(point)) return point;
+    }
+    throw TestFailure('the drop covers all of it');
+  }
+
   /// The words in the toolbar, in the order in which they are read.
   List<String> get words => [
     for (final text in widgetList<Text>(

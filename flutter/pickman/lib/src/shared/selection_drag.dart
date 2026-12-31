@@ -65,14 +65,22 @@ class HandleDrag {
     ..onEnd = ((_) => _letGo())
     ..onCancel = _letGo;
 
-  /// A finger goes down on a handle.
-  void take(PointerDownEvent down, {required bool isStart}) {
-    if (!_pan.isFree) return;
+  /// A finger goes down on a handle, and [mayBeTap] says whether [tapOf] is asked for it. False when another finger
+  /// has a handle already.
+  bool take(
+    PointerDownEvent down, {
+    required bool isStart,
+    required bool mayBeTap,
+  }) {
+    if (!_pan.isFree) return false;
     _isStart = isStart;
-    _tap = down;
-    // A finger that rests on a handle is about to drag it.
-    _rest = Timer(kLongPressTimeout, () => _tap = null);
+    if (mayBeTap) {
+      _tap = down;
+      // A finger that rests on a handle is about to drag it.
+      _rest = Timer(kLongPressTimeout, () => _tap = null);
+    }
     _pan.addPointer(down);
+    return true;
   }
 
   /// Where the finger went down that lets go with [up], if that was a tap.
