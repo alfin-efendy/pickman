@@ -1479,6 +1479,24 @@ void main() {
       expectInList(tester, 'b5');
     });
 
+    for (final direction in TextDirection.values) {
+      testWidgets('after a finger lets go, even when only the list has to '
+          'move, ${direction.name}', (tester) async {
+        await tester.pumpWidget(inList(room: 100, direction: direction));
+        await tabTo(tester, 'b0');
+        final finger = await tester.startGesture(
+          tester.getCenter(button('b0')),
+        );
+        await tester.pump(ms160);
+        await tab(tester);
+        expect(focusedNow(), 'b1');
+        expectWhole(tester, 'b1');
+        await finger.cancel();
+        await tester.pumpAndSettle();
+        expectInList(tester, 'b1');
+      });
+    }
+
     testWidgets('and nothing for a press, which moves neither', (tester) async {
       await tester.pumpWidget(inList(room: 100));
       final place = tester.getRect(button('b1'));

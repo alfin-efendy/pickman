@@ -472,13 +472,17 @@ class _RenderGroupRow extends RenderBox
     markNeedsSemanticsUpdate();
   }
 
+  /// The focus moved while a pointer was down. Even if the row need not move, a list around it may have to.
+  var _showWhenFree = false;
+
   /// The focus has come to [spot] or has left it.
   void moveFocus(_RenderSpot spot) {
     if (spot.hasFocus) _pressed = _asking == spot ? spot : null;
     if (!_isCut) return;
     _sought = null;
     _follow();
-    if (_held.isEmpty) _showAround();
+    _showWhenFree = _held.isNotEmpty;
+    if (!_showWhenFree) _showAround();
   }
 
   /// Lets the lists of the application show what has the focus, where it is drawn now. With Tab they have gone to
@@ -567,6 +571,7 @@ class _RenderGroupRow extends RenderBox
   void detach() {
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
     _held.clear();
+    _showWhenFree = false;
     super.detach();
   }
 
@@ -575,13 +580,19 @@ class _RenderGroupRow extends RenderBox
       if (!hasSize || !size.contains(globalToLocal(event.position))) return;
       _held.add(event.pointer);
     } else if (event is PointerUpEvent || event is PointerCancelEvent) {
-      if (!_held.remove(event.pointer) || _held.isNotEmpty || !_isCut) return;
+      if (!_held.remove(event.pointer) || _held.isNotEmpty) return;
+      if (!_isCut) {
+        _showWhenFree = false;
+        return;
+      }
       // Not at once: what the pointer let go of is asked only after this where it stands, and gets the focus
       // only then.
       final before = _moved;
       markNeedsLayout();
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (attached && _held.isEmpty && _moved != before) _showAround();
+        if (!attached || _held.isNotEmpty) return;
+        if (_showWhenFree || _moved != before) _showAround();
+        _showWhenFree = false;
       });
     }
   }
