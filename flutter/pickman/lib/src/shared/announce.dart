@@ -63,11 +63,8 @@ class Announced extends StatefulWidget {
 }
 
 class _AnnouncedState extends State<Announced> {
-  /// Whether the next update of the semantics brings a label that is to be said.
+  /// Whether the update of the semantics in this frame brings a label that is to be said.
   var _isNews = false;
-
-  /// What ends that in the first frame after that update.
-  int? _end;
 
   @override
   void initState() {
@@ -84,26 +81,10 @@ class _AnnouncedState extends State<Announced> {
   void _tell() {
     _isNews = widget.speaks && widget.label != null;
     if (!_isNews) return;
-    final scheduler = SchedulerBinding.instance;
-    scheduler.addPostFrameCallback((_) {
-      if (!mounted) return;
-      // It asks for no frame. Until the application draws one, nothing can be said again.
-      _end ??= scheduler.scheduleFrameCallback(
-        (_) => setState(() {
-          _end = null;
-          _isNews = false;
-        }),
-        scheduleNewFrame: false,
-      );
+    // The next frame may bring another label, which is news again.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _isNews = false);
     });
-  }
-
-  @override
-  void dispose() {
-    if (_end case final end?) {
-      SchedulerBinding.instance.cancelFrameCallbackWithId(end);
-    }
-    super.dispose();
   }
 
   @override

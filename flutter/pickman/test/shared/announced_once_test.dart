@@ -68,7 +68,6 @@ void main() {
         );
         // The next one has it as a text like any other, in the same node.
         final node = labelsIn(tester);
-        tester.binding.scheduleFrame();
         await ear.pass(frames: 1);
         expect(liveIn(tester), isEmpty);
         expect(labelsIn(tester), node);
@@ -86,7 +85,9 @@ void main() {
       });
     }
 
-    testWidgets('and it asks for no frame to end that', (tester) async {
+    testWidgets('and then nothing asks for a frame, nor when it goes at once', (
+      tester,
+    ) async {
       final ear = PhoneEar(tester);
       Widget at(String error) =>
           page(PmField(label: 'Name', error: error, control: const PmInput()));
@@ -94,11 +95,15 @@ void main() {
       await ear.show(at('Worse.'));
       await ear.pass(frames: 1);
       expect(liveIn(tester), ['Worse.']);
+      await ear.pass(frames: 1);
       expect(tester.binding.hasScheduledFrame, isFalse);
-      // Gone while it waits, it leaves nothing behind.
+      await ear.show(at('Bad.'));
+      await ear.pass(frames: 1);
+      expect(liveIn(tester), ['Bad.']);
       await ear.show(const SizedBox());
-      expect(tester.binding.transientCallbackCount, 0);
+      await ear.pass(frames: 1);
       expect(tester.takeException(), isNull);
+      expect(tester.binding.hasScheduledFrame, isFalse);
       ear.dispose();
     });
   });

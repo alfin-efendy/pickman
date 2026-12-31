@@ -119,7 +119,13 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
   way. A new scope of this kind gets its `none` in `_drawPanel`, as every scope there.
 - `LeadingPress` is a press that only leads to a control, as that on a Label. Take it and not `onTap` of a
   `GestureDetector`, which also counts when the finger lets go a little outside, and gives up when it moves. Its
-  `target` says what the press leads to now, or null. When that changes in a frame, the press is lost.
+  `target` says what the press leads to now, or null. When that changes in a frame, the press is lost. Where it ends
+  is decided at the lift, and it acts once no other gesture can win. One that begins while `target` is null takes no
+  part, so what the application has around it gets the tap.
+- A `target` is the control itself and not its focus node, which an application may give to the next one. Without a
+  key, a control with another name is another one: a Label by its text, a Field by its label and by the own name of
+  its control, the Input of a group by the name that it is announced by. For that Input a key counts on it, on what
+  stands around it in the group, on the group and on the Field.
 - `CutText` needs only the width of an ellipsis, or its own width if that is less. So `getMinIntrinsicWidth` of a
   Button holds its paddings, icons and ellipsis. Where not one letter fits, `CutText` draws the ellipsis alone;
   the text itself stays whole for a screen reader.
@@ -134,6 +140,8 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
   the area ends.
 - `Surface` draws a shadow, a fill, a line inside the edge and the focus line outside it. `ContentColor` gives texts,
   icons and the ring of a Spinner their colour. Both fade by themselves, and jump when the theme changes.
+- A text or an icon that a control has beside what the user edits stands in a `SelectionContainer.disabled`, as in an
+  Input Group. Else a `SelectionArea` of the application selects it.
 - `CutText` is a text of one line. `look.labelText(…)?.style` from `text_style.dart` is a style of a contract
   as Flutter takes it.
 - `FieldScope.of(context)` is what a Field around the control says, and is empty without one. A control
@@ -188,7 +196,8 @@ things of its focus than Popover does.
   gap and the distance to the edges come from the contract. Its `window` ends at the safe areas and at the on-screen
   keyboard, and `screen` is all of it: a panel goes with a trigger that has left the screen, and stays in the window
   beside one that is only covered. Above or below a trigger with no room at all on either side, it covers a piece
-  of that, as in egui. With any room it stays in there, even if only a line of it can be seen.
+  of that, as in egui, and keeps its distance to every edge until all of the trigger is out of the window. With any
+  room it stays in there, even if only a line of it can be seen.
 - `Presence` has no clock and `MovingPresence` has one. Of a panel that only moves, nothing is left to wait for
   under reduced motion: it is there and gone at once.
 - A `Panel` enters and leaves in its `build`, with the motion setting of that frame. What belongs to a change of the
@@ -298,8 +307,13 @@ gets, such as handles or a toolbar, the other gets there too.
   focus has come to that one, and not only to the Field, in the frames of the error.
 - An error is in the semantics, with its role status, one frame after it has appeared. Until then an application may
   move the focus to the control, and then the control alone says it. Android says only a label that is new to it, so
-  the error has to come and speak in one frame. A test that listens for an error lets a frame pass.
+  the error has to come and speak in one frame. A test that listens for an error lets a frame pass. Of an error that
+  shows already, a screen reader gets the old text in that frame: without its node it would lose its place there.
+- An `Announced` is a live region for one update of the semantics and no longer. Otherwise a phone says it again when
+  it was hidden, when the screen reader comes on, and when a neighbour changes that is merged with it. A text that
+  comes while it is out of sight, below the edge of a list or on a page that is covered, is not said later.
 - What a phone says by itself is heard by `PhoneEar` in `test/shared/stage.dart`, as the engines for Android and iOS
-  do it. A Badge with `live` says each new label, and not the one that it comes with. A Spinner has the role alone.
+  do it, each by its own rules. A Badge with `live` says each new label, and not the one that it comes with. A Spinner
+  has the role alone.
 - In a case, Tab leaves the last control of the component, as in a browser, and nothing has the focus then. In an
   application Flutter goes round.
