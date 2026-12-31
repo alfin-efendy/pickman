@@ -122,6 +122,7 @@ class PanelFocus {
     if (scope.context == null) return;
     scope.canRequestFocus = true;
     if (choose == null) return;
+    _isPressed = false;
     final node = choose(this) ?? self;
     // As with Tab, what has to be scrolled to comes into view. That ends at the panel, which stands in none
     // of the lists of the page.
@@ -208,10 +209,30 @@ class PanelFocus {
     return KeyEventResult.handled;
   }
 
+  /// Whether the panel itself has the focus because of a press, and so between any two of its controls.
+  var _isPressed = false;
+
+  /// The mouse has pressed the panel where no control is, and [before] had the focus until then. The panel itself has
+  /// it now, so that the keys scroll it, unless a control in it has it, or another one elsewhere since.
+  void takePress(FocusNode? before) {
+    final now = FocusManager.instance.primaryFocus;
+    final isFree = scope.hasFocus
+        ? scope.hasPrimaryFocus
+        : now == null || now is FocusScopeNode || now == before;
+    if (!isFree) return;
+    self.requestFocus();
+    _isPressed = true;
+  }
+
   /// Tab goes on in the panel. Says whether there was somewhere to go.
   bool goOn({required bool forward}) {
     final now = FocusManager.instance.primaryFocus;
-    return now == null || (forward ? now.nextFocus() : now.previousFocus());
+    final wasPressed = _isPressed && now == self;
+    _isPressed = false;
+    // Then it goes to the first control or to the last one. From the panel itself, Shift+Tab would lead out of it.
+    if (wasPressed) self.unfocus();
+    final from = wasPressed ? scope : now;
+    return from == null || (forward ? from.nextFocus() : from.previousFocus());
   }
 
   /// Goes out of the panel and closes it: on after the trigger, or back to the trigger itself. From one that

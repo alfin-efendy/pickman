@@ -196,6 +196,11 @@ things of its focus than Popover does.
   then the one that opened takes it. Never move it for a panel in a callback of its own, or the order of the page decides.
 - What scrolls in the panel takes `scene.scroll`: the arrows, Page Up, Page Down, Home and End move it unless a control
   inside takes them. When a panel closes and its trigger cannot have the focus, no control gets it.
+- The keys arrive only while the panel itself or something in it has the focus. A text field gives it away with each
+  press of the mouse beside it, so `_pressGround` gives it to the panel when that press met no control and no Label
+  there. Tab then goes to the first control and Shift+Tab to the last one, which `goOn` sees to.
+- Tab past the end of a panel goes on after its trigger. Where that is the last control of a panel too, it leaves that one
+  as well: `leaveAround`.
 - `Placed` puts a panel beside its trigger with `placePanel` and moves it by the three `PlacedMove`s. A panel that
   leaves one out has it at rest. `presenceMove(opens, closes)` makes a move out of the two movements of a contract.
 - `placePanel` is given the reading direction, because start and end change sides where text runs to the left. The

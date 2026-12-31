@@ -4,6 +4,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -458,6 +459,28 @@ class _PanelState extends State<Panel>
       },
     );
     panelStack.goDown(event, this, isOutside: !isWithin);
+    if (event.kind == PointerDeviceKind.mouse && _isOnGround(hit))
+      _pressGround();
+  }
+
+  /// Whether a press meets the panel itself first, and no control in it, no Label and nothing that lies above it.
+  bool _isOnGround(HitTestResult hit) {
+    for (final HitTestEntry(:target) in hit.path) {
+      if (target is RenderPressArea || target is RenderLeadsTo) return false;
+      if (target case RenderMetaData(:final _PanelState metaData)) {
+        return metaData == this;
+      }
+    }
+    return false;
+  }
+
+  /// A text field gives the focus away with such a press, and to nobody. When that has happened, the panel takes it.
+  void _pressGround() {
+    if (widget.firstFocus == null) return;
+    final before = FocusManager.instance.primaryFocus;
+    _afterFrame(() {
+      if (_presence.isIn && !isCovered) _focus.takePress(before);
+    });
   }
 
   /// The trigger keeps all of its press area while the panel is open. What lies under the topmost panel is
