@@ -68,6 +68,11 @@
     <output>{JSON.stringify(old)}</output>
     <Textarea id="long-hint" label="An example" placeholder={Array(15).fill("ab").join("\n")} />
   </form>
+  <div id="enters">
+    <Input id="sends" label="Message" onSubmit={() => {}} />
+    <Input id="finds" label="Find" kind="search" onSubmit={() => {}} />
+    <Input id="goes-on" label="Go on" kind="search" />
+  </div>
   <div id="group"><InputInAGroup own={{ invalid: true, disabled: true }} /></div>
   <div id="fields">
     <div id="limit">

@@ -44,6 +44,12 @@
     decimal: "decimal",
   }
 
+  /**
+   * The Enter key of a phone. A browser makes a "Next" of it while another field follows, which moves the focus and
+   * sends no Enter, so an Input that submits says what it wants.
+   */
+  const enterKey = $derived(onSubmit && (kind === "search" ? "search" : "done"))
+
   const group = inputGroupScope()
 
   const text = textField({
@@ -94,6 +100,7 @@
     data-part="control"
     inputmode={KEYBOARDS[kind]}
     {...rest satisfies Rest<InputOptions, Attributes>}
+    enterkeyhint={rest.enterkeyhint ?? enterKey}
     {...text.control}
     {...frame}
     type={kind === "password" ? "password" : "text"}

@@ -814,6 +814,27 @@ test.describe("an Input", () => {
       })
   })
 
+  // Without it, the key of a phone goes on to the next field, and no Enter arrives.
+  test("asks for an Enter key that arrives while it has onSubmit, unless the application says otherwise", async ({
+    open,
+  }) => {
+    const key = (page: Page, part?: string) => field(page, part).getAttribute("enterkeyhint")
+    await open("Input", { with: { label } }, async (page) => {
+      for (const kind of ["text", "password", "email", "url", "tel", "decimal", "search"]) {
+        await set(page, { kind })
+        expect(await key(page), kind).toBe(kind === "search" ? "search" : "done")
+      }
+      await set(page, { enterkeyhint: "send" })
+      expect(await key(page)).toBe("send")
+      await set(page, { enterkeyhint: undefined })
+      expect(await key(page)).toBe("search")
+    })
+    // Neither of these two submits, so the browser decides.
+    await open("texts-in-a-form", {}, async (page) => {
+      expect([await key(page), await key(page, "other")]).toEqual([null, null])
+    })
+  })
+
   test("keeps its text, the focus and the selection when its kind changes, and no undo shows a password", async ({
     open,
   }) => {
@@ -1512,6 +1533,18 @@ for (const svelte of ["newest", "oldest"] as const)
       expect(await heights()).toEqual([4 * 20 + 24, 3 * 20 + 24])
       await wake()
       expect(await heights()).toEqual([4 * 20 + 24, 3 * 20 + 24])
+    })
+
+    test("asks for an Enter key that arrives, before its scripts too", async ({ asleep: { page, wake } }) => {
+      const keys = () =>
+        Promise.all(
+          ["sends", "finds", "goes-on", "textarea"].map((id) =>
+            page.locator(`#${id}`).getAttribute("enterkeyhint"),
+          ),
+        )
+      expect(await keys()).toEqual(["done", "search", null, null])
+      await wake()
+      expect(await keys()).toEqual(["done", "search", null, null])
     })
 
     test("shows the focus before its scripts and after them", async ({ asleep: { page, wake } }) => {
