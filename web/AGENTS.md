@@ -369,7 +369,8 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
   of `roots.ts`, which leaves out what stands in `[popover]`.
 - Where the Buttons need more than there is, the frame scrolls while one of them has the focus, and only then
   (`:has([data-buttons] :focus)`), so the row is back by itself. A browser scrolls to what is out of sight and not to what is
-  cut, so a script shows all of the Button that a key reaches. A frame narrower than its own paddings, which is 32 without
+  cut, so a script shows all of the Button that a key reaches. The Input is 1 wide there, for its caret. When it has the
+  focus out of sight, the script lets the frame scroll for it (`data-shows-input`). A frame narrower than its own paddings, which is 32 without
   Buttons, is wider than its parent: a limit.
 - A server cannot count the elements at an end, so there each Button tells itself through the `join` of its Field scope. What
   is no control of the kit is not counted before the scripts run. A Button before the Input is drawn anew when they come, and

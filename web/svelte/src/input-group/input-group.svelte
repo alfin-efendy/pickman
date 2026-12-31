@@ -102,10 +102,17 @@
       return holder !== null && frame.contains(holder)
     }
 
-    /** A browser scrolls to what is out of sight, and is content with a piece of it. A key wants to see all of it. */
-    function showAll(button: Element) {
-      if (!button.matches(":focus-visible")) return
-      const [room, own] = [frame.getBoundingClientRect(), button.getBoundingClientRect()]
+    /**
+     * A browser scrolls to what is out of sight, and is content with a piece of it. A key wants to see all of a Button,
+     * and whoever is in the Input wants to see that. For the Input the frame scrolls only where the row has no room.
+     */
+    function showAll(control: Element) {
+      if (!control.matches(":focus-visible")) return
+      const [room, own] = [frame.getBoundingClientRect(), control.getBoundingClientRect()]
+      if (!isInButtons(control)) {
+        if (room.left <= own.left && own.right <= room.right) return
+        frame.dataset["showsInput"] = ""
+      }
       const scale = room.width / frame.offsetWidth || 1
       const apart = parseFloat(getComputedStyle(frame).scrollPaddingLeft)
       const before = (room.left - own.left) / scale + apart
@@ -116,14 +123,14 @@
 
     // The frame can get narrower, or more Buttons may come, without another focus event.
     let sight: IntersectionObserver | undefined
-    function follow(button: Element | null) {
+    function follow(control: Element | null) {
       sight?.disconnect()
       sight = undefined
-      if (!button || !standsIn(frame, button) || !isInButtons(button) || !button.matches(":focus-visible"))
-        return
-      showAll(button)
-      sight = new IntersectionObserver(() => showAll(button), { root: frame, threshold: 1 })
-      sight.observe(button)
+      delete frame.dataset["showsInput"]
+      if (!control || !standsIn(frame, control) || !control.matches(":focus-visible")) return
+      showAll(control)
+      sight = new IntersectionObserver(() => showAll(control), { root: frame, threshold: 1 })
+      sight.observe(control)
     }
 
     /** The texts, the icons, the paddings and the gaps are one piece. A press that begins there may end on the Input. */
@@ -243,9 +250,10 @@
       --pm-input-group-fixed: calc(var(--pm-input-group-first) + var(--pm-input-group-last));
     }
 
-    /* Where the Buttons have no room, the one with the focus moves into sight, and its line too. As soon as that has
-       gone, nothing scrolls here any more, and the row is back. */
-    .pm-input-group:has(:global([data-buttons] :focus)) {
+    /* Where the Buttons have no room, the one with the focus moves into sight, and its line too, or the Input. As soon
+       as the focus has gone, nothing scrolls here any more, and the row is back. */
+    .pm-input-group:has(:global([data-buttons] :focus)),
+    .pm-input-group[data-shows-input] {
       overflow: hidden;
       scroll-padding: var(--pm-space-s4);
     }
@@ -295,7 +303,8 @@
       flex: 1 1 0px;
       grid-template-columns: minmax(0, 1fr);
       align-self: stretch;
-      min-width: max(0px, (100% - var(--pm-input-group-fixed)) / 2);
+      /* The caret needs a place also where the Buttons leave none. */
+      min-width: max(1px, (100% - var(--pm-input-group-fixed)) / 2);
       /* The ground that a browser gives to what it has filled in would be a rectangle in the pill. */
       & :global(input:autofill) {
         background-clip: text;

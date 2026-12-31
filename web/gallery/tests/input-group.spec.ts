@@ -568,12 +568,12 @@ test.describe("the room of an Input Group", () => {
     }
     const cap = sum(Math.max(...needs, 0)) <= atMost ? Infinity : low
     const buttons = needs.map((need, index) => Math.max(least[index]!, Math.min(need, cap)))
-    // Where the Buttons at their smallest take all of it, there is none.
+    // Where the Buttons at their smallest take all of it, only the caret has a place.
     const rest = Math.max(0, room - buttons.reduce((all, one) => all + one, 0))
     const [start = 0, end = 0] = texts
     const first = Math.min(start, rest / 2)
     const last = Math.min(end, rest / 2 - first)
-    return { buttons, texts: [first, last], input: rest - first - last }
+    return { buttons, texts: [first, last], input: Math.max(1, rest - first - last) }
   }
 
   const SCALES = [1, 2]
@@ -776,6 +776,50 @@ test.describe("the room of an Input Group", () => {
         await part(page, "other").focus()
         expect(await all()).toEqual(rest)
       })
+    })
+
+  for (const dir of ["ltr", "rtl"] as const)
+    test(`shows the Input with the focus behind Buttons that take all the room, ${dir}`, async ({ open }) => {
+      const names = ["One", "Two", "Three", "Four", "Five", "Six"]
+      const buttons = names.map((label) => ({ label, size: "iconSm", icon: "copy" }))
+      for (const [atStart, room] of [
+        [6, "120px"],
+        [6, "208px"],
+        [3, "100px"],
+      ] as const) {
+        const [startButtons, endButtons] = [buttons.slice(0, atStart), buttons.slice(atStart)]
+        await open(GROUP, { with: { startButtons, endButtons, room, dir } }, async (page) => {
+          const all = async () =>
+            (await Promise.all(names.map((name) => boxOf(page, `button/${name}`)))).map(({ left }) => left)
+          /** Whether all of the Input stands in the frame, with room for its caret. */
+          const isSeen = async () => {
+            const [frame, own] = [await boxOf(page, "frame"), await boxOf(page, "control")]
+            return own.width >= 1 && own.left >= frame.left && own.right <= frame.right
+          }
+          const rest = await all()
+          expect(await isSeen()).toBe(false)
+          for (const name of names.slice(0, atStart)) {
+            await page.keyboard.press("Tab")
+            // The first Tab goes to what stands before the group.
+            if (!(await isFocused(page, `button/${name}`))) await page.keyboard.press("Tab")
+            expect(await isFocused(page, `button/${name}`), name).toBe(true)
+          }
+          await page.keyboard.press("Tab")
+          expect(await isFocused(page)).toBe(true)
+          await settle(page)
+          expect(await isSeen(), `by Tab, ${atStart} in ${room}`).toBe(true)
+          await page.keyboard.type("1")
+          await settle(page)
+          expect(await isSeen(), "while the user types").toBe(true)
+          await part(page, "other").focus()
+          expect(await all()).toEqual(rest)
+          await part(page, "control").focus()
+          await settle(page)
+          expect(await isSeen(), "by the application").toBe(true)
+          await part(page, "other").focus()
+          expect(await all()).toEqual(rest)
+        })
+      }
     })
 
   test("lets a Button be pressed of which only a piece can be seen", async ({ open }) => {
