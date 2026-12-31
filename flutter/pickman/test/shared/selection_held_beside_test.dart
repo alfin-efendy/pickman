@@ -534,6 +534,52 @@ void main() {
     expect(told, ['one']);
   });
 
+  // Flutter then keeps the events of a finger back for some frames, and those of a pen not.
+  for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.stylus]) {
+    testWidgets('${kind.name}: with resampled events a press beside the drop '
+        'is one on what lies there too', (tester) async {
+      final binding = GestureBinding.instance..resamplingEnabled = true;
+      addTearDown(() => binding.resamplingEnabled = false);
+      // Until the events have come through.
+      Future<void> wait() async {
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      await show(tester, group([button('Go')]));
+      final at = beside(tester);
+      final finger = await tester.startGesture(at, kind: kind);
+      await wait();
+      await finger.moveBy(const Offset(-letter, 0));
+      await wait();
+      await finger.up();
+      await wait();
+      await tester.settleAll();
+      expect(tester.selected, 'tw');
+      expect(told, isEmpty);
+
+      await tester.tapAt(beside(tester), kind: kind);
+      await wait();
+      await tester.settleAll();
+      expect(told, ['Go']);
+      expect(tester.handles, isEmpty);
+
+      // Beside the frame of a narrow field, where the press area of the text goes on.
+      await tester.pumpWidget(page(SizedBox(width: 40, child: input('i'))));
+      await tester.longPressAt(tester.getCenter(find.byType(EditableText)));
+      await wait();
+      await tester.settleAll();
+      final drop = tester.handles.single;
+      final frame = tester.getRect(find.byType(PmInput));
+      await tester.tapAt(Offset(frame.right + 2, drop.center.dy), kind: kind);
+      await wait();
+      await tester.settleAll();
+      expect(tester.takeException(), isNull);
+      expect(tester.shown.selection.isCollapsed, isTrue);
+      expect(tester.handles, isEmpty);
+    });
+  }
+
   testWidgets('a text of the group takes a press that lasts some frames', (
     tester,
   ) async {

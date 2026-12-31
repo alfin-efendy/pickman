@@ -340,8 +340,9 @@ the keys do, `selection_drag.dart` a finger on a handle, `selection_layer.dart` 
   frame.
 - So what lies there may act while the finger still rests: a long press comes, and another field or a `SelectionArea`
   takes the focus. The handles stay until the finger is lifted, and a drag brings the focus back. What `EditableText`
-  does for a press outside of it waits for the lift. With `resamplingEnabled` only the text gets such a press of a
-  finger.
+  does for a press outside of it waits for the lift.
+- With `resamplingEnabled` Flutter keeps the events of a finger back, so `_pressPage` gives them straight to what that
+  went down on. The binding does not know the pointer then, so a page that is left does not cancel the press.
 - An end of a selection stands before or behind a letter that one sees as one. A password shows a dot for each code unit,
   so what takes an offset from a point goes through `wholeLetters`.
 - `_Gestures` calls `show()` for each gesture of a finger or a pen that selects something. What takes them away stands in

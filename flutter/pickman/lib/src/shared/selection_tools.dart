@@ -508,6 +508,11 @@ class SelectionToolsState extends State<SelectionTools> {
 
   /// Whether the text is on top below a handle, and not something that lies over it.
   bool _isTextAt(PointerDownEvent down, RenderSelectionLayer layer) {
+    final field = widget.surface.currentContext!.findRenderObject();
+    return _hitBelow(down, layer).path.any((at) => at.target == field);
+  }
+
+  HitTestResult _hitBelow(PointerDownEvent down, RenderSelectionLayer layer) {
     final hits = HitTestResult();
     layer.stepAside(
       () => WidgetsBinding.instance.hitTestInView(
@@ -516,8 +521,7 @@ class SelectionToolsState extends State<SelectionTools> {
         View.of(context).viewId,
       ),
     );
-    final field = widget.surface.currentContext!.findRenderObject();
-    return hits.path.any((at) => at.target == field);
+    return hits;
   }
 
   /// The pointers that went down beside a drop and not on the text, as long as what lies there has them.
@@ -526,11 +530,13 @@ class SelectionToolsState extends State<SelectionTools> {
   /// Gives a press beside a drop to what lies there, as a press of its own from its beginning: a Button and what an
   /// application has there judge it by their own rules, and this pointer belongs to the handle.
   void _pressPage(PointerDownEvent down, RenderSelectionLayer layer) {
-    // Flutter would keep the events of such a finger back, until the layer is no longer aside.
-    if (GestureBinding.instance.resamplingEnabled && !isMouse(down.kind)) {
-      return;
+    final press = _onPage[down.pointer] = _PagePress(down, layer);
+    // Flutter would keep the events of such a finger back, until the layer is no longer aside. They go straight to
+    // what lies there, and then a page that is left does not cancel them.
+    if (GestureBinding.instance.resamplingEnabled &&
+        down.kind == PointerDeviceKind.touch) {
+      press.hits = _hitBelow(down, layer);
     }
-    _onPage[down.pointer] = _PagePress(down, layer);
     _goOnOnPage(down);
     if (!isMouse(down.kind)) layer.restsAt = down.position;
   }
@@ -546,7 +552,10 @@ class SelectionToolsState extends State<SelectionTools> {
     // The pointers of Flutter count from 1 upwards. The binding has to know this one, or nobody could cancel it.
     final own = (event.original ?? event).copyWith(pointer: -event.pointer);
     press.layer.stepAside(
-      () => GestureBinding.instance.handlePointerEvent(own),
+      () => switch (press.hits) {
+        final hits? => GestureBinding.instance.dispatchEvent(own, hits),
+        null => GestureBinding.instance.handlePointerEvent(own),
+      },
     );
   }
 
@@ -743,6 +752,9 @@ class _PagePress {
 
   /// The one of the handle, which the press does not see.
   final RenderSelectionLayer layer;
+
+  /// What it went down on, where this hands its events on by itself.
+  HitTestResult? hits;
 
   /// What the field does about a press outside of it, once this is known to be one.
   VoidCallback? tapOutside;
