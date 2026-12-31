@@ -147,6 +147,7 @@ Behind the selected text.
 - **web**: A browser draws its own caret, whose height it chooses. The kit gives it only the colour, and not the width of the part `caret`. Whether a field with `readOnly` shows one is up to the browser too.
 - **Flutter**: Flutter has no text field outside Material and Cupertino, so the kit builds it on `EditableText`: tap, double tap and long press, two handles, and a toolbar with "Cut", "Copy", "Paste" and "Select all". A magnifier is left out.
 - **Flutter**: The toolbar shows only what can act: "Copy" and "Select all" while `readOnly`, neither "Cut" nor "Copy" for a password, and no "Paste" with an empty clipboard.
+- **Flutter**: The handles and the toolbar need an `Overlay` above the field, which a Navigator brings, and so does `Overlay.wrap`. Without one they do not come, and a development build says so.
 - **Flutter**: On iOS the kit uses the system's own menu through `SystemContextMenu`. A read-only field gets the kit's toolbar there too, because the system has no menu for it.
 - **Flutter**: The handles and the toolbar have the values of the parts `handle`, `toolbar` and `toolbarItem` of Input.
 - **Flutter**: The keyboard of a phone begins a text with a small letter. On the web the browser asks it for a capital one, where the text is prose.

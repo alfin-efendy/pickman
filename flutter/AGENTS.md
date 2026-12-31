@@ -255,8 +255,8 @@ gets, such as handles or a toolbar, the other gets there too.
 
 - The text belongs to the application. A change is told, and the next build shows `value` again. Only a text that is
   another one is written into the field, so a composition with the same text stays whole.
-- `EditableText` needs an `Overlay` above it, also without a toolbar. In a test, `page()` of `test/shared/text_stage.dart`
-  has one, and `app()` has none.
+- The handles and the toolbar need an `Overlay` above the field. Without one `SelectionTools` reports it once and leaves
+  both out, and all else works. In a test, `page()` of `test/shared/text_stage.dart` has one, and `app()` has none.
 - The focus stands around all of the control. So the part `text` cannot hold the `EditableText`: it lies on it, as
   large as the text, and takes no pointer.
 - `EditableText` takes the line ends out of one line before any formatter of ours. The one that makes spaces of them is

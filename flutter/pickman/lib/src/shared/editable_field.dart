@@ -437,7 +437,7 @@ class _EditableFieldState extends State<EditableField>
           ? AlignmentDirectional.centerStart
           : AlignmentDirectional.topStart,
       heightFactor: 1,
-      child: _content(context),
+      child: _content(context, name),
     );
 
     return Part(
@@ -497,10 +497,14 @@ class _EditableFieldState extends State<EditableField>
     );
   }
 
+  /// What a report calls it.
+  String _called(String? name) =>
+      [widget.component, name == null ? 'without a name' : '"$name"'].join(' ');
+
   /// The text, with the placeholder below it while there is none.
-  Widget _content(BuildContext context) {
+  Widget _content(BuildContext context, String? name) {
     final EditableField(:rows, :look, :placeholder) = widget;
-    final editable = _editable(context);
+    final editable = _editable(context, name);
     return Stack(
       children: [
         if (placeholder != null && _text.text.isEmpty)
@@ -534,7 +538,7 @@ class _EditableFieldState extends State<EditableField>
     );
   }
 
-  Widget _editable(BuildContext context) {
+  Widget _editable(BuildContext context, String? name) {
     final EditableField(:rows, :look, :isObscured, :isCorrected) = widget;
     final text = EditableText(
       key: editableTextKey,
@@ -589,6 +593,7 @@ class _EditableFieldState extends State<EditableField>
       actions: widget.readOnly ? _changes : const {},
       child: SelectionTools(
         key: _tools,
+        name: _called(name),
         look: widget.tools,
         editable: editableTextKey,
         surface: _surface,

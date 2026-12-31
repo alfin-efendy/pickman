@@ -10,6 +10,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../theme/report.dart';
 import 'selection_deeds.dart';
 import 'selection_drag.dart';
 import 'selection_layer.dart';
@@ -37,9 +38,13 @@ typedef SelectionToolsLook = ({
 ///
 /// On an iPhone that has a menu of its own for this, that stands in for the toolbar, unless the text is read
 /// only.
+///
+/// Without an `Overlay` above it there is nothing for them to stand in. Then it says so in development builds, and
+/// none of them comes. All else works.
 class SelectionTools extends StatefulWidget {
   const SelectionTools({
     super.key,
+    required this.name,
     required this.look,
     required this.editable,
     required this.surface,
@@ -49,6 +54,9 @@ class SelectionTools extends StatefulWidget {
     required this.isObscured,
     required this.child,
   });
+
+  /// What a report calls the field, such as `PmInput "Name"`.
+  final String name;
 
   final SelectionToolsLook look;
   final GlobalKey<EditableTextState> editable;
@@ -74,6 +82,9 @@ class SelectionTools extends StatefulWidget {
 
 class SelectionToolsState extends State<SelectionTools> {
   final _portal = OverlayPortalController();
+
+  /// Whether there is an overlay for them.
+  var _hasOverlay = false;
 
   /// Whether a finger has brought them and nothing has taken them away since.
   var _isOn = false;
@@ -157,6 +168,15 @@ class SelectionToolsState extends State<SelectionTools> {
       )
         scroll,
     ];
+    _hasOverlay = Overlay.maybeOf(context, rootOverlay: true) != null;
+    if (!_hasOverlay) {
+      _stop();
+      report(
+        widget.name,
+        'there is no Overlay above it, so a finger gets no handles and no toolbar for what it selects. A Navigator '
+        'brings one, and so does Overlay.wrap.',
+      );
+    }
     if (_isOn) _watchScrolls();
     _hasSystemMenu = SystemContextMenu.isSupported(context);
   }
@@ -210,6 +230,7 @@ class SelectionToolsState extends State<SelectionTools> {
 
   /// A finger has selected something, or wants the toolbar at the caret.
   void show({Offset? doubleTap}) {
+    if (!_hasOverlay) return;
     _second = doubleTap;
     _waitForThird();
     final wasOn = _isOn;
@@ -679,7 +700,9 @@ class SelectionToolsState extends State<SelectionTools> {
       onCut: action(SelectionDeed.cut),
       onCopy: action(SelectionDeed.copy),
       onPaste: action(SelectionDeed.paste),
-      child: _isInFollower
+      child: !_hasOverlay
+          ? child
+          : _isInFollower
           ? OverlayPortal(
               controller: _portal,
               overlayLocation: OverlayChildLocation.rootOverlay,

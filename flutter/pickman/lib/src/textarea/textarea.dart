@@ -15,6 +15,9 @@ import 'look.g.dart';
 ///
 /// The page around it has to end at the keyboard on the screen, with a `Padding` of `MediaQuery.viewInsetsOf(context)`
 /// around what scrolls. Then a field that is tapped comes into sight. The kit has no page that could do so.
+///
+/// It needs an `Overlay` above it for the handles and the toolbar that a finger gets for what it selects. A Navigator
+/// brings one, and so does `Overlay.wrap`. Without one the field works, but has neither of the two.
 class PmTextarea extends StatelessWidget {
   const PmTextarea({
     super.key,
