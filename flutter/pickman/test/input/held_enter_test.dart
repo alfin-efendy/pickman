@@ -1,7 +1,8 @@
 // One press of Enter submits once, however long it is held.
 //
 // Every engine first sends the key to the framework, and asks for the action of the text field only once that has
-// answered that it does not take the key. So an action comes behind its key event, and behind each repeat.
+// answered that it does not take the key. So an action comes behind its key event, and none for a repeat that the
+// framework took.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -20,6 +21,11 @@ const repeating = TargetPlatformVariant({
   TargetPlatform.macOS,
   TargetPlatform.linux,
 });
+
+extension on TargetPlatformVariant {
+  TargetPlatformVariant without(TargetPlatform system) =>
+      TargetPlatformVariant(values.difference({system}));
+}
 
 /// Two Inputs and a Button. What stands in the first Input, and what it is, a test may change.
 class Two extends StatefulWidget {
@@ -107,6 +113,20 @@ void main() {
     await tester.pump();
   }
 
+  /// The window goes away and comes back.
+  Future<void> leave(WidgetTester tester) async {
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    await tester.pump();
+  }
+
   Future<void> repeat(
     WidgetTester tester, {
     LogicalKeyboardKey key = enter,
@@ -139,6 +159,8 @@ void main() {
     WidgetTester tester, {
     void Function(TwoState application)? onFirst,
   }) async {
+    // On a computer Flutter takes the focus away while the window is, and gives it back.
+    FocusManager.instance.listenToApplicationLifecycleChangesIfSupported();
     await tester.pumpWidget(page(Two(told: told, onFirst: onFirst)));
     final application = tester.state<TwoState>(find.byType(Two));
     application.first.requestFocus();
@@ -189,6 +211,28 @@ void main() {
     expect(told, hasLength(5));
   }, variant: TargetPlatformVariant.all());
 
+  testWidgets('the Enter of a keyboard on the screen counts too while a key is '
+      'held down, in the same Input and in the next one', (tester) async {
+    await begin(tester);
+    await down(tester);
+    await act(tester);
+    expect(told, ['first "one"', 'first "one"']);
+    await repeat(tester);
+    await act(tester);
+    expect(told, hasLength(3));
+    await tester.tap(find.byType(PmInput).last);
+    await tester.pump();
+    await tester.pump();
+    told.clear();
+    await repeat(tester);
+    expect(told, isEmpty);
+    await act(tester);
+    expect(told, ['second']);
+    await up(tester);
+    await act(tester);
+    expect(told, ['second', 'second']);
+  }, variant: repeating);
+
   testWidgets('one that ends a composition does no more while it is held', (
     tester,
   ) async {
@@ -209,12 +253,20 @@ void main() {
     await up(tester);
   }, variant: repeating);
 
-  testWidgets('one that the input method has kept submits nothing when it is '
-      'held on', (tester) async {
+  testWidgets('a word in composition keeps its repeats on a computer, where '
+      'they submit nothing', (tester) async {
     await begin(tester);
     await compose(tester, 'kana');
-    // It gives its text, and asks for no action.
+    final isPhone = defaultTargetPlatform == TargetPlatform.android;
+    // The input method has kept the first press, and goes on with the word.
     await tester.sendKeyDownEvent(enter);
+    for (var time = 0; time < 3; time++) {
+      // A phone asks the input method before Flutter, and would submit.
+      expect(await tester.sendKeyRepeatEvent(enter), isPhone);
+      await tester.pump();
+    }
+    expect(firstField(tester).textEditingValue.composing.isValid, isTrue);
+    // Then it gives its text, and the key is still down.
     tester.testTextInput.enterText('word');
     await repeat(tester);
     await up(tester);
@@ -285,59 +337,203 @@ void main() {
     await up(tester);
   }, variant: repeating);
 
-  testWidgets('repeats that the application was too slow for submit nothing '
-      'behind the release', (tester) async {
-    await begin(tester);
-    await down(tester);
-    // The engine sends the keys on while a frame takes long, and hears the answers late.
-    for (var time = 0; time < 3; time++) {
-      await tester.sendKeyRepeatEvent(enter);
-    }
-    await tester.sendKeyUpEvent(enter);
-    for (var time = 0; time < 3; time++) {
-      await act(tester);
-    }
-    expect(told, hasLength(1));
-    await act(tester);
-    expect(told, hasLength(2), reason: 'this one is of no key');
-    await tester.pump();
-  }, variant: repeating);
+  // The engine sends the keys on while a frame takes long, and hears the answers late.
+  for (final (name, keys, presses) in [
+    ('all of them', ['down', 'repeat', 'repeat', 'answers', 'up'], 1),
+    ('the last one', ['down', 'answers', 'repeat', 'up', 'answers'], 1),
+    (
+      'one behind the next press',
+      ['down', 'answers', 'repeat', 'up', 'down', 'answer', 'up', 'answers'],
+      2,
+    ),
+    (
+      'one long after the release',
+      ['down', 'answers', 'repeat', 'up', 'wait', 'answers'],
+      1,
+    ),
+    ('two presses', ['down', 'up', 'down', 'up', 'answers'], 2),
+  ]) {
+    testWidgets('answers that come late neither lose a press nor add one: '
+        '$name', (tester) async {
+      await begin(tester);
+      var open = 0;
+      for (final key in keys) {
+        switch (key) {
+          case 'down':
+            if (!await tester.sendKeyDownEvent(enter)) open++;
+          case 'repeat':
+            if (!await tester.sendKeyRepeatEvent(enter)) open++;
+          case 'up':
+            await tester.sendKeyUpEvent(enter);
+          case 'answer' || 'answers':
+            while (open > 0) {
+              await act(tester);
+              open--;
+              if (key == 'answer') break;
+            }
+          case 'wait':
+            for (var frame = 0; frame < 5; frame++) {
+              await tester.pump(const Duration(milliseconds: 16));
+            }
+        }
+      }
+      expect(told, hasLength(presses));
+    }, variant: repeating);
+  }
 
-  testWidgets('repeats that no field was asked about are forgotten soon', (
-    tester,
-  ) async {
-    final application = await begin(tester);
-    application.other.requestFocus();
-    await tester.pump();
-    await tester.sendKeyRepeatEvent(enter);
-    await tester.sendKeyUpEvent(enter);
-    application.first.requestFocus();
-    for (var frame = 0; frame < 3; frame++) {
+  group('a key that was held when the window went away', () {
+    testWidgets('and is still down submits nothing', (tester) async {
+      await begin(tester);
+      await down(tester);
+      await repeat(tester);
+      await leave(tester);
+      await repeat(tester);
+      expect(told, hasLength(1));
+      await up(tester);
+      await down(tester);
+      expect(told, hasLength(2));
+      await up(tester);
+    }, variant: repeating.without(TargetPlatform.linux));
+
+    testWidgets('and was let go there submits with its next press', (
+      tester,
+    ) async {
+      final application = await begin(tester);
+      for (final (field, name) in [
+        (application.first, 'first "one"'),
+        (application.second, 'second'),
+      ]) {
+        told.clear();
+        application.first.requestFocus();
+        await tester.pump();
+        await tester.pump();
+        await down(tester);
+        expect(told, ['first "one"']);
+        await leave(tester);
+        field.requestFocus();
+        await tester.pump();
+        await tester.pump();
+        told.clear();
+        // Linux has not heard that the key was let go, and calls the press a repeat.
+        final isTaken = await tester.sendKeyRepeatEvent(enter);
+        expect(isTaken, isFalse);
+        await act(tester);
+        expect(told, [name]);
+        await repeat(tester);
+        expect(told, [name]);
+        await up(tester);
+        await down(tester);
+        await repeat(tester);
+        expect(told, [name, name]);
+        await up(tester);
+      }
+      // That was one for all of them: the next one that gets the focus with the held key submits nothing.
+      told.clear();
+      application.first.requestFocus();
       await tester.pump();
-    }
-    await act(tester);
-    expect(told, ['first "one"']);
-  }, variant: repeating);
+      await down(tester);
+      application.second.requestFocus();
+      await tester.pump();
+      await repeat(tester);
+      expect(told, ['first "one"']);
+      await up(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
-  testWidgets('a key that was let go while the window was away does not keep '
-      'the next Enter', (tester) async {
-    await begin(tester);
-    await down(tester);
-    await repeat(tester);
-    for (final state in [
-      AppLifecycleState.inactive,
-      AppLifecycleState.resumed,
+    testWidgets('and was not Enter changes nothing', (tester) async {
+      await begin(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
+      await leave(tester);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
+      await down(tester);
+      await repeat(tester);
+      expect(told, hasLength(1));
+      await up(tester);
+    }, variant: repeating);
+  });
+
+  group('the shortcuts of an application around the field', () {
+    for (final (name, held, times) in [
+      ('get each repeat', const SingleActivator(enter), 6),
+      (
+        'may leave the repeats out, and nothing submits then',
+        const SingleActivator(enter, includeRepeats: false),
+        1,
+      ),
     ]) {
-      tester.binding.handleAppLifecycleStateChanged(state);
+      testWidgets(name, (tester) async {
+        var called = 0;
+        await tester.pumpWidget(
+          page(
+            CallbackShortcuts(
+              bindings: {held: () => called++},
+              child: Two(told: told),
+            ),
+          ),
+        );
+        tester.state<TwoState>(find.byType(Two)).first.requestFocus();
+        await tester.pump();
+        await tester.pump();
+        await down(tester);
+        await repeat(tester);
+        await up(tester);
+        expect(called, times);
+        expect(told, isEmpty);
+      }, variant: repeating);
     }
-    await tester.pump();
-    await act(tester);
-    expect(told, hasLength(2), reason: 'on the screen');
-    // A key that is still down when the window is back goes on with the same press.
-    await repeat(tester);
-    expect(told, hasLength(2));
-    await up(tester);
-  }, variant: repeating);
+
+    testWidgets('get Enter with another key, and its repeats submit nothing', (
+      tester,
+    ) async {
+      var called = 0;
+      await tester.pumpWidget(
+        page(
+          CallbackShortcuts(
+            bindings: {
+              const SingleActivator(enter, control: true): () => called++,
+            },
+            child: Two(told: told),
+          ),
+        ),
+      );
+      tester.state<TwoState>(find.byType(Two)).first.requestFocus();
+      await tester.pump();
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await down(tester);
+      await repeat(tester);
+      expect(called, 6);
+      expect(told, isEmpty);
+      // The key that is still held is no press of Enter alone.
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await repeat(tester);
+      expect(told, isEmpty);
+      await up(tester);
+      await down(tester);
+      expect(told, hasLength(1));
+      await up(tester);
+    }, variant: repeating);
+  });
+
+  testWidgets(
+    'an Input takes no key when it has not the focus, nor once it has '
+    'gone',
+    (tester) async {
+      final application = await begin(tester);
+      await down(tester);
+      expect(await tester.sendKeyRepeatEvent(enter), isTrue);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
+      expect(await tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyA), isFalse);
+      application.first.unfocus();
+      await tester.pump();
+      expect(await tester.sendKeyRepeatEvent(enter), isFalse);
+      application.first.requestFocus();
+      await tester.pump();
+      expect(await tester.sendKeyRepeatEvent(enter), isTrue);
+      await tester.pumpWidget(page(const SizedBox()));
+      expect(await tester.sendKeyRepeatEvent(enter), isFalse);
+    },
+    variant: repeating,
+  );
 
   testWidgets('a held one goes on adding lines in a Textarea', (tester) async {
     await tester.pumpWidget(
@@ -352,9 +548,10 @@ void main() {
     await tester.pump();
     // The engine adds the line itself, and asks for an action that changes nothing.
     for (var line = 1; line <= 4; line++) {
-      line == 1
+      final isTaken = line == 1
           ? await tester.sendKeyDownEvent(enter)
           : await tester.sendKeyRepeatEvent(enter);
+      expect(isTaken, isFalse);
       await tester.write('\n' * line);
       await tester.testTextInput.receiveAction(TextInputAction.newline);
       await tester.pump();
