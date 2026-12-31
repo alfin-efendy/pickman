@@ -19,9 +19,10 @@ import 'look.g.dart';
 /// kit. Flutter sends a screen reader's tap action straight to the control, so a control outside the kit
 /// still gets that action and the panel stays open.
 ///
-/// The Back of Android that closes the panel also reaches each `PopScope` and `NavigatorPopHandler` that the
-/// application has around it, with `didPop` false. So such a callback first looks at its own reason to keep the page,
-/// and goes on with `maybePop`: a `pop` would take the page of the Popover along.
+/// The Back of Android that closes the panel also reaches each `PopScope` and `NavigatorPopHandler` of the application
+/// on the page of the Popover, also one beside it, and on the pages around that, with `didPop` false. So such a
+/// callback first looks at its own reason to keep the page, and goes on with `maybePop`: a `pop` would take the page of
+/// the Popover along.
 class PmPopover extends StatelessWidget {
   const PmPopover({
     super.key,

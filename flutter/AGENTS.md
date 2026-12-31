@@ -276,10 +276,10 @@ gets, such as handles or a toolbar, the other gets there too.
   that with `onConnectionClosed`, on which Flutter takes the focus away too. In a test nobody answers: do it with
   `tester.testTextInput.closeConnection()`.
 - `_Gestures` changes three gestures of Flutter: a tap puts the caret at the finger also on an iPhone, a long press
-  selects a word also in a text that has the focus on an iPhone and a Mac, and a finger that rests on an empty line, or
-  taps there two or three times, selects nothing until it goes on to a word: for Flutter the line break is one. Beside
-  the end of a line it selects the last word there, but nothing beside an English line on a page from right to left.
-  Another change of a gesture belongs there.
+  selects a word also in a text that has the focus on an iPhone and a Mac, and a finger that rests on an empty line,
+  or taps there two or three times, selects nothing until it goes on to a word: for Flutter the line break is one.
+  Beside the end of a line it selects the last word there, but nothing beside an English line on a page from right to
+  left. Another change of a gesture belongs there.
 - `EditableText` leaves these to its caller, and nothing fails when they are forgotten:
   - without `enableSuggestions`, an Android phone shows the keyboard of a password in place of the one for the kind.
     Only a password turns it off. A test of the keyboard compares the whole request, with `request()` of `text_stage.dart`;
@@ -317,9 +317,10 @@ the keys do, `selection_drag.dart` a finger on a handle, `selection_layer.dart` 
 - Flutter's own selection overlay stays off: `EditableText` gets neither `selectionControls` nor a `contextMenuBuilder`.
   It fades in 150 ms, keeps invisible handles that take the finger, and shows its toolbar before the clipboard has
   answered.
-- They stand in the overlay of the root Navigator and in the tree of widgets below the field, as a panel does, but they
-  are no panel of the stack. A press on the toolbar or on a drop is none outside of a panel around the field. Beside the
-  drop, in the rest of the press area of a handle, a press belongs to whatever is on top there until it becomes a drag.
+- They stand in the overlay of the root Navigator and in the tree of widgets below the field, as a panel does, but
+  they are no panel of the stack. A press on the toolbar or on a drop is none outside of a panel around the field.
+  Beside the drop, in the rest of the press area of a handle, a press belongs to whatever is on top there until it
+  becomes a drag.
 - A press, an action of a screen reader and an answer of the system belong to the selection that stood there when they
   began. `SelectionTurns` has a token for that, which each of them keeps and compares at its end. Whatever is new and
   takes a while does the same, and never asks what the field is by then.
@@ -333,12 +334,14 @@ the keys do, `selection_drag.dart` a finger on a handle, `selection_layer.dart` 
 - A handle takes only a drag, which begins with the next letter. When the finger lets go before that, the text below gets
   the whole press at once, and it gets each press of a mouse as it comes. So a gesture of the text works there too.
 - Beside the drop and not on the text, `_pressPage` gives the press to a Button or whatever else is on top there, as a
-  pointer of its own with a negative number: the down at once, so that each control judges the press by its own rules, and
-  then the up, or a cancel as soon as the finger drags. A finger hands on no move, or a list would scroll with it.
-  `stepAside` takes the layer out of every hit test meanwhile, and `restsAt` out of those that a control makes in a frame.
+  pointer of its own with a negative number: the down at once, so that each control judges the press by its own rules,
+  and then the up, or a cancel as soon as the finger drags. A finger hands on no move, or a list would scroll with it.
+  `stepAside` takes the layer out of every hit test meanwhile, and `restsAt` out of those that a control makes in a
+  frame.
 - So what lies there may act while the finger still rests: a long press comes, and another field or a `SelectionArea`
-  takes the focus. The handles stay until the finger is lifted, and a drag brings the focus back. What `EditableText` does
-  for a press outside of it waits for the lift. With `resamplingEnabled` only the text gets such a press of a finger.
+  takes the focus. The handles stay until the finger is lifted, and a drag brings the focus back. What `EditableText`
+  does for a press outside of it waits for the lift. With `resamplingEnabled` only the text gets such a press of a
+  finger.
 - An end of a selection stands before or behind a letter that one sees as one. A password shows a dot for each code unit,
   so what takes an offset from a point goes through `wholeLetters`.
 - `_Gestures` calls `show()` for each gesture of a finger or a pen that selects something. What takes them away stands in
