@@ -278,6 +278,43 @@ fn one_that_leaves_goes_on_when_only_a_discarded_pass_has_brought_it_back() {
     }
 }
 
+/// The replacement page can lay the same panel out elsewhere, with different content, then discard that pass.
+#[test]
+fn a_discarded_reopening_does_not_move_the_picture_that_is_leaving() {
+    let seen = |moves: bool, grows: bool| {
+        let one = Pop::new("one", PopoverSide::Top);
+        let (leaves, returns) = (Cell::new(false), Cell::new(false));
+        let mut stage = Stage::open(|ui| {
+            let back = returns.take();
+            if !leaves.get() || back {
+                let x = if back && moves { 500.0 } else { 300.0 };
+                one.show_at(ui, pos2(x, 300.0), |ui| {
+                    small(ui, "first");
+                    if back && grows {
+                        small(ui, "extra");
+                    }
+                });
+                if back {
+                    ui.ctx().request_discard("another page");
+                }
+            }
+        });
+        stage.rest();
+        leaves.set(true);
+        stage.frame(16.0, Vec::new());
+        stage.frame(16.0, Vec::new());
+        returns.set(moves || grows);
+        std::array::from_fn::<_, 4, _>(|_| {
+            stage.frame(16.0, Vec::new());
+            looks(&stage)
+        })
+    };
+    let wanted = seen(false, false);
+    assert!(wanted[0].iter().any(|(_, alpha)| (1..255).contains(alpha)));
+    assert_eq!(seen(true, false), wanted);
+    assert_eq!(seen(false, true), wanted);
+}
+
 /// How high a content may be is known only when it is laid out. Where egui draws only once, it is seen in the next frame.
 #[test]
 fn a_high_one_is_seen_whole_or_not_at_all() {

@@ -165,9 +165,10 @@ pub(super) struct PanelState {
     scrolls: Option<Id>,
 }
 
-/// How a panel was leaving when it was opened again. None when it was gone.
+/// How a panel was leaving when it was opened again, including its size and anchor. None when it was gone.
+/// Only a panel without an `Unseen` is saved here.
 #[derive(Clone)]
-struct Unseen(Option<(Presence<3>, Picture)>);
+struct Unseen(Option<Box<PanelState>>);
 
 /// A panel that opens takes the focus. In this same frame the application may give it to a control of its own, or a
 /// panel inside this one may have taken it, and then it stays there.
@@ -257,7 +258,10 @@ pub fn panel<R>(
             give_focus_back(ctx, options, &state);
             state.is_open = false;
         }
-        state.stand = stand.unwrap_or(state.stand);
+        if !is_shown && !is_last {
+            state.go_on_if_unseen();
+            state.stand = stand.unwrap_or(state.stand);
+        }
         state
     });
     let (Some(stand), true) = (stand, is_shown || is_last) else {
@@ -287,7 +291,7 @@ pub fn panel<R>(
     if open.rises {
         if !state.is_open && state.unseen.is_none() {
             let is_leaving = state.presence.stage() != PresenceStage::Gone;
-            let before = is_leaving.then(|| (state.presence, state.picture.clone()));
+            let before = is_leaving.then(|| Box::new(state.clone()));
             state.unseen = Some(Unseen(before));
         }
         state.is_open = true;
@@ -301,6 +305,7 @@ pub fn panel<R>(
             })
         });
     }
+    state.stand = stand;
     open.turn = state.turn;
     if state.step(ctx, true, is_there_already) == PresenceStage::Entering {
         ctx.request_repaint();
@@ -503,7 +508,7 @@ impl PanelState {
     /// It is open no more. When only a pass has shown it that nobody got to see, it is as if that had not been.
     fn go_on_if_unseen(&mut self) {
         match self.unseen.take() {
-            Some(Unseen(Some((presence, picture)))) => (self.presence, self.picture) = (presence, picture),
+            Some(Unseen(Some(before))) => *self = *before,
             Some(Unseen(None)) => self.presence = Presence::default(),
             None => {}
         }
