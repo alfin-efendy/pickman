@@ -236,9 +236,10 @@ Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Pre
   belongs to it. While a text field in it has an unfinished word of an input method, the first Escape cancels the word
   and the next one closes the panel.
 - A panel whose component the last frame has not called is new (`is_new`). When it is open then, it stands there at once,
-  whole and without the focus, unless egui has no pass left to place it, as when the application asked for the last one. That goes for the first frame of a window, for a page that comes back, also while its last
-  picture still leaves, and for one in the content of a panel that opens: there the outer one has the focus, as on the
-  web. A test that wants to see a panel open calls it closed first.
+  whole and without the focus, unless egui has no pass left to place it, as when the application asked for the last
+  one. That goes for the first frame of a window, for a page that comes back, also while its last picture still leaves,
+  and for one in the content of a panel that opens: there the outer one has the focus, as on the web. A test that wants
+  to see a panel open calls it closed first.
 - The focus goes into a panel that opens, unless the application gives it to a control of its own in the same frame,
   or a higher panel that opens with it has taken it. Two panels may change places in one frame, in either order. What a
   closing one gives back goes through `give_back`, so the one that opens knows it for no wish of the application. It
