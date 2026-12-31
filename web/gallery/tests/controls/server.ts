@@ -4,10 +4,11 @@ import type { Component } from "svelte"
 import { render } from "svelte/server"
 
 import type { Rendered } from "../runner/bundle"
+import FieldsFromAServer from "./fields-from-a-server.svelte"
 import FromAServer from "./from-a-server.svelte"
 import PopoversFromAServer from "./popovers-from-a-server.svelte"
 
-const pages = { controls: FromAServer, popovers: PopoversFromAServer }
+const pages = { controls: FromAServer, popovers: PopoversFromAServer, fields: FieldsFromAServer }
 
 export type ServerPage = keyof typeof pages
 

@@ -248,6 +248,14 @@ uses it.
 - `placed.css` says all of the place. The caller sets `--pm-panel-offset` on the panel and `--pm-panel-edge` around it.
   Which side it really is only a script can tell: `place.growth(box)`. A panel that stands beside nothing, such as a
   Dialog, gives `Panel` a `place` of its own, without `follow` and `settle`.
+- A panel is as wide as its content, and a text field or a Field asks it for all the room there is. How much that is says
+  `--pm-panel-room`, which the caller sets on the panel, as Popover does; without it a text field asks for its own 208.
+  A new component that is as wide as its parent allows asks in the same way. `panel-room.spec.ts` holds the widths, and
+  Flutter and egui have a test with the same numbers.
+  - A Field needs none of that room. An Input, a Textarea and an Input Group do, because no browser lets them want a
+    width without needing it. So whatever holds one of them in a panel gets `min-width: 0`, and two in a row share the
+    room. A limit: a box as wide as its content, such as an `inline-block`, is wider than a panel that has less room
+    than that beside its trigger. An application gives it `max-width: 100%`.
 - Whatever changes the room of a panel or its content ends in `settle()` of `Panel`. A panel that is too long for both
   sides keeps its side and its height in between. Otherwise Chromium and WebKit draw it in its full height for a
   moment, and the user is at its start again.

@@ -3,12 +3,15 @@
 
 import { flushSync, hydrate } from "svelte"
 
+import FieldsFromAServer from "./fields-from-a-server.svelte"
 import FromAServer from "./from-a-server.svelte"
 import PopoversFromAServer from "./popovers-from-a-server.svelte"
 
+const pages = { controls: FromAServer, popovers: PopoversFromAServer, fields: FieldsFromAServer }
+
 function wake(): void {
   const target = document.getElementById("page")!
-  hydrate(target.dataset["name"] === "popovers" ? PopoversFromAServer : FromAServer, { target })
+  hydrate(pages[target.dataset["name"] as keyof typeof pages], { target })
   flushSync()
 }
 

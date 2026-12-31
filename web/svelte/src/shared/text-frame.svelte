@@ -89,8 +89,8 @@
     before = { source, isInvalid }
   })
 
-  /** What the width that the browser gives the element by itself lacks of `ownWidth`, in px. */
-  let lacks = $state(0)
+  /** What the width that the browser gives the element by itself lacks of `ownWidth`, in px, where that is needed. */
+  let lacks = $state<number>()
   /** Firefox without `field-sizing` gives a text field the width of 20 letters, whatever a stylesheet says. */
   const keepsOwnWidth: Attachment<HTMLElement> = (element) => {
     if (!element.matches("input, textarea")) return
@@ -98,7 +98,7 @@
     const measure = () => {
       // While nobody sees it, it has none.
       const width = () => parseFloat(getComputedStyle(element).width) || ownWidth
-      lacks = growsByItself(element) ? 0 : ownWidth - asIf(element, itself, width)
+      lacks = growsByItself(element) ? undefined : ownWidth - asIf(element, itself, width)
     }
     untrack(measure)
     // Other letters give it another width, wherever that counts, and so does an application that switches it off.
@@ -158,7 +158,7 @@
       `--pm-text-frame-line-width: var(--${look}-line-width)`,
       `--pm-text-frame-line-fade: ${fade(motion.line.transition)}`,
       `--pm-text-frame-ring-fade: ${fade(motion.ring.transition)}`,
-      lacks !== 0 && `--pm-text-frame-lacks: ${lacks}px`,
+      lacks !== undefined && `--pm-text-frame-lacks: ${lacks}px`,
       x !== 0 && `translate: ${x}px`,
       style,
     ]

@@ -94,8 +94,12 @@ export const test = base.extend<
           bundle("tests/controls/wake.ts", which),
           onServer<typeof import("./server")>("tests/controls/server.ts", which),
         ])
-        const [controls, popovers] = [await renderControls("controls"), await renderControls("popovers")]
-        return { bundle: scripts, rendered: { controls, popovers } }
+        const rendered = {
+          controls: await renderControls("controls"),
+          popovers: await renderControls("popovers"),
+          fields: await renderControls("fields"),
+        }
+        return { bundle: scripts, rendered }
       }
       await use((which) => {
         if (!made.has(which)) made.set(which, make(which))

@@ -19,6 +19,7 @@ mod panel_first_frames;
 mod panel_from_the_start;
 mod panel_hand_over;
 mod panel_in_a_group;
+mod panel_room;
 mod panel_view;
 mod part;
 mod press;

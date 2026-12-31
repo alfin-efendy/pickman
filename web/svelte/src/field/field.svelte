@@ -134,6 +134,19 @@
       min-width: 0;
     }
 
+    /* In a panel that is as wide as its content, its width is all the room that the panel allows, and not that of its
+       texts: the first column wants that much and needs nothing, and the second one takes what may be left. */
+    :global(.pm-panel) .pm-field {
+      display: grid;
+      grid-template-columns: minmax(0, var(--pm-panel-room)) minmax(0, 1fr);
+      align-content: start;
+      column-gap: 0;
+
+      & > :global(*) {
+        grid-column: 1 / -1;
+      }
+    }
+
     .roomy {
       gap: var(--pm-field-radio-group-gap);
     }

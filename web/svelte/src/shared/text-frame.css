@@ -9,13 +9,15 @@
 @layer pickman {
   :where([data-text-frame]) {
     /* As wide as its parent allows. Its own width counts where that asks how wide it wants to be:
-       CSS takes that number without the padding. */
+       CSS takes that number without the padding. A panel is as wide as its content, but it allows more than that:
+       `--pm-panel-room`, which it sets for what stands in it. */
+    --pm-text-frame-wanted: var(--pm-panel-room, var(--pm-text-frame-own-width));
     width: 100%;
     min-width: 0;
     /* A parent does not stretch it. */
     height: fit-content;
     contain: inline-size;
-    contain-intrinsic-inline-size: calc(var(--pm-text-frame-own-width) - var(--pm-text-frame-padding));
+    contain-intrinsic-inline-size: calc(var(--pm-text-frame-wanted) - var(--pm-text-frame-padding));
     /* Without an error there is a ring too, but it is clear. */
     outline-color: transparent;
     transition:
@@ -26,10 +28,18 @@
   /* Where the parent asks how wide it wants to be, a percentage counts as 0, and the margin mends that width. In
      its place, 100% is the width of the parent: then so much is taken off that no margin is left. */
   :is(input, textarea)[data-text-frame] {
-    margin-inline-end: calc(
-      max(0px, var(--pm-text-frame-lacks, 0px) - 1000 * 100%) +
-        min(0px, var(--pm-text-frame-lacks, 0px) + 1000 * 100%)
+    --pm-text-frame-mends: calc(
+      var(--pm-text-frame-lacks) + var(--pm-text-frame-wanted) - var(--pm-text-frame-own-width)
     );
+    margin-inline-end: calc(
+      max(0px, var(--pm-text-frame-mends, 0px) - 1000 * 100%) +
+        min(0px, var(--pm-text-frame-mends, 0px) + 1000 * 100%)
+    );
+  }
+
+  /* So a text field asks for all of that room. A box around it, as in a row of two, may be smaller all the same. */
+  :where(.pm-panel) :where(:has([data-text-frame])) {
+    min-width: 0;
   }
 
   /* The ring fades in and out, which a ring that is taken away cannot. Said twice, it counts more than look.css. */

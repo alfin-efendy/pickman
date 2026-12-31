@@ -38,7 +38,6 @@ const LENGTHS: Record<string, string[]> = {
   width: ["width"],
   height: ["min-height"],
   minWidth: ["min-width"],
-  maxWidth: ["max-width"],
   maxHeight: ["max-height"],
   size: ["width", "height"],
   paddingX: ["padding-inline"],
@@ -91,6 +90,9 @@ function declare(
       return [`${own("scale")}: ${nothing ? "1" : plain(end)}`]
     case "offset":
       return [`${own("offset")}: ${nothing ? "0px" : size(end)}`]
+    // What stands in the part and takes all of its room reads the variable.
+    case "maxWidth":
+      return [`max-width: ${size(end)}`, `${own("maxWidth")}: ${size(end)}`]
     case "underline":
       return [`text-decoration-line: ${end === true ? "underline" : "none"}`]
     case "text": {

@@ -109,6 +109,8 @@
     --pm-panel-to: calc(var(--pm-panel-edge) + var(--pm-safe-right));
     --pm-panel-over: calc(var(--pm-panel-edge) + var(--pm-safe-top));
     --pm-panel-under: calc(var(--pm-panel-edge) + var(--pm-panel-below));
+    /* What the window leaves for the panel from side to side. Only the script knows how much its scroll bars take. */
+    --pm-panel-across: calc(var(--pm-panel-window-width, 100dvw) - var(--pm-panel-from) - var(--pm-panel-to));
   }
 
   /* A trigger in the window may be covered by a bar of the device or by the keyboard. The panel then stays at
@@ -153,8 +155,7 @@
 
   .pm-placed:is([data-side="top"], [data-side="bottom"]) {
     & > * {
-      /* Only the script knows how much of the window its scroll bars take. */
-      max-width: calc(var(--pm-panel-window-width, 100dvw) - var(--pm-panel-from) - var(--pm-panel-to));
+      max-width: var(--pm-panel-across);
     }
 
     &[data-stands="top"] > * > * {
