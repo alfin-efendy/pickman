@@ -607,6 +607,43 @@ void main() {
       expect(setting(tester).told, isEmpty);
     });
 
+    testWidgets('stands over a trigger that leaves no room, where its controls '
+        'can be seen', (tester) async {
+      // A trigger that is as high as the window, and one that leaves the 8 to each edge.
+      for (final (height, top) in [(400.0, 0.0), (384.0, 8.0)]) {
+        for (final side in [PmPopoverSide.bottom, PmPopoverSide.top]) {
+          sizeWindow(tester, const Size(600, 400));
+          final told = <String>[];
+          await tester.pumpWidget(
+            page(
+              at(
+                100,
+                top,
+                PmPopover(
+                  open: true,
+                  trigger: SizedBox(
+                    height: height,
+                    child: const PmButton(label: 'Settings'),
+                  ),
+                  label: 'Settings panel',
+                  side: side,
+                  content: Beside('Reset', told),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          // The Button of 48 with its paddings of 16.
+          final isAbove = side == PmPopoverSide.top;
+          expect(panel(tester).top, isAbove ? 8 : 400 - 8 - 80);
+          expect(panel(tester).height, 80);
+          await tester.tap(button('Reset'));
+          expect(told, ['Reset']);
+          await tester.pumpWidget(const SizedBox());
+        }
+      }
+    });
+
     testWidgets('changes at once with the size of its content', (tester) async {
       final height = ValueNotifier(40.0);
       addTearDown(height.dispose);

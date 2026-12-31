@@ -53,7 +53,8 @@ class PanelPlace {
 /// under the keyboard or in a safe area, has not left the window, so the panel stays in the window without it.
 ///
 /// Where it fits on neither side of the trigger, it covers a piece of that and keeps its distance to the
-/// edge, because what leaves the window cannot be reached.
+/// edge, because what leaves the window cannot be reached. Above or below the trigger it scrolls in the room
+/// that there is, and covers the trigger only where there is none at all.
 PanelPlace placePanel(
   Rect trigger,
   Size panel,
@@ -78,9 +79,10 @@ PanelPlace placePanel(
   final other = side.opposite;
   final isTurned = needs > roomOn(side) && roomOn(other) > roomOn(side);
   final on = isTurned ? other : side;
+  final covers = !on.isBeside && roomOn(on) <= 0;
   final maxHeight = math.max(
     0.0,
-    on.isBeside ? room.height : math.min(room.height, roomOn(on)),
+    on.isBeside || covers ? room.height : math.min(room.height, roomOn(on)),
   );
   final height = math.min(panel.height, maxHeight);
   final width = panel.width;
@@ -114,7 +116,12 @@ PanelPlace placePanel(
   } else {
     position = Offset(
       along(trigger.left, trigger.right, width, room.left, room.right),
-      on == PanelSide.top ? trigger.top - away - height : trigger.bottom + away,
+      switch (on) {
+        PanelSide.top when covers => room.top,
+        PanelSide.top => trigger.top - away - height,
+        _ when covers => room.bottom - height,
+        _ => trigger.bottom + away,
+      },
     );
   }
   return PanelPlace(

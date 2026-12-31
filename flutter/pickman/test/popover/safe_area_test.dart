@@ -130,6 +130,26 @@ void main() {
     expect(panel(tester).bottom, 812 - 300 - 8);
   });
 
+  testWidgets('and in what they leave of a phone that is held across', (
+    tester,
+  ) async {
+    // Between the notch and the keyboard 64 are left, 16 more than the trigger is high.
+    for (final (content, top) in [(400.0, 28.0), (4.0, 40.0)]) {
+      await show(
+        tester,
+        size: const Size(812, 390),
+        safe: const FakeViewPadding(top: 20, bottom: 21),
+        keyboard: 306,
+        at: const Offset(100, 28),
+        content: Size(100, content),
+      );
+      expect(trigger(tester), const Rect.fromLTWH(100, 28, 152, 48));
+      expect(panel(tester).top, top);
+      expect(panel(tester).bottom, 390 - 306 - 8);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('sideways, on a phone that is held across', (tester) async {
     const across = Size(812, 390);
     const safe = FakeViewPadding(left: 44, right: 44, bottom: 21);
