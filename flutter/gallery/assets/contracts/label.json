@@ -26,6 +26,10 @@
     "with-radio-group": {
       "about": "The Label stands above a Radio Group, with 12 between them, and its `control` names that Radio Group. The Radio Group has the text of the Label as its own label and the items \"Quick\", \"Balanced\" and \"Deep\", with the values `quick`, `balanced` and `deep`. `balanced` is chosen at the start, and the group is disabled while the Label is.",
       "uses": { "group": "RadioGroup" }
+    },
+    "with-input": {
+      "about": "The Label stands above an Input, with 6 between them, and its `control` names that Input. The Input has the text of the Label as its own label. It is empty at the start, and it is disabled while the Label is.",
+      "uses": { "input": "Input" }
     }
   },
   "cases": [
@@ -42,6 +46,13 @@
       "with": { "text": "Thinking" },
       "do": [{ "press": "text" }],
       "expect": { "focus": "group.ring/balanced", "accessOf": { "group.ring/balanced": { "role": "radio", "name": "Balanced", "checked": true } } }
+    },
+    {
+      "it": "puts the caret into its Input on a press",
+      "fixture": "with-input",
+      "with": { "text": "Name" },
+      "do": [{ "press": "text" }, { "type": "kes" }],
+      "expect": { "focus": "input.control", "accessOf": { "input.control": { "role": "textbox", "name": "Name", "value": "kes" } } }
     }
   ]
 }

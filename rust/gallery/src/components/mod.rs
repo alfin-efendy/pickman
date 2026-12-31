@@ -88,6 +88,7 @@ pub mod label {
     pub mod example;
     pub mod with_checkbox;
     pub mod with_radio_group;
+    pub mod with_input;
 }
 // end of Label
 

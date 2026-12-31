@@ -76,6 +76,7 @@ import 'components/item/with_media_and_actions.dart' as itemPage;
 import 'components/label/example.dart' as labelPage;
 import 'components/label/with_checkbox.dart' as labelPage;
 import 'components/label/with_radio_group.dart' as labelPage;
+import 'components/label/with_input.dart' as labelPage;
 // end of Label
 
 // Popover
@@ -709,6 +710,7 @@ const Map<String, MountedComponent> mountedComponents = {
     fixtures: {
       'with-checkbox': labelPage.withCheckboxFixture,
       'with-radio-group': labelPage.withRadioGroupFixture,
+      'with-input': labelPage.withInputFixture,
     },
   ),
   // end of Label

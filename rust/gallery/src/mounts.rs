@@ -152,6 +152,7 @@ pub static COMPONENTS: &[Mounted] = &[
         fixtures: &[
             ("with-checkbox", crate::components::label::with_checkbox::with_checkbox),
             ("with-radio-group", crate::components::label::with_radio_group::with_radio_group),
+            ("with-input", crate::components::label::with_input::with_input),
         ],
     },
     // end of Label
