@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../shared/announce.dart';
 import '../shared/field_scope.dart';
+import '../shared/label_name.dart';
 import '../shared/look.dart';
 import '../shared/part.dart';
 import '../shared/press.dart';
@@ -155,9 +156,16 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
     return nodes.lastWhere((one) => one.$1 == nodes.first.$1);
   }
 
-  /// What a press on the label belongs to. Without a key, a Field with another label is another one.
+  /// What a press on the label belongs to: the control, and what tells it from another one in its place. Without
+  /// a key, a Field with another label is another one, and so is a control that is announced by another name of
+  /// its own.
   Object? get _target => switch (_labelled) {
-    (final control, _) => (control, widget.key == null ? widget.label : null),
+    (final control, _) when widget.key != null => control,
+    // What takes the label as its name has no other one. Any other control is known by its place in the tree.
+    (final BuildContext control, _)
+        when !FieldScope.hasKeyBelow<FieldScope>(control) =>
+      (control, widget.label, NamedByLabel.around(control)),
+    (final control, _) => (control, widget.label),
     null => null,
   };
 
@@ -203,6 +211,7 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
               error: error,
               required: required,
               disabled: disabled,
+              hasKey: widget.key != null,
               child: control,
             ),
           ),

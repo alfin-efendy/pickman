@@ -81,9 +81,15 @@ class _RenderLabelText extends RenderExcludeSemantics {
 }
 
 class _PmLabelState extends State<PmLabel> {
-  /// Whether it is on the page now, and not disabled.
-  static bool _canHaveFocus(FocusNode? control) =>
-      control?.parent != null && control!.canRequestFocus;
+  /// What a press leads to now: the control that has the focus node at this moment, if it is on the page and not
+  /// disabled. The Label gives that its name, so without a key one with another text belongs to another control.
+  Object? get _target {
+    final PmLabel(:key, :text, :control, :disabled) = widget;
+    if (disabled || control?.parent == null || !control!.canRequestFocus) {
+      return null;
+    }
+    return (control, control.context, key == null ? text : null);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +107,7 @@ class _PmLabelState extends State<PmLabel> {
         child: LeadsTo(
           control: control,
           child: LeadingPress(
-            target: () => disabled || !_canHaveFocus(control) ? null : control,
+            target: () => _target,
             onPress: () => PressFromLabel.on(control!),
             child: Opacity(
               opacity: look.textOpacity(
