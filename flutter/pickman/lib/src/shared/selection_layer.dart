@@ -43,7 +43,7 @@ class SelectionLayer
     required this.view,
     required this.onView,
     required this.onDown,
-    required this.onUp,
+    required this.onFollow,
   });
 
   final RenderEditable editable;
@@ -71,11 +71,11 @@ class SelectionLayer
   final SelectionView? view;
   final ValueChanged<SelectionView> onView;
 
-  /// A pointer goes down on the handle at the start of the selection, or on the one at its end.
-  final void Function(PointerDownEvent down, {required bool isStart}) onDown;
+  /// A pointer goes down in the press area of a handle.
+  final void Function(PointerDownEvent down, HandleEntry at) onDown;
 
-  /// It lets go, wherever it is then.
-  final ValueChanged<PointerUpEvent> onUp;
+  /// It moves, lets go or is cancelled, wherever it is then.
+  final void Function(PointerEvent event, HandleEntry at) onFollow;
 
   @override
   Iterable<SelectionSlot> get slots => SelectionSlot.values;
@@ -141,11 +141,22 @@ Matrix4 _toWindow(_End end) =>
 /// What can be seen of the selection and of the caret, before anything stands there.
 typedef _Sight = ({_End? start, _End? end, Rect? around});
 
-/// A press on a handle.
+/// A press in the area of a handle.
 class HandleEntry extends BoxHitTestEntry {
-  HandleEntry(super.target, super.localPosition, {required this.isStart});
+  HandleEntry(
+    this.layer,
+    Offset localPosition, {
+    required this.isStart,
+    required this.isOnDrop,
+  }) : super(layer, localPosition);
 
+  final RenderSelectionLayer layer;
+
+  /// Whether the handle is the one at the start of the selection.
   final bool isStart;
+
+  /// Whether it went down on what one sees of the handle. The rest of the area lies over other things.
+  final bool isOnDrop;
 }
 
 /// Where [box] stands in [overlay], and the piece of it that nothing around it cuts off. Null when none of it can
@@ -398,8 +409,21 @@ class RenderSelectionLayer extends RenderBox
     }
   }
 
+  var _isAside = false;
+
+  /// Does this as if nothing of the layer were there, also for what looks where a press ends.
+  void stepAside(VoidCallback act) {
+    _isAside = true;
+    try {
+      act();
+    } finally {
+      _isAside = false;
+    }
+  }
+
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (_isAside) return false;
     final SelectionPlaces(:toolbar, :areas) = _places;
     if (toolbar != null) {
       final isHit = result.addWithPaintOffset(
@@ -421,7 +445,15 @@ class RenderSelectionLayer extends RenderBox
     final end = far(areas.end, SelectionSlot.end, _sight.end);
     if (start == null && end == null) return false;
     final isStart = end == null || start != null && start < end;
-    result.add(HandleEntry(this, position, isStart: isStart));
+    final drop = _dropAt(isStart ? _sight.start : _sight.end)!;
+    result.add(
+      HandleEntry(
+        this,
+        position,
+        isStart: isStart,
+        isOnDrop: drop.contains(position),
+      ),
+    );
     return true;
   }
 
@@ -429,9 +461,9 @@ class RenderSelectionLayer extends RenderBox
   void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
     if (entry is! HandleEntry) return;
     if (event is PointerDownEvent) {
-      _look.onDown(event, isStart: entry.isStart);
-    } else if (event is PointerUpEvent) {
-      _look.onUp(event);
+      _look.onDown(event, entry);
+    } else {
+      _look.onFollow(event, entry);
     }
   }
 }

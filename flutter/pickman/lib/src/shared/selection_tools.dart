@@ -438,10 +438,10 @@ class SelectionToolsState extends State<SelectionTools> {
     onEnd: show,
   );
 
-  /// A mouse means the text below the handle, and takes both of them away there.
-  void _goDownOnHandle(PointerDownEvent event, {required bool isStart}) {
+  /// A mouse means what lies below the handle, and takes both of them away there.
+  void _goDownOnHandle(PointerDownEvent event, HandleEntry at) {
     if (isMouse(event.kind)) {
-      _pressText(event);
+      if (!_pressText(event) && !at.isOnDrop) _pressPage(event, at.layer);
       return;
     }
     _onTools.add(event.pointer);
@@ -452,22 +452,58 @@ class SelectionToolsState extends State<SelectionTools> {
       _second = null;
       _series?.cancel();
     }
-    _drag.take(event, isStart: isStart);
+    _drag.take(event, isStart: at.isStart);
   }
 
-  /// A tap means the text below the handle too. Only now is it known to be one, so the text gets all of it at
-  /// once, before this pointer leaves its recognizers and its arena.
-  void _goUpOnHandle(PointerUpEvent event) {
+  void _followOnHandle(PointerEvent event, HandleEntry at) {
+    if (_onPage.containsKey(event.pointer)) return _goOnOnPage(event, at.layer);
+    if (event is PointerUpEvent) _goUpOnHandle(event, at);
+  }
+
+  /// A tap means what lies below the handle too: the text, or beside the drop whatever else is there. Only now is
+  /// it known to be one, so that gets all of it at once, before this pointer leaves its recognizers and its arena.
+  void _goUpOnHandle(PointerUpEvent event, HandleEntry at) {
     final down = _drag.tapOf(event);
     if (down == null) return;
     _drag.stop();
     // This is a tap already, not the beginning of a touch: do not start the long press recognizer, which
     // needs the original down from the pointer router.
     final tap = down.original as PointerDownEvent? ?? down;
-    if (!_pressText(tap.copyWith(kind: PointerDeviceKind.unknown))) return;
-    // The text has the down through addPointer. Close its arena before the real up reaches it, without
-    // sending another down to every listener in the application.
-    GestureBinding.instance.gestureArena.close(down.pointer);
+    if (_pressText(tap.copyWith(kind: PointerDeviceKind.unknown))) {
+      // The text has the down through addPointer. Close its arena before the real up reaches it, without
+      // sending another down to every listener in the application.
+      GestureBinding.instance.gestureArena.close(down.pointer);
+    } else if (!at.isOnDrop) {
+      _pressPage(tap, at.layer);
+      _goOnOnPage(event, at.layer);
+    }
+  }
+
+  /// What each pointer has met that went down beside a drop and not on the text.
+  final _onPage = <int, HitTestResult>{};
+
+  /// Gives a press beside a drop to what lies there, as a press of its own from its beginning: a Button and what an
+  /// application has there need every event of it, and this pointer belongs to the handle.
+  void _pressPage(PointerDownEvent down, RenderSelectionLayer layer) {
+    final hits = _onPage[down.pointer] = HitTestResult();
+    layer.stepAside(
+      () => WidgetsBinding.instance.hitTestInView(
+        hits,
+        down.position,
+        View.of(context).viewId,
+      ),
+    );
+    _goOnOnPage(down, layer);
+  }
+
+  void _goOnOnPage(PointerEvent event, RenderSelectionLayer layer) {
+    final isOver = event is PointerUpEvent || event is PointerCancelEvent;
+    final hits = isOver
+        ? _onPage.remove(event.pointer)
+        : _onPage[event.pointer];
+    // The pointers of Flutter count from 1 upwards.
+    final own = (event.original ?? event).copyWith(pointer: -event.pointer);
+    layer.stepAside(() => GestureBinding.instance.dispatchEvent(own, hits));
   }
 
   /// Gives a press on a handle to the text below it, if there is some.
@@ -616,7 +652,7 @@ class SelectionToolsState extends State<SelectionTools> {
             : null,
         onView: _seen,
         onDown: _goDownOnHandle,
-        onUp: _goUpOnHandle,
+        onFollow: _followOnHandle,
       ),
     );
   }

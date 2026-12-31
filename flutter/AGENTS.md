@@ -314,6 +314,7 @@ the keys do, `selection_drag.dart` a finger on a handle, `selection_layer.dart` 
   answered.
 - They stand in the overlay of the root Navigator and in the tree of widgets below the field, as a panel does, but they
   are no panel of the stack. A press on them reaches nothing below but the text, so no panel around the field hears of it.
+  Only beside the drop, in the rest of the press area of a handle, a tap means whatever lies there.
 - A press, an action of a screen reader and an answer of the system belong to the selection that stood there when they
   began. `SelectionTurns` has a token for that, which each of them keeps and compares at its end. Whatever is new and
   takes a while does the same, and never asks what the field is by then.
@@ -326,6 +327,8 @@ the keys do, `selection_drag.dart` a finger on a handle, `selection_layer.dart` 
   frame. What is out of view is not drawn, and leaves the tree with the next frame.
 - A handle takes only a drag, which begins with the next letter. When the finger lets go before that, the text below gets
   the whole press at once, and it gets each press of a mouse as it comes. So a gesture of the text works there too.
+  Beside the drop and not on the text, `_pressPage` gives it to a Button or whatever else is there, as a pointer of its
+  own with a down and an up. `stepAside` takes the layer out of every hit test meanwhile: some ask again at the lift.
 - An end of a selection stands before or behind a letter that one sees as one. A password shows a dot for each code unit,
   so what takes an offset from a point goes through `wholeLetters`.
 - `_Gestures` calls `show()` for each gesture of a finger or a pen that selects something. What takes them away stands in
