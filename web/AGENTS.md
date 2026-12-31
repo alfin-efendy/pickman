@@ -313,6 +313,9 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
   the markup: it keeps the caret, leaves a composition alone, and takes over what the user typed before the scripts
   ran. `defaultValue={text.start}` is what a reset brings back. A server writes that text as `value`, because the oldest
   Svelte does not do so for `defaultValue`. `isProse: false` is for an address or code, which a phone does not correct.
+- An Input with `onSubmit` sets `enterkeyhint`, or a phone turns Enter into a key that goes on to the next field. Chrome on
+  Android tells of each repeat of a hardware key as a new press, so an Enter that is held down there submits again and again,
+  and presses a Button as often: a limit.
 - `onReset` in `reset.ts` is for every control with a `name`. The form that owns the control counts, also one that the
   attribute `form` names, and it asks whether the application refuses the reset once nobody else can. What the
   control sends gets `form={rest.form}` too.
