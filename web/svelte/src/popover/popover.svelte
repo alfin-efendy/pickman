@@ -153,9 +153,6 @@
 
     .pm-popover :global(.pm-popover-panel) {
       --pm-panel-offset: var(--pm-popover-panel-offset);
-      --pm-panel-room: calc(
-        min(var(--pm-popover-panel-max-width), var(--pm-panel-across)) - 2 * var(--pm-space-s16)
-      );
     }
   }
 </style>

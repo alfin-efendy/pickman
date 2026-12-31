@@ -114,7 +114,6 @@
       padding-block: var(--pm-space-s8);
       min-width: 192px;
       max-width: 320px;
-      --pm-input-toolbar-max-width: 320px;
       border-radius: var(--pm-radius-panel);
       background-color: var(--pm-color-background);
       --pm-input-toolbar-line: var(--pm-color-border);

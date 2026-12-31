@@ -421,8 +421,6 @@
     }
 
     .pm-panel {
-      /* How wide its content may be, for what takes all the room there is. The caller sets it, and not the panel around. */
-      --pm-panel-room: initial;
       min-width: 0;
       min-height: 0;
       overflow: auto;

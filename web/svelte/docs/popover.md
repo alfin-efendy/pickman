@@ -154,7 +154,6 @@ It grows from the corner nearest to the trigger. Its movement counts away from t
 ## Differences between platforms
 
 - **web**: Where the window has no room for the panel on either side of its trigger, a panel beside it gets narrower and stays 8 from the trigger. In Flutter and egui it keeps its width and covers a piece of the trigger.
-- **web**: With a Card, an Item, a Separator or Tabs alone in it, the panel is as wide as their content. In Flutter and egui it takes all the width that it may have, as it does on every platform with a text field or a Field.
 - **Flutter**: A press outside only closes the panel. On the web and in egui it also does what it was meant for, such as pressing a Button.
 - **egui**: A panel whose text wraps is as wide as its longest line. On the web and in Flutter it is 320 wide.
 
