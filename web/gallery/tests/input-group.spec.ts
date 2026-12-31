@@ -937,7 +937,7 @@ test.describe("the room of an Input Group", () => {
           await tabTo(page, "control")
           const row = await places(page)
           await page.evaluate(() =>
-            addEventListener("pointerdown", ({ pointerId }) => Object.assign(window, { pointerId }), {
+            window.addEventListener("pointerdown", ({ pointerId }) => Object.assign(window, { pointerId }), {
               capture: true,
             }),
           )

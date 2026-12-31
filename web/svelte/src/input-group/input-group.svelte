@@ -149,15 +149,15 @@
 
     // The frame can get another width, or other Buttons may come, without another focus event.
     let observers: { disconnect(): void }[] = []
-    function follow(control: Element | null) {
-      const hasFocus = control?.matches(":focus:not(:disabled)") && standsIn(frame, control)
-      if (!hasFocus || isInButtons(control)) delete frame.dataset["showsInput"]
+    function follow(focused: Element | null) {
+      const control = focused?.matches(":focus:not(:disabled)") && standsIn(frame, focused) ? focused : null
+      if (!control || isInButtons(control)) delete frame.dataset["showsInput"]
       // Under a press the row stands still. Its end looks again.
       if (isHeld) return
       observers.forEach((one) => one.disconnect())
       observers = []
       if (!isInsideButtons()) goBack()
-      if (!hasFocus || !control.matches(":focus-visible")) return
+      if (!control?.matches(":focus-visible")) return
       const show = () => showAll(control)
       show()
       const sight = new IntersectionObserver(show, { root: frame, threshold: 1 })
