@@ -569,12 +569,16 @@ class SelectionToolsState extends State<SelectionTools> {
 
   /// Flutter takes the focus from a text field for some presses outside, with their down. One beside a drop does so
   /// when it is lifted, because until then it may be a drag.
-  late final _tapOutside = _TapOutside((down, again) {
-    final press = _onPage[-down.pointer];
-    if (press == null || isMouse(down.kind)) return false;
-    press.tapOutside = again;
-    return true;
-  });
+  late final Action<EditableTextTapOutsideIntent> _tapOutside =
+      Action.overridable(
+        defaultAction: _TapOutside((down, act) {
+          final press = _onPage[-down.pointer];
+          if (press == null || isMouse(down.kind)) return false;
+          press.tapOutside = act;
+          return true;
+        }),
+        context: context,
+      );
 
   /// Gives a press on a handle to the text below it, if there is some.
   bool _pressText(PointerDownEvent down) {
@@ -659,13 +663,7 @@ class SelectionToolsState extends State<SelectionTools> {
           }
         : null;
     final child = Actions(
-      actions: {
-        ..._byKey,
-        EditableTextTapOutsideIntent: Action.overridable(
-          defaultAction: _tapOutside,
-          context: context,
-        ),
-      },
+      actions: {..._byKey, EditableTextTapOutsideIntent: _tapOutside},
       child: widget.child,
     );
     return Semantics(
@@ -751,17 +749,15 @@ class _PagePress {
 }
 
 /// Does what Flutter does, unless [waits] takes the press and does it later.
-class _TapOutside extends ContextAction<EditableTextTapOutsideIntent> {
+class _TapOutside extends Action<EditableTextTapOutsideIntent> {
   _TapOutside(this.waits);
 
-  final bool Function(PointerDownEvent down, VoidCallback again) waits;
+  final bool Function(PointerDownEvent down, VoidCallback act) waits;
 
   @override
-  void invoke(EditableTextTapOutsideIntent intent, [BuildContext? context]) {
-    void again() {
-      if (context!.mounted) Actions.maybeInvoke(context, intent);
-    }
-
-    if (!waits(intent.pointerDownEvent, again)) callingAction?.invoke(intent);
+  void invoke(EditableTextTapOutsideIntent intent) {
+    final ofFlutter = callingAction;
+    void act() => ofFlutter?.invoke(intent);
+    if (!waits(intent.pointerDownEvent, act)) act();
   }
 }

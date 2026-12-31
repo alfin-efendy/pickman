@@ -472,6 +472,34 @@ void main() {
     expect(tester.handles, isEmpty);
   });
 
+  testWidgets('an action of the application may leave a press outside to '
+      'Flutter', (tester) async {
+    final node = FocusNode();
+    addTearDown(node.dispose);
+    final action = _Passes();
+    await show(
+      tester,
+      Actions(
+        actions: {EditableTextTapOutsideIntent: action},
+        child: below(
+          const SizedBox(key: _go, width: 300, height: 60),
+          focusNode: node,
+        ),
+      ),
+    );
+    final at = beside(tester);
+    final finger = await tester.startGesture(
+      at,
+      kind: PointerDeviceKind.stylus,
+    );
+    await tester.pump(ms50);
+    expect(node.hasFocus, isTrue);
+    await finger.up();
+    await tester.settleAll();
+    expect(action.calls, 1);
+    expect(node.hasFocus, isFalse);
+  }, variant: TargetPlatformVariant.all());
+
   testWidgets('they go when the field is disabled while a finger rests beside '
       'the drop', (tester) async {
     Widget field({bool disabled = false}) => page(
@@ -597,3 +625,13 @@ void main() {
 
 /// The name `group` is that of an Input Group above.
 const group_ = group;
+
+class _Passes extends Action<EditableTextTapOutsideIntent> {
+  var calls = 0;
+
+  @override
+  void invoke(EditableTextTapOutsideIntent intent) {
+    calls++;
+    callingAction?.invoke(intent);
+  }
+}
