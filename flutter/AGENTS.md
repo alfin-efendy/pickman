@@ -254,7 +254,8 @@ gets, such as handles or a toolbar, the other gets there too.
   submits once. The action of the system does not say that it comes from a repeat, but each engine asks the framework about
   the key first and sends no action for one that it took. A test does the same: `test/input/held_enter_test.dart` acts only
   where `sendKeyEvent` and its like answer false. It takes them behind the focus tree, with `addLateKeyEventHandler`, so
-  that the shortcuts of an application get them first. In a browser Flutter sends the action all the same.
+  that the shortcuts of an application get them first. In a browser Flutter sends the action all the same. On Linux the
+  first event of each Enter that was down when the window went away goes through: a release there may have been lost.
 - After an Enter that submits, the kit leaves the focus alone and puts the keyboard of a phone away. An iPhone answers
   that with `onConnectionClosed`, on which Flutter takes the focus away too. In a test nobody answers: do it with
   `tester.testTextInput.closeConnection()`.

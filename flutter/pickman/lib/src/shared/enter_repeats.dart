@@ -65,7 +65,8 @@ class _EnterRepeatsState extends State<EnterRepeats>
         : KeyEventResult.ignored;
   }
 
-  /// The first Enter after the window was away.
+  /// Each Enter that was down when the window went away may have lost its own release.
+  Set<LogicalKeyboardKey> _waiting = const {};
   KeyEvent? _first;
 
   /// On Linux nobody hears that a key is let go while the window is away, and Flutter then calls the next press of
@@ -77,15 +78,16 @@ class _EnterRepeatsState extends State<EnterRepeats>
         state == AppLifecycleState.resumed) {
       return;
     }
-    HardwareKeyboard.instance
-      ..removeHandler(_hearFirst)
-      ..addHandler(_hearFirst);
+    final keyboard = HardwareKeyboard.instance;
+    keyboard.removeHandler(_hearFirst);
+    _waiting = _keys.intersection(keyboard.logicalKeysPressed);
+    if (_waiting.isNotEmpty) keyboard.addHandler(_hearFirst);
   }
 
   bool _hearFirst(KeyEvent event) {
-    if (_keys.contains(event.logicalKey)) {
+    if (_waiting.remove(event.logicalKey)) {
       _first = event;
-      HardwareKeyboard.instance.removeHandler(_hearFirst);
+      if (_waiting.isEmpty) HardwareKeyboard.instance.removeHandler(_hearFirst);
     }
     return false;
   }

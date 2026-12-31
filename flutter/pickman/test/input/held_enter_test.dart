@@ -439,6 +439,27 @@ void main() {
       await up(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
+    for (final (held, other) in [
+      (enter, LogicalKeyboardKey.numpadEnter),
+      (LogicalKeyboardKey.numpadEnter, enter),
+    ]) {
+      testWidgets('and was let go there counts even after a press of the other '
+          'Enter: ${held.keyLabel}', (tester) async {
+        await begin(tester);
+        await down(tester, held);
+        await leave(tester);
+        await down(tester, other);
+        await repeat(tester, key: other);
+        await up(tester, other);
+        expect(told, hasLength(2));
+        // Linux still calls the new press of the first key a repeat.
+        if (!await tester.sendKeyRepeatEvent(held)) await act(tester);
+        await repeat(tester, key: held);
+        await up(tester, held);
+        expect(told, hasLength(3));
+      }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+    }
+
     testWidgets('and was not Enter changes nothing', (tester) async {
       await begin(tester);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
