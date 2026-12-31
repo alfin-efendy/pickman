@@ -251,7 +251,8 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
       child: _Words(label, look.labelText(), look.labelColor()),
     );
     // A press on it leaves the focus to a text field that has it already.
-    return disabled ? text : TextFieldTapRegion(child: text);
+    // Keep the recogniser in place: disposing it would give a cancelled press to the parent.
+    return TextFieldTapRegion(enabled: !disabled, child: text);
   }
 
   Widget _errorText(FieldLook look, String error) => Announced(

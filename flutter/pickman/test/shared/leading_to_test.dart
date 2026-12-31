@@ -191,6 +191,17 @@ void main() {
           await tester.pump();
           expect(told, ['around', 'around']);
           expect(focus.hasFocus, isFalse);
+          // One that began on an enabled control is lost, not passed on, when that control is disabled.
+          final held = await tester.startGesture(
+            tester.getCenter(text),
+            kind: kind,
+          );
+          await tester.pumpWidget(at(disabled: true));
+          await tester.pumpWidget(at(disabled: false));
+          await held.up();
+          await tester.pump();
+          expect(told, ['around', 'around']);
+          expect(focus.hasFocus, isFalse);
           // And one that leads somewhere keeps the tap.
           await tester.tap(text, kind: kind);
           await tester.pump();
