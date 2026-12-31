@@ -76,13 +76,18 @@ class GroupRow extends MultiChildRenderObjectWidget {
       entry == GroupEntry.button ? _Spot(key: child.key, child: child) : child;
 
   /// For a press already on its way to a Button, or brought to one beside the point that was pressed.
-  static bool allowsPress(BuildContext context, Offset point) {
+  static bool allowsPress(
+    BuildContext context,
+    Offset point, {
+    bool forPress = false,
+  }) {
     final row = context.findAncestorRenderObjectOfType<_RenderGroupRow>()!;
     if (row._isCut && !row._frame.contains(row.globalToLocal(point))) {
       return false;
     }
-    final button = context.findAncestorRenderObjectOfType<_RenderSpot>()!;
-    row._hearPress(button, point);
+    if (forPress) {
+      row._hearPress(context.findAncestorRenderObjectOfType<_RenderSpot>()!);
+    }
     return true;
   }
 
@@ -392,34 +397,25 @@ class _RenderGroupRow extends RenderBox
   /// What a screen reader has gone to, or the application has asked to see. It counts until the focus moves.
   _RenderSpot? _sought;
 
-  /// The pointers that went down in the frame, and where each of them is now. A Button must not move away from
-  /// under one.
-  final _held = <int, Offset>{};
+  /// The pointers that went down in the frame. A Button must not move away from under one.
+  final _held = <int>{};
 
   /// The Button that got the focus from a press, until something else brings it into sight.
   _RenderSpot? _pressed;
 
-  /// The Button that has asked in this very turn whether a press at this point counts, which it does last just
-  /// before it takes the focus for that press.
-  ({_RenderSpot button, Offset point})? _asking;
+  /// The Button taking the focus for a press in this very turn. A pointer still down at the same point is
+  /// another press, and says nothing about this one.
+  _RenderSpot? _asking;
 
-  void _hearPress(_RenderSpot button, Offset point) {
-    final asking = _asking = (button: button, point: point);
+  void _hearPress(_RenderSpot button) {
+    _asking = button;
     // The focus moves at the end of this turn, behind the first of these two.
     scheduleMicrotask(
       () => scheduleMicrotask(() {
-        if (identical(_asking, asking)) _asking = null;
+        if (_asking == button) _asking = null;
       }),
     );
   }
-
-  /// Whether the focus that has come to [spot] now is that of a press on it. A pointer that is still down there
-  /// has pressed nothing yet.
-  bool _isByPress(_RenderSpot spot) => switch (_asking) {
-    (:final button, :final point) =>
-      button == spot && !_held.containsValue(point),
-    null => false,
-  };
 
   double _wantedMove() {
     if (!_isCut) {
@@ -478,7 +474,7 @@ class _RenderGroupRow extends RenderBox
 
   /// The focus has come to [spot] or has left it.
   void moveFocus(_RenderSpot spot) {
-    if (spot.hasFocus) _pressed = _isByPress(spot) ? spot : null;
+    if (spot.hasFocus) _pressed = _asking == spot ? spot : null;
     if (!_isCut) return;
     _sought = null;
     _follow();
@@ -577,14 +573,9 @@ class _RenderGroupRow extends RenderBox
   void _onPointer(PointerEvent event) {
     if (event is PointerDownEvent) {
       if (!hasSize || !size.contains(globalToLocal(event.position))) return;
-      _held[event.pointer] = event.position;
-    } else if (!_held.containsKey(event.pointer)) {
-      return;
-    } else if (event is PointerMoveEvent) {
-      _held[event.pointer] = event.position;
+      _held.add(event.pointer);
     } else if (event is PointerUpEvent || event is PointerCancelEvent) {
-      _held.remove(event.pointer);
-      if (_held.isNotEmpty || !_isCut) return;
+      if (!_held.remove(event.pointer) || _held.isNotEmpty || !_isCut) return;
       // Not at once: what the pointer let go of is asked only after this where it stands, and gets the focus
       // only then.
       final before = _moved;

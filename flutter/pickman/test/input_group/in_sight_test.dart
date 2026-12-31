@@ -906,6 +906,28 @@ void main() {
       }
     }
 
+    testWidgets('a mouse held at the very same point does not take the '
+        'press of a finger for its own', (tester) async {
+      await tester.pumpWidget(show(six(), width: 120));
+      final cut = tester.getRect(inputGroup).centerLeft + const Offset(116, 0);
+      final finger = await tester.startGesture(cut);
+      await tester.pump();
+      final mouse = await tester.startGesture(
+        cut,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await finger.up();
+      await tester.pump();
+      expect(told, ['b2']);
+      expect(focusedNow(), 'b2');
+      expect(from(tester, button('b2')), 113);
+      await mouse.cancel();
+      await tester.pumpAndSettle();
+      expect(told, ['b2']);
+      expect(from(tester, button('b2')), 113);
+    });
+
     testWidgets('the first one is cancelled, and the second one presses its '
         'Button, which stays where it is', (tester) async {
       await tester.pumpWidget(show(six(), width: 120));

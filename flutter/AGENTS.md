@@ -296,10 +296,10 @@ gets, such as handles or a toolbar, the other gets there too.
   of the Input and at the order of a screen reader, because nothing fails when the Input has no room.
 - Where not even the smallest Buttons have room, `GroupRow` moves so far that what has the focus is in sight, and goes
   back when the focus has left. A press on a Button never moves it, neither while it is held nor behind it, but only for
-  the focus that this press brings: the Button asks `allowsPress` in the very turn in which it takes that. It is no
-  `Scrollable`, so that `Scrollable.ensureVisible` of an application finds the list around it. A screen reader gets a
-  node that scrolls, and the Buttons out of sight as hidden ones: an iPhone goes there and calls `showOnScreen`, and
-  Android leaves hidden nodes out and scrolls. All of this is there only while the row is cut off.
+  the focus that this press brings: the Button asks `allowsPress` with `forPress: true` just before it takes that focus.
+  The row is no `Scrollable`, so that `Scrollable.ensureVisible` of an application finds the list around it.
+  A screen reader gets a node that scrolls, and the Buttons out of sight as hidden ones: an iPhone goes there and
+  calls `showOnScreen`, and Android leaves hidden nodes out and scrolls. All of this is there only while the row is cut off.
 - When the focus comes with a key, a list around such a group is asked to show the Button where it stands then, with its
   focus line, and never more than the frame.
 - The Input in such a group is as wide as its caret, and not 0: Flutter sorts what Tab comes to by places, an empty one
