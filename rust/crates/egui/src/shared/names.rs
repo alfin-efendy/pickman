@@ -20,20 +20,12 @@ pub fn needs_a_name(ctx: &Context, control: Id, component: &'static str) {
     names.lock().missing.push(missing);
 }
 
-/// Tells a control that its Label was pressed. It has the focus in the next frame, wherever it stands. It
-/// changes only when it asks for that with `by_label` of its `PressOptions`, as a Checkbox and a Switch do.
-pub fn press_control(ctx: &Context, control: Id) {
-    hand_on(ctx, control, Else::Itself);
-}
-
-/// The same for a control that may have gone in this frame. Then the press goes to `other`, or to nobody.
+/// Tells a control that the part which stands for it was pressed. It has the focus in the next frame, wherever it
+/// stands. It changes only when it asks for that with `by_label` of its `PressOptions`, as a Checkbox and a Switch
+/// do. When it has gone in this frame, the press goes to `other`, or to nobody. Only `hand_on` calls this.
 pub(super) fn press_control_or(ctx: &Context, control: Id, other: Option<Id>) {
-    hand_on(ctx, control, other.map_or(Else::Nobody, Else::Other));
-}
-
-fn hand_on(ctx: &Context, control: Id, or_else: Else) {
     let names = ctx.plugin_or_default::<Names>();
-    let press = (ctx.viewport_id(), control, or_else);
+    let press = (ctx.viewport_id(), control, other);
     names.lock().presses.push(press);
     ctx.request_repaint();
 }
@@ -66,15 +58,6 @@ fn enabled(ctx: &Context, control: Id, previous: bool) -> Option<bool> {
     })
 }
 
-/// Who gets a press when the control is not there.
-#[derive(Clone, Copy)]
-enum Else {
-    /// Nobody asks.
-    Itself,
-    Other(Id),
-    Nobody,
-}
-
 /// Whether the Label of this control was pressed.
 pub(super) fn pressed_by_label(ctx: &Context, control: Id) -> bool {
     let window = ctx.viewport_id();
@@ -87,8 +70,8 @@ struct Names {
     /// What was said in this frame of each window. One can be drawn in the middle of another.
     given: Vec<(ViewportId, Id, String)>,
     missing: Vec<(ViewportId, Id, &'static str)>,
-    /// For the next frame.
-    presses: Vec<(ViewportId, Id, Else)>,
+    /// For the next frame, with the control that gets the press when the first one is not there.
+    presses: Vec<(ViewportId, Id, Option<Id>)>,
     /// For this one.
     arrived: Vec<(ViewportId, Id)>,
 }
@@ -103,10 +86,10 @@ impl Plugin for Names {
         self.given.retain(|(of, ..)| *of != window);
         self.missing.retain(|(of, ..)| *of != window);
         self.arrived.retain(|(of, _)| *of != window);
-        for (_, control, or_else) in self.presses.extract_if(.., |(of, ..)| *of == window) {
-            let control = match (or_else, took_press(ui.ctx(), control)) {
-                (Else::Itself, _) | (_, Some(true)) => control,
-                (Else::Other(other), None) if took_press(ui.ctx(), other) == Some(true) => other,
+        for (_, control, other) in self.presses.extract_if(.., |(of, ..)| *of == window) {
+            let control = match (took_press(ui.ctx(), control), other) {
+                (Some(true), _) => control,
+                (None, Some(other)) if took_press(ui.ctx(), other) == Some(true) => other,
                 _ => continue,
             };
             // Not before now: egui takes the focus from what lies beside the click.

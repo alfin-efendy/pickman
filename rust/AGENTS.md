@@ -128,8 +128,10 @@ They stand in `rust/crates/egui/src/shared/`. Button and Switch show how they go
 - A press gives the control the focus, without the focus line. The line shows unless the pointer brought the
   focus, so a Label or a panel that moves it with `request_focus` does nothing for the line. A control that
   is not pressed, such as the panel of Tabs, asks `focused_by_key(ctx, id)`.
-- `press_control(ctx, id)` is the press on a Label. The control has the focus in the next frame, and changes only
-  when it sets `by_label` in its `PressOptions`, as Checkbox and Switch do. A Button never does.
+- `hand_on(ctx, &press, of, takes, …)` gives a press on a Label to the control that it names. That has the focus in the
+  next frame, and changes only when it sets `by_label` in its `PressOptions`, as Checkbox and Switch do. A Button never
+  does. What holds the control itself, as a Field or a group does, needs `without_pointer` too: see "Input Group and
+  Field of egui".
 - What a component remembers from frame to frame goes through `keep(ctx, id, value)` and `kept(ctx, id)`, never
   through `ctx.data`. It counts for one window, because an application may give a control one id in two of them.
   What a frame does not keep once more is gone, so it has to be kept in every frame.
@@ -279,7 +281,8 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   piece, and the fill does not shine through.
 - `InputGroupScope::new(texts)`, then `group.show(ui, …)` around the Input, then `group.said()`: its id, focus, error
   and `disabled`, already in this frame. What is drawn before the Input knows only those of the last one.
-  `press_control(ctx, said.id)` puts the caret into the Input.
+  A press on what stands beside the Input goes to `said.id` with `hand_on`, and the Input is drawn in
+  `without_pointer(ctx, hands_on(ctx, &press), …)`. That puts the caret into it.
 - `TextField` is the `TextEdit` of Input and Textarea. It gets a `Style` of its own, because nothing of the style of the
   application may show, and one of its `StyleProvider`s could only make it higher. Only whether the caret blinks comes
   from there: the harness of the tests switches it off by that, so the sweep for rest sees no request of it.
@@ -335,8 +338,9 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   control that has an `.id(…)` when a list gets another order. `text_frame_of` takes that id from `draw`.
 - Whatever hands its press on to another control, such as a label or the free room of a group, draws that control in
   `without_pointer(ctx, hands_on(ctx, &press), …)`. egui takes the focus away with each click beside a control, and the
-  application would be told of a loss that nobody has seen. Behind the control it calls `hand_on`, and never
-  `press_control` itself: the press belongs to the control for which the part stood when the pointer went down.
+  application would be told of a loss that nobody has seen. Behind the control it calls `hand_on`, the one way for such
+  a press: it belongs to the control for which the part stood when the pointer went down. A Label, which holds no
+  control, calls `hand_on` alone.
 - A press on the ground of a group is one of the events of its frame. `InputGroupScope::pressed` takes their numbers, so
   what was typed before it still replaces the selection, and what comes behind it does not.
 - A Field learns from `FieldScope::announce` who its control is. A new control has to call it, or the label does not press

@@ -12,7 +12,8 @@ const TAG: &str = "pickman input group";
 /// What an Input says to the group around it, in the frame in which it holds.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct InputInGroup {
-    /// The id of the Input. `press_control(ctx, id)` puts the caret into it, unless it is disabled.
+    /// The id of the Input. The group gives it to `hand_on` with a press on its texts, its icons and its free room, which
+    /// puts the caret into it, unless it is disabled.
     pub id: Id,
     pub focus: bool,
     /// Its own error, or that of the Field around the group.

@@ -54,7 +54,7 @@ pub use group::{GroupFocus, group_focus};
 pub(crate) use handed_press::{MeantFor, hand_on, hands_on, stood_for, takes_press, without_pointer};
 pub use input_group_scope::{InputGroupScope, InputInGroup};
 pub(crate) use kept::{keep, kept};
-pub use names::{name_control, needs_a_name, press_control};
+pub use names::{name_control, needs_a_name};
 pub use panel::{
     PanelAnswer, PanelChange, PanelClose, PanelFocus, PanelKind, PanelLook, PanelMotion, PanelMovements,
     PanelOptions, PanelStack, StackedPanel, panel, panel_stack,

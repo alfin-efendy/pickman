@@ -15,7 +15,7 @@ const ANSWER: &str = "pickman control of a field";
 /// The control that has announced what a Field gives to it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct ControlInField {
-    /// `press_control(ctx, id)` presses it as its Label would.
+    /// The Field gives it to `hand_on` with a press on its label, which presses it as a Label would.
     pub id: Id,
     pub is_radio_group: bool,
 }

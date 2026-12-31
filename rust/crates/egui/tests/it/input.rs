@@ -7,9 +7,9 @@ use egui::style::{Spacing, TextStyle as Named};
 use egui::{
     Color32, Event, FontId, Id, ImeEvent, Key, Modifiers, Stroke, Style, Ui, UiBuilder, Visuals, pos2, vec2,
 };
-use pickman_egui::shared::{FieldScope, InputGroupScope, InputInGroup, press_control};
+use pickman_egui::shared::{FieldScope, InputGroupScope, InputInGroup, use_as};
 use pickman_egui::theme::color32;
-use pickman_egui::{Input, InputEvent, InputKind, Mode, MotionPreference, Theme};
+use pickman_egui::{Input, InputEvent, InputKind, Label, Mode, MotionPreference, Theme};
 use pickman_tokens::{Color, Colors, Opacity};
 
 use crate::stage::{Seen, SeenLine, Stage, assert_near, button, key_event, light};
@@ -612,7 +612,10 @@ fn the_events_that_it_does_not_take_stay_there_for_the_application() {
 fn a_disabled_input_takes_no_focus_by_any_way() {
     let name = Name::new("Alfina");
     let (disabled, id) = (Cell::new(false), Id::unique("name"));
-    let mut stage = Stage::open(|ui| name.show(ui, |input| input.disabled(disabled.get()).id(id)));
+    let mut stage = Stage::open(|ui| {
+        name.show(ui, |input| input.disabled(disabled.get()).id(id));
+        use_as(ui, "label", |ui| Label::new("Name").control(id).show(ui));
+    });
     let at = stage.part("control").center();
     stage.click(at);
     assert_eq!(stage.focused(), Some(id));
@@ -639,7 +642,7 @@ fn a_disabled_input_takes_no_focus_by_any_way() {
         stage.rest();
         assert_eq!(stage.focused(), None, "{way}");
     }
-    press_control(&stage.ctx, id);
+    stage.click(stage.part("label.text").center());
     stage.frame(0.0, Vec::new());
     assert!(caret(&stage).is_none(), "a Label");
     assert_eq!(stage.focused(), None, "a Label");
@@ -650,8 +653,11 @@ fn a_disabled_input_takes_no_focus_by_any_way() {
 fn a_press_on_its_label_puts_the_caret_at_the_end() {
     let name = Name::new("Alfina");
     let id = Id::unique("name");
-    let mut stage = Stage::open(|ui| name.show(ui, |input| input.id(id)));
-    press_control(&stage.ctx, id);
+    let mut stage = Stage::open(|ui| {
+        name.show(ui, |input| input.id(id));
+        use_as(ui, "label", |ui| Label::new("Name").control(id).show(ui));
+    });
+    stage.click(stage.part("label.text").center());
     stage.frame(0.0, Vec::new());
     assert!(caret(&stage).is_some());
     assert_eq!(line(&stage).line.width, 2.0);

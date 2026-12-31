@@ -9,10 +9,10 @@ use egui::{Color32, Id, Key, Rect, Stroke, Ui, UiBuilder, vec2};
 use pickman_behavior::spring::Transition;
 use pickman_egui::shared::look::{Movement, MovementUnit, Reduced, States, Timing};
 use pickman_egui::shared::{
-    FieldScope, InputGroupScope, TextFrameLook, TextFrameState, press_control, take_room, text_frame, use_as,
+    FieldScope, InputGroupScope, TextFrameLook, TextFrameState, take_room, text_frame, use_as,
 };
 use pickman_egui::theme::color32;
-use pickman_egui::{Button, ButtonSize, ButtonVariant, Checkbox, Icon, Input, Switch, Toggle};
+use pickman_egui::{Button, ButtonSize, ButtonVariant, Checkbox, Icon, Input, Label, Switch, Toggle};
 use pickman_tokens::{Colors, Cubic, Motion, Opacity};
 
 use crate::stage::{Seen, Stage, assert_near, button};
@@ -157,10 +157,15 @@ fn the_focus_line_follows_the_input_alone_and_in_the_frame_of_the_press() {
 }
 
 #[test]
-fn a_press_on_a_text_beside_it_gives_the_input_the_caret() {
+fn a_press_on_the_label_of_the_input_gives_it_the_caret() {
     let limit = Limit::default();
-    let mut stage = Stage::open(|ui| limit.show(ui));
-    press_control(&stage.ctx, Limit::input());
+    let mut stage = Stage::open(|ui| {
+        limit.show(ui);
+        use_as(ui, "label", |ui| {
+            Label::new("Daily limit").control(Limit::input()).show(ui);
+        });
+    });
+    stage.click(stage.part("label.text").center());
     stage.frame(0.0, Vec::new());
     assert_eq!(stage.focused(), Some(Limit::input()));
     assert_eq!(frame(&stage).line.width, 2.0);
