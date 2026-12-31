@@ -149,17 +149,15 @@ void main() {
             Setting(
               key: outer,
               name: 'Outer',
-              content: Setting(
-                open: true,
-                name: 'Inner',
-                content: Beside('Deep', told),
-              ),
+              content: Setting(name: 'Inner', content: Beside('Deep', told)),
             ),
           ),
         ),
       );
       await letOpen(tester, 'Outer');
+      await letOpen(tester, 'Inner');
       expect(panels(), 2);
+      expect(focusedNow(), 'Deep');
     }
 
     testWidgets('leaves with it: no press, no name and no Back', (
