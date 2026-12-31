@@ -125,17 +125,18 @@
 
     /**
      * A browser scrolls to what is out of sight, and is content with a piece of it. A key wants to see all of a Button,
-     * and whoever is in the Input wants to see that. For the Input the frame scrolls only where the row has no room.
+     * and whoever is in the Input wants to see that. For the Input the frame scrolls only where the row has no room. A
+     * Button that a pointer has pressed stays where it is, unless nothing at all of it can be seen.
      */
     function showAll(control: Element) {
-      if (isHeld || !control.matches(":focus-visible:not(:disabled)")) return
+      if (isHeld || !control.matches(":focus:not(:disabled)")) return
       const isInput = !isInButtons(control)
       if (isInput) goBack()
       const [room, own] = [frame.getBoundingClientRect(), control.getBoundingClientRect()]
       if (isInput) {
         if (room.left <= own.left && own.right <= room.right) return
         frame.dataset["showsInput"] = ""
-      }
+      } else if (!control.matches(":focus-visible") && room.left < own.right && own.left < room.right) return
       const scale = room.width / frame.offsetWidth || 1
       const apart = parseFloat(getComputedStyle(frame).scrollPaddingLeft)
       const before = (room.left - own.left) / scale + apart
@@ -156,7 +157,7 @@
       // The stylesheet lets the row move for a Button, and for what stands in a panel on one. When the window loses the
       // focus, that keeps it for when the window is back.
       if (!focused || !isInButtons(focused)) goBack()
-      if (!control?.matches(":focus-visible")) return
+      if (!control) return
       const show = () => showAll(control)
       show()
       const sight = new IntersectionObserver(show, { root: frame, threshold: 1 })

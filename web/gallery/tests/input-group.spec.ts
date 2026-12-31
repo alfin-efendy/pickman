@@ -1056,6 +1056,36 @@ test.describe("the room of an Input Group", () => {
         })
       })
 
+    // As a dialog of the application does when it closes. The row went to its start when the Button lost the focus.
+    for (const by of ["a script", "a press elsewhere"])
+      test(`shows a Button that gets the focus back out of sight, by ${by}`, async ({ open }) => {
+        await open(GROUP, inRow(6, "120px"), async (page) => {
+          const rest = await places(page)
+          await tabTo(page, "button/Six")
+          await press(page, await middleOf(page, "button/Five"))
+          expect(await isFocused(page, "button/Five")).toBe(true)
+          await part(page, "other").focus()
+          await draw(page)
+          expect(await places(page)).toEqual(rest)
+
+          const back = (isByPress: boolean) =>
+            page.evaluate((isByPress) => {
+              const [other, five] = ["other", "button/Five"].map((name) =>
+                document.querySelector<HTMLElement>(`[data-part="${name}"]`)!,
+              )
+              const give = () => five!.focus({ preventScroll: true })
+              if (isByPress) other!.addEventListener("click", give)
+              else give()
+            }, isByPress)
+          await back(by === "a press elsewhere")
+          if (by === "a press elsewhere") await press(page, await middleOf(page, "other"))
+          await draw(page)
+          expect(await isFocused(page, "button/Five")).toBe(true)
+          expect(await seen(page)).toContain("Five")
+          expect(await isAtRest(page)).toBe(true)
+        })
+      })
+
     test("the row is back when the Button with the focus is taken away, and stands still for the next press", async ({
       open,
     }) => {
