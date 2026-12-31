@@ -95,6 +95,8 @@
     button?.focus({ preventScroll: true, focusVisible: isLined } as FocusOptions)
   })
 
+  let look = () => {}
+
   /** A press on what is no control of the group is one on its Input, which keeps the focus that it has. */
   const leads: Attachment<HTMLElement> = (frame) => {
     const isInButtons = (at: Element) => {
@@ -102,14 +104,33 @@
       return holder !== null && frame.contains(holder)
     }
 
+    /** Whether the stylesheet lets the row move for a Button, or for what stands in a panel on one. */
+    const isInsideButtons = () => frame.matches(":has([data-buttons] :focus)")
+
+    const isCut = () => frame.scrollWidth > frame.clientWidth
+
+    /**
+     * The row at its start. A frame that does not scroll keeps where it was, and would go there with the next focus. A
+     * row that has room is left alone: a new layout is not always for nothing, as WebKit moves things of the page with it.
+     */
+    function goBack() {
+      delete frame.dataset["showsInput"]
+      if (!isCut()) return
+      frame.dataset["stays"] = ""
+      frame.scrollLeft = 0
+      delete frame.dataset["stays"]
+    }
+
     /**
      * A browser scrolls to what is out of sight, and is content with a piece of it. A key wants to see all of a Button,
      * and whoever is in the Input wants to see that. For the Input the frame scrolls only where the row has no room.
      */
     function showAll(control: Element) {
-      if (!control.matches(":focus-visible")) return
+      if (isHeld || !control.matches(":focus-visible:not(:disabled)")) return
+      const isInput = !isInButtons(control)
+      if (isInput) goBack()
       const [room, own] = [frame.getBoundingClientRect(), control.getBoundingClientRect()]
-      if (!isInButtons(control)) {
+      if (isInput) {
         if (room.left <= own.left && own.right <= room.right) return
         frame.dataset["showsInput"] = ""
       }
@@ -121,16 +142,36 @@
       else if (behind > 0) frame.scrollLeft += behind
     }
 
-    // The frame can get narrower, or more Buttons may come, without another focus event.
-    let sight: IntersectionObserver | undefined
+    // The frame can get another width, or other Buttons may come, without another focus event.
+    let observers: { disconnect(): void }[] = []
     function follow(control: Element | null) {
-      sight?.disconnect()
-      sight = undefined
-      delete frame.dataset["showsInput"]
-      if (!control || !standsIn(frame, control) || !control.matches(":focus-visible")) return
-      showAll(control)
-      sight = new IntersectionObserver(() => showAll(control), { root: frame, threshold: 1 })
+      const hasFocus = control?.matches(":focus:not(:disabled)") && standsIn(frame, control)
+      if (!hasFocus || isInButtons(control)) delete frame.dataset["showsInput"]
+      // Under a press the row stands still. Its end looks again.
+      if (isHeld) return
+      observers.forEach((one) => one.disconnect())
+      observers = []
+      if (!isInsideButtons()) goBack()
+      if (!hasFocus || !control.matches(":focus-visible")) return
+      const show = () => showAll(control)
+      show()
+      const sight = new IntersectionObserver(show, { root: frame, threshold: 1 })
       sight.observe(control)
+      observers.push(sight)
+    }
+
+    /** While a pointer holds anything, the row stays where it is, whatever becomes of the focus. */
+    let isHeld = false
+    function hear(next: boolean) {
+      if (next && isCut()) {
+        const { scrollLeft } = frame
+        frame.dataset["stays"] = ""
+        frame.scrollLeft = scrollLeft
+      }
+      isHeld = next
+      if (isHeld) return
+      delete frame.dataset["stays"]
+      look()
     }
 
     /** The texts, the icons, the paddings and the gaps are one piece. A press that begins there may end on the Input. */
@@ -140,12 +181,23 @@
       if (!standsIn(frame, at) || isInButtons(at)) return undefined
       return [frame, field, ownIdOf(field) ?? nameOf(field)]
     }
-    const press = heldPress(frame, groundAt)
-    follow(focusedAround(frame))
+    const press = heldPress(frame, groundAt, hear)
+    look = () => follow(focusedAround(frame))
+    look()
     const ends = [
       on(frame, "focusin", (event) => follow(event.target as Element), { capture: true }),
-      on(frame, "focusout", () => follow(null), { capture: true }),
-      () => sight?.disconnect(),
+      on(
+        frame,
+        "focusout",
+        ({ relatedTarget: next }) => {
+          if (!next || !standsIn(frame, next as Element)) follow(null)
+        },
+        { capture: true },
+      ),
+      () => {
+        look = () => {}
+        observers.forEach((one) => one.disconnect())
+      },
       on(frame, "mousedown", (event) => {
         if (groundAt(event.target as Element, false)) event.preventDefault()
       }),
@@ -251,9 +303,9 @@
     }
 
     /* Where the Buttons have no room, the one with the focus moves into sight, and its line too, or the Input. As soon
-       as the focus has gone, nothing scrolls here any more, and the row is back. */
+       as the focus has gone, and no press holds the row any more, nothing scrolls here, and the row is back. */
     .pm-input-group:has(:global([data-buttons] :focus)),
-    .pm-input-group[data-shows-input] {
+    .pm-input-group:is([data-shows-input], [data-stays]) {
       overflow: hidden;
       scroll-padding: var(--pm-space-s4);
     }

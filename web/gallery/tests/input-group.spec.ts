@@ -10,7 +10,9 @@ import {
   draw,
   events,
   expect,
+  finger,
   FINGER,
+  isAtRest,
   middleOf,
   mouseTo,
   set,
@@ -821,6 +823,216 @@ test.describe("the room of an Input Group", () => {
         })
       }
     })
+
+  test.describe("without room for its Buttons", () => {
+    const names = ["One", "Two", "Three", "Four", "Five", "Six"]
+    const icons = names.map((label) => ({ label, size: "iconSm", icon: "copy" }))
+    const inRow = (atStart: number, room: string, more = {}) => ({
+      with: { startButtons: icons.slice(0, atStart), endButtons: icons.slice(atStart), room, ...more },
+    })
+    /** Where the middle of each Button stands: one that is pressed gets smaller. */
+    const places = async (page: Page) =>
+      (await Promise.all(names.map((name) => boxOf(page, `button/${name}`)))).map(
+        ({ left, right }) => Math.round(left + right) / 2,
+      )
+    const showsInput = (page: Page) =>
+      part(page, "frame").evaluate((frame) => (frame as HTMLElement).dataset["showsInput"] !== undefined)
+    const isInButtons = (page: Page) =>
+      page.evaluate(() => document.activeElement?.closest("[data-buttons]") !== null)
+
+    /** The Buttons of which all can be seen now. */
+    async function seen(page: Page) {
+      const frame = await boxOf(page, "frame")
+      const all = await Promise.all(names.map((name) => boxOf(page, `button/${name}`)))
+      return names.filter((_, at) => all[at]!.left >= frame.left && all[at]!.right <= frame.right)
+    }
+    async function tabTo(page: Page, name: string) {
+      await part(page, "other").focus()
+      for (let step = 0; step < 8 && !(await isFocused(page, name)); step++) await page.keyboard.press("Tab")
+      expect(await isFocused(page, name), name).toBe(true)
+      await settle(page)
+    }
+
+    // Where the focus is when the press begins, so that the row does not stand at its start.
+    const befores: [what: string, atStart: number, room: string, go: (page: Page) => Promise<void>][] = [
+      ["the Input behind six Buttons", 6, "120px", (page) => tabTo(page, "control")],
+      ["the Input behind six Buttons, in more room", 6, "208px", (page) => tabTo(page, "control")],
+      ["the Input between three and three", 3, "100px", (page) => tabTo(page, "control")],
+      ["the last Button at the start", 6, "120px", (page) => tabTo(page, "button/Six")],
+      ["the last Button at the end", 0, "120px", (page) => tabTo(page, "button/Six")],
+      ["the first Button at the end", 3, "120px", (page) => tabTo(page, "button/Four")],
+      [
+        "nothing, after the last Button had it",
+        6,
+        "120px",
+        async (page) => {
+          await tabTo(page, "button/Six")
+          await part(page, "other").focus()
+          await settle(page)
+        },
+      ],
+    ]
+    for (const dir of ["ltr", "rtl"] as const)
+      for (const [what, atStart, room, go] of befores) {
+        const given = inRow(atStart, room, { dir })
+
+        test(`a mouse presses what it is on, and moves nothing before that, ${dir}: ${what}`, async ({
+          open,
+        }) => {
+          for (const at of [0, -1])
+            await open(GROUP, given, async (page) => {
+              await go(page)
+              const name = (await seen(page)).at(at)!
+              const row = await places(page)
+              await mouseTo(page, await middleOf(page, `button/${name}`))
+              await page.mouse.down()
+              await draw(page)
+              expect(await places(page), `${name} is held`).toEqual(row)
+              await page.mouse.up()
+              expect(await places(page), `${name} is lifted`).toEqual(row)
+              await draw(page)
+              expect(await pressed(page)).toEqual([name])
+              // A browser that leaves the focus with nobody lets the row go back, but only now.
+              if (await isInButtons(page)) expect(await places(page)).toEqual(row)
+              expect(await isAtRest(page)).toBe(true)
+            })
+        })
+
+        test(`a finger presses what it is on, ${dir}: ${what}`, async ({ open }) => {
+          await open(GROUP, { ...given, user: FINGER }, async (page) => {
+            await go(page)
+            const name = (await seen(page)).at(0)!
+            const { x, y } = await middleOf(page, `button/${name}`)
+            await page.touchscreen.tap(x, y)
+            await expect.poll(() => pressed(page)).toEqual([name])
+          })
+        })
+      }
+
+    test("a finger that rests on a Button moves nothing before it is lifted", async ({
+      open,
+      browserName,
+    }) => {
+      test.skip(browserName !== "chromium", "Only Chromium lets a test hold a finger down.")
+      await open(GROUP, { ...inRow(6, "120px"), user: FINGER }, async (page) => {
+        await tabTo(page, "control")
+        const row = await places(page)
+        const name = (await seen(page)).at(0)!
+        const touch = await finger(page)
+        await touch.down(await middleOf(page, `button/${name}`))
+        await part(page, "other").focus()
+        await wait(page, 300)
+        expect(await places(page)).toEqual(row)
+        await touch.up()
+        await expect.poll(() => pressed(page)).toEqual([name])
+      })
+    })
+
+    test("a press that ends elsewhere presses nothing, and the row goes where it belongs after it", async ({
+      open,
+    }) => {
+      for (const cancel of [false, true])
+        await open(GROUP, inRow(6, "120px"), async (page) => {
+          const rest = await places(page)
+          await tabTo(page, "control")
+          const row = await places(page)
+          await page.evaluate(() =>
+            addEventListener("pointerdown", ({ pointerId }) => Object.assign(window, { pointerId }), {
+              capture: true,
+            }),
+          )
+          const frame = await boxOf(page, "frame")
+          await mouseTo(page, await middleOf(page, `button/${(await seen(page)).at(-1)}`))
+          await page.mouse.down()
+          // The application takes the focus out of the group meanwhile.
+          await part(page, "other").focus()
+          await draw(page)
+          await mouseTo(page, { x: frame.right + 40, y: frame.bottom + 40 })
+          expect(await places(page)).toEqual(row)
+          expect(await showsInput(page), "the Input has lost the focus").toBe(false)
+          if (cancel)
+            await page.evaluate(() => {
+              const { pointerId } = window as never as { pointerId: number }
+              window.dispatchEvent(new PointerEvent("pointercancel", { pointerId }))
+            })
+          else await page.mouse.up()
+          await draw(page)
+          expect(await places(page)).toEqual(rest)
+          if (cancel) await page.mouse.up()
+          await draw(page)
+          expect(await pressed(page)).toEqual([])
+          expect(await places(page)).toEqual(rest)
+        })
+    })
+
+    test("the right button of a mouse does not move the row either", async ({ open }) => {
+      await open(GROUP, inRow(6, "120px"), async (page) => {
+        await tabTo(page, "control")
+        const row = await places(page)
+        await page.evaluate(() => addEventListener("contextmenu", (event) => event.preventDefault()))
+        await mouseTo(page, await middleOf(page, `button/${(await seen(page)).at(0)}`))
+        await page.mouse.down({ button: "right" })
+        await draw(page)
+        expect(await places(page)).toEqual(row)
+        await page.mouse.up({ button: "right" })
+        await draw(page)
+        expect(await pressed(page)).toEqual([])
+      })
+    })
+
+    test("a Button of which only a piece can be seen stands still under a press", async ({ open }) => {
+      for (const room of ["90px", "110px", "130px", "150px"])
+        await open(GROUP, inRow(6, room), async (page) => {
+          await tabTo(page, "control")
+          const row = await places(page)
+          const frame = await boxOf(page, "frame")
+          const all = await Promise.all(names.map((name) => boxOf(page, `button/${name}`)))
+          const at = all.findIndex(({ left, right }) => left < frame.left && right > frame.left + 3)
+          if (at < 0) return
+          await mouseTo(page, { x: (frame.left + all[at]!.right) / 2, y: frame.top + frame.height / 2 })
+          await page.mouse.down()
+          await draw(page)
+          expect(await places(page), room).toEqual(row)
+          await page.mouse.up()
+          await draw(page)
+          expect(await pressed(page), room).toEqual([names[at]])
+        })
+    })
+
+    test("a press on the Input moves the row only after it", async ({ open }) => {
+      await open(GROUP, inRow(3, "130px"), async (page) => {
+        await tabTo(page, "button/Four")
+        const row = await places(page)
+        const [frame, own] = [await boxOf(page, "frame"), await boxOf(page, "control")]
+        expect(own.left > frame.left && own.right < frame.right).toBe(true)
+        await mouseTo(page, await middleOf(page, "control"))
+        await page.mouse.down()
+        await draw(page)
+        expect(await isFocused(page)).toBe(true)
+        expect(await places(page)).toEqual(row)
+        await page.mouse.up()
+        await settle(page)
+        const [room, now] = [await boxOf(page, "frame"), await boxOf(page, "control")]
+        expect(now.left >= room.left && now.right <= room.right).toBe(true)
+      })
+    })
+
+    test("the row is back when the Button with the focus is taken away, and stands still for the next press", async ({
+      open,
+    }) => {
+      await open(GROUP, inRow(6, "120px"), async (page) => {
+        const rest = await places(page)
+        await tabTo(page, "button/Six")
+        await set(page, { startButtons: icons.slice(0, 5) })
+        await settle(page)
+        const { x, y } = await middleOf(page, "button/One")
+        expect(x).toBe(rest[0])
+        await press(page, { x, y })
+        expect(await pressed(page)).toEqual(["One"])
+        expect((await middleOf(page, "button/One")).x).toBe(x)
+      })
+    })
+  })
 
   test("lets a Button be pressed of which only a piece can be seen", async ({ open }) => {
     const endButtons = ["Save it", "Replace it"].map((label) => ({ label, icon: "copy" }))

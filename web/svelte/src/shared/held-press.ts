@@ -43,8 +43,12 @@ type Gesture = {
   liftedAt?: number
 }
 
+type Hear = (isHeld: boolean) => void
+
 type Gestures = {
   readonly finds: Set<Find>
+  /** Hears of a new one whether a pointer holds something now, and of each change. */
+  hear: (one: Hear) => () => void
   /** What the gesture of this event is still good for. Null for an event without one. */
   goodFor: (event: Event) => Target | undefined | null
   /** Ends, unless somebody still needs it. */
@@ -191,8 +195,45 @@ function gesturesIn(root: Root): Gestures {
     }
   }
 
+  // Who may not move while a pointer holds anything hears of that here: from the down, before the browser moves the
+  // focus, until its click has come. A finger clicks a moment after the lift, with a mouse down of its own.
+  const hears = new Set<Hear>()
+  let isHeld = false
+  /** The pointer, or nothing for the mouse down of a finger that was lifted. */
+  let holder: number | undefined
+  let released = 0
+  let forgetMoves = () => {}
+  function tell(next: boolean) {
+    if (next === isHeld) return
+    isHeld = next
+    for (const hear of hears) hear(next)
+  }
+  function hold(id?: number) {
+    if (hears.size === 0) return
+    window.clearTimeout(released)
+    forgetMoves()
+    holder = id
+    // As above, a lift outside the window may never be heard.
+    forgetMoves = on(
+      window,
+      "pointermove",
+      ({ pointerId, buttons }) => {
+        if (buttons === 0 && (holder === undefined || pointerId === holder)) release()
+      },
+      { capture: true },
+    )
+    tell(true)
+  }
+  /** The click comes in the same task as the lift. */
+  function release() {
+    forgetMoves()
+    window.clearTimeout(released)
+    if (isHeld) released = window.setTimeout(() => tell(false), 0)
+  }
+
   function goDown(event: PointerEvent) {
     if (!event.isPrimary) return
+    hold(event.pointerId)
     // Those whose click never came.
     for (const [id, { liftedAt }] of all) if (liftedAt !== undefined) all.delete(id)
     all.delete(event.pointerId)
@@ -201,6 +242,7 @@ function gesturesIn(root: Root): Gestures {
   }
 
   function goUp(event: PointerEvent) {
+    if (event.pointerId === holder) release()
     const gesture = all.get(event.pointerId)
     if (!gesture) return
     look()
@@ -249,6 +291,11 @@ function gesturesIn(root: Root): Gestures {
     settle()
   }
 
+  function cancel({ pointerId }: PointerEvent) {
+    if (all.delete(pointerId)) settle()
+    if (pointerId === holder) release()
+  }
+
   /** The user goes to another window, where nobody hears how it ends. */
   function goAway() {
     for (const [id, gesture] of all) {
@@ -256,6 +303,7 @@ function gesturesIn(root: Root): Gestures {
       else gesture.target = undefined
     }
     settle()
+    release()
   }
 
   const page = root as Document
@@ -268,9 +316,15 @@ function gesturesIn(root: Root): Gestures {
     // Outside of a shadow root too: the focus may have moved between the down and the up.
     on(window, "keyup", key, first),
     on(window, "pointerup", goUp, first),
-    on(window, "pointercancel", ({ pointerId }) => void (all.delete(pointerId) && settle()), first),
+    on(window, "pointercancel", cancel, first),
+    on(page, "mousedown", () => hold(holder), first),
+    on(window, "mouseup", release, first),
     on(window, "blur", goAway),
     forgetKey,
+    () => {
+      forgetMoves()
+      window.clearTimeout(released)
+    },
   ]
 
   /** A gesture may outlive the group that it began in, and the next one asks for it. */
@@ -288,6 +342,11 @@ function gesturesIn(root: Root): Gestures {
 
   const gestures: Gestures = {
     finds,
+    hear(one) {
+      hears.add(one)
+      if (isHeld) one(true)
+      return () => void hears.delete(one)
+    },
     goodFor: (event) => (judged.has(event) ? judged.get(event) : null),
     leave,
   }
@@ -301,16 +360,21 @@ export type HeldPress = {
   end(): void
 }
 
-/** For whoever owns a press in `area`. `find` says what a press there is for, and nothing for one that is not its own. */
-export function heldPress(area: Element, find: Find): HeldPress {
+/**
+ * For whoever owns a press in `area`. `find` says what a press there is for, and nothing for one that is not its own.
+ * `hear` is told while a pointer holds anything around `area`, whatever that is, for what may not move then.
+ */
+export function heldPress(area: Element, find: Find, hear?: (isHeld: boolean) => void): HeldPress {
   const gestures = gesturesIn(rootOf(area))
   gestures.finds.add(find)
+  const deafen = hear && gestures.hear(hear)
   return {
     allows(event, target) {
       const good = gestures.goodFor(event)
       return good === null || isSame(good, target)
     },
     end() {
+      deafen?.()
       gestures.finds.delete(find)
       gestures.leave()
     },

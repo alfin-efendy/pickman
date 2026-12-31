@@ -370,11 +370,14 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
 - A panel on a Button of a group stands in the frame on the page, but takes nothing from it: `<Panel>` empties the scopes
   and ends the tight room of the texts, and what reads the pointer, a key or a press in the frame asks `standsIn(area, element)`
   of `roots.ts`, which leaves out what stands in `[popover]`.
-- Where the Buttons need more than there is, the frame scrolls while one of them has the focus, and only then
-  (`:has([data-buttons] :focus)`), so the row is back by itself. A browser scrolls to what is out of sight and not to what is
-  cut, so a script shows all of the Button that a key reaches. The Input is 1 wide there, for its caret. When it has the
-  focus out of sight, the script lets the frame scroll for it (`data-shows-input`). A frame narrower than its own paddings, which is 32 without
-  Buttons, is wider than its parent: a limit.
+- Where the Buttons need more than there is, the frame can scroll only while one of them has the focus
+  (`:has([data-buttons] :focus)`), while the Input has it and is out of sight at the start of the row (`data-shows-input`), and
+  while a pointer holds anything (`data-stays`). Else it clips, and the row stands at its start. A browser scrolls to what is
+  out of sight and not to what is cut, so a script shows all of the Button that a key reaches. The Input is 1 wide there,
+  for its caret. A frame narrower than its own paddings, which is 32 without Buttons, is wider than its parent: a limit.
+  - A press by a pointer never moves the row, also when the focus leaves with its down: the row goes where it belongs when the
+    click has come. `heldPress(area, find, hear)` tells the group so. A Button that was pressed keeps the row where it is.
+  - A frame that clips keeps the place that it had scrolled to, and goes there again with the next focus. `goBack` puts it to 0.
 - A server cannot count the elements at an end, so there each Button tells itself through the `join` of its Field scope. What
   is no control of the kit is not counted before the scripts run. A Button before the Input is drawn anew when they come, and
   the group gives its successor the focus that it had.
