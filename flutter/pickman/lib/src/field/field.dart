@@ -86,17 +86,22 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
 
   late final _FocusOfControl _focus;
 
-  /// Whether the error is announced by itself, and not only with the control. Null in the frame in which that
-  /// is not known yet.
-  bool? _isAnnounced = false;
+  /// What the error says to a screen reader. That is the one before, or null without one, for the frame in which it
+  /// is not known yet who says a new one.
+  String? _said;
 
-  /// Whether that is to be decided in this frame.
+  /// Whether [_said] is announced by itself, and not only with the control.
+  var _isAnnounced = false;
+
+  /// Whether that is to be decided in this frame, and whether the control has said the new error already.
   var _isDue = false;
+  var _isSaid = false;
 
   @override
   void initState() {
     super.initState();
     _focus = _FocusOfControl(_says.controlOf);
+    _said = widget._error;
   }
 
   @override
@@ -105,8 +110,11 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
     final error = widget._error;
     if (error == before._error) return;
     _isDue = _isEntering = false;
-    _isAnnounced = error == null ? false : null;
-    if (error == null) return;
+    if (error == null) {
+      _said = null;
+      _isAnnounced = false;
+      return;
+    }
     // Another text of an error that shows already moves nothing.
     if (before._error == null) _isEntering = true;
     // An application may give the new control the very same focus node. Then the focus manager tells of
@@ -117,16 +125,15 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
     // after the frame that shows the error.
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // The control has said it already, also when the focus leaves it now.
-      final isSaid =
-          _focus.hasJustCome ||
-          (node != null &&
-              node.hasPrimaryFocus &&
-              node.context != place &&
-              _says.controlOf(node) != null);
       setState(() {
-        _isDue = !isSaid;
-        _isAnnounced = false;
+        _isDue = true;
+        // Also when the focus leaves it now.
+        _isSaid =
+            _focus.hasJustCome ||
+            (node != null &&
+                node.hasPrimaryFocus &&
+                node.context != place &&
+                _says.controlOf(node) != null);
       });
     });
   }
@@ -189,7 +196,9 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
     }
     if (_isDue) {
       _isDue = false;
-      _isAnnounced = !_focus.hasJustCome;
+      // The same as before is no news.
+      if (_said != error) _isAnnounced = !_isSaid && !_focus.hasJustCome;
+      _said = error;
     }
 
     return Part(
@@ -245,20 +254,17 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
     return disabled ? text : TextFieldTapRegion(child: text);
   }
 
-  Widget _errorText(FieldLook look, String error) => ExcludeSemantics(
-    excluding: _isAnnounced == null,
-    child: Announced(
-      role: (_isAnnounced ?? false) ? SemanticsRole.status : null,
-      speaks: _isAnnounced ?? false,
-      label: error,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_opacity, _y]),
-        builder: (context, text) => Opacity(
-          opacity: _opacity.value,
-          child: Transform.translate(offset: Offset(0, _y.value), child: text),
-        ),
-        child: _HelpText(error, look.errorText(), look.errorColor()),
+  Widget _errorText(FieldLook look, String error) => Announced(
+    role: _isAnnounced ? SemanticsRole.status : null,
+    speaks: _isAnnounced,
+    label: _said,
+    child: AnimatedBuilder(
+      animation: Listenable.merge([_opacity, _y]),
+      builder: (context, text) => Opacity(
+        opacity: _opacity.value,
+        child: Transform.translate(offset: Offset(0, _y.value), child: text),
       ),
+      child: _HelpText(error, look.errorText(), look.errorColor()),
     ),
   );
 }

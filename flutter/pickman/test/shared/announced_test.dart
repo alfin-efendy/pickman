@@ -38,18 +38,18 @@ void main() {
   testWidgets('it is one node for a phone, with its role, and a text without '
       'either when it says nothing', (tester) async {
     final semantics = tester.ensureSemantics();
-    for (final (role, speaks) in [
-      (SemanticsRole.status, true),
-      (SemanticsRole.alert, true),
-      (SemanticsRole.status, false),
-      (null, false),
+    for (final (label, role, speaks) in [
+      ('Saved', SemanticsRole.status, true),
+      ('Lost', SemanticsRole.alert, true),
+      ('Saved', SemanticsRole.status, false),
+      ('Lost', null, false),
     ]) {
       await tester.pumpWidget(
         app(
           Announced(
             role: role,
             speaks: speaks,
-            label: 'Saved',
+            label: label,
             value: 'Loading',
             child: const Text('Seen only'),
           ),
@@ -58,7 +58,7 @@ void main() {
       final data = allAnnounced(tester)
           .map((node) => node.getSemanticsData())
           .singleWhere((data) => data.label != '');
-      expect(data.label, 'Saved');
+      expect(data.label, label);
       expect(data.value, 'Loading');
       expect(data.role, role ?? SemanticsRole.none);
       expect(data.flagsCollection.isLiveRegion, speaks);
@@ -86,7 +86,7 @@ void main() {
 
   for (final (name, opaque) in [('another page', true), ('a dialog', false)]) {
     testWidgets('it is not said again when $name goes that lay over it, and '
-        'what came meanwhile is', (tester) async {
+        'neither is what came meanwhile', (tester) async {
       final ear = PhoneEar(tester);
       final navigator = GlobalKey<NavigatorState>();
       Future<void> cover() async {
@@ -122,13 +122,13 @@ void main() {
       await ear.show(at('Too short.', 'Off', navigator: navigator));
       await ear.pass();
       await uncover();
-      expect(ear.android, unorderedEquals(['Off', 'Too short.']));
-      expect(ear.ios, unorderedEquals(['Off', 'Too short.']));
+      expect(allAnnouncedAs(tester, 'Too short.'), hasLength(1));
+      expect([ear.android, ear.ios], [isEmpty, isEmpty]);
       // The same text as before, which is news now.
       await ear.show(at('Too long.', 'On', navigator: navigator));
       await ear.pass();
-      expect(ear.android, hasLength(4));
-      expect(ear.ios, hasLength(4));
+      expect(ear.android, unorderedEquals(['On', 'Too long.']));
+      expect(ear.ios, unorderedEquals(['On', 'Too long.']));
       ear.dispose();
     });
   }

@@ -1,6 +1,6 @@
 // What the tests of the controls share: an application around a control, and a look at what it draws.
 
-import 'dart:ui' show Tristate;
+import 'dart:ui' show CheckedState, SemanticsFlags, Tristate;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -186,13 +186,16 @@ List<SemanticsNode> allAnnounced(WidgetTester tester) {
   return nodes;
 }
 
-/// What a phone says by itself, frame by frame, from what the engine of Flutter tells it.
+/// What a phone says by itself, frame by frame, from what the engine of Flutter tells it. Neither engine knows roles,
+/// and both forget a node that has left the tree. Beside that, each has rules of its own:
 ///
-/// - Android knows no roles. It says a live region when the label of its node is another one than in the last frame
-///   that had the node, so not when a text that stands there becomes a live region: `didChangeLabel` in
-///   `AccessibilityBridge.java`.
-/// - iOS knows no roles either. It says one when it is new, has become a live region, or has another label:
-///   `nodeShouldTriggerAnnouncement` in `SemanticsObject.mm`.
+/// - Android says a live region when the label of its node is another one than the last that it got for that node
+///   (`didChangeLabel` in `AccessibilityBridge.java`). So it says nothing when a text that stands there becomes a live
+///   region. One that is hidden, such as a row of a list below the edge, it passes over and yet keeps the label of
+///   (`updateSemantics`). So it says that one neither then nor when it comes into view.
+/// - iOS says a live region when its node was none before, or had another label, also when it is hidden
+///   (`nodeShouldTriggerAnnouncement` in `SemanticsObject.mm`). A node that changes into something else, such as a
+///   text field, is a new one to it (`GetOrCreateObject` in `accessibility_bridge.mm`).
 class PhoneEar {
   PhoneEar(this.tester) : _handle = tester.ensureSemantics();
 
@@ -201,28 +204,55 @@ class PhoneEar {
   final android = <String>[];
   final ios = <String>[];
 
-  var _labels = <int, String>{};
-  var _live = <int, String>{};
+  var _android = <int, String>{};
+  var _ios = <int, ({String label, bool isLive, Object kind})>{};
 
   /// Listens to the frame that was drawn last.
   void listen() {
     final all = {
       for (final node in allAnnounced(tester)) node.id: node.getSemanticsData(),
     };
-    final live = {
-      for (final MapEntry(:key, :value) in all.entries)
-        if (value.flagsCollection.isLiveRegion && value.label != '')
-          key: value.label,
-    };
-    for (final MapEntry(:key, :value) in live.entries) {
-      if (_labels[key] != value) android.add(value);
-      if (_live[key] != value) ios.add(value);
+    _listenOnAndroid(all);
+    _listenOnIos(all);
+  }
+
+  void _listenOnAndroid(Map<int, SemanticsData> all) {
+    for (final MapEntry(key: id, value: data) in all.entries) {
+      final SemanticsData(:label, flagsCollection: flags) = data;
+      if (flags.isHidden || !flags.isLiveRegion || label == '') continue;
+      if (_android[id] != label) android.add(label);
     }
-    _labels = {
+    _android = {
       for (final MapEntry(:key, :value) in all.entries) key: value.label,
     };
-    _live = live;
   }
+
+  void _listenOnIos(Map<int, SemanticsData> all) {
+    final now = {
+      for (final MapEntry(key: id, value: data) in all.entries)
+        id: (
+          label: data.label,
+          isLive: data.flagsCollection.isLiveRegion,
+          kind: _kindOf(data.flagsCollection),
+        ),
+    };
+    for (final MapEntry(key: id, value: node) in now.entries) {
+      if (!node.isLive || node.label == '') continue;
+      final before = _ios[id];
+      final isNew =
+          before == null || !before.isLive || before.kind != node.kind;
+      if (isNew || before.label != node.label) ios.add(node.label);
+    }
+    _ios = now;
+  }
+
+  static Object _kindOf(SemanticsFlags flags) => (
+    flags.isTextField,
+    flags.isReadOnly,
+    flags.isChecked == CheckedState.none,
+    flags.isToggled == Tristate.none,
+    flags.hasImplicitScrolling,
+  );
 
   Future<void> show(Widget widget) async {
     await tester.pumpWidget(widget);
