@@ -987,6 +987,75 @@ void main() {
       expect(setting(tester).told, [true, false]);
     });
 
+    // The Back that closes the panel is told to the application too, with `didPop` false.
+    testWidgets('reaches the NavigatorPopHandler around it, whose maybePop '
+        'leaves the only page', (tester) async {
+      final inner = GlobalKey<NavigatorState>();
+      var asked = 0;
+      await tester.pumpWidget(
+        page(
+          NavigatorPopHandler<Object?>(
+            onPopWithResult: (_) {
+              asked++;
+              // A `pop` would take the page of the Popover along.
+              inner.currentState!.maybePop();
+            },
+            child: Navigator(
+              key: inner,
+              onGenerateRoute: (_) => PageRouteBuilder<void>(
+                transitionDuration: Duration.zero,
+                pageBuilder: (_, _, _) =>
+                    Center(child: Setting(content: box(100, 40))),
+              ),
+            ),
+          ),
+        ),
+      );
+      await open(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(asked, 1);
+      expect(isThere(), isFalse);
+      expect(setting(tester).told, [true, false]);
+      expect(trigger, findsOneWidget);
+    });
+
+    testWidgets('reaches every PopScope of its page, and none of another one', (
+      tester,
+    ) async {
+      final navigator = GlobalKey<NavigatorState>();
+      final asked = <(String, bool)>[];
+      Widget scope(String name, Widget child) => PopScope<Object?>(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) => asked.add((name, didPop)),
+        child: child,
+      );
+      await tester.pumpWidget(
+        page(scope('home', const SizedBox()), navigator: navigator),
+      );
+      navigator.currentState!.push(
+        PageRouteBuilder<void>(
+          transitionDuration: Duration.zero,
+          pageBuilder: (_, _, _) => scope(
+            'around',
+            Column(
+              children: [
+                Setting(content: box(100, 40)),
+                scope('beside', const SizedBox()),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await open(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(isThere(), isFalse);
+      expect(trigger, findsOneWidget);
+      expect(asked, unorderedEquals([('around', false), ('beside', false)]));
+    });
+
     testWidgets('closes only the topmost of two', (tester) async {
       await tester.pumpWidget(
         page(

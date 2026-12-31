@@ -72,9 +72,12 @@ impl<'a> Popover<'a> {
     /// Popover in every frame, also while it is closed, and also when its trigger is not there: then it closes, sets
     /// the value to false and says so.
     ///
-    /// One that is open from the first call on stands there from its first frame on, or one frame later where the
-    /// application allows a single drawing pass: it does not move, takes no focus and tells nothing. That is so whenever the last frame has not called it, as on a page that comes back or in the panel of another
-    /// Popover that opens. To have it move and take the focus, call it closed for one frame.
+    /// One that is open from the first call on stands there from its first frame on: it does not move, takes no focus and
+    /// tells nothing. It comes one frame later, with every Popover in its panel, where egui has no drawing pass left to
+    /// place it: with `max_passes` 1, or when the application has asked for the last pass itself (`request_discard`) and
+    /// draws the Popover only in that one. All of this is so whenever the last frame has not called it, as on a page that
+    /// comes back or in the panel of another Popover that opens. To have it move and take the focus, call it closed for
+    /// one frame.
     ///
     /// An application that stops calling it hears nothing more. The panel leaves, but the value stays true, and the
     /// Popover stands there again as soon as it is called again. Whoever stops calling it, such as a page that shows

@@ -213,6 +213,9 @@ things of its focus than Popover does.
   scope such as `FieldScope` gets an empty one of its kind in `_drawPanel`.
 - Without an Overlay above it a panel reports that and does not open. `app()` of `test/shared/stage.dart` has none,
   `page()` of `test/popover/application.dart` has one.
+- The Back that closes a panel also reaches every `PopScope` and `NavigatorPopHandler` of the application on the route of
+  the panel and on those around it, with `didPop` false. That callback has to look at its own reason first, and to go on
+  with `maybePop`: `pop` takes the page of the panel along. Flutter offers no way to keep it from them.
 - `panelStack` closes one panel for each Escape, Back and press outside, the topmost. While an input method composes
   a word it keeps Escape. A panel under a route of the application hears nothing.
 - `PanelKind` has the order of the kinds, in the stack and on the screen. A new panel that
@@ -335,7 +338,7 @@ the keys do, `selection_drag.dart` a finger on a handle, `selection_layer.dart` 
   `SelectionTools` alone: a tap elsewhere, a mouse, a key, a caret in another place, a change by the user, the focus.
 - Escape is heard before the tree of focus nodes, because a panel around the field gets the key before the shortcuts do.
   Back on Android does what it does without them, as with Flutter's own fields. A route that is kept for them would tell
-  every `PopScope` of the application too, which then asks or leaves a page of its own at the same press.
+  every `PopScope` of that route too, which then asks or leaves a page of its own at the same press.
 - The toolbar waits for `Clipboard.hasStrings`. In a test without `tester.clipboard()` of `text_stage.dart` nobody
   answers and it never comes. In the gallery, `Alone` answers that there is a text, and nothing else.
 - The menu of an iPhone needs an open connection to the keyboard, or an assertion of Flutter fails. A change that closes
