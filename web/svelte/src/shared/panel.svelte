@@ -13,7 +13,7 @@
   // gives it back. What is special about a Popover, a menu or a Tooltip comes from its caller.
   //
   //   <Panel {open} {trigger} {motion} place={placed(trigger, side, align)} onClose={…} class="pm-popover-panel">
-  import { getContext, onDestroy, setContext, untrack, type Snippet } from "svelte"
+  import { onDestroy, untrack, type Snippet } from "svelte"
   import type { Attachment } from "svelte/attachments"
   import type { HTMLAttributes } from "svelte/elements"
   import { on } from "svelte/events"
@@ -26,6 +26,7 @@
   import { setInputGroupScope } from "./input-group-scope"
   import { bringIntoView, canHaveFocus, focusedAround, keepsFocus } from "./keep-focus"
   import { windowAround, zoomOf } from "./lengths"
+  import { panelAround, setPanelAround } from "./panel-around"
   import { panelStack, type PanelKind } from "./panel-stack"
   import type { Growth, Place, Trigger } from "./placed"
   import { rootsOf } from "./roots"
@@ -84,8 +85,7 @@
     /** Shows it again when the application has moved it, the outer one first. */
     comeBack: () => void
   }
-  const AROUND = "pickman panel around"
-  const around = getContext<Other | undefined>(AROUND)
+  const around = panelAround<Other>()
   const open = $derived(wanted && (around?.isOpen ?? true))
   const self: Other = {
     get isOpen() {
@@ -95,7 +95,7 @@
     comeForward,
     comeBack,
   }
-  setContext(AROUND, self)
+  setPanelAround(self)
   around?.inside.add(self)
   onDestroy(() => around?.inside.delete(self))
 

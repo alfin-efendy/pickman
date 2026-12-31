@@ -13,6 +13,7 @@ import APopover from "./a-popover.svelte"
 import Announces from "./announces.svelte"
 import Beside from "./beside.svelte"
 import ByHand from "./by-hand.svelte"
+import CheckedInAPopover from "./checked-in-a-popover.svelte"
 import ChoicesInAForm from "./choices-in-a-form.svelte"
 import Cut from "./cut.svelte"
 import DropZone from "./drop-zone.svelte"
@@ -62,6 +63,7 @@ const compositions: { [name: string]: Component<any> } = {
   announces: Announces,
   beside: Beside,
   "by-hand": ByHand,
+  "checked-in-a-popover": CheckedInAPopover,
   "choices-in-a-form": ChoicesInAForm,
   cut: Cut,
   "drop-zone": DropZone,

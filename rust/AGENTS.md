@@ -348,7 +348,8 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
 - `follow_error` says a new error one frame after it has come, because the focus of a Label and of Shift and Tab comes only
   then. A Field that is not drawn any more says nothing. Each pass of a frame begins with how the last frame ended, so an
   error that only a discarded pass has had is none. What it says goes through `announce_at_end`, which only the pass
-  that the user gets says.
+  that the user gets says. `is_leaving(ctx, layer)` keeps it silent in a panel that the user has just closed; the error
+  waits, and is said when the application keeps the panel open.
 - Another control in the same place, with the same label, is in the same Field: the error goes on as it was. But only
   when the one before is not drawn any more. Whether it is shows at the end of the pass, and then a second one is asked
   for. `hand_on` tells the two cases apart in the same way.

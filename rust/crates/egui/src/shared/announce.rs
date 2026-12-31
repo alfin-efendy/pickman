@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 
 use egui::accesskit::{Live, Role};
-use egui::{Context, Id, Plugin, Ui, ViewportId};
+use egui::{Context, Id, LayerId, Plugin, Ui, ViewportId};
+
+use super::panel::is_leaving;
 
 /// How urgent an announcement is.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -25,12 +27,19 @@ pub fn announce(ctx: &Context, text: impl Into<String>, role: Announcement) {
 /// The same for what follows from the state of a component, and not from a press or a key. Each pass of a frame finds
 /// it out anew, and only that of the last one is said: what egui throws away, nobody has seen. Whoever may call it
 /// calls `will_announce` in an earlier frame. A control taking over another's message does so only if that other
-/// control has gone by the end of the pass.
-pub(super) fn announce_at_end(ctx: &Context, text: &str, role: Announcement, replaces: Option<Id>) {
+/// control has gone by the end of the pass. Nothing is said out of a panel that the user has closed by then.
+pub(super) fn announce_at_end(
+    ctx: &Context,
+    layer: LayerId,
+    text: &str,
+    role: Announcement,
+    replaces: Option<Id>,
+) {
     let said = ctx.plugin_or_default::<Said>();
     let message = Pending {
         window: ctx.viewport_id(),
         pass: ctx.cumulative_pass_nr(),
+        layer,
         role,
         text: text.to_owned(),
         replaces,
@@ -57,6 +66,7 @@ struct Said {
 struct Pending {
     window: ViewportId,
     pass: u64,
+    layer: LayerId,
     role: Announcement,
     text: String,
     replaces: Option<Id>,
@@ -94,7 +104,8 @@ impl Plugin for Said {
         let is_last = !ctx.will_discard();
         let is_here = |id| ctx.viewport(|viewport| viewport.this_pass.widgets.contains(id));
         for message in at_end {
-            if is_last && message.pass == pass && !message.replaces.is_some_and(is_here) {
+            let is_said = is_last && message.pass == pass && !message.replaces.is_some_and(is_here);
+            if is_said && !is_leaving(ctx, message.layer) {
                 self.say(ctx, message.text, message.role);
             }
         }

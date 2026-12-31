@@ -9,6 +9,7 @@
   import type { ControlOfField } from "../shared/field-scope"
   import { rootOf } from "../shared/held-press"
   import { leadsTo } from "../shared/label-press"
+  import { panelAround } from "../shared/panel-around"
   import type { Props, Rest } from "../shared/rest"
   import { moving } from "../theme/moving"
   import Control from "./control.svelte"
@@ -40,7 +41,9 @@
 
   const opacity = moving(errorOpacity.to, "look")
   const y = moving(errorY.to, "place")
-  const said = errorSaid(element)
+  const panel = panelAround()
+  const isHeard = () => panel?.isOpen ?? true
+  const said = errorSaid(element, isHeard)
 
   let before = untrack(() => fault)
   $effect(() => {
@@ -55,6 +58,9 @@
       y.to(errorY.to, errorY.transition)
     }
     said.appear(fault)
+  })
+  $effect(() => {
+    if (isHeard()) said.hear()
   })
 
   const holdsFocus = (it: HTMLElement | null) => it !== null && it.contains(rootOf(it).activeElement)

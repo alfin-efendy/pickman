@@ -168,6 +168,7 @@ impl Field {
             field: id,
             label: &self.label,
             control: found.map_or(id, |control| control.id),
+            layer: ui.layer_id(),
         };
         let motion = ErrorMotion {
             opacity: &look::ERROR_OPACITY_MOTION,

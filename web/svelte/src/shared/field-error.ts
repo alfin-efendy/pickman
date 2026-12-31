@@ -1,10 +1,11 @@
 // Has a screen reader say the error of a Field once: with the control when the focus goes there in the same
 // moment, and else by itself.
 //
-//   const errors = errorSaid(() => theControl())
+//   const errors = errorSaid(() => theControl(), () => isHeard)
 //   <div {@attach errors.watches}>      around the control
 //   errors.appear("Enter a name.")      when an error comes, or another text of it
 //   errors.go()                         when it goes
+//   errors.hear()                       when it is heard again, as in a panel that turns round on its way out
 
 import type { Attachment } from "svelte/attachments"
 import { on } from "svelte/events"
@@ -15,6 +16,7 @@ export type ErrorSaid = {
   readonly watches: Attachment<HTMLElement>
   appear(text: string): void
   go(): void
+  hear(): void
 }
 
 /**
@@ -23,8 +25,11 @@ export type ErrorSaid = {
  */
 const FRAMES = 2
 
-/** `control` gives the control as it is now, which may be another one by then. */
-export function errorSaid(control: () => Element | null): ErrorSaid {
+/**
+ * `control` gives the control as it is now, which may be another one by then. While `isHeard` says no, an error is not
+ * said but waits for `hear`: the panel around it is on its way out.
+ */
+export function errorSaid(control: () => Element | null, isHeard: () => boolean): ErrorSaid {
   /** The error that nobody has heard yet. */
   let waiting: string | undefined
   let asked: number | undefined
@@ -39,6 +44,8 @@ export function errorSaid(control: () => Element | null): ErrorSaid {
   function wait(frames: number) {
     asked = requestAnimationFrame(() => {
       if (frames > 1) return wait(frames - 1)
+      asked = undefined
+      if (!isHeard()) return
       const text = waiting!
       forget()
       announce(text, "status")
@@ -81,5 +88,9 @@ export function errorSaid(control: () => Element | null): ErrorSaid {
     },
 
     go: forget,
+
+    hear() {
+      if (waiting !== undefined && asked === undefined) wait(FRAMES)
+    },
   }
 }

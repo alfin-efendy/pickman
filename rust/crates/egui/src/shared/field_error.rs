@@ -1,11 +1,12 @@
 //! The error of a Field: when it is a new one, how it enters, and who says it.
 
-use egui::{Context, Id};
+use egui::{Context, Id, LayerId};
 
 use super::announce::{Announcement, announce_at_end, will_announce};
 use super::focus::has_focus_inside;
 use super::kept::{keep, kept};
 use super::look::Movement;
+use super::panel::is_leaving;
 
 /// Whose error it is.
 #[derive(Clone, Copy, Debug)]
@@ -16,6 +17,8 @@ pub(crate) struct ErrorOf<'a> {
     /// The control in it. The memory hangs on that one, because an application may give it an id that stays
     /// the same when the Field gets another place.
     pub control: Id,
+    /// The layer in which it is drawn. A panel on its way out says nothing.
+    pub layer: LayerId,
 }
 
 /// How an error enters, from the look of the component.
@@ -99,6 +102,7 @@ struct Replaced {
 /// - Another control in the same place, with the same label, is in the same Field when the one before has gone. Whether
 ///   it has shows only at the end of a pass, because a list may still draw it further down. Then egui draws the frame
 ///   once more. Where it does not, the next frame is right, and nothing was said until then.
+/// - In a panel that the user has just closed, it still waits. It is said when the application keeps that open.
 pub(crate) fn follow_error(
     ctx: &Context,
     of: ErrorOf<'_>,
@@ -158,7 +162,7 @@ pub(crate) fn follow_error(
     if let (Some(waits), Some(text)) = (now.waits, error) {
         if waits.since == frame {
             ctx.request_repaint();
-        } else {
+        } else if !is_leaving(ctx, of.layer) {
             now.waits = None;
             // It may also have come at the end of the frame before, and have gone on with this one.
             let was_there = ctx.memory(|memory| memory.had_focus_last_frame(of.control));
@@ -166,7 +170,7 @@ pub(crate) fn follow_error(
             if !(waits.has_said_it || comes) {
                 // Even with a single pass, a message inherited from another control is its own to say if that
                 // control is drawn further down the page.
-                announce_at_end(ctx, text, Announcement::Status, after);
+                announce_at_end(ctx, of.layer, text, Announcement::Status, after);
             }
         }
     }

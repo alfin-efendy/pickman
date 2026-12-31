@@ -293,6 +293,16 @@ pub(in crate::shared) fn triggers_to(ctx: &Context, control: Id) -> Vec<Id> {
     })
 }
 
+/// Whether a panel around this layer is on its way out, as far as this pass knows: it is drawn for the last time, or the
+/// user has closed it. When the application does not follow, it is not any more in the next pass.
+pub(in crate::shared) fn is_leaving(ctx: &Context, layer: LayerId) -> bool {
+    in_window(ctx, |window| {
+        let closed = window.now_closed.iter().filter(|open| open.left.is_some());
+        let mut leaving = closed.map(|open| &open.layer).chain(&window.leaving);
+        leaving.any(|panel| window.is_within(layer, *panel))
+    })
+}
+
 /// Reads or changes what is known of the panels of this window. Nothing in `body` may ask for a panel, because they
 /// are locked meanwhile.
 pub(super) fn in_window<R>(ctx: &Context, body: impl FnOnce(&mut OfWindow) -> R) -> R {

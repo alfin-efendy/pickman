@@ -4,7 +4,11 @@
 import type { Page } from "@playwright/test"
 
 import { boxOf, draw, events, expect, set, settle, statesOf, styleOf, test, wait } from "./controls/controls"
+import { timesHeard } from "./controls/heard"
 import { APART, isThere, key, near, placeOf } from "./controls/on-a-popover"
+import type { Stage } from "./runner/page"
+
+declare const stage: Stage
 
 const HERE = "popover-in-a-group"
 const window = { width: 700, height: 600 }
@@ -240,6 +244,101 @@ test.describe("a panel on a Button of an Input Group", () => {
       await page.mouse.move(left + 20, bottom - 8)
       await draw(page)
       expect(await statesOf(page, "frame")).toEqual([])
+    })
+  })
+})
+
+test.describe("a panel that leaves", () => {
+  const CHECKED = "checked-in-a-popover"
+  /** What a screen reader has been given to say by itself. */
+  const said = (page: Page) => page.locator('body > [aria-live="polite"] > *').allTextContents()
+  const ERROR = "Enter a colour."
+  const PLACES = ["in a panel", "in a panel in a panel"] as const
+
+  const WAYS: { [way: string]: (page: Page) => Promise<unknown> } = {
+    Escape: (page) => page.keyboard.press("Escape"),
+    "a press on the page": (page) => page.mouse.click(650, 550),
+    "a press on a Button": (page) => click(page, '[data-part="behind"]'),
+    Tab: (page) => page.keyboard.press("Tab"),
+    "the application": (page) => set(page, { open: false }),
+  }
+
+  for (const [way, close] of Object.entries(WAYS))
+    test(`says no error that comes because the focus has left, with ${way}`, async ({ open }) => {
+      for (const where of PLACES)
+        await open(CHECKED, { window, with: { open: true, where } }, async (page) => {
+          await part(page, "input").focus()
+          await close(page)
+          await draw(page)
+          await settle(page)
+          expect(await isThere(page, "input"), where).toBe(false)
+          expect(await said(page), where).toEqual([])
+        })
+    })
+
+  for (const [way, close] of Object.entries(WAYS))
+    test(`says no error that has come just before, with ${way}`, async ({ open }) => {
+      await open(CHECKED, { window, with: { open: true, checks: false } }, async (page) => {
+        await part(page, "input").focus()
+        await draw(page)
+        // No frame is drawn in between, so the error still waits for the focus.
+        await page.evaluate((error) => stage.set({ error }), ERROR)
+        await close(page)
+        await draw(page)
+        await settle(page)
+        expect(await isThere(page, "input")).toBe(false)
+        expect(await said(page)).toEqual([])
+      })
+    })
+
+  test("says an error again when it turns round, and only once", async ({ open }) => {
+    for (const where of PLACES)
+      await open(CHECKED, { window, with: { open: true, where } }, async (page) => {
+        await part(page, "input").focus()
+        await set(page, { open: false })
+        await wait(page, 40)
+        expect(await said(page), where).toEqual([])
+        await set(page, { open: true })
+        await settle(page)
+        await draw(page)
+        // An inner panel stays away, and nothing of it is said.
+        expect(await said(page), where).toEqual(where === "in a panel" ? [ERROR] : [])
+        if (where !== "in a panel") return
+        await set(page, { error: "Another one." })
+        await settle(page)
+        await draw(page)
+        expect(await said(page)).toEqual([ERROR, "Another one."])
+      })
+  })
+
+  test("hides a live Badge, so that its new label is not said either", async ({ open, browserName }) => {
+    await open(CHECKED, { window, with: { open: true } }, async (page) => {
+      expect(await timesHeard(page, "Saved")).toBe(1)
+      await set(page, { open: false, badge: "Lost" })
+      await wait(page, 40)
+      expect(await isThere(page, "badge")).toBe(true)
+      expect(await part(page, "badge").evaluate((badge) => badge.closest("[inert]") !== null)).toBe(true)
+      // Only Chromium shows its tree for screen readers, and what Playwright makes of the others holds what is inert.
+      if (browserName === "chromium") expect(await timesHeard(page, "Lost")).toBe(0)
+      expect(await said(page)).toEqual([])
+    })
+  })
+
+  test("and one that stays says it, as a Field on the page does", async ({ open }) => {
+    for (const where of [...PLACES, "on the page"] as const)
+      await open(CHECKED, { window, with: { open: true, where } }, async (page) => {
+        await part(page, "input").focus()
+        await click(page, '[data-part="before"]')
+        for (let frame = 0; frame < 3; frame++) await draw(page)
+        expect(await said(page), where).toEqual([ERROR])
+      })
+    // The application does not take what the Popover says.
+    await open(CHECKED, { window, with: { open: true, takes: false } }, async (page) => {
+      await part(page, "input").focus()
+      await click(page, '[data-part="behind"]')
+      for (let frame = 0; frame < 3; frame++) await draw(page)
+      expect(await told(page, "onPress")).toEqual(["false"])
+      expect(await said(page)).toEqual([ERROR])
     })
   })
 })

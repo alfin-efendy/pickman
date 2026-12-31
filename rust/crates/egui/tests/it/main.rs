@@ -13,6 +13,7 @@ mod late_trigger;
 mod moving;
 mod names;
 mod panel;
+mod panel_and_errors;
 mod panel_and_fields;
 mod panel_events;
 mod panel_first_frames;

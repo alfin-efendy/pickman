@@ -355,7 +355,8 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
 - `errorSaid` in `field-error.ts` decides who says an error. It waits two frames for the focus, because an application
   may move that in a callback of the next frame. What speaks is the region of `announce`, which `standBy` puts on the
   page before; the text that one sees has `aria-live="off"`. A focus counts when it comes into the control, not when it
-  was there or goes from one entry to the next.
+  was there or goes from one entry to the next. In a panel on its way out it says nothing, and what nobody has heard
+  waits in case the panel turns round. Whatever else calls `announce` asks `panelAround()` about that too.
 - `held-press.ts` keeps one record of the gestures of each root, from the moment that a pointer or a key goes down until the
   browser has sent its click, also while Fields and groups come and go. Never listen for a pointer beside it: a holder that
   is new sees only half of a press. `heldPress(area, find)` asks it: `find` names what a press is for, first the element
