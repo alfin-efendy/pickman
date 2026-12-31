@@ -180,6 +180,35 @@ test.describe("a panel on a Button of an Input Group", () => {
     })
   })
 
+  // Four Buttons in the room of three, so the row has moved to show the last one.
+  for (const how of ["a key", "a mouse"])
+    test(`keeps the row where it is as long as the focus is in there, opened by ${how}`, async ({ open }) => {
+      const others = ["One", "Two", "Three"]
+      await open(HERE, { window, with: { room: 120, others } }, async (page) => {
+        const rest = (await boxOf(page, "control")).left
+        await part(page, "outer").focus()
+        for (const _ of [...others, "Settings"]) await page.keyboard.press("Tab")
+        await settle(page)
+        expect(await isFocused(page, "control")).toBe(true)
+        const trigger = await boxOf(page, "control")
+        expect(trigger.left).toBeLessThan(rest - 20)
+
+        if (how === "a key") await key(page, "Enter")
+        else await click(page, '[data-part="control"]')
+        await settle(page)
+        for (const name of ["first", "inside", "second"]) {
+          expect(await isFocused(page, name)).toBe(true)
+          expect(await boxOf(page, "control"), name).toEqual(trigger)
+          expect(near((await placeOf(page)).distance, APART), name).toBe(true)
+          await page.keyboard.press("Tab")
+          await settle(page)
+        }
+        // Behind its last control it closes, and the page goes on behind the group.
+        expect(await told(page, "onPress")).toEqual(["panel true", "panel false"])
+        expect((await boxOf(page, "control")).left).toBe(rest)
+      })
+    })
+
   test("follows it when the frame moves with an error, and when it changes its width", async ({ open }) => {
     await open(HERE, { window, with: { open: true } }, async (page) => {
       const start = await placeOf(page)

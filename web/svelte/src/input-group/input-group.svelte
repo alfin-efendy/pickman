@@ -200,7 +200,8 @@
         frame,
         "focusout",
         ({ relatedTarget: next }) => {
-          if (!next || !standsIn(frame, next as Element)) follow(null)
+          // What gets it in the frame, or in a panel on a Button there, tells so itself. Here nobody has it yet.
+          if (!next || !frame.contains(next as Element)) follow(null)
         },
         { capture: true },
       ),

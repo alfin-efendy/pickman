@@ -370,10 +370,10 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
 - A panel on a Button of a group stands in the frame on the page, but takes nothing from it: `<Panel>` empties the scopes
   and ends the tight room of the texts, and what reads the pointer, a key or a press in the frame asks `standsIn(area, element)`
   of `roots.ts`, which leaves out what stands in `[popover]`.
-- Where the Buttons need more than there is, the frame can scroll only while one of them has the focus
-  (`:has([data-buttons] :focus)`), while the Input has it and is out of sight at the start of the row
-  (`data-shows-input`), and while a pointer holds anything (`data-stays`). Else it clips, and the row stands at its
-  start. A browser scrolls to what is out of sight and not to what is cut, so a script shows all of the Button that a
+- Where the Buttons need more than there is, the frame can scroll only while one of them, or what stands in a panel
+  on one, has the focus (`:has([data-buttons] :focus)`), while the Input has it and is out of sight at the start of the
+  row (`data-shows-input`), and while a pointer holds anything (`data-stays`). Else it clips, and the row stands at
+  its start. A browser scrolls to what is out of sight and not to what is cut, so a script shows all of the Button that a
   key reaches. The Input is 1 wide there, for its caret. A frame narrower than its own paddings, which is 32 without
   Buttons, is wider than its parent: a limit.
   - A press by a pointer never moves the row, also when the focus leaves with its down: the row goes where it belongs

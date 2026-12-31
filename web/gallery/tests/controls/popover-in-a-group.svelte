@@ -18,6 +18,8 @@
     isOff?: boolean
     /** The width of all of it, in px. */
     room?: number
+    /** Buttons in front of the one with the panel, which take that room. */
+    others?: string[]
     /** What the Button in the panel is called. */
     inside?: string
     /** Whether a Switch stands there too, in a Field of its own. */
@@ -35,6 +37,7 @@
     invalid = false,
     isOff = false,
     room = 400,
+    others = [],
     inside = "Go",
     hasSwitch = false,
     open = $bindable(false),
@@ -73,7 +76,10 @@
       onfocus={() => onOther?.("focus")}
       onblur={() => onOther?.("blur")}
     />
-    <InputGroupEndButtons>{@render popover()}</InputGroupEndButtons>
+    <InputGroupEndButtons>
+      {#each others as label (label)}<Button data-part="other" {label} size="iconSm" icon="copy" />{/each}
+      {@render popover()}
+    </InputGroupEndButtons>
   </InputGroup>
 {/snippet}
 
