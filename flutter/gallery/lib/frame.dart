@@ -160,8 +160,8 @@ class _Frame extends StatelessWidget {
   }
 }
 
-/// The column that a page stands in. It scrolls, and keeps clear of the edges of the window. Each of
-/// its children has [Room] around it.
+/// The column that a page stands in. It scrolls, and keeps clear of the edges of the window. It ends at the
+/// keyboard on the screen, so a field that is tapped scrolls into sight. Each of its children has [Room] around it.
 class PageColumn extends StatelessWidget {
   const PageColumn(this.children, {super.key});
 
@@ -172,19 +172,22 @@ class PageColumn extends StatelessWidget {
     final space = PmTheme.of(context).space;
     final room = Room.of(context);
     final wide = MediaQuery.sizeOf(context).width >= PmBreakpoint.base.compact;
-    return SingleChildScrollView(
-      primary: true,
-      child: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            // One column of 720, as DESIGN.md has it for a page of settings.
-            constraints: BoxConstraints(maxWidth: 720 + 2 * space.s32),
-            child: Padding(
-              padding: EdgeInsets.all((wide ? space.s32 : space.s16) - room),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: space.s32 - 2 * room,
-                children: children,
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        primary: true,
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              // One column of 720, as DESIGN.md has it for a page of settings.
+              constraints: BoxConstraints(maxWidth: 720 + 2 * space.s32),
+              child: Padding(
+                padding: EdgeInsets.all((wide ? space.s32 : space.s16) - room),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: space.s32 - 2 * room,
+                  children: children,
+                ),
               ),
             ),
           ),

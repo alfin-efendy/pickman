@@ -12,6 +12,9 @@ import 'look.g.dart';
 
 /// Several lines of text, as in `PmTextarea(label: 'Notes', value: notes, onValueChange: setNotes)`. It grows
 /// with its text from [minRows] to [maxRows], and then scrolls inside.
+///
+/// The page around it has to end at the keyboard on the screen, with a `Padding` of `MediaQuery.viewInsetsOf(context)`
+/// around what scrolls. Then a field that is tapped comes into sight. The kit has no page that could do so.
 class PmTextarea extends StatelessWidget {
   const PmTextarea({
     super.key,

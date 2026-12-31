@@ -282,6 +282,9 @@ gets, such as handles or a toolbar, the other gets there too.
   - another focus node does not take the focus over, and the old connection goes on typing. `_moveFocus` sees to both;
   - undo, redo and the exchange of two letters change a text that is read only. `_changes` shuts them, and `_NoHistory`
     the undo of an iPhone, which asks no action.
+- The kit has no page, so the application makes room for the keyboard on the screen: `MediaQuery.viewInsetsOf(context)`
+  as a `Padding` around what scrolls, as `PageColumn` of the gallery does. Then Flutter brings the field that was tapped
+  into sight. Without it the field stays behind the keyboard, and nothing reports that.
 - A press area of 48 stands around the control, for a Textarea of one row.
 - `EditableText` gives room to its caret beside the text and scrolls by it, so another `cursorWidth` than its 2 moves
   letters. It keeps the 2, in the colour `Caret.hidden`, and `Caret` draws ours on its place: from the edge of a letter on,

@@ -8,6 +8,9 @@ import 'look.g.dart';
 import 'selection_look.dart';
 
 /// One line of text, as in `PmInput(label: 'Name', value: name, onValueChange: setName)`.
+///
+/// The page around it has to end at the keyboard on the screen, with a `Padding` of `MediaQuery.viewInsetsOf(context)`
+/// around what scrolls. Then a field that is tapped comes into sight. The kit has no page that could do so.
 class PmInput extends StatelessWidget {
   const PmInput({
     super.key,
