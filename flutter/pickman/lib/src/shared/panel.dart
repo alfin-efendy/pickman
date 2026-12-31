@@ -129,6 +129,9 @@ class _PanelState extends State<Panel>
     name: widget.name,
     controls: _controls,
     close: askToClose,
+    leaveAround: () {
+      if (outer case final _PanelState outer) outer._goPastEnd(forward: true);
+    },
   );
 
   var _portal = OverlayPortalController();
@@ -409,9 +412,11 @@ class _PanelState extends State<Panel>
   }
 
   void _goOn({required bool forward}) {
-    if (_focus.goOn(forward: forward)) return;
-    widget.onTabPastEnd?.call(_focus, forward: forward);
+    if (!_focus.goOn(forward: forward)) _goPastEnd(forward: forward);
   }
+
+  void _goPastEnd({required bool forward}) =>
+      widget.onTabPastEnd?.call(_focus, forward: forward);
 
   late final _tabs = <Type, Action<Intent>>{
     NextFocusIntent: CallbackAction<NextFocusIntent>(

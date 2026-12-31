@@ -66,6 +66,7 @@ class PanelFocus {
     required String name,
     required this.controls,
     required this.close,
+    required this.leaveAround,
   }) : scope = FocusScopeNode(
          debugLabel: name,
          skipTraversal: true,
@@ -90,6 +91,9 @@ class PanelFocus {
 
   /// Asks the application to close the panel.
   final VoidCallback close;
+
+  /// Does in the panel around this one what Tab does past the last control there.
+  final VoidCallback leaveAround;
 
   /// The one that opened the panel.
   FocusNode? opener;
@@ -211,18 +215,17 @@ class PanelFocus {
   }
 
   /// Goes out of the panel and closes it: on after the trigger, or back to the trigger itself. From one that
-  /// cannot have the focus it goes on as if it stood there.
+  /// cannot have the focus it goes on as if it stood there. When nothing follows the trigger in the panel that it
+  /// stands in, it goes out of that too.
   void leave({required bool forward}) {
     final home = _home;
     final canStay = home != null && home.canRequestFocus;
     final from = canStay ? home : place;
     from.requestFocus();
-    if (forward) {
-      from.nextFocus();
-    } else if (!canStay) {
-      from.previousFocus();
-    }
+    final isAtEnd = forward && !from.nextFocus();
+    if (!forward && !canStay) from.previousFocus();
     close();
+    if (isAtEnd) leaveAround();
   }
 
   void dispose() {
