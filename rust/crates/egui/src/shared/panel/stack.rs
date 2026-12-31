@@ -169,6 +169,8 @@ pub(super) struct OfWindow {
     /// How many panels have been opened.
     pub turns: u64,
     pub panels: HashMap<Id, PanelState>,
+    /// A cover must block only the panel that was painted, not the place where it was measured.
+    pub covers: HashMap<LayerId, super::TSTransform>,
 }
 
 /// What the user has done with one panel.
@@ -321,6 +323,11 @@ impl Plugin for Panels {
         if let Some(window) = self.windows.get_mut(&input.viewport_id) {
             let may_close = !input.events.is_empty() && !window.panels.is_empty();
             window.before = may_close.then(|| ctx.input_for(input.viewport_id, InputState::clone));
+            // Only for egui's hit test, between this hook and the beginning of the pass. The areas already
+            // stand where the user saw them, and what the application draws next needs no transform.
+            for (&layer, &way) in &window.covers {
+                ctx.set_transform_layer(layer, way);
+            }
         }
     }
 
@@ -376,6 +383,9 @@ impl OfWindow {
     /// A pass begins, with nothing of the one before. Of the first frame that shows a panel, egui tells the plugin
     /// neither the begin nor the end of a pass, so `panel` asks for this itself.
     pub fn begin(&mut self, ctx: &Context) {
+        for (layer, _) in self.covers.drain() {
+            ctx.set_transform_layer(layer, super::TSTransform::IDENTITY);
+        }
         if self.pass.is_some() {
             self.stack(ctx);
         }

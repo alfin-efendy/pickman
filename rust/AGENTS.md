@@ -228,9 +228,10 @@ Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Pre
   not called any more, so nothing in it can be pressed or announced. That holds too when the application no longer
   calls the component at all, but then nothing fires.
 - The size of the content is measured in every frame. When the place changes with it, egui draws the frame once more.
-  Where it draws only one pass, egui looks for its controls in the wrong place in the next frame. So a panel that has just
-  come is not painted yet, and neither is one in a panel that moves. One that the user sees already is painted in its
-  right place, and a `cover` takes a press there for one frame, so that it meets no other control.
+  With no pass left to put it right, a panel that has just come is not painted yet, and neither is one in a panel that
+  moves. One that the user sees already and that still fits is painted in its right place, and a `cover` takes a press
+  there for one frame. Between `input_hook` and `begin`, the cover goes with the picture and a hidden layer goes out of
+  the window, so neither takes a press from the page beside it.
 - Escape and a press outside close the topmost panel. What the application lays over it, such as the list of a ComboBox,
   belongs to it. While a text field in it has an unfinished word of an input method, the first Escape cancels the word
   and the next one closes the panel.

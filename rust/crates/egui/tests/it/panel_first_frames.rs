@@ -519,6 +519,52 @@ fn a_press_where_a_new_size_has_put_a_panel_never_meets_anything_else() {
     }
 }
 
+/// The cover over a panel that moved takes no press beside it, not even in the place used for measuring it.
+#[test]
+fn a_panel_that_moves_does_not_block_its_trigger_or_the_page() {
+    for passes in [1, 2] {
+        for arrives in [false, true] {
+            for finger in [false, true] {
+                for target in ["one", "beside", "above"] {
+                    let one = Pop::new("one", PopoverSide::Top);
+                    let (long, fired) = (Cell::new(!arrives), RefCell::new(Vec::new()));
+                    let mut stage = Stage::unseen(&light(), |ui| {
+                        for (name, x, y) in [("beside", 50.0, 50.0), ("above", 316.0, 190.0)] {
+                            let place = Rect::from_min_size(pos2(x, y), vec2(120.0, 32.0));
+                            ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
+                                if small(ui, name) {
+                                    fired.borrow_mut().push(name);
+                                }
+                            });
+                        }
+                        one.show_at(ui, pos2(300.0, 300.0), |ui| {
+                            if small(ui, "first") {
+                                fired.borrow_mut().push("first");
+                            }
+                            if long.get() {
+                                small(ui, "extra");
+                            }
+                        });
+                    });
+                    stage.draws_at_most(passes);
+                    if !arrives {
+                        stage.rest();
+                        long.set(false);
+                    }
+                    stage.frame(16.0, Vec::new());
+                    let at = stage.part(&format!("{target}.control")).center();
+                    assert!(!looks(&stage).iter().any(|(place, _)| place.contains(at)));
+                    stage.frame(16.0, press(at, finger).concat());
+                    let about = format!("{passes} passes, arrives {arrives}, finger {finger}, {target}");
+                    assert_eq!(*one.told.borrow(), [false], "{about}");
+                    let wanted = if target == "one" { vec![] } else { vec![target] };
+                    assert_eq!(*fired.borrow(), wanted, "{about}");
+                }
+            }
+        }
+    }
+}
+
 /// The content gets longer above or below the control while it is held. A panel above its trigger grows upwards. So the
 /// control stays under the pointer, or it moves away from there, and then the press is over.
 #[test]

@@ -661,12 +661,16 @@ impl PanelState {
         if stays_wrong {
             self.hide(ctx, self.unseen.is_none() && is_as_high);
             end_presses_beside(ctx, self.layer, way);
-            // The topmost one in the layer. So a press ends there.
-            let all = ctx.viewport_rect();
-            let id = self.layer.id.with("cover");
-            let builder = UiBuilder::new().layer_id(self.layer).max_rect(all);
-            let cover = Ui::new(ctx.clone(), id, builder.accessibility_parent(self.layer.id));
-            cover.interact(all, id.with("press"), Sense::CLICK | Sense::DRAG);
+            if self.is_painted {
+                // The topmost one in the layer. So a press ends there, but only where the panel is seen.
+                let id = self.layer.id.with("cover");
+                let builder = UiBuilder::new().layer_id(self.layer).max_rect(place);
+                let cover = Ui::new(ctx.clone(), id, builder.accessibility_parent(self.layer.id));
+                cover.interact(place, id.with("press"), Sense::CLICK | Sense::DRAG);
+                in_window(ctx, |window| {
+                    window.covers.insert(self.layer, TSTransform::new(way, 1.0))
+                });
+            }
         }
     }
 
@@ -678,6 +682,9 @@ impl PanelState {
             if layer != self.layer || !stays {
                 each_shape(ctx, layer, |shape| shape.shape = Shape::Noop);
                 set_area(ctx, layer, self.picture.place, false);
+                // A hidden layer must not take the press from what stands behind it either.
+                let outside = TSTransform::new(-2.0 * ctx.viewport_rect().size(), 1.0);
+                in_window(ctx, |window| window.covers.insert(layer, outside));
             }
         }
     }
