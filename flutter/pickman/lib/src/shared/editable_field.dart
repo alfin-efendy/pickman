@@ -664,6 +664,15 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
   int? _lineEndBelow(Offset point) =>
       _lineEndAt(renderEditable.getPositionForPoint(point));
 
+  /// The offset of the line at [point] when that is empty, also behind the last line break.
+  int? _emptyLineBelow(Offset point) {
+    final TextEditingValue(:text) = editableText.textEditingValue;
+    final at = renderEditable.getPositionForPoint(point);
+    final end = at.offset == text.length ? at.offset : _lineEndAt(at);
+    final isEmpty = end == 0 || end != null && _lineEnd.hasMatch(text[end - 1]);
+    return isEmpty ? end : null;
+  }
+
   /// Selects from [base] to [extent], and nothing without the second.
   void _select(int base, [int? extent]) =>
       editableText.userUpdateTextEditingValue(
@@ -678,6 +687,7 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
 
   @override
   void onTapDown(TapDragDownDetails details) {
+    _end = null;
     _isFinger = !isMouse(details.kind);
     // On a computer the caret goes to the finger with this already.
     _before = renderEditable.hasFocus
@@ -732,8 +742,8 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
   void onDoubleTapDown(TapDragDownDetails details) {
     super.onDoubleTapDown(details);
     if (_isFinger && delegate.selectionEnabled) {
-      final end = _lineEndBelow(details.globalPosition);
-      if (end != null) _select(end);
+      _end = _lineEndBelow(details.globalPosition);
+      if (_end case final end?) _select(end);
       tools().show(doubleTap: details.globalPosition);
     }
   }
@@ -741,6 +751,10 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
   @override
   void onTripleTapDown(TapDragDownDetails details) {
     super.onTripleTapDown(details);
+    if (_isFinger && delegate.selectionEnabled) {
+      _end = _emptyLineBelow(details.globalPosition);
+      if (_end case final end?) _select(end);
+    }
     _showForFinger();
   }
 
@@ -759,6 +773,7 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
 
   @override
   void onDragSelectionUpdate(TapDragUpdateDetails details) {
+    if (_end case final end?) return _selectFrom(end, details.globalPosition);
     super.onDragSelectionUpdate(details);
     _keepLettersWhole();
   }
@@ -774,7 +789,7 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
   /// editable under the finger, Flutter would move a floating cursor that it never started.
   TextPosition? _word;
 
-  /// Where a line ends, when a long press began there and so on no word.
+  /// Where a line ends, when a long press, a second or a third tap began there and so on no word.
   int? _end;
 
   bool get _keepWord => switch (defaultTargetPlatform) {
