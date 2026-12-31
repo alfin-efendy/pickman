@@ -370,6 +370,37 @@ void main() {
       });
     }
 
+    testWidgets(
+      'a Label keeps a press when the same Switch gets a new focus node',
+      (tester) async {
+        final next = FocusNode();
+        addTearDown(next.dispose);
+        final told = <FocusNode>[];
+        Widget at(FocusNode node) => show(
+          Column(
+            // Outside the press area of the Switch itself.
+            spacing: 20,
+            children: [
+              PmLabel(text: 'Limit', control: node),
+              PmSwitch(
+                label: 'Own',
+                focusNode: node,
+                onCheckedChange: (_) => told.add(node),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpWidget(at(focus));
+        final pointer = await tester.startGesture(tester.getCenter(text));
+        await tester.pumpWidget(at(next));
+        await pointer.up();
+        await tester.pump();
+        expect(told, [next]);
+        expect(next.hasFocus, isTrue);
+        expect(focus.hasFocus, isFalse);
+      },
+    );
+
     testWidgets('a Label without a key loses it when that has another text', (
       tester,
     ) async {

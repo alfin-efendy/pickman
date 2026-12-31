@@ -88,7 +88,8 @@ class _PmLabelState extends State<PmLabel> {
     if (disabled || control?.parent == null || !control!.canRequestFocus) {
       return null;
     }
-    return (control, control.context, key == null ? text : null);
+    // The same control can get another node, just as another control can get the same one.
+    return (control.context, key == null ? text : null);
   }
 
   @override
