@@ -1017,6 +1017,45 @@ test.describe("the room of an Input Group", () => {
       })
     })
 
+    // Each ends that the Input has the focus and is out of sight. Not every browser tells of it.
+    const ends: [what: string, change: (page: Page) => Promise<unknown>, own?: Record<string, unknown>][] = [
+      ["another Input takes its place", (page) => set(page, { which: 2 })],
+      ["its fieldset is disabled", (page) => set(page, { fieldsetDisabled: true })],
+      ["it is disabled", (page) => set(page, { own: { disabled: true } })],
+      ["it is taken out of the page", (page) => part(page, "control").evaluate((it) => it.remove())],
+      [
+        "it is put in again",
+        (page) => part(page, "control").evaluate((it) => it.parentElement!.append(it)),
+        { wrapped: true },
+      ],
+      [
+        "the group is put in elsewhere",
+        (page) =>
+          part(page, "room").evaluate((it) =>
+            it.parentElement!.insertBefore(it, it.parentElement!.firstChild),
+          ),
+      ],
+      ["something else gets the focus", (page) => part(page, "other").focus()],
+      ["there is room for it", (page) => set(page, { room: "500px" })],
+      ["the Buttons go", (page) => set(page, { startButtons: icons.slice(0, 1) })],
+    ]
+    for (const [what, change, own = {}] of ends)
+      test(`the row is back when ${what}`, async ({ open }) => {
+        await open(GROUP, inRow(6, "120px", own), async (page) => {
+          const { left } = await boxOf(page, "button/One")
+          const { left: edge } = await boxOf(page, "frame")
+          await part(page, "control").focus()
+          await settle(page)
+          expect(await showsInput(page)).toBe(true)
+          expect((await boxOf(page, "button/One")).left).toBeLessThan(left - 50)
+          await change(page)
+          await settle(page)
+          await expect.poll(() => showsInput(page)).toBe(false)
+          expect((await boxOf(page, "button/One")).left - (await boxOf(page, "frame")).left).toBe(left - edge)
+          expect(await isAtRest(page)).toBe(true)
+        })
+      })
+
     test("the row is back when the Button with the focus is taken away, and stands still for the next press", async ({
       open,
     }) => {

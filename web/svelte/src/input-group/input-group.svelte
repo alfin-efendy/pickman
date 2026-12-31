@@ -1,7 +1,7 @@
 <script lang="ts">
   import "./look.css"
 
-  import type { Snippet } from "svelte"
+  import { untrack, type Snippet } from "svelte"
   import type { Attachment } from "svelte/attachments"
   import type { HTMLAttributes } from "svelte/elements"
   import { on } from "svelte/events"
@@ -95,7 +95,12 @@
     button?.focus({ preventScroll: true, focusVisible: isLined } as FocusOptions)
   })
 
+  // Not every browser tells when the Input with the focus is replaced, moved or disabled, but the Input finds it out.
   let look = () => {}
+  $effect(() => {
+    void input?.isFocused
+    untrack(() => look())
+  })
 
   /** A press on what is no control of the group is one on its Input, which keeps the focus that it has. */
   const leads: Attachment<HTMLElement> = (frame) => {
@@ -158,6 +163,11 @@
       const sight = new IntersectionObserver(show, { root: frame, threshold: 1 })
       sight.observe(control)
       observers.push(sight)
+      if (isInButtons(control)) return
+      const sizes = new ResizeObserver(show)
+      sizes.observe(frame)
+      sizes.observe(control)
+      observers.push(sizes)
     }
 
     /** While a pointer holds anything, the row stays where it is, whatever becomes of the focus. */
