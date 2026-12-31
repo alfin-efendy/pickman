@@ -1,6 +1,7 @@
 /// How the parts of an Input Group stand beside each other.
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -31,7 +32,8 @@ typedef GroupEnd = ({double padding, double gap});
 /// Where not even the paddings and the icons fit, the row is cut off at its end. What has the focus is in sight
 /// all the same: the row moves as far as that needs, at once, and stands as before when the focus has left. It
 /// does the same for what a screen reader goes to. A press of a finger or a mouse on a Button never moves it,
-/// neither while it is held nor behind it: a second press at the same place would come to another Button.
+/// neither while it is held nor behind it: a second press at the same place would come to another Button. That is
+/// so for the focus that the press itself brings, and for no other.
 class GroupRow extends MultiChildRenderObjectWidget {
   /// [before] and [behind] go outwards from the Input.
   ///
@@ -76,7 +78,12 @@ class GroupRow extends MultiChildRenderObjectWidget {
   /// For a press already on its way to a Button, or brought to one beside the point that was pressed.
   static bool allowsPress(BuildContext context, Offset point) {
     final row = context.findAncestorRenderObjectOfType<_RenderGroupRow>()!;
-    return !row._isCut || row._frame.contains(row.globalToLocal(point));
+    if (row._isCut && !row._frame.contains(row.globalToLocal(point))) {
+      return false;
+    }
+    final button = context.findAncestorRenderObjectOfType<_RenderSpot>()!;
+    row._hearPress(button, point);
+    return true;
   }
 
   @override
@@ -385,14 +392,34 @@ class _RenderGroupRow extends RenderBox
   /// What a screen reader has gone to, or the application has asked to see. It counts until the focus moves.
   _RenderSpot? _sought;
 
-  /// The pointers that went down in the frame. A Button must not move away from under one.
-  final _held = <int>{};
+  /// The pointers that went down in the frame, and where each of them is now. A Button must not move away from
+  /// under one.
+  final _held = <int, Offset>{};
 
   /// The Button that got the focus from a press, until something else brings it into sight.
   _RenderSpot? _pressed;
 
-  /// The Button at which a pointer went down last, until the frame after that has let go.
-  _RenderSpot? _aimed;
+  /// The Button that has asked in this very turn whether a press at this point counts, which it does last just
+  /// before it takes the focus for that press.
+  ({_RenderSpot button, Offset point})? _asking;
+
+  void _hearPress(_RenderSpot button, Offset point) {
+    final asking = _asking = (button: button, point: point);
+    // The focus moves at the end of this turn, behind the first of these two.
+    scheduleMicrotask(
+      () => scheduleMicrotask(() {
+        if (identical(_asking, asking)) _asking = null;
+      }),
+    );
+  }
+
+  /// Whether the focus that has come to [spot] now is that of a press on it. A pointer that is still down there
+  /// has pressed nothing yet.
+  bool _isByPress(_RenderSpot spot) => switch (_asking) {
+    (:final button, :final point) =>
+      button == spot && !_held.containsValue(point),
+    null => false,
+  };
 
   double _wantedMove() {
     if (!_isCut) {
@@ -451,14 +478,27 @@ class _RenderGroupRow extends RenderBox
 
   /// The focus has come to [spot] or has left it.
   void moveFocus(_RenderSpot spot) {
+    if (spot.hasFocus) _pressed = _isByPress(spot) ? spot : null;
     if (!_isCut) return;
-    final before = _moved;
     _sought = null;
-    if (spot.hasFocus) _pressed = _aimed;
     _follow();
-    // A list of the application has gone to where it stood before.
-    if (spot.hasFocus && _moved != before) {
-      super.showOnScreen(descendant: spot);
+    if (_held.isEmpty) _showAround();
+  }
+
+  /// Lets the lists of the application show what has the focus, where it is drawn now. With Tab they have gone to
+  /// where it stood before.
+  void _showAround() {
+    final one = _placed.where((one) {
+      final child = one.child;
+      return child is _RenderSpot && child.hasFocus;
+    }).firstOrNull;
+    if (!_isCut || one == null || one.child == _pressed) return;
+    final (:near, :far) = _boundsOf(one);
+    final own = (one.child.parentData! as _GroupData).offset & one.size;
+    final line = (far - near - own.width) / 2;
+    // The second counts where there is no room for the focus line.
+    for (final part in [own.inflate(line), own]) {
+      super.showOnScreen(rect: part.intersect(Offset.zero & size));
     }
   }
 
@@ -499,6 +539,20 @@ class _RenderGroupRow extends RenderBox
       at = at.parent;
     }
     if (at is _RenderSpot) seek(at);
+    if (_isCut && descendant != null) {
+      // What the frame cuts off is not to be seen, however far a list goes.
+      final Rect(:left, :top, :right, :bottom) = MatrixUtils.transformRect(
+        descendant.getTransformTo(this),
+        rect ?? descendant.paintBounds,
+      );
+      rect = Rect.fromLTRB(
+        clampDouble(left, 0, size.width),
+        top,
+        clampDouble(right, 0, size.width),
+        bottom,
+      );
+      descendant = this;
+    }
     super.showOnScreen(
       descendant: descendant,
       rect: rect,
@@ -517,40 +571,26 @@ class _RenderGroupRow extends RenderBox
   void detach() {
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
     _held.clear();
-    _aimed = null;
     super.detach();
-  }
-
-  /// The Button at [place], or beside it: between two of them the press comes to the nearest one.
-  _RenderSpot? _buttonAt(Offset place) {
-    double far(RenderBox child) {
-      final own = (child.parentData! as _GroupData).offset & child.size;
-      return math.max(own.left - place.dx, place.dx - own.right);
-    }
-
-    _RenderSpot? nearest;
-    for (final (:child, size: _, from: _) in _placed) {
-      if (child is! _RenderSpot || child == firstChild) continue;
-      if (nearest == null || far(child) < far(nearest)) nearest = child;
-    }
-    return nearest;
   }
 
   void _onPointer(PointerEvent event) {
     if (event is PointerDownEvent) {
-      if (!hasSize) return;
-      final place = globalToLocal(event.position);
-      if (!size.contains(place)) return;
-      _held.add(event.pointer);
-      _aimed = _buttonAt(place);
+      if (!hasSize || !size.contains(globalToLocal(event.position))) return;
+      _held[event.pointer] = event.position;
+    } else if (!_held.containsKey(event.pointer)) {
+      return;
+    } else if (event is PointerMoveEvent) {
+      _held[event.pointer] = event.position;
     } else if (event is PointerUpEvent || event is PointerCancelEvent) {
-      if (!_held.remove(event.pointer) || _held.isNotEmpty) return;
+      _held.remove(event.pointer);
+      if (_held.isNotEmpty || !_isCut) return;
       // Not at once: what the pointer let go of is asked only after this where it stands, and gets the focus
       // only then.
-      if (!_isCut) return;
+      final before = _moved;
       markNeedsLayout();
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (_held.isEmpty) _aimed = null;
+        if (attached && _held.isEmpty && _moved != before) _showAround();
       });
     }
   }

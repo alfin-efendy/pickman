@@ -66,6 +66,9 @@ class PmInputGroup extends StatefulWidget {
 class _PmInputGroupState extends State<PmInputGroup> {
   final _input = GroupedInput();
 
+  /// The order of Tab in the group.
+  final _order = ReadingOrderTraversalPolicy();
+
   @override
   void dispose() {
     _input.dispose();
@@ -85,7 +88,7 @@ class _PmInputGroupState extends State<PmInputGroup> {
     final hasEndButtons = endButtons.isNotEmpty;
     final texts = [?start, ?end];
 
-    return Part(
+    final frame = Part(
       'frame',
       child: TextFrame(
         input: _input,
@@ -174,6 +177,8 @@ class _PmInputGroupState extends State<PmInputGroup> {
         ),
       ),
     );
+    // Flutter sorts by places, and what the row has moved out of the frame would mix with what stands beside it.
+    return FocusTraversalGroup(policy: _order, child: frame);
   }
 
   /// A text without a letter is none.

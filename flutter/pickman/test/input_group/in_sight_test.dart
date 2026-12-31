@@ -9,7 +9,8 @@ import 'package:pickman/pickman.dart';
 import 'package:pickman/src/shared/panel.dart';
 import 'package:pickman/src/theme/press_reach.dart';
 
-import '../popover/application.dart' show Setting, SettingState, light;
+import '../popover/application.dart'
+    show Setting, SettingState, focusedNow, light;
 import '../shared/stage.dart';
 import 'input_group_test.dart'
     show button, hasFocus, icon, inputGroup, limit, show;
@@ -261,21 +262,125 @@ void main() {
             order,
             reason: why,
           );
-          String? focused() {
-            final at = FocusManager.instance.primaryFocus!.context!;
-            return at.findAncestorWidgetOfExactType<PmButton>()?.label ??
-                at.findAncestorWidgetOfExactType<PmInput>()?.label;
-          }
-
           final seen = <String?>[];
           for (var step = 0; step < 8; step++) {
             await tab(tester);
-            seen.add(focused());
+            seen.add(focusedNow());
           }
           expect(seen, [...order, 'Outside'], reason: why);
         }
       }
       semantics.dispose();
+    });
+
+    testBoth('Tab goes through the whole group before what stands beside it, '
+        'and back', (tester) async {
+      // What Tab comes to, twice around.
+      Future<void> expectOrder(
+        List<String> order,
+        String why, {
+        required bool isBack,
+      }) async {
+        if (isBack) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        final seen = <String?>[];
+        for (var step = 0; step < order.length * 2; step++) {
+          await tab(tester);
+          seen.add(focusedNow());
+        }
+        if (isBack) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        final once = isBack ? order.reversed.toList() : order;
+        expect(seen, [...once, ...once], reason: '$why, back: $isBack');
+      }
+
+      for (final start in [0, 3, 6]) {
+        for (final width in [60.0, 120.0, 208.0, 400.0]) {
+          final own = [...names]..insert(start, 'Daily limit');
+          final others = ['c0', 'c1', 'c2', 'c3', 'c4', 'Other limit'];
+          for (final (row, order) in [
+            (
+              [
+                const PmButton(label: 'Before'),
+                SizedBox(
+                  width: width,
+                  child: six(start: start),
+                ),
+                const PmButton(label: 'After'),
+              ],
+              ['Before', ...own, 'After'],
+            ),
+            // Two groups that both move.
+            (
+              [
+                SizedBox(
+                  width: width,
+                  child: six(start: start),
+                ),
+                SizedBox(
+                  width: 120,
+                  child: PmInputGroup(
+                    input: const PmInput(label: 'Other limit', value: '1'),
+                    startButtons: [
+                      for (final name in others.take(5)) small(name),
+                    ],
+                  ),
+                ),
+              ],
+              [...own, ...others],
+            ),
+          ]) {
+            for (final isBack in [false, true]) {
+              await tester.pumpWidget(const SizedBox());
+              await tester.pumpWidget(
+                show(Row(children: row), width: 800, direction: direction),
+              );
+              await expectOrder(
+                order,
+                '$start at the start, $width wide',
+                isBack: isBack,
+              );
+            }
+          }
+        }
+      }
+    });
+
+    testBoth('Tab goes on in the group from a panel of one of its Buttons', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        show(
+          Row(
+            children: [
+              SizedBox(
+                width: 120,
+                child: PmInputGroup(
+                  input: limit,
+                  endButtons: [
+                    small('b0'),
+                    small('b1'),
+                    small('b2'),
+                    const Setting(name: 'More'),
+                    small('b4'),
+                  ],
+                ),
+              ),
+              const PmButton(label: 'After'),
+            ],
+          ),
+          width: 540,
+          direction: direction,
+        ),
+      );
+      await tabTo(tester, 'More');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      final seen = [focusedNow()];
+      for (var step = 0; step < 4; step++) {
+        await tab(tester);
+        await tester.pumpAndSettle();
+        seen.add(focusedNow());
+      }
+      expect(seen, ['Reset', 'Apply', 'b4', 'After', 'Daily limit']);
     });
 
     testBoth('draws nothing outside of the frame', (tester) async {
@@ -635,6 +740,210 @@ void main() {
     }
   });
 
+  group('a press that is over is no reason to leave the row where it is', () {
+    for (final kind in [
+      PointerDeviceKind.touch,
+      PointerDeviceKind.mouse,
+      PointerDeviceKind.stylus,
+    ]) {
+      for (final direction in TextDirection.values) {
+        for (final (start, name) in [(0, 'b5'), (6, 'b5'), (3, 'b3')]) {
+          for (final (end, isPress) in [
+            ('counts', true),
+            ('is cancelled', false),
+            ('ends elsewhere', false),
+          ]) {
+            testWidgets('one on $name with $start at the start, in a row that '
+                'has room, that $end: ${kind.name}, ${direction.name}', (
+              tester,
+            ) async {
+              final other = FocusNode();
+              addTearDown(other.dispose);
+              Widget at(double width) => show(
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    six(start: start),
+                    PmButton(label: 'Other', focusNode: other),
+                  ],
+                ),
+                width: width,
+                direction: direction,
+              );
+              await tester.pumpWidget(at(400));
+              final finger = await tester.startGesture(
+                tester.getCenter(button(name)),
+                kind: kind,
+              );
+              await tester.pump(ms160);
+              if (end == 'ends elsewhere') {
+                await finger.moveTo(const Offset(5, 5));
+              }
+              end == 'is cancelled' ? await finger.cancel() : await finger.up();
+              await tester.pumpAndSettle();
+              expect(told, isPress ? [name] : isEmpty);
+              other.requestFocus();
+              await tester.pumpAndSettle();
+              await tester.pumpWidget(at(120));
+              await tabTo(tester, name);
+              expectWhole(tester, name);
+              await tester.pumpAndSettle();
+              expectWhole(tester, name);
+            });
+          }
+        }
+      }
+    }
+
+    testWidgets('one on the Input, in a row that has room', (tester) async {
+      Widget at(double width) => show(six(start: 6), width: width);
+      await tester.pumpWidget(at(400));
+      await tester.tap(find.byType(PmInput));
+      await tester.pumpAndSettle();
+      expect(hasFocus(tester), isTrue);
+      await tester.pumpWidget(at(120));
+      expect(from(tester, find.byType(EditableText)), inInclusiveRange(0, 119));
+      await tabTo(tester, 'b5', isBack: true);
+      expectWhole(tester, 'b5');
+    });
+
+    testWidgets('while it is held, for a focus that the application moves', (
+      tester,
+    ) async {
+      final own = FocusNode();
+      addTearDown(own.dispose);
+      await tester.pumpWidget(
+        show(
+          PmInputGroup(
+            input: limit,
+            endButtons: [
+              for (final name in names)
+                name == 'b2'
+                    ? PmButton(
+                        label: name,
+                        focusNode: own,
+                        icon: icon,
+                        size: PmButtonSize.iconSm,
+                        onPress: () => told.add(name),
+                      )
+                    : small(name),
+            ],
+          ),
+          width: 120,
+        ),
+      );
+      final finger = await tester.startGesture(
+        tester.getRect(inputGroup).centerLeft + const Offset(116, 0),
+      );
+      for (final isMoved in [false, true]) {
+        await tester.pump(ms160);
+        if (isMoved) await finger.moveBy(const Offset(1, 0));
+        // In the turn in which the Button looks where the finger is.
+        tester.binding.addPostFrameCallback((_) => own.requestFocus());
+        await tester.pump(ms16);
+        expect(focusedNow(), 'b2');
+        expect(from(tester, button('b2')), 113, reason: 'held');
+        if (!isMoved) {
+          own.unfocus();
+          await tester.pump();
+        }
+      }
+      await finger.moveTo(const Offset(5, 5));
+      await finger.up();
+      await tester.pump();
+      expect(told, isEmpty);
+      expectWhole(tester, 'b2');
+    });
+  });
+
+  group('of two fingers', () {
+    for (final (what, second) in [
+      ('another Button', 'b0'),
+      ('the same Button', 'b2'),
+      ('the Input', 'Daily limit'),
+    ]) {
+      for (final (how, isCancelled) in [
+        ('is cancelled', true),
+        ('lets go', false),
+      ]) {
+        for (final inList in [false, true]) {
+          testWidgets('the one on $what $how, and the first one presses its '
+              'Button, which stays where it is'
+              '${inList ? ', in a list' : ''}', (tester) async {
+            final row = six();
+            await tester.pumpWidget(
+              show(
+                inList ? SingleChildScrollView(child: row) : row,
+                width: 120,
+              ),
+            );
+            final frame = tester.getRect(inputGroup);
+            final cut = frame.centerLeft + const Offset(116, 0);
+            final place = second == 'Daily limit'
+                ? frame.centerLeft + const Offset(8, 0)
+                : tester.getRect(button(second)).centerLeft +
+                      const Offset(4, 0);
+            final first = await tester.startGesture(cut);
+            await tester.pump(ms160);
+            final other = await tester.startGesture(place);
+            await tester.pump(ms160);
+            isCancelled ? await other.cancel() : await other.up();
+            await tester.pump(ms160);
+            expect(from(tester, button('b2')), 113);
+            told.clear();
+            await first.up();
+            await tester.pumpAndSettle();
+            expect(told, ['b2']);
+            expect(focusedNow(), 'b2');
+            expect(from(tester, button('b2')), 113);
+            // So another tap at the same place comes to the same one.
+            await tester.tapAt(cut);
+            await tester.pumpAndSettle();
+            expect(told, ['b2', 'b2']);
+            expect(from(tester, button('b2')), 113);
+          });
+        }
+      }
+    }
+
+    testWidgets('the first one is cancelled, and the second one presses its '
+        'Button, which stays where it is', (tester) async {
+      await tester.pumpWidget(show(six(), width: 120));
+      final frame = tester.getRect(inputGroup);
+      final first = await tester.startGesture(tester.getCenter(button('b0')));
+      final other = await tester.startGesture(
+        frame.centerLeft + const Offset(116, 0),
+      );
+      await tester.pump(ms160);
+      await first.cancel();
+      await tester.pump(ms160);
+      await other.up();
+      await tester.pumpAndSettle();
+      expect(told, ['b2']);
+      expect(from(tester, button('b2')), 113);
+    });
+  });
+
+  testWidgets('a press that Flutter tells only later leaves the row where it '
+      'is too', (tester) async {
+    await tester.pumpWidget(
+      show(
+        // It waits for a second tap before it lets the first one go to the Button.
+        GestureDetector(onDoubleTap: () {}, child: six()),
+        width: 120,
+      ),
+    );
+    final cut = tester.getRect(inputGroup).centerLeft + const Offset(116, 0);
+    await tester.tapAt(cut);
+    await tester.pump();
+    expect(told, isEmpty);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(told, ['b2']);
+    expect(focusedNow(), 'b2');
+    expect(from(tester, button('b2')), 113);
+  });
+
   group('a screen reader', () {
     SemanticsNode nodeOf(WidgetTester tester, String name) =>
         allAnnounced(tester).firstWhere(
@@ -742,9 +1051,11 @@ void main() {
         expect(seen, [16, 29, 73, 117, 161]);
         expect(scroller(tester).getSemanticsData().scrollExtentMax, 161);
         expect(can(back), isTrue);
-        while (can(back)) {
+        for (var at = seen.last; can(back);) {
           await act(tester, scroller(tester), back);
-          expect(seen.length, lessThan(9));
+          final now = rest.first - places(tester).first;
+          expect(now, lessThan(at), reason: 'each step goes back');
+          at = now;
         }
         expect(places(tester), rest);
         semantics.dispose();
@@ -886,6 +1197,197 @@ void main() {
         final own = tester.getRect(button(name));
         expect(own.left, greaterThanOrEqualTo(list.left), reason: name);
         expect(own.right, lessThanOrEqualTo(list.right), reason: name);
+      }
+    });
+  });
+
+  group('a list around it shows the Button with its focus line, and no more '
+      'than the frame of the group,', () {
+    late ScrollController scroll;
+    setUp(() {
+      scroll = ScrollController();
+      addTearDown(scroll.dispose);
+    });
+
+    /// The group in a list that is as wide as [room], with something before it and behind it.
+    Widget inList({
+      required double room,
+      double width = 120,
+      double before = 0,
+      int start = 0,
+      Set<String> disabled = const {},
+      TextDirection direction = TextDirection.ltr,
+    }) => show(
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SingleChildScrollView(
+            controller: scroll,
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                SizedBox(width: before),
+                SizedBox(
+                  width: width,
+                  child: six(start: start, disabled: disabled),
+                ),
+                const SizedBox(width: 900),
+              ],
+            ),
+          ),
+          const PmButton(label: 'Outside'),
+        ],
+      ),
+      width: room,
+      direction: direction,
+    );
+
+    Rect list(WidgetTester tester) =>
+        tester.getRect(find.byType(SingleChildScrollView).first);
+
+    /// [line] is how far the focus line reaches out of the Button.
+    void expectInList(WidgetTester tester, String name, {double line = 4}) {
+      final own = tester.getRect(button(name));
+      final Rect(:left, :right) = list(tester);
+      expect(own.left - line, greaterThanOrEqualTo(left), reason: name);
+      expect(own.right + line, lessThanOrEqualTo(right), reason: name);
+      expectWhole(tester, name);
+    }
+
+    for (final direction in TextDirection.values) {
+      for (final start in [0, 3, 6]) {
+        for (final (room, before, line) in [
+          (120.0, 0.0, 4.0),
+          (120.0, 300.0, 4.0),
+          (80.0, 0.0, 4.0),
+          // Room for the Button, and none for its line.
+          (42.0, 0.0, 0.0),
+        ]) {
+          testWidgets('$room wide, with $before before the group and $start '
+              'Buttons at the start, ${direction.name}', (tester) async {
+            for (final disabled in [
+              const <String>{},
+              {'b1', 'b2', 'b3', 'b4'},
+            ]) {
+              await tester.pumpWidget(const SizedBox());
+              await tester.pumpWidget(
+                inList(
+                  room: room,
+                  before: before,
+                  start: start,
+                  disabled: disabled,
+                  direction: direction,
+                ),
+              );
+              final stops = [
+                for (final name in names)
+                  if (!disabled.contains(name)) name,
+              ];
+              for (final name in stops) {
+                await tabTo(tester, name);
+                expectInList(tester, name, line: line);
+              }
+              await tabTo(tester, 'Outside');
+              for (final name in stops.reversed) {
+                await tabTo(tester, name, isBack: true);
+                expectInList(tester, name, line: line);
+              }
+            }
+          });
+        }
+      }
+    }
+
+    testWidgets('where the Button is wider than the frame', (tester) async {
+      await tester.pumpWidget(inList(room: 36, width: 36, before: 200));
+      for (final name in names) {
+        await tabTo(tester, name);
+        expect(scroll.offset, 200, reason: name);
+      }
+      await tabTo(tester, 'Outside');
+      for (final name in names.reversed) {
+        await tabTo(tester, name, isBack: true);
+        expect(scroll.offset, 200, reason: 'back at $name');
+      }
+    });
+
+    testWidgets('in one that scrolls down', (tester) async {
+      await tester.pumpWidget(
+        show(
+          SizedBox(
+            height: 60,
+            child: SingleChildScrollView(
+              controller: scroll,
+              child: Column(
+                children: [
+                  const SizedBox(height: 500),
+                  six(),
+                  const SizedBox(height: 500),
+                  const PmButton(label: 'Outside'),
+                ],
+              ),
+            ),
+          ),
+          width: 120,
+        ),
+      );
+      void expectFrame(String name) {
+        final own = tester.getRect(inputGroup);
+        final Rect(:top, :bottom) = list(tester);
+        expect(own.top, greaterThanOrEqualTo(top), reason: name);
+        expect(own.bottom, lessThanOrEqualTo(bottom), reason: name);
+        expectWhole(tester, name);
+      }
+
+      await tabTo(tester, 'b0');
+      expectFrame('b0');
+      await tabTo(tester, 'b4');
+      expectFrame('b4');
+      await tabTo(tester, 'Outside');
+      await tabTo(tester, 'b5', isBack: true);
+      expectFrame('b5');
+    });
+
+    testWidgets('and one that a held finger has kept out of sight, once it '
+        'lets go', (tester) async {
+      await tester.pumpWidget(
+        inList(room: 120, disabled: {'b1', 'b2', 'b3', 'b4'}),
+      );
+      final finger = await tester.startGesture(tester.getCenter(button('b0')));
+      await tester.pump(ms160);
+      await tabTo(tester, 'b0');
+      final place = tester.getRect(button('b0'));
+      await tab(tester);
+      expect(focusedNow(), 'b5');
+      expect(from(tester, button('b0')), 25, reason: 'held');
+      expect(tester.getRect(button('b0')).left, lessThan(place.left));
+      // As far as Flutter goes for the end of b5, at 285.
+      expect(scroll.offset, 285 - 120);
+      await finger.cancel();
+      await tester.pump();
+      expectInList(tester, 'b5');
+    });
+
+    testWidgets('and nothing for a press, which moves neither', (tester) async {
+      await tester.pumpWidget(inList(room: 100));
+      final place = tester.getRect(button('b1'));
+      expect(place.right, list(tester).right + 9);
+      await tester.tapAt(place.centerLeft + const Offset(4, 0));
+      await tester.pumpAndSettle();
+      expect(told, ['b1']);
+      expect(focusedNow(), 'b1');
+      expect(tester.getRect(button('b1')), place);
+    });
+
+    testWidgets('and the Input without going past the frame', (tester) async {
+      for (final start in [0, 6]) {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(inList(room: 120, before: 200, start: start));
+        scroll.jumpTo(200);
+        await tester.pump();
+        await focusInput(tester);
+        await tester.pumpAndSettle();
+        expect(scroll.offset, 200, reason: '$start at the start');
       }
     });
   });
