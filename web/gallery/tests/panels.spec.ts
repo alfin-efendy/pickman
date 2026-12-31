@@ -943,19 +943,22 @@ test.describe("the place of a panel", () => {
           expect(near(edges[one], edge), `${name}: ${edges[one]} to the ${one}`).toBe(true)
       })
     }
-    // 205 are left beside the trigger. Both lengths count when it is asked whether that holds the panel.
-    for (const [width, side] of [
-      [205 - 32 - offset - edge, "right"],
-      [205 - 32 - offset - edge + 2, "left"],
+    // Both lengths count when it is asked whether the room beside the trigger holds the panel. How wide the trigger is
+    // depends on the letters of the system, so that room is measured: the first panel fits to the pixel.
+    for (const [more, side] of [
+      [0, "right"],
+      [2, "left"],
     ] as const)
-      await open("a-popover", { window: WINDOW, with: { side: "right", left: 300, width } }, async (page) => {
+      await open("a-popover", { window: WINDOW, with: { side: "right", left: 300 } }, async (page) => {
+        const room = WINDOW.width - (await boxOf(page, "control")).right
+        const width = Math.floor(room - 32 - offset - edge) + more
         const lengths = `.pm-popover { --pm-panel-edge: ${edge}px !important }
           .pm-popover-panel { --pm-panel-offset: ${offset}px !important }`
         await page.addStyleTag({ content: lengths })
-        await set(page, { open: true })
+        await set(page, { open: true, width })
         await settle(page)
         const { side: found, distance } = await placeOf(page)
-        expect([found, near(distance, offset)], `${width}: ${distance}`).toEqual([side, true])
+        expect([found, near(distance, offset)], `${width} in ${room}: ${distance}`).toEqual([side, true])
       })
   })
 

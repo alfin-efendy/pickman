@@ -397,6 +397,9 @@ Input and Textarea stand on two parts of `web/svelte/src/shared/`, and so do Inp
 - A server cannot count the elements at an end, so there each Button tells itself through the `join` of its Field scope. What
   is no control of the kit is not counted before the scripts run. A Button before the Input is drawn anew when they come, and
   the group gives its successor the focus that it had.
+- Chromium on Linux draws letters in whole pixels, unless a zoom or the screen scales them. So a text is some pixels wider
+  or narrower there than on Windows, and has another width under a zoom. The kit measures it as it is drawn, and a test
+  measures the Button that it counts from instead of writing its width down.
 - What a `ResizeObserver` does may not change the size of what it watches: the browser tells of an error of the page then.
   So the ellipsis alone lies over the letters, and asks for no room.
 - `field.spec.ts` and `input-group.spec.ts` run in three browsers. `fields-told.spec.ts` holds the tree for screen readers,

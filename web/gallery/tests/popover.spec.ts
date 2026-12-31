@@ -669,6 +669,13 @@ test.describe("one press and one key close one panel", () => {
     open,
     browserName,
   }) => {
+    // Whether a click gives a button of HTML the focus is up to the browser. Safari gives it none, and WebKit does so on
+    // some systems. A page without a panel tells which this one is.
+    const takesFocus = await open("a-popover", { window: WINDOW, with: {} }, async (page) => {
+      await press(page, "plain")
+      return (await focusedPart(page)) === "plain"
+    })
+    if (browserName !== "webkit") expect(takesFocus).toBe(true)
     await open("a-popover", { window: WINDOW, with: {} }, async (page) => {
       await opened(page)
       await press(page, "plain")
@@ -678,8 +685,7 @@ test.describe("one press and one key close one panel", () => {
         ["onPress", false],
         ["onOther", "plain"],
       ])
-      // Safari gives a button of HTML no focus on a click.
-      expect(await focusedPart(page)).toBe(browserName === "webkit" ? "control" : "plain")
+      expect(await focusedPart(page)).toBe(takesFocus ? "plain" : "control")
     })
   })
 
