@@ -1,6 +1,7 @@
 // One example of the gallery alone in its window, with the steps that lead to its picture. The
 // pictures and the three sweeps all look at an example this way.
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
@@ -90,6 +91,8 @@ class Alone {
     EditableText.debugDeterministicCursor = true;
     addTearDown(() => EditableText.debugDeterministicCursor = false);
 
+    _fillClipboard(tester);
+
     final alone = Alone._(tester, example, contract ?? noContract);
     await tester.pumpWidget(
       RepaintBoundary(
@@ -108,6 +111,21 @@ class Alone {
     await alone.stage.draw();
     await alone._settle();
     return alone;
+  }
+
+  /// There is a text in the clipboard. In a test the system would never answer whether there is one, and the
+  /// toolbar of a text field waits for that. Every other question goes where it went before.
+  static void _fillClipboard(WidgetTester tester) {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final MethodChannel(:name, :codec) = SystemChannels.platform;
+    messenger.setMockMessageHandler(
+      name,
+      (message) async => switch (codec.decodeMethodCall(message).method) {
+        'Clipboard.hasStrings' => codec.encodeSuccessEnvelope({'value': true}),
+        _ => messenger.delegate.send(name, message),
+      },
+    );
+    addTearDown(() => messenger.setMockMessageHandler(name, null));
   }
 
   /// Takes the steps of the example and lets its motion end. A part that the last step holds down

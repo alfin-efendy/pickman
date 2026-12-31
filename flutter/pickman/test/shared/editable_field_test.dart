@@ -691,8 +691,7 @@ void _both(String component, Finder control, Make make) => group(component, () {
 
       for (final readOnly in [false, true]) {
         testWidgets(
-          'a long press selects a word, without handles and without a toolbar, '
-          '$how${readOnly ? ' and read only' : ''}',
+          'a long press selects a word, $how${readOnly ? ' and read only' : ''}',
           (tester) async {
             await begin(tester, readOnly: readOnly);
             await tester.longPressAt(tester.letterAt(9.5));

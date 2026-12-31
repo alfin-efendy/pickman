@@ -1,0 +1,623 @@
+/// The handles and the toolbar of a text field: what brings them, what they do, and what takes them away.
+library;
+
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import 'selection_deeds.dart';
+import 'selection_drag.dart';
+import 'selection_layer.dart';
+import 'selection_system_menu.dart';
+import 'selection_toolbar.dart';
+
+/// What [SelectionTools] are drawn with. Its caller takes all of it from its look file.
+typedef SelectionToolsLook = ({
+  double handleSize,
+  Color handleFill,
+
+  /// Between the selection and the toolbar.
+  double toolbarOffset,
+  SelectionToolbarLook toolbar,
+});
+
+/// Stands around the [EditableText] in [child], and shows two handles and a toolbar for what a finger or a pen
+/// has selected there. They stand in the overlay of the whole application and belong to the field: a press on
+/// them takes no focus and is none outside of it.
+///
+/// The gestures of the field call [SelectionToolsState.show] and [SelectionToolsState.hide]. All else that takes
+/// them away it finds out by itself: a tap elsewhere, a mouse, a key, another selection, the focus that goes.
+/// While a finger is on the text or on a handle, and while something around the text scrolls, there is no toolbar.
+///
+/// On an iPhone that has a menu of its own for this, that stands in for the toolbar, unless the text is read
+/// only.
+class SelectionTools extends StatefulWidget {
+  const SelectionTools({
+    super.key,
+    required this.look,
+    required this.editable,
+    required this.surface,
+    required this.text,
+    required this.hasFocus,
+    required this.readOnly,
+    required this.isObscured,
+    required this.child,
+  });
+
+  final SelectionToolsLook look;
+  final GlobalKey<EditableTextState> editable;
+
+  /// All that hears a press for the text.
+  final GlobalKey surface;
+
+  final TextEditingController text;
+
+  /// Whether the field has the focus and is not disabled. Without it nothing is there.
+  final bool hasFocus;
+
+  final bool readOnly;
+
+  /// Whether the text is a password, which nobody takes out of the field.
+  final bool isObscured;
+
+  final Widget child;
+
+  @override
+  State<SelectionTools> createState() => SelectionToolsState();
+}
+
+class SelectionToolsState extends State<SelectionTools> {
+  final _portal = OverlayPortalController();
+
+  /// Whether a finger has brought them and nothing has taken them away since.
+  var _isOn = false;
+
+  /// Whether the toolbar belongs to them, also while it is not to be seen.
+  var _hasToolbar = false;
+
+  late final _deeds = SelectionDeeds(
+    () => widget.editable.currentState,
+    onAnswer: _answered,
+  );
+
+  /// Whether it is known what can be pasted. No button comes later, under the finger.
+  bool get _isKnown => widget.readOnly || _deeds.clipboard.isKnown;
+
+  /// What the layer saw last. Null until it has looked.
+  SelectionView? _view;
+
+  /// The fingers on the text.
+  final _fingers = <int>{};
+
+  late var _value = widget.text.value;
+  TextSelection get _selection => _value.selection;
+
+  /// What scrolls the text: the field itself, and everything around it.
+  List<ScrollableState> _around = const [];
+  List<ScrollPosition> _scrolls = const [];
+
+  /// Whether the system has a menu for this, which then stands in for the toolbar. It has none for a text that
+  /// is read only.
+  bool get _usesSystemMenu => _hasSystemMenu && !widget.readOnly;
+  var _hasSystemMenu = false;
+
+  late final _systemMenu = SelectionSystemMenu(
+    onGone: () {
+      // It may have copied something.
+      _deeds.clipboard.ask();
+      hideToolbar();
+    },
+  );
+
+  /// Whether the toolbar is there, or would be if it were not for a finger or a scroll.
+  bool get hasToolbar => _isOn && _hasToolbar;
+
+  bool get _hasSelection => _selection.isValid && !_selection.isCollapsed;
+
+  bool get _showsToolbar =>
+      hasToolbar &&
+      _isKnown &&
+      _fingers.isEmpty &&
+      !_drag.isDragging &&
+      !_scrolls.any((one) => one.isScrollingNotifier.value) &&
+      (_view == null || _view!.around != null) &&
+      _canAct.isNotEmpty;
+
+  /// What can act on the text now.
+  List<SelectionDeed> get _canAct => _deeds.on(
+    _value,
+    readOnly: widget.readOnly,
+    isObscured: widget.isObscured,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    widget.text.addListener(_textChanged);
+    _watchClipboard();
+  }
+
+  void _watchClipboard() =>
+      _deeds.clipboard.isOn = widget.hasFocus && !widget.readOnly;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _around = [
+      for (
+        var scroll = Scrollable.maybeOf(context);
+        scroll != null;
+        scroll = Scrollable.maybeOf(scroll.context)
+      )
+        scroll,
+    ];
+    if (_isOn) _watchScrolls();
+    _hasSystemMenu = SystemContextMenu.isSupported(context);
+  }
+
+  @override
+  void didUpdateWidget(SelectionTools before) {
+    super.didUpdateWidget(before);
+    if (!widget.hasFocus && before.hasFocus) leave();
+    if (widget.readOnly != before.readOnly ||
+        widget.isObscured != before.isObscured) {
+      _deeds.turns.leave();
+    }
+    // The menu of the system needs the keyboard too, which comes back with the next frame when a text is not
+    // read only any more. The answer comes after that.
+    _watchClipboard();
+  }
+
+  @override
+  void dispose() {
+    widget.text.removeListener(_textChanged);
+    _stop();
+    FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
+    for (final pointer in _fingers) {
+      GestureBinding.instance.pointerRouter.removeRoute(pointer, _onFinger);
+    }
+    _deeds.clipboard.isOn = false;
+    _systemMenu.dispose();
+    _drag.dispose();
+    super.dispose();
+  }
+
+  /// Draws itself again, as soon as that may be.
+  void _change() {
+    if (!mounted) return;
+    void draw() {
+      if (!mounted) return;
+      // A portal cannot come or go while the page is built.
+      if (_portal.isShowing != _isOn) _isOn ? _portal.show() : _portal.hide();
+      setState(() {});
+    }
+
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance
+        ..addPostFrameCallback((_) => draw())
+        ..ensureVisualUpdate();
+    } else {
+      draw();
+    }
+  }
+
+  /// A finger has selected something, or wants the toolbar at the caret.
+  void show({Offset? doubleTap}) {
+    _second = doubleTap;
+    _waitForThird();
+    final wasOn = _isOn;
+    _isOn = _hasToolbar = true;
+    // A finger that is on a handle meant the selection before.
+    _drag.stop();
+    if (!wasOn) {
+      _view = null;
+      FocusManager.instance.addEarlyKeyEventHandler(_onKey);
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+    }
+    _watchScrolls();
+    _deeds.clipboard.ask();
+    _answered();
+    // The field asks for the focus with the same gesture, and may not get it.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _isOn && !widget.hasFocus) hide();
+    });
+  }
+
+  /// Takes the handles and the toolbar away. The selection stays.
+  void hide() {
+    if (!_isOn) return;
+    _stop();
+    _change();
+  }
+
+  /// Takes only the toolbar away.
+  void hideToolbar() {
+    if (!hasToolbar) return;
+    if (!_hasSelection) return hide();
+    _hasToolbar = false;
+    _systemMenu.hide();
+    _change();
+  }
+
+  void _stop() {
+    if (!_isOn) return;
+    _isOn = _hasToolbar = false;
+    _second = null;
+    _series?.cancel();
+    _drag.stop();
+    _deeds.turns.next();
+    _elsewhere.clear();
+    _onTools.clear();
+    _systemMenu.hide();
+    if (!_isEscapeDown) {
+      FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
+    }
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+    for (final scroll in _scrolls) {
+      scroll.isScrollingNotifier.removeListener(_change);
+    }
+    _scrolls = const [];
+  }
+
+  /// The field has lost the focus.
+  void leave() {
+    _deeds.turns.leave();
+    hide();
+  }
+
+  /// The application has set another text.
+  void replaced() => _deeds.turns.leave();
+
+  /// It is known what the clipboard holds, or it is asked anew.
+  void _answered() {
+    // At a caret where nothing can act there is nothing to take away again.
+    if (_isOn && _isKnown && !_hasSelection && _canAct.isEmpty) return hide();
+    _change();
+  }
+
+  void _watchScrolls() {
+    for (final scroll in _scrolls) {
+      scroll.isScrollingNotifier.removeListener(_change);
+    }
+    _scrolls = [
+      for (final scroll in _around) scroll.position,
+      if (widget.editable.currentState?.renderEditable.offset
+          case final ScrollPosition own)
+        own,
+    ];
+    for (final scroll in _scrolls) {
+      scroll.isScrollingNotifier.addListener(_change);
+    }
+  }
+
+  /// The text or what is selected of it has changed, by the user or by the application.
+  void _textChanged() {
+    final TextEditingValue(text: textBefore, selection: before) = _value;
+    _value = widget.text.value;
+    if (_value.text != textBefore ||
+        _selection.start != before.start ||
+        _selection.end != before.end) {
+      // A finger that is only resting on a handle meant the old text and selection. An actual drag goes on.
+      if (_isOn && !_drag.isDragging) _drag.stop();
+      _deeds.turns.next();
+    }
+    if (_isOn && !_hasSelection) {
+      final isSameCaret =
+          before.isCollapsed && before.extentOffset == _selection.extentOffset;
+      if (!isSameCaret) return hide();
+    }
+    // The actions for a screen reader change too.
+    _change();
+  }
+
+  // The pointers.
+
+  /// Where each finger went down that is neither on the text nor on what belongs to it.
+  final _elsewhere = <int, Offset>{};
+
+  /// The pointers on the handles and on the toolbar.
+  final _onTools = <int>{};
+
+  // Flutter counts from the second up to the third down. On a handle it gets that down only on release,
+  // so remember one that arrived in time. The double tap itself can be recognised before or after its up.
+  Offset? _second;
+  Timer? _series;
+  int? _third;
+  bool get wasThirdTap => _wasThirdTap;
+  var _wasThirdTap = false;
+
+  void _waitForThird() {
+    _series?.cancel();
+    if (_second != null && _fingers.isEmpty) {
+      _series = Timer(kDoubleTapTimeout, () => _second = null);
+    }
+  }
+
+  /// A pointer goes down on the field.
+  void goDown(PointerDownEvent event) {
+    _wasThirdTap = event.pointer == _third;
+    _second = null;
+    if (isMouse(event.kind)) return hide();
+    if (!_fingers.add(event.pointer)) return;
+    GestureBinding.instance.pointerRouter.addRoute(event.pointer, _onFinger);
+    if (_isOn) _change();
+  }
+
+  void _onFinger(PointerEvent event) {
+    if (event is! PointerUpEvent && event is! PointerCancelEvent) return;
+    GestureBinding.instance.pointerRouter.removeRoute(event.pointer, _onFinger);
+    _fingers.remove(event.pointer);
+    if (_second != null) _waitForThird();
+    if (_isOn) _change();
+  }
+
+  /// Hears of every pointer in the application, after what it went down on.
+  void _onPointer(PointerEvent event) {
+    final PointerEvent(:pointer, :position) = event;
+    if (event is PointerDownEvent) {
+      if (_fingers.contains(pointer) || _onTools.contains(pointer)) return;
+      if (isMouse(event.kind)) return hide();
+      _elsewhere[pointer] = position;
+    } else if (event is PointerMoveEvent) {
+      // One that goes further scrolls the page, and that takes nothing away.
+      final start = _elsewhere[pointer];
+      if (start != null && (position - start).distance > kTouchSlop) {
+        _elsewhere.remove(pointer);
+      }
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _onTools.remove(pointer);
+      final isTap = _elsewhere.remove(pointer) != null;
+      if (isTap && event is PointerUpEvent) hide();
+    }
+  }
+
+  // The keys.
+
+  /// Whether the Escape that took them away is still held down.
+  var _isEscapeDown = false;
+
+  /// What does nothing to a text by itself.
+  static final _silentKeys = {
+    LogicalKeyboardKey.shiftLeft,
+    LogicalKeyboardKey.shiftRight,
+    LogicalKeyboardKey.controlLeft,
+    LogicalKeyboardKey.controlRight,
+    LogicalKeyboardKey.altLeft,
+    LogicalKeyboardKey.altRight,
+    LogicalKeyboardKey.metaLeft,
+    LogicalKeyboardKey.metaRight,
+    LogicalKeyboardKey.capsLock,
+    LogicalKeyboardKey.fn,
+    LogicalKeyboardKey.audioVolumeUp,
+    LogicalKeyboardKey.audioVolumeDown,
+    LogicalKeyboardKey.audioVolumeMute,
+  };
+
+  /// Comes before any other widget hears of the key, a panel around the field as well.
+  KeyEventResult _onKey(KeyEvent event) {
+    const escape = SingleActivator(LogicalKeyboardKey.escape);
+    if (_isEscapeDown && event.logicalKey == LogicalKeyboardKey.escape) {
+      if (event is KeyRepeatEvent) return KeyEventResult.handled;
+      // It was let go, or goes down anew where nobody has told of that.
+      _isEscapeDown = false;
+      if (!_isOn) FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
+    }
+    if (!_isOn || event is KeyUpEvent) return KeyEventResult.ignored;
+    if (escape.accepts(event, HardwareKeyboard.instance)) {
+      final composing = widget.text.value.composing;
+      if (composing.isValid && !composing.isCollapsed) {
+        // It belongs to the input method, which has a word in work.
+        return KeyEventResult.skipRemainingHandlers;
+      }
+      if (!_isSeen) return KeyEventResult.ignored;
+      _isEscapeDown = true;
+      hide();
+      return KeyEventResult.handled;
+    }
+    if (!_silentKeys.contains(event.logicalKey)) hide();
+    return KeyEventResult.ignored;
+  }
+
+  /// Whether a handle or the toolbar is on the screen.
+  bool get _isSeen =>
+      _showsToolbar ||
+      _hasSelection && (_view == null || _view!.start || _view!.end);
+
+  // The handles.
+
+  late final _drag = HandleDrag(
+    editable: () => widget.editable.currentState,
+    onStart: _change,
+    // The toolbar may have gone with a copy, and comes back for the new selection.
+    onEnd: show,
+  );
+
+  /// A mouse means the text below the handle, and takes both of them away there.
+  void _goDownOnHandle(PointerDownEvent event, {required bool isStart}) {
+    if (isMouse(event.kind)) {
+      _pressText(event);
+      return;
+    }
+    _onTools.add(event.pointer);
+    if (_second case final at?
+        when _series?.isActive == true &&
+            (at - event.position).distance <= kDoubleTapSlop) {
+      _third = event.pointer;
+      _second = null;
+      _series?.cancel();
+    }
+    _drag.take(event, isStart: isStart);
+  }
+
+  /// A tap means the text below the handle too. Only now is it known to be one, so the text gets all of it at
+  /// once, before this pointer leaves its recognizers and its arena.
+  void _goUpOnHandle(PointerUpEvent event) {
+    final down = _drag.tapOf(event);
+    if (down == null) return;
+    _drag.stop();
+    // This is a tap already, not the beginning of a touch: do not start the long press recognizer, which
+    // needs the original down from the pointer router.
+    final tap = down.original as PointerDownEvent? ?? down;
+    if (!_pressText(tap.copyWith(kind: PointerDeviceKind.unknown))) return;
+    // The text has the down through addPointer. Close its arena before the real up reaches it, without
+    // sending another down to every listener in the application.
+    GestureBinding.instance.gestureArena.close(down.pointer);
+  }
+
+  /// Gives a press on a handle to the text below it, if there is some.
+  bool _pressText(PointerDownEvent down) {
+    final event = down.original as PointerDownEvent? ?? down;
+    final field =
+        widget.surface.currentContext!.findRenderObject()! as RenderBox;
+    final seen = placeIn(field, _overlay);
+    if (seen == null ||
+        !seen.seen.contains(_overlay.globalToLocal(event.position))) {
+      return false;
+    }
+    final hits = BoxHitTestResult()
+      ..addWithPaintTransform(
+        transform: field.getTransformTo(null),
+        position: event.position,
+        hitTest: (hits, position) => field.hitTest(hits, position: position),
+      );
+    GestureBinding.instance.dispatchEvent(event, hits);
+    return hits.path.isNotEmpty;
+  }
+
+  // What the buttons do.
+
+  /// Does it for a press that began in [turn].
+  void _press(SelectionDeed deed, Object turn) {
+    if (turn == _deeds.turns.now && _showsToolbar) _do(deed);
+  }
+
+  /// Does it for the toolbar or for a screen reader.
+  void _do(SelectionDeed deed) {
+    switch (deed) {
+      case SelectionDeed.cut || SelectionDeed.paste:
+        hide();
+      case SelectionDeed.copy:
+        hideToolbar();
+      case SelectionDeed.selectAll:
+    }
+    _deeds.act(deed);
+  }
+
+  late final _byKey = _deeds.byKeyIn(context);
+
+  /// Shows the menu of the system, or takes it away, as things stand after the frame. The field has the focus for
+  /// one frame longer than its node when it gets another one, and by then may have lost the keyboard.
+  void _followSystemMenu() {
+    if (!mounted) return;
+    final editable = widget.editable.currentState!;
+    final around = _view?.around;
+    _usesSystemMenu &&
+            _showsToolbar &&
+            around != null &&
+            editable.widget.focusNode.hasFocus
+        ? _systemMenu.show(editable, around, _canAct)
+        : _systemMenu.hide();
+  }
+
+  void _seen(SelectionView view) {
+    if (!mounted || view == _view) return;
+    final before = _view;
+    _view = view;
+    final isSame =
+        before != null &&
+        before.start == view.start &&
+        before.end == view.end &&
+        (before.around == null) == (view.around == null);
+    // Where exactly it is concerns only the menu of the system.
+    if (!isSame || _usesSystemMenu) _change();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_systemMenu.isShown || _usesSystemMenu && _isOn) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        _followSystemMenu();
+      });
+    }
+    final canAct = widget.hasFocus ? _canAct : const <SelectionDeed>[];
+    final turn = _deeds.turns.now;
+    VoidCallback? action(SelectionDeed deed) => canAct.contains(deed)
+        ? () {
+            if (turn == _deeds.turns.now) _do(deed);
+          }
+        : null;
+    final child = Actions(actions: _byKey, child: widget.child);
+    return Semantics(
+      onCut: action(SelectionDeed.cut),
+      onCopy: action(SelectionDeed.copy),
+      onPaste: action(SelectionDeed.paste),
+      child: _isInFollower
+          ? OverlayPortal(
+              controller: _portal,
+              overlayLocation: OverlayChildLocation.rootOverlay,
+              overlayChildBuilder: _buildLayer,
+              child: child,
+            )
+          // This one also draws the layer again in each frame that something moves the field in.
+          : OverlayPortal.overlayChildLayoutBuilder(
+              controller: _portal,
+              overlayLocation: OverlayChildLocation.rootOverlay,
+              overlayChildBuilder: (context, _) => _buildLayer(context),
+              child: child,
+            ),
+    );
+  }
+
+  /// Whether a `CompositedTransformFollower` carries the field. Flutter then does not say where that stands while
+  /// it lays out the page, and an `OverlayPortal` that asks fails.
+  bool get _isInFollower =>
+      context.findAncestorRenderObjectOfType<RenderFollowerLayer>() != null;
+
+  RenderBox get _overlay =>
+      Overlay.of(context, rootOverlay: true).context.findRenderObject()!
+          as RenderBox;
+
+  Widget _buildLayer(BuildContext context) {
+    final editable = widget.editable.currentState;
+    if (!_isOn || editable == null) return const SizedBox.shrink();
+    final (:handleSize, :handleFill, :toolbarOffset, :toolbar) = widget.look;
+    final safe = MediaQuery.viewPaddingOf(context);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final view = _view;
+    return TextFieldTapRegion(
+      child: SelectionLayer(
+        editable: editable.renderEditable,
+        overlay: _overlay,
+        // The keyboard covers the lower safe area.
+        insets: safe.copyWith(bottom: math.max(safe.bottom, keyboard)),
+        handleSize: handleSize,
+        handleFill: handleFill,
+        pressArea: toolbar.pressArea,
+        gap: toolbarOffset,
+        view: view,
+        hasStart: _hasSelection && (view?.start ?? true),
+        hasEnd: _hasSelection && (view?.end ?? true),
+        toolbar: _showsToolbar && !_usesSystemMenu
+            ? Listener(
+                onPointerDown: (event) => _onTools.add(event.pointer),
+                child: SelectionToolbar(
+                  look: toolbar,
+                  deeds: _canAct,
+                  turn: _deeds.turns.now,
+                  onPress: _press,
+                ),
+              )
+            : null,
+        onView: _seen,
+        onDown: _goDownOnHandle,
+        onUp: _goUpOnHandle,
+      ),
+    );
+  }
+}

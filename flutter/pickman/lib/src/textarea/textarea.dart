@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../input/selection_look.dart';
 import '../shared/editable_field.dart';
 import '../shared/text_frame.dart';
 import '../theme/report.dart';
@@ -102,6 +103,7 @@ class PmTextarea extends StatelessWidget {
         caretWidth: look.caretWidth(),
         selection: look.selectionFill(),
       ),
+      tools: selectionToolsLook(theme),
       label: label,
       value: value,
       onValueChange: onValueChange,

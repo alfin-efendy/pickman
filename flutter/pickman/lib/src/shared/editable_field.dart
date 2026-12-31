@@ -23,6 +23,8 @@ import 'look.dart';
 import 'panel_scope.dart';
 import 'panel_stack.dart';
 import 'part.dart';
+import 'selection_drag.dart';
+import 'selection_tools.dart';
 import 'text_frame.dart';
 import 'text_style.dart';
 
@@ -48,16 +50,15 @@ typedef Rows = ({int least, int most});
 /// - the name and the states for a screen reader, with what a Field, a Label and an Input Group say;
 /// - Enter, which submits once for each press, and on a computer only ends the composition of an input method;
 /// - the focus and the keyboard, which stay when it gets another focus node or a text of another kind;
-/// - a text that is read only for undo as well.
-///
-/// It has no handles and no toolbar. Both are given to the [EditableText] in here, and both of its
-/// callers get them from here.
+/// - a text that is read only for undo as well;
+/// - the handles and the toolbar for a finger and a pen, which are the [SelectionTools].
 class EditableField extends StatefulWidget {
   const EditableField({
     super.key,
     required this.component,
     required this.frame,
     required this.look,
+    required this.tools,
     required this.label,
     required this.value,
     required this.onValueChange,
@@ -80,6 +81,7 @@ class EditableField extends StatefulWidget {
 
   final TextFrameLook frame;
   final EditableLook look;
+  final SelectionToolsLook tools;
 
   final String? label;
   final String value;
@@ -119,7 +121,12 @@ class EditableField extends StatefulWidget {
 class _EditableFieldState extends State<EditableField>
     implements TextSelectionGestureDetectorBuilderDelegate {
   late final _text = TextEditingController(text: _valueShown);
-  late final _gestures = _Gestures(delegate: this);
+  final _tools = GlobalKey<SelectionToolsState>();
+  final _surface = GlobalKey();
+  late final _gestures = _Gestures(
+    delegate: this,
+    tools: () => _tools.currentState!,
+  );
 
   FocusNode? _own;
   FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
@@ -179,6 +186,8 @@ class _EditableFieldState extends State<EditableField>
       // may still be learning from every change to this controller.
       _disconnect(editableTextKey.currentState!);
       _text.clearComposing();
+      // The menu of an iPhone needs that connection too.
+      _tools.currentState!.hideToolbar();
       SchedulerBinding.instance.addPostFrameCallback((_) => _askAnew());
     }
   }
@@ -197,6 +206,7 @@ class _EditableFieldState extends State<EditableField>
 
   void _changed() {
     setState(() => _hadFocus = _focus.hasFocus);
+    if (!_hadFocus) _tools.currentState?.leave();
     _guardHistoryAfterListeners();
   }
 
@@ -259,20 +269,15 @@ class _EditableFieldState extends State<EditableField>
   void _follow() {
     final value = _valueShown;
     if (value == _text.text) return;
-    final letters = CharacterBoundary(value);
-    // Null for the -1 of a field that had no caret yet.
-    int kept(int offset) => letters.getLeadingTextBoundaryAt(offset) ?? offset;
-    final TextSelection(:baseOffset, :extentOffset) = _text.selection;
     _text.value = TextEditingValue(
       text: value,
-      selection: TextSelection(
-        baseOffset: kept(baseOffset),
-        extentOffset: kept(extentOffset),
-      ),
+      selection: wholeLetters(value, _text.selection),
     );
+    _tools.currentState?.replaced();
   }
 
   void _tell(String value) {
+    _tools.currentState!.hide();
     widget.onValueChange?.call(value);
     // The next frame shows whether the application follows.
     if (mounted) setState(() {});
@@ -347,6 +352,8 @@ class _EditableFieldState extends State<EditableField>
       _isMoving = false;
       _hadFocus = _focus.hasFocus;
     });
+    // The old node no longer tells us, and a node that never took the focus has no loss to tell of.
+    if (!_hadFocus) _tools.currentState?.leave();
   }
 
   /// Asks the system for its keyboard as if the field had only now got the focus, because it is one of
@@ -458,21 +465,27 @@ class _EditableFieldState extends State<EditableField>
                   ignoring: _isDisabled,
                   child: MouseRegion(
                     cursor: SystemMouseCursors.text,
-                    child: _gestures.buildGestureDetector(
+                    child: Listener(
+                      key: _surface,
                       behavior: HitTestBehavior.translucent,
-                      child: group == null
-                          ? TextFrame(
-                              look: frame,
-                              states: states,
-                              child: content,
-                            )
-                          // Its press area is as high as the frame of the group.
-                          : ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: frame.height,
+                      onPointerDown: (event) =>
+                          _tools.currentState!.goDown(event),
+                      child: _gestures.buildGestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        child: group == null
+                            ? TextFrame(
+                                look: frame,
+                                states: states,
+                                child: content,
+                              )
+                            // Its press area is as high as the frame of the group.
+                            : ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: frame.height,
+                                ),
+                                child: content,
                               ),
-                              child: content,
-                            ),
+                      ),
                     ),
                   ),
                 ),
@@ -574,15 +587,25 @@ class _EditableFieldState extends State<EditableField>
     );
     return Actions(
       actions: widget.readOnly ? _changes : const {},
-      // The caret blinks without drawing the page again.
-      child: RepaintBoundary(
-        child: rows == null
-            ? EnterRepeats(
-                focusNode: _focus,
-                belongsToWord: _onlyEndsWord,
-                child: editable,
-              )
-            : editable,
+      child: SelectionTools(
+        key: _tools,
+        look: widget.tools,
+        editable: editableTextKey,
+        surface: _surface,
+        text: _text,
+        hasFocus: _hasFocus,
+        readOnly: widget.readOnly,
+        isObscured: isObscured,
+        // The caret blinks without drawing the page again.
+        child: RepaintBoundary(
+          child: rows == null
+              ? EnterRepeats(
+                  focusNode: _focus,
+                  belongsToWord: _onlyEndsWord,
+                  child: editable,
+                )
+              : editable,
+        ),
       ),
     );
   }
@@ -591,19 +614,129 @@ class _EditableFieldState extends State<EditableField>
 /// The gestures of Flutter, and two of them alike on every system: a tap puts the caret at the finger, and a
 /// long press selects the word there. An iPhone goes to the edge of a word with the tap. And in a text that
 /// has the focus, it moves the caret with the long press, as a Mac does.
+///
+/// A gesture of a finger or a pen that selects something brings the handles and the toolbar, and so does a tap
+/// on the caret, which takes them away again too.
 class _Gestures extends TextSelectionGestureDetectorBuilder {
-  _Gestures({required super.delegate});
+  _Gestures({required super.delegate, required this.tools});
+
+  final SelectionToolsState Function() tools;
+
+  /// Whether the last pointer that went down was a finger or a pen.
+  var _isFinger = false;
+
+  /// What was selected before it went down, or null without the focus, and whether the toolbar was there.
+  TextSelection? _before;
+  var _hadToolbar = false;
+
+  void _showForFinger() {
+    if (_isFinger && delegate.selectionEnabled) tools().show();
+  }
+
+  void _toggle() => _hadToolbar ? tools().hideToolbar() : tools().show();
+
+  /// Flutter takes the dots of a password one by one, also where two of them stand for one letter.
+  void _keepLettersWhole() {
+    final value = editableText.textEditingValue;
+    final whole = wholeLetters(value.text, value.selection);
+    if (whole == value.selection) return;
+    editableText.userUpdateTextEditingValue(
+      value.copyWith(selection: whole),
+      SelectionChangedCause.tap,
+    );
+  }
 
   @override
-  void onSingleTapUp(TapDragUpDetails details) => super.onSingleTapUp(
-    TapDragUpDetails(
-      globalPosition: details.globalPosition,
-      localPosition: details.localPosition,
-      // Flutter asks for it only on an iPhone, where a mouse is as exact as the finger should be.
-      kind: PointerDeviceKind.mouse,
-      consecutiveTapCount: details.consecutiveTapCount,
-    ),
-  );
+  void onTapDown(TapDragDownDetails details) {
+    _isFinger = !isMouse(details.kind);
+    // On a computer the caret goes to the finger with this already.
+    _before = renderEditable.hasFocus
+        ? editableText.textEditingValue.selection
+        : null;
+    _hadToolbar = tools().hasToolbar;
+    super.onTapDown(details);
+    _keepLettersWhole();
+  }
+
+  @override
+  void onSingleTapUp(TapDragUpDetails details) {
+    if (tools().wasThirdTap) {
+      return onTripleTapDown(
+        TapDragDownDetails(
+          globalPosition: details.globalPosition,
+          localPosition: details.localPosition,
+          kind: details.kind,
+          consecutiveTapCount: 3,
+        ),
+      );
+    }
+    final before = _before;
+    super.onSingleTapUp(
+      TapDragUpDetails(
+        globalPosition: details.globalPosition,
+        localPosition: details.localPosition,
+        // Flutter asks for it only on an iPhone, where a mouse is as exact as the finger should be.
+        kind: PointerDeviceKind.mouse,
+        consecutiveTapCount: details.consecutiveTapCount,
+      ),
+    );
+    _keepLettersWhole();
+    if (!_isFinger || !delegate.selectionEnabled) return;
+    final now = editableText.textEditingValue.selection;
+    if (!now.isCollapsed) {
+      _showForFinger();
+    } else if (before != null && before.isCollapsed && _isSame(before, now)) {
+      _toggle();
+    } else {
+      tools().hide();
+    }
+  }
+
+  /// Whether the caret stands at the same place, which at the end of a line may be one of two.
+  bool _isSame(TextSelection before, TextSelection now) =>
+      before.extentOffset == now.extentOffset &&
+      renderEditable.getLocalRectForCaret(before.extent).top ==
+          renderEditable.getLocalRectForCaret(now.extent).top;
+
+  @override
+  void onDoubleTapDown(TapDragDownDetails details) {
+    super.onDoubleTapDown(details);
+    if (_isFinger && delegate.selectionEnabled) {
+      tools().show(doubleTap: details.globalPosition);
+    }
+  }
+
+  @override
+  void onTripleTapDown(TapDragDownDetails details) {
+    super.onTripleTapDown(details);
+    _showForFinger();
+  }
+
+  @override
+  void onForcePressStart(ForcePressDetails details) {
+    super.onForcePressStart(details);
+    if (delegate.selectionEnabled) tools().show();
+  }
+
+  @override
+  void onDragSelectionStart(TapDragStartDetails details) {
+    _isFinger = !isMouse(details.kind);
+    super.onDragSelectionStart(details);
+    _keepLettersWhole();
+  }
+
+  @override
+  void onDragSelectionUpdate(TapDragUpdateDetails details) {
+    super.onDragSelectionUpdate(details);
+    _keepLettersWhole();
+  }
+
+  @override
+  void onDragSelectionEnd(TapDragEndDetails details) {
+    super.onDragSelectionEnd(details);
+    if (editableText.textEditingValue.selection.isCollapsed) return;
+    _showForFinger();
+  }
 
   /// Where the first word of a long press begins. Keep it even in a read-only text: if it becomes
   /// editable under the finger, Flutter would move a floating cursor that it never started.
@@ -619,12 +752,18 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
 
   @override
   void onSingleLongTapStart(LongPressStartDetails details) {
-    if (!delegate.selectionEnabled || !_keepWord) {
-      return super.onSingleLongTapStart(details);
+    if (!delegate.selectionEnabled) return;
+    if (_keepWord) {
+      renderEditable.selectWord(cause: SelectionChangedCause.longPress);
+      _word = TextPosition(
+        offset: editableText.textEditingValue.selection.start,
+      );
+      Feedback.forLongPress(editableText.context);
+    } else {
+      super.onSingleLongTapStart(details);
     }
-    renderEditable.selectWord(cause: SelectionChangedCause.longPress);
-    _word = TextPosition(offset: editableText.textEditingValue.selection.start);
-    Feedback.forLongPress(editableText.context);
+    // Only a finger can press long. Where there is no word, the toolbar comes to the caret.
+    tools().show();
   }
 
   @override

@@ -5,6 +5,7 @@ import '../shared/editable_field.dart';
 import '../shared/text_frame.dart';
 import '../theme/theme.dart';
 import 'look.g.dart';
+import 'selection_look.dart';
 
 /// One line of text, as in `PmInput(label: 'Name', value: name, onValueChange: setName)`.
 class PmInput extends StatelessWidget {
@@ -83,6 +84,7 @@ class PmInput extends StatelessWidget {
         caretWidth: look.caretWidth(),
         selection: look.selectionFill(),
       ),
+      tools: selectionToolsLook(theme),
       label: label,
       value: value,
       onValueChange: onValueChange,
