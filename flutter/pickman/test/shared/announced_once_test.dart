@@ -1,5 +1,5 @@
-// A text that is said by itself is news for one update of the semantics. Whatever happens to it later, a phone hears it
-// no second time. `announced_test.dart` has what is said at all.
+// A phone gets one second to read a new text. Whatever happens to it later, it hears it no second time.
+// `announced_test.dart` has what is said at all.
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
@@ -35,7 +35,7 @@ void main() {
     ],
   );
 
-  group('a text is a live region for the one update that brings it:', () {
+  group('a text stays live for one second from the update that brings it:', () {
     for (final (name, make) in <(String, Widget Function(String))>[
       (
         'an error that appears',
@@ -66,9 +66,17 @@ void main() {
             ['Now'],
           ],
         );
-        // The next one has it as a text like any other, in the same node.
         final node = labelsIn(tester);
-        await ear.pass(frames: 1);
+        // TalkBack asks for the node from another process. An intervening frame must not silence it.
+        var elapsed = 0;
+        for (final at in [16, 25, 55, 250, 999]) {
+          await ear.elapse(at - elapsed);
+          expect(ear.liveOnRequest, 'Now', reason: 'at $at ms');
+          elapsed = at;
+        }
+        // The same node stays, no longer live.
+        await ear.elapse(1);
+        expect(ear.liveOnRequest, isNull);
         expect(liveIn(tester), isEmpty);
         expect(labelsIn(tester), node);
         final data = allAnnouncedAs(tester, 'Now').single;
@@ -85,27 +93,61 @@ void main() {
       });
     }
 
-    testWidgets('and then nothing asks for a frame, nor when it goes at once', (
-      tester,
-    ) async {
+    testWidgets('only a new label starts the second again', (tester) async {
       final ear = PhoneEar(tester);
-      Widget at(String error) =>
-          page(PmField(label: 'Name', error: error, control: const PmInput()));
-      await ear.show(at('Bad.'));
-      await ear.show(at('Worse.'));
-      await ear.pass(frames: 1);
-      expect(liveIn(tester), ['Worse.']);
-      await ear.pass(frames: 1);
-      expect(tester.binding.hasScheduledFrame, isFalse);
-      await ear.show(at('Bad.'));
-      await ear.pass(frames: 1);
-      expect(liveIn(tester), ['Bad.']);
-      await ear.show(const SizedBox());
-      await ear.pass(frames: 1);
-      expect(tester.takeException(), isNull);
-      expect(tester.binding.hasScheduledFrame, isFalse);
+      Widget at(String text, {bool live = true}) =>
+          page(PmBadge(label: text, live: live), reduced: true);
+      await ear.show(at('Off'));
+      await ear.show(at('One'));
+      await ear.elapse(700);
+      expect(ear.liveOnRequest, 'One');
+      await ear.show(at('Two'));
+      await ear.elapse(300);
+      expect(ear.liveOnRequest, 'Two');
+      await ear.show(at('Two'));
+      await ear.elapse(699);
+      expect(ear.liveOnRequest, 'Two');
+      await ear.elapse(1);
+      expect(liveIn(tester), isEmpty);
+      await ear.show(at('Three'));
+      expect(ear.liveOnRequest, 'Three');
+      await ear.show(at('Three', live: false));
+      expect(liveIn(tester), isEmpty);
+      await ear.show(at('Three'));
+      expect(liveIn(tester), isEmpty);
+      expect(ear.android, ['One', 'Two', 'Three']);
+      expect(ear.ios, ear.android);
       ear.dispose();
     });
+
+    testWidgets(
+      'it asks for no frame until the end and leaves no timer behind',
+      (tester) async {
+        final ear = PhoneEar(tester);
+        Widget at(String error) => page(
+          PmField(label: 'Name', error: error, control: const PmInput()),
+        );
+        await ear.show(at('Bad.'));
+        await ear.show(at('Worse.'));
+        await ear.pass(frames: 1);
+        expect(liveIn(tester), ['Worse.']);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        await ear.elapse(999);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        expect(ear.liveOnRequest, 'Worse.');
+        await ear.elapse(1);
+        expect(liveIn(tester), isEmpty);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        await ear.show(at('Bad.'));
+        await ear.pass(frames: 1);
+        expect(liveIn(tester), ['Bad.']);
+        await ear.show(const SizedBox());
+        await ear.pass(frames: 1);
+        expect(tester.takeException(), isNull);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        ear.dispose();
+      },
+    );
   });
 
   // Each hides it all, and shows it again.
@@ -152,6 +194,7 @@ void main() {
           await ear.pass(frames: 1);
           expect(ear.android.join(), contains('Worse.'));
           expect(ear.ios.join(), contains('Worse.'));
+          await ear.elapse(1000);
           await ear.pass(frames: frames);
           ear.android.clear();
           ear.ios.clear();
@@ -178,6 +221,7 @@ void main() {
       await tester.pumpWidget(at(null, 'Off'));
       await tester.pumpWidget(at('Bad.', 'On'));
       await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
       for (var frame = 0; frame < frames; frame++) {
         await tester.pump(ms16);
       }
@@ -204,7 +248,8 @@ void main() {
     await ear.pass(frames: 1);
     expect(ear.android, ['A\nName\nBad.\nOff']);
     expect(ear.ios, ear.android);
-    // In the very next frame, and later.
+    // In the first frame after the second is up, and later.
+    await ear.elapse(1000);
     for (final extra in ['B', 'C']) {
       await ear.show(at('Bad.', 'Off', extra));
       expect(labelsIn(tester).values, ['$extra\nName\nBad.\nOff']);

@@ -1,4 +1,4 @@
-// What stands on the screen and is said by itself: once, also when its page goes and comes back.
+// What stands on the screen and is said by itself: once, also when its page goes and comes back after the live second.
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
@@ -109,7 +109,8 @@ void main() {
 
       await ear.show(at(null, 'Off', navigator: navigator));
       await ear.show(at('Too long.', 'On', navigator: navigator));
-      await ear.pass();
+      await ear.pass(frames: 1);
+      await ear.elapse(1000);
       ear.android.clear();
       ear.ios.clear();
       for (var time = 0; time < 2; time++) {
@@ -120,7 +121,8 @@ void main() {
 
       await cover();
       await ear.show(at('Too short.', 'Off', navigator: navigator));
-      await ear.pass();
+      await ear.pass(frames: 1);
+      await ear.elapse(1000);
       await uncover();
       expect(allAnnouncedAs(tester, 'Too short.'), hasLength(1));
       expect([ear.android, ear.ios], [isEmpty, isEmpty]);
@@ -139,7 +141,8 @@ void main() {
     final ear = PhoneEar(tester);
     await ear.show(at(null, 'Off'));
     await ear.show(at('Too long.', 'On'));
-    await ear.pass();
+    await ear.pass(frames: 1);
+    await ear.elapse(1000);
     await ear.show(at('Too long.', 'On', visible: false));
     await ear.pass(frames: 3);
     expect(allAnnouncedAs(tester, 'On'), isEmpty);

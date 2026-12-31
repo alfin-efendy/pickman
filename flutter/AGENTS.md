@@ -309,11 +309,12 @@ gets, such as handles or a toolbar, the other gets there too.
   move the focus to the control, and then the control alone says it. Android says only a label that is new to it, so
   the error has to come and speak in one frame. A test that listens for an error lets a frame pass. Of an error that
   shows already, a screen reader gets the old text in that frame: without its node it would lose its place there.
-- An `Announced` is a live region for one update of the semantics and no longer. Otherwise a phone says it again when
-  it was hidden, when the screen reader comes on, and when a neighbour changes that is merged with it. A text that
-  comes while it is out of sight, below the edge of a list or on a page that is covered, is not said later.
-- What a phone says by itself is heard by `PhoneEar` in `test/shared/stage.dart`, as the engines for Android and iOS
-  do it, each by its own rules. A Badge with `live` says each new label, and not the one that it comes with. A Spinner
-  has the role alone.
+- `Announced` stays live for one second from each new text in the semantics: TalkBack asks for the node from another
+  process and often misses a flag of one frame. Within that second the text may be said again if it was hidden and
+  comes back, the screen reader comes on or a neighbour merged with it changes. Afterwards it is not said again.
+  On Android a text that arrives below the edge of a list is not announced when the same node comes into view.
+- `PhoneEar` in `test/shared/stage.dart` records what the engines for Android and iOS ask a phone to say, each by
+  its own rules. `liveOnRequest` reads the node of the last Android event again, as TalkBack does. A Badge with
+  `live` says each new label, but not the one that it comes with. A Spinner has the role alone.
 - In a case, Tab leaves the last control of the component, as in a browser, and nothing has the focus then. In an
   application Flutter goes round.

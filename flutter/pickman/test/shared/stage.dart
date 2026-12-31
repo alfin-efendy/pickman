@@ -186,10 +186,10 @@ List<SemanticsNode> allAnnounced(WidgetTester tester) {
   return nodes;
 }
 
-/// What a phone says by itself, frame by frame, from what the engine of Flutter tells it. Neither engine knows roles,
-/// and both forget a node that has left the tree. Beside that, each has rules of its own:
+/// What the engines of Flutter ask a phone to announce, frame by frame. Neither uses the role for this, and both
+/// forget a node that has left the tree. Beside that, each has rules of its own:
 ///
-/// - Android says a live region when the label of its node is another one than the last that it got for that node
+/// - Android sends an event when the label of a live region differs from the last that it got for that node
 ///   (`didChangeLabel` in `AccessibilityBridge.java`). So it says nothing when a text that stands there becomes a live
 ///   region. One that is hidden, such as a row of a list below the edge, it passes over and yet keeps the label of
 ///   (`updateSemantics`). So it says that one neither then nor when it comes into view.
@@ -216,11 +216,27 @@ class PhoneEar {
     _listenOnIos(all);
   }
 
+  int? _source;
+
+  /// The event carries only a node id. What TalkBack finds when it asks for that node later, if it is still live.
+  String? get liveOnRequest {
+    for (final node in allAnnounced(tester)) {
+      if (node.id != _source) continue;
+      final SemanticsData(:label, flagsCollection: flags) = node
+          .getSemanticsData();
+      if (!flags.isHidden && flags.isLiveRegion) return label;
+    }
+    return null;
+  }
+
   void _listenOnAndroid(Map<int, SemanticsData> all) {
     for (final MapEntry(key: id, value: data) in all.entries) {
       final SemanticsData(:label, flagsCollection: flags) = data;
       if (flags.isHidden || !flags.isLiveRegion || label == '') continue;
-      if (_android[id] != label) android.add(label);
+      if (_android[id] != label) {
+        _source = id;
+        android.add(label);
+      }
     }
     _android = {
       for (final MapEntry(:key, :value) in all.entries) key: value.label,
@@ -256,6 +272,11 @@ class PhoneEar {
 
   Future<void> show(Widget widget) async {
     await tester.pumpWidget(widget);
+    listen();
+  }
+
+  Future<void> elapse(int milliseconds) async {
+    await tester.pump(Duration(milliseconds: milliseconds));
     listen();
   }
 

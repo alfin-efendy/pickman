@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
@@ -34,10 +36,9 @@ void announce(
 /// It takes two things for that, because no engine of Flutter listens to both. The one for the web makes a live
 /// region of the role status. Those for Android and iOS pass the role over and know only `liveRegion`.
 ///
-/// It is a live region only for the update of the semantics that brings the label. With the next one it is none
-/// any more, because a phone says all of a live region again as soon as that is new to it: when it was hidden or
-/// covered, when the screen reader comes on, and when a neighbour changes that is merged with it. So a label that
-/// comes while nobody can see it is not said later.
+/// It stays live for one second from the update that brings the label. During that second a phone may say it again
+/// if it goes out of sight and comes back or the screen reader comes on. A change to a neighbour merged with it
+/// can also repeat the whole text, on iOS as well as Android. Afterwards none of these brings it back.
 class Announced extends StatefulWidget {
   const Announced({
     super.key,
@@ -63,8 +64,13 @@ class Announced extends StatefulWidget {
 }
 
 class _AnnouncedState extends State<Announced> {
-  /// Whether the update of the semantics in this frame brings a label that is to be said.
-  var _isNews = false;
+  // Android sends only the node id. Give TalkBack, in another process, time to ask for it. On Android 17,
+  // TalkBack 16 began speaking after 25 to 55 ms, once after 250 ms. With one frame it missed seven of ten
+  // changes in a trial; with one second it heard all ten. This is not a duration of the design.
+  static const _timeToRead = Duration(seconds: 1);
+
+  var _isLive = false;
+  Timer? _end;
 
   @override
   void initState() {
@@ -75,16 +81,28 @@ class _AnnouncedState extends State<Announced> {
   @override
   void didUpdateWidget(Announced before) {
     super.didUpdateWidget(before);
-    if (before.label != widget.label) _tell();
+    if (before.label != widget.label || !widget.speaks) _tell();
   }
 
   void _tell() {
-    _isNews = widget.speaks && widget.label != null;
-    if (!_isNews) return;
-    // The next frame may bring another label, which is news again.
+    _end?.cancel();
+    _end = null;
+    _isLive = !kIsWeb && widget.speaks && widget.label != null;
+    if (!_isLive) return;
+    // The semantics of this frame have reached the engine by then. Only the last label in it counts.
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _isNews = false);
+      if (!mounted || !_isLive) return;
+      _end ??= Timer(_timeToRead, () {
+        _end = null;
+        setState(() => _isLive = false);
+      });
     });
+  }
+
+  @override
+  void dispose() {
+    _end?.cancel();
+    super.dispose();
   }
 
   @override
@@ -96,7 +114,7 @@ class _AnnouncedState extends State<Announced> {
         // Flutter refuses both on one node, because a browser would say the text twice. There the role is enough.
         // Everywhere else the two nodes reach the engine as one.
         child: Semantics(
-          liveRegion: _isNews && !kIsWeb,
+          liveRegion: _isLive,
           child: Semantics(
             container: true,
             role: role,
