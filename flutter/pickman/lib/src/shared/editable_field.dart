@@ -646,6 +646,36 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
     );
   }
 
+  /// The offset at which a line ends, when [at] is on its line break and on no other letter. For Flutter the break is
+  /// a word there.
+  int? _lineEndAt(TextPosition at) {
+    final text = editableText.textEditingValue.text;
+    final index = switch (at.affinity) {
+      TextAffinity.downstream => at.offset,
+      TextAffinity.upstream => at.offset - 1,
+    };
+    if (index < 0 || index >= text.length) return null;
+    final letter = CharacterRange.at(text, index, index + 1);
+    return _lineEnd.matchAsPrefix(letter.current) == null
+        ? null
+        : letter.stringBeforeLength;
+  }
+
+  int? _lineEndBelow(Offset point) =>
+      _lineEndAt(renderEditable.getPositionForPoint(point));
+
+  /// Selects from [base] to [extent], and nothing without the second.
+  void _select(int base, [int? extent]) =>
+      editableText.userUpdateTextEditingValue(
+        editableText.textEditingValue.copyWith(
+          selection: TextSelection(
+            baseOffset: base,
+            extentOffset: extent ?? base,
+          ),
+        ),
+        SelectionChangedCause.longPress,
+      );
+
   @override
   void onTapDown(TapDragDownDetails details) {
     _isFinger = !isMouse(details.kind);
@@ -702,6 +732,8 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
   void onDoubleTapDown(TapDragDownDetails details) {
     super.onDoubleTapDown(details);
     if (_isFinger && delegate.selectionEnabled) {
+      final end = _lineEndBelow(details.globalPosition);
+      if (end != null) _select(end);
       tools().show(doubleTap: details.globalPosition);
     }
   }
@@ -742,6 +774,9 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
   /// editable under the finger, Flutter would move a floating cursor that it never started.
   TextPosition? _word;
 
+  /// Where a line ends, when a long press began there and so on no word.
+  int? _end;
+
   bool get _keepWord => switch (defaultTargetPlatform) {
     TargetPlatform.iOS || TargetPlatform.macOS => renderEditable.hasFocus,
     TargetPlatform.android ||
@@ -762,12 +797,15 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
     } else {
       super.onSingleLongTapStart(details);
     }
+    _end = _lineEndBelow(details.globalPosition);
+    if (_end case final end?) _select(end);
     // Only a finger can press long. Where there is no word, the toolbar comes to the caret.
     tools().show();
   }
 
   @override
   void onSingleLongTapMoveUpdate(LongPressMoveUpdateDetails details) {
+    if (_end case final end?) return _selectFrom(end, details.globalPosition);
     final word = _word;
     if (word == null) return super.onSingleLongTapMoveUpdate(details);
     if (!delegate.selectionEnabled) return;
@@ -780,15 +818,28 @@ class _Gestures extends TextSelectionGestureDetectorBuilder {
     );
   }
 
+  /// Selects from where a line ends to the far side of the word at [point], and nothing while the finger is still there.
+  void _selectFrom(int end, Offset point) {
+    if (!delegate.selectionEnabled) return;
+    final at = renderEditable.getPositionForPoint(point);
+    final word = renderEditable.getWordBoundary(at);
+    final before = editableText.textEditingValue.selection;
+    _select(end, _lineEndAt(at) ?? (at.offset > end ? word.end : word.start));
+    // The tools go with a selection that is gone, and the finger may still want them.
+    if (editableText.textEditingValue.selection != before) tools().show();
+  }
+
   @override
   void onSingleLongTapEnd(LongPressEndDetails details) {
     _word = null;
+    _end = null;
     super.onSingleLongTapEnd(details);
   }
 
   @override
   void onSingleLongTapCancel() {
     _word = null;
+    _end = null;
     super.onSingleLongTapCancel();
   }
 }

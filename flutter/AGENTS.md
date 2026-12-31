@@ -272,8 +272,9 @@ gets, such as handles or a toolbar, the other gets there too.
 - After an Enter that submits, the kit leaves the focus alone and puts the keyboard of a phone away. An iPhone answers
   that with `onConnectionClosed`, on which Flutter takes the focus away too. In a test nobody answers: do it with
   `tester.testTextInput.closeConnection()`.
-- `_Gestures` changes two gestures of Flutter: a tap puts the caret at the finger also on an iPhone, and a long press
-  selects a word also in a text that has the focus on an iPhone and a Mac. Another change of a gesture belongs there.
+- `_Gestures` changes three gestures of Flutter: a tap puts the caret at the finger also on an iPhone, a long press
+  selects a word also in a text that has the focus on an iPhone and a Mac, and a finger that rests or taps twice where
+  a line ends selects nothing: for Flutter the line break is a word. Another change of a gesture belongs there.
 - `EditableText` leaves these to its caller, and nothing fails when they are forgotten:
   - without `enableSuggestions`, an Android phone shows the keyboard of a password in place of the one for the kind.
     Only a password turns it off. A test of the keyboard compares the whole request, with `request()` of `text_stage.dart`;
