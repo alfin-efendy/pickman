@@ -328,37 +328,102 @@ class _PressableState extends State<Pressable> with FocusFromKey {
 
 /// A press on [child] that only leads to a control elsewhere, as one on a Label does. It counts when it ends
 /// on this too, where a new press would come to it then: not beside it, and not on something that lies over
-/// it, such as a Button. A list that scrolls takes it over. It is nothing to a screen reader.
+/// it, such as a Button. Where it went in between does not matter. A list that scrolls takes it over. It is
+/// nothing to a screen reader.
 ///
 /// It may also end on a [MetaData] with the same [piece], such as the Input beside a text of its group.
-class LeadingPress extends StatelessWidget {
+///
+/// A press is lost for good when [target] is another one or none in a frame until it ends, or when this moves
+/// out from under it.
+class LeadingPress extends StatefulWidget {
   const LeadingPress({
     super.key,
+    required this.target,
     required this.onPress,
     this.piece,
     this.child,
   });
 
-  /// Null while a press does nothing.
-  final VoidCallback? onPress;
+  /// What a press leads to now, which `==` tells from any other. Null while it does nothing.
+  final Object? Function() target;
+
+  final VoidCallback onPress;
 
   final Object? piece;
 
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    excludeFromSemantics: true,
-    onTapUp: onPress == null
-        ? null
-        : (details) {
-            if (_isMetAt(context, details.globalPosition)) onPress!();
-          },
-    child: child,
+  State<LeadingPress> createState() => _LeadingPressState();
+}
+
+class _LeadingPressState extends State<LeadingPress> {
+  /// The pointer that went down on this, until it lets go, and where it is.
+  int? _pointer;
+  late Offset _position;
+
+  /// Whether that is on this.
+  var _isInside = false;
+
+  /// What the press that began last leads to. Null once it is lost.
+  Object? _target;
+
+  void _goDown(PointerDownEvent event) {
+    if (_pointer != null || event.buttons != kPrimaryButton) return;
+    _pointer = event.pointer;
+    _position = event.position;
+    _isInside = true;
+    _target = widget.target();
+    _follow(event.pointer);
+  }
+
+  void _move(PointerMoveEvent event) {
+    if (event.pointer != _pointer) return;
+    _position = event.position;
+    _isInside = _isMetAt(_position);
+  }
+
+  void _release(int pointer) {
+    if (pointer == _pointer) _pointer = null;
+  }
+
+  /// Looks at the frames that the application draws, and asks for none.
+  void _follow(int pointer) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _pointer != pointer || _target == null) return;
+      if (_target != widget.target() || _isInside && !_isMetAt(_position)) {
+        _target = null;
+      } else {
+        _follow(pointer);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: _goDown,
+    onPointerMove: _move,
+    onPointerUp: (event) => _release(event.pointer),
+    onPointerCancel: (event) => _release(event.pointer),
+    child: RawGestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      gestures: {_Tap: _tap},
+      child: widget.child,
+    ),
   );
 
-  bool _isMetAt(BuildContext context, Offset position) {
+  late final _tap = GestureRecognizerFactoryWithHandlers<_Tap>(
+    _Tap.new,
+    (tap) => tap
+      ..onTapUp = (details) {
+        final counts = _target != null && _target == widget.target();
+        if (counts && _isMetAt(details.globalPosition)) widget.onPress();
+      }
+      ..onLost = _release,
+  );
+
+  bool _isMetAt(Offset position) {
     final result = HitTestResult();
     WidgetsBinding.instance.hitTestInView(
       result,
@@ -368,7 +433,7 @@ class LeadingPress extends StatelessWidget {
     final own = context.findRenderObject();
     return result.path.any(
       (entry) => switch (entry.target) {
-        RenderMetaData(:final metaData?) when metaData == piece => true,
+        RenderMetaData(:final metaData?) when metaData == widget.piece => true,
         final target => target == own,
       },
     );

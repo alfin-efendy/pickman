@@ -131,19 +131,26 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  void _pressLabel() {
+  /// The control that a press on the label leads to now, with the focus node that gets the focus then.
+  (Object, FocusNode)? get _labelled {
+    if (widget.disabled) return null;
     // Not only what Tab reaches: an application may keep a control out of its order.
     final nodes = [
       for (final node in _around.descendants)
         if (node.canRequestFocus)
           if (_says.controlOf(node) case final control?) (control, node),
     ];
-    if (nodes.isEmpty) return;
+    if (nodes.isEmpty) return null;
     // From the inside to the outside. The outermost one of a group passes the focus on to the entry that Tab
     // would reach.
-    final (_, node) = nodes.lastWhere((one) => one.$1 == nodes.first.$1);
-    PressFromLabel.on(node);
+    return nodes.lastWhere((one) => one.$1 == nodes.first.$1);
   }
+
+  /// What a press on the label belongs to. Without a key, a Field with another label is another one.
+  Object? get _target => switch (_labelled) {
+    (final control, _) => (control, widget.key == null ? widget.label : null),
+    null => null,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +219,8 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
 
   Widget _label(FieldLook look, String label, {required bool disabled}) {
     final text = LeadingPress(
-      onPress: disabled ? null : _pressLabel,
+      target: () => _target,
+      onPress: () => PressFromLabel.on(_labelled!.$2),
       child: _Words(label, look.labelText(), look.labelColor()),
     );
     // A press on it leaves the focus to a text field that has it already.

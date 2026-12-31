@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../input/input.dart';
 import '../shared/cut_text.dart';
 import '../shared/field_scope.dart';
 import '../shared/icon_slot.dart';
@@ -109,7 +110,9 @@ class _PmInputGroupState extends State<PmInputGroup> {
           // The row is as high as the frame.
           fit: StackFit.passthrough,
           children: [
-            Positioned.fill(child: _Ground(input: _input)),
+            Positioned.fill(
+              child: _Ground(input: _input, name: _name),
+            ),
             GroupRow(
               start: (
                 padding: look.framePaddingStart(
@@ -169,6 +172,12 @@ class _PmInputGroupState extends State<PmInputGroup> {
       ),
     );
   }
+
+  /// What tells the Input from another one that takes its place and its state: its label, unless it has a key.
+  String? get _name => switch (widget.input) {
+    PmInput(key: null, :final label) => label,
+    _ => null,
+  };
 
   /// A text without a letter is none.
   static String? _textOf(String? text) => text == '' ? null : text;
@@ -244,16 +253,21 @@ class _Drawn extends StatelessWidget {
 
 /// What lies below everything in the frame: a press that nothing else takes puts the caret into the Input.
 class _Ground extends StatelessWidget {
-  const _Ground({required this.input});
+  const _Ground({required this.input, required this.name});
 
   final GroupedInput input;
+  final String? name;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: input,
     builder: (context, _) => MouseRegion(
       cursor: input.isDisabled ? MouseCursor.defer : SystemMouseCursors.text,
-      child: LeadingPress(onPress: input.takeCaret, piece: input),
+      child: LeadingPress(
+        target: () => input.target == null ? null : (input.target, name),
+        onPress: input.takeCaret,
+        piece: input,
+      ),
     ),
   );
 }

@@ -81,6 +81,10 @@ class _RenderLabelText extends RenderExcludeSemantics {
 }
 
 class _PmLabelState extends State<PmLabel> {
+  /// Whether it is on the page now, and not disabled.
+  static bool _canHaveFocus(FocusNode? control) =>
+      control?.parent != null && control!.canRequestFocus;
+
   @override
   Widget build(BuildContext context) {
     final PmLabel(:text, :control, :disabled) = widget;
@@ -97,9 +101,8 @@ class _PmLabelState extends State<PmLabel> {
         child: LeadsTo(
           control: control,
           child: LeadingPress(
-            onPress: disabled || control == null
-                ? null
-                : () => PressFromLabel.on(control),
+            target: () => disabled || !_canHaveFocus(control) ? null : control,
+            onPress: () => PressFromLabel.on(control!),
             child: Opacity(
               opacity: look.textOpacity(
                 states: {if (disabled) LookState.disabled},
