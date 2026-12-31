@@ -134,7 +134,143 @@ void main() {
       PanelSide.right,
       384.0,
     ));
-    expect(place(window, panel: large).$3, 0, reason: 'no room is not less');
+    // Of a window that is lower than the two distances, nothing is left.
+    expect(place(middle, within: const Rect.fromLTRB(0, 190, 600, 200)).$3, 0);
+  });
+
+  group('above or below a trigger with no room on either side, it covers that '
+      'and not the edge', () {
+    // The numbers are those of egui: `place_panel` in rust/crates/behavior/src/placement.rs.
+    const wide = Rect.fromLTWH(0, 0, 390, 120);
+    const high = Size(160, 400);
+
+    test('in a window that is 16 higher than the trigger', () {
+      const window = Rect.fromLTWH(0, 0, 390, 56);
+      const trigger = Rect.fromLTWH(20, 8, 100, 40);
+      for (final side in [PanelSide.bottom, PanelSide.top]) {
+        for (final panel in [small, high]) {
+          expect(place(trigger, panel: panel, within: window, side: side), (
+            const Offset(20, 8),
+            side,
+            40.0,
+          ));
+        }
+      }
+    });
+
+    test('and lies on its own side of the window where it is lower', () {
+      const trigger = Rect.fromLTWH(20, 16, 100, 88);
+      expect(place(trigger, within: wide), (
+        const Offset(20, 32),
+        PanelSide.bottom,
+        104.0,
+      ));
+      expect(place(trigger, within: wide, side: PanelSide.top), (
+        const Offset(20, 8),
+        PanelSide.top,
+        104.0,
+      ));
+      expect(place(trigger, panel: high, within: wide), (
+        const Offset(20, 8),
+        PanelSide.bottom,
+        104.0,
+      ));
+    });
+
+    test('also when a piece of the trigger is out of the window', () {
+      expect(place(const Rect.fromLTRB(250, -300, 350, 390)), (
+        const Offset(250, 312),
+        PanelSide.bottom,
+        384.0,
+      ));
+      // Less of it lies above the window than below, so it goes there.
+      expect(place(const Rect.fromLTRB(250, 10, 350, 900)), (
+        const Offset(250, 8),
+        PanelSide.top,
+        384.0,
+      ));
+    });
+
+    test('and keeps 8 to the edge as long as any of the trigger is in it', () {
+      // The numbers of egui, for a trigger that goes out at the right and at the left by and by.
+      const panel = Size(160, 80);
+      for (final side in [PanelSide.bottom, PanelSide.top]) {
+        for (final direction in TextDirection.values) {
+          for (final align in PanelAlign.values) {
+            double left(double trigger) => placePanel(
+              Rect.fromLTWH(trigger, 8, 100, 104),
+              panel,
+              wide,
+              side,
+              align,
+              screen: wide,
+              direction: direction,
+            ).position.dx;
+            for (final at in [300.0, 350.0, 384.0, 389.0]) {
+              expect(left(at), 222, reason: '$at $side $align $direction');
+            }
+            for (final at in [-20.0, -94.0, -99.0]) {
+              expect(left(at), 8, reason: '$at $side $align $direction');
+            }
+            // Once it is out, the panel goes with it, from where it was.
+            expect(left(390), 222);
+            expect(left(400), 232);
+            expect(left(-100), 8);
+            expect(left(-110), -2);
+          }
+        }
+      }
+    });
+
+    test('and not while there is any room beside the trigger', () {
+      const trigger = Rect.fromLTWH(20, 40, 100, 40);
+      expect(place(trigger, panel: high, within: wide), (
+        const Offset(20, 88),
+        PanelSide.bottom,
+        24.0,
+      ));
+      expect(place(trigger, panel: high, within: wide, side: PanelSide.top), (
+        const Offset(20, 8),
+        PanelSide.top,
+        24.0,
+      ));
+      // One more on one side is where it goes.
+      const lower = Rect.fromLTWH(20, 17, 100, 88);
+      expect(place(lower, panel: high, within: wide), (
+        const Offset(20, 8),
+        PanelSide.top,
+        1.0,
+      ));
+    });
+
+    test('and keeps clear of a notch and of the keyboard', () {
+      const free = Rect.fromLTRB(0, 50, 600, 130);
+      (Offset, PanelSide, double) beside(Rect trigger, PanelSide side) => place(
+        trigger,
+        panel: const Size(160, 40),
+        within: free,
+        screen: window,
+        side: side,
+      );
+      const open = Rect.fromLTRB(250, 60, 350, 120);
+      expect(beside(open, PanelSide.bottom), (
+        const Offset(250, 82),
+        PanelSide.bottom,
+        64.0,
+      ));
+      expect(beside(open, PanelSide.top), (
+        const Offset(250, 58),
+        PanelSide.top,
+        64.0,
+      ));
+      // The keyboard covers the rest of this one.
+      const covered = Rect.fromLTRB(250, 60, 350, 200);
+      expect(beside(covered, PanelSide.bottom), (
+        const Offset(250, 58),
+        PanelSide.top,
+        64.0,
+      ));
+    });
   });
 
   test('beside a trigger with no room, it covers that and not the edge', () {

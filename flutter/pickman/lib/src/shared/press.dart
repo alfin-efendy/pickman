@@ -331,37 +331,126 @@ class _PressableState extends State<Pressable> with FocusFromKey {
 
 /// A press on [child] that only leads to a control elsewhere, as one on a Label does. It counts when it ends
 /// on this too, where a new press would come to it then: not beside it, and not on something that lies over
-/// it, such as a Button. A list that scrolls takes it over. It is nothing to a screen reader.
+/// it, such as a Button. Where it went in between does not matter. A list that scrolls takes it over. It is
+/// nothing to a screen reader.
 ///
 /// It may also end on a [MetaData] with the same [piece], such as the Input beside a text of its group.
-class LeadingPress extends StatelessWidget {
+///
+/// Where it ends is decided when the pointer lets go, by what the user sees then. It acts once no other gesture
+/// can win any more, which is later where something around this waits for a second tap.
+///
+/// A press is lost for good when this moves out from under it, or when [target] is another one or none in a frame
+/// before it acts. One that begins while [target] is null is none at all: what stands around this gets the tap.
+class LeadingPress extends StatefulWidget {
   const LeadingPress({
     super.key,
+    required this.target,
     required this.onPress,
     this.piece,
     this.child,
   });
 
-  /// Null while a press does nothing.
-  final VoidCallback? onPress;
+  /// What a press leads to now, which `==` tells from any other. Null while it does nothing.
+  final Object? Function() target;
+
+  final VoidCallback onPress;
 
   final Object? piece;
 
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    excludeFromSemantics: true,
-    onTapUp: onPress == null
-        ? null
-        : (details) {
-            if (_isMetAt(context, details.globalPosition)) onPress!();
-          },
-    child: child,
+  State<LeadingPress> createState() => _LeadingPressState();
+}
+
+class _LeadingPressState extends State<LeadingPress> {
+  /// The pointer that went down on this, until its press acts or is none.
+  int? _pointer;
+
+  /// Whether that pointer is still down, where it is, and whether that is on this.
+  var _isDown = false;
+  late Offset _position;
+  var _isInside = false;
+
+  /// What the press that began last leads to. Null once it is lost.
+  Object? _target;
+
+  void _goDown(PointerDownEvent event) {
+    // One that has let go and waits gives way to the next one, as in Flutter's own recogniser.
+    if (_isDown || event.buttons != kPrimaryButton) return;
+    _pointer = event.pointer;
+    _position = event.position;
+    _isDown = _isInside = true;
+    _target = widget.target();
+    _follow(event.pointer);
+  }
+
+  void _move(PointerMoveEvent event) {
+    if (event.pointer != _pointer) return;
+    _position = event.position;
+    _isInside = _isMetAt(_position);
+  }
+
+  /// This comes before the recogniser hears of it, and with the layout of the last frame.
+  void _lift(PointerUpEvent event) {
+    if (event.pointer != _pointer) return;
+    if (!_isMetAt(event.position)) _target = null;
+    // From here on it may move away.
+    _isDown = _isInside = false;
+  }
+
+  void _release(int pointer) {
+    if (pointer != _pointer) return;
+    _pointer = _target = null;
+    _isDown = false;
+  }
+
+  /// Looks at the frames that the application draws, and asks for none.
+  void _follow(int pointer) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _pointer != pointer || _target == null) return;
+      if (_target != widget.target() || _isInside && !_isMetAt(_position)) {
+        _target = null;
+      } else {
+        _follow(pointer);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    // A pointer that is down goes on sending its events to what is gone.
+    _pointer = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: _goDown,
+    onPointerMove: _move,
+    onPointerUp: _lift,
+    onPointerCancel: (event) => _release(event.pointer),
+    child: RawGestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      gestures: {_Tap: _tap},
+      child: widget.child,
+    ),
   );
 
-  bool _isMetAt(BuildContext context, Offset position) {
+  late final _tap = GestureRecognizerFactoryWithHandlers<_Tap>(
+    _Tap.new,
+    (tap) => tap
+      ..takesPart = (() => widget.target() != null)
+      ..onTapUp = (_) {
+        final counts = _target != null && _target == widget.target();
+        _pointer = _target = null;
+        if (counts) widget.onPress();
+      }
+      ..onLost = _release,
+  );
+
+  bool _isMetAt(Offset position) {
     final result = HitTestResult();
     WidgetsBinding.instance.hitTestInView(
       result,
@@ -371,7 +460,7 @@ class LeadingPress extends StatelessWidget {
     final own = context.findRenderObject();
     return result.path.any(
       (entry) => switch (entry.target) {
-        RenderMetaData(:final metaData?) when metaData == piece => true,
+        RenderMetaData(:final metaData?) when metaData == widget.piece => true,
         final target => target == own,
       },
     );
@@ -445,6 +534,13 @@ class _Tap extends TapGestureRecognizer {
   /// Something else took this pointer over. [onTapCancel] would come only after a press that was
   /// reported, so not for a list that begins to scroll within 100 ms.
   ValueChanged<int>? onLost;
+
+  /// Whether it wants a pointer that goes down now. One that it does not want is left to all others.
+  ValueGetter<bool>? takesPart;
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) =>
+      (takesPart?.call() ?? true) && super.isPointerAllowed(event);
 
   @override
   void rejectGesture(int pointer) {

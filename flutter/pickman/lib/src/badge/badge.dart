@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../behavior/spring.dart';
+import '../shared/announce.dart';
 import '../shared/cut_text.dart';
 import '../shared/exchange.dart';
 import '../shared/icon_slot.dart';
@@ -38,7 +39,8 @@ class PmBadge extends StatefulWidget {
   /// While it loads, the badge pulses.
   final bool loading;
 
-  /// With live the badge has the role status, so a new label is announced by itself.
+  /// With live the badge has the role status, so a new label is announced by itself. The one that it comes
+  /// with is not.
   final bool live;
 
   @override
@@ -53,6 +55,9 @@ class _PmBadgeState extends State<PmBadge> with TickerProviderStateMixin {
     MovingKind.place,
   );
 
+  /// Whether the label came while the badge was live and stood there already.
+  var _isNews = false;
+
   /// The opacity while it loads.
   LoopingValue? _pulse;
 
@@ -66,6 +71,7 @@ class _PmBadgeState extends State<PmBadge> with TickerProviderStateMixin {
   void didUpdateWidget(PmBadge before) {
     super.didUpdateWidget(before);
     if (before.loading != widget.loading) _startOrStop();
+    if (before.label != widget.label || !widget.live) _isNews = widget.live;
   }
 
   void _startOrStop() {
@@ -101,41 +107,37 @@ class _PmBadgeState extends State<PmBadge> with TickerProviderStateMixin {
       heightFactor: 1,
       child: Part(
         'badge',
-        child: Semantics(
-          container: true,
+        child: Announced(
           role: live ? SemanticsRole.status : null,
+          speaks: _isNews,
           label: label,
           value: loading ? theme.words.loading : null,
-          child: ExcludeSemantics(
-            child: ListenableBuilder(
-              listenable: Listenable.merge([_pulse]),
-              builder: (context, child) =>
-                  Opacity(opacity: _pulse?.value ?? 1, child: child),
-              child: Surface(
-                radius: look.badgeRadius(),
-                fill: look.badgeFill(variant: variant),
-                fillMotion: BadgeLook.badgeFillMotion.transition,
-                line: look.badgeLine(variant: variant),
-                lineMotion: BadgeLook.badgeLineMotion.transition,
-                lineWidth: look.badgeLineWidth(),
-                child: Container(
-                  constraints: BoxConstraints(minHeight: look.badgeHeight()),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: look.badgePaddingX(),
-                  ),
-                  child: Center(
-                    widthFactor: 1,
-                    heightFactor: 1,
-                    child: ContentColor(
-                      color: look.labelColor(variant: variant),
-                      motion: BadgeLook.labelColorMotion.transition,
-                      style: look.labelText().style.copyWith(
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                      child: ListenableBuilder(
-                        listenable: _spinner,
-                        builder: (context, _) => _content(theme, look),
-                      ),
+          child: ListenableBuilder(
+            listenable: Listenable.merge([_pulse]),
+            builder: (context, child) =>
+                Opacity(opacity: _pulse?.value ?? 1, child: child),
+            child: Surface(
+              radius: look.badgeRadius(),
+              fill: look.badgeFill(variant: variant),
+              fillMotion: BadgeLook.badgeFillMotion.transition,
+              line: look.badgeLine(variant: variant),
+              lineMotion: BadgeLook.badgeLineMotion.transition,
+              lineWidth: look.badgeLineWidth(),
+              child: Container(
+                constraints: BoxConstraints(minHeight: look.badgeHeight()),
+                padding: EdgeInsets.symmetric(horizontal: look.badgePaddingX()),
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: ContentColor(
+                    color: look.labelColor(variant: variant),
+                    motion: BadgeLook.labelColorMotion.transition,
+                    style: look.labelText().style.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                    child: ListenableBuilder(
+                      listenable: _spinner,
+                      builder: (context, _) => _content(theme, look),
                     ),
                   ),
                 ),

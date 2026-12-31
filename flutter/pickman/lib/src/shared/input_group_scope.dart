@@ -26,6 +26,9 @@ class GroupedInput extends ChangeNotifier {
   VoidCallback? _takeCaret;
   var _isDisposed = false;
 
+  /// The Input that a press on the group leads to now. Null without one, and while it is disabled.
+  Object? get target => isDisabled ? null : _input;
+
   bool get hasFocus => _holds(LookState.focus);
 
   /// Whether the Input has an error of its own or from the Field.

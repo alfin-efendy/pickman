@@ -3,9 +3,11 @@ import 'package:flutter/widgets.dart';
 
 import '../input/look.g.dart' show InputLook;
 import '../shared/cut_text.dart';
+import '../shared/editable_field.dart';
 import '../shared/field_scope.dart';
 import '../shared/icon_slot.dart';
 import '../shared/input_group_scope.dart';
+import '../shared/label_name.dart';
 import '../shared/look.dart';
 import '../shared/part.dart';
 import '../shared/press.dart';
@@ -113,7 +115,9 @@ class _PmInputGroupState extends State<PmInputGroup> {
           // The row is as high as the frame.
           fit: StackFit.passthrough,
           children: [
-            Positioned.fill(child: _Ground(input: _input)),
+            Positioned.fill(
+              child: _Ground(input: _input, target: () => _target),
+            ),
             GroupRow(
               start: (
                 padding: look.framePaddingStart(
@@ -187,6 +191,22 @@ class _PmInputGroupState extends State<PmInputGroup> {
       policy: parent == null ? _order : _GroupOrder(_order, parent),
       child: frame,
     );
+  }
+
+  /// The Input that a press on the group leads to now. Without a key, one that is announced by another name is
+  /// another one that has taken its place and its state. The key may be its own, or stand on something around it
+  /// up to the group, or on the Field that names it.
+  Object? get _target {
+    final input = _input.target;
+    if (input is! State<EditableField>) return input;
+    final State(:context, widget: EditableField(:label, :focusNode)) = input;
+    final field = context.getInheritedWidgetOfExactType<FieldScope>();
+    final hasKey =
+        widget.key != null ||
+        (field?.hasKey ?? false) ||
+        FieldScope.hasKeyBelow<InputGroupScope>(context);
+    final name = NamedByLabel.textFor(focusNode) ?? field?.label ?? label;
+    return (input, hasKey ? null : name);
   }
 
   /// A text without a letter is none.
@@ -279,8 +299,8 @@ class _GroupOrder extends FocusTraversalPolicy {
   }
 }
 
-/// A text or an icon of the group. A press goes through it to the [_Ground], and the Input announces the
-/// text.
+/// A text or an icon of the group. A press goes through it to the [_Ground], the Input announces the text, and
+/// where the application lets its page be selected, this is left out.
 class _Drawn extends StatelessWidget {
   _Drawn(
     this.part, {
@@ -299,7 +319,9 @@ class _Drawn extends StatelessWidget {
     part,
     child: IgnorePointer(
       child: ExcludeSemantics(
-        child: ContentColor(color: color, style: style, child: child),
+        child: SelectionContainer.disabled(
+          child: ContentColor(color: color, style: style, child: child),
+        ),
       ),
     ),
   );
@@ -307,16 +329,21 @@ class _Drawn extends StatelessWidget {
 
 /// What lies below everything in the frame: a press that nothing else takes puts the caret into the Input.
 class _Ground extends StatelessWidget {
-  const _Ground({required this.input});
+  const _Ground({required this.input, required this.target});
 
   final GroupedInput input;
+  final Object? Function() target;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: input,
     builder: (context, _) => MouseRegion(
       cursor: input.isDisabled ? MouseCursor.defer : SystemMouseCursors.text,
-      child: LeadingPress(onPress: input.takeCaret, piece: input),
+      child: LeadingPress(
+        target: target,
+        onPress: input.takeCaret,
+        piece: input,
+      ),
     ),
   );
 }

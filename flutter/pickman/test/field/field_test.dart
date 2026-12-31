@@ -126,44 +126,35 @@ Widget nameField({
 }
 
 /// Takes down what is announced by itself, frame by frame, as a screen reader does: a text with the role
-/// status that was not there, or that is another one.
-class Ear {
-  Ear(this.tester) : _handle = tester.ensureSemantics();
+/// status that was not there, or that is another one. A phone has to say the same.
+class Ear extends PhoneEar {
+  Ear(super.tester);
 
-  final WidgetTester tester;
-  final SemanticsHandle _handle;
-  final heard = <String>[];
-  var _live = <int, String>{};
+  final _heard = <String>[];
+  var _status = <int, String>{};
 
+  List<String> get heard {
+    expect(android, _heard, reason: 'what Android says');
+    expect(ios, _heard, reason: 'what iOS says');
+    return _heard;
+  }
+
+  @override
   void listen() {
-    final live = {
+    super.listen();
+    final status = {
       for (final node in allAnnounced(tester))
         if (node.getSemanticsData() case final data
-            when data.role == SemanticsRole.status ||
-                data.flagsCollection.isLiveRegion)
+            when data.role == SemanticsRole.status)
           node.id: data.label,
     };
-    heard.addAll([
-      for (final MapEntry(:key, :value) in live.entries)
-        if (_live[key] != value) value,
+    _heard.addAll([
+      for (final MapEntry(:key, :value) in status.entries)
+        if (_status[key] != value) value,
       for (final one in tester.takeAnnouncements()) one.message,
     ]);
-    _live = live;
+    _status = status;
   }
-
-  Future<void> show(Widget widget) async {
-    await tester.pumpWidget(widget);
-    listen();
-  }
-
-  Future<void> pass({int frames = 30}) async {
-    for (var frame = 0; frame < frames; frame++) {
-      await tester.pump(ms16);
-      listen();
-    }
-  }
-
-  void dispose() => _handle.dispose();
 }
 
 /// A control that becomes another one by itself, without the Field around it.
@@ -694,10 +685,40 @@ void main() {
       expect(
         [
           for (final node in allAnnounced(tester))
-            if (node.role == SemanticsRole.status) node.label,
+            if (node.getSemanticsData() case final data
+                when data.role == SemanticsRole.status)
+              data.label,
         ],
         ['Too long.'],
       );
+      ear.dispose();
+    });
+
+    testWidgets('gets an error only once it is known who says it', (
+      tester,
+    ) async {
+      final ear = Ear(tester);
+      await ear.show(show(nameField()));
+      await ear.show(show(nameField(error: fault)));
+      // Android says a text only in the frame in which that is new to it.
+      expect(allAnnouncedAs(tester, fault), isEmpty);
+      await ear.pass(frames: 1);
+      final data = allAnnouncedAs(tester, fault).single;
+      expect(data.role, SemanticsRole.status);
+      expect(data.flagsCollection.isLiveRegion, isTrue);
+      ear.dispose();
+    });
+
+    testWidgets('hears a description never by itself', (tester) async {
+      final ear = Ear(tester);
+      await ear.show(show(nameField()));
+      await ear.show(show(nameField(description: 'Another one.')));
+      await ear.pass();
+      await ear.show(show(nameField(error: fault)));
+      await ear.pass();
+      await ear.show(show(nameField(description: 'A third one.')));
+      await ear.pass();
+      expect(ear.heard, [fault]);
       ear.dispose();
     });
 

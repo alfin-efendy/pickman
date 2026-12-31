@@ -502,6 +502,58 @@ void main() {
     semantics.dispose();
   });
 
+  group('with live a phone', () {
+    testWidgets('says each new label once, in the frame in which it comes', (
+      tester,
+    ) async {
+      final ear = PhoneEar(tester);
+      Widget at(String label, {bool loading = false}) =>
+          app(PmBadge(label: label, live: true, loading: loading));
+      await ear.show(at('Not connected'));
+      await ear.pass();
+      // What is there from the start is no news.
+      expect([ear.android, ear.ios], [isEmpty, isEmpty]);
+      await ear.show(at('Connecting', loading: true));
+      expect(ear.android, ['Connecting']);
+      expect(ear.ios, ['Connecting']);
+      final node = allAnnouncedAs(tester, 'Connecting').single;
+      expect(node.role, SemanticsRole.status);
+      expect(node.flagsCollection.isLiveRegion, isTrue);
+      expect(node.value, 'Loading');
+      // What stays is not said again.
+      for (var build = 0; build < 3; build++) {
+        await ear.show(at('Connecting', loading: build.isEven));
+        await ear.pass(frames: 3);
+      }
+      await ear.show(at('Connected'));
+      await ear.show(at('Connecting'));
+      await ear.pass();
+      const all = ['Connecting', 'Connected', 'Connecting'];
+      expect(ear.android, all);
+      expect(ear.ios, all);
+      ear.dispose();
+    });
+
+    testWidgets('says none without it, nor the one that stands there when it '
+        'comes', (tester) async {
+      final ear = PhoneEar(tester);
+      Widget at(String label, {required bool live}) =>
+          app(PmBadge(label: label, live: live));
+      await ear.show(at('One', live: false));
+      await ear.show(at('Two', live: false));
+      await ear.show(at('Two', live: true));
+      await ear.pass();
+      expect([ear.android, ear.ios], [isEmpty, isEmpty]);
+      await ear.show(at('Three', live: true));
+      await ear.show(at('Four', live: false));
+      await ear.show(at('Four', live: true));
+      await ear.pass();
+      expect(ear.android, ['Three']);
+      expect(ear.ios, ['Three']);
+      ear.dispose();
+    });
+  });
+
   testWidgets('its icon has the size of the contract and the colour of the '
       'label', (tester) async {
     late IconThemeData seen;

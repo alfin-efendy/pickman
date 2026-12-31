@@ -17,6 +17,7 @@ class FieldScope extends InheritedWidget {
     this.error,
     this.required = false,
     this.disabled = false,
+    this.hasKey = false,
     required super.child,
   });
 
@@ -34,6 +35,10 @@ class FieldScope extends InheritedWidget {
   /// The control is disabled then, but does not dim itself: the Field dims all that stands in it.
   final bool disabled;
 
+  /// Whether the application gave the Field a key, so that it is the same one with any [label]. Only a press asks
+  /// for it.
+  final bool hasKey;
+
   /// What is announced behind the name of the control.
   String? get hint => error ?? description;
 
@@ -47,6 +52,18 @@ class FieldScope extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<FieldScope>() ?? _none;
 
   static const _none = FieldScope(child: SizedBox.shrink());
+
+  /// Whether something from the parent of [context] up to the next [S] has a key. In a component that the
+  /// application puts into another one, only the application gives those.
+  static bool hasKeyBelow<S extends Widget>(BuildContext context) {
+    var isFound = false;
+    context.visitAncestorElements((around) {
+      if (around.widget is S) return false;
+      isFound = around.widget.key != null;
+      return !isFound;
+    });
+    return isFound;
+  }
 
   @override
   bool updateShouldNotify(FieldScope before) =>
