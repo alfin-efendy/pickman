@@ -250,9 +250,11 @@ gets, such as handles or a toolbar, the other gets there too.
   composition on Windows, macOS and Linux. The user decided so on 2026-12-30: keyboards such as Gboard keep ordinary
   words in composition, so that otherwise the first "Done" might do nothing. It stands in `_submitsWhileComposing`
   alone, and Flutter does not say what an input method does with its own Enter.
-- `HeldEnter` in `shared/held_enter.dart` says whether an Enter is a new press. The action of the system does not say it:
-  each engine sends the key event first, each repeat of it too, and the action when the framework has answered. An
-  Enter on the screen comes as an action alone. A test sends both in that order, as `test/input/held_enter_test.dart`.
+- `EnterRepeats` in `shared/enter_repeats.dart` takes the repeats of a held Enter for a field of one line, so that one press
+  submits once. The action of the system does not say that it comes from a repeat, but each engine asks the framework about
+  the key first and sends no action for one that it took. A test does the same: `test/input/held_enter_test.dart` acts only
+  where `sendKeyEvent` and its like answer false. It takes them behind the focus tree, with `addLateKeyEventHandler`, so
+  that the shortcuts of an application get them first. In a browser Flutter sends the action all the same.
 - After an Enter that submits, the kit leaves the focus alone and puts the keyboard of a phone away. An iPhone answers
   that with `onConnectionClosed`, on which Flutter takes the focus away too. In a test nobody answers: do it with
   `tester.testTextInput.closeConnection()`.
@@ -292,12 +294,16 @@ gets, such as handles or a toolbar, the other gets there too.
 - The Buttons have at most two thirds of the room, which `GroupRow` says in full. A test of it has to look at the width
   of the Input and at the order of a screen reader, because nothing fails when the Input has no room.
 - Where not even the smallest Buttons have room, `GroupRow` moves so far that what has the focus is in sight, and goes
-  back when the focus has left. A press on a Button never moves it, neither while it is held nor behind it. It is no
+  back when the focus has left. A press on a Button never moves it, neither while it is held nor behind it, but only for
+  the focus that this press brings: the Button asks `allowsPress` in the very turn in which it takes that. It is no
   `Scrollable`, so that `Scrollable.ensureVisible` of an application finds the list around it. A screen reader gets a
   node that scrolls, and the Buttons out of sight as hidden ones: an iPhone goes there and calls `showOnScreen`, and
   Android leaves hidden nodes out and scrolls. All of this is there only while the row is cut off.
+- When the focus comes with a key, a list around such a group is asked to show the Button where it stands then, with its
+  focus line, and never more than the frame.
 - The Input in such a group is as wide as its caret, and not 0: Flutter sorts what Tab comes to by places, an empty one
-  lies in no line, and a screen reader gets nothing of it.
+  lies in no line, and a screen reader gets nothing of it. For the same reason a `FocusTraversalGroup` stands around each
+  group: what the row has moved out of the frame would mix with what stands beside it.
 - What a Field gives reaches the Input of a group through the group. The texts of the group come from the
   `InputGroupScope`, and the Input puts both into its hint. Each Button has a `FieldScope` of its own.
 - The control of a Field is what sees the `FieldScope` of that Field, wherever it stands below it. So the label finds
