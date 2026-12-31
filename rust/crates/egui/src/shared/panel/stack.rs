@@ -410,7 +410,12 @@ impl OfWindow {
     /// Goes through what the user did, before anything is drawn.
     fn hear(&mut self, ctx: &Context) {
         self.events = ctx.input(|input| input.events.clone());
-        let goes_down = |event: &Event| matches!(event, Event::PointerButton { pressed: true, .. });
+        // A second button of the mouse does not end the selection that the first one still holds.
+        let held = ctx.input(|input| input.pointer.primary_down() || input.pointer.primary_released());
+        let goes_down = |event: &Event| {
+            matches!(event, Event::PointerButton { button, pressed: true, .. }
+                if !held || *button == egui::PointerButton::Primary)
+        };
         if self.keeps.is_some() && self.events.iter().any(goes_down) {
             // That is another press.
             self.keeps = None;
@@ -519,9 +524,14 @@ impl OfWindow {
         let claimed = self.claimed.or(self.keeps);
         let claimed = claimed.filter(|(panel, _)| self.now.iter().any(|open| open.layer == *panel));
         let focused = ctx.memory(|memory| memory.focused());
-        if let (Some((_, given)), Some(focused)) = (claimed, focused)
-            && focused != given
-            && focused_by_press(ctx, focused)
+        // egui can take it away on the lift of a second button while the first one still holds.
+        let lost_on_lift = |given| {
+            self.gives_back == Some(given)
+                && ctx.input(|input| input.pointer.any_released() && input.pointer.any_down())
+        };
+        if let Some((_, given)) = claimed
+            && focused != Some(given)
+            && focused.map_or_else(|| lost_on_lift(given), |id| focused_by_press(ctx, id))
         {
             ctx.memory_mut(|memory| memory.request_focus(given));
             // Both may look as if they had it.

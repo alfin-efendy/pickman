@@ -280,6 +280,35 @@ fn a_press_that_is_still_held_takes_no_focus_from_one_that_opens_later() {
     });
 }
 
+/// The left button still holds a field when the user presses the right one inside the panel.
+#[test]
+fn another_mouse_button_does_not_give_the_held_field_the_focus_back() {
+    each(&[Writes::Input, Writes::Textarea, Writes::Egui], |page, about| {
+        let mut stage = page.stage();
+        let at = page.writes.at(&stage);
+        stage.press_down(at);
+        page.which.set("b");
+        stage.wait(48.0);
+        page.assert_in(&stage, "b", about);
+        let inside = stage.part("in b.control").center();
+        for pressed in [true, false] {
+            let other = Event::PointerButton {
+                pos: inside,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            stage.frame(16.0, vec![Event::PointerMoved(inside), other]);
+            page.assert_in(&stage, "b", about);
+            page.type_in_vain(&mut stage, about);
+        }
+        stage.frame(16.0, vec![Event::PointerMoved(at)]);
+        stage.let_go(at);
+        page.assert_in(&stage, "b", about);
+        page.type_in_vain(&mut stage, about);
+    });
+}
+
 /// The next press comes at once, all of it in the frame behind the one that has ended the first.
 #[test]
 fn a_second_press_on_a_text_field_right_behind_the_first_gives_it_the_focus() {
