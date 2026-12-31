@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import '../theme/press_reach.dart';
 import '../theme/theme.dart';
 import 'caret.dart';
+import 'enter_repeats.dart';
 import 'entry_report.dart';
 import 'field_scope.dart';
 import 'input_group_scope.dart';
@@ -45,7 +46,7 @@ typedef Rows = ({int least, int most});
 /// - the text of the application: what the user changes is told, and the next frame shows [value] again;
 /// - a press, a double and a triple one, a long one and a drag, anywhere in the frame;
 /// - the name and the states for a screen reader, with what a Field, a Label and an Input Group say;
-/// - Enter, which submits, and on a computer only ends the composition of an input method;
+/// - Enter, which submits once for each press, and on a computer only ends the composition of an input method;
 /// - the focus and the keyboard, which stay when it gets another focus node or a text of another kind;
 /// - a text that is read only for undo as well.
 ///
@@ -279,11 +280,9 @@ class _EditableFieldState extends State<EditableField>
 
   /// Enter on the keyboard of the system.
   void _enter() {
-    final composing = _text.value.composing;
-    final isComposing = composing.isValid && !composing.isCollapsed;
+    final onlyEndsWord = _onlyEndsWord();
     _text.clearComposing();
-    // It has only ended the composition.
-    if (isComposing && !_submitsWhileComposing) return;
+    if (onlyEndsWord) return;
     if (_isOnPhone) {
       // The focus stays with an Android phone. An iPhone answers that its keyboard is gone, and Flutter then
       // takes the focus away. A press on the field brings back both.
@@ -311,6 +310,13 @@ class _EditableFieldState extends State<EditableField>
   /// user of the kit decided on 2026-12-30. A keyboard such as Gboard keeps ordinary words in composition, so
   /// that the first "Done" behind one might do nothing otherwise.
   static bool get _submitsWhileComposing => _isOnPhone;
+
+  /// Whether an Enter now does no more than to end the composition of a word.
+  bool _onlyEndsWord() {
+    final composing = _text.value.composing;
+    final isComposing = composing.isValid && !composing.isCollapsed;
+    return isComposing && !_submitsWhileComposing;
+  }
 
   static bool get _isOnPhone => switch (defaultTargetPlatform) {
     TargetPlatform.android ||
@@ -569,7 +575,15 @@ class _EditableFieldState extends State<EditableField>
     return Actions(
       actions: widget.readOnly ? _changes : const {},
       // The caret blinks without drawing the page again.
-      child: RepaintBoundary(child: editable),
+      child: RepaintBoundary(
+        child: rows == null
+            ? EnterRepeats(
+                focusNode: _focus,
+                belongsToWord: _onlyEndsWord,
+                child: editable,
+              )
+            : editable,
+      ),
     );
   }
 }

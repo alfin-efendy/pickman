@@ -24,7 +24,9 @@ class PressGate extends InheritedWidget {
       isKnownByName = false;
 
   /// Where the group cuts its controls off, a press ends too. The point is in window coordinates.
-  final bool Function(BuildContext context, Offset point)? allowsPress;
+  /// Only the last check, just before the Button takes the focus for a press, sets `forPress`.
+  final bool Function(BuildContext context, Offset point, {bool forPress})?
+  allowsPress;
 
   /// It may change while other widgets are built or laid out.
   final ValueListenable<bool>? isShut;

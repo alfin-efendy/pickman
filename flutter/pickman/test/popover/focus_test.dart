@@ -244,13 +244,13 @@ void main() {
             controller: pageScroll,
             child: SizedBox(
               height: 3000,
-              child: at(100, 250, Setting(open: true, content: box(100, 2000))),
+              child: at(100, 250, Setting(content: box(100, 2000))),
             ),
           ),
           reduced: reduced,
         ),
       );
-      await tester.pumpAndSettle();
+      await letOpen(tester);
       return tester
           .state<ScrollableState>(
             find.descendant(
@@ -314,13 +314,13 @@ void main() {
               controller: pageScroll,
               child: SizedBox(
                 height: 3000,
-                child: at(100, 250, Setting(open: true, content: content)),
+                child: at(100, 250, Setting(content: content)),
               ),
             ),
             reduced: reduced,
           ),
         );
-        await tester.pumpAndSettle();
+        await letOpen(tester);
         final inside = Scrollable.of(tester.element(button('Go'))).position;
         Future<double> by(LogicalKeyboardKey key) async {
           expect(focus.hasPrimaryFocus, isTrue);
@@ -368,10 +368,8 @@ void main() {
           box(100, 2000),
         ],
       );
-      await tester.pumpWidget(
-        page(Center(child: Setting(open: true, content: content))),
-      );
-      await tester.pumpAndSettle();
+      await tester.pumpWidget(page(Center(child: Setting(content: content))));
+      await letOpen(tester);
       final inside = Scrollable.of(tester.element(find.byWidget(content)))
           .position;
       await tester.sendKeyEvent(LogicalKeyboardKey.end);

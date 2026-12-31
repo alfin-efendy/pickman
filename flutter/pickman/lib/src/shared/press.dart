@@ -177,10 +177,11 @@ class _PressableState extends State<Pressable> with FocusFromKey {
 
   /// Whether a point of the window is in the press area, where the control stands now. The events of a pointer
   /// know only where it stood when the pointer went down.
-  bool _isInArea(Offset position) {
+  bool _isInArea(Offset position, {bool forPress = false}) {
     final object = context.findRenderObject()! as RenderPressArea;
     return object.area.contains(object.globalToLocal(position)) &&
-        (_gate.allowsPress?.call(context, position) ?? true);
+        (_gate.allowsPress?.call(context, position, forPress: forPress) ??
+            true);
   }
 
   void _press() {
@@ -318,7 +319,9 @@ class _PressableState extends State<Pressable> with FocusFromKey {
     _Tap.new,
     (tap) => tap
       ..onTapUp = (details) {
-        if (_counts && _takesPress && _isInArea(details.globalPosition)) {
+        if (_counts &&
+            _takesPress &&
+            _isInArea(details.globalPosition, forPress: true)) {
           _press();
         }
       }

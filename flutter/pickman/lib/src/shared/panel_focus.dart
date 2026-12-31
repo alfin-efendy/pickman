@@ -2,11 +2,63 @@
 library;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'panel_stack.dart';
 import 'trigger_scope.dart';
+
+/// Moves the focus for all the panels that came or went in one frame, as soon as that is drawn: first those that
+/// went give it back, and then the one that has opened takes it. So it ends in that one, whichever of them
+/// was built first.
+final panelFocusTurn = PanelFocusTurn._();
+
+class PanelFocusTurn {
+  PanelFocusTurn._();
+
+  final _went = <({VoidCallback giveBack, VoidCallback shut})>[];
+  final _opened = <VoidCallback>[];
+  var _isComing = false;
+
+  /// A panel begins to leave. It calls [shut] once the focus has moved.
+  void leave({required VoidCallback giveBack, required VoidCallback shut}) {
+    _went.add((giveBack: giveBack, shut: shut));
+    _come();
+  }
+
+  /// A panel has opened and wants the focus.
+  void open(VoidCallback take) {
+    _opened.add(take);
+    _come();
+  }
+
+  void _come() {
+    if (_isComing) return;
+    _isComing = true;
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        _isComing = false;
+        final went = [..._went];
+        final opened = [..._opened];
+        _went.clear();
+        _opened.clear();
+        for (final (:giveBack, shut: _) in went) {
+          giveBack();
+        }
+        for (final take in opened) {
+          take();
+        }
+        // The focus moves at the end of this turn.
+        Future.microtask(() {
+          for (final (giveBack: _, :shut) in went) {
+            shut();
+          }
+        });
+      })
+      ..ensureVisualUpdate();
+  }
+}
 
 /// Knows the places that the focus can have in a panel and at its trigger. A `Panel` makes one for itself.
 class PanelFocus {

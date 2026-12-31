@@ -528,7 +528,8 @@ void main() {
             expect(tester.getSize(button(label)).width, 82);
             expect(tester.getSize(find.text(label)).width, 24);
           }
-          expect(tester.getSize(input).width, 0);
+          // As wide as its caret, so that it can be found.
+          expect(tester.getSize(input).width, 1);
           expect(tester.getSize(find.text('USD')).width, 0);
           expect(tester.getSize(find.text('day')).width, 0);
           expect(tester.takeException(), isNull);

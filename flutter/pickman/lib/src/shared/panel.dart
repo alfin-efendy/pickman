@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../behavior/presence.dart';
@@ -59,6 +60,9 @@ class PanelScene {
 /// It has all that the panels of the kit share, and draws nothing: its place in the [panelStack], the press
 /// outside, Escape and Back, the focus and its return, the entrance and the exit. [builder] draws the panel
 /// into the whole window, with a [PanelBody] around what the panel itself is.
+///
+/// It opens when [open] becomes true: then it moves, and takes the focus. One that comes onto the page and is
+/// open already has been opened by nobody. It stands there at once, and the focus stays where it is.
 ///
 /// Whatever closes it asks the application with [onOpenChange]. When that gives [open] and does not follow, it
 /// stays as it is, unless its trigger has gone.
@@ -161,6 +165,12 @@ class _PanelState extends State<Panel>
 
   /// Whether it is open while the application does not say so.
   var _own = false;
+
+  /// Whether it was open when it was built last.
+  late bool _wasOpen = _isOpen;
+
+  /// Whether it is there without having opened, and so has left the focus alone.
+  var _wasThere = false;
 
   bool get _isOpen => widget.open ?? _own;
 
@@ -320,18 +330,26 @@ class _PanelState extends State<Panel>
   void _follow() {
     if (_wanted == _presence.isIn) return;
     if (_wanted) {
+      _wasThere = _wasOpen;
       _showInOrder();
       _keepsPlace = false;
+      final isNew = _presence.state == PresenceState.gone;
       _presence.enter();
+      if (_wasThere && isNew) _presence.finish();
       panelStack.add(this);
       _keepBack();
-      if (!_waitsForOrder) _afterFrame(_takeFocus);
+      if (!_waitsForOrder) _wantFocus();
     } else {
       _presence.leave();
       panelStack.remove(this);
       _back.release();
       final leavesFocusAlone = _isTriggerGone;
-      _afterFrame(() => _giveFocusBack(leavesFocusAlone));
+      panelFocusTurn.leave(
+        giveBack: () => _giveFocusBack(leavesFocusAlone),
+        shut: () {
+          if (mounted && !_presence.isIn) _focus.shut();
+        },
+      );
     }
   }
 
@@ -347,7 +365,7 @@ class _PanelState extends State<Panel>
         _waitsForOrder = true;
         _afterFrame(() {
           setState(() => _waitsForOrder = false);
-          _afterFrame(_takeFocus);
+          _wantFocus();
         });
       }
     }
@@ -366,26 +384,28 @@ class _PanelState extends State<Panel>
     updateKeepAlive();
   }
 
+  void _wantFocus() => panelFocusTurn.open(_takeFocus);
+
   void _takeFocus() {
-    if (!_presence.isIn || isCovered) return;
+    if (!mounted || !_presence.isIn || isCovered) return;
     // A panel opening underneath another one cannot take its keys. A tooltip takes none itself.
     final first = panelStack.panels.reversed
         .whereType<_PanelState>()
         .firstWhere(
-          (one) =>
-              one == this || !one.isCovered && one.widget.firstFocus != null,
+          (one) => one == this || one._mayHaveKeys,
           orElse: () => this,
         );
-    _focus.enter(first == this ? widget.firstFocus : null);
+    final takes = first == this && !_wasThere;
+    _focus.enter(takes ? widget.firstFocus : null);
   }
 
+  /// Whether one that opens below it leaves the focus to it.
+  bool get _mayHaveKeys =>
+      !isCovered && widget.firstFocus != null && (!_wasThere || hasFocus);
+
   void _giveFocusBack(bool leavesAlone) {
-    if (_presence.isIn) return;
+    if (!mounted || _presence.isIn) return;
     if (!leavesAlone && !isCovered) _focus.goBack();
-    // The focus moves at the end of this turn.
-    Future.microtask(() {
-      if (mounted && !_presence.isIn) _focus.shut();
-    });
   }
 
   void _goOn({required bool forward}) {
@@ -401,6 +421,20 @@ class _PanelState extends State<Panel>
       onInvoke: (_) => _goOn(forward: false),
     ),
   };
+
+  /// Tab goes from the trigger into a panel that is there without the focus. Any other key is for what stands
+  /// around both.
+  KeyEventResult _onKeyInTrigger(FocusNode node, KeyEvent event) {
+    const tab = SingleActivator(LogicalKeyboardKey.tab);
+    final goesIn =
+        _presence.isIn &&
+        widget.firstFocus != null &&
+        (_controls.last?.hasPrimaryFocus ?? false) &&
+        tab.accepts(event, HardwareKeyboard.instance);
+    if (!goesIn) return KeyEventResult.ignored;
+    _focus.enter(widget.firstFocus);
+    return KeyEventResult.handled;
+  }
 
   void _keepBack() {
     // A toast goes by itself, so Back is not for it.
@@ -460,6 +494,7 @@ class _PanelState extends State<Panel>
     _asked = null;
     _presence.reduced = PmTheme.of(context).reduced;
     _follow();
+    _wasOpen = _isOpen;
     super.build(context);
     if (_isMuted) _presence.finish();
     // One that is gone without a frame in which it moved.
@@ -473,6 +508,7 @@ class _PanelState extends State<Panel>
       child: Focus(
         focusNode: _focus.place,
         includeSemantics: false,
+        onKeyEvent: _onKeyInTrigger,
         child: KeyedSubtree(key: _triggerKey, child: widget.trigger),
       ),
     );

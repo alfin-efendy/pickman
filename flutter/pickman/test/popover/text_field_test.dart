@@ -26,10 +26,8 @@ void main() {
         box(100, 1400),
       ],
     );
-    await tester.pumpWidget(
-      page(at(100, 100, Setting(open: true, content: content))),
-    );
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(page(at(100, 100, Setting(content: content))));
+    await letOpen(tester);
     await tab(tester);
     await tester.pumpAndSettle();
     expect(tester.editable.widget.focusNode.hasPrimaryFocus, isTrue);
