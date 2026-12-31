@@ -279,6 +279,21 @@ pub(crate) fn end_press(ctx: &Context, id: Id) {
     }
 }
 
+/// All that was drawn in this layer is seen so far away from there. The pointer no longer holds what has left it.
+pub(super) fn end_presses_beside(ctx: &Context, layer: LayerId, way: Vec2) {
+    let controls: Vec<_> = ctx.viewport(|viewport| {
+        let widgets = viewport.this_pass.widgets.get_layer(layer);
+        widgets.map(|widget| widget.id).collect()
+    });
+    let at = ctx.input(|input| input.pointer.latest_pos());
+    for id in controls {
+        let last = kept::<LastHeld>(ctx, id);
+        if last.is_some_and(|last| at.is_none_or(|at| !last.area.translate(way).contains(at))) {
+            end_press(ctx, id);
+        }
+    }
+}
+
 /// How a pass has left the press on a control. Only the first pass of a frame gets its events, but only the last one
 /// knows whether the press is over.
 #[derive(Clone, Copy)]

@@ -25,8 +25,10 @@ use pickman_tokens::{BoxShadow, Color, Colors, Cubic};
 use super::drawn_late::in_tab_order;
 use super::exchange::fade;
 use super::focus::focused_by_press;
+use super::kept::{keep, kept};
 use super::look::{Movement, Reduced};
 use super::part::{hide_parts, marked, part};
+use super::press::end_presses_beside;
 use super::surface::Surface;
 use super::trigger_scope::Trigger;
 use crate::theme::{Theme, frame_time, soft_shadow};
@@ -35,8 +37,8 @@ use stack::{Left, Open, each_shape, in_window, set_area};
 use until::draw_until;
 use view::Followed;
 
-pub(super) use stack::remembered_panels;
 pub use stack::{PanelClose, PanelKind, PanelStack, StackedPanel, panel_stack};
+pub(super) use stack::{remembered_panels, triggers_to};
 
 /// Sizes and places that differ less are the same.
 const NEAR: f32 = 0.01;
@@ -149,6 +151,10 @@ pub(super) struct PanelState {
     size: Option<Vec2>,
     /// How it was drawn last. One that leaves is no more than that, so nobody can press or hear it.
     picture: Picture,
+    /// Whether this pass paints it.
+    is_painted: bool,
+    /// While it is open and no frame has shown it yet.
+    unseen: Option<Unseen>,
     has_controls: bool,
     /// While the focus still has to move into it.
     claim: Option<Claim>,
@@ -158,6 +164,11 @@ pub(super) struct PanelState {
     /// Under which id egui keeps how far it is scrolled, and how fast it goes on.
     scrolls: Option<Id>,
 }
+
+/// How a panel was leaving when it was opened again, including its size and anchor. None when it was gone.
+/// Only a panel without an `Unseen` is saved here.
+#[derive(Clone)]
+struct Unseen(Option<Box<PanelState>>);
 
 /// A panel that opens takes the focus. In this same frame the application may give it to a control of its own, or a
 /// panel inside this one may have taken it, and then it stays there.
@@ -192,6 +203,10 @@ struct Stand {
 /// Draws a panel over the page while it is open, and lets it leave when it is not. A component calls it in every
 /// frame, right behind its trigger, because the order of Tab is the order of the calls.
 ///
+/// One that is open from the first call on stands there at once, takes no focus and tells nothing. So does one whose
+/// component was not called in the last frame, such as that of a page that comes back. Where egui draws only one pass and
+/// its place hangs on its size, it is seen one frame later.
+///
 /// When the component is no longer called at all, the panel leaves too, and gives the focus to nobody.
 pub fn panel<R>(
     ctx: &Context,
@@ -200,8 +215,13 @@ pub fn panel<R>(
     draw: impl FnOnce(&mut Ui) -> R,
 ) -> PanelAnswer<R> {
     let layer = LayerId::new(options.kind.order(), id);
+    let is_new = is_new(ctx, id);
     let (mut known, told, has_inner) = in_window(ctx, |window| {
-        window.pass = Some(ctx.cumulative_pass_nr());
+        let pass = ctx.cumulative_pass_nr();
+        if window.pass.is_some_and(|last| last != pass) {
+            window.begin(ctx);
+        }
+        window.pass = Some(pass);
         if options.is_open {
             window.stays(ctx, id);
         }
@@ -238,7 +258,10 @@ pub fn panel<R>(
             give_focus_back(ctx, options, &state);
             state.is_open = false;
         }
-        state.stand = stand.unwrap_or(state.stand);
+        if !is_shown && !is_last {
+            state.go_on_if_unseen();
+            state.stand = stand.unwrap_or(state.stand);
+        }
         state
     });
     let (Some(stand), true) = (stand, is_shown || is_last) else {
@@ -262,11 +285,18 @@ pub fn panel<R>(
 
     let mut state = known.unwrap_or_else(|| PanelState::new(layer, stand));
     // Also when the user has closed it and opened it again.
-    open.rises = !state.is_open || told.changes.contains(&PanelChange::Opens);
+    let is_opened = told.changes.contains(&PanelChange::Opens);
+    open.rises = !state.is_open || is_opened;
+    let is_there_already = open.rises && is_new && !is_opened;
     if open.rises {
+        if !state.is_open && state.unseen.is_none() {
+            let is_leaving = state.presence.stage() != PresenceStage::Gone;
+            let before = is_leaving.then(|| Box::new(state.clone()));
+            state.unseen = Some(Unseen(before));
+        }
         state.is_open = true;
         state.was_last = false;
-        state.claim = options.takes_focus().then(|| Claim::new(ctx));
+        state.claim = (options.takes_focus() && !is_there_already).then(|| Claim::new(ctx));
         state.turn = in_window(ctx, |window| {
             window.gives_back = None;
             told.turn.unwrap_or_else(|| {
@@ -275,8 +305,9 @@ pub fn panel<R>(
             })
         });
     }
+    state.stand = stand;
     open.turn = state.turn;
-    if state.step(ctx, true) == PresenceStage::Entering {
+    if state.step(ctx, true, is_there_already) == PresenceStage::Entering {
         ctx.request_repaint();
     }
     state.pass = ctx.cumulative_pass_nr();
@@ -289,10 +320,17 @@ pub fn panel<R>(
         window.now.push(open);
         window.enters(layer, end)
     });
+    if open.rises {
+        // egui paints new layers in the order in which it hears of them, and one that stands in this one comes sooner.
+        set_area(ctx, layer, state.picture.place, false);
+    }
 
     let before = marked(ctx);
     let inner = draw_until(ctx, until, || state.draw(ctx, id, options, draw));
     state.finish(ctx, before);
+    if is_last && state.unseen.is_some() {
+        state.hide(ctx, false);
+    }
     // A panel in it may have turned out to be open still. Then a dismissal was meant for that one.
     let mut changes = in_window(ctx, |window| {
         window.left(layer);
@@ -326,6 +364,21 @@ pub fn panel<R>(
     }
 }
 
+/// Whether the last frame has not called this panel, neither open nor closed. Each pass of a frame asks anew.
+fn is_new(ctx: &Context, id: Id) -> bool {
+    #[derive(Clone, Copy)]
+    struct Called {
+        frame: u64,
+        was_there: bool,
+    }
+
+    let frame = ctx.cumulative_frame_nr();
+    let last = kept::<Called>(ctx, id);
+    let was_there = last.is_some_and(|last| last.frame < frame || last.was_there);
+    keep(ctx, id, Called { frame, was_there });
+    !was_there
+}
+
 impl PanelOptions<'_> {
     fn takes_focus(&self) -> bool {
         self.focus != PanelFocus::Stays
@@ -356,7 +409,8 @@ impl Claim {
         };
         let trigger = options.trigger.and_then(|trigger| trigger.control);
         let by_key = ctx.memory(|memory| memory.focused_via()) != Some(FocusDirection::None);
-        [self.before, self.given, trigger].contains(&Some(focused))
+        let given_back = in_window(ctx, |window| window.given_back);
+        [self.before, self.given, trigger, given_back].contains(&Some(focused))
             || by_key
             || focused_by_press(ctx, focused)
     }
@@ -434,6 +488,8 @@ impl PanelState {
                 shapes: Vec::new(),
                 colors: None,
             },
+            is_painted: true,
+            unseen: None,
             has_controls: true,
             claim: None,
             had_focus: false,
@@ -442,8 +498,26 @@ impl PanelState {
         }
     }
 
-    fn step(&mut self, ctx: &Context, is_open: bool) -> PresenceStage {
-        let jumps = self.stand.jumps.map(|jumps| jumps && Theme::of(ctx).reduced);
+    /// The user has got this pass.
+    fn is_seen_in(&mut self, pass: u64) {
+        if self.pass == pass && self.is_open && self.is_painted {
+            self.unseen = None;
+        }
+    }
+
+    /// It is open no more. When only a pass has shown it that nobody got to see, it is as if that had not been.
+    fn go_on_if_unseen(&mut self) {
+        match self.unseen.take() {
+            Some(Unseen(Some(before))) => *self = *before,
+            Some(Unseen(None)) => self.presence = Presence::default(),
+            None => {}
+        }
+    }
+
+    /// `at_once`: without any motion.
+    fn step(&mut self, ctx: &Context, is_open: bool, at_once: bool) -> PresenceStage {
+        let is_reduced = Theme::of(ctx).reduced;
+        let jumps = self.stand.jumps.map(|jumps| at_once || jumps && is_reduced);
         self.presence
             .step(is_open, frame_time(ctx) * 1000.0, &self.stand.passages, jumps)
     }
@@ -554,7 +628,9 @@ impl PanelState {
     }
 
     /// Shows what was drawn as far as the panel has come. When it stands in a wrong place, because its content has
-    /// another size now, egui draws the frame once more, so nobody sees that.
+    /// another size now, egui draws the frame once more, so nobody sees that. Where it draws only one pass, one that has
+    /// just come is not seen in this frame, because egui would look for its controls in the wrong place. One that the
+    /// user sees already is seen in its right place, and takes a press for none of its controls.
     fn finish(&mut self, ctx: &Context, parts: usize) {
         let place = self.picture.place;
         let wanted = self.stand.place(ctx, self.size.unwrap_or_default());
@@ -568,7 +644,6 @@ impl PanelState {
             ctx.request_repaint();
         }
         let stays_wrong = !is_right && !ctx.will_discard();
-        set_area(ctx, self.layer, place, !stays_wrong);
 
         self.picture.colors = Some(Theme::of(ctx).colors);
         self.picture.shapes = ctx.graphics(|graphics| {
@@ -579,11 +654,38 @@ impl PanelState {
         if opacity <= 0.0 || stays_wrong {
             hide_parts(ctx, parts);
         }
-        if stays_wrong && !is_as_high {
-            each_shape(ctx, self.layer, |shape| shape.shape = Shape::Noop);
-        } else {
-            // It takes no press in such a frame, but it is seen in its right place.
-            self.show(ctx, if stays_wrong { way } else { Vec2::ZERO }, wanted.side);
+        self.is_painted = true;
+        let way = if stays_wrong { way } else { Vec2::ZERO };
+        self.show(ctx, way, wanted.side);
+        set_area(ctx, self.layer, place.translate(way), true);
+        if stays_wrong {
+            self.hide(ctx, self.unseen.is_none() && is_as_high);
+            end_presses_beside(ctx, self.layer, way);
+            if self.is_painted {
+                // The topmost one in the layer. So a press ends there, but only where the panel is seen.
+                let id = self.layer.id.with("cover");
+                let builder = UiBuilder::new().layer_id(self.layer).max_rect(place);
+                let cover = Ui::new(ctx.clone(), id, builder.accessibility_parent(self.layer.id));
+                cover.interact(place, id.with("press"), Sense::CLICK | Sense::DRAG);
+                in_window(ctx, |window| {
+                    window.covers.insert(self.layer, TSTransform::new(way, 1.0))
+                });
+            }
+        }
+    }
+
+    /// In this pass nobody sees the panels that were opened from inside it, and nobody can press there. The same goes for
+    /// itself, unless it stays.
+    fn hide(&mut self, ctx: &Context, stays: bool) {
+        self.is_painted = stays;
+        for layer in in_window(ctx, |window| window.hide(self.layer)) {
+            if layer != self.layer || !stays {
+                each_shape(ctx, layer, |shape| shape.shape = Shape::Noop);
+                set_area(ctx, layer, self.picture.place, false);
+                // A hidden layer must not take the press from what stands behind it either.
+                let outside = TSTransform::new(-2.0 * ctx.viewport_rect().size(), 1.0);
+                in_window(ctx, |window| window.covers.insert(layer, outside));
+            }
         }
     }
 
@@ -626,17 +728,19 @@ impl PanelState {
     fn move_focus(&mut self, ctx: &Context, id: Id, options: &PanelOptions<'_>) -> Option<PanelClose> {
         let first = self.first_focus(ctx, id, options).map(|(control, _)| control);
         self.has_controls = first.is_some();
-        let focus = |to: Id| {
-            ctx.memory_mut(|memory| memory.request_focus(to));
-            ctx.request_repaint();
-        };
         let focused = ctx.memory(|memory| memory.focused());
         if let Some(claim) = self.claim.take() {
             let holds = claim.holds(ctx, options);
             let given = first.unwrap_or(id);
-            let wanted = in_window(ctx, |window| window.claim(self.layer, given, focused, holds));
+            let wanted = in_window(ctx, |window| {
+                window.claim(ctx, (self.layer, given), focused, holds)
+            });
             if let Some(wanted) = wanted {
-                focus(wanted);
+                ctx.memory_mut(|memory| memory.request_focus(wanted));
+                ctx.request_repaint();
+                // The press that has closed another panel may still be held.
+                let is_down = ctx.input(|input| input.pointer.any_down());
+                in_window(ctx, |window| window.gives_back = is_down.then_some(wanted));
                 self.claim = (wanted == given && ctx.will_discard()).then_some(Claim {
                     given: Some(given),
                     ..claim
@@ -660,7 +764,7 @@ impl PanelState {
             if via == Some(FocusDirection::Previous)
                 && let Some(control) = options.trigger.and_then(|trigger| trigger.control)
             {
-                focus(control);
+                give_back(ctx, control);
             }
             return Some(PanelClose::Tab);
         }
@@ -669,7 +773,7 @@ impl PanelState {
             // trigger again on the way up. Give it back before taking it for the outer panel itself.
             let back = in_window(ctx, |window| window.gives_back);
             let trigger = back.filter(|id| self.widget(ctx, *id).is_some_and(|widget| widget.enabled));
-            focus(trigger.unwrap_or(id));
+            give_back(ctx, trigger.unwrap_or(id));
             self.had_focus = true;
         }
         None
@@ -705,12 +809,18 @@ fn give_focus_back(ctx: &Context, options: &PanelOptions<'_>, state: &PanelState
 
 fn focus_trigger(ctx: &Context, options: &PanelOptions<'_>) {
     if let Some(control) = options.trigger.and_then(|trigger| trigger.control) {
-        ctx.memory_mut(|memory| memory.request_focus(control));
-        ctx.request_repaint();
+        give_back(ctx, control);
         if ctx.input(|input| input.pointer.any_down()) {
             in_window(ctx, |window| window.gives_back = Some(control));
         }
     }
+}
+
+/// Gives the focus back to a control that has nothing to do with a panel that opens in this pass.
+fn give_back(ctx: &Context, control: Id) {
+    ctx.memory_mut(|memory| memory.request_focus(control));
+    ctx.request_repaint();
+    in_window(ctx, |window| window.given_back = Some(control));
 }
 
 fn is_tab(event: &Event) -> bool {
@@ -727,12 +837,17 @@ fn is_tab(event: &Event) -> bool {
 /// At the end of a pass: paints a panel that was not drawn in it as it leaves, and says whether anything of it is
 /// left. That is one that was closed, and one whose component is no longer there.
 pub(super) fn leave(ctx: &Context, state: &mut PanelState) -> bool {
-    if state.pass == ctx.cumulative_pass_nr() && state.is_open {
+    let pass = ctx.cumulative_pass_nr();
+    if state.pass == pass && state.is_open {
+        state.is_seen_in(pass);
         return true;
     }
     state.is_open = false;
     state.had_focus = false;
-    let is_gone = state.step(ctx, false) == PresenceStage::Gone;
+    state.go_on_if_unseen();
+    // It leaves from a panel that is not seen in this pass.
+    let is_painted = core::mem::replace(&mut state.is_painted, true);
+    let is_gone = state.step(ctx, false, false) == PresenceStage::Gone;
     // It is no more than a picture, so nobody can give it other colours.
     if is_gone || state.picture.colors != Some(Theme::of(ctx).colors) {
         return false;
@@ -742,7 +857,7 @@ pub(super) fn leave(ctx: &Context, state: &mut PanelState) -> bool {
     let way = corner_of(ctx, wanted) - state.picture.place.min;
     ctx.graphics_mut(|graphics| {
         let shapes = graphics.entry(state.layer);
-        for shape in &state.picture.shapes {
+        for shape in state.picture.shapes.iter().filter(|_| is_painted) {
             let index = shapes.add(shape.clip_rect, Shape::Noop);
             shapes.mutate_shape(index, |painted| *painted = shape.clone());
         }

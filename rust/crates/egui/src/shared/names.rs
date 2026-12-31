@@ -2,7 +2,7 @@
 
 use egui::{Context, Id, Plugin, Ui, ViewportId};
 
-use super::focus::focus_by_pointer;
+use super::focus::{focus_by_pointer, is_focus_held};
 use crate::theme::report;
 
 /// Gives a control the text of its Label as its name, which wins over its own `label`. It does not matter
@@ -110,7 +110,9 @@ impl Plugin for Names {
                 _ => continue,
             };
             // Not before now: egui takes the focus from what lies beside the click.
-            focus_by_pointer(ui.ctx(), control);
+            if !is_focus_held(ui.ctx()) {
+                focus_by_pointer(ui.ctx(), control);
+            }
             self.arrived.push((window, control));
         }
     }

@@ -373,11 +373,11 @@ fn a_control_that_the_application_gives_the_focus_comes_into_view_when_it_opens(
 
 #[test]
 fn when_a_control_becomes_disabled_the_next_focus_comes_into_view_without_scrolling_the_page() {
-    let (disabled, asks) = (Cell::new(false), Cell::new(false));
+    let (disabled, asks, is_open) = (Cell::new(false), Cell::new(false), Cell::new(false));
     let mut stage = Stage::open(|ui| {
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             ui.add_space(100.0);
-            let mut open = true;
+            let mut open = is_open.get();
             Popover::new("Settings")
                 .open(&mut open)
                 .trigger(|ui| named(ui, "trigger"))
@@ -394,6 +394,7 @@ fn when_a_control_becomes_disabled_the_next_focus_comes_into_view_without_scroll
             ui.add_space(3000.0);
         });
     });
+    is_open.set(true);
     stage.wait(400.0);
     let trigger = stage.part("trigger.control");
     assert_eq!(stage.focus().as_deref(), Some("first.control"));

@@ -10,6 +10,7 @@ use egui::{
 use super::until::Until;
 use super::walk::{Finger, Step, Walk, What};
 use super::{PanelChange, PanelOptions, PanelState, forget, leave};
+use crate::shared::focus::{focused_by_press, hold_focus};
 use crate::shared::trigger_scope::Trigger;
 
 /// What a panel is, from the bottom of the stack to its top.
@@ -78,8 +79,10 @@ impl PanelStack {
 #[must_use]
 pub fn panel_stack(ctx: &Context) -> PanelStack {
     let last = in_window(ctx, |window| {
-        // In the middle of a pass, what it has drawn until now is not all.
-        if window.pass.is_some_and(|pass| pass != ctx.cumulative_pass_nr()) {
+        // In the middle of a pass, what it has drawn until now is not all. And one that is long over was the first
+        // to show a panel, and the last one: the pass that the user got had none.
+        let pass = ctx.cumulative_pass_nr();
+        if window.pass.is_some_and(|last| last != pass && last + 1 >= pass) {
             stacked(&window.now)
         } else {
             window.last.clone()
@@ -149,8 +152,16 @@ pub(super) struct OfWindow {
     /// A control that has got the focus back while the pointer was still down. egui takes it again when the
     /// pointer lets go elsewhere.
     pub gives_back: Option<Id>,
+    /// What has got the focus back in this pass. That is no wish of the application, so a panel that opens behind the
+    /// one that closes still takes it.
+    pub given_back: Option<Id>,
     /// Of those that have opened in this pass: the highest one that took the focus, and where it put it.
     claimed: Option<(LayerId, Id)>,
+    /// The same of an earlier pass, as long as the press goes on that was there then, and one frame longer: a Label hands
+    /// its press on only then.
+    keeps: Option<(LayerId, Id)>,
+    /// The last frame in which the pointer was down or has let go.
+    pressed_in: Option<u64>,
     /// What had the focus behind the last pass.
     focused: Option<Id>,
     /// The text field in which an input method has a word in work.
@@ -158,6 +169,8 @@ pub(super) struct OfWindow {
     /// How many panels have been opened.
     pub turns: u64,
     pub panels: HashMap<Id, PanelState>,
+    /// A cover must block only the panel that was painted, not the place where it was measured.
+    pub covers: HashMap<LayerId, super::TSTransform>,
 }
 
 /// What the user has done with one panel.
@@ -260,6 +273,26 @@ pub(super) fn is_within<'a>(
     core::iter::successors(Some(layer), around).any(|layer| layer == panel)
 }
 
+/// The triggers of the panels that this control stands in, from the innermost one on.
+pub(in crate::shared) fn triggers_to(ctx: &Context, control: Id) -> Vec<Id> {
+    let widget = ctx.viewport(|viewport| {
+        let passes = [&viewport.this_pass, &viewport.prev_pass].into_iter();
+        let mut widgets = passes.filter_map(|pass| pass.widgets.get(control));
+        widgets.next().copied()
+    });
+    let Some(widget) = widget else {
+        return Vec::new();
+    };
+    in_window(ctx, |window| {
+        let trigger = |layer: LayerId| {
+            let mut open = window.now.iter().chain(&window.now_closed).chain(&window.last);
+            open.find(|open| open.layer == layer)?.trigger
+        };
+        let ways = core::iter::successors(trigger(widget.layer_id), |last| trigger(last.layer));
+        ways.filter_map(|trigger| trigger.control).collect()
+    })
+}
+
 /// Reads or changes what is known of the panels of this window. Nothing in `body` may ask for a panel, because they
 /// are locked meanwhile.
 pub(super) fn in_window<R>(ctx: &Context, body: impl FnOnce(&mut OfWindow) -> R) -> R {
@@ -290,6 +323,11 @@ impl Plugin for Panels {
         if let Some(window) = self.windows.get_mut(&input.viewport_id) {
             let may_close = !input.events.is_empty() && !window.panels.is_empty();
             window.before = may_close.then(|| ctx.input_for(input.viewport_id, InputState::clone));
+            // Only for egui's hit test, between this hook and the beginning of the pass. The areas already
+            // stand where the user saw them, and what the application draws next needs no transform.
+            for (&layer, &way) in &window.covers {
+                ctx.set_transform_layer(layer, way);
+            }
         }
     }
 
@@ -304,13 +342,19 @@ impl Plugin for Panels {
             is_there
         });
         if let Some(window) = self.windows.get_mut(&ctx.viewport_id()) {
-            if window.pass.is_some() {
-                window.stack(ctx);
+            if let Some(pass) = window.pass {
+                if pass + 1 < ctx.cumulative_pass_nr() {
+                    // The user got a later one, and that had no panel.
+                    window.now.clear();
+                    window.now_closed.clear();
+                } else {
+                    window
+                        .panels
+                        .values_mut()
+                        .for_each(|state| state.is_seen_in(pass));
+                }
             }
-            window.now.clear();
-            window.claimed = None;
-            window.now_closed.clear();
-            window.leaving.clear();
+            window.begin(ctx);
             window.hear(ctx);
         }
     }
@@ -319,6 +363,7 @@ impl Plugin for Panels {
         let ctx = ui.ctx();
         if let Some(window) = self.windows.get_mut(&ctx.viewport_id()) {
             window.stack(ctx);
+            window.keep_claim(ctx);
             window.give_back(ctx);
             window.focused = ctx.memory(|memory| memory.focused());
             if !ctx.will_discard() {
@@ -335,6 +380,35 @@ impl Plugin for Panels {
 }
 
 impl OfWindow {
+    /// A pass begins, with nothing of the one before. Of the first frame that shows a panel, egui tells the plugin
+    /// neither the begin nor the end of a pass, so `panel` asks for this itself.
+    pub fn begin(&mut self, ctx: &Context) {
+        for (layer, _) in self.covers.drain() {
+            ctx.set_transform_layer(layer, super::TSTransform::IDENTITY);
+        }
+        if self.pass.is_some() {
+            self.stack(ctx);
+        }
+        self.now.clear();
+        self.claimed = None;
+        self.given_back = None;
+        self.now_closed.clear();
+        self.leaving.clear();
+    }
+
+    /// Nothing is painted in this pass of the panels that were opened from inside this one. Gives their layers and its
+    /// own.
+    pub fn hide(&mut self, panel: LayerId) -> Vec<LayerId> {
+        let all = self.now.iter().chain(&self.now_closed).map(|open| open.layer);
+        let hidden: Vec<_> = all.filter(|layer| self.is_within(*layer, panel)).collect();
+        for layer in &hidden {
+            if let Some(state) = self.panels.get_mut(&layer.id) {
+                state.is_painted = false;
+            }
+        }
+        hidden
+    }
+
     /// Behind a pass: those that it has drawn are the open ones.
     fn stack(&mut self, ctx: &Context) {
         self.pass = None;
@@ -346,6 +420,20 @@ impl OfWindow {
     /// Goes through what the user did, before anything is drawn.
     fn hear(&mut self, ctx: &Context) {
         self.events = ctx.input(|input| input.events.clone());
+        // A second button of the mouse does not end the selection that the first one still holds.
+        let held = ctx.input(|input| input.pointer.primary_down() || input.pointer.primary_released());
+        let goes_down = |event: &Event| {
+            matches!(event, Event::PointerButton { button, pressed: true, .. }
+                if !held || *button == egui::PointerButton::Primary)
+        };
+        if self.keeps.is_some() && self.events.iter().any(goes_down) {
+            // That is another press.
+            self.keeps = None;
+            hold_focus(ctx, false);
+        }
+        if ctx.input(|input| input.pointer.any_down() || input.pointer.any_released()) {
+            self.pressed_in = Some(ctx.cumulative_frame_nr());
+        }
         self.last_finger = self.finger;
         self.taken = self.walk(ctx);
         ctx.input_mut(|input| {
@@ -415,7 +503,13 @@ impl OfWindow {
 
     /// Several panels may open in a different order than that of their calls. A focus given by another panel
     /// is no wish of the application. Its trigger too may have just taken the focus with a press.
-    pub fn claim(&mut self, layer: LayerId, control: Id, focused: Option<Id>, holds: bool) -> Option<Id> {
+    pub fn claim(
+        &mut self,
+        ctx: &Context,
+        (layer, control): (LayerId, Id),
+        focused: Option<Id>,
+        holds: bool,
+    ) -> Option<Id> {
         if !holds && !self.claimed.is_some_and(|(_, given)| Some(given) == focused) {
             return None;
         }
@@ -427,7 +521,43 @@ impl OfWindow {
             }
         }
         self.claimed = Some((layer, control));
+        if self.is_pressing(ctx) {
+            hold_focus(ctx, true);
+        }
         Some(control)
+    }
+
+    /// A control that is drawn behind a panel that opens may have been pressed in the same frame, and a text field of
+    /// egui takes the focus for as long as the pointer holds it. The panel has it all the same, as when the control
+    /// comes before it.
+    fn keep_claim(&mut self, ctx: &Context) {
+        let claimed = self.claimed.or(self.keeps);
+        let claimed = claimed.filter(|(panel, _)| self.now.iter().any(|open| open.layer == *panel));
+        let focused = ctx.memory(|memory| memory.focused());
+        // egui can take it away on the lift of a second button while the first one still holds.
+        let lost_on_lift = |given| {
+            self.gives_back == Some(given)
+                && ctx.input(|input| input.pointer.any_released() && input.pointer.any_down())
+        };
+        if let Some((_, given)) = claimed
+            && focused != Some(given)
+            && focused.map_or_else(|| lost_on_lift(given), |id| focused_by_press(ctx, id))
+        {
+            ctx.memory_mut(|memory| memory.request_focus(given));
+            // Both may look as if they had it.
+            ctx.request_discard("the focus stays in the panel that has opened");
+            ctx.request_repaint();
+        }
+        let keeps = claimed.filter(|_| self.is_pressing(ctx));
+        if keeps.is_some() || self.keeps.is_some() || self.claimed.is_some() {
+            hold_focus(ctx, keeps.is_some());
+        }
+        self.keeps = keeps;
+    }
+
+    /// Whether the pointer holds something, or has let go of it in this frame.
+    fn is_pressing(&self, ctx: &Context) -> bool {
+        self.pressed_in == Some(ctx.cumulative_frame_nr())
     }
 
     /// Gives a control the focus once more when egui has taken it for the lift of the pointer that had closed a

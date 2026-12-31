@@ -3,6 +3,7 @@
 use egui::response::Flags;
 use egui::{Context, Event, Id, Pos2, Rect, Response, SurrenderFocusOn, Ui, Vec2};
 
+use super::super::focus::is_focus_held;
 use super::super::handed_press::without_pointer;
 
 /// Where a middle click will paste. The field with the focus may be drawn before this one.
@@ -37,6 +38,8 @@ impl Pointer {
         let to_window = ctx.layer_transform_to_global(ui.layer_id());
         let area = to_window.map_or(area, |transform| transform * area);
         let is_in = |at: Pos2| area.contains(at);
+        // egui would take the focus here as long as the pointer holds the field.
+        let is_focus_held = is_focus_held(ctx);
         let gives_up = ctx.options(|options| options.input_options.surrender_focus_on);
 
         let (now, leaves) = ctx.viewport(|viewport| {
@@ -62,7 +65,7 @@ impl Pointer {
             let now = Self {
                 area,
                 is_inside: held.map_or(is_over, |press| press.is_inside),
-                is_foreign: held.is_some_and(|press| press.is_foreign),
+                is_foreign: held.is_some_and(|press| press.is_foreign || press.is_inside && is_focus_held),
             };
             let leaves = match gives_up {
                 SurrenderFocusOn::Presses => input.pointer.any_pressed(),

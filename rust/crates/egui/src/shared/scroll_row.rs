@@ -129,7 +129,7 @@ pub fn ring_in_row(ui: &mut Ui, id: Id, row: Rect, entry: Rect, line: Surface) {
 
 /// How far a row is scrolled, so that `place` is in a window of the width `room`. It moves no further than it
 /// has to. Of a place that is wider, the start is seen.
-fn in_view(at: f32, place: Rangef, room: f32, pixel: f32) -> f32 {
+pub(super) fn in_view(at: f32, place: Rangef, room: f32, pixel: f32) -> f32 {
     // egui scrolls by whole pixels, and would cut off a part of one.
     let after = ((place.max - room) / pixel).ceil() * pixel;
     let before = (place.min / pixel).floor() * pixel;
