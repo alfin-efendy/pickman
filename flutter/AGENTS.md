@@ -59,8 +59,10 @@ each case, and `build/cases/flutter/<component>.json` holds what became of it.
 - No time passes between two steps. A step waits only while something moves, until its part can be
   seen, and after the last step all motion ends. A movement that never ends has to be a `LoopingValue`.
 - Hover comes from a `MouseRegion`. The hover of `FocusableActionDetector` stays off after a touch.
-- `SemanticsRole.status` and `alert` are announced by themselves, and Flutter refuses `liveRegion`
-  beside them. `SemanticsRole.comboBox` and `tooltip` throw in debug builds.
+- `SemanticsRole.status` and `alert` count as announced by themselves here, but only a browser does so. What stands
+  on the screen and is said when it appears or changes is an `Announced` from `shared/announce.dart`, which gives
+  the phones their `liveRegion` too: Flutter refuses the two on one node. `SemanticsRole.comboBox` and
+  `tooltip` throw in debug builds.
 - `spinnerRing(theme, size)` from `spinner/spinner.dart` gives a component that is busy the ring of
   Spinner, which is not announced.
 - A page of the gallery is made of the examples in `design/gallery/`. The first comes from
@@ -116,7 +118,8 @@ They stand in `flutter/pickman/lib/src/shared/`. Button and Switch show how they
 - `PressGate` in `press_gate.dart` shuts every `Pressable` in it without a build: the keys, the focus and a press on its
   way. A new scope of this kind gets its `none` in `_drawPanel`, as every scope there.
 - `LeadingPress` is a press that only leads to a control, as that on a Label. Take it and not `onTap` of a
-  `GestureDetector`, which also counts when the finger lets go a little outside.
+  `GestureDetector`, which also counts when the finger lets go a little outside, and gives up when it moves. Its
+  `target` says what the press leads to now, or null. When that changes in a frame, the press is lost.
 - `CutText` needs only the width of an ellipsis, or its own width if that is less. So `getMinIntrinsicWidth` of a
   Button holds its paddings, icons and ellipsis. Where not one letter fits, `CutText` draws the ellipsis alone;
   the text itself stays whole for a screen reader.
@@ -184,7 +187,8 @@ things of its focus than Popover does.
 - `placePanel` is given the reading direction, because start and end change sides where text runs to the left. The
   gap and the distance to the edges come from the contract. Its `window` ends at the safe areas and at the on-screen
   keyboard, and `screen` is all of it: a panel goes with a trigger that has left the screen, and stays in the window
-  beside one that is only covered.
+  beside one that is only covered. Above or below a trigger with no room at all on either side, it covers a piece
+  of that, as in egui. With any room it stays in there, even if only a line of it can be seen.
 - `Presence` has no clock and `MovingPresence` has one. Of a panel that only moves, nothing is left to wait for
   under reduced motion: it is there and gone at once.
 - A `Panel` enters and leaves in its `build`, with the motion setting of that frame. What belongs to a change of the
@@ -292,7 +296,10 @@ gets, such as handles or a toolbar, the other gets there too.
   comes one frame later: Flutter lets nothing around that box be marked during the layout.
 - `FieldControl.controlOf` says which control a focus node belongs to. An error is announced with the control when the
   focus has come to that one, and not only to the Field, in the frames of the error.
-- An error gets its role status one frame after it has appeared. Until then an application may move the focus to the
-  control, and then the control alone says it. A test that listens for an error lets a frame pass.
+- An error is in the semantics, with its role status, one frame after it has appeared. Until then an application may
+  move the focus to the control, and then the control alone says it. Android says only a label that is new to it, so
+  the error has to come and speak in one frame. A test that listens for an error lets a frame pass.
+- What a phone says by itself is heard by `PhoneEar` in `test/shared/stage.dart`, as the engines for Android and iOS
+  do it. A Badge with `live` says each new label, and not the one that it comes with. A Spinner has the role alone.
 - In a case, Tab leaves the last control of the component, as in a browser, and nothing has the focus then. In an
   application Flutter goes round.

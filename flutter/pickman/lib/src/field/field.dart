@@ -2,6 +2,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
+import '../shared/announce.dart';
 import '../shared/field_scope.dart';
 import '../shared/look.dart';
 import '../shared/part.dart';
@@ -21,6 +22,9 @@ import 'look.g.dart';
 ///   control: PmInput(value: name, onValueChange: setName),
 /// )
 /// ```
+///
+/// A screen reader on Android or iOS says the [error] with the control, but not that the control is required or
+/// invalid, because Flutter hands neither on to these systems.
 class PmField extends StatefulWidget {
   const PmField({
     super.key,
@@ -81,8 +85,9 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
 
   late final _FocusOfControl _focus;
 
-  /// Whether the error is announced by itself, and not only with the control.
-  var _isAnnounced = false;
+  /// Whether the error is announced by itself, and not only with the control. Null in the frame in which that
+  /// is not known yet.
+  bool? _isAnnounced = false;
 
   /// Whether that is to be decided in this frame.
   var _isDue = false;
@@ -98,7 +103,8 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
     super.didUpdateWidget(before);
     final error = widget._error;
     if (error == before._error) return;
-    _isAnnounced = _isDue = _isEntering = false;
+    _isDue = _isEntering = false;
+    _isAnnounced = error == null ? false : null;
     if (error == null) return;
     // Another text of an error that shows already moves nothing.
     if (before._error == null) _isEntering = true;
@@ -117,7 +123,10 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
               node.hasPrimaryFocus &&
               node.context != place &&
               _says.controlOf(node) != null);
-      setState(() => _isDue = !isSaid);
+      setState(() {
+        _isDue = !isSaid;
+        _isAnnounced = false;
+      });
     });
   }
 
@@ -227,11 +236,12 @@ class _PmFieldState extends State<PmField> with TickerProviderStateMixin {
     return disabled ? text : TextFieldTapRegion(child: text);
   }
 
-  Widget _errorText(FieldLook look, String error) => Semantics(
-    container: true,
-    role: _isAnnounced ? SemanticsRole.status : null,
-    label: error,
-    child: ExcludeSemantics(
+  Widget _errorText(FieldLook look, String error) => ExcludeSemantics(
+    excluding: _isAnnounced == null,
+    child: Announced(
+      role: (_isAnnounced ?? false) ? SemanticsRole.status : null,
+      speaks: _isAnnounced ?? false,
+      label: error,
       child: AnimatedBuilder(
         animation: Listenable.merge([_opacity, _y]),
         builder: (context, text) => Opacity(

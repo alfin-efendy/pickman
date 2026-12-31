@@ -172,17 +172,71 @@ Future<List<String>> reportsOf(Future<void> Function() body) async {
   return lines;
 }
 
-/// Every node that a screen reader gets, from the outside to the inside.
+/// Every node that a screen reader gets, from the outside to the inside. One that is merged into another is
+/// a part of that.
 List<SemanticsNode> allAnnounced(WidgetTester tester) {
   final nodes = <SemanticsNode>[];
   bool visit(SemanticsNode node) {
-    nodes.add(node);
+    if (!node.isMergedIntoParent) nodes.add(node);
     node.visitChildren(visit);
     return true;
   }
 
   visit(tester.binding.renderViews.single.debugSemantics!);
   return nodes;
+}
+
+/// What a phone says by itself, frame by frame, from what the engine of Flutter tells it.
+///
+/// - Android knows no roles. It says a live region when the label of its node is another one than in the last frame
+///   that had the node, so not when a text that stands there becomes a live region: `didChangeLabel` in
+///   `AccessibilityBridge.java`.
+/// - iOS knows no roles either. It says one when it is new, has become a live region, or has another label:
+///   `nodeShouldTriggerAnnouncement` in `SemanticsObject.mm`.
+class PhoneEar {
+  PhoneEar(this.tester) : _handle = tester.ensureSemantics();
+
+  final WidgetTester tester;
+  final SemanticsHandle _handle;
+  final android = <String>[];
+  final ios = <String>[];
+
+  var _labels = <int, String>{};
+  var _live = <int, String>{};
+
+  /// Listens to the frame that was drawn last.
+  void listen() {
+    final all = {
+      for (final node in allAnnounced(tester)) node.id: node.getSemanticsData(),
+    };
+    final live = {
+      for (final MapEntry(:key, :value) in all.entries)
+        if (value.flagsCollection.isLiveRegion && value.label != '')
+          key: value.label,
+    };
+    for (final MapEntry(:key, :value) in live.entries) {
+      if (_labels[key] != value) android.add(value);
+      if (_live[key] != value) ios.add(value);
+    }
+    _labels = {
+      for (final MapEntry(:key, :value) in all.entries) key: value.label,
+    };
+    _live = live;
+  }
+
+  Future<void> show(Widget widget) async {
+    await tester.pumpWidget(widget);
+    listen();
+  }
+
+  Future<void> pass({int frames = 30}) async {
+    for (var frame = 0; frame < frames; frame++) {
+      await tester.pump(ms16);
+      listen();
+    }
+  }
+
+  void dispose() => _handle.dispose();
 }
 
 /// The one with this label.
