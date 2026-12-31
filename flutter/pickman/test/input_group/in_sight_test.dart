@@ -1173,6 +1173,22 @@ void main() {
       });
     }
 
+    // Android makes a list of a node with this flag alone, and TalkBack scrolls nothing else by itself.
+    testWidgets('is told to scroll by itself where the row is cut, and where '
+        'it fits nothing scrolls', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(show(six(), width: 120));
+      final flags = scroller(tester).getSemanticsData().flagsCollection;
+      expect(flags.hasImplicitScrolling, isTrue);
+      await tester.pumpWidget(show(six(), width: 600));
+      for (final node in allAnnounced(tester)) {
+        final data = node.getSemanticsData();
+        expect(data.scrollExtentMax, isNull);
+        expect(data.flagsCollection.hasImplicitScrolling, isFalse);
+      }
+      semantics.dispose();
+    });
+
     testWidgets('finds the Input too, and gives it the focus', (tester) async {
       final semantics = tester.ensureSemantics();
       await tester.pumpWidget(show(six(start: 6), width: 120));

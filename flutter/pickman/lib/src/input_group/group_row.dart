@@ -616,6 +616,8 @@ class _RenderGroupRow extends RenderBox
     config
       ..isSemanticBoundary = true
       ..explicitChildNodes = true
+      // Without it Android gets no list, and TalkBack scrolls nothing else by itself.
+      ..hasImplicitScrolling = true
       ..scrollPosition = _moved
       ..scrollExtentMin = 0
       ..scrollExtentMax = _furthest;
