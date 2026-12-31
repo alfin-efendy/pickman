@@ -10,6 +10,8 @@ import { getContext, setContext } from "svelte"
 import { createAttachmentKey } from "svelte/attachments"
 import type { HTMLAttributes } from "svelte/elements"
 
+import { zoomOf } from "./lengths"
+
 export type CutText = {
   /** The whole text. */
   readonly text: string
@@ -44,12 +46,17 @@ function widthOf(holder: HTMLElement, units?: number): number {
   return range.getBoundingClientRect().width
 }
 
-/** In the window, as the widths above, also where the application zooms or scales what stands around the text. */
+/**
+ * In the window, as the widths above, also where the application zooms or scales what stands around the text. It is
+ * measured in the size in which the zoom has it drawn: where a system draws letters in whole pixels, as Chromium does on
+ * Linux, it has another width there. A scale only makes the picture larger.
+ */
 function widthOfEllipsis(holder: HTMLElement): number {
   const { fontStyle, fontWeight, fontSize, fontFamily, width } = getComputedStyle(holder)
-  const scale = holder.getBoundingClientRect().width / parseFloat(width) || 1
+  const zoom = zoomOf(holder)
+  const scale = holder.getBoundingClientRect().width / (parseFloat(width) * zoom) || 1
   const ruler = document.createElement("canvas").getContext("2d")!
-  ruler.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`
+  ruler.font = `${fontStyle} ${fontWeight} ${parseFloat(fontSize) * zoom}px ${fontFamily}`
   return ruler.measureText("\u2026").width * scale
 }
 

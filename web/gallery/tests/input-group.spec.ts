@@ -483,7 +483,9 @@ test.describe("a Button of an Input Group that is held while the others change",
     })
   })
 
-  test("presses nothing when it has moved away, and counts when it stands there still", async ({ open }) => {
+  test("presses nothing when it has moved away, and counts while it is still under the pointer", async ({
+    open,
+  }) => {
     await open(GROUP, { with: { endButtons: [two[0]] } }, async (page) => {
       const { x, y } = await middleOf(page, "button/Save")
       await page.mouse.move(x, y)
@@ -492,10 +494,15 @@ test.describe("a Button of an Input Group that is held while the others change",
       expect((await boxOf(page, "button/Save")).right).toBeLessThan(x)
       await page.mouse.up()
       expect(await pressed(page)).toEqual([])
-      const at = await middleOf(page, "button/Save")
-      await page.mouse.move(at.x, at.y)
+      // The other Buttons get narrower and move it to the right, by how much depends on the letters of the system. Its
+      // end lies over the place where it was all the same.
+      const at = (await boxOf(page, "button/Save")).right - 8
+      await page.mouse.move(at, y)
       await page.mouse.down()
       await set(page, { startButtons: [{ label: "Go" }] })
+      const moved = await boxOf(page, "button/Save")
+      expect(moved.right - 8).toBeGreaterThan(at)
+      expect(moved.left).toBeLessThan(at)
       await page.mouse.up()
       expect(await pressed(page)).toEqual(["Save"])
     })
@@ -550,6 +557,29 @@ test("an empty text and an empty list of Buttons count as none", async ({ open }
     expect(reset.left - (await boxOf(page, "control")).right).toBeCloseTo(8, 1)
   })
 })
+
+/** Of each text of a group: its room, its whole width, that of its first letter and of an ellipsis, and what it shows. */
+const cutTexts = (page: Page) =>
+  page.locator('[data-part="frame"] [data-cut-text]').evaluateAll((all) =>
+    all.map((one) => {
+      const letters = document.createRange()
+      letters.selectNodeContents(one)
+      const whole = letters.getBoundingClientRect().width
+      letters.setEnd(one.firstChild!, 0)
+      letters.setEnd(one.firstChild!, 1)
+      const first = letters.getBoundingClientRect().width
+      const probe = one.cloneNode() as HTMLElement
+      probe.removeAttribute("data-dots")
+      probe.textContent = "…"
+      probe.style.cssText = "position: fixed; min-width: 0; width: max-content"
+      one.after(probe)
+      const dots = probe.getBoundingClientRect().width
+      probe.remove()
+      const { width } = one.getBoundingClientRect()
+      const isAlone = getComputedStyle(one, "::before").content.includes("…")
+      return { words: one.textContent, isButton: !!one.closest("button"), width, whole, first, dots, isAlone }
+    }),
+  )
 
 test.describe("the room of an Input Group", () => {
   const ICON = 16
@@ -665,40 +695,10 @@ test.describe("the room of an Input Group", () => {
     const endButtons = [{ label: "Go" }, { label: "Wipe it" }, { label: "Replace the key" }]
     const given = { start: "The amount", end: "per day", endButtons }
     await open(GROUP, { with: given }, async (page) => {
-      /** Of each text: its room, its whole width, that of its first letter and of an ellipsis, and what it shows. */
-      const look = () =>
-        page.locator('[data-part="frame"] [data-cut-text]').evaluateAll((all) =>
-          all.map((one) => {
-            const letters = document.createRange()
-            letters.selectNodeContents(one)
-            const whole = letters.getBoundingClientRect().width
-            letters.setEnd(one.firstChild!, 0)
-            letters.setEnd(one.firstChild!, 1)
-            const first = letters.getBoundingClientRect().width
-            const probe = one.cloneNode() as HTMLElement
-            probe.removeAttribute("data-dots")
-            probe.textContent = "…"
-            probe.style.cssText = "position: fixed; min-width: 0; width: max-content"
-            one.after(probe)
-            const dots = probe.getBoundingClientRect().width
-            probe.remove()
-            const { width } = one.getBoundingClientRect()
-            const isAlone = getComputedStyle(one, "::before").content.includes("…")
-            return {
-              words: one.textContent,
-              isButton: !!one.closest("button"),
-              width,
-              whole,
-              first,
-              dots,
-              isAlone,
-            }
-          }),
-        )
       const seen = new Set<string>()
       for (let room = 480; room >= 160; room -= 16) {
         await set(page, { room: `${room}px` })
-        for (const { words, isButton, width, whole, first, dots, isAlone } of await look()) {
+        for (const { words, isButton, width, whole, first, dots, isAlone } of await cutTexts(page)) {
           const isCut = whole > width + 0.2
           const what = `${words} in ${room}: ${width} of ${whole}`
           expect(isAlone, what).toBe(isCut && first + dots > width + 0.2)
@@ -711,28 +711,36 @@ test.describe("the room of an Input Group", () => {
     })
   })
 
-  const SCALED = { "a zoom of 2": "zoom: 2", "a zoom of a half": "zoom: 0.5", "a scale of 2": "scale: 2" }
+  // Where a system draws letters in whole pixels, as Chromium does on Linux, a zoom gives them other widths. So what holds
+  // is asked of the letters as they are drawn, and not of those without the zoom.
+  const SCALED = {
+    "no zoom": "",
+    "a zoom of 2": "zoom: 2",
+    "a zoom of a half": "zoom: 0.5",
+    "a zoom of 1.25": "zoom: 1.25",
+    "a scale of 2": "scale: 2",
+  }
   for (const [name, style] of Object.entries(SCALED))
-    test(`shows the ellipsis alone at the same rooms under ${name} as without it`, async ({ open }) => {
+    test(`shows the ellipsis alone exactly where no letter fits beside it, under ${name}`, async ({
+      open,
+    }) => {
       const given = { start: "The amount", end: "Several words", endButtons: [{ label: "Wipe files" }] }
       await open(GROUP, { with: given }, async (page) => {
-        const alone = async () => {
-          const found: string[] = []
-          for (let room = 320; room >= 100; room -= 10) {
-            await set(page, { room: `${room}px` })
-            const words = await page
-              .locator('[data-part="frame"] [data-cut-text]')
-              .evaluateAll((all) => all.map((one) => getComputedStyle(one, "::before").content.includes("…")))
-            found.push(`${room}: ${words.join(" ")}`)
-          }
-          return found
-        }
-        const plain = await alone()
-        expect(new Set(plain.join(" ").match(/true|false/g))).toEqual(new Set(["true", "false"]))
         await page.locator("fieldset").evaluate((it, style) => {
           it.setAttribute("style", `${style}; transform-origin: 0 0`)
         }, style)
-        expect(await alone()).toEqual(plain)
+        const seen = new Set<boolean>()
+        for (let room = 330; room >= 100; room -= 1) {
+          await set(page, { room: `${room}px` })
+          for (const { words, width, whole, first, dots, isAlone } of await cutTexts(page)) {
+            // Up to 0.2 is rounding, where both are right.
+            const lacks = Math.min(whole, first + dots) - width
+            if (lacks > 0 && lacks <= 0.2) continue
+            expect(isAlone, `${words} in ${room}: ${width} for ${first} and ${dots}`).toBe(lacks > 0)
+            seen.add(isAlone)
+          }
+        }
+        expect(seen.size).toBe(2)
       })
     })
 
