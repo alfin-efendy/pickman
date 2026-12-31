@@ -344,6 +344,95 @@ void main() {
       }
     });
 
+    testBoth('the page still takes the requests for focus from the group', (
+      tester,
+    ) async {
+      final requested = <FocusNode>[];
+      final policy = ValueNotifier(OrderedTraversalPolicy());
+      addTearDown(policy.dispose);
+      await tester.pumpWidget(
+        show(
+          ValueListenableBuilder(
+            valueListenable: policy,
+            builder: (_, order, child) =>
+                FocusTraversalGroup(policy: order, child: child!),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const FocusTraversalOrder(
+                  order: NumericFocusOrder(2),
+                  child: PmButton(label: 'After'),
+                ),
+                FocusTraversalOrder(
+                  order: const NumericFocusOrder(1),
+                  child: six(),
+                ),
+              ],
+            ),
+          ),
+          direction: direction,
+        ),
+      );
+      await tab(tester);
+      expect(focusedNow(), 'Daily limit');
+      // The page changes how it asks, without building the group again.
+      policy.value = OrderedTraversalPolicy(
+        requestFocusCallback:
+            (node, {alignment, alignmentPolicy, curve, duration}) {
+              requested.add(node);
+              node.requestFocus();
+            },
+      );
+      await tester.pump();
+      for (final name in [...names, 'After']) {
+        requested.clear();
+        await tab(tester);
+        expect(focusedNow(), name);
+        expect(requested, [primaryFocus], reason: name);
+      }
+    });
+
+    testBoth('the opposite arrow goes back the way it came, also from '
+        'outside the group', (tester) async {
+      final (on, back) = direction == TextDirection.ltr
+          ? (LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.arrowLeft)
+          : (LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowRight);
+      for (final policy in [
+        ReadingOrderTraversalPolicy(),
+        OrderedTraversalPolicy(),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          show(
+            FocusTraversalGroup(
+              policy: policy,
+              child: Row(
+                children: [
+                  SizedBox(width: 120, child: six()),
+                  const SizedBox(width: 200, child: PmButton(label: 'After')),
+                  const PmButton(label: 'Later'),
+                ],
+              ),
+            ),
+            width: 640,
+            direction: direction,
+          ),
+        );
+        await tabTo(tester, 'b0');
+        for (final (key, stops) in [
+          (on, [...names.skip(1), 'After', 'Later']),
+          (back, ['After', ...names.reversed]),
+        ]) {
+          for (final name in stops) {
+            await tester.sendKeyEvent(key);
+            await tester.pumpAndSettle();
+            expect(focusedNow(), name, reason: '$key with $policy');
+            if (names.contains(name)) expectWhole(tester, name);
+          }
+        }
+      }
+    });
+
     testBoth('Tab goes on in the group from a panel of one of its Buttons', (
       tester,
     ) async {

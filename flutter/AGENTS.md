@@ -304,7 +304,8 @@ gets, such as handles or a toolbar, the other gets there too.
   focus line, and never more than the frame.
 - The Input in such a group is as wide as its caret, and not 0: Flutter sorts what Tab comes to by places, an empty one
   lies in no line, and a screen reader gets nothing of it. For the same reason a `FocusTraversalGroup` stands around each
-  group: what the row has moved out of the frame would mix with what stands beside it.
+  group: what the row has moved out of the frame would mix with what stands beside it. `_GroupOrder` sorts it for Tab
+  but leaves the arrows and the requests for focus to the page, so that the opposite arrow can go back the same way.
 - What a Field gives reaches the Input of a group through the group. The texts of the group come from the
   `InputGroupScope`, and the Input puts both into its hint. Each Button has a `FieldScope` of its own.
 - The control of a Field is what sees the `FieldScope` of that Field, wherever it stands below it. So the label finds

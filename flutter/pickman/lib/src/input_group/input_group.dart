@@ -178,7 +178,15 @@ class _PmInputGroupState extends State<PmInputGroup> {
       ),
     );
     // Flutter sorts by places, and what the row has moved out of the frame would mix with what stands beside it.
-    return FocusTraversalGroup(policy: _order, child: frame);
+    final parent = Focus.maybeOf(
+      context,
+      scopeOk: true,
+      createDependency: false,
+    );
+    return FocusTraversalGroup(
+      policy: parent == null ? _order : _GroupOrder(_order, parent),
+      child: frame,
+    );
   }
 
   /// A text without a letter is none.
@@ -224,6 +232,50 @@ class _PmInputGroupState extends State<PmInputGroup> {
           ),
         ),
     ];
+  }
+}
+
+/// Tab follows the row. The arrows use the policy of the page so that it remembers where the focus came from
+/// when it left the row. By the time the opposite arrow goes back, that Button may be out of sight again.
+class _GroupOrder extends FocusTraversalPolicy {
+  const _GroupOrder(this._reading, this._parent);
+
+  final FocusTraversalPolicy _reading;
+  final FocusNode _parent;
+
+  FocusTraversalPolicy get _page =>
+      FocusTraversalGroup.maybeOfNode(_parent) ?? _reading;
+
+  @override
+  TraversalRequestFocusCallback get requestFocusCallback =>
+      _page.requestFocusCallback;
+
+  @override
+  Iterable<FocusNode> sortDescendants(
+    Iterable<FocusNode> nodes,
+    FocusNode current,
+  ) => _reading.sortDescendants(nodes, current);
+
+  @override
+  bool inDirection(FocusNode current, TraversalDirection direction) {
+    // Flutter follows the focused child of the scope, but keeps the history at the group of the caller.
+    // Ask from the page, unless a scope of its own stands inside the row, such as a panel.
+    final from = current.nearestScope == _parent.nearestScope
+        ? _parent
+        : current;
+    return _page.inDirection(from, direction);
+  }
+
+  @override
+  FocusNode? findFirstFocusInDirection(
+    FocusNode current,
+    TraversalDirection direction,
+  ) => _page.findFirstFocusInDirection(current, direction);
+
+  @override
+  void invalidateScopeData(FocusScopeNode node) {
+    super.invalidateScopeData(node);
+    _page.invalidateScopeData(node);
   }
 }
 
