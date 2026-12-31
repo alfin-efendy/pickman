@@ -23,6 +23,7 @@ SelectionToolsLook selectionToolsLook(PmThemeData theme) {
       radius: look.toolbarRadius(),
       fill: look.toolbarFill(),
       line: look.toolbarLine(),
+      lineWidth: look.toolbarLineWidth(),
       shadow: look.toolbarShadow(),
       itemHeight: look.toolbarItemHeight(),
       itemPaddingX: look.toolbarItemPaddingX(),

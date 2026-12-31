@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
+import 'package:pickman/src/input/look.g.dart';
+import 'package:pickman/src/shared/selection_toolbar.dart';
 
 import 'selection_stage.dart';
 import 'stage.dart';
@@ -80,11 +82,12 @@ void main() {
     // Rows of 48 with 8 above and below.
     expect(toolbar.height, 64);
     expect(toolbar.width, lessThanOrEqualTo(320));
+    final look = InputLook(light, PmText.base, 1);
     final [shadow, fill, line] = drawnBy(part('toolbar')).take(3).toList();
     expect(shadow.width, isNull);
     expect(fill.color, light.background);
     expect(fill.shape.tlRadiusX, PmRadius.base.panel);
-    expect((line.color, line.width), (light.border, 1));
+    expect((line.color, line.width), (light.border, look.toolbarLineWidth()));
     final cut = tester.getRect(part('toolbarItem/cut'));
     expect(cut.topLeft, toolbar.topLeft + const Offset(8, 8));
     expect(cut.height, 48);
@@ -92,6 +95,42 @@ void main() {
     final text = tester.widget<Text>(word('Cut')).style!;
     expect((text.fontSize, text.fontWeight), (14, FontWeight.w500));
     expect(text.color, light.foreground);
+  });
+
+  testWidgets('the toolbar takes the width of its line from its look', (
+    tester,
+  ) async {
+    const color = Color(0xFF123456);
+    await tester.pumpWidget(
+      page(
+        SelectionToolbar(
+          look: SelectionToolbarLook(
+            padding: EdgeInsets.zero,
+            minWidth: 0,
+            maxWidth: 320,
+            radius: 0,
+            fill: light.background,
+            line: color,
+            lineWidth: 3,
+            shadow: PmShadow.base.panel,
+            itemHeight: 48,
+            itemPaddingX: 0,
+            itemRadius: 0,
+            itemFill: ({required states}) => null,
+            itemFillMotion: InputLook.toolbarItemFillMotion,
+            itemText: InputLook(light, PmText.base, 1).toolbarItemText(),
+            itemColor: light.foreground,
+            pressArea: 48,
+          ),
+          deeds: const [SelectionDeed.copy],
+          turn: 0,
+          onPress: (_, _) {},
+        ),
+      ),
+    );
+    final line = drawnBy(part('toolbar'))
+        .firstWhere((drawn) => drawn.color == color);
+    expect(line.width, 3);
   });
 
   testWidgets('few buttons share a toolbar of 192', (tester) async {

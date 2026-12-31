@@ -25,6 +25,7 @@ class SelectionToolbarLook {
     required this.radius,
     required this.fill,
     required this.line,
+    required this.lineWidth,
     required this.shadow,
     required this.itemHeight,
     required this.itemPaddingX,
@@ -42,6 +43,7 @@ class SelectionToolbarLook {
   final double radius;
   final Color fill;
   final Color line;
+  final double lineWidth;
   final PmBoxShadow shadow;
 
   final double itemHeight;
@@ -119,6 +121,7 @@ class SelectionToolbar extends StatelessWidget {
                 shadow: look.shadow,
                 fill: look.fill,
                 line: look.line,
+                lineWidth: look.lineWidth,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(look.radius),
                   child: ScrollConfiguration(

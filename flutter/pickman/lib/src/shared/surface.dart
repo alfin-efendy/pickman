@@ -30,7 +30,7 @@ class Surface extends StatefulWidget {
     this.fillMotion,
     this.line,
     this.lineMotion,
-    this.lineWidth = 1,
+    this.lineWidth = 0,
     this.ring,
     this.ringWidth = 0,
     this.ringGap = 0,
@@ -49,7 +49,7 @@ class Surface extends StatefulWidget {
   /// The same for the line.
   final PmTransition? lineMotion;
 
-  /// 1 where the contract does not say it.
+  /// Whoever gives a [line] says this too: without it, none is drawn.
   final double lineWidth;
 
   final Color? ring;
