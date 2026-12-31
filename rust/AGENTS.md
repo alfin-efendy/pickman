@@ -219,14 +219,18 @@ Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Pre
 - Where another panel is open inside one that the application closes, `draw` is called once more, without any event
   and in a pass that egui throws away: only so does the inner one tell that it is closed too.
 - egui may draw each frame more than once, and only the first pass has the events. What a component keeps has to be
-  right behind each pass, a no as well as a yes.
+  right behind each pass, a no as well as a yes. A panel that only a discarded pass has shown was never there: `Unseen`
+  of `panel.rs` holds how it was before. And egui calls no hook of a plugin in the frame that brings it, so in the first
+  frame with a panel `panel` itself begins each pass.
 - The panel takes a press where it stands at rest. Its scale, its way and its opacity change only what was painted,
   after `draw`. So `part` gives the place at rest, and a test of the movement looks at the shapes.
 - One that leaves is no more than the picture of its last frame, which the kit paints at the end of the pass. `draw` is
   not called any more, so nothing in it can be pressed or announced. That holds too when the application no longer
   calls the component at all, but then nothing fires.
 - The size of the content is measured in every frame. When the place changes with it, egui draws the frame once more.
-  Where it draws only one pass, the picture is put in its place and takes no press in that frame.
+  Where it draws only one pass, egui looks for its controls in the wrong place in the next frame. So a panel that has just
+  come is not painted yet, and neither is one in a panel that moves. One that the user sees already is painted in its
+  right place, and a `cover` takes a press there for one frame, so that it meets no other control.
 - Escape and a press outside close the topmost panel. What the application lays over it, such as the list of a ComboBox,
   belongs to it. While a text field in it has an unfinished word of an input method, the first Escape cancels the word
   and the next one closes the panel.
@@ -237,7 +241,8 @@ Popover shows how the pieces in `rust/crates/egui/src/shared/` go together. `Pre
 - The focus goes into a panel that opens, unless the application gives it to a control of its own in the same frame,
   or a higher panel that opens with it has taken it. Two panels may change places in one frame, in either order. What a
   closing one gives back goes through `give_back`, so the one that opens knows it for no wish of the application. It
-  also keeps the focus when a control that is drawn behind it is pressed in that frame.
+  also keeps the focus from whatever the pointer is pressing meanwhile, until that has let go: `is_focus_held` says so
+  to a text field, which would take it in every frame, and to what a Label hands on.
 - `panel/view.rs`: Page Up, Page Down, Home and End scroll the panel that the focus stands in, and so do the arrows
   from a control of the kit. A control that uses a key takes it out of the events, as `group_focus` does. A text field
   is told by `Context::text_edit_focused`. A new layout that hides the control with the focus brings it back into
@@ -353,8 +358,10 @@ They stand in `shared/` too: `text_frame.rs`, `text_field.rs` with its folder, a
   `RowSight` moves all of it, the texts and the Input too, as far as it takes to show the Button with the focus with its
   line, or the Input. It goes back when neither has the focus. A panel that one of the Buttons has opened counts as that
   Button. While the pointer holds something in the frame, nothing moves, and a Button that the pointer has pressed stays
-  where it is, also when it is cut: a second press in the same place would else meet another one. The page around the
-  group is asked to show no more than the frame (`frame` of `ButtonRoom`).
+  where it is, also when it is cut: a second press in the same place would else meet another one. That ends as soon as
+  the focus comes to it in another way, such as out of its panel. Whatever asks for something in the row, also egui for
+  its caret, `show_only_the_frame` cuts to the frame from left to right, so the page around the group never scrolls for
+  what the row itself shows.
 - The Buttons stand in a `Ui` of their own, so an icon or a text that comes beside them leaves their ids alone.
 - What has something on a fill and can stand in a disabled Field calls `dimmed_with(ui, field.disabled)`, as Toggle Group
   does. Badge and Tabs do not: they are no control of a Field, and egui dims each of their shapes alone there.

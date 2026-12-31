@@ -72,8 +72,8 @@ impl<'a> Popover<'a> {
     /// Popover in every frame, also while it is closed, and also when its trigger is not there: then it closes, sets
     /// the value to false and says so.
     ///
-    /// One that is open from the first call on stands there at once: it does not move, takes no focus and tells nothing.
-    /// That is so whenever the last frame has not called it, as on a page that comes back or in the panel of another
+    /// One that is open from the first call on stands there from its first frame on, or one frame later where the
+    /// application allows a single drawing pass: it does not move, takes no focus and tells nothing. That is so whenever the last frame has not called it, as on a page that comes back or in the panel of another
     /// Popover that opens. To have it move and take the focus, call it closed for one frame.
     ///
     /// An application that stops calling it hears nothing more. The panel leaves, but the value stays true, and the

@@ -50,7 +50,7 @@ pub fn focus_by_pointer(ctx: &Context, id: Id) {
     let source = source.windows.entry(ctx.viewport_id()).or_default();
     source.focused = Some(id);
     source.is_by_pointer = true;
-    source.pressed = Some(id);
+    source.pressed = Some(Pressed::now(ctx, id, true));
 }
 
 /// Gives a control the focus because a key or a screen reader has pressed it.
@@ -62,16 +62,46 @@ pub(super) fn focus_by_key(ctx: &Context, id: Id) {
         .windows
         .entry(ctx.viewport_id())
         .or_default()
-        .pressed = Some(id);
+        .pressed = Some(Pressed::now(ctx, id, false));
 }
 
-/// Whether a press in this frame has brought the focus here, and not a wish of the application.
+/// Whether a press in this frame has given this control the focus, and then whether that was one of the pointer.
+pub(super) fn pressed_by_pointer(ctx: &Context, id: Id) -> Option<bool> {
+    let source = ctx.plugin_opt::<Source>()?;
+    let source = source.lock();
+    let last = source.windows.get(&ctx.viewport_id())?.pressed?;
+    let now = Pressed::now(ctx, id, last.by_pointer);
+    (last == now).then_some(last.by_pointer)
+}
+
+/// Whether a press brings the focus here, and not a wish of the application. A text field takes it by itself, also one
+/// of egui, and as long as the pointer holds it.
 pub(super) fn focused_by_press(ctx: &Context, id: Id) -> bool {
+    pressed_by_pointer(ctx, id).is_some()
+        || ctx.viewport(|viewport| {
+            let (hits, now) = (&viewport.hits, &viewport.interact_widgets);
+            let hits = [hits.click, hits.drag].map(|hit| hit.map(|hit| hit.id));
+            let pointer = &viewport.input.pointer;
+            (pointer.any_down() || pointer.any_released())
+                && [hits[0], hits[1], now.clicked, now.dragged].contains(&Some(id))
+        })
+}
+
+/// A panel has opened while the pointer was pressing something else. What that press still does gives nothing else the
+/// focus.
+pub(super) fn hold_focus(ctx: &Context, is_held: bool) {
+    let source = ctx.plugin_or_default::<Source>();
+    let mut source = source.lock();
+    source.windows.entry(ctx.viewport_id()).or_default().is_held = is_held;
+}
+
+/// Whether that is so.
+pub(super) fn is_focus_held(ctx: &Context) -> bool {
     let source = ctx.plugin_opt::<Source>();
     source.is_some_and(|source| {
         let source = source.lock();
         let source = source.windows.get(&ctx.viewport_id());
-        source.is_some_and(|source| source.pressed == Some(id))
+        source.is_some_and(|source| source.is_held)
     })
 }
 
@@ -113,10 +143,28 @@ struct OfWindow {
     is_by_pointer: bool,
     /// What had it when this pass began.
     at_start: Option<Id>,
-    /// The control that a press in this frame gave the focus.
-    pressed: Option<Id>,
+    pressed: Option<Pressed>,
+    is_held: bool,
     /// The control from which this pass leads no arrow key away.
     leaves_arrows: Option<Id>,
+}
+
+/// The control that a press gave the focus last.
+#[derive(Clone, Copy, PartialEq)]
+struct Pressed {
+    control: Id,
+    by_pointer: bool,
+    frame: u64,
+}
+
+impl Pressed {
+    fn now(ctx: &Context, control: Id, by_pointer: bool) -> Self {
+        Self {
+            control,
+            by_pointer,
+            frame: ctx.cumulative_frame_nr(),
+        }
+    }
 }
 
 impl OfWindow {
@@ -141,9 +189,6 @@ impl Plugin for Source {
         let (window, focused, _) = now(ui.ctx());
         let window = self.windows.entry(window).or_default();
         window.at_start = focused;
-        if ui.ctx().current_pass_index() == 0 {
-            window.pressed = None;
-        }
     }
 
     fn on_end_pass(&mut self, ui: &mut Ui) {

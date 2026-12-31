@@ -3,12 +3,12 @@
 
 use std::cell::{Cell, RefCell};
 
-use egui::accesskit::{Action, ActionRequest, TreeId};
+use egui::accesskit::{Action, ActionRequest, Role, TreeId};
 use egui::{
     Event, Id, Key, Rangef, Rect, ScrollArea, TouchDeviceId, TouchId, TouchPhase, Ui, UiBuilder, pos2, vec2,
 };
 use pickman_egui::shared::use_as;
-use pickman_egui::{Button, ButtonSize, Icon, Input, InputGroup, Popover};
+use pickman_egui::{Button, ButtonSize, Icon, Input, InputGroup, Label, Popover};
 
 use crate::stage::{Stage, assert_near, button, key_event, tab_back};
 
@@ -694,6 +694,455 @@ fn a_button_whose_panel_is_open_stays_in_sight() {
             stage.click(pos2(120.0, 450.0));
             stage.rest();
             assert_eq!((stage.focus(), places(&stage)), (None, rest));
+        }
+    }
+}
+
+/// Focuses or presses it in every way that is no press by mouse or finger on the Button itself.
+#[test]
+fn a_cut_button_that_was_pressed_comes_into_sight_when_the_focus_comes_in_another_way() {
+    let mut tried = 0;
+    for passes in [2, 1] {
+        for (width, before) in [(134.0, 0), (134.0, 6), (160.0, 0), (150.0, 3)] {
+            for is_finger in [false, true] {
+                for way in [
+                    "Focus",
+                    "Click",
+                    "Enter",
+                    "away and back",
+                    "Tab",
+                    "the application",
+                ] {
+                    let page = Page::new(width, before);
+                    let mut stage = page.stage(passes);
+                    let last = places(&stage);
+                    let (name, piece) = cut_ones(&stage)[0];
+                    let at = piece.center();
+                    let mut down = vec![Event::PointerMoved(at), button(at, true)];
+                    let mut up = vec![button(at, false)];
+                    if is_finger {
+                        down.insert(0, finger(TouchPhase::Start, at));
+                        up.insert(0, finger(TouchPhase::End, at));
+                        up.push(Event::PointerGone);
+                    }
+                    stage.frame(16.0, down);
+                    stage.frame(16.0, up);
+                    stage.rest();
+                    let about =
+                        format!("{passes} passes, {width}, {before} before, finger {is_finger}, {way}");
+                    assert_eq!(
+                        (places(&stage), stage.focus()),
+                        (last, Some(control(name))),
+                        "{about}"
+                    );
+                    match way {
+                        "Focus" => stage.frame(16.0, vec![by_screen_reader(Action::Focus, name)]),
+                        "Click" => stage.frame(16.0, vec![by_screen_reader(Action::Click, name)]),
+                        "Enter" => stage.key(Key::Enter),
+                        "away and back" => {
+                            stage.frame(16.0, vec![by_screen_reader(Action::Focus, "before")]);
+                            stage.frame(16.0, vec![by_screen_reader(Action::Focus, name)]);
+                        }
+                        "Tab" => {
+                            stage.key(Key::Tab);
+                            stage.tab_back();
+                        }
+                        _ => {
+                            give_focus(&mut stage, "behind");
+                            give_focus(&mut stage, name);
+                        }
+                    }
+                    stage.frame(16.0, Vec::new());
+                    assert_eq!(stage.focus(), Some(control(name)), "{about}");
+                    assert_whole(&stage, name, &about);
+                    stage.rest();
+                    assert_whole(&stage, name, &about);
+                    tried += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(tried, 96);
+}
+
+/// A page with a group of which one Button opens a Popover.
+fn stage_with_a_panel<'a>(open: &'a Cell<bool>, width: f32, is_start: bool, passes: usize) -> Stage<'a> {
+    let small = |ui: &mut Ui, name: &str| {
+        let button = Button::new(name).size(ButtonSize::IconSm).icon(Icon::Eye);
+        use_as(ui, name, |ui| button.id(Id::unique(name)).show(ui));
+    };
+    let mut stage = Stage::open(move |ui| {
+        let place = Rect::from_min_size(pos2(LEFT, TOP), vec2(width, 40.0));
+        ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
+            let buttons = |ui: &mut Ui| {
+                for name in NAMES {
+                    if name != "b3" {
+                        small(ui, name);
+                        continue;
+                    }
+                    let mut is_open = open.get();
+                    let popover = Popover::new("More").id(Id::unique("more")).open(&mut is_open);
+                    let popover = popover.trigger(|ui| small(ui, name));
+                    popover.show(ui, |ui| small(ui, "inside"));
+                    open.set(is_open);
+                }
+            };
+            let group = InputGroup::new();
+            let group = if is_start {
+                group.start_buttons(buttons)
+            } else {
+                group.end_buttons(buttons)
+            };
+            group.show(ui, |ui| {
+                Input::new(&mut String::new()).label("Limit").show(ui);
+            });
+        });
+    });
+    stage.draws_at_most(passes);
+    stage.rest();
+    stage
+}
+
+#[test]
+fn a_cut_trigger_is_whole_when_the_focus_comes_back_from_its_panel_and_stays_for_a_press() {
+    for passes in [2, 1] {
+        for is_start in [false, true] {
+            for by_pointer in [false, true] {
+                for way in [
+                    "Escape",
+                    "Shift and Tab",
+                    "the application",
+                    "a press beside it",
+                    "its trigger",
+                ] {
+                    let open = Cell::new(false);
+                    let mut stage = stage_with_a_panel(&open, 134.0, is_start, passes);
+                    let about = format!("{passes} passes, start {is_start}, pointer {by_pointer}, {way}");
+                    let rest = places(&stage);
+                    let piece = stage.seen("b3.control").expect("a piece of it");
+                    assert!(piece.width() < 32.0, "{about}: it is cut");
+                    if by_pointer {
+                        stage.click(piece.center());
+                    } else {
+                        stage.frame(16.0, vec![by_screen_reader(Action::Click, "b3")]);
+                    }
+                    for _ in 0..25 {
+                        stage.frame(16.0, Vec::new());
+                        if by_pointer {
+                            assert_eq!(places(&stage), rest, "{about}: the user has pressed it there");
+                        } else {
+                            assert_whole(&stage, "b3", &about);
+                        }
+                        let (panel, trigger) = (stage.part("panel"), stage.part("b3.control"));
+                        assert_near(panel.top() - trigger.bottom(), 8.0, 0.01);
+                    }
+                    assert!(open.get());
+                    assert_eq!(stage.focus().as_deref(), Some("inside.control"), "{about}");
+                    let last = places(&stage);
+                    match way {
+                        "Escape" => stage.key(Key::Escape),
+                        "Shift and Tab" => stage.tab_back(),
+                        "the application" => open.set(false),
+                        "a press beside it" => stage.click(pos2(120.0, 550.0)),
+                        _ => stage.click(stage.seen("b3.control").expect("a piece").center()),
+                    }
+                    stage.rest();
+                    assert!(!open.get(), "{about}");
+                    assert_eq!(stage.focus().as_deref(), Some("b3.control"), "{about}");
+                    if way == "its trigger" {
+                        assert_eq!(places(&stage), last, "{about}: a third press finds it again");
+                    } else {
+                        assert_whole(&stage, "b3", &about);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// How far the page is scrolled to the side does not hang on what has the focus in a group that is in sight.
+#[test]
+fn a_page_that_shows_the_whole_group_never_scrolls_for_it() {
+    for passes in [2, 1] {
+        for room in [160.0, 164.0, 180.0] {
+            for from in [0.0, 60.0] {
+                for before in [0, 3, 6] {
+                    for zoom in [1.0, 1.5] {
+                        let page = Page::new(160.0, before);
+                        let mut stage = Stage::open(|ui| on_a_wide_page(ui, &page, room, from));
+                        stage.draws_at_most(passes);
+                        stage.ctx.set_zoom_factor(zoom);
+                        stage.rest();
+                        // The application itself has scrolled there.
+                        stage.point(stage.part("frame").center());
+                        stage.frame(16.0, vec![wheel(from)]);
+                        stage.wait(300.0);
+                        let frame = stage.part("frame");
+                        assert_near(frame.left(), LEFT, 0.5);
+                        let mut order = NAMES.to_vec();
+                        order.insert(before, "input");
+                        let about =
+                            format!("{passes} passes, {room} wide, from {from}, {before} before, {zoom}");
+                        for name in order.iter().chain(order.iter().rev()) {
+                            stage.frame(16.0, vec![by_screen_reader(Action::Focus, name)]);
+                            stage.rest();
+                            assert_eq!(stage.focus(), Some(control(name)), "{about}");
+                            assert_eq!(stage.part("frame"), frame, "{about}: a screen reader at {name}");
+                        }
+                        stage.frame(16.0, vec![by_screen_reader(Action::Focus, order[0])]);
+                        for name in &order[1..] {
+                            stage.key(Key::Tab);
+                            assert_eq!(stage.focus(), Some(control(name)), "{about}");
+                            assert_eq!(stage.part("frame"), frame, "{about}: Tab to {name}");
+                        }
+                        for name in order.iter().rev().skip(1) {
+                            stage.tab_back();
+                            assert_eq!(stage.focus(), Some(control(name)), "{about}");
+                            assert_eq!(stage.part("frame"), frame, "{about}: back to {name}");
+                        }
+                        // egui itself asks for the caret with each letter and each step of it.
+                        stage.frame(16.0, vec![by_screen_reader(Action::Focus, "input")]);
+                        for event in [
+                            Event::Text("x".to_owned()),
+                            key_event(Key::Home, true, false),
+                            key_event(Key::End, true, false),
+                        ] {
+                            stage.frame(16.0, vec![event]);
+                            stage.rest();
+                            assert_eq!(stage.part("frame"), frame, "{about}: at the caret");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn wheel(by: f32) -> Event {
+    Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: vec2(-by, 0.0),
+        phase: TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+/// The group stands `from` behind the left edge of a page of 1200, of which `room` is seen.
+fn on_a_wide_page(ui: &mut Ui, page: &Page, room: f32, from: f32) {
+    let place = Rect::from_min_size(pos2(LEFT, TOP), vec2(room, 60.0));
+    ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
+        ScrollArea::horizontal().animated(false).show(ui, |ui| {
+            let (_, all) = ui.allocate_space(vec2(1200.0, 40.0));
+            let place = Rect::from_min_size(all.min + vec2(from, 0.0), vec2(page.width.get(), 40.0));
+            ui.scope_builder(UiBuilder::new().max_rect(place), |ui| page.group(ui));
+        });
+    });
+}
+
+/// Where the group itself is out of sight, the page still brings it there.
+#[test]
+fn a_page_that_does_not_show_the_group_scrolls_to_what_has_the_focus() {
+    for passes in [2, 1] {
+        for room in [100.0, 180.0] {
+            for before in [0, 3, 6] {
+                let page = Page::new(160.0, before);
+                let mut stage = Stage::open(|ui| on_a_wide_page(ui, &page, room, 500.0));
+                stage.draws_at_most(passes);
+                stage.rest();
+                let mut order = NAMES.to_vec();
+                order.insert(before, "input");
+                for name in order.iter().chain(order.iter().rev()) {
+                    stage.frame(16.0, vec![by_screen_reader(Action::Focus, name)]);
+                    stage.rest();
+                    let about = format!("{passes} passes, {room} wide, {before} before, {name}");
+                    let window = Rangef::new(LEFT, LEFT + room);
+                    let place = stage.part(&control(name)).x_range();
+                    assert!(
+                        window.contains(place.min) && window.contains(place.max),
+                        "{about}: {place:?}"
+                    );
+                    let frame = stage.part("frame").x_range();
+                    assert!(
+                        frame.contains(place.min) && frame.contains(place.max),
+                        "{about}: {place:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// The page stands behind the group, so what is asked for comes in from the other side.
+#[test]
+fn a_page_that_has_passed_the_group_scrolls_back_to_what_has_the_focus() {
+    for passes in [2, 1] {
+        for before in [0, 3, 6] {
+            for name in ["b0", "b3", "b5", "input"] {
+                let page = Page::new(160.0, before);
+                let mut stage = Stage::open(|ui| on_a_wide_page(ui, &page, 100.0, 100.0));
+                stage.draws_at_most(passes);
+                stage.point(pos2(LEFT + 50.0, TOP + 20.0));
+                stage.frame(16.0, vec![wheel(900.0)]);
+                stage.wait(300.0);
+                let about = format!("{passes} passes, {before} before, {name}");
+                assert!(stage.part("frame").right() < LEFT, "{about}");
+                stage.frame(16.0, vec![by_screen_reader(Action::Focus, name)]);
+                stage.rest();
+                let window = Rangef::new(LEFT, LEFT + 100.0);
+                let place = stage.part(&control(name)).x_range();
+                assert!(
+                    window.contains(place.min) && window.contains(place.max),
+                    "{about}: {place:?}"
+                );
+            }
+        }
+    }
+}
+
+/// What the application has asked for before the group is drawn is none of its business.
+#[test]
+fn a_page_that_is_asked_for_another_place_goes_there() {
+    for passes in [2, 1] {
+        let (page, asks) = (Page::new(160.0, 0), Cell::new(false));
+        let mut stage = Stage::open(|ui| {
+            let place = Rect::from_min_size(pos2(LEFT, TOP), vec2(200.0, 60.0));
+            ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
+                ScrollArea::horizontal().animated(false).show(ui, |ui| {
+                    let (_, all) = ui.allocate_space(vec2(1200.0, 40.0));
+                    if asks.take() {
+                        let far = Rect::from_min_size(all.min + vec2(900.0, 0.0), vec2(50.0, 40.0));
+                        ui.scroll_to_rect(far, None);
+                    }
+                    let place = Rect::from_min_size(all.min, vec2(160.0, 40.0));
+                    ui.scope_builder(UiBuilder::new().max_rect(place), |ui| page.group(ui));
+                });
+            });
+        });
+        stage.draws_at_most(passes);
+        stage.rest();
+        asks.set(true);
+        stage.rest();
+        assert!(stage.part("frame").left() < LEFT - 700.0, "{passes} passes");
+    }
+}
+
+/// Of a Button that is wider than the group, the page asks for no more than the group shows.
+#[test]
+fn a_page_does_not_scroll_for_a_button_that_is_wider_than_the_group() {
+    for passes in [2, 1] {
+        for (room, beside) in [(64.0, 0.0), (64.0, 30.0), (70.0, 38.0)] {
+            let page = Page::new(30.0, 0);
+            let mut stage = Stage::open(|ui| on_a_wide_page(ui, &page, room, 60.0));
+            stage.draws_at_most(passes);
+            stage.point(pos2(LEFT + 15.0, TOP + 20.0));
+            stage.frame(16.0, vec![wheel(60.0 - beside)]);
+            stage.wait(300.0);
+            let frame = stage.part("frame");
+            assert_near(frame.left(), LEFT + beside, 0.5);
+            for name in NAMES {
+                stage.frame(16.0, vec![by_screen_reader(Action::Focus, name)]);
+                stage.rest();
+                assert_eq!(stage.focus(), Some(control(name)));
+                assert_eq!(stage.part("frame"), frame, "{passes} passes, {room} wide, {name}");
+            }
+        }
+    }
+}
+
+/// The user has pressed the Label and not the Button, so there is nothing that the next press has to find again.
+#[test]
+fn a_press_on_the_label_of_a_cut_button_brings_it_into_sight() {
+    for passes in [2, 1] {
+        let page = Page::new(160.0, 0);
+        let mut stage = Stage::open(|ui| {
+            page.show(ui);
+            let place = Rect::from_min_size(pos2(LEFT, 300.0), vec2(100.0, 30.0));
+            ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
+                Label::new("Look").control(Id::unique("b3")).show(ui);
+            });
+        });
+        stage.draws_at_most(passes);
+        stage.rest();
+        assert_eq!(cut_ones(&stage)[0].0, "b3");
+        let texts = stage.texts().into_iter();
+        let mut label = texts
+            .filter(|text| text.text == "Look")
+            .map(|text| text.rect.center());
+        stage.click(label.next_back().unwrap_or_default());
+        stage.rest();
+        assert_eq!(stage.focus().as_deref(), Some("b3.control"), "{passes} passes");
+        assert_whole(&stage, "b3", &format!("{passes} passes"));
+    }
+}
+
+/// The line around the frame is seen too, as with an Input that stands alone.
+#[test]
+fn a_page_that_scrolls_down_to_the_group_shows_its_focus_line() {
+    for passes in [2, 1] {
+        let page = Page::new(300.0, 0);
+        let mut stage = Stage::open(|ui| {
+            let place = Rect::from_min_size(pos2(LEFT, TOP), vec2(400.0, 100.0));
+            ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ScrollArea::vertical().animated(false).show(ui, |ui| {
+                    ui.allocate_space(vec2(100.0, 300.0));
+                    ui.allocate_ui(vec2(300.0, 40.0), |ui| page.group(ui));
+                    ui.allocate_space(vec2(100.0, 300.0));
+                });
+            });
+        });
+        stage.draws_at_most(passes);
+        stage.rest();
+        stage.frame(16.0, vec![by_screen_reader(Action::Focus, "input")]);
+        stage.rest();
+        let frame = stage.part("frame");
+        assert!(
+            frame.bottom() + NEAR <= TOP + 100.0 + 0.01,
+            "{passes} passes: {frame}"
+        );
+    }
+}
+
+/// Tab finds it where one sees it (F1), and a screen reader finds it too, also where nothing of the room is left for it.
+#[test]
+fn an_input_without_any_room_keeps_its_place_in_the_order_and_its_node() {
+    for passes in [2, 1] {
+        for width in [120.0, 60.0] {
+            for before in [0, 3, 6] {
+                let page = Page::new(width, before);
+                let mut stage = page.stage(passes);
+                let mut order = NAMES.to_vec();
+                order.insert(before, "input");
+                order.insert(0, "before");
+                order.push("behind");
+                let about = format!("{passes} passes, {width}, {before} before");
+                for name in &order {
+                    stage.key(Key::Tab);
+                    assert_eq!(stage.focus(), Some(control(name)), "{about}");
+                }
+                for name in order.iter().rev().skip(1) {
+                    stage.tab_back();
+                    assert_eq!(stage.focus(), Some(control(name)), "{about}: back");
+                }
+                let node = stage.node_of("input.control");
+                assert_eq!(
+                    (node.role(), node.label()),
+                    (Role::TextInput, Some("Limit")),
+                    "{about}"
+                );
+                assert!(!node.is_hidden() && !node.is_disabled(), "{about}");
+                // One comes by it in its place.
+                let read: Vec<_> = stage.read().into_iter().map(|(_, name)| name).collect();
+                let wanted: Vec<_> = order
+                    .iter()
+                    .map(|name| if *name == "input" { "Limit" } else { name })
+                    .collect();
+                assert_eq!(read, wanted, "{about}");
+                stage.frame(16.0, vec![by_screen_reader(Action::Focus, "input")]);
+                stage.rest();
+                assert_eq!(stage.focus().as_deref(), Some("input.control"), "{about}");
+            }
         }
     }
 }

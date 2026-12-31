@@ -8,7 +8,6 @@ use egui::{
     Sense, Ui, UiBuilder, Vec2, WidgetRect, accesskit,
 };
 
-use super::button_room::ButtonRoom;
 use super::field_scope::FieldScope;
 use super::focus::{focus_by_key, focus_by_pointer, focused_by_key, leave_arrows};
 use super::kept::{forget, keep, kept};
@@ -164,9 +163,7 @@ pub(crate) fn pressable_as(
         ..States::default()
     };
     if states.focus && response.gained_focus() {
-        let frame = ButtonRoom::of(ui).map(|room| room.frame);
-        let place = |frame: Rect| Rect::from_min_max(frame.clamp(rect.min), frame.clamp(rect.max));
-        bring_into_view(ui, frame.map_or(rect, place));
+        bring_into_view(ui, rect);
     }
     let scale = options.scale.map_or(1.0, |scale| {
         let target = (scale.of)(states);
@@ -279,6 +276,21 @@ fn is_still(ctx: &Context, id: Id, name: Option<Id>) -> bool {
 pub(crate) fn end_press(ctx: &Context, id: Id) {
     if let Some(last) = kept::<LastHeld>(ctx, id) {
         keep(ctx, id, LastHeld { ends: true, ..last });
+    }
+}
+
+/// All that was drawn in this layer is seen so far away from there. The pointer no longer holds what has left it.
+pub(super) fn end_presses_beside(ctx: &Context, layer: LayerId, way: Vec2) {
+    let controls: Vec<_> = ctx.viewport(|viewport| {
+        let widgets = viewport.this_pass.widgets.get_layer(layer);
+        widgets.map(|widget| widget.id).collect()
+    });
+    let at = ctx.input(|input| input.pointer.latest_pos());
+    for id in controls {
+        let last = kept::<LastHeld>(ctx, id);
+        if last.is_some_and(|last| at.is_none_or(|at| !last.area.translate(way).contains(at))) {
+            end_press(ctx, id);
+        }
     }
 }
 

@@ -7,7 +7,7 @@ use egui::{Event, Id, Key, Pos2, Rect, Ui, UiBuilder, pos2, vec2};
 use pickman_egui::shared::{panel_stack, use_as};
 use pickman_egui::{Button, ButtonSize, Popover, PopoverEvent};
 
-use crate::stage::{Stage, button, key_event, tab_back};
+use crate::stage::{Stage, button, key_event, light, tab_back};
 
 /// Beside every control and every panel.
 const NOWHERE: Pos2 = pos2(120.0, 550.0);
@@ -407,5 +407,110 @@ fn a_wish_of_the_application_still_wins() {
                 );
             }
         }
+    }
+}
+
+/// Popovers side by side that may all be open, drawn in the order of `names`.
+fn several<'a>(names: [&'static str; 3], open: &'a [Cell<bool>; 3], way: (usize, bool)) -> Stage<'a> {
+    let stage = Stage::unseen(&light(), move |ui| {
+        for name in names {
+            let index = ["a", "b", "c"]
+                .iter()
+                .position(|one| *one == name)
+                .unwrap_or_else(|| panic!("no {name}"));
+            let place = Rect::from_min_size(pos2(120.0 + 200.0 * index as f32, 200.0), vec2(150.0, 40.0));
+            let mut is_open = open[index].get();
+            let popover = Popover::new(name).id(Id::unique(name)).open(&mut is_open);
+            let popover = popover.trigger(|ui| Page::button(ui, name, false));
+            ui.scope_builder(UiBuilder::new().max_rect(place), |ui| {
+                popover.show(ui, |ui| Page::button(ui, &format!("in {name}"), false));
+            });
+            open[index].set(is_open);
+        }
+        if way.1 && ui.ctx().current_pass_index() == 0 {
+            ui.ctx().request_discard("a test");
+        }
+    });
+    stage.draws_at_most(way.0);
+    stage
+}
+
+/// One that is open from the start has never had the focus. So it neither keeps it from another one that opens, nor
+/// takes it from the trigger of one that closes.
+#[test]
+fn one_that_is_open_from_the_start_without_the_focus_leaves_it_to_the_others() {
+    for names in [["a", "b", "c"], ["c", "b", "a"]] {
+        for way in WAYS {
+            for frames in [0, 1, 30] {
+                let open = [true, false, false].map(Cell::new);
+                let mut stage = several(names, &open, way);
+                stage.frame(0.0, Vec::new());
+                (0..frames).for_each(|_| stage.frame(16.0, Vec::new()));
+                let about = format!("{names:?}, {way:?}, {frames} frames later");
+                assert_eq!(stage.focus(), None, "{about}");
+                open[1].set(true);
+                for _ in 0..25 {
+                    stage.frame(16.0, Vec::new());
+                    assert_eq!(stage.focus().as_deref(), Some("in b.control"), "{about}");
+                }
+                open[1].set(false);
+                for _ in 0..25 {
+                    stage.frame(16.0, Vec::new());
+                    assert_eq!(stage.focus().as_deref(), Some("b.control"), "{about}");
+                }
+                assert!(open[0].get(), "{about}");
+            }
+        }
+    }
+}
+
+/// Of two that open in one frame, the topmost one takes it, whatever the one that closes in it gives back.
+#[test]
+fn the_topmost_of_those_that_open_takes_it_behind_the_one_that_closes() {
+    for names in [["a", "b", "c"], ["c", "b", "a"], ["b", "a", "c"]] {
+        for way in WAYS {
+            let open = [false, false, false].map(Cell::new);
+            let mut stage = several(names, &open, way);
+            stage.rest();
+            open[0].set(true);
+            stage.wait(400.0);
+            assert_eq!(stage.focus().as_deref(), Some("in a.control"));
+            open[0].set(false);
+            open[1].set(true);
+            open[2].set(true);
+            for _ in 0..25 {
+                stage.frame(16.0, Vec::new());
+                let top = panel_stack(&stage.ctx).top().expect("two are open").id;
+                let last = names.into_iter().rfind(|name| *name != "a").expect("two of them");
+                assert_eq!(top, Id::unique(last), "{names:?}, {way:?}");
+                assert_eq!(
+                    stage.focus(),
+                    Some(format!("in {last}.control")),
+                    "{names:?}, {way:?}"
+                );
+            }
+        }
+    }
+}
+
+/// Tab goes from the trigger into a panel that is open and has not got the focus, and past its last control to what
+/// follows.
+#[test]
+fn tab_goes_from_the_trigger_into_an_open_panel_without_the_focus() {
+    for way in WAYS {
+        let open = [true, false, false].map(Cell::new);
+        let mut stage = several(["a", "b", "c"], &open, way);
+        stage.rest();
+        let mut passed = Vec::new();
+        for _ in 0..4 {
+            stage.key(Key::Tab);
+            passed.push(stage.focus().unwrap_or_default());
+        }
+        assert_eq!(
+            passed,
+            ["a.control", "in a.control", "b.control", "c.control"],
+            "{way:?}"
+        );
+        assert!(!open[0].get());
     }
 }

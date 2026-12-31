@@ -143,6 +143,12 @@ fn it_stands_there_whole_in_the_very_first_frame_and_nothing_follows() {
             let one = One { side, ..one() };
             let mut stage = first_frame(passes, &light(), |ui| page(ui, &one));
             let about = format!("{side:?}, {passes} passes");
+            if passes == 1 && matches!(side, PopoverSide::Top | PopoverSide::Left) {
+                // Its place hangs on its size, and egui goes by that only in the next frame.
+                assert_eq!(looks(&stage), [], "{about}");
+                assert_eq!(stage.next_frame(), Some(0.0), "{about}: it asks for that");
+                stage.frame(16.0, Vec::new());
+            }
             let first = looks(&stage);
             assert_eq!(first.len(), 1, "{about}");
             assert_eq!(first[0].1, 255, "{about}: all of it is there");

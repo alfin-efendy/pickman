@@ -66,7 +66,9 @@ pub use press::{Press, PressOptions, PressScale, TakesFocus, moved, pressable, t
 pub(crate) use press::{bring_into_view, keep_focus, name_of, pressable_as};
 pub use remembered::remembered;
 pub use row_height::row_height;
-pub(crate) use row_sight::{RowInFrame, RowSight, buttons_since, widgets_until_now};
+pub(crate) use row_sight::{
+    RowInFrame, RowSight, asked_to_show, buttons_since, show_only_the_frame, widgets_until_now,
+};
 pub use scroll_row::{ActiveEntries, RowEntry, ring_in_row, scroll_row};
 pub use spinner_ring::spinner_ring;
 pub(crate) use surface::faint;

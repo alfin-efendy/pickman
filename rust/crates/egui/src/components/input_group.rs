@@ -12,9 +12,10 @@ use pickman_tokens::Colors;
 use crate::shared::look::{Content, IconOption, States};
 use crate::shared::{
     ButtonRoom, ButtonWidth, DrawnLate, FieldScope, InputGroupScope, MeantFor, Press, PressOptions,
-    RowInFrame, RowSight, TakesFocus, TextFrameLook, TextFrameState, buttons_since, cut_text, draw_content,
-    expect_size, hand_on, hands_on, keep, kept, known_size, mark, part, pressable, stood_for, take_room,
-    text_frame_of, widest_that_fits, widgets_until_now, without_pointer,
+    RowInFrame, RowSight, TakesFocus, TextFrameLook, TextFrameState, asked_to_show, buttons_since, cut_text,
+    draw_content, expect_size, hand_on, hands_on, keep, kept, known_size, mark, part, pressable,
+    show_only_the_frame, stood_for, take_room, text_frame_of, widest_that_fits, widgets_until_now,
+    without_pointer,
 };
 use crate::theme::{Theme, color32, paint_icon, report};
 
@@ -220,6 +221,7 @@ impl<'a> InputGroup<'a> {
             states: States::default(),
             look: &|states| frame(&theme.colors, states),
         };
+        let asked = asked_to_show(ui);
         text_frame_of(ui, state, |ui, states| {
             // All of it that no control stands on.
             let ground = PressOptions {
@@ -343,9 +345,7 @@ impl<'a> InputGroup<'a> {
                 };
                 let row = |ui: &mut Ui| draw_content(ui, id, at.min, width, draw);
                 let whose = Id::unique((said.map(|input| input.id), &field.label));
-                beside()
-                    .show(ui, |ui| ButtonRoom::show(ui, most, whose, rect, row))
-                    .1
+                beside().show(ui, |ui| ButtonRoom::show(ui, most, whose, row)).1
             };
             let mut widths = [Vec::new(), Vec::new()];
             if let Some(late) = late {
@@ -366,7 +366,8 @@ impl<'a> InputGroup<'a> {
                 buttons: &buttons_since(ui, until_now),
                 input: said.map(|input| (input.id, place.x_range().expand(look::frame_gap()))),
             };
-            RowSight::follow(ui, id, &row_in_frame);
+            let way = RowSight::follow(ui, id, &row_in_frame);
+            show_only_the_frame(ui, asked, rect, way);
             let mut pairs = widths.iter().zip(&row.widths);
             let is_same = pairs.all(|(now, last)| {
                 now.len() == last.len() && now.iter().zip(last).all(|(now, last)| now.is_as(last))

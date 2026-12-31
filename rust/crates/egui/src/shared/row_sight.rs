@@ -1,9 +1,11 @@
 //! Which piece of a row is seen that stands in a frame without room for all of it, as the Buttons of an Input Group.
 
+use egui::accesskit::Action;
 use egui::{Context, Id, Rangef, Rect, Ui};
 
-use super::focus::{focused_by_key, focused_by_press};
+use super::focus::pressed_by_pointer;
 use super::kept::{keep, kept};
+use super::names::pressed_by_label;
 use super::panel::triggers_to;
 use super::press::with_line;
 use super::scroll_row::in_view;
@@ -17,8 +19,10 @@ use super::scroll_row::in_view;
 pub(crate) struct RowSight {
     at: f32,
     focused: Option<Id>,
-    /// The pointer has given the Button the focus. The user sees what he presses, so it stays where it is: the next press
-    /// in the same place would else meet another one.
+    /// Whether that Button had it itself, and not something in its panel.
+    is_on_it: bool,
+    /// The pointer has given the Button the focus, and nothing has done so since. The user sees what he presses, so it
+    /// stays where it is: the next press in the same place would else meet another one.
     by_pointer: bool,
     /// How wide the frame was.
     room: f32,
@@ -44,8 +48,9 @@ impl RowSight {
         last.at.min(over).max(0.0)
     }
 
-    /// Behind the row: where it has to stand. When that is somewhere else, nobody sees this pass.
-    pub fn follow(ui: &Ui, id: Id, row: &RowInFrame<'_>) {
+    /// Behind the row: where it has to stand. When that is somewhere else, nobody sees this pass. Gives how far it will
+    /// move.
+    pub fn follow(ui: &Ui, id: Id, row: &RowInFrame<'_>) -> f32 {
         let ctx = ui.ctx();
         let last = kept::<Self>(ctx, id).unwrap_or_default();
         let focused = ctx.memory(|memory| memory.focused());
@@ -55,11 +60,14 @@ impl RowSight {
         let button = row.buttons.iter().find(|(button, _)| is_wanted(*button));
 
         let room = row.frame.width();
+        let is_on_it = button.is_some_and(|(button, _)| focused == Some(*button));
         let by_pointer = button.is_some_and(|(button, _)| {
-            if last.focused == Some(*button) {
-                last.by_pointer && last.room == room
-            } else {
-                focused_by_press(ctx, *button) && !focused_by_key(ctx, *button)
+            // Out of its panel, the focus comes back in another way.
+            let has_stayed = last.focused == Some(*button) && (last.is_on_it || !is_on_it);
+            let is_asked_for = ui.input(|input| input.has_accesskit_action_request(*button, Action::Focus));
+            match pressed_by_pointer(ctx, *button) {
+                Some(by_pointer) => by_pointer && !pressed_by_label(ctx, *button),
+                None => has_stayed && !is_asked_for && last.by_pointer && last.room == room,
             }
         });
         let pixel = 1.0 / ctx.pixels_per_point();
@@ -94,10 +102,12 @@ impl RowSight {
         let now = Self {
             at,
             focused,
+            is_on_it,
             by_pointer,
             room,
         };
         keep(ctx, id, now);
+        row.at - at
     }
 }
 
@@ -116,6 +126,24 @@ pub(crate) fn buttons_since(ui: &Ui, count: usize) -> Vec<(Id, Rect)> {
         let found = widgets.filter(|widget| widget.enabled && widget.sense.is_focusable());
         found.map(|widget| (widget.id, widget.rect)).collect()
     })
+}
+
+/// What the scroll areas around `ui` are asked to show until now, from left to right.
+pub(crate) fn asked_to_show(ui: &Ui) -> Option<Rangef> {
+    let targets = ui.ctx().viewport(|viewport| viewport.this_pass.scroll_target);
+    targets[0].map(|target| target.range)
+}
+
+/// Whatever has asked for something in the row since `before`, a control of the kit or egui for its caret: the page
+/// shows no more of it than its frame does. The row itself goes by `way` to show the rest.
+pub(crate) fn show_only_the_frame(ui: &Ui, before: Option<Rangef>, frame: Rect, way: f32) {
+    let asked = asked_to_show(ui).filter(|asked| Some(*asked) != before);
+    let targets = ui.ctx().viewport(|viewport| viewport.this_pass.scroll_target);
+    if let (Some(range), [Some(across), Some(down)]) = (asked, targets) {
+        let [min, max] = [range.min, range.max].map(|at| frame.x_range().clamp(at + way));
+        let place = Rect::from_x_y_ranges(min..=max, down.range);
+        ui.scroll_to_rect_animation(place, across.align, across.animation);
+    }
 }
 
 /// Whether the pointer is down and went down in the frame.
