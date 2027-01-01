@@ -1,0 +1,473 @@
+# Whether the repository is sound: the checks of `bun run check`, spread over jobs that run side by side, and
+# "CI Gate", which gives the one answer. Plan says which jobs a run needs and in how many shares
+# (tools/ci/plan.ts and tools/ci/jobs.json); the gate asks whether each of them passed, and puts the records
+# of the shares together. The pictures of egui are drawn here once the repository is public, and for main by
+# pictures-egui.yml.
+#
+# A step that several jobs run stands once, with an anchor (&name), and is named again where it runs (*name).
+# No version of a tool stands in this folder. versions.json has them, and the check fails for another one.
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Everything, on the chosen branch. On main it is the complete check that a release waits for.
+  workflow_dispatch:
+
+# A newer run of a branch cancels the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # A test whose tool is missing fails here, and is not skipped.
+  PICKMAN_EVERY_TOOL: 1
+  # A build of Rust is made once here and never debugged. What only a debugger reads, and what makes the
+  # next build faster, is more than half of it.
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      # Two commits: a pull request is checked out as its merge, and what it changes is read from the first parent.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Install Bun of versions.json
+        run: bash tools/pictures/setup-linux.sh bun
+
+      - name: Decide which jobs run
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          . tools/pictures/linux-env.sh
+          # Without the paths, Plan selects everything. Both paths of a moved file count.
+          changed=()
+          if git rev-parse --quiet --verify 'HEAD^2' >/dev/null &&
+            git -c core.quotePath=false diff --no-renames --name-only 'HEAD^1' HEAD >"$RUNNER_TEMP/changed"; then
+            changed=(--changed "$RUNNER_TEMP/changed")
+          fi
+          plan="$(bun tools/ci/plan.ts --event "$EVENT" --private "$PRIVATE" "${changed[@]}")"
+          echo "plan=$plan" >>"$GITHUB_OUTPUT"
+
+  static:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.static.run
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.plan.outputs.plan).jobs.static.shares }}
+    # The system on which the accepted pictures were made. Another one draws letters differently.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - &tools-cache
+        name: Take the tools that main saved
+        id: tools-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &tools-saved
+          path: ~/.local/share/pickman
+          key: tools-${{ runner.os }}-${{ hashFiles('versions.json', 'tools/pictures/setup-linux.sh', 'bun.lock', 'flutter/gallery/pubspec.lock') }}
+
+      - name: Install Bun and Flutter of versions.json
+        run: bash tools/pictures/setup-linux.sh bun flutter
+
+      - &rust
+        name: Install Rust of versions.json
+        run: |
+          rust="$(jq -r .rust versions.json)"
+          rustup toolchain install "$rust" --profile minimal --component clippy --component rustfmt --no-self-update
+          # Its own folder, because linux-env.sh sets another HOME, where rustup knows no toolchain.
+          echo "RUST_FOLDER=$(dirname "$(rustup which --toolchain "$rust" cargo)")" >>"$GITHUB_ENV"
+          # For the same reason: what Cargo downloads stays where its cache is taken from.
+          echo "CARGO_HOME=$HOME/.cargo" >>"$GITHUB_ENV"
+
+      - &gates
+        name: Install jscpd and cargo-shear of versions.json
+        run: |
+          . tools/pictures/linux-env.sh
+          bun tools/quality/install.ts
+
+      - &node
+        name: Take away the Node of the image
+        run: |
+          # Bun starts tsc, svelte-check, Prettier and Playwright with any Node it finds, and versions.json has none.
+          . tools/pictures/linux-env.sh
+          while read -r node; do
+            sudo rm -f "$node" || true
+          done < <(type -aP node)
+          if type -aP node; then
+            echo "Node is still on the PATH, so the check would not run with Bun alone." >&2
+            exit 1
+          fi
+
+      - &check
+        name: Run the checks of this share
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          SHARE: ${{ matrix.share }}
+        run: |
+          . tools/pictures/linux-env.sh
+          export PATH="${RUST_FOLDER:+$RUST_FOLDER:}$PATH"
+          # Else Bun writes the names of the test files for GitHub, and the check reads them wrongly.
+          unset GITHUB_ACTIONS
+          bun install --frozen-lockfile
+          bun tools/ci/run.ts --plan "$PLAN" --job "$GITHUB_JOB" --share "$SHARE" --repeat "$RUNNER_TEMP/repeat.txt"
+
+      # Only a run for main saves, and every other run reads what it saved.
+      - name: Save the tools for the runs to come
+        if: github.ref == 'refs/heads/main' && steps.tools-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *tools-saved
+
+      - &repeat
+        name: Say how to repeat what failed
+        if: failure()
+        run: |
+          if [ -s "$RUNNER_TEMP/repeat.txt" ]; then
+            echo "To repeat what failed:"
+            cat "$RUNNER_TEMP/repeat.txt"
+          else
+            echo "No check failed: what broke down stands in a step before or after the checks."
+          fi
+
+  tools:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.tools.run
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.plan.outputs.plan).jobs.tools.shares }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - *checkout
+
+      # The image leaves too little of its disk for the build and the tools. These are the largest of the
+      # tools that no check uses, in the folders of https://github.com/actions/runner-images. One that is
+      # not there is no error.
+      - &room
+        name: Take away the large tools of the image that no check uses
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /usr/share/swift \
+            "$RUNNER_TOOL_CACHE/CodeQL"
+          df -h /
+
+      - *tools-cache
+
+      - &everything
+        name: Install Bun, Flutter and the browsers of versions.json
+        run: bash tools/pictures/setup-linux.sh --with-libraries
+
+      - *rust
+      - *gates
+      - *node
+
+      - &disk-before
+        name: Say how much of the disk the check begins with
+        run: df -h
+
+      - *check
+
+      # The build and the tools fill most of the disk that a runner has.
+      - &disk-after
+        name: Say how much of the disk is free
+        if: always()
+        run: df -h
+
+      - *repeat
+
+  browser:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.browser.run
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.plan.outputs.plan).jobs.browser.shares }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - *checkout
+
+      - name: Install Bun and the browsers of versions.json
+        run: bash tools/pictures/setup-linux.sh --with-libraries bun browsers
+
+      - *node
+      - *check
+
+      # One folder for each share, so that the gate can put the records of all of them into one folder.
+      - &records
+        name: Put the records of this share in a folder of its own
+        if: ${{ !cancelled() }}
+        env:
+          INDEX: ${{ strategy.job-index }}
+        run: |
+          share="build/share/$GITHUB_JOB-$INDEX"
+          mkdir -p "$share"
+          for kind in cases sweeps; do
+            if [ -d "build/$kind" ]; then mv "build/$kind" "$share/"; fi
+          done
+
+      - &offer-records
+        name: Offer the records to the gate
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: records-${{ github.job }}-${{ strategy.job-index }}
+          path: build/share/
+          if-no-files-found: ignore
+          retention-days: 7
+          # A job that is run again offers them again.
+          overwrite: true
+
+      - *repeat
+
+  flutter:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.flutter.run
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.plan.outputs.plan).jobs.flutter.shares }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - *tools-cache
+
+      - name: Install Bun and Flutter of versions.json
+        run: bash tools/pictures/setup-linux.sh bun flutter
+
+      - *node
+      - *check
+      - *records
+      - *offer-records
+      - *repeat
+
+  rust:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.rust.run
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.plan.outputs.plan).jobs.rust.shares }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - *room
+
+      - name: Take the build of Rust that main saved
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: &cargo-saved
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git/db
+            rust/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('versions.json', 'rust/Cargo.lock') }}
+
+      - name: Install Bun of versions.json
+        run: bash tools/pictures/setup-linux.sh bun
+
+      - *rust
+      - *node
+
+      # For main, the tests have run in the pull request. They are built, for the cache.
+      - name: Build the Rust workspace with its tests
+        if: github.event_name == 'push'
+        run: |
+          . tools/pictures/linux-env.sh
+          export PATH="$RUST_FOLDER:$PATH"
+          cd rust
+          cargo test --workspace --all-targets --no-run
+
+      - *disk-before
+      - *check
+
+      - name: Save the build of Rust for the runs to come
+        if: github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *cargo-saved
+
+      - *records
+      - *offer-records
+      - *disk-after
+      - *repeat
+
+  pictures:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.pictures.run
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.plan.outputs.plan).jobs.pictures.shares }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - *tools-cache
+      - *everything
+      - *node
+      - *check
+
+      - &offer-pictures
+        name: Offer the pictures that are new or differ
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # For each platform: new/, accepted/ and difference/.
+          name: pictures-from-${{ github.job }}-${{ strategy.job-index }}
+          path: build/pictures/
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
+      - *repeat
+
+  pictures-egui:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.pictures-egui.run
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.plan.outputs.plan).jobs.pictures-egui.shares }}
+    # The system on which the pictures of egui were made.
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - *checkout
+
+      - name: Install Bun of versions.json
+        run: |
+          releases="https://github.com/oven-sh/bun/releases/download/bun-v$(jq -r .bun versions.json)"
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --remote-name-all \
+            "$releases/bun-windows-x64.zip" "$releases/SHASUMS256.txt"
+          grep ' bun-windows-x64.zip$' SHASUMS256.txt | sha256sum --check --strict -
+          /c/Windows/System32/tar.exe -xf bun-windows-x64.zip
+          cygpath -w "$PWD/bun-windows-x64" >> "$GITHUB_PATH"
+
+      - name: Install Rust of versions.json
+        run: |
+          rust="$(jq -r .rust versions.json)"
+          rustup toolchain install "$rust" --profile minimal --component clippy --component rustfmt --no-self-update
+          # It counts more than the channel of rust/rust-toolchain.toml.
+          echo "RUSTUP_TOOLCHAIN=$rust" >> "$GITHUB_ENV"
+
+      - name: Take away the Node of the image
+        run: |
+          while read -r node; do
+            rm -f "$node" || true
+          done < <(type -aP node)
+          if type -aP node; then
+            echo "Node is still on the PATH, so the check would not run with Bun alone." >&2
+            exit 1
+          fi
+
+      - name: Run the checks of this share
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          SHARE: ${{ matrix.share }}
+        run: |
+          # Else Bun writes the names of the test files for GitHub, and the check reads them wrongly.
+          unset GITHUB_ACTIONS
+          bun install --frozen-lockfile
+          bun tools/ci/run.ts --plan "$PLAN" --job "$GITHUB_JOB" --share "$SHARE" --repeat "$RUNNER_TEMP/repeat.txt"
+
+      - *offer-pictures
+      - *repeat
+
+  # The checks that jobs.json gives to no job. It runs only while there is one, and has every tool.
+  rest:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.rest.run
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.plan.outputs.plan).jobs.rest.shares }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - *room
+      - *tools-cache
+      - *everything
+      - *rust
+      - *gates
+      - *node
+      - *disk-before
+      - *check
+      - *records
+      - *offer-records
+      - *offer-pictures
+      - *disk-after
+      - *repeat
+
+  gate:
+    name: CI Gate
+    needs: [plan, static, tools, browser, flutter, rust, pictures, pictures-egui, rest]
+    # Also when a job failed or was cancelled: a gate that is skipped says nothing.
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - *checkout
+
+      - name: Install Bun of versions.json
+        run: bash tools/pictures/setup-linux.sh bun
+
+      - *node
+
+      - name: Every job that had to run has passed
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          . tools/pictures/linux-env.sh
+          bun tools/ci/gate.ts --plan "$PLAN" --results "$RESULTS"
+
+      - name: Take the records of the shares
+        if: ${{ !cancelled() }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: records-*
+          path: build/records
+          merge-multiple: true
+
+      - name: Every case has run in one of the shares
+        if: ${{ !cancelled() }}
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: |
+          . tools/pictures/linux-env.sh
+          unset GITHUB_ACTIONS
+          bun install --frozen-lockfile
+          mkdir -p build/records
+          bun tools/ci/run.ts --plan "$PLAN" --join build/records --repeat "$RUNNER_TEMP/repeat.txt"
+
+      - *repeat
