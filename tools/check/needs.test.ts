@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { delimiter, join } from "node:path"
 
 import { removeSandboxes, ROOT, runIn, sandbox } from "./sandbox"
 import { SLOW } from "./slow"
@@ -61,6 +61,22 @@ describe("a test that needs a tool", () => {
           "",
         )
         expect(ran("jscpd", { PICKMAN: tools }).text).toContain("(fail) one is two")
+      } finally {
+        rmSync(tools, { recursive: true, force: true })
+      }
+    },
+    SLOW,
+  )
+
+  test(
+    "does not take a tool of the gates from the PATH, where no gate looks",
+    () => {
+      const tools = mkdtempSync(join(tmpdir(), "pickman-needs-"))
+      try {
+        const name = process.platform === "win32" ? "jscpd.exe" : "jscpd"
+        writeFileSync(join(tools, name), "", { mode: 0o755 })
+        const path = `${tools}${delimiter}${process.env["PATH"]}`
+        expect(ran("jscpd", { PICKMAN: tools, PATH: path }).text).toContain("(jscpd is not installed)")
       } finally {
         rmSync(tools, { recursive: true, force: true })
       }

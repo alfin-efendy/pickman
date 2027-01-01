@@ -5,16 +5,14 @@
 
 import { test } from "bun:test"
 
-import { toolPath } from "../quality/install"
+import { INSTALLED, toolPath } from "../quality/install"
 import { onPath, ROOT } from "./sandbox"
 import { readVersions } from "./versions"
 
 /** Why that tool cannot be started here, or nothing when it can. */
 function absence(tool: string): string | undefined {
-  if (onPath(tool)) return undefined
-  const versions = readVersions(ROOT)
-  if (versions.tools[tool] === undefined) return "is not on the PATH"
-  return toolPath(tool, versions) === undefined ? "is not installed" : undefined
+  if (!INSTALLED.includes(tool)) return onPath(tool) ? undefined : "is not on the PATH"
+  return toolPath(tool, readVersions(ROOT)) === undefined ? "is not installed" : undefined
 }
 
 export function testNeeding(tool: string): (name: string, body: () => void, timeout?: number) => void {

@@ -22,6 +22,9 @@ const RELEASES = {
   "cargo-shear": "https://github.com/Boshen/cargo-shear/releases/download",
 }
 
+/** The tools that this command installs. The checks ask `toolPath` for them, and not the PATH. */
+export const INSTALLED: string[] = Object.keys(RELEASES)
+
 type Download = (url: string) => Promise<Uint8Array>
 
 function toolsFolder(): string {

@@ -2,7 +2,7 @@
 // that the baseline names, and the files that a test writes beside them.
 
 import { afterEach, describe, expect } from "bun:test"
-import { readFileSync, rmSync, writeFileSync } from "node:fs"
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { testNeeding } from "../needs"
@@ -48,6 +48,19 @@ const check = (place: string) => run({ root: place, versions: readVersions(place
 const withFiles = (write: Record<string, string>) => check(copy(write))
 
 const clean = { failures: [], notes: [] }
+
+/** Lines that each say something else, so that nothing in them is a copy by itself. */
+const distinct = (from: number, to: number) =>
+  Array.from(
+    { length: to - from },
+    (_, line) =>
+      `  total${from + line} = total${from + line} + alpha${line} * beta - gamma / delta + eta${from};`,
+  )
+
+const writeBaseline = (place: string) =>
+  expect(
+    runIn(place, ["bun", "tools/check/checks/50-quality-duplicates.ts", "--update-baseline"]),
+  ).toMatchObject({ code: 0 })
 
 describe("a new copy of code", () => {
   const LANGUAGES: [string, Record<string, string>, [string, string]][] = [
@@ -181,6 +194,43 @@ describe("what passes", () => {
   )
 })
 
+describe("a recorded copy whose places change", () => {
+  test(
+    "one of three places is taken away",
+    () => {
+      const place = copy()
+      rmSync(join(place, "tools", "generate", "look", "egui", "motion.ts"))
+      expect(check(place)).toEqual(clean)
+    },
+    SLOW,
+  )
+
+  // jscpd pairs the places of a copy in the order of their names.
+  test(
+    "a file that holds one gets another name",
+    () => {
+      const place = copy()
+      const tools = join(place, "tools")
+      renameSync(join(tools, "generate", "look", "egui", "motion.ts"), join(tools, "zzzz.ts"))
+      expect(check(place)).toEqual(clean)
+    },
+    SLOW,
+  )
+
+  test(
+    "a comment in it changes, and a piece of it that is too short for a copy is written once more",
+    () => {
+      const lines = ["  // the sum", ...distinct(0, 7)]
+      const place = copy({ "web/svelte/src/trial/a.ts": one(lines), "web/svelte/src/trial/b.ts": two(lines) })
+      writeBaseline(place)
+      writeFileSync(join(place, "web/svelte/src/trial/a.ts"), one(["  // another", ...lines.slice(1)]))
+      writeFileSync(join(place, "web/svelte/src/trial/c.ts"), `${lines.slice(1, 4).join("\n")}\n`)
+      expect(check(place)).toEqual(clean)
+    },
+    SLOW,
+  )
+})
+
 describe("the baseline", () => {
   test(
     "is written by --update-baseline, holds no path, and is the same wherever the checkout stands",
@@ -188,8 +238,7 @@ describe("the baseline", () => {
       const files = { "web/svelte/src/trial/one.ts": one(FIVE), "web/svelte/src/trial/two.ts": two(FIVE) }
       const written = ["pickman-here-", "pickman there "].map((name) => {
         const place = copy(files, name)
-        const command = ["bun", "tools/check/checks/50-quality-duplicates.ts", "--update-baseline"]
-        expect(runIn(place, command)).toMatchObject({ code: 0 })
+        writeBaseline(place)
         expect(check(place)).toEqual(clean)
         return readFileSync(join(place, ".jscpd-baseline.json"), "utf8")
       })

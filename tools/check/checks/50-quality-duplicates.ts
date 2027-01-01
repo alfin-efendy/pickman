@@ -1,6 +1,7 @@
 // Duplicated code: a copy in the product code fails, unless .jscpd-baseline.json names it. How long a
-// copy is stands in .jscpd.json. jscpd knows a copy by what it says, not by where it stands, and the
-// baseline holds how often each one was there.
+// copy is stands in .jscpd.json. jscpd finds the copies. Which of the places of one it pairs depends
+// on the names of the files, so the baseline holds no pairs: it holds every run of a few tokens at the
+// places of the copies, and at how many places each stood.
 //
 //   bun tools/check/checks/50-quality-duplicates.ts --update-baseline
 //
@@ -29,24 +30,30 @@ const LANGUAGES = [
   { format: "rust", ending: ".rs", name: "Rust" },
 ]
 
-type Place = { name: string; start: number; end: number }
+/** A position counts the bytes of its file. */
+type Place = { name: string; start: number; startLoc: { position: number }; endLoc: { position: number } }
 type Copy = {
   format: string
   fragment: string
   lines: number
   tokens: number
-  isNew?: boolean
   firstFile: Place
   secondFile: Place
 }
 type Report = { duplicates: Copy[]; statistics: { formats: Record<string, { sources: number }> } }
+
+/** The tokens that stand in one run of the baseline. A shorter place is one run. */
+const RUN = 30
+
+/** A comment, which is the first group and is no token, a text between quotes, a word, or one sign. */
+const TOKEN = /(\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|\/\/.*)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[\w$]+|\S/g
 
 /**
  * Runs jscpd over the product code and nothing else, which stands in a folder of its own for the run:
  * jscpd takes folders, and a list of all the files would be too long for a command line on Windows.
  * It gives the report, or throws with the reason why nothing can be said of the copies.
  */
-function scan(root: string, jscpd: string, baseline: string, more: string[] = []): Report {
+function scan(root: string, jscpd: string): Report {
   const place = mkdtempSync(join(tmpdir(), "pickman-copies-"))
   try {
     const code = join(place, "code")
@@ -63,9 +70,7 @@ function scan(root: string, jscpd: string, baseline: string, more: string[] = []
       jscpd,
       ...["--config", resolve(root, CONFIG)],
       ...["--format", LANGUAGES.map((language) => language.format).join(",")],
-      ...["--baseline", baseline],
       ...["--reporters", "json", "--output", join(place, "report")],
-      ...more,
       ".",
     ]
     const ran = start(command, { cwd: code })
@@ -91,21 +96,67 @@ function scan(root: string, jscpd: string, baseline: string, more: string[] = []
 /** The file of a place. jscpd puts the language behind the name of a block of a .svelte file. */
 const fileOf = (place: Place) => place.name.replaceAll("\\", "/").replace(/:[a-z]+$/, "")
 
+/** Every run of tokens at the places of the copies, each with the places where it stands. */
+function runsOf(root: string, copies: Copy[]) {
+  const files = new Map<string, { text: string; at: number }[]>()
+  const tokensOf = (file: string) => {
+    let tokens = files.get(file)
+    if (tokens === undefined) {
+      // latin1 has one character for each byte, so that an index is a position as jscpd counts it.
+      tokens = [...readFileSync(join(root, file), "latin1").matchAll(TOKEN)]
+        .filter((found) => found[1] === undefined)
+        .map((found) => ({ text: found[0], at: found.index }))
+      files.set(file, tokens)
+    }
+    return tokens
+  }
+  const places = new Map<string, Set<string>>()
+  const runsAt = (place: Place) => {
+    const file = fileOf(place)
+    const tokens = tokensOf(file)
+    const first = tokens.findIndex((token) => token.at >= place.startLoc.position)
+    const here = tokens.filter(
+      (token) => token.at >= place.startLoc.position && token.at < place.endLoc.position,
+    )
+    return Array.from({ length: Math.max(1, here.length - RUN + 1) }, (_, from) => {
+      const text = here.slice(from, from + RUN).map((token) => token.text)
+      const run = new Bun.CryptoHasher("sha256").update(text.join(" ")).digest("hex").slice(0, 16)
+      if (!places.has(run)) places.set(run, new Set())
+      places.get(run)!.add(`${file}:${first + from}`)
+      return run
+    })
+  }
+  const ofCopy = copies.map((copy) => ({
+    copy,
+    runs: [...runsAt(copy.firstFile), ...runsAt(copy.secondFile)],
+  }))
+  return { ofCopy, places }
+}
+
 /**
- * One failure for each new copy, with every place of it. Of a copy that stands three times, jscpd
- * marks one pair as new, which need not be the pair with the new place.
+ * One failure for each new copy, with every place of it. A copy is new when one of its runs stands at
+ * more places than the baseline says. Of a copy that stands three times, the pair that holds the new
+ * place need not be the only one.
  */
-function newCopies(copies: Copy[]): Failure[] {
+function newCopies(root: string, copies: Copy[]): Failure[] {
+  const recorded = (
+    JSON.parse(readFileSync(join(root, BASELINE), "utf8")) as { runs: Record<string, number> }
+  ).runs
+  const { ofCopy, places } = runsOf(root, copies)
   const same = (copy: Copy) => `${copy.format} ${copy.fragment.replace(/\s+/g, "")}`
-  const fresh = new Set(copies.filter((copy) => copy.isNew).map(same))
+  const fresh = new Set(
+    ofCopy
+      .filter(({ runs }) => runs.some((run) => places.get(run)!.size > (recorded[run] ?? 0)))
+      .map(({ copy }) => same(copy)),
+  )
   return [...fresh].map((key) => {
     const pairs = copies.filter((copy) => same(copy) === key)
-    const places = new Map(
+    const named = new Map(
       pairs
         .flatMap((copy) => [copy.firstFile, copy.secondFile])
         .map((place) => [`${fileOf(place)}:${place.start}`, place]),
     )
-    const [first, ...others] = [...places.keys()].sort() as [string, ...string[]]
+    const [first, ...others] = [...named.keys()].sort() as [string, ...string[]]
     const { lines, tokens } = pairs[0]!
     return {
       place: first,
@@ -125,8 +176,7 @@ export function run({ root, versions }: CheckInput): CheckResult {
   const jscpd = toolPath("jscpd", versions)
   if (jscpd === undefined) return { failures: [missing(versions.tools["jscpd"]!.version)], notes: [] }
   try {
-    const report = scan(root, jscpd, resolve(root, BASELINE))
-    return { failures: newCopies(report.duplicates), notes: [] }
+    return { failures: newCopies(root, scan(root, jscpd).duplicates), notes: [] }
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     return { failures: [{ place: "jscpd", reason }], notes: [] }
@@ -141,17 +191,14 @@ function updateBaseline(root: string): number {
     console.log(missing(versions.tools["jscpd"]!.version).reason)
     return 1
   }
-  const place = mkdtempSync(join(tmpdir(), "pickman-baseline-"))
-  try {
-    const written = join(place, BASELINE)
-    const report = scan(root, jscpd, written, ["--update-baseline"])
-    // With a line end, as Prettier asks of every .json file.
-    writeFileSync(join(root, BASELINE), `${readFileSync(written, "utf8").trimEnd()}\n`)
-    console.log(`${BASELINE} names the ${report.duplicates.length} copies of this checkout.`)
-    return 0
-  } finally {
-    rmSync(place, { recursive: true, force: true })
-  }
+  const { duplicates } = scan(root, jscpd)
+  const runs = Object.fromEntries(
+    [...runsOf(root, duplicates).places].map(([run, places]) => [run, places.size] as const).sort(),
+  )
+  // With a line end, as Prettier asks of every .json file.
+  writeFileSync(join(root, BASELINE), `${JSON.stringify({ runs }, null, 2)}\n`)
+  console.log(`${BASELINE} names the ${duplicates.length} copies of this checkout.`)
+  return 0
 }
 
 if (import.meta.main) {

@@ -102,14 +102,15 @@ generated files, which `.gitattributes` marks, tests, and what stands below `doc
 
 `50-quality-duplicates.ts` fails for a copy of at least 5 lines and 70 tokens in the product code of TypeScript,
 Svelte, Dart or Rust, and names its places. The two numbers stand in `.jscpd.json`. `.jscpd-baseline.json` names
-the copies that were there before, by what they say and how often: lines added above one, or another name of its
-file, change nothing, and a copy that somebody takes away fails nothing. A third place of a recorded copy is a
-new one, and so is a recorded copy that grows or changes. It also fails when jscpd read no file of one of the
-four languages, because a wrong setting would then let every copy pass.
+the copies that were there before, by what they say and at how many places: every run of 30 tokens at those
+places, without comments, as a hash. So lines added above one, a changed comment, or another name or folder of
+its file change nothing, and a copy or one of its places that somebody takes away fails nothing. A third place of
+a recorded copy is a new one, and so is a recorded copy that grows or changes. It also fails when jscpd read no
+file of one of the four languages, because a wrong setting would then let every copy pass.
 
 A finding is mended: what stands twice is written once. When that would do harm, it is accepted with a reason,
-in a comment beside the code, or in the configuration where the tool has no comment. Only the baselines that
-jscpd and knip write themselves hold entries without one, and **a new entry in a baseline is explained in the
+in a comment beside the code, or in the configuration where the tool has no comment. Only the baselines of
+jscpd, which the gate writes, and of knip hold entries without one, and **a new entry in a baseline is explained in the
 pull request**. For a copy, `bun tools/check/checks/50-quality-duplicates.ts --update-baseline` writes the
 baseline again; never change it by hand.
 
