@@ -51,8 +51,8 @@ describe("what Dependabot is told", () => {
   })
 
   // GitHub applies a cooldown to version updates only, so it holds back no mended vulnerability.
-  test("takes no version that is younger than 3 days", () => {
-    expect(each(({ cooldown }) => cooldown)).toEqual(all({ "default-days": 3 }))
+  test("takes no version that is younger than 7 days", () => {
+    expect(each(({ cooldown }) => cooldown)).toEqual(all({ "default-days": 7 }))
   })
 
   // An entry of `ignore` with versions or update types would leave a part of the versions in.
