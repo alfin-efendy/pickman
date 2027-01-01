@@ -82,7 +82,7 @@ describe("something new that nothing uses fails, and is named", () => {
           '<script lang="ts" module>',
           '<script lang="ts" module>\n  export const nobodyTakes = 1\n',
         ),
-      /^web\/svelte\/src\/shared\/exchange\.svelte:\d+ .*export nobodyTakes/,
+      /^web\/svelte\/src\/shared\/exchange\.svelte:2 .*export nobodyTakes/,
     ],
     [
       // Its `set` and `current` are reached through the instance, and no other name of it is.
@@ -109,6 +109,45 @@ describe("something new that nothing uses fails, and is named", () => {
       SLOW,
     )
   }
+
+  test(
+    "an export in each script of a component whose module script comes last, at its own line",
+    () => {
+      const component = [
+        "<script>",
+        '  import { first } from "./only-first"',
+        "  first()",
+        "  export const nobodyCalls = 1",
+        "</script>",
+        "",
+        "<p>trial</p>",
+        "",
+        "<script module>",
+        '  import { second } from "./only-second"',
+        "  second()",
+        "  export const nobodyTakes = 1",
+        "</script>",
+        "",
+      ].join("\n")
+      // The gallery finds every component below its `components` by its folder, so this one stands beside it.
+      const folder = "web/gallery/src"
+      const place = copy({
+        [`${folder}/components/trial/example.svelte`]:
+          '<script>\n  import Inner from "../../inner.svelte"\n</script>\n\n<Inner />\n',
+        [`${folder}/inner.svelte`]: component,
+        [`${folder}/only-first.ts`]: "export const first = () => 1\n",
+        [`${folder}/only-second.ts`]: "export const second = () => 2\n",
+      })
+      const named = check(place).failures.map(
+        (failure) => `${failure.place} ${/export \w+/.exec(failure.reason)?.[0]}`,
+      )
+      expect(named.sort()).toEqual([
+        `${folder}/inner.svelte:12 export nobodyTakes`,
+        `${folder}/inner.svelte:4 export nobodyCalls`,
+      ])
+    },
+    SLOW,
+  )
 
   test(
     "and turns `bun run check` red",
@@ -161,33 +200,6 @@ describe("what passes", () => {
       const place = copy({
         [file]: changed,
         "web/svelte/src/shared/only-here.ts": "export const helper = 1\n",
-      })
-      expect(check(place)).toEqual(clean)
-    },
-    SLOW,
-  )
-
-  test(
-    "two modules, each imported by another script of one component, the module script last",
-    () => {
-      const component = [
-        "<script>",
-        '  import { first } from "./only-first"',
-        "  first()",
-        "</script>",
-        "",
-        "<p>trial</p>",
-        "",
-        "<script module>",
-        '  import { second } from "./only-second"',
-        "  second()",
-        "</script>",
-        "",
-      ].join("\n")
-      const place = copy({
-        "web/gallery/src/components/trial/example.svelte": component,
-        "web/gallery/src/components/trial/only-first.ts": "export const first = () => 1\n",
-        "web/gallery/src/components/trial/only-second.ts": "export const second = () => 2\n",
       })
       expect(check(place)).toEqual(clean)
     },
