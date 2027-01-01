@@ -2,7 +2,7 @@
 id: ci-security-public/06
 type: task
 title: "A job installs only the tools it names"
-status: ready-for-agent
+status: done
 blocked_by: []
 covers: [R28]
 areas: [tools/install, versions/tools]

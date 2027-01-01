@@ -40,6 +40,12 @@ Per platform: `cargo build`, `cargo clippy --workspace --all-targets` and `cargo
 `flutter/pickman` and `flutter/gallery`. Flutter is not on the PATH of every shell; add it before a
 `flutter` or `dart` command.
 
+Two tools of the gates do not come with `bun install`: jscpd and cargo-shear. `bun tools/quality/install.ts`
+installs them in the versions of the group `tools` of `versions.json`, compares each download with its
+SHA-256 and says the version of each. They stand below `~/.local/share/pickman/`, on Windows below
+`%LOCALAPPDATA%\pickman\`, and below `PICKMAN` where that is set, each in a folder of its version. A check
+finds one with `toolPath(name, versions)` of that file, so the PATH need not change.
+
 ## The check
 
 `bun run check` runs the parts `design`, `web`, `flutter`, `rust` and `quality`, and lists every
@@ -151,6 +157,7 @@ for everybody, so look at them first.
 - `wsl -d my-ubuntu -- bash tools/pictures/setup-linux.sh` installs the versions of `versions.json`
   there. Run it again when that file changes. Everything stays below `~/.local/share/pickman`, and
   `. tools/pictures/linux-env.sh` puts it on the PATH of a shell. Removing that folder removes it all.
+  Behind it, `bun`, `flutter` and `browsers` name what to install, and Bun comes with each of the other two.
 - To install a browser for Playwright on Windows, set `PLAYWRIGHT_SKIP_BROWSER_GC=1`: without it,
   Playwright removes browsers that other projects on the machine may use.
 

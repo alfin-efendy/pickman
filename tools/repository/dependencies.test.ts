@@ -56,6 +56,15 @@ describe("the lock files hold every development tool of the plan", () => {
     expect(lock()).toContain(`"svelte@${versions.svelte.oldest}"`)
   })
 
+  // OSV knows vulnerabilities in every Svelte before this one.
+  test("the oldest Svelte is 5.55.7, also in the peer range that bun.lock holds for the package", () => {
+    const versions = JSON.parse(read("versions.json"))
+    expect(versions.svelte.oldest).toBe("5.55.7")
+    // bun.lock is JSON with commas after the last entries.
+    const { workspaces } = JSON.parse(lock().replace(/,(?=\s*[}\]])/g, ""))
+    expect(workspaces["web/svelte"].peerDependencies).toEqual({ svelte: `^${versions.svelte.oldest}` })
+  })
+
   test("Playwright is pinned to the version of versions.json", () => {
     const versions = JSON.parse(read("versions.json"))
     expect((manifest().devDependencies ?? {})["@playwright/test"]).toBe(versions.playwright)
@@ -75,6 +84,20 @@ describe("the lock files hold every development tool of the plan", () => {
     const text = read("rust/Cargo.lock")
     const crates = ["eframe", "egui_kittest", "serde_json", "egui"]
     expect(crates.filter((crate) => !text.includes(`name = "${crate}"`))).toEqual([])
+  })
+
+  test("Cargo.lock holds no zbus before 5.19.3 and no zvariant before 5.15.3", () => {
+    const { package: crates } = Bun.TOML.parse(read("rust/Cargo.lock")) as {
+      package: { name: string; version: string }[]
+    }
+    for (const [name, mended] of Object.entries({ zbus: "5.19.3", zvariant: "5.15.3" })) {
+      const held = crates.filter((crate) => crate.name === name).map((crate) => crate.version)
+      expect(held.length, `Cargo.lock holds no ${name}`).toBeGreaterThan(0)
+      expect({ name, older: held.filter((version) => Bun.semver.order(version, mended) < 0) }).toEqual({
+        name,
+        older: [],
+      })
+    }
   })
 
   test("the Flutter package and gallery ask for flutter_test and integration_test", () => {
