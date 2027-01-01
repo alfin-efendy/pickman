@@ -1,0 +1,25 @@
+{
+  "static": {
+    "parts": ["design", "quality"],
+    "checks": [
+      "21-web-format",
+      "22-web-types",
+      "25-web-layers",
+      "28-web-options",
+      "30-flutter-versions",
+      "31-flutter-format",
+      "32-flutter-analyze",
+      "34-flutter-layers",
+      "40-rust-versions",
+      "41-rust-format",
+      "44-rust-layers",
+      "47-rust-options"
+    ]
+  },
+  "tools": { "checks": ["20-web-versions", "23-web-tests"] },
+  "browser": { "checks": ["24-web-browser"], "shares": { "private": 2, "public": 2 } },
+  "flutter": { "checks": ["33-flutter-tests"] },
+  "rust": { "checks": ["42-rust-clippy", "43-rust-tests"] },
+  "pictures": { "checks": ["26-web-pictures", "35-flutter-pictures"] },
+  "pictures-egui": { "checks": ["45-rust-pictures"] }
+}
