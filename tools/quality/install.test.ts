@@ -70,7 +70,7 @@ function trial(given: { jscpd?: Trial; "cargo-shear"?: Trial } = {}) {
     code: await install(versions, from, (line) => said.push(line)),
     text: said.splice(0).join("\n"),
   })
-  return { versions, asked, run }
+  return { versions, asked, download, run }
 }
 
 /** Everything that stands below the folder of the tools. */
@@ -113,15 +113,15 @@ describe("bun tools/quality/install.ts", () => {
     expect(standing()).toEqual([])
   })
 
-  test("leaves no half tool behind when a download is broken off", async () => {
-    const { run } = trial()
-    let calls = 0
-    const { code, text } = await run(async () => {
-      if (++calls === 1) return new Uint8Array()
+  // The first download is whole, so that one tool stands beside its place when the second breaks off.
+  onUnix("leaves no half tool behind when a download is broken off", async () => {
+    const { download, run } = trial()
+    const { code, text } = await run(async (url) => {
+      if (url.endsWith("jscpd.tar.gz")) return download(url)
       throw new Error("the connection was closed")
     })
     expect(code).toBe(1)
-    expect(text).toContain("jscpd.tar.gz")
+    expect(text).toContain("cargo-shear.tar.gz cannot be downloaded: the connection was closed")
     expect(standing()).toEqual([])
   })
 

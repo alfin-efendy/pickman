@@ -5,8 +5,8 @@
 #   wsl -d my-ubuntu -- bash tools/pictures/setup-linux.sh
 #
 # `bash tools/pictures/setup-linux.sh [--with-libraries] [bun] [flutter] [browsers]` installs what is
-# named, and everything when nothing is named. Bun comes with each of the other two, which are installed
-# with it. The browsers come with Playwright, and `--with-libraries` is about them alone.
+# named, and everything when nothing is named. Bun is always installed, because the other two need it.
+# The browsers come with Playwright, and `--with-libraries` is about them alone.
 #
 # It asks for no password and writes below one folder, which linux-env.sh names. What is there already
 # stays as it is, so a second run changes nothing. With `--with-libraries`, as on a runner of GitHub, it
