@@ -9,25 +9,32 @@ afterEach(removeSandboxes)
 const withChecks = (checks: Record<string, string>) => sandbox({ checks: [], write: checks })
 
 const clean = (part: string) => trialCheck(part, "return { failures: [], notes: [] }")
+/** A check that says when it runs, for the tests in which no check may run. */
+const loud = (part: string) =>
+  trialCheck(part, 'console.log("a trial check ran")\n  return { failures: [], notes: [] }')
+/** The seconds that the line of a check names beside its name. */
+const secondsOf = (text: string, file: string) =>
+  Number(new RegExp(`^  (?:ok|failed)  ${file} \\((\\d+\\.\\d) s\\)$`, "m").exec(text)?.[1])
 const fails = (part: string, place: string, reason: string) =>
   trialCheck(part, `return { failures: [{ place: "${place}", reason: "${reason}" }], notes: [] }`)
 
 describe("bun run check", () => {
   test(
-    "names the four parts and ends with exit code 0 when no check fails",
+    "names the five parts and ends with exit code 0 when no check fails",
     () => {
       const place = withChecks({
         "tools/check/checks/10-design-trial.ts": clean("design"),
         "tools/check/checks/20-web-trial.ts": clean("web"),
         "tools/check/checks/30-flutter-trial.ts": clean("flutter"),
         "tools/check/checks/40-rust-trial.ts": clean("rust"),
+        "tools/check/checks/50-quality-trial.ts": clean("quality"),
       })
       const ran = runCheck(place)
       expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 0 })
-      for (const part of ["design", "web", "flutter", "rust"]) {
+      for (const part of ["design", "web", "flutter", "rust", "quality"]) {
         expect({ part, named: ran.text.includes(part) }).toEqual({ part, named: true })
       }
-      expect(ran.text).toContain("no failure")
+      expect(ran.text).toContain("no failure in 5 checks of 5 parts")
     },
     SLOW,
   )
@@ -159,7 +166,7 @@ describe("bun run check", () => {
   )
 
   test(
-    "a name that is no part is answered with the four parts and exit code 2",
+    "a name that is no part is answered with the five parts and exit code 2",
     () => {
       const place = withChecks({ "tools/check/checks/20-web-trial.ts": clean("web") })
       const ran = runCheck(place, "nowhere")
@@ -167,6 +174,112 @@ describe("bun run check", () => {
       expect(ran.text).toContain("nowhere")
       expect(ran.text).toContain("design")
     },
+    SLOW,
+  )
+
+  test(
+    "a part without a check says so and ends with exit code 0",
+    () => {
+      const place = withChecks({ "tools/check/checks/20-web-trial.ts": loud("web") })
+      const ran = runCheck(place, "quality")
+      expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 0 })
+      expect(ran.text).toContain("quality\n  ok  no check of this part yet")
+      expect(ran.text).not.toContain("a trial check ran")
+    },
+    SLOW,
+  )
+
+  test(
+    "names beside each check the seconds from its start to its end",
+    () => {
+      const place = withChecks({
+        "tools/check/checks/20-web-waits.ts": trialCheck(
+          "web",
+          "await Bun.sleep(2000)\n  return { failures: [], notes: [] }",
+          { async: true },
+        ),
+        "tools/check/checks/21-web-quick.ts": clean("web"),
+      })
+      const ran = runCheck(place, "web")
+      expect(secondsOf(ran.text, "20-web-waits.ts")).toBeGreaterThanOrEqual(2)
+      // The check behind it does not count the time of the one before it.
+      expect(secondsOf(ran.text, "21-web-quick.ts")).toBeLessThan(2)
+    },
+    SLOW,
+  )
+
+  test(
+    "a check that breaks down still gets its seconds",
+    () => {
+      const place = withChecks({
+        "tools/check/checks/20-web-trial.ts": trialCheck(
+          "web",
+          'await Bun.sleep(300)\n  throw new Error("the trial check broke down")',
+          { async: true },
+        ),
+      })
+      const ran = runCheck(place, "web")
+      expect(secondsOf(ran.text, "20-web-trial.ts")).toBeGreaterThanOrEqual(0.3)
+    },
+    SLOW,
+  )
+})
+
+describe("bun run check --only", () => {
+  /** Two checks of one part: the one says nothing, the other has a failure. */
+  const two = () =>
+    withChecks({
+      "tools/check/checks/20-web-sound.ts": clean("web"),
+      "tools/check/checks/21-web-faulty.ts": fails("web", "web/faulty", "a trial failure"),
+    })
+
+  test(
+    "runs the one check alone and ends with exit code 0 when it finds nothing",
+    () => {
+      const ran = runCheck(two(), "--only", "20-web-sound")
+      expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 0 })
+      expect(secondsOf(ran.text, "20-web-sound.ts")).toBeGreaterThanOrEqual(0)
+      expect(ran.text).not.toContain("21-web-faulty")
+      expect(ran.text).not.toContain("a trial failure")
+      expect(ran.text).toContain("no failure in 1 check.")
+    },
+    SLOW,
+  )
+
+  test(
+    "ends with exit code 1 when that check finds something",
+    () => {
+      const ran = runCheck(two(), "--only", "21-web-faulty")
+      expect(ran.code).toBe(1)
+      expect(ran.text).toContain("web/faulty: a trial failure")
+      expect(ran.text).not.toContain("20-web-sound")
+      expect(ran.text).toContain("1 failure in 1 check.")
+    },
+    SLOW,
+  )
+
+  const refused = (args: string[], fault: string) => () => {
+    const ran = runCheck(withChecks({ "tools/check/checks/20-web-trial.ts": loud("web") }), ...args)
+    expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 2 })
+    expect(ran.text).toContain(fault)
+    expect(ran.text).not.toContain("a trial check ran")
+  }
+
+  test(
+    "refuses a check that does not exist with exit code 2, and runs none",
+    refused(["--only", "99-web-nowhere"], "99-web-nowhere is no check"),
+    SLOW,
+  )
+
+  test(
+    "refuses a part beside it with exit code 2, and runs no check",
+    refused(["web", "--only", "20-web-trial"], "--only stands alone, without web"),
+    SLOW,
+  )
+
+  test(
+    "refuses to stand without the name of a check, and runs none",
+    refused(["--only"], "--only needs the name of a check"),
     SLOW,
   )
 })

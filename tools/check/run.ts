@@ -16,8 +16,10 @@ export const REPOSITORY_ROOT = resolve(import.meta.dir, "..", "..")
 export type CheckOptions = {
   /** The root of the repository to check. */
   root?: string
-  /** The parts to run. Empty means all four. */
+  /** The parts to run. Empty means all five. */
   parts?: string[]
+  /** The one check to run, named as its file without `.ts`. It stands alone, without parts. */
+  only?: string
   /** Where the checks stand. One file each, exporting part and run(). */
   checksDir?: string
   log?: (line: string) => void
@@ -25,15 +27,19 @@ export type CheckOptions = {
 
 export type CheckRun = { code: number; failures: number; notes: number; checks: number }
 
-/** Every module of a folder, in the order of the file names. Tests are not modules of it. */
-async function modulesOf(folder: string): Promise<{ file: string; module: Check }[]> {
+/**
+ * Every module of a folder, in the order of the file names, or only the one of that name. Tests are not
+ * modules of it.
+ */
+async function modulesOf(folder: string, only?: string): Promise<{ file: string; module: Check }[]> {
   const names = (existsSync(folder) ? readdirSync(folder) : [])
     .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+    .filter((name) => only === undefined || name === `${only}.ts`)
     .sort()
   const modules: { file: string; module: Check }[] = []
   for (const name of names) {
     const module = (await import(pathToFileURL(join(folder, name)).href)) as Check
-    if (!isPart(module.part as string)) throw new Error(`the check ${name} exports no part of the four`)
+    if (!isPart(module.part as string)) throw new Error(`the check ${name} exports no part of the check`)
     if (typeof module.run !== "function") throw new Error(`the check ${name} exports no run()`)
     modules.push({ file: name, module })
   }
@@ -53,6 +59,7 @@ async function runPart(
   let notes = 0
   for (const { file, module } of checks) {
     let result: CheckResult
+    const started = performance.now()
     try {
       result = await module.run(input)
     } catch (error) {
@@ -64,7 +71,8 @@ async function runPart(
         notes: [],
       }
     }
-    lines.push(`  ${result.failures.length === 0 ? "ok" : "failed"}  ${file}`)
+    const seconds = ((performance.now() - started) / 1000).toFixed(1)
+    lines.push(`  ${result.failures.length === 0 ? "ok" : "failed"}  ${file} (${seconds} s)`)
     for (const failure of result.failures) lines.push(`    ${failure.place}: ${failure.reason}`)
     for (const note of result.notes) lines.push(`    note  ${note}`)
     failures += result.failures.length
@@ -78,23 +86,42 @@ export async function check(options: CheckOptions = {}): Promise<CheckRun> {
   const root = options.root ?? REPOSITORY_ROOT
   const log = options.log ?? ((line: string) => console.log(line))
   const asked = (options.parts ?? []).filter((name) => name.length > 0)
-  const outside = asked.filter((name) => !isPart(name))
-  const named = PARTS.join(", ").replace(/, ([^,]*)$/, " and $1")
-  if (outside.length > 0) {
-    log(`bun run check: ${outside.join(", ")} is no part of the check. The parts are ${named}.`)
+  const only = options.only
+  const refuse = (fault: string): CheckRun => {
+    log(`bun run check: ${fault}`)
     return { code: 2, failures: 0, notes: 0, checks: 0 }
   }
-  const parts: Part[] = asked.length > 0 ? (asked as Part[]) : [...PARTS]
-  const only = asked.length > 0 ? ` ${asked.join(" ")}` : ""
+  const named = PARTS.join(", ").replace(/, ([^,]*)$/, " and $1")
+  if (only === "") return refuse("--only needs the name of a check, which is its file without .ts.")
+  if (only !== undefined && asked.length > 0)
+    return refuse(`--only stands alone, without ${asked.join(", ")}.`)
+  const outside = asked.filter((name) => !isPart(name))
+  if (outside.length > 0) {
+    return refuse(`${outside.join(", ")} is no part of the check. The parts are ${named}.`)
+  }
+  const checksDir = options.checksDir ?? join(import.meta.dir, "checks")
+  const found = await modulesOf(checksDir, only)
+  if (only !== undefined && found.length === 0) {
+    return refuse(`${only} is no check. A check is named as its file in tools/check/checks/ without .ts.`)
+  }
+  const parts: Part[] =
+    only !== undefined
+      ? found.map((entry) => entry.module.part)
+      : asked.length > 0
+        ? (asked as Part[])
+        : [...PARTS]
+  const parted = `the part${asked.length === 1 ? "" : "s"} ${asked.join(", ")}`
+  const args = only !== undefined ? ` --only ${only}` : asked.map((name) => ` ${name}`).join("")
   log(
-    asked.length > 0
-      ? `bun run check${only}: the part${asked.length === 1 ? "" : "s"} ${asked.join(", ")} only.`
-      : `bun run check: ${named}.`,
+    only !== undefined
+      ? `bun run check${args}: that check only.`
+      : asked.length > 0
+        ? `bun run check${args}: ${parted} only.`
+        : `bun run check: ${named}.`,
   )
   log("")
 
   const input: CheckInput = { root, versions: readVersions(root) }
-  const found = await modulesOf(options.checksDir ?? join(import.meta.dir, "checks"))
 
   let failures = 0
   let notes = 0
@@ -112,12 +139,9 @@ export async function check(options: CheckOptions = {}): Promise<CheckRun> {
     }),
   )
 
-  const where =
-    asked.length > 0
-      ? `the part${asked.length === 1 ? "" : "s"} ${asked.join(", ")}`
-      : count(parts.length, "part")
+  const where = asked.length > 0 ? ` of ${parted}` : ` of ${count(parts.length, "part")}`
   log(
-    `bun run check${only}: ${failures === 0 ? "no failure" : count(failures, "failure")} in ${count(checks, "check")} of ${where}.`,
+    `bun run check${args}: ${failures === 0 ? "no failure" : count(failures, "failure")} in ${count(checks, "check")}${only !== undefined ? "" : where}.`,
   )
   return { code: failures === 0 ? 0 : 1, failures, notes, checks }
 }
