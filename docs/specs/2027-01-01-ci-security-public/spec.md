@@ -8,8 +8,8 @@ approved: "2027-01-01 by alfin-efendy"
 approved_digest: "sha256:ad0ea1dac03670e2a5fb759ed11a370db8f6a427a038908b94ea125241bf76a6"
 language: id
 published: []
-tickets: ""
-tracker: ""
+tickets: docs/specs/2027-01-01-ci-security-public/tickets/
+tracker: local
 tracker_epic: ""
 ---
 
