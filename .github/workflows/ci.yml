@@ -181,8 +181,10 @@ jobs:
 
       - *tools-cache
 
+      # A slow mirror of the packages of Ubuntu ends the job after minutes, and not at its own limit.
       - &everything
         name: Install Bun, Flutter and the browsers of versions.json
+        timeout-minutes: 10
         run: bash tools/pictures/setup-linux.sh --with-libraries
 
       - *rust
@@ -216,6 +218,7 @@ jobs:
       - *checkout
 
       - name: Install Bun and the browsers of versions.json
+        timeout-minutes: 10
         run: bash tools/pictures/setup-linux.sh --with-libraries bun browsers
 
       - *node

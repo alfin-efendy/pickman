@@ -31,6 +31,7 @@ type Step = {
   run?: string
   env?: Record<string, string>
   with?: Record<string, unknown>
+  "timeout-minutes"?: unknown
 }
 type Job = {
   permissions?: Record<string, string>
@@ -198,6 +199,20 @@ describe("the workflows of GitHub", () => {
       rest: 45,
       gate: 20,
     })
+  })
+
+  // Without one, a slow mirror of the system's packages takes the 45 minutes of the job.
+  test("of ci.yml, a step that installs the libraries of the browsers ends after 10 minutes at most", () => {
+    const installing = Object.keys(ci.jobs ?? {}).flatMap((job) =>
+      steps(job)
+        .filter(({ run = "" }) => run.includes("--with-libraries"))
+        .map((step) => ({ job, limit: step["timeout-minutes"] })),
+    )
+    expect(installing.map(({ job }) => job)).toEqual(["tools", "browser", "pictures", "rest"])
+    for (const { job, limit } of installing) {
+      const limited = typeof limit === "number" && limit > 0 && limit <= 10
+      expect({ job, limited }).toEqual({ job, limited: true })
+    }
   })
 
   test("read the repository, write nothing and need no secret, so that a fork gets the same jobs", () => {
