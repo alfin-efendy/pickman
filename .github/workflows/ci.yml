@@ -102,8 +102,10 @@ jobs:
           rustup toolchain install "$rust" --profile minimal --component clippy --component rustfmt --no-self-update
           # Its own folder, because linux-env.sh sets another HOME, where rustup knows no toolchain.
           echo "RUST_FOLDER=$(dirname "$(rustup which --toolchain "$rust" cargo)")" >>"$GITHUB_ENV"
-          # For the same reason: what Cargo downloads stays where its cache is taken from.
-          echo "CARGO_HOME=$HOME/.cargo" >>"$GITHUB_ENV"
+          # What Cargo downloads stays where its cache is taken from. Not in ~/.cargo: Cargo looks for clippy and
+          # fmt in the bin of this folder before the PATH, and there the proxies of rustup stand, which know no
+          # toolchain in that other HOME.
+          echo "CARGO_HOME=$HOME/.cache/pickman-cargo" >>"$GITHUB_ENV"
 
       - &gates
         name: Install jscpd and cargo-shear of versions.json
@@ -286,8 +288,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: &cargo-saved
           path: |
-            ~/.cargo/registry
-            ~/.cargo/git/db
+            ~/.cache/pickman-cargo/registry
+            ~/.cache/pickman-cargo/git/db
             rust/target
           key: cargo-${{ runner.os }}-${{ hashFiles('versions.json', 'rust/Cargo.lock') }}
 

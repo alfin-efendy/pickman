@@ -15,6 +15,7 @@ import { dirname, join } from "node:path"
 
 import { joinRecords } from "../check/join"
 import { testNeeding } from "../check/needs"
+import { onPath } from "../check/sandbox"
 import { readVersions } from "../check/versions"
 import { readChecks, readJobs, REST } from "../ci/jobs"
 import { plan, planSecurity } from "../ci/plan"
@@ -100,6 +101,8 @@ afterAll(() => {
 })
 // The steps belong to runners with a bash of their own, and the `bash` of Windows may be the one of WSL.
 const withBash = test.skipIf(process.platform === "win32")
+// Some of them ask jq for a version in versions.json.
+const withJq = process.platform === "win32" ? test.skip : testNeeding("jq")
 
 /** What GitHub makes of `${{ github.a || github.b }}`: the first of them that holds something. */
 const evaluate = (text: string, github: Record<string, string>) =>
@@ -417,6 +420,75 @@ describe("the jobs of ci.yml", () => {
       "rest",
     ])
     expect(having(/bun tools\/quality\/install\.ts/)).toEqual(["static", "tools", "rest"])
+  })
+})
+
+describe("the Rust of the jobs on Linux", () => {
+  const INSTALLING = ["static", "tools", "rust", "rest"]
+  const installs = (job: string) => steps(job)[place(job, /rustup toolchain install/)]?.run ?? "exit 9"
+  const withCargo = process.platform === "win32" || onPath("cargo") ? withJq : testNeeding("cargo")
+  const said = (...command: string[]) => Bun.spawnSync(command).stdout.toString().trim()
+
+  /**
+   * Runs the step of a job that installs Rust and then this script, as two steps in a home where the proxies
+   * of rustup stand, which know no toolchain. Its rustup names the toolchain in this folder.
+   */
+  const inHome = (job: string, toolchain: string, script: string, files: Record<string, string> = {}) => {
+    const proxies = ["cargo", "cargo-clippy", "cargo-fmt", "clippy-driver", "rustc", "rustfmt"].map(
+      (name) => [
+        `home/.cargo/bin/${name}`,
+        `#!/bin/sh\necho "rustup could not choose a version of ${name} to run"\nexit 1\n`,
+      ],
+    )
+    const ran = trial(
+      `unset PICKMAN CARGO_HOME RUST_FOLDER RUSTUP_HOME RUSTUP_TOOLCHAIN
+export HOME="$RUNNER_TEMP/home" GITHUB_ENV="$RUNNER_TEMP/env" PATH="$RUNNER_TEMP/bin:$PATH"
+(${installs(job)}
+)
+set -a; . "$GITHUB_ENV"; set +a
+${script}`,
+      {
+        ...Object.fromEntries(proxies),
+        "bin/rustup": `#!/bin/sh\nif [ "$1" = which ]; then echo "${toolchain}/cargo"; fi\n`,
+        "versions.json": readFileSync(join(ROOT, "versions.json"), "utf8"),
+        ...files,
+      },
+    )
+    places.push(ran.where)
+    return ran
+  }
+
+  for (const job of INSTALLING)
+    withCargo(`gives ${job} the Clippy and the rustfmt of its own toolchain, in every folder`, () => {
+      const toolchain = join(said("rustc", "--print", "sysroot"), "bin")
+      // A Bun that asks Cargo for two subcommands where the checks would.
+      const bun = `#!/bin/sh
+if [ "$1" != tools/ci/run.ts ]; then exit 0; fi
+for folder in . rust /; do
+  (cd "$folder" && cargo clippy --version && cargo fmt --version) 2>&1
+done
+`
+      const check = steps(job)[place(job, RUNS)]?.run ?? "exit 9"
+      const { code, out } = inHome(job, toolchain, `uname() { echo Linux; }\n${check}`, {
+        [`home/.local/share/pickman/bun-${readVersions(ROOT).bun}/bun`]: bun,
+        "tools/pictures/linux-env.sh": readFileSync(join(ROOT, "tools/pictures/linux-env.sh"), "utf8"),
+        "rust/rust-toolchain.toml": readFileSync(join(ROOT, "rust/rust-toolchain.toml"), "utf8"),
+      })
+      const own = ["clippy-driver", "rustfmt"].map((tool) => said(join(toolchain, tool), "--version"))
+      expect(own[0]).toStartWith("clippy ")
+      expect({ code, said: out.trim().split("\n") }).toEqual({ code: 0, said: [...own, ...own, ...own] })
+    })
+
+  withJq("has its downloads where the cache of the job rust takes them from", () => {
+    const { code, out, where } = inHome("rust", "/toolchain", 'echo "$CARGO_HOME"')
+    const cached = steps("rust").find(({ uses = "" }) => uses.startsWith("actions/cache/restore@"))?.with
+    const paths = String(cached?.["path"]).trim().split("\n")
+    expect(code).toBe(0)
+    expect(paths.map((path) => path.replace(/^~/, join(where, "home")))).toEqual([
+      `${out.trim()}/registry`,
+      `${out.trim()}/git/db`,
+      "rust/target",
+    ])
   })
 })
 
@@ -981,8 +1053,6 @@ echo '4 commits scanned.'`
   })
 
   describe("Semgrep", () => {
-    // Their step asks jq for the image in versions.json.
-    const withJq = process.platform === "win32" ? test.skip : testNeeding("jq")
     const step = () => scanning("semgrep").find(({ run = "" }) => /\bsemgrep scan\b/.test(run))
     const { version, files } = readVersions(ROOT).tools["semgrep"]!
     const image = `${files["linux-x64"]!.name}@sha256:${files["linux-x64"]!.sha256}`
