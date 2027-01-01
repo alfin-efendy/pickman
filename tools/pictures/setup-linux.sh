@@ -11,7 +11,8 @@
 # It asks for no password and writes below one folder, which linux-env.sh names. What is there already
 # stays as it is, so a second run changes nothing. With `--with-libraries`, as on a runner of GitHub, it
 # also installs the libraries of the system that the browsers need, with sudo and before it asks for the
-# first browser. Bun, Flutter and Playwright are unpacked beside
+# first browser. A mirror of Ubuntu that is too slow for them is given up once, and on such a runner the
+# next one of its list takes its place. Bun, Flutter and Playwright are unpacked beside
 # their place and moved there when they are whole, so a run that is broken off installs nothing by half.
 
 set -euo pipefail
@@ -97,6 +98,51 @@ if wants flutter && [ ! -x "$flutter_folder/bin/flutter" ]; then
   changed+=("Flutter $(version flutter)")
 fi
 
+# The mirrors of Ubuntu that apt asks on a runner of GitHub, one a line, and the first one first. Another
+# system has no such list. A test names one of its own.
+mirrors="${PICKMAN_APT_MIRRORS:-/etc/apt/apt-mirrors.txt}"
+
+# Lets Playwright install the libraries with apt. What is given stands in front of its command, behind `env`.
+install_deps() {
+  (cd "$playwright_folder" && sudo env PATH="$bun_folder:/usr/bin:/bin" "$@" \
+    bun x playwright install-deps chromium firefox webkit 9>&-)
+}
+
+# Only downloads the libraries, and gives up after so many seconds. dpkg does not run here, so all of it can be
+# killed at any moment: apt keeps what is whole, and its locks end with its processes. `timeout` stands behind
+# sudo, because only root may end what root started, and ends the whole group, itself included. `cat` ends when
+# the last of them has closed its output, so nothing of this try is left when the next one begins.
+fetch_libraries() {
+  local limit="$1" start="$SECONDS" code=0
+  install_deps APT_CONFIG="$parts/apt.conf" timeout --signal=KILL "$limit" 2>&1 | cat 9>&- || code=$?
+  case "$code" in
+  0) ;;
+  137) echo "The download of the libraries was too slow and is given up after $((SECONDS - start)) s." ;;
+  *) echo "The download of the libraries failed with $code after $((SECONDS - start)) s." ;;
+  esac
+  return "$code"
+}
+
+# A good runner has the libraries in 10 to 90 s, and a slow mirror would need half an hour. The step in ci.yml
+# has 10 minutes: these two limits leave 4 of them for dpkg, Flutter and the browsers. A try that fails by itself
+# is made again too, because another mirror helps there as well, and any other fault costs only seconds more.
+install_libraries() {
+  local next=""
+  echo 'APT::Get::Download-Only "true";' >"$parts/apt.conf"
+  if ! fetch_libraries 120; then
+    if [ -e "$mirrors" ]; then next="$(awk 'NR == 2 { print $1 }' "$mirrors")"; fi
+    # The old list stays beside the new one.
+    if [ -n "$next" ]; then sudo sed -i.before 1d "$mirrors"; fi
+    echo "Tries once more, from ${next:-the same mirrors}."
+    if ! fetch_libraries 240; then
+      echo "The libraries of the system could not be fetched in two tries, for the reasons above." \
+        "A second run goes on with what has been downloaded whole." >&2
+      exit 1
+    fi
+  fi
+  install_deps
+}
+
 # Playwright, the libraries of the system and the browsers.
 install_browsers() {
   if [ ! -d "$playwright_folder" ]; then
@@ -109,8 +155,7 @@ install_browsers() {
 
   if [ "$with_libraries" = true ]; then
     echo "installs the libraries of the system that the browsers need"
-    (cd "$playwright_folder" && sudo env PATH="$bun_folder:/usr/bin:/bin" \
-      bun x playwright install-deps chromium firefox webkit 9>&-)
+    install_libraries
   fi
 
   missing="$(missing_browsers)"
