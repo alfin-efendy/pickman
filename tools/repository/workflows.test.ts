@@ -876,7 +876,7 @@ describe("the jobs of security.yml", () => {
 
     test("tells where a secret stands and hides its value, with the one list of accepted findings", () => {
       for (const step of [files(), commits()])
-        for (const option of ["--redact", "--verbose", "--config .gitleaks.toml"])
+        for (const option of ["--redact", "--no-color", "--verbose", "--config .gitleaks.toml"])
           expect(toldBy([step ?? {}])).toMatch(new RegExp(`^scan gitleaks .*${option}( |$)`, "m"))
     })
 

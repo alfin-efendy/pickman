@@ -131,11 +131,12 @@ jobs:
           . tools/security/scanner.sh
           install_scanner gitleaks
 
-      # --verbose names the place of a finding, and --redact hides its value.
+      # --verbose names the place of a finding, and --redact hides its value. Gitleaks colours a
+      # log too, and then also prints the text around that value, where another secret may stand in clear.
       - name: No file holds a secret
         run: |
           . tools/security/scanner.sh
-          scan gitleaks dir --no-banner --redact --verbose --config .gitleaks.toml .
+          scan gitleaks dir --no-banner --no-color --redact --verbose --config .gitleaks.toml .
           has_read "the files" 'scanned ~[1-9][0-9]* bytes'
 
       # Also when a file holds one, so that one run tells everything.
@@ -152,7 +153,7 @@ jobs:
             commits='HEAD^1..HEAD'
           fi
           # git shows nothing of a merge unless it is asked for what the merge itself changed.
-          scan gitleaks git --no-banner --redact --verbose --config .gitleaks.toml \
+          scan gitleaks git --no-banner --no-color --redact --verbose --config .gitleaks.toml \
             --log-opts="--remerge-diff $commits" .
           # Gitleaks counts only the commits that add a line. One that takes a file away or moves it is none.
           added="$(git log --remerge-diff --format= --numstat "$commits" -- | awk '{ n += $1 } END { print n + 0 }')" ||
