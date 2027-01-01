@@ -6,6 +6,7 @@ import { relative } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import type { KnipConfig } from "knip"
+import { parse } from "svelte/compiler"
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url))
 
@@ -28,23 +29,27 @@ const REACHED: Record<string, string[]> = {
   "web/gallery/tests/theme-trial-parts.svelte": ["move"],
 }
 
-// A script of a component: its tag and its body. A quoted value of the tag may hold `>`, as the
-// generics of a component do.
-const SCRIPT = /(<script\b(?:[^>"']|"[^"]*"|'[^']*')*>)([\s\S]*?)<\/script>/g
+type Place = { start: number; end: number }
 
 /**
  * The scripts of a component, which knip would else read for their imports alone. Everything else is
- * blank, so that a line of a finding is the line of the file.
+ * blank, so that a line of a finding is the line of the file. It throws for a component that Svelte
+ * cannot read, and then knip ends with the name of the file.
  */
 function svelte(source: string, path: string): string {
   const reached = REACHED[relative(ROOT, path).replaceAll("\\", "/")]
+  // The parser takes a byte order mark away and counts without it, so a blank stands in its place.
+  const { instance, module } = parse(source.replace(/^\uFEFF/, " "), { modern: true })
+  // The body of each. The types of the parser leave its place out, and say null for a script that is
+  // not there, where the parser gives undefined.
+  const bodies = [instance, module]
+    .flatMap((script) => (script ? [script.content as unknown as Place] : []))
+    .sort((one, other) => one.start - other.start)
   let read = ""
   let end = 0
-  for (const script of source.matchAll(SCRIPT)) {
-    const [, tag, body] = script as unknown as [string, string, string]
-    const start = script.index + tag.length
-    read += `${source.slice(end, start).replace(/[^\n]/g, " ")}${body}`
-    end = start + body.length
+  for (const body of bodies) {
+    read += `${source.slice(end, body.start).replace(/[^\n]/g, " ")}${source.slice(body.start, body.end)}`
+    end = body.end
   }
   if (reached === undefined) return read
   const names = new RegExp(`\\bexport (?=(?:function|const) (?:${reached.join("|")})\\b)`, "g")

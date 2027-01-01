@@ -168,6 +168,46 @@ describe("what passes", () => {
   )
 
   test(
+    "two modules, each imported by another script of one component, the module script last",
+    () => {
+      const component = [
+        "<script>",
+        '  import { first } from "./only-first"',
+        "  first()",
+        "</script>",
+        "",
+        "<p>trial</p>",
+        "",
+        "<script module>",
+        '  import { second } from "./only-second"',
+        "  second()",
+        "</script>",
+        "",
+      ].join("\n")
+      const place = copy({
+        "web/gallery/src/components/trial/example.svelte": component,
+        "web/gallery/src/components/trial/only-first.ts": "export const first = () => 1\n",
+        "web/gallery/src/components/trial/only-second.ts": "export const second = () => 2\n",
+      })
+      expect(check(place)).toEqual(clean)
+    },
+    SLOW,
+  )
+
+  test(
+    "a module that only a component with a byte order mark imports",
+    () => {
+      const script = '<script>import { helper } from "./only-here"; helper()</script>\n'
+      const place = copy({
+        "web/gallery/src/components/trial/example.svelte": `\uFEFF${script}`,
+        "web/gallery/src/components/trial/only-here.ts": "export const helper = () => 1\n",
+      })
+      expect(check(place)).toEqual(clean)
+    },
+    SLOW,
+  )
+
+  test(
     "a file that is found by its folder",
     () => {
       const module = 'export const part = "design"\nexport const run = () => 1\n'
@@ -241,6 +281,18 @@ describe("a check that cannot look", () => {
       const { failures } = check(place)
       expect(failures).toHaveLength(1)
       expect(failures[0]!.reason).toContain("knip ended with 2")
+    },
+    SLOW,
+  )
+
+  test(
+    "fails for a component that Svelte cannot read, and names it",
+    () => {
+      const file = "web/gallery/src/components/trial/example.svelte"
+      const { failures } = check(copy({ [file]: "{#if true}\n  <p>trial</p>\n" }))
+      expect(failures).toHaveLength(1)
+      expect(failures[0]!.reason).toContain("knip ended with 2")
+      expect(failures[0]!.reason).toContain(file)
     },
     SLOW,
   )
