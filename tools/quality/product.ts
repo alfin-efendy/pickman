@@ -11,8 +11,8 @@ import { tracked } from "../check/tracked"
 const TEST = /(^|\/)(test|tests|integration_test)\/|\.(test|spec)\.ts$|_test\.dart$|-of-a-test\.ts$/
 const LEFT_OUT = /^(docs|design)\//
 
-/** The files among these that .gitattributes marks as generated. */
-function markedGenerated(root: string, files: string[]): Set<string> {
+/** The files among these that .gitattributes does not mark as generated. */
+export function withoutGenerated(root: string, files: string[]): string[] {
   const ran = start(["git", "check-attr", "-z", "--stdin", "linguist-generated"], {
     cwd: root,
     input: files.join("\0"),
@@ -24,7 +24,7 @@ function markedGenerated(root: string, files: string[]): Set<string> {
   for (let at = 0; at + 2 < said.length; at += 3) {
     if (said[at + 2] === "set" || said[at + 2] === "true") marked.add(said[at]!)
   }
-  return marked
+  return files.filter((path) => !marked.has(path))
 }
 
 /** The tracked files of the product code with one of these endings, by their paths from the root. */
@@ -37,6 +37,5 @@ export function productCode(root: string, endings: string[]): string[] {
       // A file that somebody took away without telling git is not there to be read.
       existsSync(join(root, path)),
   )
-  const generated = markedGenerated(root, files)
-  return files.filter((path) => !generated.has(path))
+  return withoutGenerated(root, files)
 }
