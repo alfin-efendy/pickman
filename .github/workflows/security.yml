@@ -1,8 +1,9 @@
 # Whether what the repository holds is safe to use, and "Security Gate", which gives the one answer. Plan says
 # which jobs a run needs (tools/ci/plan.ts), and the gate asks whether each of them passed, as in ci.yml.
 #
-# A scanner that read nothing finds nothing. So each job asks whether its scanner names what it was given, and
-# a job that fails ends its log with the command line and the version of its tool (tools/security/scanner.sh).
+# A scanner that read nothing finds nothing. So each job that starts a scanner asks whether it names what it was
+# given, and ends its log with the command line and the version of its tool when it fails
+# (tools/security/scanner.sh). CodeQL is not started so, but by its own action.
 # No version of a tool stands in this folder. versions.json has them, with the SHA-256 of each scanner.
 
 name: security

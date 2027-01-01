@@ -14,6 +14,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
 import { joinRecords } from "../check/join"
+import { testNeeding } from "../check/needs"
 import { readVersions } from "../check/versions"
 import { readChecks, readJobs, REST } from "../ci/jobs"
 import { plan, planSecurity } from "../ci/plan"
@@ -980,6 +981,8 @@ echo '4 commits scanned.'`
   })
 
   describe("Semgrep", () => {
+    // Their step asks jq for the image in versions.json.
+    const withJq = process.platform === "win32" ? test.skip : testNeeding("jq")
     const step = () => scanning("semgrep").find(({ run = "" }) => /\bsemgrep scan\b/.test(run))
     const { version, files } = readVersions(ROOT).tools["semgrep"]!
     const image = `${files["linux-x64"]!.name}@sha256:${files["linux-x64"]!.sha256}`
@@ -1051,7 +1054,7 @@ exit ${code}
       expect(checkout?.with).toEqual({ "persist-credentials": false, "fetch-depth": 0 })
     })
 
-    withBash("runs from the image of versions.json, taken by its digest, as the user of the runner", () => {
+    withJq("runs from the image of versions.json, taken by its digest, as the user of the runner", () => {
       const { code, asked, where } = run("pull_request", pull)
       expect(code).toBe(0)
       const at = asked.indexOf(image)
@@ -1061,7 +1064,7 @@ exit ${code}
       expect(asked.slice(0, at)).toContain("--user")
     })
 
-    withBash("loads the three packs without metrics, and leaves out the one rule", () => {
+    withJq("loads the three packs without metrics, and leaves out the one rule", () => {
       const options = given(run("schedule", { says: whole("ts", "rust") }).asked)
       const after = (option: string) =>
         options.flatMap((word, at) => (word === option ? [options[at + 1]] : []))
@@ -1073,31 +1076,30 @@ exit ${code}
     test("has no rule of its own, and none of Semgrep, in the repository", () => {
       const tracked = Bun.spawnSync(["git", "ls-files", "-z"], { cwd: ROOT }).stdout.toString().split("\0")
       expect(tracked.length).toBeGreaterThan(100)
+      // A file of rules may have any name, and Semgrep knows it by its list of rules.
       const rules = tracked.filter(
-        (path) => /(^|\/)\.?semgrep[^/]*(\/|\.ya?ml$)/i.test(path) && existsSync(join(ROOT, path)),
+        (path) =>
+          existsSync(join(ROOT, path)) &&
+          (/(^|\/)\.?semgrep[^/]*(\/|\.ya?ml$)/i.test(path) ||
+            (/\.ya?ml$/i.test(path) && /^rules:/m.test(readFileSync(join(ROOT, path), "utf8")))),
       )
       expect(rules).toEqual([])
     })
 
-    withBash(
-      "fails a pull request only for what its base, the commit before the merge, does not have",
-      () => {
-        // The base of the event may be behind the one that is merged into.
-        const { code, asked, read } = run("pull_request", { ...pull, base: "0".repeat(40) })
-        expect(code).toBe(0)
-        expect(given(asked).slice(-3)).toEqual(["--baseline-commit", read("git rev-parse HEAD^1"), "--error"])
-      },
-    )
+    withJq("fails a pull request only for what its base, the commit before the merge, does not have", () => {
+      // The base of the event may be behind the one that is merged into.
+      const { code, asked, read } = run("pull_request", { ...pull, base: "0".repeat(40) })
+      expect(code).toBe(0)
+      expect(given(asked).slice(-3)).toEqual(["--baseline-commit", read("git rev-parse HEAD^1"), "--error"])
+    })
 
-    withBash.each(["push", "schedule", "workflow_dispatch"])(
-      "lists everything for %s and fails for none",
-      (event) => {
+    for (const event of ["push", "schedule", "workflow_dispatch"])
+      withJq(`lists everything for ${event} and fails for none`, () => {
         const says = whole("ts", "rust")
         const { code, asked } = run(event, { says, made: [commit("one.ts"), merge] })
         expect(code).toBe(0)
         for (const option of ["--error", "--baseline-commit"]) expect(given(asked)).not.toContain(option)
-      },
-    )
+      })
 
     /** A commit that no checkout of a branch holds, in a repository that is then the origin. */
     const elsewhere = [
@@ -1109,7 +1111,7 @@ exit ${code}
       `git remote set-url origin ../origin.git`,
     ]
 
-    withBash("fetches the base of a pull request that is not in the checkout", () => {
+    withJq("fetches the base of a pull request that is not in the checkout", () => {
       const made = [...elsewhere, commit("one.ts")]
       const { code, asked, text } = run("pull_request", { made, base: "$(cat ../base)", says: changed(1) })
       expect({ code, text }).toMatchObject({ code: 0 })
@@ -1117,7 +1119,7 @@ exit ${code}
       expect(given(asked).at(-2)).toMatch(/^[0-9a-f]{40}$/)
     })
 
-    withBash("fails when the base cannot be fetched, and starts no scan", () => {
+    withJq("fails when the base cannot be fetched, and starts no scan", () => {
       const { code, asked, text } = run("pull_request", { made: [commit("one.ts")], base: "0".repeat(40) })
       expect(code).not.toBe(0)
       // The repository of this trial has no origin to fetch from.
@@ -1125,50 +1127,54 @@ exit ${code}
       expect(asked).toEqual([])
     })
 
-    withBash.each([
+    for (const [what, event] of [
       ["a pull request", "pull_request"],
       ["a push", "push"],
-    ])("fails %s when the rules cannot be loaded, and says how to repeat it", (_, event) => {
-      const { code, text } = run(event, { ...pull, says: "Failed to resolve 'semgrep.dev'", code: 2 })
-      expect(code).toBe(1)
-      expect(text).toContain("semgrep ended with 2")
-      expect(text).toMatch(/^ {2}semgrep scan .*--config p\/default /m)
-      expect(text).toEndWith(`${version} of a test\n`)
-    })
+    ] as const)
+      withJq(`fails ${what} when the rules cannot be loaded, and says how to repeat it`, () => {
+        const { code, text } = run(event, { ...pull, says: "Failed to resolve 'semgrep.dev'", code: 2 })
+        expect(code).toBe(1)
+        expect(text).toContain("semgrep ended with 2")
+        expect(text).toMatch(/^ {2}semgrep scan .*--config p\/default /m)
+        expect(text).toEndWith(`${version} of a test\n`)
+      })
 
-    withBash("fails for a finding of a pull request", () => {
+    withJq("fails for a finding of a pull request", () => {
       const { code, text } = run("pull_request", { ...pull, code: 1 })
       expect(code).toBe(1)
       expect(text).toContain("semgrep ended with 1")
     })
 
-    withBash.each([
+    for (const [what, says, missing] of [
       ["says nothing", "", "TypeScript"],
       ["reads no TypeScript", whole("rust"), "TypeScript"],
       ["reads no Rust", whole("ts"), "Rust"],
-    ])("fails a push when it %s", (_, says, missing) => {
-      const { code, text } = run("push", { says, made: [commit("one.ts")] })
-      expect(code).toBe(1)
-      expect(text).toContain(`semgrep did not read ${missing}`)
-    })
+    ] as const)
+      withJq(`fails a push when it ${what}`, () => {
+        const { code, text } = run("push", { says, made: [commit("one.ts")] })
+        expect(code).toBe(1)
+        expect(text).toContain(`semgrep did not read ${missing}`)
+      })
 
-    withBash.each([
+    for (const [what, says, missing] of [
       ["says nothing", "", "its rules"],
       ["reads no file of a change in TypeScript", changed(0), "the change"],
-    ])("fails a pull request when it %s", (_, says, missing) => {
-      const { code, text } = run("pull_request", { ...pull, says })
-      expect(code).toBe(1)
-      expect(text).toContain(`semgrep did not read ${missing}`)
-    })
+    ] as const)
+      withJq(`fails a pull request when it ${what}`, () => {
+        const { code, text } = run("pull_request", { ...pull, says })
+        expect(code).toBe(1)
+        expect(text).toContain(`semgrep did not read ${missing}`)
+      })
 
     // Semgrep leaves the folders of tests out by itself.
-    withBash.each([
-      ["only a text", commit("notes.md")],
-      ["only a test in a folder of its own", commit("rust/tests/it.rs")],
+    for (const [what, work] of [
+      ["changes only a text", commit("notes.md")],
+      ["changes only a test in a folder of its own", commit("rust/tests/it.rs")],
       ["only takes a file away", `git rm -q old.ts && ${git} commit -qm gone`],
-    ])("passes a pull request that changes %s, with nothing to read", (_, work) => {
-      expect(run("pull_request", { made: [work, merge], says: changed(0) }).code).toBe(0)
-    })
+    ] as const)
+      withJq(`passes a pull request that ${what}, with nothing to read`, () => {
+        expect(run("pull_request", { made: [work, merge], says: changed(0) }).code).toBe(0)
+      })
   })
 
   describe("the job CodeQL", () => {
