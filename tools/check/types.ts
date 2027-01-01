@@ -2,8 +2,8 @@
 // A check is one file in checks/ that exports `part` and `run()`. It is found by its folder, so
 // no list names it, and a new check is found by itself.
 
-/** The four parts of the check. Each runs on its own, and `bun run check <part>` runs one. */
-export const PARTS = ["design", "web", "flutter", "rust"] as const
+/** The five parts of the check. Each runs on its own, and `bun run check <part>` runs one. */
+export const PARTS = ["design", "web", "flutter", "rust", "quality"] as const
 
 export type Part = (typeof PARTS)[number]
 

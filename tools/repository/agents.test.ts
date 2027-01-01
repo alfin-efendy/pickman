@@ -41,11 +41,15 @@ describe("AGENTS.md", () => {
     }
   })
 
-  test("names the four parts of the check", () => {
+  test("names the five parts of the check", () => {
     const text = agents()
-    for (const part of ["design", "web", "flutter", "rust"]) {
+    for (const part of ["design", "web", "flutter", "rust", "quality"]) {
       expect({ part, named: text.includes(`\`${part}\``) }).toEqual({ part, named: true })
     }
+  })
+
+  test("says how one check runs alone", () => {
+    expect(agents()).toContain("bun run check --only <check>")
   })
 
   test("says where a browser test stands, what it is called and which runner starts it", () => {

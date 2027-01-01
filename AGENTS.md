@@ -15,7 +15,8 @@ Bun is the only JavaScript runtime. Every command runs from the root of the repo
 |---|---|
 | `bun install` | installs what the checks need; nothing reaches a user of the kit |
 | `bun run generate` | turns `design/` into the generated files of every platform, and prints the path of each file that changed |
-| `bun run check [design\|web\|flutter\|rust]` | the one entrance for every check: formatting, types, layers, contracts, generated files, vectors, cases and pictures |
+| `bun run check [design\|web\|flutter\|rust\|quality]` | the one entrance for every check: formatting, types, layers, contracts, generated files, vectors, cases and pictures |
+| `bun run check --only <check>` | runs one check, named as its file in `tools/check/checks/` without `.ts` |
 | `bun run gallery <web\|flutter\|egui> [page]` | opens a gallery at a page |
 | `bun run pictures <web\|flutter\|egui> [page]` | makes the pictures of a platform and compares them with the accepted ones |
 | `bun run compare` | one HTML page with all three platforms side by side |
@@ -39,10 +40,13 @@ Per platform: `cargo build`, `cargo clippy --workspace --all-targets` and `cargo
 
 ## The check
 
-`bun run check` runs the parts `design`, `web`, `flutter` and `rust`, and lists every failure with
-its place and its reason. A missing tool is a failure too. With a part behind it, it runs that part
-only. It ends with 0 when nothing failed, with 1 and the list when something did, and with 2 when
-it was asked for something that is no part.
+`bun run check` runs the parts `design`, `web`, `flutter`, `rust` and `quality`, and lists every
+failure with its place and its reason. A missing tool is a failure too. Beside each check stand the
+seconds from its start to its end. With a part behind it, it runs that part only, and with
+`--only <check>` that one check, such as `--only 21-web-format`. A part without a check says so.
+`--only` stands alone, without a part, because a check belongs to one already. The command ends with
+0 when nothing failed, with 1 and the list when something did, and with 2 when it was asked for
+something that is no part and no check, or for `--only` beside a part.
 
 - A check is one file in `tools/check/checks/` that exports `part` and `run()`, and is found by
   its folder. `run()` is given `{ root, versions }` (`CheckInput` in `tools/check/types.ts`) and
