@@ -29,7 +29,7 @@ export async function make(pages: string[], folder: string, scale: number): Prom
     // Bun refuses to start what it cannot find.
     if (!existsSync(GALLERY)) throw error
     const versions = (await Bun.file(join(ROOT, "versions.json")).json()) as { flutter: string }
-    throw new Error(missingReason("Flutter", versions.flutter))
+    throw new Error(missingReason("Flutter", versions.flutter), { cause: error })
   }
   const code = await ran.exited
   if (code !== 0) throw new Error(`\`${command.join(" ")}\` ended with ${code}`)

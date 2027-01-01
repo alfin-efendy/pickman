@@ -27,6 +27,8 @@ type Declare = (name: string, body: () => void, timeout?: number) => void
 function needing(what: string, why: string | undefined): Declare {
   if (why === undefined) return test
   if (process.env["PICKMAN_EVERY_TOOL"] !== "1")
+    // A skip is the point: a test without its tool shows under a name that says which tool is missing.
+    // eslint-disable-next-line bun:test/no-disabled-tests
     return (name, body, timeout) => test.skip(`${name} (${what} ${why})`, body, timeout)
   return (name, _body, timeout) =>
     test(

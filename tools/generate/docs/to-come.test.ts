@@ -271,21 +271,21 @@ describe("the page of a component to come", () => {
     test("for Svelte: what its types refuse as a property is given as the component that they name", () => {
       for (const { contract, file, cells } of said(1)) {
         const types = svelteTypes(contract).join("\n")
-        const given = [...types.matchAll(/Given as `(<\w+>)`\.[^?]*\n  (\w+)\?: never/g)]
+        const given = [...types.matchAll(/Given as `(<\w+>)`\.[^?]*\n {2}(\w+)\?: never/g)]
         const inside = cells.filter(([, cell]) => cell !== `between the tags of \`<${contract.name}>\``)
         expect({ file, inside }).toEqual({
           file,
           inside: given.map(([, piece, name]) => [name!, `inside \`${piece}\``]),
         })
         const needsTags = inside.length < cells.length
-        if (needsTags) expect(types).toMatch(/\n  children\??: Snippet/)
+        if (needsTags) expect(types).toMatch(/\n {2}children\??: Snippet/)
       }
     })
 
     test("for Dart: each content is a parameter of that name and that type", () => {
       for (const { contract, file, cells } of said(2)) {
         const mount = mountOf(dartTypes(contract))
-        const taken = [...mount.matchAll(/^  (?:required )?((?:List<)?Widget>?)\?? (\w+),$/gm)]
+        const taken = [...mount.matchAll(/^ {2}(?:required )?((?:List<)?Widget>?)\?? (\w+),$/gm)]
         expect({ file, cells: cells.filter(([, cell]) => cell.includes("Widget")) }).toEqual({
           file,
           cells: taken.map(([, type, name]) => [name!, `\`${name}\`, a \`${type}\``]),

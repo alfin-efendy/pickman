@@ -54,7 +54,9 @@ function load(root: string, file: string): Written {
     return JSON.parse(readFileSync(file, "utf8")) as Written
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error)
-    throw new Error(`the record ${relative(root, file).replaceAll("\\", "/")} cannot be read: ${why}`)
+    throw new Error(`the record ${relative(root, file).replaceAll("\\", "/")} cannot be read: ${why}`, {
+      cause: error,
+    })
   }
 }
 

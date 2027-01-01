@@ -219,6 +219,31 @@ const backOf = (field: Field, from: string) => (field.type.is === "enum" ? `${fr
 /** The contents that a fixture gives to the component itself. */
 const ownContents = (model: Model) => model.fields.filter(isContent)
 
+/** Puts the values that the component has changed back into the options. */
+function backOfAll(model: Model): string[] {
+  const { value, twoForms, further } = model
+  const both =
+    value && twoForms
+      ? [
+          "if multiple {",
+          `    options.set(${quoted(value.name)}, several);`,
+          "} else {",
+          `    options.set(${quoted(value.name)}, value);`,
+          "}",
+        ]
+      : value
+        ? [`options.set(${quoted(value.name)}, ${backOf(value, "value")});`]
+        : []
+  return [
+    ...both,
+    ...further.flatMap((field) => [
+      `if let Some(${field.rust}) = ${field.rust}_value {`,
+      `    options.set(${quoted(field.name)}, ${backOf(field, field.rust)});`,
+      "}",
+    ]),
+  ]
+}
+
 function mountOf(model: Model): string[] {
   const { name, module, value, twoForms, inside, further, methods, events } = model
   const called = isCalled(model)
@@ -279,24 +304,7 @@ function mountOf(model: Model): string[] {
   const shown = called
     ? [`${name}er::toast(ui.ctx(), component)`]
     : [events.length > 0 ? `let answer = component.show(${draws});` : `component.show(${draws});`]
-  const back = [
-    ...(value && twoForms
-      ? [
-          "if multiple {",
-          `    options.set(${quoted(value.name)}, several);`,
-          "} else {",
-          `    options.set(${quoted(value.name)}, value);`,
-          "}",
-        ]
-      : value
-        ? [`options.set(${quoted(value.name)}, ${backOf(value, "value")});`]
-        : []),
-    ...further.flatMap((field) => [
-      `if let Some(${field.rust}) = ${field.rust}_value {`,
-      `    options.set(${quoted(field.name)}, ${backOf(field, field.rust)});`,
-      "}",
-    ]),
-  ]
+  const back = backOfAll(model)
   const settled = [...handed, ...lent]
   // Without a method there is nothing to change after `new`.
   const begun =

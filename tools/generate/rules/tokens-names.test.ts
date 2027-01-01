@@ -16,6 +16,8 @@ const WRITTEN = [
   "DESIGN.md",
 ]
 
+// A token file as JSON, which a test breaks at any depth.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Tree = Record<string, any>
 
 /** `bun run generate` in a copy whose token files a test changed, and which files it wrote to. */

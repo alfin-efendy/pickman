@@ -173,7 +173,9 @@ export function release(root: string, version: string, say: (line: string) => vo
       start(["git", ...versionsOf(before)], { cwd: root })
       const left = changes(root)
       if (left.length === 0) throw error
-      throw new Error(`${reasonOf(error)}, and these files are not as before: ${left.join(", ")}`)
+      throw new Error(`${reasonOf(error)}, and these files are not as before: ${left.join(", ")}`, {
+        cause: error,
+      })
     }
   } finally {
     tidyUp(beside, say)

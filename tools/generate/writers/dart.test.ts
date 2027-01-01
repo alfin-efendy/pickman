@@ -48,7 +48,7 @@ describe("the Dart writer", () => {
   })
 
   test("names a colour as PmColors.light.primaryText", () => {
-    expect(dart).toMatch(/^  final Color primaryText;$/m)
+    expect(dart).toMatch(/^ {2}final Color primaryText;$/m)
     expect(dart).toContain("    primaryText: Color(0xFF171717),")
   })
 
@@ -62,8 +62,8 @@ describe("the Dart writer", () => {
     expect(dart).toContain("    bodySize: 14.0,")
     expect(dart).toContain("    titleWeight: 500,")
     expect(dart).toContain("    titleTracking: -0.025,")
-    expect(dart).toMatch(/^  final int titleWeight;$/m)
-    expect(dart).toMatch(/^  final double s16;$/m)
+    expect(dart).toMatch(/^ {2}final int titleWeight;$/m)
+    expect(dart).toMatch(/^ {2}final double s16;$/m)
   })
 
   test("writes families, durations, curves and shadows as values of their own", () => {
