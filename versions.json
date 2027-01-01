@@ -11,7 +11,7 @@
     "webkit": "2413"
   },
   "svelte": {
-    "oldest": "5.46.4",
+    "oldest": "5.55.7",
     "newest": "5.63.0"
   },
   "tools": {
