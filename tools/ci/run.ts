@@ -29,7 +29,7 @@ export function commandsOf(plan: Plan, asked: Asked, checks: Known[]): string[][
 export function runAll(
   commands: string[][],
   repeat: string,
-  run: (args: string[]) => number,
+  run: (args: string[]) => number | null,
   say: (line: string) => void,
 ): number {
   const failed: string[] = []
