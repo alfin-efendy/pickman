@@ -390,3 +390,13 @@ starts it. A push to another branch starts nothing. `tools/repository/workflows.
   takes the one of the runner away first.
 - A workflow takes `GITHUB_ACTIONS` out of the environment of the check, because Bun then writes the names of
   the test files in another way than `23-web-tests.ts` reads them.
+- `.github/dependabot.yml` opens no pull request for a mere update while the repository is private. GitHub
+  mends no vulnerability of a Bun package by a pull request, and raises no alert for an action that stands
+  by its commit, so both are raised by hand too. `tools/repository/dependabot.test.ts` reads the file.
+- Dependabot leaves out four packages of Bun. They are raised by hand, in `package.json` and `bun.lock` and
+  with what has to change with each:
+  - `svelte`: `svelte.newest` in `versions.json`;
+  - `svelte-oldest`: `svelte.oldest` in `versions.json`, and `peerDependencies` in `web/svelte/package.json`;
+  - `@playwright/test`: `playwright` and the revisions of `browsers` in `versions.json`. A new browser may
+    draw other pictures;
+  - `typescript`: the patch in `tools/patches/`, as above.
