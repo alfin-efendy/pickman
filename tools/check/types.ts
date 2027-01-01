@@ -20,6 +20,14 @@ export type Versions = {
   browsers: Record<string, string>
   /** The oldest and the newest Svelte the package allows. Both are tested. */
   svelte: { oldest: string; newest: string }
+  /** The tools of the gates, by their names. Each is downloaded and compared with its SHA-256. */
+  tools: Record<string, Tool>
+}
+
+/** A tool of a gate: its version, and the file of each system that has one, such as `linux-x64`. */
+export type Tool = {
+  version: string
+  files: Record<string, { name: string; sha256: string }>
 }
 
 /** Everything a check is given. A later ticket adds to it. */
