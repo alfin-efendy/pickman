@@ -135,7 +135,8 @@ file of one of the four languages, because a wrong setting would then let every 
 
 Two gates read Dart with dart_code_linter, a development dependency of both Flutter packages, over every folder of
 Dart product code at once. `52-quality-dart-complexity.ts` fails for a function with a cyclomatic complexity above
-20, and for a file that the tool did not read. `53-quality-dart-unused.ts` fails for a file that no product code
+20. It counts with the parts of that tool, by `tools/quality/dart-complexity.dart`, because the tool's own reports keep
+one function to a name in a file. `53-quality-dart-unused.ts` fails for a file that no product code
 imports and for a declaration at the top of a file that no product code uses; a test is no such use, and what
 `pickman.dart` exports, by its `show` and `hide`, is. Such a finding is accepted by a comment with the reason:
 `// ignore: cyclomatic-complexity` above a function, `// ignore: unused-code` above a declaration, and above its

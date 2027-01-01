@@ -20,6 +20,25 @@ const complex = (name: string, complexity: number, mark = "") =>
     "",
   ].join("\n")
 
+/** A getter of 21 before its setter, and a local function of 21 before a simple one of the same name. */
+const namesakes = [
+  "class Trial {",
+  "  int seed = 0;",
+  complex("unused", 21).replace("int unused(int value)", "int get value").replaceAll("value ==", "seed ==")
+    .replace("return value;", "return seed;"),
+  "  set value(int next) => seed = next;",
+  "}",
+  "",
+  "void first() {",
+  complex("visit", 21),
+  "}",
+  "",
+  "void second() {",
+  complex("visit", 1),
+  "}",
+  "",
+].join("\n")
+
 let ran: Ran | undefined
 /** One run over one copy, which every test reads. */
 const check = () =>
@@ -63,9 +82,29 @@ describe("the gate for the complexity of Dart", () => {
   )
 })
 
+describe("the gate for the complexity of Dart, for what it must not lose", () => {
+  testWithFlutter(
+    "a function of 21 is named although a later one in its file has the same name",
+    () => {
+      const ran = runCheck(
+        flutterPackagesCopy(["52-quality-dart-complexity.ts"], {
+          "flutter/pickman/lib/src/trial.dart": namesakes,
+        }),
+        "quality",
+      )
+      expect(ran.code).toBe(1)
+      expect(ran.text).toContain("trial.dart:3: `Trial.value` has a cyclomatic complexity of 21")
+      expect(ran.text).toContain("`visit` has a cyclomatic complexity of 21")
+      // The third is `first`, which counts the branches of what stands inside it.
+      expect(ran.text.match(/has a cyclomatic complexity/g)).toHaveLength(3)
+    },
+    SLOW,
+  )
+})
+
 describe("the gate for the complexity of Dart, when it cannot answer", () => {
   testWithFlutter(
-    "a file of the product code that the tool does not read fails the check",
+    "a file that the settings of the analyzer leave out is read all the same",
     () => {
       const options = "flutter/pickman/analysis_options.yaml"
       const hidden = runCheck(
@@ -76,7 +115,7 @@ describe("the gate for the complexity of Dart, when it cannot answer", () => {
         "quality",
       )
       expect(hidden.code).toBe(1)
-      expect(hidden.text).toContain("flutter/pickman/lib/src/trial.dart: dart_code_linter did not read")
+      expect(hidden.text).toContain("flutter/pickman/lib/src/trial.dart:1: `hidden` has a cyclomatic complexity of 21")
     },
     SLOW,
   )

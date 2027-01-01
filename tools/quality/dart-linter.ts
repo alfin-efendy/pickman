@@ -20,6 +20,8 @@ type Linter = {
   files: string[]
   /** What one command of the tool says of their folders, from its JSON, or undefined when it finds nothing. */
   ask: <T>(command: string) => T | undefined
+  /** What a Dart script of this folder, run with the packages of the tool, says of these lines of input. */
+  script: <T>(name: string, input: string[]) => T
 }
 
 /**
@@ -66,8 +68,18 @@ export function withDartLinter(input: CheckInput, gate: (linter: Linter) => Fail
     if (ran.code === 0 && ran.out.includes("Analysis is completed")) return undefined
     throw new Error(brokeDownReason(`${TOOL} ${command}`, ran))
   }
+  const script = <T>(name: string, input: string[]): T => {
+    const packagesFile = join(root, home, ".dart_tool", "package_config.json")
+    const ran = start(["dart", `--packages=${packagesFile}`, join(import.meta.dir, name)], {
+      cwd: root,
+      input: input.join("\n"),
+    })
+    const json = /^\{.*\}$/m.exec(ran.out)?.[0]
+    if (ran.code !== 0 || json === undefined) throw new Error(brokeDownReason(name, ran))
+    return JSON.parse(json) as T
+  }
   try {
-    return { failures: gate({ files, ask }), notes: [] }
+    return { failures: gate({ files, ask, script }), notes: [] }
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error))
   }
