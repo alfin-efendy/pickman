@@ -1,12 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
-import { removeSandboxes, runIn, sandbox } from "./sandbox"
+import { removeSandboxes, ROOT, runIn, sandbox } from "./sandbox"
 import { SLOW } from "./slow"
+import { readVersions } from "./versions"
 
 afterEach(removeSandboxes)
 
 /** A copy with one failing test that needs a tool, and what `bun test` says of it. */
-const ran = (tool: string) => {
+const ran = (tool: string, env?: Record<string, string>) => {
   const place = sandbox({
     checks: [],
     write: {
@@ -21,7 +25,11 @@ const ran = (tool: string) => {
       ].join("\n"),
     },
   })
-  return runIn(place, ["bun", "test", "tools/trial"])
+  return runIn(
+    place,
+    ["bun", "test", "tools/trial"],
+    env && { ...(process.env as Record<string, string>), ...env },
+  )
 }
 
 describe("a test that needs a tool", () => {
@@ -33,6 +41,29 @@ describe("a test that needs a tool", () => {
       expect(said.text).toContain("(skip) one is two (a-tool-nobody-has is not on the PATH)")
       expect(said.text).toMatch(/\b1 skip\b/)
       expect(said.text).toMatch(/\b0 pass\b/)
+    },
+    SLOW,
+  )
+
+  // A tool of the gates stands in the folder that `bun tools/quality/install.ts` fills, not on the PATH.
+  test(
+    "asks for a tool of the gates where it is installed",
+    () => {
+      const tools = mkdtempSync(join(tmpdir(), "pickman-needs-"))
+      try {
+        const without = ran("jscpd", { PICKMAN: tools })
+        expect(without.text).toContain("(skip) one is two (jscpd is not installed)")
+
+        const { version } = readVersions(ROOT).tools["jscpd"]!
+        mkdirSync(join(tools, `jscpd-${version}`))
+        writeFileSync(
+          join(tools, `jscpd-${version}`, process.platform === "win32" ? "jscpd.exe" : "jscpd"),
+          "",
+        )
+        expect(ran("jscpd", { PICKMAN: tools }).text).toContain("(fail) one is two")
+      } finally {
+        rmSync(tools, { recursive: true, force: true })
+      }
     },
     SLOW,
   )
