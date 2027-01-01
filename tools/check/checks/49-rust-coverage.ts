@@ -6,5 +6,6 @@ import { coverageOn } from "../coverage"
 import type { CheckInput, CheckResult } from "../types"
 
 export const part = "rust"
+export const records = "reads"
 
 export const run = (input: CheckInput): CheckResult => coverageOn("egui", input)

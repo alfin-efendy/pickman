@@ -10,6 +10,7 @@ import type { Ran } from "../tool"
 import type { CheckInput, CheckResult, Failure } from "../types"
 
 export const part = "rust"
+export const records = "writes"
 
 /**
  * Each test that failed, at the line where it gave up, or else at the file it was started from.

@@ -6,14 +6,14 @@ import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 
 import { isBuilt, type Contract } from "../../contracts/types"
+import { casesAt } from "../records"
 import type { CheckInput, CheckResult, Failure } from "../types"
 
 export const part = "flutter"
+export const records = "reads"
 
 /** The folder in which the runner of the cases writes one file for each component. */
 const RECORDS = ["build", "cases", "flutter"]
-
-type CaseRecord = { name: string; result: "passed" | "failed" | "left out"; reason?: string }
 
 const load = (path: string): unknown => JSON.parse(readFileSync(path, "utf8")) as unknown
 
@@ -26,7 +26,7 @@ export function run(input: CheckInput): CheckResult {
     const contract = load(join(contracts, file)) as Contract
     if (!isBuilt(contract, "flutter")) continue
     const written = join(input.root, ...RECORDS, file)
-    const ran = existsSync(written) ? (load(written) as { cases: CaseRecord[] }).cases : []
+    const ran = casesAt(written)
     for (const { it } of contract.cases) {
       const one = ran.find(({ name }) => name === it)
       const fail = (what: string) =>

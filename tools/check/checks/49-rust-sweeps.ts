@@ -9,6 +9,7 @@ import { join } from "node:path"
 import type { CheckInput, CheckResult, Failure } from "../types"
 
 export const part = "rust"
+export const records = "reads"
 
 /** The sweeps by the names of their files, and what an example does when it is right. */
 const SWEEPS = {
