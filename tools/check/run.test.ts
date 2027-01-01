@@ -311,3 +311,63 @@ describe("bun run check --only", () => {
     SLOW,
   )
 })
+
+describe("bun run check --shard", () => {
+  /** A check that can be split and says which share it was given, and one that cannot. */
+  const checks = () =>
+    withChecks({
+      "tools/check/checks/20-web-split.ts": `${trialCheck(
+        "web",
+        'return { failures: [], notes: [`share ${JSON.stringify(input.share) ?? "of nothing"}`] }',
+      )}export const splits = true\n`,
+      "tools/check/checks/21-web-whole.ts": loud("web"),
+    })
+
+  test(
+    "gives the check its share and names it",
+    () => {
+      const ran = runCheck(checks(), "--only", "20-web-split", "--shard", "2/3")
+      expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 0 })
+      expect(ran.text).toContain('share {"index":2,"count":3}')
+      expect(ran.text).toContain("share 2 of 3")
+    },
+    SLOW,
+  )
+
+  test(
+    "without it, the check is given no share",
+    () => {
+      expect(runCheck(checks(), "--only", "20-web-split").text).toContain("share of nothing")
+    },
+    SLOW,
+  )
+
+  const refused = (args: string[], fault: string) => () => {
+    const ran = runCheck(checks(), ...args)
+    expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 2 })
+    expect(ran.text).toContain(fault)
+    expect(ran.text).not.toContain("a trial check ran")
+    expect(ran.text).not.toContain("note  share")
+  }
+
+  for (const share of ["0/2", "3/2", "1/0", "2", "a/b", "1/2/3"])
+    test(
+      `refuses the share ${share} with exit code 2, and runs no check`,
+      refused(["--only", "20-web-split", "--shard", share], `${share} is no share`),
+      SLOW,
+    )
+
+  test(
+    "refuses to stand without a share",
+    refused(["--only", "20-web-split", "--shard"], "--shard needs a share"),
+    SLOW,
+  )
+
+  test("refuses to stand without --only", refused(["--shard", "1/2"], "--shard needs --only"), SLOW)
+
+  test(
+    "refuses a check that cannot be split",
+    refused(["--only", "21-web-whole", "--shard", "1/2"], "21-web-whole cannot be split"),
+    SLOW,
+  )
+})

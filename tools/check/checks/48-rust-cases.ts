@@ -9,6 +9,7 @@ import { isBuilt, type Contract } from "../../contracts/types"
 import type { CheckInput, CheckResult, Failure } from "../types"
 
 export const part = "rust"
+export const records = "reads"
 
 type CaseRecord = { name: string; result: "passed" | "failed" | "left out"; reason?: string }
 

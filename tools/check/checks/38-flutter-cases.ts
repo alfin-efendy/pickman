@@ -9,6 +9,7 @@ import { isBuilt, type Contract } from "../../contracts/types"
 import type { CheckInput, CheckResult, Failure } from "../types"
 
 export const part = "flutter"
+export const records = "reads"
 
 /** The folder in which the runner of the cases writes one file for each component. */
 const RECORDS = ["build", "cases", "flutter"]

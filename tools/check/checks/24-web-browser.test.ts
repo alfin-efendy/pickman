@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
-import { removeSandboxes, runCheck, runCheckWith, runIn, sandbox } from "../sandbox"
-import { fromReport } from "./24-web-browser"
+import { removeSandboxes, ROOT, runCheck, runCheckWith, runIn, sandbox } from "../sandbox"
+import { SLOW } from "../slow"
+import type { Share } from "../types"
+import { fromReport, GALLERY, playwright } from "./24-web-browser"
 import type { Report } from "./24-web-browser"
 
 afterEach(removeSandboxes)
@@ -251,6 +254,62 @@ describe("the two runners of the web, side by side", () => {
     // The whole output first, so that a checkout without Playwright says that it is not installed.
     expect(ran.text).toContain(`${wanted.length} failures in`)
     expect(wanted.filter((title) => times(title) !== 1)).toEqual([])
+  }, 300_000)
+})
+
+/** Every test that Playwright would run, in each browser, for the whole run or for one share. */
+function listed(share?: Share): string[] {
+  const folder = mkdtempSync(join(tmpdir(), "pickman-listed-"))
+  try {
+    const report = join(folder, "report.json")
+    const ran = runIn(
+      join(ROOT, ...GALLERY.split("/")),
+      [...playwright(share), "--list", "--reporter=json"],
+      {
+        ...(process.env as Record<string, string>),
+        PLAYWRIGHT_JSON_OUTPUT_FILE: report,
+      },
+    )
+    expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 0 })
+    const names: string[] = []
+    const walk = ({ title, specs, suites }: Report["suites"][number], around: string) => {
+      const here = `${around} › ${title}`
+      for (const spec of specs)
+        for (const { projectName } of spec.tests)
+          names.push(`${projectName} ${spec.file}:${spec.line} ${here} › ${spec.title}`)
+      for (const suite of suites ?? []) walk(suite, here)
+    }
+    for (const suite of (JSON.parse(readFileSync(report, "utf8")) as Report).suites) walk(suite, "")
+    return names.sort()
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+}
+
+describe("the shares of the browser tests", () => {
+  test(
+    "hold together every test in every browser that the whole run holds, and none twice",
+    () => {
+      const whole = listed()
+      const shares = [listed({ index: 1, count: 2 }), listed({ index: 2, count: 2 })]
+      expect(new Set(whole.map((name) => name.split(" ")[0]))).toEqual(
+        new Set(["chromium", "firefox", "webkit"]),
+      )
+      expect(new Set(whole).size).toBe(whole.length)
+      for (const share of shares) expect(share.length).toBeLessThan(whole.length)
+      expect(shares.flat().sort()).toEqual(whole)
+    },
+    SLOW,
+  )
+
+  test("pass with a note when there is no test left for one of them", () => {
+    const where = place({ "web/gallery/tests/trial.spec.ts": passing })
+    const share = (of: string) => runCheck(where, "--only", "24-web-browser", "--shard", of)
+    const [first, second] = [share("1/2"), share("2/2")]
+    expect({ code: first.code, text: first.text }).toMatchObject({ code: 0 })
+    expect(first.text).not.toContain("has no browser test")
+    expect({ code: second.code, text: second.text }).toMatchObject({ code: 0 })
+    expect(second.text).toContain("note  share 2 of 2 has no browser test")
   }, 300_000)
 })
 

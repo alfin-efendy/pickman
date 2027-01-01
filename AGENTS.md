@@ -17,6 +17,8 @@ Bun is the only JavaScript runtime. Every command runs from the root of the repo
 | `bun run generate` | turns `design/` into the generated files of every platform, and prints the path of each file that changed |
 | `bun run check [design\|web\|flutter\|rust\|quality]` | the one entrance for every check: formatting, types, layers, contracts, generated files, vectors, cases and pictures |
 | `bun run check --only <check>` | runs one check, named as its file in `tools/check/checks/` without `.ts` |
+| `bun run check --only <check> --shard <i>/<n>` | runs one of `n` shares of a check that can be split |
+| `bun run check [part…] --join <folder>` | puts the records of the shares together and runs the checks that read them |
 | `bun run gallery <web\|flutter\|egui> [page]` | opens a gallery at a page |
 | `bun run pictures <web\|flutter\|egui> [page]` | makes the pictures of a platform and compares them with the accepted ones |
 | `bun run compare` | one HTML page with all three platforms side by side |
@@ -46,11 +48,32 @@ seconds from its start to its end. With a part behind it, it runs that part only
 `--only <check>` that one check, such as `--only 21-web-format`. A part without a check says so.
 `--only` stands alone, without a part, because a check belongs to one already. The command ends with
 0 when nothing failed, with 1 and the list when something did, and with 2 when it was asked for
-something that is no part and no check, or for `--only` beside a part.
+something that is no part and no check, for `--only` beside a part or `--join`, for a share that is
+none or a check that cannot be split, or for a folder that is not there.
+
+`--only <check> --shard <i>/<n>` runs the share `i` of `n`, counted from 1. Each test belongs to exactly
+one share, and a share without a test passes with a note. A check that can be split exports
+`splits = true` and is given `share`; `24-web-browser` is one. A share takes away what an earlier run
+wrote below `build/`, as the whole check does, so whoever runs several shares in one checkout copies
+`build/cases/` and `build/sweeps/` away after each.
+
+`--join <folder>` merges those copies and runs the checks that read them, which export
+`records = "reads"`; a check that writes them exports `records = "writes"`. With parts named, it runs
+the checks of those parts only. The folder holds one folder for each share, of any name, with `cases/`
+and `sweeps/` in it as they stood below `build/`:
+
+```text
+<folder>/<share>/cases/<platform>/…
+<folder>/<share>/sweeps/<platform>/…
+```
+
+The join takes away `build/cases/` and `build/sweeps/` and writes the merged records there. A case that
+no share recorded fails, and of two results of one case the failed one counts. It needs Bun and the
+repository, and no browser, Flutter or Rust.
 
 - A check is one file in `tools/check/checks/` that exports `part` and `run()`, and is found by
-  its folder. `run()` is given `{ root, versions }` (`CheckInput` in `tools/check/types.ts`) and
-  gives `{ failures: [{ place, reason }], notes: [text] }`. A note is printed under its part and
+  its folder. `run()` is given `{ root, versions }` (`CheckInput` in `tools/check/types.ts`), with
+  `share` beside them for one share, and gives `{ failures: [{ place, reason }], notes: [text] }`. A note is printed under its part and
   changes no exit code. The checks of a part run in the order of their file names, so the numbers
   in front of their names are the order: versions first, then formatting, types and tests.
 - `versions.json` holds the exact version of every tool: Bun, Flutter with its Dart, Rust,

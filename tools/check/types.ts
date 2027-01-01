@@ -22,11 +22,16 @@ export type Versions = {
   svelte: { oldest: string; newest: string }
 }
 
+/** One of the equal shares of a check that can be split. `index` runs from 1 to `count`. */
+export type Share = { index: number; count: number }
+
 /** Everything a check is given. A later ticket adds to it. */
 export type CheckInput = {
   /** The root of the repository to check. Every place a check gives is relative to it. */
   root: string
   versions: Versions
+  /** The share to run, for a check that can be split. Without it, the check runs whole. */
+  share?: Share
 }
 
 /** Why a check failed: the file or the tool, and what is wrong with it. */
@@ -37,5 +42,9 @@ export type CheckResult = { failures: Failure[]; notes: string[] }
 
 export type Check = {
   part: Part
+  /** For a check that can be split: it runs the share it is given. */
+  splits?: true
+  /** Whether it writes the records of cases and sweeps below build/, or reads them. */
+  records?: "writes" | "reads"
   run: (input: CheckInput) => CheckResult | Promise<CheckResult>
 }

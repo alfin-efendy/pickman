@@ -6,5 +6,6 @@ import { coverageOn } from "../coverage"
 import type { CheckInput, CheckResult } from "../types"
 
 export const part = "web"
+export const records = "reads"
 
 export const run = (input: CheckInput): CheckResult => coverageOn("web", input)
