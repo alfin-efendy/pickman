@@ -59,7 +59,7 @@ none or a check that cannot be split, or for a folder that is not there.
 
 `--only <check> --shard <i>/<n>` runs the share `i` of `n`, counted from 1. Each test belongs to exactly
 one share, and a share without a test passes with a note. A check that can be split exports
-`splits = true` and is given `share`; `24-web-browser` is one. A share takes away what an earlier run
+`splits = true` and is given `share`; `23-web-tests` and `24-web-browser` are two. A share takes away what an earlier run
 wrote below `build/`, as the whole check does, so whoever runs several shares in one checkout copies
 `build/cases/` and `build/sweeps/` away after each.
 
@@ -99,8 +99,10 @@ repository, and no browser, Flutter or Rust.
 - A test or a hook without a limit of its own may take 60 s, by `tools/check/limit.ts`, and a browser test
   120 s, by `playwright.config.ts`. A test that starts a slow tool passes `SLOW` from `tools/check/slow.ts`.
 - A test that calls a tool which may be missing is written with `testNeeding("flutter")` from
-  `tools/check/needs.ts`. Without the tool it shows as skipped, under a name that says which one is
-  missing.
+  `tools/check/needs.ts`, and one that needs a package below `node_modules` with `testNeedingPackage`. Without
+  it the test shows as skipped, under a name that says what is missing. With `PICKMAN_EVERY_TOOL=1` in the
+  environment it fails instead, so a machine that has to have everything sets that; any other value changes
+  nothing. A test for another system or another browser skips itself, also there.
 - The tests of a check run against a copy of the repository with one fault in it, never against
   this checkout. `tools/check/sandbox.ts` makes such a copy; it leaves `*.test.ts` out, so that
   `bun test` inside a copy can never start `bun run check` again.
