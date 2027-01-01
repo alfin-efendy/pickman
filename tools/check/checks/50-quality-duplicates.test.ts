@@ -220,11 +220,12 @@ describe("a recorded copy whose places change", () => {
   test(
     "a comment in it changes, and a piece of it that is too short for a copy is written once more",
     () => {
-      const lines = ["  // the sum", ...distinct(0, 7)]
+      const lines = [...distinct(0, 3), "  // the sum", ...distinct(3, 7)]
       const place = copy({ "web/svelte/src/trial/a.ts": one(lines), "web/svelte/src/trial/b.ts": two(lines) })
       writeBaseline(place)
-      writeFileSync(join(place, "web/svelte/src/trial/a.ts"), one(["  // another", ...lines.slice(1)]))
-      writeFileSync(join(place, "web/svelte/src/trial/c.ts"), `${lines.slice(1, 4).join("\n")}\n`)
+      const changed = lines.map((line) => line.replace("the sum", "another"))
+      writeFileSync(join(place, "web/svelte/src/trial/a.ts"), one(changed))
+      writeFileSync(join(place, "web/svelte/src/trial/c.ts"), `${lines.slice(0, 3).join("\n")}\n`)
       expect(check(place)).toEqual(clean)
     },
     SLOW,
