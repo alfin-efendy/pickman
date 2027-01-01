@@ -1,6 +1,6 @@
 # 3. Publish from a new repository with a rewritten history
 
-- Status: accepted
+- Status: superseded by 0005
 - Date: 2027-01-01
 - Decided by: alfin-efendy
 - Spec: `docs/specs/2027-01-01-ci-security-public/spec.md`, D1
