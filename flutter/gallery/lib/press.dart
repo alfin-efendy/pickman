@@ -1,3 +1,5 @@
+// The gallery shows what stands inside the kit, which pickman.dart does not export.
+// ignore_for_file: implementation_imports
 import 'package:flutter/widgets.dart';
 import 'package:pickman/pickman.dart';
 import 'package:pickman/src/behavior/spring.dart';

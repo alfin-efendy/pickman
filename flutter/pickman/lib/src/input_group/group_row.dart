@@ -1,6 +1,10 @@
 /// How the parts of an Input Group stand beside each other.
 library;
 
+// GroupRow is the kit's own: pickman.dart does not export it, so no application meets the private types in
+// its signatures.
+// ignore_for_file: library_private_types_in_public_api
+
 import 'dart:async';
 import 'dart:math' as math;
 

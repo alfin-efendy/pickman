@@ -60,8 +60,9 @@ class CaseContract {
       for (final option in options.values.cast<Json>()) {
         if (option['event'] case final String event) events.add(event);
         visit(option['fields']);
-        if (option['entries'] case final Json kinds)
+        if (option['entries'] case final Json kinds) {
           kinds.values.forEach(visit);
+        }
       }
     }
 

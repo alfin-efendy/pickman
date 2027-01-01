@@ -55,8 +55,8 @@ void main() {
   for (final (name, child) in [
     ('PmInput', const PmInput(label: 'Name')),
     ('PmTextarea', const PmTextarea(label: 'Name')),
-  ])
-    for (final ratio in [1, 2, 3])
+  ]) {
+    for (final ratio in [1, 2, 3]) {
       testWidgets('$name: it is 1 wide and crisp where a pixel is 1/$ratio', (
         tester,
       ) async {
@@ -102,6 +102,8 @@ void main() {
         final caret = colors.where((color) => color != rgba(light.background));
         expect(caret, List.filled(ratio, rgba(light.foreground)));
       });
+    }
+  }
 
   // Flutter keeps room for its caret at the right of the text: 1 and the width of the caret.
   group('beside it stands as much room as beside a caret of 2:', () {

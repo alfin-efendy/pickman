@@ -252,12 +252,13 @@ void main() {
             } else if (call.method == 'TextInput.clearClient') {
               safe = false;
             }
-            if (!safe)
+            if (!safe) {
               expect(
                 '${call.arguments}',
                 isNot(contains('new secret')),
                 reason: call.method,
               );
+            }
           }
           expect(node.hasPrimaryFocus, isTrue);
           expect(tester.shown.text, 'new secret');

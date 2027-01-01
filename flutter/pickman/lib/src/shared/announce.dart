@@ -9,6 +9,8 @@ import 'package:flutter/widgets.dart';
 /// it says, and an alert does not.
 enum AnnounceRole { status, alert }
 
+// For a text that is said and not shown, as that of a Toast, which is to come.
+// ignore: unused-code
 /// Has a screen reader say [text] by itself, where nothing on the screen stands for it. What does stand
 /// there is an [Announced] instead, as a Badge with `live`: Android calls this one out of date since version 16.
 void announce(

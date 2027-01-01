@@ -83,9 +83,9 @@ void main() {
     0,
   ];
 
-  for (final MapEntry(key: kind, value: draw) in kinds.entries)
-    for (final MapEntry(key: how, :value) in texts.entries)
-      for (final direction in TextDirection.values)
+  for (final MapEntry(key: kind, value: draw) in kinds.entries) {
+    for (final MapEntry(key: how, :value) in texts.entries) {
+      for (final direction in TextDirection.values) {
         testWidgets(
           '$kind: every letter of a text $how stands as beside a caret of 2 '
           'on a page ${direction.name}',
@@ -157,10 +157,13 @@ void main() {
             }
           },
         );
+      }
+    }
+  }
 
-  for (final MapEntry(key: kind, value: draw) in kinds.entries)
-    for (final MapEntry(key: how, :value) in texts.entries)
-      for (final direction in TextDirection.values)
+  for (final MapEntry(key: kind, value: draw) in kinds.entries) {
+    for (final MapEntry(key: how, :value) in texts.entries) {
+      for (final direction in TextDirection.values) {
         testWidgets('$kind: all of the caret is drawn in a text $how on a page '
             '${direction.name}', (tester) async {
           addTearDown(tester.view.reset);
@@ -249,6 +252,9 @@ void main() {
             expect(free, greaterThan(24), reason: 'at $ratio');
           }
         });
+      }
+    }
+  }
 
   testWidgets('it begins at the edge of a letter, and ends there from right to '
       'left', (tester) async {

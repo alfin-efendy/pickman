@@ -1,3 +1,5 @@
+// The gallery shows what stands inside the kit, which pickman.dart does not export.
+// ignore_for_file: implementation_imports
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
