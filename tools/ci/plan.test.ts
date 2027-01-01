@@ -171,6 +171,16 @@ test.each([
   expect(decided.jobs["browser"]!.shares).toEqual(shares)
 })
 
+// On the runners of a public repository, for an answer within 10 minutes.
+test.each([
+  ["tools", ["1/3", "2/3", "3/3"]],
+  ["browser", ["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]],
+  ["flutter", ["1/1"]],
+  ["rust", ["1/1"]],
+])("once public, the job %s of this repository has its shares", (job, shares) => {
+  expect(decide({ private: false }).jobs[job]!.shares).toEqual(shares)
+})
+
 describe("the checks of one share of a job", () => {
   const checks = ["42-rust-clippy", "24-web-browser"]
   const of = (share: string) => argumentsOf(checks, share, TRIAL_CHECKS)
