@@ -117,6 +117,13 @@ baseline again; never change it by hand.
 jscpd has to be installed, by `bun tools/quality/install.ts` as under "Commands". Without it the gate fails and
 names that command, and a test that needs it, written with `testNeeding("jscpd")`, is skipped.
 
+For Rust, `55-quality-rust-unused.ts` runs cargo-shear over the workspace, tests included. It fails for a crate
+that a manifest names and no code uses, and for a Rust file that no module names; an empty file that a module
+names stays. It changes nothing, and it needs cargo-shear as the gate for copies needs jscpd. An accepted
+finding stands in `[package.metadata.cargo-shear]` of its manifest, with the reason in a comment. Complexity is
+Clippy's: `42-rust-clippy.ts` fails for a function with a cognitive complexity above 15, the number in
+`rust/clippy.toml`. Clippy does not measure a function marked `#[test]`.
+
 ## A component is complete
 
 `29-web-coverage.ts`, `39-flutter-coverage.ts` and `49-rust-coverage.ts` fail when a platform that a contract

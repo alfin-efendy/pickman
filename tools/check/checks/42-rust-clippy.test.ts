@@ -157,3 +157,43 @@ describe("the check with cargo clippy", () => {
     expect(ran.text.toLowerCase()).toContain("cargo")
   }, 300_000)
 })
+
+/**
+ * A function of a cognitive complexity of `score`, as clippy counts it: one for each `if` that stands
+ * beside the others.
+ */
+const branches = (name: string, score: number) =>
+  [
+    `pub fn ${name}(value: i32) -> i32 {`,
+    "    let mut sum = 0;",
+    // The function itself counts one.
+    ...Array.from(
+      { length: score - 1 },
+      (_, at) => `    if value > ${at} {\n        sum += ${at + 1};\n    }`,
+    ),
+    "    sum",
+    "}",
+    "",
+  ].join("\n")
+
+describe("a function that is too complex", () => {
+  testWithCargo(
+    "of 16 fails and is named, in the product code and in the file of a test, and one of 15 passes",
+    () => {
+      // Clippy does not measure a function marked `#[test]`, but every function that such a one calls.
+      const test = `${branches("counts", 16)}\n#[test]\nfn sums() {\n    assert!(counts(3) > 0);\n}\n`
+      const source = `${branches("allowed", 15)}\n${branches("refused", 16)}`
+      const ran = runCheck(
+        sandbox({ checks: ["42-rust-clippy.ts"], write: trialRust(source, { test }), git: true }),
+        "rust",
+      )
+      expect(ran.code).toBe(1)
+      // The function of 15 takes 46 lines and an empty one, so the refused one begins on line 48.
+      expect(ran.text).toContain("rust/crates/trial/src/lib.rs:48:8")
+      expect(ran.text).toContain("rust/crates/trial/tests/it/main.rs:1:8")
+      expect(ran.text.match(/cognitive complexity of \(16\/15\)/g)).toHaveLength(2)
+      expect(ran.text).toContain("2 failures in")
+    },
+    300_000,
+  )
+})
