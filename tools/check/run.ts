@@ -2,14 +2,16 @@
 // It finds the checks by their folder and runs one at a time, because each waits for the tool that it
 // starts. The parts take turns, and the checks of a part run in the order of their file names. No check
 // starts before the one that runs has ended, also one that waits, so the seconds of a check are its own.
-// The lines of a part are printed under its name.
+// The lines of a part are printed under its name. A check that can be split runs one share of its tests,
+// and a join puts the records of the shares together before the checks that read them run.
 
-import { existsSync, readdirSync } from "node:fs"
+import { existsSync, readdirSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 
+import { joinRecords } from "./join"
 import { PARTS, isPart } from "./types"
-import type { Check, CheckInput, CheckResult, Part } from "./types"
+import type { Check, CheckInput, CheckResult, Part, Share } from "./types"
 import { readVersions } from "./versions"
 
 export const REPOSITORY_ROOT = resolve(import.meta.dir, "..", "..")
@@ -21,9 +23,21 @@ export type CheckOptions = {
   parts?: string[]
   /** The one check to run, named as its file without `.ts`. It stands alone, without parts. */
   only?: string
+  /** The share of that check to run, as `<i>/<n>`. It needs `only`. */
+  shard?: string
+  /** A folder with the records of the shares. Then only the checks that read records run, on all of them. */
+  join?: string
   /** Where the checks stand. One file each, exporting part and run(). */
   checksDir?: string
   log?: (line: string) => void
+}
+
+/** The share that `<i>/<n>` names, with `i` from 1 to `n`, or nothing when it names none. */
+function shareOf(text: string): Share | undefined {
+  const [, index, count] = /^(\d+)\/(\d+)$/.exec(text)?.map(Number) ?? []
+  return index !== undefined && count !== undefined && index >= 1 && index <= count
+    ? { index, count }
+    : undefined
 }
 
 export type CheckRun = { code: number; failures: number; notes: number; checks: number }
@@ -89,6 +103,7 @@ async function runPart(
   checks: { file: string; module: Check }[],
   input: CheckInput,
   turn: Turn,
+  none: string,
 ): Promise<{ lines: string[]; failures: number; notes: number }> {
   const lines: string[] = [part]
   let failures = 0
@@ -101,7 +116,7 @@ async function runPart(
     failures += result.failures.length
     notes += result.notes.length
   }
-  if (checks.length === 0) lines.push("  ok  no check of this part yet")
+  if (checks.length === 0) lines.push(`  ok  ${none}`)
   return { lines, failures, notes }
 }
 
@@ -110,6 +125,8 @@ export async function check(options: CheckOptions = {}): Promise<CheckRun> {
   const log = options.log ?? ((line: string) => console.log(line))
   const asked = (options.parts ?? []).filter((name) => name.length > 0)
   const only = options.only
+  const shard = options.shard
+  const shares = options.join
   const refuse = (fault: string): CheckRun => {
     log(`bun run check: ${fault}`)
     return { code: 2, failures: 0, notes: 0, checks: 0 }
@@ -118,33 +135,56 @@ export async function check(options: CheckOptions = {}): Promise<CheckRun> {
   if (only === "") return refuse("--only needs the name of a check, which is its file without .ts.")
   if (only !== undefined && asked.length > 0)
     return refuse(`--only stands alone, without ${asked.join(", ")}.`)
+  if (only !== undefined && shares !== undefined) return refuse("--only stands alone, without --join.")
+  if (shares === "") return refuse("--join needs the folder with the records of the shares.")
+  if (shard === "") return refuse("--shard needs a share, such as 1/2.")
+  if (shard !== undefined && only === undefined)
+    return refuse("--shard needs --only, which names the check to split.")
+  const share = shard === undefined ? undefined : shareOf(shard)
+  if (shard !== undefined && share === undefined)
+    return refuse(`${shard} is no share. A share is <i>/<n>, from 1/<n> to <n>/<n>.`)
   const outside = asked.filter((name) => !isPart(name))
   if (outside.length > 0) {
     return refuse(`${outside.join(", ")} is no part of the check. The parts are ${named}.`)
   }
+  const folder = shares === undefined ? undefined : resolve(root, shares)
+  if (folder !== undefined && !(existsSync(folder) && statSync(folder).isDirectory()))
+    return refuse(`--join: ${shares} is no folder.`)
   const checksDir = options.checksDir ?? join(import.meta.dir, "checks")
-  const found = await modulesOf(checksDir, only)
+  const all = await modulesOf(checksDir, only)
+  const found = folder === undefined ? all : all.filter((entry) => entry.module.records === "reads")
   if (only !== undefined && found.length === 0) {
     return refuse(`${only} is no check. A check is named as its file in tools/check/checks/ without .ts.`)
+  }
+  if (share !== undefined && found.some((entry) => entry.module.splits !== true)) {
+    return refuse(`${only} cannot be split, so it takes no --shard.`)
   }
   const parts: Part[] =
     only !== undefined
       ? found.map((entry) => entry.module.part)
       : asked.length > 0
         ? (asked as Part[])
-        : [...PARTS]
+        : PARTS.filter((part) => folder === undefined || found.some((entry) => entry.module.part === part))
   const parted = `the part${asked.length === 1 ? "" : "s"} ${asked.join(", ")}`
-  const args = only !== undefined ? ` --only ${only}` : asked.map((name) => ` ${name}`).join("")
+  const args =
+    only !== undefined
+      ? ` --only ${only}${share === undefined ? "" : ` --shard ${shard}`}`
+      : `${asked.map((name) => ` ${name}`).join("")}${shares === undefined ? "" : ` --join ${shares}`}`
+  const shared = share === undefined ? "" : `, share ${share.index} of ${share.count}`
   log(
     only !== undefined
-      ? `bun run check${args}: that check only.`
-      : asked.length > 0
-        ? `bun run check${args}: ${parted} only.`
-        : `bun run check: ${named}.`,
+      ? `bun run check${args}: that check only${shared}.`
+      : folder !== undefined
+        ? `bun run check${args}: the checks that read the records${asked.length > 0 ? ` of ${parted}` : ""}.`
+        : asked.length > 0
+          ? `bun run check${args}: ${parted} only.`
+          : `bun run check: ${named}.`,
   )
   log("")
 
-  const input: CheckInput = { root, versions: readVersions(root) }
+  const input: CheckInput = { root, versions: readVersions(root), share }
+  if (folder !== undefined) joinRecords(root, folder)
+  const none = folder === undefined ? "no check of this part yet" : "no check of this part reads records"
 
   let failures = 0
   let notes = 0
@@ -153,7 +193,7 @@ export async function check(options: CheckOptions = {}): Promise<CheckRun> {
   await Promise.all(
     parts.map(async (part) => {
       const ours = found.filter((entry) => entry.module.part === part)
-      const done = await runPart(part, ours, input, turn)
+      const done = await runPart(part, ours, input, turn, none)
       // The whole block of a part is printed at once, so two parts cannot mix their lines.
       for (const line of done.lines) log(line)
       log("")

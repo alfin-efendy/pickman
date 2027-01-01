@@ -10,6 +10,7 @@ import type { Ran } from "../tool"
 import type { CheckInput, CheckResult, Failure } from "../types"
 
 export const part = "flutter"
+export const records = "writes"
 
 type Event = {
   type?: string

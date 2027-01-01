@@ -11,9 +11,11 @@ import { join } from "node:path"
 
 import { placeIn, placesIn } from "../place"
 import { BUN, brokeDownReason, missingReason, notInstalled, start } from "../tool"
-import type { CheckInput, CheckResult, Failure } from "../types"
+import type { CheckInput, CheckResult, Failure, Share } from "../types"
 
 export const part = "web"
+export const splits = true
+export const records = "writes"
 
 /** Where the browser tests of the gallery stand, and where Playwright is told to look. */
 export const GALLERY = "web/gallery"
@@ -123,6 +125,18 @@ function failuresIn(file: string, root: string): Failure[] {
   }
 }
 
+/** How Playwright is started, for the whole run or for one share of it. */
+export function playwright(share?: Share): string[] {
+  const only = share === undefined ? [] : [`--shard=${share.index}/${share.count}`]
+  return [BUN, "run", "playwright", "test", ...only]
+}
+
+/** Whether the report of a run names no test, as that of a share beyond the last test does. */
+function holdsNoTest(file: string): boolean {
+  const isEmpty = ({ specs, suites }: Suite): boolean => specs.length === 0 && (suites ?? []).every(isEmpty)
+  return (JSON.parse(readFileSync(file, "utf8")) as Report).suites.every(isEmpty)
+}
+
 export function run(input: CheckInput): CheckResult {
   // The browser tests write down what became of each case. What an earlier run wrote must not stand for
   // one that did not run now.
@@ -145,7 +159,7 @@ export function run(input: CheckInput): CheckResult {
   const folder = mkdtempSync(join(tmpdir(), "pickman-browser-tests-"))
   try {
     const report = join(folder, "report.json")
-    const ran = start([BUN, "run", "playwright", "test", "--add-reporter=json"], {
+    const ran = start([...playwright(input.share), "--add-reporter=json"], {
       cwd: where,
       env: { ...(process.env as Record<string, string>), PLAYWRIGHT_JSON_OUTPUT_FILE: report },
     })
@@ -155,7 +169,12 @@ export function run(input: CheckInput): CheckResult {
         notes: [],
       }
     }
-    if (ran.code === 0) return { failures: [], notes: [] }
+    if (ran.code === 0) {
+      const { share } = input
+      const isIdle = share !== undefined && holdsNoTest(report)
+      const note = isIdle ? [`share ${share.index} of ${share.count} has no browser test`] : []
+      return { failures: [], notes: note }
+    }
     const failures = failuresIn(report, input.root)
     if (failures.length === 0)
       failures.push({ place: GALLERY, reason: brokeDownReason("playwright test", ran) })
