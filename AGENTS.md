@@ -114,6 +114,32 @@ repository, and no browser, Flutter or Rust.
   `tools/commands/`, named after the command, exporting `start(args)`, which gives the exit code.
   `bun run gallery <platform>` starts `open(page, choices)` in `tools/gallery/<platform>.ts`.
 
+## The part quality
+
+The part `quality` holds the gates on how the code is written. A gate is one check in `tools/check/checks/`, from
+`50` to `59`, that exports `part = "quality"`. It reads the product code: every tracked source file except
+generated files, which `.gitattributes` marks, tests, and what stands below `docs/` and `design/`. Galleries and
+`tools/` are product code. A test is a file in a folder `test`, `tests` or `integration_test`, or one called
+`*.test.ts`, `*.spec.ts`, `*_test.dart` or `*-of-a-test.ts`. `productCode(root, endings)` in
+`tools/quality/product.ts` gives these files, and a gate asks it rather than choosing them by itself.
+
+`50-quality-duplicates.ts` fails for a copy of at least 5 lines and 70 tokens in the product code of TypeScript,
+Svelte, Dart or Rust, and names its places. The two numbers stand in `.jscpd.json`. `.jscpd-baseline.json` names
+the copies that were there before, by what they say and at how many places: every run of 30 tokens at those
+places, without comments, as a hash. So lines added above one, a changed comment, or another name or folder of
+its file change nothing, and a copy or one of its places that somebody takes away fails nothing. A third place of
+a recorded copy is a new one, and so is a recorded copy that grows or changes. It also fails when jscpd read no
+file of one of the four languages, because a wrong setting would then let every copy pass.
+
+A finding is mended: what stands twice is written once. When that would do harm, it is accepted with a reason,
+in a comment beside the code, or in the configuration where the tool has no comment. Only the baselines of
+jscpd, which the gate writes, and of knip hold entries without one, and **a new entry in a baseline is explained in the
+pull request**. For a copy, `bun tools/check/checks/50-quality-duplicates.ts --update-baseline` writes the
+baseline again; never change it by hand.
+
+jscpd has to be installed, by `bun tools/quality/install.ts` as under "Commands". Without it the gate fails and
+names that command, and a test that needs it, written with `testNeeding("jscpd")`, is skipped.
+
 ## A component is complete
 
 `29-web-coverage.ts`, `39-flutter-coverage.ts` and `49-rust-coverage.ts` fail when a platform that a contract
