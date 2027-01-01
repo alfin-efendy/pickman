@@ -137,7 +137,8 @@ export function write(input: GenerateInput): GeneratedFile[] {
   // check names the file when it is missing.
   if (!existsSync(file)) return []
 
-  let { front, rest } = splitDesign(readFileSync(file, "utf8"))
+  const { front: written, rest } = splitDesign(readFileSync(file, "utf8"))
+  let front = written
   for (const [group, entries] of Object.entries(groupsOf(input.tokens)))
     front = replaceGroup(front, group, entries)
   return [{ path: PATH, content: `---\n${front}---\n${rest}` }]

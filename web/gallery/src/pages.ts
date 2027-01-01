@@ -14,6 +14,8 @@ import Shown from "./shown.svelte"
  */
 export type Example = Pick<Written, "name" | "moves" | "do" | "window" | "textScale"> & {
   // Whatever a component of a page takes stands in `given`.
+  // `any`, because each component has properties of its own, and no one type takes them all.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   component: Component<any>
   given?: { [property: string]: unknown }
   /** What it takes in place of that on the live page, where it stands among others. */

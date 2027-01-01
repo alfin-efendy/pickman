@@ -20,6 +20,7 @@ export function readVersions(root: string): Versions {
   } catch (error) {
     throw new Error(
       `${VERSIONS_FILE} cannot be read: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     )
   }
   const named = read as Partial<Versions>

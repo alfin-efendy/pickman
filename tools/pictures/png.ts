@@ -11,8 +11,8 @@ const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 /** How many channels a pixel has, by the colour type of PNG: grey, colour, grey and alpha, all four. */
 const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 4: 2, 6: 4 }
 
-export function decode(file: Uint8Array): Picture {
-  if (SIGNATURE.some((byte, at) => file[at] !== byte)) throw new Error("this is no PNG")
+/** What the chunks of a file hold: the size of the picture, its channels and its packed rows. */
+function readChunks(file: Uint8Array) {
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength)
   let width = 0
   let height = 0
@@ -40,10 +40,11 @@ export function decode(file: Uint8Array): Picture {
     at = start + length + 4
   }
 
-  if (width * height * channels === 0 || packed.length === 0) throw new Error("this PNG holds no picture")
-  const rows = inflateSync(Buffer.concat(packed))
-  const row = width * channels
-  if (rows.length !== (row + 1) * height) throw new Error("this PNG is cut short")
+  return { width, height, channels, packed }
+}
+
+/** The bytes of the pixels, without the filter that opens each row. */
+function unfiltered(rows: Uint8Array, height: number, row: number, channels: number): Uint8Array {
   const plain = new Uint8Array(row * height)
   for (let y = 0; y < height; y++) {
     const filter = rows[y * (row + 1)]
@@ -55,6 +56,18 @@ export function decode(file: Uint8Array): Picture {
       plain[to] = (rows[y * (row + 1) + 1 + x] as number) + predicted(filter, left, up, corner)
     }
   }
+  return plain
+}
+
+export function decode(file: Uint8Array): Picture {
+  if (SIGNATURE.some((byte, at) => file[at] !== byte)) throw new Error("this is no PNG")
+  const { width, height, channels, packed } = readChunks(file)
+
+  if (width * height * channels === 0 || packed.length === 0) throw new Error("this PNG holds no picture")
+  const rows = inflateSync(Buffer.concat(packed))
+  const row = width * channels
+  if (rows.length !== (row + 1) * height) throw new Error("this PNG is cut short")
+  const plain = unfiltered(rows, height, row, channels)
 
   const data = new Uint8Array(width * height * 4)
   for (let pixel = 0; pixel < width * height; pixel++) {

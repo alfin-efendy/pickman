@@ -77,7 +77,7 @@ describe("the Rust writer", () => {
   })
 
   test("names a colour as Colors::LIGHT.primary_text", () => {
-    expect(rust).toMatch(/^    pub primary_text: Color,$/m)
+    expect(rust).toMatch(/^ {4}pub primary_text: Color,$/m)
     expect(rust).toContain("        primary_fill: Color::new(0x17, 0x17, 0x17, 0xff),")
     expect(rust).toContain("        primary_text: Color::new(0x17, 0x17, 0x17, 0xff),")
   })
@@ -91,8 +91,8 @@ describe("the Rust writer", () => {
     expect(rust).toContain("        s16: 16.0,")
     expect(rust).toContain("        body_size: 14.0,")
     expect(rust).toContain("        title_weight: 500,")
-    expect(rust).toMatch(/^    pub title_weight: u16,$/m)
-    expect(rust).toMatch(/^    pub s16: f32,$/m)
+    expect(rust).toMatch(/^ {4}pub title_weight: u16,$/m)
+    expect(rust).toMatch(/^ {4}pub s16: f32,$/m)
   })
 
   test("writes families, durations, curves and shadows as values of their own", () => {

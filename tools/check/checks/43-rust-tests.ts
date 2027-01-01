@@ -49,31 +49,43 @@ export function fromCargoTest(ran: Ran, root: string, crates: Record<string, str
     else if (/^test result: FAILED/.test(line)) failed = listed
     else if (left && failures.length > 0) (failures.at(-1) as Failure).reason += `: ${left[1]}`
     else if (ended) {
-      // Cargo leaves the name of the crate out when the workspace holds one alone.
-      const crate =
-        /(?:^| )-p (\S+)/.exec(ended[1] as string)?.[1] ?? Object.keys(crates)[0] ?? "the workspace"
-      const file = placeIn(root, binary, crates[crate] ?? "rust")
-      for (const one of failed) {
-        // A test in the documentation goes by the path, the item and the line it stands at.
-        const documented = /^(.+?) - (.*?) ?\(line (\d+)\)/.exec(one)
-        const at = placeIn(root, gaveUp.get(one) ?? "", "rust")
-        failures.push(
-          documented
-            ? {
-                place: `${placeIn(root, documented[1] as string, "rust")}:${documented[3]}`,
-                reason: `the doc test of ${documented[2] || "the module"} fails`,
-              }
-            : {
-                place: gaveUp.has(one) && !isWhole(at) ? at : file,
-                reason: `the test ${one} of ${crate} fails`,
-              },
-        )
-      }
-      if (failed.length === 0) failures.push({ place: file, reason: "the tests of this file broke down" })
+      const program = { command: ended[1] as string, binary, failed, gaveUp }
+      failures.push(...failuresOfProgram(program, root, crates))
       next("")
     }
   }
   return failures
+}
+
+/** A program of tests that cargo says has failed, with what was read of it. */
+type Program = {
+  /** What cargo says to run it again with. */
+  command: string
+  binary: string
+  failed: string[]
+  /** Where a test gave up, by its name. */
+  gaveUp: Map<string, string>
+}
+
+/** The failures of one program of tests, one for each of its tests that failed. */
+function failuresOfProgram(program: Program, root: string, crates: Record<string, string>): Failure[] {
+  const { command, binary, failed, gaveUp } = program
+  // Cargo leaves the name of the crate out when the workspace holds one alone.
+  const crate = /(?:^| )-p (\S+)/.exec(command)?.[1] ?? Object.keys(crates)[0] ?? "the workspace"
+  const file = placeIn(root, binary, crates[crate] ?? "rust")
+  if (failed.length === 0) return [{ place: file, reason: "the tests of this file broke down" }]
+  return failed.map((one) => {
+    // A test in the documentation goes by the path, the item and the line it stands at.
+    const documented = /^(.+?) - (.*?) ?\(line (\d+)\)/.exec(one)
+    if (documented) {
+      return {
+        place: `${placeIn(root, documented[1] as string, "rust")}:${documented[3]}`,
+        reason: `the doc test of ${documented[2] || "the module"} fails`,
+      }
+    }
+    const at = placeIn(root, gaveUp.get(one) ?? "", "rust")
+    return { place: gaveUp.has(one) && !isWhole(at) ? at : file, reason: `the test ${one} of ${crate} fails` }
+  })
 }
 
 /**

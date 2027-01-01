@@ -133,6 +133,48 @@ function seen([layer, ...above]: Layer[], surface: Rgb, drawn: Rgb | undefined, 
   return seen(above, mix(surface, filled, layer.opacity), drawn, fades)
 }
 
+/**
+ * The surface and the way to fade on which some colours are seen worst, with the contrast that the
+ * best of them reaches there.
+ */
+function worstReading(
+  layers: Layer[],
+  colors: Rgb[],
+  surfaces: { base: string; surface: Rgb }[],
+): { base: string; ratio: number } | undefined {
+  const below = layers.slice(0, -1)
+  // Whether what stands on a part fades with it, a contract does not say.
+  const ways = below.some(({ opacity }) => opacity < 1)
+    ? [false, ...(below.some(({ opacity }) => opacity === 0) ? [] : [true])]
+    : [true]
+  const [worst] = surfaces
+    .flatMap(({ base, surface }) =>
+      ways.map((fades) => {
+        const ground = seen(layers, surface, undefined, fades)
+        const ratios = colors.map((color) => contrast(seen(layers, surface, color, fades), ground))
+        return { base, ratio: Math.max(...ratios) }
+      }),
+    )
+    .sort((a, b) => a.ratio - b.ratio)
+  return worst
+}
+
+/** What is measured of a part in one look, with the words of the ratio. */
+type Measured = { ratio: string; minimum: number; base: string; faded: boolean }
+
+/** The words that refuse a part: where, in which look, and what it reaches there. */
+function refusalOf(look: Look, mode: Mode, part: Part, { ratio, minimum, base, faded }: Measured): string {
+  const isText = part.color !== undefined
+  const branch = look.words.map(([axis, entry]) => `${axis} ${entry}`).join(", ")
+  const own = isText && part.fill !== undefined ? "its own fill" : part.on
+  const ground = own === undefined || own === "page" ? base : `${own} over ${base}`
+  const found = isText
+    ? `the text has a contrast of ${ratio}:1`
+    : `the fill and the line reach only ${ratio}:1`
+  const opacity = faded ? ", with the opacity" : ""
+  return `in ${mode}${branch === "" ? "" : `, with ${branch}`}, ${found} on ${ground}${opacity}; it needs ${minimum}:1`
+}
+
 export function checkContrast(contract: Contract, tokens: Map<string, Token>, report: Report): void {
   const parts = new Map(Object.entries(contract.parts))
 
@@ -193,21 +235,11 @@ export function checkContrast(contract: Contract, tokens: Map<string, Token>, re
           })
           .reverse()
         if (colors.length === 0 || layers.at(-1)!.opacity === 0) continue
-        const below = layers.slice(0, -1)
-        // Whether what stands on a part fades with it, a contract does not say.
-        const ways = below.some(({ opacity }) => opacity < 1)
-          ? [false, ...(below.some(({ opacity }) => opacity === 0) ? [] : [true])]
-          : [true]
-        const [worst] = surfaces
-          .flatMap(({ base, token }) =>
-            ways.map((fades) => {
-              const surface = token[mode] as Rgb
-              const ground = seen(layers, surface, undefined, fades)
-              const ratios = colors.map((color) => contrast(seen(layers, surface, color, fades), ground))
-              return { base, ratio: Math.max(...ratios) }
-            }),
-          )
-          .sort((a, b) => a.ratio - b.ratio)
+        const worst = worstReading(
+          layers,
+          colors,
+          surfaces.map(({ base, token }) => ({ base, surface: token[mode] as Rgb })),
+        )
         if (!worst || worst.ratio >= minimum) continue
 
         // Rounded down, so that no refusal says that 4.50 is below 4.5.
@@ -218,16 +250,10 @@ export function checkContrast(contract: Contract, tokens: Map<string, Token>, re
         if (said.has(same)) continue
         said.add(same)
 
-        const branch = look.words.map(([axis, entry]) => `${axis} ${entry}`).join(", ")
-        const own = isText && part.fill !== undefined ? "its own fill" : part.on
-        const ground = own === undefined || own === "page" ? worst.base : `${own} over ${worst.base}`
-        const faded = layers.some(({ opacity }) => opacity < 1) ? ", with the opacity" : ""
-        const found = isText
-          ? `the text has a contrast of ${ratio}:1`
-          : `the fill and the line reach only ${ratio}:1`
+        const faded = layers.some(({ opacity }) => opacity < 1)
         report(
           ["parts", name, ...(isText ? ["color"] : [])],
-          `in ${mode}${branch === "" ? "" : `, with ${branch}`}, ${found} on ${ground}${faded}; it needs ${minimum}:1`,
+          refusalOf(look, mode, part, { ratio, minimum, base: worst.base, faded }),
         )
       }
     }

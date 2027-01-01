@@ -48,7 +48,8 @@ const copy = (write: Record<string, string>) =>
   sandbox({ folders: ["web/svelte/src/behavior"], write: { ...COMPONENT, ...write }, modules: false })
 
 /** The checks that have run, by their file names, in the order of the output. */
-const ran = (text: string) => [...text.matchAll(/^  (?:ok|failed)  (\S+\.ts) \(/gm)].map((found) => found[1])
+const ran = (text: string) =>
+  [...text.matchAll(/^ {2}(?:ok|failed) {2}(\S+\.ts) \(/gm)].map((found) => found[1])
 
 describe("bun run check --join", () => {
   test(

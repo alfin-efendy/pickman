@@ -125,6 +125,13 @@ generated files, which `.gitattributes` marks, tests, and what stands below `doc
 `*.test.ts`, `*.spec.ts`, `*_test.dart` or `*-of-a-test.ts`. `productCode(root, endings)` in
 `tools/quality/product.ts` gives these files, and a gate asks it rather than choosing them by itself.
 
+`51-quality-typescript.ts` reads the TypeScript with `bun lint`, which comes with Bun. It fails for an error or a
+warning of its default rules in every tracked file of TypeScript or JavaScript that is not generated, tests
+included, and for a function of the product code with a cyclomatic complexity above 20. No rule that needs types
+runs, and no `.svelte` file is read. A finding is accepted by a comment above its line that switches off that one
+rule, `// eslint-disable-next-line <rule>`, with the reason above it; a comment that switches off nothing fails
+too.
+
 `50-quality-duplicates.ts` fails for a copy of at least 5 lines and 70 tokens in the product code of TypeScript,
 Svelte, Dart or Rust, and names its places. The two numbers stand in `.jscpd.json`. `.jscpd-baseline.json` names
 the copies that were there before, by what they say and at how many places: every run of 30 tokens at those

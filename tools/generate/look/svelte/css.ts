@@ -58,6 +58,33 @@ const growing = (end: End | undefined, tokens: Map<string, Token>) => {
   return `${Number(px) / 16}rem`
 }
 
+/** The five properties of CSS that a step of the text stands for. */
+function textSteps(end: End | undefined): string[] {
+  const nothing = end === undefined || end === "none"
+  const step = (name: string) => (nothing ? "unset" : reference(`${String(end).slice(0, -1)}.${name}}`))
+  return [
+    `font-family: ${step("family")}`,
+    `font-size: ${step("size")}`,
+    `line-height: ${step("line")}`,
+    `font-weight: ${step("weight")}`,
+    `letter-spacing: ${nothing ? "unset" : `calc(${step("tracking")} * 1em)`}`,
+  ]
+}
+
+/** The width of a line, of the box of a part or else of a drawing in it. */
+function lineWidth(
+  end: End | undefined,
+  own: (property: string) => string,
+  hasLine: boolean,
+  size: (end: End | undefined) => string,
+): string[] {
+  const nothing = end === undefined || end === "none"
+  if (hasLine) return [`${own("lineWidth")}: ${nothing ? "1px" : size(end)}`]
+  // Without a line of the box it is that of a drawing, in the colour of the text. The path of a
+  // drawing stands half of it inside the edge, so it reads the variable.
+  return [`${own("lineWidth")}: ${size(end)}`, `stroke-width: var(${own("lineWidth")})`]
+}
+
 /** What one end of a property says in CSS. `own` names a variable of the part, and `size` writes a length. */
 function declare(
   property: string,
@@ -78,10 +105,7 @@ function declare(
     case "line":
       return [`${own("line")}: ${nothing ? "transparent" : reference(end)}`]
     case "lineWidth":
-      if (hasLine) return [`${own("lineWidth")}: ${nothing ? "1px" : size(end)}`]
-      // Without a line of the box it is that of a drawing, in the colour of the text. The path of a
-      // drawing stands half of it inside the edge, so it reads the variable.
-      return [`${own("lineWidth")}: ${size(end)}`, `stroke-width: var(${own("lineWidth")})`]
+      return lineWidth(end, own, hasLine, size)
     case "shadow":
       return [`${own("shadow")}: ${nothing ? "0 0 transparent" : reference(end)}`]
     case "ring":
@@ -93,16 +117,8 @@ function declare(
       return [`${own("offset")}: ${nothing ? "0px" : size(end)}`]
     case "underline":
       return [`text-decoration-line: ${end === true ? "underline" : "none"}`]
-    case "text": {
-      const step = (name: string) => (nothing ? "unset" : reference(`${String(end).slice(0, -1)}.${name}}`))
-      return [
-        `font-family: ${step("family")}`,
-        `font-size: ${step("size")}`,
-        `line-height: ${step("line")}`,
-        `font-weight: ${step("weight")}`,
-        `letter-spacing: ${nothing ? "unset" : `calc(${step("tracking")} * 1em)`}`,
-      ]
-    }
+    case "text":
+      return textSteps(end)
     default:
       throw new Error(`the stylesheet of Svelte has no form for the property ${property}`)
   }

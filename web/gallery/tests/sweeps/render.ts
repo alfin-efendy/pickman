@@ -14,6 +14,8 @@ export const renderWith =
   async (scene) => {
     const component = find(scene)
     if (!component) throw new Error(`there is no ${scene.component} to render`)
+    // `any`, because the properties come from a scene that a test writes, which no type checks.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { head, body } = await render(Application as Component<any>, { props: { ...scene, component } })
     return { head, body }
   }

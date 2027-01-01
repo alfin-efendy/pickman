@@ -132,6 +132,8 @@ test("a change of mode leaves alone what is on its way", async ({ page, gallery 
   const { trial } = await openTrial(page, gallery)
   const left = await trial.evaluate(async (trial) => {
     const element = document.getElementById("travelling") as HTMLElement
+    // Reading it makes the browser settle the style now, so that the change below has one to move from.
+    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     getComputedStyle(element).translate
     element.style.translate = "100px"
     trial.set({ mode: "dark" })

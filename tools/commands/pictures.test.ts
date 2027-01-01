@@ -316,7 +316,9 @@ const noLinux = process.platform === "win32" ? whyNoLinux() : "this system is no
 const testInLinux = (name: string, body: () => void | Promise<void>) =>
   noLinux === undefined
     ? test(name, body, SLOW)
-    : test.skip(`${name} (${DISTRIBUTION} is not set up here)`, body, SLOW)
+    : // A skip is the point: without the distribution the test shows under a name that says so.
+      // eslint-disable-next-line bun:test/no-disabled-tests
+      test.skip(`${name} (${DISTRIBUTION} is not set up here)`, body, SLOW)
 
 /** A path of Windows as the distribution sees it. */
 const inLinux = (path: string) =>
