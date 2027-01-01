@@ -122,7 +122,10 @@ that a manifest names and no code uses, and for a Rust file that no module names
 names stays. It changes nothing, and it needs cargo-shear as the gate for copies needs jscpd. An accepted
 finding stands in `[package.metadata.cargo-shear]` of its manifest, with the reason in a comment. Complexity is
 Clippy's: `42-rust-clippy.ts` fails for a function with a cognitive complexity above 15, the number in
-`rust/clippy.toml`. Clippy does not measure a function marked `#[test]`.
+`rust/clippy.toml`. Clippy measures no function marked `#[test]`, so the check reads the workspace a second time,
+from a copy below `rust/target/test-bodies/` in which each such mark is `#[cfg(test)]`. A test that stays above the
+limit is marked with `#[allow(clippy::cognitive_complexity)]` and the reason in a comment; the first run refuses an
+`#[expect]` there, which it never sees fulfilled.
 
 ## A component is complete
 

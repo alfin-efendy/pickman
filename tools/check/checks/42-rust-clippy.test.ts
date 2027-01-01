@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { mkdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { testNeeding } from "../needs"
@@ -176,23 +176,97 @@ const branches = (name: string, score: number) =>
     "",
   ].join("\n")
 
+/** A function marked `#[test]` of a cognitive complexity of `score`, counted as above. */
+const testing = (name: string, score: number) =>
+  [
+    "#[test]",
+    `fn ${name}() {`,
+    "    let value = std::hint::black_box(3);",
+    "    let mut sum = 0;",
+    ...Array.from(
+      { length: score - 1 },
+      (_, at) => `    if value > ${at} {\n        sum += ${at + 1};\n    }`,
+    ),
+    "    std::hint::black_box(sum);",
+    "}",
+    "",
+  ].join("\n")
+
+const inTests = (source: string) => `${sound}\n#[cfg(test)]\nmod tests {\n${source}}\n`
+
+/** The checks of a copy with the file of a test, which clippy reads. */
+const withTest = (source: string, test: string) =>
+  sandbox({ checks: ["42-rust-clippy.ts"], write: trialRust(source, { test }), git: true })
+
 describe("a function that is too complex", () => {
   testWithCargo(
     "of 16 fails and is named, in the product code and in the file of a test, and one of 15 passes",
     () => {
-      // Clippy does not measure a function marked `#[test]`, but every function that such a one calls.
       const test = `${branches("counts", 16)}\n#[test]\nfn sums() {\n    assert!(counts(3) > 0);\n}\n`
       const source = `${branches("allowed", 15)}\n${branches("refused", 16)}`
-      const ran = runCheck(
-        sandbox({ checks: ["42-rust-clippy.ts"], write: trialRust(source, { test }), git: true }),
-        "rust",
-      )
+      const ran = runCheck(withTest(source, test), "rust")
       expect(ran.code).toBe(1)
       // The function of 15 takes 46 lines and an empty one, so the refused one begins on line 48.
       expect(ran.text).toContain("rust/crates/trial/src/lib.rs:48:8")
       expect(ran.text).toContain("rust/crates/trial/tests/it/main.rs:1:8")
       expect(ran.text.match(/cognitive complexity of \(16\/15\)/g)).toHaveLength(2)
       expect(ran.text).toContain("2 failures in")
+    },
+    300_000,
+  )
+
+  testWithCargo(
+    "is found in the body of a test too, beside the code and in the file of a test",
+    () => {
+      const test = `${testing("allowed", 15)}\n${testing("refused", 16)}`
+      const ran = runCheck(withTest(inTests(testing("refused_too", 16)), test), "rust")
+      expect(ran.code).toBe(1)
+      // The test of 15 takes 48 lines and an empty one; `fn` stands below `#[test]`.
+      expect(ran.text).toContain("rust/crates/trial/tests/it/main.rs:51:4")
+      expect(ran.text).toContain("rust/crates/trial/src/lib.rs:8:4")
+      expect(ran.text.match(/cognitive complexity of \(16\/15\)/g)).toHaveLength(2)
+      expect(ran.text).toContain("2 failures in")
+    },
+    300_000,
+  )
+
+  testWithCargo(
+    "is found in the body of a test that was mended or added since the last run",
+    () => {
+      const where = withTest(sound, testing("sums", 16))
+      const code = () => runCheck(where, "rust").code
+      const file = "rust/crates/trial/tests/it/main.rs"
+      expect(code()).toBe(1)
+      loose(where, file, testing("sums", 15))
+      expect(code()).toBe(0)
+      loose(where, file, testing("sums", 16))
+      expect(code()).toBe(1)
+    },
+    300_000,
+  )
+
+  testWithCargo(
+    "is looked for also after a module has moved to another file",
+    () => {
+      const where = place(`mod moved;\n\n${sound}`)
+      const code = () => runCheck(where, "rust").code
+      loose(where, "rust/crates/trial/src/moved.rs", "")
+      expect(code()).toBe(0)
+      rmSync(join(where, "rust", "crates", "trial", "src", "moved.rs"))
+      loose(where, "rust/crates/trial/src/moved/mod.rs", "")
+      // Cargo reads a crate again only when a file that it read has changed.
+      loose(where, "rust/crates/trial/src/lib.rs", `mod moved;\n${sound}`)
+      expect(code()).toBe(0)
+    },
+    300_000,
+  )
+
+  testWithCargo(
+    "is looked for also where the code takes in a file of design/",
+    () => {
+      const source = `pub const WORDS: &str = include_str!("../../../../design/words.json");\n\n${sound}`
+      const ran = runCheck(place(source, { "design/words.json": "{}\n" }), "rust")
+      expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 0 })
     },
     300_000,
   )
