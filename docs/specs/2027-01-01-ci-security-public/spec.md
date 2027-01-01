@@ -1,11 +1,11 @@
 ---
-title: "CI in parallel, quality and security gates, and the move to a public repository"
+title: "CI in parallel, with quality and security gates"
 spec_id: ci-security-public
 status: approved
 size: standard
 created: 2027-01-01
 approved: "2027-01-01 by alfin-efendy"
-approved_digest: "sha256:6aefbb60d244bc88d49667e4320c3f1a3207cac1585e8afaaa4c7cf12823d551"
+approved_digest: "sha256:ad0ea1dac03670e2a5fb759ed11a370db8f6a427a038908b94ea125241bf76a6"
 language: id
 published: []
 tickets: ""
@@ -13,17 +13,17 @@ tracker: ""
 tracker_epic: ""
 ---
 
-# CI in parallel, quality and security gates, and the move to a public repository
+# CI in parallel, with quality and security gates
 
 ## Summary
 
 A pull request now waits 92 minutes for one job that runs every check in turn. This work splits that job over several runners, so that the answer comes within 30 minutes while the repository is private and within 10 minutes once it is public. It adds gates for duplicated code, complexity, lint and unused code to `bun run check`, and a second workflow that looks for vulnerable dependencies, secrets and unsafe code. Two checks, "CI Gate" and "Security Gate", sum up each pull request.
 
-It also prepares the move to a public repository under the MIT licence. The move itself happens only after all tickets of `ui-kit-foundation` are done.
+The move to a public repository is a spec of its own, `public-repository`. It starts only after all tickets of `ui-kit-foundation` are done. The workflows of this spec find out themselves whether the repository is public, so that the move changes none of them.
 
 ## Intent and success
 
-The owner asked for "membuat pipeline CI dan security (lint, code duplicataion, code complexity, unused/ dead code, osv, semgrep, atau lain nya lo coba research)", with the tests split "menjadi beberapa test runner agar berjalan pararel". He also asked to "audit juga setting dan config repo ini di github untuk kesiapan menjadi public repo".
+The owner asked for "membuat pipeline CI dan security (lint, code duplicataion, code complexity, unused/ dead code, osv, semgrep, atau lain nya lo coba research)", with the tests split "menjadi beberapa test runner agar berjalan pararel". He also asked to "audit juga setting dan config repo ini di github untuk kesiapan menjadi public repo". The settings that can be made now are R31, and the others belong to `public-repository`.
 
 The purpose below was put to him, and he went on without changing it. Other people may use the kit for free in their own applications, and may send issues and pull requests.
 
@@ -31,9 +31,9 @@ The purpose below was put to him, and he went on without changing it. Other peop
 - **SC2** A trial pull request that adds a made-up secret turns "Security Gate" red, and the log does not show the value.
 - **SC3** A trial pull request that adds a dependency version with a published vulnerability turns "Security Gate" red.
 - **SC4** While the repository is private, "CI Gate" answers at most 30 minutes after the start of the run. Three runs in a row show it, each for a pull request that changes `design/`, with the caches of `main` in place.
-- **SC5** Once the repository is public, "CI Gate" answers at most 10 minutes after the start, shown in the same way.
-- **SC6** On the day of the move, Gitleaks reports nothing over the whole new history. No commit holds the owner's private e-mail address. OSV-Scanner reports nothing that is not accepted in writing.
-- **SC7** In the public repository, GitHub blocks the merge of a pull request with a red gate. Only the bypass of the admin can still merge it.
+- **SC5** Once the repository is public, "CI Gate" answers at most 10 minutes after the start, shown in the same way. Withdrawn (2027-01-01: moved to the spec `public-repository`, SC1).
+- **SC6** On the day of the move, Gitleaks reports nothing over the whole new history. No commit holds the owner's private e-mail address. OSV-Scanner reports nothing that is not accepted in writing. Withdrawn (2027-01-01: moved to the spec `public-repository`, SC2).
+- **SC7** In the public repository, GitHub blocks the merge of a pull request with a red gate. Only the bypass of the admin can still merge it. Withdrawn (2027-01-01: moved to the spec `public-repository`, SC3).
 
 ## Goals, non-goals, anti-goals
 
@@ -53,13 +53,14 @@ The purpose below was put to him, and he went on without changing it. Other peop
 - **R2** `bun run check --only <check>` runs one check, named as its file without `.ts`. With `--shard <i>/<n>` it runs one of `n` shares of that check. Without these options the command works as before.
   - Given `--only 24-web-browser --shard 2/4`, then the same tests run on a person's machine and on GitHub.
   - Given a check that does not exist, a check that cannot be split, or a share outside `1/n` to `n/n`, then the command ends with 2 and names the fault.
+  - Given `--only` together with a part or with `--join`, then the command ends with 2 too.
 - **R3** These four checks can be split: `23-web-tests`, `24-web-browser`, `33-flutter-tests` and `43-rust-tests`. Each test belongs to exactly one share, and a sweep belongs to one share as a whole.
 - **R4** `bun run check [part…] --join <folder>` merges the records that the shares wrote below `build/cases/` and `build/sweeps/`. Then it runs the checks that read them: `29-web-cases`, `29-web-coverage`, `38-flutter-cases`, `39-flutter-coverage`, `48-rust-cases`, `49-rust-coverage` and `49-rust-sweeps`. With parts named, it runs only the checks of those parts.
   - Given a case that no share recorded, then the join fails and names the case.
   - Given a case that two shares recorded with different results, then the failed result counts.
 - **R5** The check has a fifth part, `quality`, which holds the gates of R15 to R18. `bun run check` runs it with the other four, and `bun run check quality` runs it alone.
   - Two tools keep their present checks: Clippy counts complexity in `42-rust-clippy`, and `flutter analyze` reads flutter_lints in `32-flutter-analyze`.
-- **R6** With `PICKMAN_EVERY_TOOL=1` in the environment, a test fails when the tool or the package that it needs is missing. Every job of CI sets it. Without it the test is skipped, as today.
+- **R6** With `PICKMAN_EVERY_TOOL=1` in the environment, a test fails when the tool or the package that it needs is missing. Every job of `ci.yml` sets it. Without it the test is skipped, as today.
   - This holds for `testNeeding` and for the test in `tools/repository/design-md.test.ts` that needs `@google/design.md`.
   - A test for another system or another browser is still skipped.
 
@@ -78,7 +79,7 @@ The purpose below was put to him, and he went on without changing it. Other peop
   - A skipped job counts as passed only when Plan said that it need not run.
   - A failed or cancelled job turns the gate red.
   - The join names the parts whose tests Plan selected, so that it asks for no record of another platform.
-- **R10** One file assigns each check to one job. A check that the file does not name runs in a job of its own called Rest. A test refuses a check that stands in two jobs.
+- **R10** One file assigns each check to one job, by its name or by its part. A check that the file does not name runs in a job of its own called Rest. A test refuses a check that stands in two jobs.
 - **R11** A push to `main` runs Static and compiles the Rust workspace with its tests. It does not run the tests again. It saves the caches that pull requests read. `pictures-egui.yml` stays as it is: it runs the part `rust` on Windows for `main`, the only run of the Rust tests on that system.
 - **R12** A run by hand runs everything, on the chosen branch.
 - **R13** A pull request that runs everything uses at most 130 billed Linux minutes over both workflows while the repository is private.
@@ -110,17 +111,16 @@ What exists on the day a gate starts does not block. jscpd and knip record it in
   - A scanner that read nothing fails its job. Each job checks that the tool names what it was given: the three lock files, the workflow files or the commits.
 - **R21** OSV-Scanner reads `bun.lock`, `flutter/gallery/pubspec.lock` and `rust/Cargo.lock`. A published vulnerability fails.
   - It runs for a pull request or a push that changes one of these files, a package manifest, its own configuration or `security.yml`. It also runs on every Saturday and by hand.
-  - An accepted advisory names its id, the reason and the date on which somebody looks at it again. After that date it fails.
+  - An accepted advisory names its id, the reason and the date on which somebody looks at it again. After that date it fails. The first ones get the date 2027-07-01.
 - **R22** cargo-deny fails for a crate with a licence outside the list under Constraints, for a source other than crates.io and for a yanked version. It runs when R21 does. It does not read advisories, so that only one list of accepted advisories exists.
 - **R23** Gitleaks reads the whole tree, and the commits that a pull request adds. A finding fails, and the log never shows the value.
 - **R24** zizmor and actionlint read every workflow file on every run. A finding fails.
 - **R25** Semgrep reads TypeScript and Rust. In a pull request, only a finding that the base does not have fails. For `main`, on Saturday and by hand it reports everything and fails for none.
 - **R26** CodeQL reads TypeScript, Rust and the workflows, as soon as the repository is public. While it is private the job is skipped, and the gate accepts that only then.
   - The job fails when the analysis breaks down.
-  - A new error, or a new security alert of the level high or critical, blocks the merge through the ruleset for `main`.
-  - After the first four Saturday runs with CodeQL, the owner decides whether Semgrep stays.
+  - What a finding of CodeQL blocks is settled by a ruleset, which only a public repository can have: R9 of `public-repository`.
 - **R27** Dependabot reads the dependencies of Bun, Cargo, Pub and GitHub Actions every Saturday. Minor and patch updates of one ecosystem come in one pull request. A version is at least 3 days old, unless it mends a vulnerability.
-  - While the repository is private, it opens pull requests only for vulnerabilities, with `open-pull-requests-limit: 0`. The limit becomes 5 once the repository is public.
+  - While the repository is private, it opens pull requests only for vulnerabilities, with `open-pull-requests-limit: 0`. The move raises the limit.
   - It leaves out `svelte`, `svelte-oldest`, `@playwright/test` and `typescript`, because `versions.json` or a patch has to change with them. R21 still reports a vulnerability in them.
 - **R28** No workflow uses a secret or the event `pull_request_target`. The token of each workflow is `contents: read`. Only the CodeQL job also gets `security-events: write`. Every action is pinned to a commit, and every downloaded tool is compared with a SHA-256.
 
@@ -132,15 +132,15 @@ What exists on the day a gate starts does not block. jscpd and knip record it in
 
 ### The move to a public repository
 
-These start only when every ticket of `ui-kit-foundation` is done and no pull request is open.
+These requirements are withdrawn here and live on in the spec `public-repository`.
 
-- **R32** The kit is under the MIT licence: the six `LICENSE` files, the licence fields of every manifest, and every text that says "private" or "All rights reserved" about the kit.
-- **R33** `THIRD_PARTY_NOTICES.md` also holds the notices of beui-native and of the files that Flutter's template brought.
-- **R34** The repository has `README.md`, `SECURITY.md`, `CONTRIBUTING.md`, forms for a fault and for a wish, and a template for pull requests. `SECURITY.md` points to GitHub's private vulnerability reporting and names no e-mail address.
-- **R35** What tools and tests read below `docs/specs/2026-12-26-ui-kit-foundation/contracts/` and `mockups/` stands in `design/approved/`. No tracked file outside `docs/specs/` names a path below `docs/specs/`. The decision records stay, and name their spec by its id without a path.
-- **R36** The public repository holds the history of `main` and the version tags, rewritten. Every author and committer address of the owner is his GitHub noreply address. No commit holds `docs/specs/`.
-- **R37** The public repository is a new one called `alfin-efendy/pickman`. The present one is renamed to `alfin-efendy/pickman-archive` first, and stays private. It is set to read-only once the new one is public.
-- **R38** The settings of the table "Once public" under Design are in place.
+- **R32** The kit is under the MIT licence: the six `LICENSE` files, the licence fields of every manifest, and every text that says "private" or "All rights reserved" about the kit. Withdrawn (2027-01-01: moved to the spec `public-repository`, R1).
+- **R33** `THIRD_PARTY_NOTICES.md` also holds the notices of beui-native and of the files that Flutter's template brought. Withdrawn (2027-01-01: moved to the spec `public-repository`, R2).
+- **R34** The repository has `README.md`, `SECURITY.md`, `CONTRIBUTING.md`, forms for a fault and for a wish, and a template for pull requests. `SECURITY.md` points to GitHub's private vulnerability reporting and names no e-mail address. Withdrawn (2027-01-01: moved to the spec `public-repository`, R3).
+- **R35** What tools and tests read below `docs/specs/2026-12-26-ui-kit-foundation/contracts/` and `mockups/` stands in `design/approved/`. No tracked file outside `docs/specs/` names a path below `docs/specs/`. The decision records stay, and name their spec by its id without a path. Withdrawn (2027-01-01: moved to the spec `public-repository`, R4).
+- **R36** The public repository holds the history of `main` and the version tags, rewritten. Every author and committer address of the owner is his GitHub noreply address. No commit holds `docs/specs/`. Withdrawn (2027-01-01: moved to the spec `public-repository`, R5).
+- **R37** The public repository is a new one called `alfin-efendy/pickman`. The present one is renamed to `alfin-efendy/pickman-archive` first, and stays private. It is set to read-only once the new one is public. Withdrawn (2027-01-01: moved to the spec `public-repository`, R6).
+- **R38** The settings of the table "Once public" under Design are in place. Withdrawn (2027-01-01: moved to the spec `public-repository`, R7).
 
 ## Current state
 
@@ -174,11 +174,10 @@ These start only when every ticket of `ui-kit-foundation` is done and no pull re
 - Caches hold at most 10 GB.
 - The Linux jobs run on `ubuntu-24.04`, where the accepted pictures were made.
 - Bun stays the only JavaScript runtime. Each Linux job takes the Node of the image away before it runs a check.
-- No version of a tool stands in a workflow file. `versions.json` holds them, with the SHA-256 of each download.
+- No version of a tool stands in a workflow file. `versions.json` holds them, with the SHA-256 of each tool below. Bun and Flutter are compared with the lists that their makers publish, as today.
 - The rules of Semgrep may not be passed on, so the repository holds none of them. The job loads `p/default`, `p/typescript` and `p/rust` when it runs, with `--metrics=off` and without the rule `detect-non-literal-regexp`.
 - Allowed licences of crates: `MIT`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`, `BSD-2-Clause`, `BSD-3-Clause`, `BSL-1.0`, `ISC`, `OFL-1.1`, `Ubuntu-font-1.0`, `Unicode-3.0`, `Unlicense`, `Zlib`, `0BSD`. A crate with a choice of licences passes when one choice is on the list. The four crates of the kit are left out of this check.
 - Product code means every tracked source file except generated files, tests, `docs/` and `design/`. Generated files are those that `.gitattributes` marks. Galleries and `tools/` are product code.
-- The noreply address is `9900492+alfin-efendy@users.noreply.github.com`.
 - Tools that run only on Linux runners, with the SHA-256 of their release files:
 
   | Tool | Version | File | SHA-256 |
@@ -228,7 +227,7 @@ No user interface, API contract or stored data is part of this work.
 | Rest | checks that nobody assigned; only when there are any | all |
 | CI Gate | the results of all jobs, then the join of R4 | Bun |
 
-The first version has one share for every job except Browser, which has two. The printed seconds of R1 then decide. While private, the numbers of shares are the smallest that keep SC4 and R13. Once public, they are the smallest that keep SC5.
+The first version has one share for every job except Browser, which has two. The printed seconds of R1 then decide. While private, the numbers of shares are the smallest that keep SC4 and R13. The numbers for a public repository are worked out from the same seconds, for an answer within 10 minutes. `public-repository` measures them and sets the final ones.
 
 ### The jobs of `security.yml`
 
@@ -283,31 +282,7 @@ Now, in the private repository:
 | Projects | on | off |
 | Default token, and workflows approve pull requests | read, no | unchanged |
 
-Once public, in the new repository, all of the above and:
-
-| Setting | Wanted |
-|---|---|
-| Runs of pull requests from outside | wait for approval, for all external contributors |
-| Secret scanning and push protection | on |
-| Private vulnerability reporting | on |
-| Ruleset for `main` | a pull request without a required review; "CI Gate" and "Security Gate" on an up-to-date branch; no force push; no deletion; the code scanning results of CodeQL, for errors and for security alerts that are high or higher. The role admin may pass it |
-| Ruleset for the tags `v*` and `svelte-v*` | no change and no deletion, for everybody |
-| Dependabot version updates | on, at most 5 open pull requests for each ecosystem |
-| Issues | on |
-| Description and topics | filled |
-
-### The move, step by step
-
-1. The owner checks that two-factor authentication is on for his account. He also switches on "Keep my email addresses private" and "Block command line pushes that expose my email".
-2. One pull request in the present repository does R32 to R35.
-3. In a fresh clone outside every checkout, `git-filter-repo` rewrites `main` and the tags (R36). No other branch is kept.
-4. That clone is checked: Gitleaks over every commit, a search for the private address in every commit and file, and a complete `bun run check` on Linux. The owner reads the list of files in the history.
-5. Every existing clone and worktree, on every machine, gets the address of `pickman-archive` or is deleted.
-6. The present repository is renamed to `pickman-archive`. The new `pickman` is created as private with Actions off, and `main` and the tags are pushed to it.
-7. The owner looks at it, and says yes. It becomes public, and the settings are made at once, before Actions is switched on.
-8. A first pull request runs both gates. Then the two rulesets are made, because GitHub offers only checks that have run.
-
-Steps 5 to 8 need the yes of the owner for each step.
+The settings of the public repository, and the steps of the move, stand in `public-repository`.
 
 ## Behaviour, edge cases and errors
 
@@ -323,9 +298,6 @@ Steps 5 to 8 need the yes of the owner for each step.
 - A limit of R16 cannot be kept without harm. The function gets a comment with the reason, and the reviewer decides.
 - A tool finds a use that it cannot see, such as a file that is found by its folder. The configuration names the folder as an entry, not each file.
 - A test passes on a fast machine and fails on a runner. It is a fault of the test or the code, and is mended. A retry is not the answer.
-- An old clone pushes to the address of the public repository. That would publish the old history. Step 5 of the move prevents it, and the blocked address is the second barrier.
-- The release pushes a commit to `main` without a pull request. The ruleset lets the owner do it, and so lets him do any direct push. He uses it for releases only.
-- A rewritten commit has another hash. Hashes in old texts point to `pickman-archive`.
 
 ## Testing decisions
 
@@ -344,17 +316,19 @@ Steps 5 to 8 need the yes of the owner for each step.
 3. R29 and R30, then `security.yml` and Dependabot.
 4. The part `quality`, one gate at a time, each with its recorded findings.
 5. The settings "Now".
-6. The move, after the last ticket of `ui-kit-foundation`.
 
-To go back, restore `check.yml` from the history and disable the new workflow. The options of the check harm nothing when unused. The move can be undone until step 7. After that, anybody may have a copy.
+To go back, restore `check.yml` from the history and disable the new workflow. The options of the check harm nothing when unused.
 
-This spec replaces three statements of `ui-kit-foundation`, whose approved text stays as it is:
+This spec replaces two statements of `ui-kit-foundation`, whose approved text stays as it is:
 
-- D61, that the repository stays private;
 - the part of D72 that runs the whole check on `main`;
 - 5.46.4 as the oldest Svelte.
 
+Ticket 95 of that epic waits for the workflow `check` on `main`. A run of `ci.yml` that is started by hand on `main` takes its place (R12).
+
 ## Decision log
+
+D1 to D3, D12 to D15 and D30 to D34 are about the move. They stand here because they were decided here, and `public-repository` repeats them.
 
 | # | Decision | Options | Recommended | Decided by |
 |---|---|---|---|---|
@@ -397,6 +371,9 @@ This spec replaces three statements of `ui-kit-foundation`, whose approved text 
 | D37 | Dependabot leaves out Svelte, Playwright and TypeScript | leave out, include | leave out: its pull request would always fail | agent's call |
 | D38 | Semgrep only reports for `main` | report, fail | report: the pull request has blocked already | agent's call |
 | D39 | `pictures-egui.yml` still runs the whole part `rust` for `main` | whole part, pictures only | whole part: no other run tests Rust on Windows, and the costs already include it | agent's call |
+| D40 | The move to a public repository is a spec of its own | two specs, one spec | two: the CI and the gates can be finished now, and the move waits for 31 other tickets | user: "Pisah jadi dua spec" |
+| D41 | `--only` stands alone | alone, together with a part | alone: a check already belongs to one part | agent's call |
+| D42 | An accepted advisory is looked at again after six months | 3, 6 or 12 months | 6: an unmaintained crate seldom changes sooner | agent's call |
 
 ## Left to the builder
 
@@ -411,7 +388,7 @@ This spec replaces three statements of `ui-kit-foundation`, whose approved text 
 - Publishing to a registry, a website, and GitHub Releases.
 - A rule for test coverage in percent. The contracts already say which cases must pass.
 - Windows and macOS runs of the web and Flutter tests.
-- Where specs written after the move are kept.
+- The move to a public repository, which is the spec `public-repository`.
 - Cleaning up the recorded findings. Each ticket that touches such code may do it.
 
 ## Open questions
@@ -421,5 +398,6 @@ None.
 ## Links
 
 - Research notes: [pickman-check.md](research/pickman-check.md), [baseline.md](research/baseline.md), [tools.md](research/tools.md), [github-public.md](research/github-public.md), [exposure.md](research/exposure.md), [ryuzi.md](research/ryuzi.md)
+- The spec that was taken out of this one: `docs/specs/2027-01-01-public-repository/spec.md`
 - The spec that this one changes in part: `docs/specs/2026-12-26-ui-kit-foundation/spec.md`
 - Published copy: none
