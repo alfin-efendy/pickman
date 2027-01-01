@@ -58,8 +58,8 @@ describe("the five packages and the three galleries", () => {
 describe("@pickman/svelte", () => {
   const manifest = () => JSON.parse(read("web/svelte/package.json"))
 
-  test("asks for svelte as a peer, from 5.46.4", () => {
-    expect(manifest().peerDependencies).toEqual({ svelte: "^5.46.4" })
+  test("asks for svelte as a peer, from 5.55.7", () => {
+    expect(manifest().peerDependencies).toEqual({ svelte: "^5.55.7" })
   })
 
   test("pulls nothing into an application", () => {
