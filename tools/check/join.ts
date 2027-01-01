@@ -5,9 +5,9 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
 
-const KINDS = ["cases", "sweeps"]
+import type { CaseRecord } from "./records"
 
-type CaseRecord = { name: string; result: "passed" | "failed" | "left out"; reason?: string }
+const KINDS = ["cases", "sweeps"]
 
 /** What a share wrote of the cases of one component, or of one sweep. */
 type Written = {

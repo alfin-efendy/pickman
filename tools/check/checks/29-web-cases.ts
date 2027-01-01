@@ -7,12 +7,11 @@ import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 
 import { isBuilt, type Contract } from "../../contracts/types"
+import { casesAt } from "../records"
 import type { CheckInput, CheckResult, Failure } from "../types"
 
 export const part = "web"
 export const records = "reads"
-
-type CaseRecord = { name: string; result: "passed" | "failed" | "left out"; reason?: string }
 
 const load = (path: string): unknown => JSON.parse(readFileSync(path, "utf8")) as unknown
 
@@ -28,7 +27,7 @@ export function run(input: CheckInput): CheckResult {
     if (!isBuilt(contract, "web")) continue
     const ran = sveltes.map((svelte) => {
       const written = join(input.root, "build", "cases", "web", `svelte-${svelte}`, file)
-      return existsSync(written) ? (load(written) as { cases: CaseRecord[] }).cases : []
+      return casesAt(written)
     })
     for (const { it } of contract.cases) {
       const said = `${contract.name} "${it}"`

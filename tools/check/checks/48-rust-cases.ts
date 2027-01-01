@@ -6,12 +6,11 @@ import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 
 import { isBuilt, type Contract } from "../../contracts/types"
+import { casesAt } from "../records"
 import type { CheckInput, CheckResult, Failure } from "../types"
 
 export const part = "rust"
 export const records = "reads"
-
-type CaseRecord = { name: string; result: "passed" | "failed" | "left out"; reason?: string }
 
 const load = (path: string): unknown => JSON.parse(readFileSync(path, "utf8")) as unknown
 
@@ -24,7 +23,7 @@ export function run(input: CheckInput): CheckResult {
     const contract = load(join(contracts, file)) as Contract
     if (!isBuilt(contract, "egui")) continue
     const written = join(input.root, "build", "cases", "egui", file)
-    const ran = existsSync(written) ? (load(written) as { cases: CaseRecord[] }).cases : []
+    const ran = casesAt(written)
     for (const { it } of contract.cases) {
       const one = ran.find(({ name }) => name === it)
       if (one === undefined || one.result === "failed") {
