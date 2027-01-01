@@ -2,7 +2,7 @@
 id: ui-kit-foundation/62
 type: story
 title: "Popover in egui"
-status: ready-for-agent
+status: done
 blocked_by: [35]
 covers: [R18, R19, R20]
 areas: [egui/popover, egui/shared/panel, egui/behavior/presence, egui/behavior/placement, egui/sweeps/leaks]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/5"
 ---
 
 # 62: Popover in egui

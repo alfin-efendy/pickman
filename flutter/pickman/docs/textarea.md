@@ -10,15 +10,33 @@ Several lines of text.
 
 ### Svelte
 
-Not built yet.
+Write `import { Textarea } from "@pickman/svelte/textarea"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Textarea label="Instructions for every session" bind:value={instructions} />
+```
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmTextarea(
+  label: 'Instructions for every session',
+  value: instructions,
+  onValueChange: (value) => setState(() => instructions = value),
+);
+```
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Textarea;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Textarea::new(&mut instructions)
+    .label("Instructions for every session")
+    .show(ui);
+```
 
 ## Parts
 
@@ -67,6 +85,7 @@ As high as its rows and the padding. The focus line shows whenever it has the fo
 
 | Property | Value |
 |---|---|
+| Width | 1 |
 | Colour | `color.foreground` |
 
 ### `selection`
@@ -101,6 +120,7 @@ Behind the selected text.
 - A screen reader announces it as `textbox`, by its `label`.
 - A screen reader announces the states invalid, required and disabled.
 - Its look changes in the states hover, focus, error and disabled.
+- Its press area is at least 24 by 24 (web and egui) and 48 by 48 (Flutter).
 
 | Key | What it does | Platforms |
 |---|---|---|
@@ -124,10 +144,14 @@ Behind the selected text.
 ## Differences between platforms
 
 - **web**: On devices whose main pointer is a finger, the text is 16 on a line of 24, also with `mono`, because Safari on iOS zooms the page for smaller text.
+- **web**: A browser draws its own caret, whose height it chooses. The kit gives it only the colour, and not the width of the part `caret`. Whether a field with `readOnly` shows one is up to the browser too.
 - **Flutter**: Flutter has no text field outside Material and Cupertino, so the kit builds it on `EditableText`: tap, double tap and long press, two handles, and a toolbar with "Cut", "Copy", "Paste" and "Select all". A magnifier is left out.
 - **Flutter**: The toolbar shows only what can act: "Copy" and "Select all" while `readOnly`, neither "Cut" nor "Copy" for a password, and no "Paste" with an empty clipboard.
+- **Flutter**: The handles and the toolbar need an `Overlay` above the field, which a Navigator brings, and so does `Overlay.wrap`. Without one they do not come, and a development build says so.
 - **Flutter**: On iOS the kit uses the system's own menu through `SystemContextMenu`. A read-only field gets the kit's toolbar there too, because the system has no menu for it.
 - **Flutter**: The handles and the toolbar have the values of the parts `handle`, `toolbar` and `toolbarItem` of Input.
+- **Flutter**: The keyboard of a phone begins a text with a small letter. On the web the browser asks it for a capital one, where the text is prose.
+- **egui**: The caret is a little higher than its line, because egui makes it so.
 
 ## Wording
 

@@ -10,15 +10,67 @@ A small panel with controls that belong to its trigger.
 
 ### Svelte
 
-Not built yet.
+Write `import { Popover, PopoverTrigger, PopoverContent } from "@pickman/svelte/popover"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Popover bind:open label="Settings">
+  <PopoverTrigger><Button label="Settings" /></PopoverTrigger>
+  <PopoverContent>
+    <div style="display: flex; gap: var(--pm-space-s8)">
+      <Button label="Reset" variant="outline" size="sm" />
+      <Button label="Apply" size="sm" onPress={() => (open = false)} />
+    </div>
+  </PopoverContent>
+</Popover>
+```
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmPopover(
+  open: open,
+  onOpenChange: (value) => setState(() => open = value),
+  trigger: const PmButton(label: 'Settings'),
+  label: 'Settings',
+  content: const Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 8,
+    children: [
+      Flexible(
+        child: PmButton(
+          label: 'Reset',
+          variant: PmButtonVariant.outline,
+          size: PmButtonSize.sm,
+        ),
+      ),
+      Flexible(
+        child: PmButton(label: 'Apply', size: PmButtonSize.sm),
+      ),
+    ],
+  ),
+);
+```
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Popover;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Popover::new("Settings")
+    .open(&mut open)
+    .trigger(|ui| {
+        Button::new("Settings").show(ui);
+    })
+    .show(ui, |ui| {
+        ui.horizontal(|ui| {
+            let reset = Button::new("Reset").variant(ButtonVariant::Outline);
+            reset.size(ButtonSize::Sm).show(ui);
+            Button::new("Apply").size(ButtonSize::Sm).show(ui);
+        });
+    });
+```
 
 ## Parts
 
@@ -41,6 +93,7 @@ It grows from the corner nearest to the trigger. Its movement counts away from t
 | Corner radius | `radius.panel` |
 | Fill | `color.background` |
 | Line | `color.border` |
+| Line width | 1 |
 | Shadow | `shadow.panel` |
 
 ## Options
@@ -100,7 +153,10 @@ It grows from the corner nearest to the trigger. Its movement counts away from t
 
 ## Differences between platforms
 
-None, apart from what the tables above say about single platforms.
+- **web**: Where the window has no room for the panel on either side of its trigger, a panel beside it gets narrower and stays 8 from the trigger. In Flutter and egui it keeps its width and covers a piece of the trigger.
+- **web**: The panel is as wide as its content. An Input, a Textarea or an Input Group in it is 208 wide where the application gives it no width, and the texts of a Field can make the panel wider. In Flutter and egui each of these gives the panel all the width that it may have, 320, and so does a Card, an Item, a Separator or Tabs.
+- **Flutter**: A press outside only closes the panel. On the web and in egui it also does what it was meant for, such as pressing a Button.
+- **egui**: A panel whose text wraps is as wide as its longest line. On the web and in Flutter it is 320 wide.
 
 ## Wording
 

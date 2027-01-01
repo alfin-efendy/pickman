@@ -1,6 +1,8 @@
 // Trial pages for the sweep without JavaScript: each has a text that only a script brings.
 
-import { missingWithoutScripts } from "./plain"
+import { bundle } from "../runner/bundle"
+import { onServer } from "./on-server"
+import { missingWithoutScripts, type Server } from "./plain"
 import { clips, holds, lies, row, stands } from "./trial/pill"
 import { expect, test } from "./trial/trial"
 
@@ -139,6 +141,34 @@ test.describe("without JavaScript the sweep misses", () => {
         ...inBoth('the name "Loading" is not there without JavaScript'),
       ].sort((one, other) => Number(one.endsWith("dark")) - Number(other.endsWith("dark"))),
     )
+  })
+
+  test("a text that only a server with the oldest Svelte leaves to a script", async ({
+    browser,
+    trial,
+    render,
+  }) => {
+    const exhibit = trial({})
+    exhibit.asked = { ...exhibit.asked, component: "field" }
+    expect(await missingWithoutScripts(browser, exhibit, render)).toEqual([])
+    const oldest: Server = {
+      ...(await onServer<typeof import("./trial/server")>("tests/sweeps/trial/server.ts", "oldest")),
+      bundle: await bundle("tests/sweeps/trial/page.ts", "oldest"),
+    }
+    expect(await missingWithoutScripts(browser, exhibit, render, oldest)).toEqual(
+      inBoth('the text "kestrel-3" is not there without JavaScript').map(
+        (fault) => `${fault}, with the oldest Svelte`,
+      ),
+    )
+    // What is wrong with both is named once.
+    const start = (root: HTMLElement) => void (root.querySelector("p")!.textContent = "Settings")
+    expect(await missingWithoutScripts(browser, trial({ html: "<p></p>", start }), render, oldest)).toEqual(
+      inBoth('the text "Settings" is not there without JavaScript'),
+    )
+    const breaks = () => Promise.reject(new Error("window is not defined"))
+    expect(await missingWithoutScripts(browser, trial({}), render, { ...oldest, render: breaks })).toEqual([
+      "a server cannot render it: window is not defined, with the oldest Svelte",
+    ])
   })
 
   test("all of an example that a server cannot render", async ({ browser, trial }) => {

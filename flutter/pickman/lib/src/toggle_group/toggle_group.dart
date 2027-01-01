@@ -180,95 +180,98 @@ class _PmToggleGroupState extends State<PmToggleGroup> {
       alignment: AlignmentDirectional.centerStart,
       widthFactor: 1,
       heightFactor: 1,
-      child: LabelNameBuilder(
-        control: widget.focusNode,
-        builder: (context, label) => Semantics.fromProperties(
-          container: true,
-          explicitChildNodes: true,
-          properties: SemanticsProperties(
-            role: multiple ? null : SemanticsRole.radioGroup,
-            label: label ?? name,
-            hint: field.hint,
-            enabled: !isDisabled,
-            isRequired: field.required ? true : null,
-            validationResult: field.validation,
-          ),
-          child: GroupFocus(
-            entries: entries,
-            direction: GroupDirection.row,
-            chosen: chosen,
-            remembers: multiple,
-            focusNode: widget.focusNode,
-            onMove: multiple ? (_) {} : _choose,
-            builder: (context, group) => Opacity(
-              opacity: look.listOpacity(
-                // A Field dims all that stands in it.
-                states: {if (disabled && !field.disabled) LookState.disabled},
-              ),
-              child: Part(
-                'list',
-                child: Surface(
-                  radius: look.listRadius(),
-                  fill: look.listFill(),
-                  child: ScrollRow(
-                    places: _places,
-                    inView: group.inView,
-                    share: stretch,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: look.listPaddingX(),
-                      vertical: look.listPaddingY(),
-                    ),
+      child: TakesFieldLabel(
+        child: LabelNameBuilder(
+          control: widget.focusNode,
+          builder: (context, label) => Semantics.fromProperties(
+            container: true,
+            explicitChildNodes: true,
+            properties: SemanticsProperties(
+              role: multiple ? null : SemanticsRole.radioGroup,
+              label: label ?? name,
+              hint: field.hint,
+              enabled: !isDisabled,
+              isRequired: field.required ? true : null,
+              validationResult: field.validation,
+            ),
+            child: GroupFocus(
+              entries: entries,
+              direction: GroupDirection.row,
+              chosen: chosen,
+              remembers: multiple,
+              focusNode: widget.focusNode,
+              onMove: multiple ? (_) {} : _choose,
+              builder: (context, group) => Opacity(
+                opacity: look.listOpacity(
+                  // A Field dims all that stands in it.
+                  states: {if (disabled && !field.disabled) LookState.disabled},
+                ),
+                child: Part(
+                  'list',
+                  child: Surface(
                     radius: look.listRadius(),
-                    reach: (look.pressArea() - look.itemHeight()) / 2,
-                    ringRadius: look.itemRadius(),
-                    ringWidth: look.itemRingWidth(),
-                    ringGap: look.itemRingGap(),
-                    child: Stack(
-                      children: [
-                        _row(
-                          look,
-                          entries,
-                          (index, id) => _item(
+                    fill: look.listFill(),
+                    child: ScrollRow(
+                      places: _places,
+                      inView: group.inView,
+                      share: stretch,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: look.listPaddingX(),
+                        vertical: look.listPaddingY(),
+                      ),
+                      radius: look.listRadius(),
+                      reach: (look.pressArea() - look.itemHeight()) / 2,
+                      ringRadius: look.itemRadius(),
+                      ringWidth: look.itemRingWidth(),
+                      ringGap: look.itemRingGap(),
+                      child: Stack(
+                        children: [
+                          _row(
                             look,
-                            index,
-                            id,
-                            isChosen: chosen.contains(id),
-                            isDisabled: isDisabled,
-                            focusNode: group.nodes[id]!,
+                            entries,
+                            (index, id) => _item(
+                              look,
+                              index,
+                              id,
+                              isChosen: chosen.contains(id),
+                              isDisabled: isDisabled,
+                              focusNode: group.nodes[id]!,
+                            ),
                           ),
-                        ),
-                        if (!multiple)
-                          Positioned.fill(
-                            child: Part(
-                              'pill',
-                              child: Pill(
-                                places: _places,
-                                at: chosen.firstOrNull,
-                                radius: look.pillRadius(),
-                                fill: look.pillFill(),
-                                line: look.pillLine(),
-                                lineWidth: look.pillLineWidth(),
-                                opacity: chosenAt == null
-                                    ? 1
-                                    : _dimmed(look, chosenAt, isDisabled),
-                                ground: look.listFill(),
-                                spring: ToggleGroupLook.pillXMotion.transition!,
-                                fade: ToggleGroupLook
-                                    .pillOpacityMotion
-                                    .transition,
-                                child: Part(
-                                  'chosenText',
-                                  child: _row(
-                                    look,
-                                    entries,
-                                    (index, id) =>
-                                        _chosenText(look, items[index], id),
+                          if (!multiple)
+                            Positioned.fill(
+                              child: Part(
+                                'pill',
+                                child: Pill(
+                                  places: _places,
+                                  at: chosen.firstOrNull,
+                                  radius: look.pillRadius(),
+                                  fill: look.pillFill(),
+                                  line: look.pillLine(),
+                                  lineWidth: look.pillLineWidth(),
+                                  opacity: chosenAt == null
+                                      ? 1
+                                      : _dimmed(look, chosenAt, isDisabled),
+                                  ground: look.listFill(),
+                                  spring:
+                                      ToggleGroupLook.pillXMotion.transition!,
+                                  fade: ToggleGroupLook
+                                      .pillOpacityMotion
+                                      .transition,
+                                  child: Part(
+                                    'chosenText',
+                                    child: _row(
+                                      look,
+                                      entries,
+                                      (index, id) =>
+                                          _chosenText(look, items[index], id),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

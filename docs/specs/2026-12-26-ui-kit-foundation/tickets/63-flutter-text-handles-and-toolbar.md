@@ -2,7 +2,7 @@
 id: ui-kit-foundation/63
 type: story
 title: "Text in a Flutter field can be selected, cut, copied and pasted by touch"
-status: ready-for-agent
+status: done
 blocked_by: [55, 61]
 covers: [R18, R20, R21, R22]
 areas: [flutter/shared/text-selection]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/5"
 ---
 
 # 63: Text in a Flutter field can be selected, cut, copied and pasted by touch

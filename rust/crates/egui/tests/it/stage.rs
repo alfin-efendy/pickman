@@ -6,12 +6,13 @@ use core::num::NonZeroUsize;
 use core::time::Duration;
 use std::sync::Arc;
 
-use egui::accesskit::{Node, NodeId, Role};
+use egui::accesskit::{Live, Node, NodeId, Role};
 use egui::emath::TSTransform;
-use egui::epaint::{ClippedShape, ColorMode, RectShape, TextShape};
+use egui::epaint::{ClippedShape, ColorMode, MarginF32, RectShape, TextShape};
 use egui::{
-    Color32, Context, Event, Galley, Id, Key, Modifiers, OutputCommand, PointerButton, Pos2, RawInput, Rect,
-    Shape, Stroke, Ui, UiBuilder, Vec2, ViewportId, pos2, vec2,
+    Color32, Context, CornerRadius, CursorIcon, Event, Galley, Id, Key, Modifiers, OutputCommand,
+    PointerButton, Pos2, RawInput, Rect, SafeAreaInsets, Shape, Stroke, Ui, UiBuilder, Vec2, ViewportId,
+    pos2, vec2,
 };
 use pickman_egui::shared::{drawn, record_parts};
 use pickman_egui::{Mode, Theme};
@@ -36,10 +37,14 @@ pub struct Stage<'a> {
     now: f64,
     is_active: bool,
     size: Vec2,
+    /// What a notch or a status bar takes of the window.
+    insets: MarginF32,
     shapes: Vec<ClippedShape>,
     nodes: Vec<(NodeId, Node)>,
     copied: Option<String>,
+    cursor: CursorIcon,
     asks: bool,
+    next: Duration,
 }
 
 /// A rectangle as it is seen: with the scale of what it stands in.
@@ -48,6 +53,8 @@ pub struct Seen {
     pub rect: Rect,
     /// As a screen draws it: never more than half of the shorter side.
     pub radius: f32,
+    /// That of each corner, as it was asked for.
+    pub corners: CornerRadius,
     pub fill: Color32,
     pub line: Stroke,
     /// Outside of this, nothing of it is seen.
@@ -72,6 +79,8 @@ pub struct SeenLine {
     pub points: Vec<Pos2>,
     pub width: f32,
     pub color: Color32,
+    /// Outside of this, nothing of it is seen.
+    pub clip: Rect,
 }
 
 impl SeenLine {
@@ -88,26 +97,34 @@ impl<'a> Stage<'a> {
     }
 
     pub fn with(theme: &Theme, draw: impl FnMut(&mut Ui) + 'a) -> Self {
-        let ctx = Context::default();
-        ctx.enable_accesskit();
-        record_parts(&ctx);
-        theme.apply(&ctx);
-        let mut stage = Self {
-            ctx,
-            draw: Box::new(|_| ()),
-            now: 0.0,
-            is_active: true,
-            size: vec2(800.0, 600.0),
-            shapes: Vec::new(),
-            nodes: Vec::new(),
-            copied: None,
-            asks: false,
-        };
+        let mut stage = Self::unseen(theme, |_| ());
         // They bring the fonts.
         stage.rest();
         stage.draw = Box::new(draw);
         stage.rest();
         stage
+    }
+
+    /// The same before anything is drawn: its first `frame` is the very first one of the application.
+    pub fn unseen(theme: &Theme, draw: impl FnMut(&mut Ui) + 'a) -> Self {
+        let ctx = Context::default();
+        ctx.enable_accesskit();
+        record_parts(&ctx);
+        theme.apply(&ctx);
+        Self {
+            ctx,
+            draw: Box::new(draw),
+            now: 0.0,
+            is_active: true,
+            size: vec2(800.0, 600.0),
+            insets: MarginF32::ZERO,
+            shapes: Vec::new(),
+            nodes: Vec::new(),
+            copied: None,
+            cursor: CursorIcon::default(),
+            asks: false,
+            next: Duration::MAX,
+        }
     }
 
     /// Draws one frame, `ms` after the last one.
@@ -118,6 +135,7 @@ impl<'a> Stage<'a> {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
             events,
             focused: self.is_active,
+            safe_area_insets: Some(SafeAreaInsets(self.insets)),
             ..RawInput::default()
         };
         let draw = &mut self.draw;
@@ -125,7 +143,9 @@ impl<'a> Stage<'a> {
             ui.scope_builder(UiBuilder::new().max_rect(ROOM), |ui| draw(ui));
         });
         self.shapes = core::mem::take(&mut output.shapes);
-        self.asks = output.viewport_output[&ViewportId::ROOT].repaint_delay == Duration::ZERO;
+        self.next = output.viewport_output[&ViewportId::ROOT].repaint_delay;
+        self.asks = self.next == Duration::ZERO;
+        self.cursor = output.platform_output.cursor_icon;
         for command in &output.platform_output.commands {
             if let OutputCommand::CopyText(text) = command {
                 self.copied = Some(text.clone());
@@ -141,7 +161,18 @@ impl<'a> Stage<'a> {
 
     /// Makes the window as large as this.
     pub fn resize(&mut self, size: Vec2) {
+        self.size(size);
+        self.rest();
+    }
+
+    /// The same for the next frame, which is still to come.
+    pub fn size(&mut self, size: Vec2) {
         self.size = size;
+    }
+
+    /// Something of the device covers the edges of the window.
+    pub fn covers(&mut self, insets: MarginF32) {
+        self.insets = insets;
         self.rest();
     }
 
@@ -279,6 +310,39 @@ impl<'a> Stage<'a> {
         nodes
     }
 
+    /// What a screen reader comes by from the first node to the last: the role and the name of each one that says
+    /// something.
+    pub fn read(&self) -> Vec<(Role, String)> {
+        fn visit(nodes: &[(NodeId, Node)], id: NodeId, read: &mut Vec<(Role, String)>) {
+            let Some((_, node)) = nodes.iter().find(|(other, _)| *other == id) else {
+                return;
+            };
+            let name = node.label().or_else(|| node.value());
+            if let Some(name) = name.filter(|_| node.role() != Role::TextRun) {
+                read.push((node.role(), name.to_owned()));
+            }
+            for child in node.children() {
+                visit(nodes, *child, read);
+            }
+        }
+        let is_child = |id: &NodeId| self.nodes.iter().any(|(_, node)| node.children().contains(id));
+        let mut read = Vec::new();
+        for (root, _) in self.nodes.iter().filter(|(id, _)| !is_child(id)) {
+            visit(&self.nodes, *root, &mut read);
+        }
+        read
+    }
+
+    /// What a screen reader has said by itself: the text of each live node, in the order of the tree.
+    pub fn said(&self) -> Vec<(NodeId, String)> {
+        let said = [Role::Status, Role::Alert].map(|role| self.live(role)).concat();
+        let is_live = |id: &NodeId| {
+            let mut nodes = self.nodes.iter();
+            nodes.any(|(other, node)| other == id && node.live().is_some_and(|live| live != Live::Off))
+        };
+        said.into_iter().filter(|(id, _)| is_live(id)).collect()
+    }
+
     pub fn has_node(&self, id: NodeId) -> bool {
         self.nodes.iter().any(|(node, _)| *node == id)
     }
@@ -304,9 +368,19 @@ impl<'a> Stage<'a> {
         self.copied.as_deref()
     }
 
+    /// How the pointer looks.
+    pub fn cursor(&self) -> CursorIcon {
+        self.cursor
+    }
+
     /// Whether the last frame asks for no other one.
     pub fn is_at_rest(&self) -> bool {
         !self.asks
+    }
+
+    /// After how many milliseconds the last frame asks for another one, if it does.
+    pub fn next_frame(&self) -> Option<f64> {
+        (self.next < Duration::MAX).then_some(self.next.as_secs_f64() * 1000.0)
     }
 
     /// Every rectangle, in the order in which they are painted.
@@ -391,6 +465,7 @@ impl<'a> Stage<'a> {
                 points: points.into_iter().map(|point| transform * point).collect(),
                 width: width * transform.scaling,
                 color,
+                clip: clipped.clip_rect,
             })
         };
         self.shapes.iter().filter_map(line).collect()
@@ -468,6 +543,7 @@ fn seen(shape: &RectShape, clipped: &ClippedShape) -> Seen {
     Seen {
         rect: transform * shape.rect,
         radius: f32::from(shape.corner_radius.nw).min(half) * transform.scaling,
+        corners: shape.corner_radius,
         fill: shape.fill,
         line: shape.stroke,
         clip: clipped.clip_rect,

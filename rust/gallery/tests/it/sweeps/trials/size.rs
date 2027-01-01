@@ -114,11 +114,12 @@ fn one_line(ui: &mut Ui, role: Role) {
 
 #[test]
 fn the_one_line_texts_of_the_contracts_may_end_with_an_ellipsis() {
-    let on_one_line: [(&str, Mount); 9] = [
+    let on_one_line: [(&str, Mount); 10] = [
         ("button", |ui, _, _| one_line(ui, Role::Button)),
         ("toggle", |ui, _, _| one_line(ui, Role::Button)),
         ("toggle-group", |ui, _, _| one_line(ui, Role::RadioButton)),
         ("badge", |ui, _, _| elided(ui)),
+        ("input-group", |ui, _, _| elided(ui)),
         ("tabs", |ui, _, _| one_line(ui, Role::Tab)),
         ("dropdown-menu", |ui, _, _| one_line(ui, Role::MenuItem)),
         ("dropdown-menu", |ui, _, _| one_line(ui, Role::MenuItemCheckBox)),
@@ -132,7 +133,7 @@ fn the_one_line_texts_of_the_contracts_may_end_with_an_ellipsis() {
 
 #[test]
 fn the_other_texts_of_the_same_components_may_not() {
-    let wraps: [(&str, Mount); 6] = [
+    let wraps: [(&str, Mount); 7] = [
         // What stands in the panel of Tabs, and a row of an open list.
         ("tabs", |ui, _, _| elided(ui)),
         ("select", |ui, _, _| one_line(ui, Role::ListBoxOption)),
@@ -140,6 +141,7 @@ fn the_other_texts_of_the_same_components_may_not() {
         ("checkbox", |ui, _, _| one_line(ui, Role::CheckBox)),
         ("radio-group", |ui, _, _| one_line(ui, Role::RadioButton)),
         ("dialog", |ui, _, _| elided(ui)),
+        ("field", |ui, _, _| elided(ui)),
     ];
     for (page, mount) in wraps {
         let said = says(&on_the_page(page, mount, &plain()));
@@ -196,11 +198,16 @@ fn in_a_fixture_each_text_counts_for_its_own_component() {
     let of = |cut: &str| {
         let example = json!({ "name": "pair", "with": { "cut": cut } });
         let mut shown = on_the_page("dialog", fixture, &example);
-        let uses = [("save", "Button"), ("mode", "ToggleGroup"), ("hint", "Label")];
+        let uses = [
+            ("save", "Button"),
+            ("mode", "ToggleGroup"),
+            ("group", "InputGroup"),
+            ("hint", "Label"),
+        ];
         shown.uses = uses.map(|(name, of)| (name.to_owned(), of.to_owned())).into();
         says(&shown)
     };
-    assert_eq!([of("save"), of("mode")], ["", ""]);
+    assert_eq!([of("save"), of("mode"), of("group")], ["", "", ""]);
     assert!(of("hint").contains("is cut"));
 }
 

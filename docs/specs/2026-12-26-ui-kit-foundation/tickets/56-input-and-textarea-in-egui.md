@@ -2,7 +2,7 @@
 id: ui-kit-foundation/56
 type: story
 title: "Input and Textarea in egui"
-status: ready-for-agent
+status: done
 blocked_by: [34]
 covers: [R18, R19, R20]
 areas: [egui/input, egui/textarea, egui/shared/text-frame]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/5"
 ---
 
 # 56: Input and Textarea in egui

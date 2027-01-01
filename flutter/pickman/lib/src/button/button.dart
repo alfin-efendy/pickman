@@ -17,6 +17,9 @@ import '../theme/theme.dart';
 import 'look.g.dart';
 
 /// Starts an action, as in `PmButton(label: 'Add command', onPress: add)`.
+///
+/// Two Buttons that take turns at one place each need a `key`: without it Flutter keeps the one Button and gives it
+/// another text, and a finger that still holds the first one presses the second.
 class PmButton extends StatefulWidget {
   const PmButton({
     super.key,
@@ -101,6 +104,7 @@ class _PmButtonState extends State<PmButton>
       'control',
       child: Pressable(
         least: look.pressArea(),
+        pressName: label,
         disabled: disabled || field.disabled,
         focusNode: widget.focusNode,
         onPress: loading ? null : () => widget.onPress?.call(),

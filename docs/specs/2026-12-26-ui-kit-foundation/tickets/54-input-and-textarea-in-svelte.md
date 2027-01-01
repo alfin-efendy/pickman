@@ -2,7 +2,7 @@
 id: ui-kit-foundation/54
 type: story
 title: "Input and Textarea in Svelte"
-status: ready-for-agent
+status: done
 blocked_by: [34]
 covers: [R18, R19, R20]
 areas: [web/input, web/textarea, web/shared/text-frame]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/5"
 ---
 
 # 54: Input and Textarea in Svelte

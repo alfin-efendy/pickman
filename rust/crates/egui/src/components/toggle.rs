@@ -5,7 +5,8 @@ use egui::{Id, Rect, Role, Ui, UiBuilder, Vec2, WidgetInfo, accesskit, pos2, vec
 
 use crate::shared::look::{IconOption, States};
 use crate::shared::{
-    FieldScope, PressOptions, PressScale, Surface, cut_text, mark, moved, part, pressable, take_room,
+    FieldScope, PressOptions, PressScale, Surface, cut_text, mark, moved, name_of, part, pressable_as,
+    take_room,
 };
 use crate::theme::{Theme, color32, paint_icon, report};
 use look::{ToggleAnswer, ToggleEvent, ToggleSize, ToggleVariant};
@@ -133,7 +134,8 @@ impl<'a> Toggle<'a> {
             }),
             ..PressOptions::new(look::press_area())
         };
-        let press = pressable(ui, id, rect, options);
+        let name = name_of(self.id, Some(&self.label), &field);
+        let press = pressable_as(ui, id, rect, options, name);
         let (mut response, states) = (press.response, press.states);
         if press.fires {
             *self.pressed = !*self.pressed;
@@ -170,6 +172,7 @@ impl<'a> Toggle<'a> {
                     ..states
                 }),
             };
+            let surface = surface.dimmed_with(ui, field.disabled);
             surface.paint(ui, id, rect);
 
             let own = look::label_color(&theme.colors, is_pressed, variant, states);

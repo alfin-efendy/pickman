@@ -44,15 +44,26 @@ import 'components/checkbox/example.dart' as checkboxPage;
 // end of Dropdown Menu
 
 // Field
-// not built yet
+import 'components/field/example.dart' as fieldPage;
+import 'components/field/with_input.dart' as fieldPage;
+import 'components/field/limit.dart' as fieldPage;
+import 'components/field/with_radio_group.dart' as fieldPage;
 // end of Field
 
 // Input
-// not built yet
+import 'components/input/example.dart' as inputPage;
 // end of Input
 
 // Input Group
-// not built yet
+import 'components/input_group/example.dart' as inputGroupPage;
+import 'components/input_group/limit.dart' as inputGroupPage;
+import 'components/input_group/limit_invalid.dart' as inputGroupPage;
+import 'components/input_group/limit_in_a_field.dart' as inputGroupPage;
+import 'components/input_group/with_button.dart' as inputGroupPage;
+import 'components/input_group/with_button_disabled.dart' as inputGroupPage;
+import 'components/input_group/counted.dart' as inputGroupPage;
+import 'components/input_group/counted_disabled.dart' as inputGroupPage;
+import 'components/input_group/key.dart' as inputGroupPage;
 // end of Input Group
 
 // Item
@@ -65,10 +76,14 @@ import 'components/item/with_media_and_actions.dart' as itemPage;
 import 'components/label/example.dart' as labelPage;
 import 'components/label/with_checkbox.dart' as labelPage;
 import 'components/label/with_radio_group.dart' as labelPage;
+import 'components/label/with_input.dart' as labelPage;
 // end of Label
 
 // Popover
-// not built yet
+import 'components/popover/example.dart' as popoverPage;
+import 'components/popover/settings.dart' as popoverPage;
+import 'components/popover/text.dart' as popoverPage;
+import 'components/popover/rules.dart' as popoverPage;
 // end of Popover
 
 // Radio Group
@@ -98,7 +113,7 @@ import 'components/tabs/settings.dart' as tabsPage;
 // end of Tabs
 
 // Textarea
-// not built yet
+import 'components/textarea/example.dart' as textareaPage;
 // end of Textarea
 
 // Toast
@@ -292,15 +307,63 @@ Widget mountCheckbox(Map<String, Object?> options, Emit emit) {
 // end of Dropdown Menu
 
 // Field
-// not built yet
+/// Field with the options of a case.
+Widget mountField(
+  Map<String, Object?> options,
+  Emit emit, {
+  required Widget control,
+}) {
+  final given = CaseOptions(options);
+  return PmField(
+    label: given.needed('label', given.text('label')),
+    control: control,
+    description: given.text('description'),
+    error: given.text('error'),
+    required: given.flag('required') ?? false,
+    disabled: given.flag('disabled') ?? false,
+  );
+}
 // end of Field
 
 // Input
-// not built yet
+/// Input with the options of a case.
+Widget mountInput(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmInput(
+    label: given.text('label'),
+    value: given.text('value') ?? '',
+    onValueChange: (String value) => emit('onValueChange', value),
+    placeholder: given.text('placeholder'),
+    kind: given.choice('kind', PmInputKind.values) ?? PmInputKind.text,
+    mono: given.flag('mono') ?? false,
+    readOnly: given.flag('readOnly') ?? false,
+    invalid: given.flag('invalid') ?? false,
+    disabled: given.flag('disabled') ?? false,
+    onSubmit: () => emit('onSubmit'),
+  );
+}
 // end of Input
 
 // Input Group
-// not built yet
+/// InputGroup with the options of a case.
+Widget mountInputGroup(
+  Map<String, Object?> options,
+  Emit emit, {
+  required Widget input,
+  List<Widget>? startButtons,
+  List<Widget>? endButtons,
+}) {
+  final given = CaseOptions(options);
+  return PmInputGroup(
+    input: input,
+    start: given.text('start'),
+    end: given.text('end'),
+    startIcon: switch (given.icon('startIcon')) { final icon? => PmIcon(icon), null => null },
+    endIcon: switch (given.icon('endIcon')) { final icon? => PmIcon(icon), null => null },
+    startButtons: startButtons,
+    endButtons: endButtons,
+  );
+}
 // end of Input Group
 
 // Item
@@ -340,7 +403,24 @@ Widget mountLabel(
 // end of Label
 
 // Popover
-// not built yet
+/// Popover with the options of a case.
+Widget mountPopover(
+  Map<String, Object?> options,
+  Emit emit, {
+  required Widget trigger,
+  required Widget content,
+}) {
+  final given = CaseOptions(options);
+  return PmPopover(
+    open: given.flag('open') ?? false,
+    onOpenChange: (bool value) => emit('onOpenChange', value),
+    trigger: trigger,
+    label: given.needed('label', given.text('label')),
+    content: content,
+    side: given.choice('side', PmPopoverSide.values) ?? PmPopoverSide.bottom,
+    align: given.choice('align', PmPopoverAlign.values) ?? PmPopoverAlign.start,
+  );
+}
 // end of Popover
 
 // Radio Group
@@ -434,7 +514,22 @@ PmTabsItem _tabsItem(CaseOptions given, Emit emit, {required Widget Function(Map
 // end of Tabs
 
 // Textarea
-// not built yet
+/// Textarea with the options of a case.
+Widget mountTextarea(Map<String, Object?> options, Emit emit) {
+  final given = CaseOptions(options);
+  return PmTextarea(
+    label: given.text('label'),
+    value: given.text('value') ?? '',
+    onValueChange: (String value) => emit('onValueChange', value),
+    placeholder: given.text('placeholder'),
+    mono: given.flag('mono') ?? false,
+    minRows: given.number('minRows') ?? 2,
+    maxRows: given.number('maxRows') ?? 8,
+    readOnly: given.flag('readOnly') ?? false,
+    invalid: given.flag('invalid') ?? false,
+    disabled: given.flag('disabled') ?? false,
+  );
+}
 // end of Textarea
 
 // Toast
@@ -564,15 +659,37 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Dropdown Menu
 
   // Field
-  // not built yet
+  'field': MountedComponent(
+    example: fieldPage.example,
+    fixtures: {
+      'with-input': fieldPage.withInputFixture,
+      'limit': fieldPage.limitFixture,
+      'with-radio-group': fieldPage.withRadioGroupFixture,
+    },
+  ),
   // end of Field
 
   // Input
-  // not built yet
+  'input': MountedComponent(
+    mount: mountInput,
+    example: inputPage.example,
+  ),
   // end of Input
 
   // Input Group
-  // not built yet
+  'input-group': MountedComponent(
+    example: inputGroupPage.example,
+    fixtures: {
+      'limit': inputGroupPage.limitFixture,
+      'limit-invalid': inputGroupPage.limitInvalidFixture,
+      'limit-in-a-field': inputGroupPage.limitInAFieldFixture,
+      'with-button': inputGroupPage.withButtonFixture,
+      'with-button-disabled': inputGroupPage.withButtonDisabledFixture,
+      'counted': inputGroupPage.countedFixture,
+      'counted-disabled': inputGroupPage.countedDisabledFixture,
+      'key': inputGroupPage.keyFixture,
+    },
+  ),
   // end of Input Group
 
   // Item
@@ -593,12 +710,20 @@ const Map<String, MountedComponent> mountedComponents = {
     fixtures: {
       'with-checkbox': labelPage.withCheckboxFixture,
       'with-radio-group': labelPage.withRadioGroupFixture,
+      'with-input': labelPage.withInputFixture,
     },
   ),
   // end of Label
 
   // Popover
-  // not built yet
+  'popover': MountedComponent(
+    example: popoverPage.example,
+    fixtures: {
+      'settings': popoverPage.settingsFixture,
+      'text': popoverPage.textFixture,
+      'rules': popoverPage.rulesFixture,
+    },
+  ),
   // end of Popover
 
   // Radio Group
@@ -647,7 +772,10 @@ const Map<String, MountedComponent> mountedComponents = {
   // end of Tabs
 
   // Textarea
-  // not built yet
+  'textarea': MountedComponent(
+    mount: mountTextarea,
+    example: textareaPage.example,
+  ),
   // end of Textarea
 
   // Toast

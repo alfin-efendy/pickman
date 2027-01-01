@@ -4,7 +4,7 @@
   import type { Snippet } from "svelte"
   import type { Attachment } from "svelte/attachments"
 
-  import { canHaveFocus, keepsFocus } from "../shared/keep-focus"
+  import { firstInOrder, keepsFocus } from "../shared/keep-focus"
   import type { Moving } from "../theme/moving"
 
   type Props = {
@@ -25,15 +25,8 @@
   let isFocused = $state(false)
   let isLined = $state(false)
 
-  const FOCUSABLE =
-    "a[href], button, input, select, textarea, summary, iframe, audio[controls], video[controls], [tabindex], [contenteditable]"
-
-  /** The first thing in it that Tab goes to. */
-  const first = () =>
-    [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].find((one) => one.tabIndex >= 0 && canHaveFocus(one))
-
   const watches: Attachment<HTMLElement> = (panel) => {
-    const look = () => (isEmpty = first() === undefined)
+    const look = () => (isEmpty = firstInOrder(panel) === undefined)
     look()
     const changes = new MutationObserver(look)
     const visibility = ["open", "hidden", "inert", "style", "class", "disabled"]
@@ -50,7 +43,7 @@
 
   /** What had the focus in here can have it no more. */
   function instead(): HTMLElement {
-    const next = first()
+    const next = firstInOrder(panel)
     if (!next) panel.tabIndex = 0
     return next ?? panel
   }

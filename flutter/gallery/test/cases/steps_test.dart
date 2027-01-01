@@ -241,6 +241,25 @@ void main() {
       );
     });
 
+    testWidgets('key with Tab leaves the last control, unless it is kept', (
+      tester,
+    ) async {
+      Future<List<String>> leave(Widget component) => run(
+        tester,
+        (options, emit) => component,
+        steps: [
+          focus,
+          {'key': 'Tab'},
+        ],
+        expect: {'focus': null},
+      );
+      expect(await leave(const Control()), isEmpty);
+      // As in a Dialog, where Tab goes round.
+      expect(await leave(FocusScope(child: const Control())), [
+        'focus: expected nothing, found control',
+      ]);
+    });
+
     testWidgets('type with "kes" gives a text field three events', (
       tester,
     ) async {

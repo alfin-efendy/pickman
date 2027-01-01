@@ -10,15 +10,43 @@ An Input with something in front of or behind the text, in one frame.
 
 ### Svelte
 
-Not built yet.
+Write `import { InputGroup, InputGroupStartButtons, InputGroupEndButtons } from "@pickman/svelte/input-group"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<InputGroup start="$" end="per day">
+  <Input label="Daily limit" kind="decimal" bind:value={limit} />
+</InputGroup>
+```
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmInputGroup(
+  start: r'$',
+  end: 'per day',
+  input: PmInput(
+    label: 'Daily limit',
+    kind: PmInputKind.decimal,
+    value: limit,
+    onValueChange: (value) => setState(() => limit = value),
+  ),
+);
+```
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::InputGroup;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+InputGroup::new().start("$").end("per day").show(ui, |ui| {
+    Input::new(&mut limit)
+        .label("Daily limit")
+        .kind(InputKind::Decimal)
+        .show(ui)
+});
+```
 
 ## Parts
 

@@ -2,7 +2,7 @@
 id: ui-kit-foundation/58
 type: story
 title: "Input Group and Field in Flutter"
-status: ready-for-agent
+status: done
 blocked_by: [45, 48, 55]
 covers: [R18, R19, R20]
 areas: [flutter/input-group, flutter/field, flutter/shared/field-error]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/5"
 ---
 
 # 58: Input Group and Field in Flutter

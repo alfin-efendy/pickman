@@ -2,7 +2,7 @@
 id: ui-kit-foundation/57
 type: story
 title: "Input Group and Field in Svelte"
-status: ready-for-agent
+status: done
 blocked_by: [44, 47, 54]
 covers: [R18, R19, R20]
 areas: [web/input-group, web/field, web/shared/field-error]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/5"
 ---
 
 # 57: Input Group and Field in Svelte

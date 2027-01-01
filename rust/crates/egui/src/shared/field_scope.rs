@@ -1,10 +1,28 @@
 //! What a Field gives to the control in it.
 
+use std::sync::Arc;
+
 use egui::accesskit::Invalid;
+use egui::mutex::Mutex;
 use egui::{Id, Ui, UiBuilder, UiStackInfo};
 
 /// The name of the scope among the tags that a `Ui` of egui carries.
 const TAG: &str = "pickman field";
+
+/// The name of what the control in the scope answers.
+const ANSWER: &str = "pickman control of a field";
+
+/// The control that has announced what a Field gives to it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct ControlInField {
+    /// The Field gives it to `hand_on` with a press on its label, which presses it as a Label would.
+    pub id: Id,
+    pub is_radio_group: bool,
+}
+
+/// Where the control of a scope says who it is.
+#[derive(Clone, Default)]
+struct Answer(Arc<Mutex<Option<ControlInField>>>);
 
 /// What a Field sets for the control in it. Without a Field it is empty.
 ///
@@ -35,8 +53,31 @@ impl FieldScope {
 
     /// Draws a control in this scope.
     pub fn show<R>(self, ui: &mut Ui, draw: impl FnOnce(&mut Ui) -> R) -> R {
-        let info = UiStackInfo::default().with_tag_value(TAG, self);
-        ui.scope_builder(UiBuilder::new().ui_stack_info(info), draw).inner
+        self.show_and_find(ui, draw).0
+    }
+
+    /// The same, and gives the control that took what this scope says. Of several it is the first.
+    pub(crate) fn show_and_find<R>(
+        self,
+        ui: &mut Ui,
+        draw: impl FnOnce(&mut Ui) -> R,
+    ) -> (R, Option<ControlInField>) {
+        let answer = Answer::default();
+        let info = UiStackInfo::default()
+            .with_tag_value(TAG, self)
+            .with_tag_value(ANSWER, answer.clone());
+        let drawn = ui.scope_builder(UiBuilder::new().ui_stack_info(info), draw);
+        let found = *answer.0.lock();
+        (drawn.inner, found)
+    }
+
+    /// The control tells the Field around it who it is.
+    fn answer(ui: &Ui, control: ControlInField) {
+        let answers = ui.stack().iter();
+        let mut answers = answers.filter_map(|stack| stack.tags().get_downcast::<Answer>(ANSWER));
+        if let Some(Answer(answer)) = answers.next() {
+            answer.lock().get_or_insert(control);
+        }
     }
 
     /// Announces with a control what is set beside its name. That it is disabled, the control says itself.
@@ -44,8 +85,17 @@ impl FieldScope {
         self.announce_with(ui, id, None);
     }
 
+    /// The same for a Radio Group, around which a Field has another gap.
+    pub(crate) fn announce_radio_group(&self, ui: &Ui, id: Id) {
+        let is_radio_group = true;
+        Self::answer(ui, ControlInField { id, is_radio_group });
+        self.announce(ui, id);
+    }
+
     /// The same for a control that has a description of its own, which comes first.
     pub fn announce_with(&self, ui: &Ui, id: Id, own: Option<&str>) {
+        let is_radio_group = false;
+        Self::answer(ui, ControlInField { id, is_radio_group });
         let field = self.error.as_deref().or(self.description.as_deref());
         ui.ctx().accesskit_node_builder(id, |node| {
             let texts: Vec<_> = [own, field].into_iter().flatten().collect();

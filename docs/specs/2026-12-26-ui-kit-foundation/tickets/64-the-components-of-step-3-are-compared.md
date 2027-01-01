@@ -2,7 +2,7 @@
 id: ui-kit-foundation/64
 type: task
 title: "The components of step 3 are compared, and Label gets its case with an Input"
-status: ready-for-agent
+status: done
 blocked_by: [53, 57, 58, 59, 63]
 covers: [R18, R26, SC1]
 areas: [review/step-3]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/5"
 ---
 
 # 64: The components of step 3 are compared, and Label gets its case with an Input

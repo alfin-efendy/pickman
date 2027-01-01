@@ -2,7 +2,7 @@
 
 use egui::{Context, Id, Plugin, Ui, ViewportId};
 
-use super::focus::focus_by_pointer;
+use super::focus::{focus_by_pointer, is_focus_held};
 use crate::theme::report;
 
 /// Gives a control the text of its Label as its name, which wins over its own `label`. It does not matter
@@ -20,12 +20,42 @@ pub fn needs_a_name(ctx: &Context, control: Id, component: &'static str) {
     names.lock().missing.push(missing);
 }
 
-/// Tells a control that its Label was pressed. It has the focus in the next frame, wherever it stands. It
-/// changes only when it asks for that with `by_label` of its `PressOptions`, as a Checkbox and a Switch do.
-pub fn press_control(ctx: &Context, control: Id) {
+/// Tells a control that the part which stands for it was pressed. It has the focus in the next frame, wherever it
+/// stands. It changes only when it asks for that with `by_label` of its `PressOptions`, as a Checkbox and a Switch
+/// do. When it has gone in this frame, the press goes to `other`, or to nobody. Only `hand_on` calls this.
+pub(super) fn press_control_or(ctx: &Context, control: Id, other: Option<Id>) {
     let names = ctx.plugin_or_default::<Names>();
-    names.lock().presses.push((ctx.viewport_id(), control));
+    let press = (ctx.viewport_id(), control, other);
+    names.lock().presses.push(press);
     ctx.request_repaint();
+}
+
+/// Whether a control takes a press now, when it is drawn already. A group does when one of its entries does.
+pub(crate) fn takes_press(ctx: &Context, control: Id) -> bool {
+    enabled(ctx, control, false).unwrap_or(true)
+}
+
+/// A control disabled in the last pass was still there, and no replacement may take its press.
+pub(super) fn took_press(ctx: &Context, control: Id) -> Option<bool> {
+    enabled(ctx, control, true)
+}
+
+fn enabled(ctx: &Context, control: Id, previous: bool) -> Option<bool> {
+    ctx.viewport(|viewport| {
+        let pass = if previous {
+            &viewport.prev_pass
+        } else {
+            &viewport.this_pass
+        };
+        let widgets = &pass.widgets;
+        widgets.get(control).map(|control| {
+            if !control.enabled || control.sense.interactive() {
+                return control.enabled;
+            }
+            let mut others = widgets.get_layer(control.layer_id);
+            others.any(|one| one.enabled && one.sense.interactive() && control.rect.intersects(one.rect))
+        })
+    })
 }
 
 /// Whether the Label of this control was pressed.
@@ -40,8 +70,8 @@ struct Names {
     /// What was said in this frame of each window. One can be drawn in the middle of another.
     given: Vec<(ViewportId, Id, String)>,
     missing: Vec<(ViewportId, Id, &'static str)>,
-    /// For the next frame.
-    presses: Vec<(ViewportId, Id)>,
+    /// For the next frame, with the control that gets the press when the first one is not there.
+    presses: Vec<(ViewportId, Id, Option<Id>)>,
     /// For this one.
     arrived: Vec<(ViewportId, Id)>,
 }
@@ -56,10 +86,17 @@ impl Plugin for Names {
         self.given.retain(|(of, ..)| *of != window);
         self.missing.retain(|(of, ..)| *of != window);
         self.arrived.retain(|(of, _)| *of != window);
-        for press in self.presses.extract_if(.., |(of, _)| *of == window) {
+        for (_, control, other) in self.presses.extract_if(.., |(of, ..)| *of == window) {
+            let control = match (took_press(ui.ctx(), control), other) {
+                (Some(true), _) => control,
+                (None, Some(other)) if took_press(ui.ctx(), other) == Some(true) => other,
+                _ => continue,
+            };
             // Not before now: egui takes the focus from what lies beside the click.
-            focus_by_pointer(ui.ctx(), press.1);
-            self.arrived.push(press);
+            if !is_focus_held(ui.ctx()) {
+                focus_by_pointer(ui.ctx(), control);
+            }
+            self.arrived.push((window, control));
         }
     }
 

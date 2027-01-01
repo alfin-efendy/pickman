@@ -118,72 +118,75 @@ class _PmRadioGroupState extends State<PmRadioGroup> {
       alignment: AlignmentDirectional.centerStart,
       widthFactor: 1,
       heightFactor: 1,
-      child: LabelNameBuilder(
-        control: widget.focusNode,
-        builder: (context, label) => Semantics.fromProperties(
-          container: true,
-          explicitChildNodes: true,
-          properties: SemanticsProperties(
-            role: SemanticsRole.radioGroup,
-            label: label ?? name,
-            hint: field.hint,
-            enabled: !isDisabled,
-            isRequired: field.required ? true : null,
-            validationResult: isInvalid
-                ? SemanticsValidationResult.invalid
-                : SemanticsValidationResult.none,
-          ),
-          child: GroupFocus(
-            entries: entries,
-            direction: GroupDirection.both,
-            chosen: [if (chosen != null) entries[chosen].id],
-            focusNode: widget.focusNode,
-            onMove: _choose,
-            builder: (context, group) => Opacity(
-              opacity: look.listOpacity(
-                // A Field dims all that stands in it.
-                states: {if (disabled && !field.disabled) LookState.disabled},
-              ),
-              child: Part(
-                'list',
-                child: Stack(
-                  children: [
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: look.listGap(),
-                      children: [
-                        for (final (index, (:id, disabled: _))
-                            in entries.indexed)
-                          KeyedSubtree(
-                            // What belongs to an item goes with it into another order.
-                            key: ValueKey(id),
-                            child: _item(
-                              look,
-                              index,
-                              id,
-                              isDisabled: isDisabled,
-                              isInvalid: isInvalid,
-                              focusNode: group.nodes[id]!,
+      child: TakesFieldLabel(
+        isRadioGroup: true,
+        child: LabelNameBuilder(
+          control: widget.focusNode,
+          builder: (context, label) => Semantics.fromProperties(
+            container: true,
+            explicitChildNodes: true,
+            properties: SemanticsProperties(
+              role: SemanticsRole.radioGroup,
+              label: label ?? name,
+              hint: field.hint,
+              enabled: !isDisabled,
+              isRequired: field.required ? true : null,
+              validationResult: isInvalid
+                  ? SemanticsValidationResult.invalid
+                  : SemanticsValidationResult.none,
+            ),
+            child: GroupFocus(
+              entries: entries,
+              direction: GroupDirection.both,
+              chosen: [if (chosen != null) entries[chosen].id],
+              focusNode: widget.focusNode,
+              onMove: _choose,
+              builder: (context, group) => Opacity(
+                opacity: look.listOpacity(
+                  // A Field dims all that stands in it.
+                  states: {if (disabled && !field.disabled) LookState.disabled},
+                ),
+                child: Part(
+                  'list',
+                  child: Stack(
+                    children: [
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: look.listGap(),
+                        children: [
+                          for (final (index, (:id, disabled: _))
+                              in entries.indexed)
+                            KeyedSubtree(
+                              // What belongs to an item goes with it into another order.
+                              key: ValueKey(id),
+                              child: _item(
+                                look,
+                                index,
+                                id,
+                                isDisabled: isDisabled,
+                                isInvalid: isInvalid,
+                                focusNode: group.nodes[id]!,
+                              ),
                             ),
+                        ],
+                      ),
+                      Positioned.fill(
+                        child: Part(
+                          'dot',
+                          child: Dot(
+                            places: _rings,
+                            at: chosen == null ? null : entries[chosen].id,
+                            size: look.dotSize(),
+                            color: look.dotFill(),
+                            opacity: chosen == null
+                                ? 1
+                                : _dimmed(look, chosen, isDisabled),
                           ),
-                      ],
-                    ),
-                    Positioned.fill(
-                      child: Part(
-                        'dot',
-                        child: Dot(
-                          places: _rings,
-                          at: chosen == null ? null : entries[chosen].id,
-                          size: look.dotSize(),
-                          color: look.dotFill(),
-                          opacity: chosen == null
-                              ? 1
-                              : _dimmed(look, chosen, isDisabled),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

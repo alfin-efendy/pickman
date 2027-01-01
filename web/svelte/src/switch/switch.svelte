@@ -2,13 +2,13 @@
   import "./look.css"
 
   import { untrack } from "svelte"
-  import type { Attachment } from "svelte/attachments"
-  import { on } from "svelte/events"
 
   import { fade } from "../shared/fade"
   import { describedBy, fieldScope } from "../shared/field-scope"
+  import { fieldsetAround } from "../shared/fieldset.svelte"
   import { pressable } from "../shared/press.svelte"
-  import type { Props, Rest } from "../shared/rest"
+  import { onReset } from "../shared/reset"
+  import type { InAForm, Props, Rest } from "../shared/rest"
   import { moving } from "../theme/moving"
   import { switchDefaults, switchMotion, type SwitchOptions } from "./look"
 
@@ -20,12 +20,20 @@
     disabled = switchDefaults.disabled,
     name,
     ...rest
-  }: Props<SwitchOptions> = $props()
+  }: Props<SwitchOptions, InAForm> = $props()
 
   const { thumbX, thumbScale, trackFill } = switchMotion
 
-  const field = fieldScope()
-  const isOff = $derived(disabled || field.disabled === true)
+  const field = fieldScope({
+    get id() {
+      return id
+    },
+    takesFor: true,
+  })
+  const fieldset = fieldsetAround()
+  /** Whether it dims itself. A Field dims all that stands in it. */
+  const isDimmed = $derived((disabled || fieldset.isDisabled) && !field.disabled)
+  const isOff = $derived(isDimmed || field.disabled === true)
 
   const press = pressable({
     get disabled() {
@@ -45,31 +53,26 @@
 
   /** A reset of the form brings this back. As with a control of HTML, it tells no event. */
   const start = untrack(() => checked)
-  const resets: Attachment<HTMLButtonElement> = (element) => {
-    // A reset does not leave the shadow root of its form.
-    const root = element.getRootNode()
-    return on("host" in root ? root : element.ownerDocument, "reset", (event) => {
-      if (event.target === element.form && !event.defaultPrevented) checked = start
-    })
-  }
+  const resets = onReset(() => (checked = start))
 </script>
 
 <button
   id={id ?? field.id}
   data-part="track"
   {...press.control}
-  {...rest satisfies Rest<SwitchOptions>}
+  {...rest satisfies Rest<SwitchOptions, InAForm>}
   {...describedBy(field, rest)}
   type="button"
   role="switch"
-  disabled={isOff}
+  disabled={disabled || field.disabled === true}
   class={["pm-switch pm-switch-track", rest.class]}
   data-choice-checked={checked || undefined}
-  data-state-disabled={(disabled && !field.disabled) || undefined}
+  data-state-disabled={isDimmed || undefined}
   aria-checked={checked}
   aria-label={label}
   style:--pm-switch-fade={fade(trackFill.transition)}
   {@attach resets}
+  {@attach fieldset.watches}
 >
   <span
     data-part="thumb"
@@ -80,7 +83,7 @@
     {@attach press.shrinks}
   ></span>
   {#if name !== undefined && checked}
-    <input type="hidden" {name} value="on" disabled={isOff} />
+    <input type="hidden" {name} form={rest.form} value="on" disabled={disabled || field.disabled === true} />
   {/if}
 </button>
 

@@ -57,6 +57,47 @@ class RenderLeadsTo extends RenderProxyBox {
   FocusNode? control;
 }
 
+/// Hears of each press on [child] and around it, and leaves it to whatever lies below, as something that
+/// stands above the page and closes with a press outside does. A press beside a control is brought to that
+/// from under it only when the watch [leaves] it to this control.
+class PressWatch extends SingleChildRenderObjectWidget {
+  const PressWatch({
+    super.key,
+    required this.onDown,
+    required this.leaves,
+    required super.child,
+  });
+
+  final PointerDownEventListener onDown;
+  final bool Function(RenderPressArea control) leaves;
+
+  @override
+  RenderPressWatch createRenderObject(BuildContext context) =>
+      RenderPressWatch(onDown, leaves);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    RenderPressWatch renderObject,
+  ) => renderObject
+    ..onDown = onDown
+    ..leaves = leaves;
+}
+
+class RenderPressWatch extends RenderProxyBoxWithHitTestBehavior {
+  /// Only a press asks for these two, so a change of them draws nothing again.
+  RenderPressWatch(this.onDown, this.leaves)
+    : super(behavior: HitTestBehavior.translucent);
+
+  PointerDownEventListener onDown;
+  bool Function(RenderPressArea control) leaves;
+
+  @override
+  void handleEvent(PointerEvent event, HitTestEntry entry) {
+    if (event is PointerDownEvent) onDown(event);
+  }
+}
+
 class RenderPressArea extends RenderProxyBox {
   /// Only a hit test asks for these two, so a change of them draws nothing again.
   RenderPressArea(this.least, [this.control]);
@@ -123,6 +164,10 @@ class PressReach extends SingleChildRenderObjectWidget {
           (widget.createRenderObject(context)..dispose()).runtimeType,
       });
 }
+
+/// A render object of the kit that hears no press, no mouse and no drop, such as a layout of its own. A
+/// press beside a control near it then arrives at that control.
+abstract interface class HearsNothing {}
 
 /// What hears no press, no mouse and no drop: texts, decorations, pictures and layout. These are the
 /// exact types, because one that is derived from them may hear something.
@@ -338,6 +383,7 @@ class RenderPressReach extends RenderProxyBox {
     );
     for (final target in path) {
       if (inside.containsKey(target)) return false;
+      if (target is RenderPressWatch && target.leaves(control)) continue;
       if (target is RenderObject && leading.any((one) => _isIn(one, target))) {
         continue;
       }
@@ -378,7 +424,7 @@ class RenderPressReach extends RenderProxyBox {
           target.onHover != null ||
           target.onExit != null;
     }
-    return !_silent.contains(target.runtimeType);
+    return target is! HearsNothing && !_silent.contains(target.runtimeType);
   }
 }
 

@@ -16,11 +16,12 @@ declare const stage: Stage
 const texts = (page: Page) =>
   page.locator("[data-part=label] [data-cut-text]").evaluateAll((all) =>
     all.map((one) => {
-      const { transform, filter } = getComputedStyle(one.parentElement!)
+      const { transform, filter, opacity } = getComputedStyle(one.parentElement!)
       return {
         text: one.textContent,
         y: transform === "none" ? 0 : new DOMMatrix(transform).m42,
         blur: Number(/blur\(([\d.]+)px\)/.exec(filter)?.[1] ?? 0),
+        opacity: Number(opacity),
         isHeard: !one.closest("[aria-hidden=true]"),
       }
     }),
@@ -31,13 +32,13 @@ const swap = (from: number, ms: number) =>
   springAt(springs.swap, { position: from, target: 0, speed: 0 }, ms).position
 
 test.describe("a new label", () => {
-  test("comes from 8 below on `swap`, and the old one leaves 8 upwards in 120 ms, both with blur", async ({
+  test("comes from 8 below on `swap`, and the old one leaves 8 upwards in 120 ms, both faded and with blur", async ({
     open,
   }) => {
     await open("Badge", { with: { label: "One" } }, async (page) => {
       await set(page, { label: "Two" })
-      for (const at of [0, 60]) {
-        if (at > 0) await wait(page, at)
+      for (const [index, at] of [0, 30, 60, 90].entries()) {
+        if (index > 0) await wait(page, 30)
         const [coming, leaving] = await texts(page)
         expect(coming).toMatchObject({ text: "Two", isHeard: true })
         expect(leaving).toMatchObject({ text: "One", isHeard: false })
@@ -45,15 +46,38 @@ test.describe("a new label", () => {
         expect(coming!.blur).toBeCloseTo(swap(3, at), 2)
         expect(leaving!.y).toBeCloseTo(-8 * out(at / 120), 2)
         expect(leaving!.blur).toBeCloseTo(3 * out(at / 120), 2)
+        expect(coming!.opacity).toBeCloseTo(1 - swap(1, at), 2)
+        expect(leaving!.opacity).toBeCloseTo(1 - out(at / 120), 2)
       }
-      await wait(page, 60)
+      await wait(page, 30)
       const [only, ...others] = await texts(page)
       expect(others).toEqual([])
       expect(only!.y).toBeCloseTo(swap(8, 120), 2)
       await wait(page, 180)
       expect((await texts(page))[0]!.y).toBeCloseTo(swap(8, 300), 2)
       await settle(page)
-      expect(await texts(page)).toEqual([{ text: "Two", y: 0, blur: 0, isHeard: true }])
+      expect(await texts(page)).toEqual([{ text: "Two", y: 0, blur: 0, opacity: 1, isHeard: true }])
+    })
+  })
+
+  test("is never seen more than whole, where its spring goes further than its end", async ({ open }) => {
+    await open("Badge", { with: { label: "One" } }, async (page) => {
+      await set(page, { label: "Two" })
+      const written: string[] = []
+      let furthest = 0
+      for (let at = 0; at < 600; at += 20) {
+        await wait(page, 20)
+        written.push(
+          await page
+            .locator("[data-part=label] .content")
+            .first()
+            .evaluate((it: HTMLElement) => it.style.opacity),
+        )
+        furthest = Math.max(furthest, 1 - swap(1, at + 20))
+      }
+      expect(furthest).toBeGreaterThan(1)
+      expect(written.map(Number).filter((opacity) => opacity > 1 || opacity < 0)).toEqual([])
+      expect(written.at(-1)).toBe("")
     })
   })
 
@@ -86,6 +110,51 @@ test.describe("a new label", () => {
       })
   })
 
+  test("and the old one stay in the place of the label while a Spinner or an icon comes or goes", async ({
+    open,
+  }) => {
+    const not = { label: "Not connected", variant: "destructive", loading: false, icon: undefined }
+    const loads = { label: "Connecting…", variant: "secondary", loading: true, icon: undefined }
+    const done = { label: "Connected", variant: "success", loading: false, icon: undefined }
+    const shows = { label: "On", variant: "success", loading: false, icon: "check" }
+    for (const [from, to] of [
+      [not, loads],
+      [loads, not],
+      [loads, done],
+      [not, shows],
+      [shows, not],
+      [shows, loads],
+    ] as const)
+      await open("Badge", { with: from }, async (page) => {
+        const { label: _label, ...others } = to
+        await set(page, { label: to.label, ...others })
+        let passed = 0
+        for (let at = 0; at < 400; at += 15) {
+          if (at > 0) await wait(page, 15)
+          const seen = await page.locator("[data-part=badge]").evaluate((badge) => {
+            const front = badge.querySelector("[data-part=spinner], [data-part=icon]")
+            const place = badge.getBoundingClientRect()
+            const start = front ? front.getBoundingClientRect().right + 6 : place.left + 8
+            // What is seen of a text: what no box around it cuts off.
+            const all = [...badge.querySelectorAll("[data-part=label] [data-cut-text]")].map((text) => {
+              let { left, right } = text.getBoundingClientRect()
+              for (let box = text.parentElement!; box !== badge; box = box.parentElement!) {
+                if (getComputedStyle(box).overflowX === "visible") continue
+                const around = box.getBoundingClientRect()
+                ;[left, right] = [Math.max(left, around.left), Math.min(right, around.right)]
+              }
+              return { text: text.textContent, out: [start - left, right - (place.right - 8)] }
+            })
+            return all.map(({ text, out }) => ({ text, out: Math.max(...out) }))
+          })
+          passed += seen.length - 1
+          for (const { text, out } of seen)
+            expect(out, `${from.label} to ${to.label}, ${text} after ${at} ms`).toBeLessThan(0.1)
+        }
+        expect(passed).toBeGreaterThan(5)
+      })
+  })
+
   test("wins over the one before it, and nothing piles up", async ({ open }) => {
     await open("Badge", { with: { label: "First" } }, async (page) => {
       await set(page, { label: "Second" })
@@ -98,17 +167,28 @@ test.describe("a new label", () => {
       // It turns round from where it is.
       expect(leaving!.text).toBe("Second")
       expect(leaving!.y).toBeCloseTo(second!.y, 1)
+      expect(second!.opacity).toBeLessThan(0.9)
+      expect(leaving!.opacity).toBeCloseTo(second!.opacity, 2)
+      expect(third!.opacity).toBe(0)
       await settle(page)
-      expect(await texts(page)).toEqual([{ text: "Third", y: 0, blur: 0, isHeard: true }])
+      expect(await texts(page)).toEqual([{ text: "Third", y: 0, blur: 0, opacity: 1, isHeard: true }])
     })
   })
 
-  test("is there at once under reduced motion", async ({ open }) => {
+  test("fades in in its place under reduced motion, and the old one is gone at once", async ({ open }) => {
     await open("Badge", { with: { label: "One" }, motion: "reduced" }, async (page) => {
       await set(page, { label: "Another one" })
-      expect(await texts(page)).toEqual([{ text: "Another one", y: 0, blur: 0, isHeard: true }])
       const { width } = await boxOf(page, "badge")
+      for (const [index, at] of [0, 60].entries()) {
+        if (index > 0) await wait(page, 60)
+        const [coming, ...others] = await texts(page)
+        expect(others).toEqual([])
+        expect(coming).toMatchObject({ text: "Another one", y: 0, blur: 0, isHeard: true })
+        expect(coming!.opacity).toBeCloseTo(1 - swap(1, at), 2)
+        expect((await boxOf(page, "badge")).width).toBe(width)
+      }
       await settle(page)
+      expect(await texts(page)).toEqual([{ text: "Another one", y: 0, blur: 0, opacity: 1, isHeard: true }])
       expect((await boxOf(page, "badge")).width).toBe(width)
     })
   })
@@ -153,7 +233,7 @@ test("a new variant changes the colours in 300 ms and moves nothing, as does the
     const [from, to] = [await of("success"), await of("destructive")]
     await set(page, { label: "Status", variant: "destructive" })
     expect(await colors()).toEqual(from)
-    expect(await texts(page)).toEqual([{ text: "Status", y: 0, blur: 0, isHeard: true }])
+    expect(await texts(page)).toEqual([{ text: "Status", y: 0, blur: 0, opacity: 1, isHeard: true }])
     await wait(page, 150)
     for (const [index, color] of (await colors()).entries())
       expect([from[index], to[index]]).not.toContain(color)

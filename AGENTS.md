@@ -63,6 +63,8 @@ it was asked for something that is no part.
   `bun:test`. A browser test is called `*.spec.ts`, stands in `web/gallery/tests/` and imports from
   `@playwright/test`. The folder decides which runner starts a test: `bunfig.toml` keeps Bun out of
   `web/gallery/tests/`, and Playwright looks nowhere else. No list names a test.
+- A test or a hook without a limit of its own may take 60 s, by `tools/check/limit.ts`, and a browser test
+  120 s, by `playwright.config.ts`. A test that starts a slow tool passes `SLOW` from `tools/check/slow.ts`.
 - A test that calls a tool which may be missing is written with `testNeeding("flutter")` from
   `tools/check/needs.ts`. Without the tool it shows as skipped, under a name that says which one is
   missing.
@@ -152,6 +154,7 @@ colour that cannot be read on what it stands on.
   than one with `//`.
 - `platforms` has one line for each platform, with an empty line between them. A branch that builds
   one platform changes only that line.
+- A part with a `line` says its `lineWidth` too, so that no platform writes one itself.
 - A part of a component is named in a case only when it stands in `parts`, a trigger too. A part of
   another component also needs the contract of that component.
 - A text is measured on the fill of its own part, or without one on the part that `on` names. A

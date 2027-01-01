@@ -47,15 +47,24 @@ fn checkbox() {
 // end of Dropdown Menu
 
 // Field
-// not built yet
+#[test]
+fn field() {
+    crate::run_cases("field");
+}
 // end of Field
 
 // Input
-// not built yet
+#[test]
+fn input() {
+    crate::run_cases("input");
+}
 // end of Input
 
 // Input Group
-// not built yet
+#[test]
+fn input_group() {
+    crate::run_cases("input-group");
+}
 // end of Input Group
 
 // Item
@@ -73,7 +82,10 @@ fn label() {
 // end of Label
 
 // Popover
-// not built yet
+#[test]
+fn popover() {
+    crate::run_cases("popover");
+}
 // end of Popover
 
 // Radio Group
@@ -116,7 +128,10 @@ fn tabs() {
 // end of Tabs
 
 // Textarea
-// not built yet
+#[test]
+fn textarea() {
+    crate::run_cases("textarea");
+}
 // end of Textarea
 
 // Toast

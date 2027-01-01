@@ -100,6 +100,13 @@ Future<List<String>> _run(
     addTearDown(tester.testTextInput.unregister);
   }
 
+  // Nothing stands behind the component. There Tab leaves the page, as in a browser, and does not come
+  // back to the control that it leaves.
+  final page = FocusScopeNode(
+    traversalEdgeBehavior: TraversalEdgeBehavior.leaveFlutterView,
+  );
+  addTearDown(page.dispose);
+
   final events = <List<Object?>>[];
   final stage = Stage(tester);
   final mounted = GlobalKey<MountedState>();
@@ -118,6 +125,7 @@ Future<List<String>> _run(
       _Page(
         // Nothing of the case before stays.
         key: UniqueKey(),
+        focus: page,
         window: window,
         textScale: (one['textScale'] as num? ?? 1).toDouble(),
         reduced: one['motion'] == 'reduced',
@@ -174,12 +182,14 @@ String _line(Object error) =>
 class _Page extends StatelessWidget {
   const _Page({
     super.key,
+    required this.focus,
     required this.window,
     required this.textScale,
     required this.reduced,
     required this.child,
   });
 
+  final FocusScopeNode focus;
   final Size window;
   final double textScale;
   final bool reduced;
@@ -207,7 +217,11 @@ class _Page extends StatelessWidget {
             onGenerateRoute: (settings) => PageRouteBuilder<void>(
               settings: settings,
               transitionDuration: Duration.zero,
-              pageBuilder: (_, _, _) => Center(child: child),
+              pageBuilder: (_, _, _) => FocusScope(
+                node: focus,
+                autofocus: true,
+                child: Center(child: child),
+              ),
             ),
           );
         },

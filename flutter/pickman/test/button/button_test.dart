@@ -184,6 +184,73 @@ void main() {
       expect(presses, 0);
     });
 
+    testWidgets('it presses only where it stands when the pointer lets go', (
+      tester,
+    ) async {
+      Widget at(double x) => app(
+        Align(
+          alignment: Alignment.topLeft,
+          child: Padding(
+            padding: EdgeInsets.only(left: x),
+            child: save(key: const ValueKey('save')),
+          ),
+        ),
+      );
+      await tester.pumpWidget(at(0));
+      final width = tester.getSize(button).width;
+      final start = tester.getCenter(button);
+      for (final (moved, count) in [
+        // Still under the finger, and then away from it.
+        (width / 4, 1),
+        (width, 0),
+      ]) {
+        presses = 0;
+        await tester.pumpWidget(at(0));
+        final finger = await tester.startGesture(start);
+        await tester.pumpWidget(at(moved));
+        await finger.up();
+        await tester.pump();
+        expect(presses, count, reason: 'moved by $moved');
+      }
+
+      // The finger goes after it.
+      presses = 0;
+      await tester.pumpWidget(at(0));
+      await tester.pumpAndSettle();
+      final rest = fillOf(button);
+      final finger = await tester.startGesture(start);
+      await tester.pumpWidget(at(width));
+      await finger.moveBy(const Offset(2, 0));
+      await tester.pumpAndSettle();
+      expect(fillOf(button), rest, reason: 'the finger is beside it');
+      await finger.moveTo(tester.getCenter(button));
+      await tester.pumpAndSettle();
+      expect(fillOf(button), isNot(rest));
+      await finger.up();
+      expect(presses, 1);
+    });
+
+    testWidgets(
+      'a press is lost when the Button is disabled or busy before the '
+      'pointer lets go, and stays so',
+      (tester) async {
+        for (final (disabled, loading) in [(true, false), (false, true)]) {
+          await tester.pumpWidget(app(save()));
+          final finger = await tester.startGesture(tester.getCenter(button));
+          await tester.pumpWidget(
+            app(save(disabled: disabled, loading: loading)),
+          );
+          await tester.pump(ms50);
+          await tester.pumpWidget(app(save()));
+          await finger.up();
+          await tester.pumpAndSettle();
+          expect(presses, 0, reason: 'disabled $disabled, loading $loading');
+        }
+        await tester.tap(button);
+        expect(presses, 1);
+      },
+    );
+
     testWidgets('a second finger does not end the look of the first', (
       tester,
     ) async {
@@ -604,6 +671,51 @@ void main() {
       // Between the paddings of 20.
       expect(text.size.width, 160);
       expect(announced(tester, button).label, long);
+      semantics.dispose();
+    });
+
+    testWidgets('draws the ellipsis alone when not even one letter fits', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      for (final direction in TextDirection.values) {
+        for (final room in [8.0, 14.0, 22.0, 28.0]) {
+          await tester.pumpWidget(
+            app(
+              SizedBox(
+                width: 40 + room,
+                child: const PmButton(label: long),
+              ),
+              direction: direction,
+            ),
+          );
+          final place = tester.getRect(find.text(long));
+          final shown = await shownBy(tester);
+          // Each letter is a square of 14. Below 28 only the ellipsis is drawn.
+          expect(shown.at(place.center), PmColors.light.primaryOn);
+          if (room == 22) {
+            expect(
+              shown.at(place.centerLeft + const Offset(2, 0)),
+              PmColors.light.primaryFill,
+            );
+            expect(
+              shown.at(place.centerRight - const Offset(2, 0)),
+              PmColors.light.primaryFill,
+            );
+          }
+          if (room == 28) {
+            expect(
+              shown.at(place.centerLeft + const Offset(2, 0)),
+              PmColors.light.primaryOn,
+            );
+            expect(
+              shown.at(place.centerRight - const Offset(2, 0)),
+              PmColors.light.primaryOn,
+            );
+          }
+          expect(announced(tester, button).label, long);
+        }
+      }
       semantics.dispose();
     });
 

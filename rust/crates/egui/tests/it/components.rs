@@ -39,15 +39,18 @@ mod checkbox;
 // end of Dropdown Menu
 
 // Field
-// not built yet
+#[path = "field.rs"]
+mod field;
 // end of Field
 
 // Input
-// not built yet
+#[path = "input.rs"]
+mod input;
 // end of Input
 
 // Input Group
-// not built yet
+#[path = "input_group.rs"]
+mod input_group;
 // end of Input Group
 
 // Item
@@ -61,7 +64,8 @@ mod label;
 // end of Label
 
 // Popover
-// not built yet
+#[path = "popover.rs"]
+mod popover;
 // end of Popover
 
 // Radio Group
@@ -94,7 +98,8 @@ mod tabs;
 // end of Tabs
 
 // Textarea
-// not built yet
+#[path = "textarea.rs"]
+mod textarea;
 // end of Textarea
 
 // Toast

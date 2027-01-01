@@ -23,12 +23,14 @@
 
   const { badgeFill, badgeOpacity, badgeWidth } = badgeMotion
   const leave = {
-    y: badgeMotion.labelYWhenTheOldLabelOrVariantLeaves,
-    blur: badgeMotion.labelBlurWhenTheOldLabelOrVariantLeaves,
+    y: badgeMotion.labelYWhenTheOldLabelLeaves,
+    opacity: badgeMotion.labelOpacityWhenTheOldLabelLeaves,
+    blur: badgeMotion.labelBlurWhenTheOldLabelLeaves,
   }
   const enter = {
-    y: badgeMotion.labelYWhenTheNewLabelOrVariantEnters,
-    blur: badgeMotion.labelBlurWhenTheNewLabelOrVariantEnters,
+    y: badgeMotion.labelYWhenTheNewLabelEnters,
+    opacity: badgeMotion.labelOpacityWhenTheNewLabelEnters,
+    blur: badgeMotion.labelBlurWhenTheNewLabelEnters,
   }
 
   const pulse = looping(badgeOpacity.values, badgeOpacity.transition.duration, badgeOpacity.transition.curve)

@@ -414,6 +414,9 @@ test("a fieldset that is disabled leaves no hover and no press, and each control
     "radio-group": ["list"],
     checkbox: ["row"],
     toggle: ["control"],
+    button: ["control"],
+    link: ["control"],
+    switch: ["track"],
   }
   for (const [kind, dimmed] of Object.entries(DIMMED))
     await open("in-a-fieldset", { with: { kind } }, async (page) => {
@@ -453,6 +456,10 @@ test("a fieldset that is disabled leaves no hover and no press, and each control
       await set(page, { fieldset: false })
       await settle(page)
       expect((await look()).dimmed, kind).toEqual([])
+      // It takes a press again. Tabs and Toggle Group have chosen this one, or not.
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      await draw(page)
+      expect(await events(page), kind).toHaveLength(1)
       // Disabled by itself too, it is not dimmed twice.
       await set(page, { fieldset: true, disabled: true })
       await settle(page)
@@ -461,15 +468,17 @@ test("a fieldset that is disabled leaves no hover and no press, and each control
 })
 
 test("what stands in the legend of a disabled fieldset is not disabled", async ({ open }) => {
-  await open(
-    "in-a-fieldset",
-    { with: { kind: "checkbox", fieldset: true, isInLegend: true } },
-    async (page) => {
-      expect(await styleOf(page, "row", "opacity")).toEqual(["1"])
-      await press(page, "square")
-      expect(await events(page)).toEqual([["onPress", true]])
-    },
-  )
+  for (const [kind, dimmed, pressed, told] of [
+    ["checkbox", "row", "square", true],
+    ["button", "control", "control", "pressed"],
+    ["link", "control", "control", "pressed"],
+    ["switch", "track", "track", true],
+  ] as const)
+    await open("in-a-fieldset", { with: { kind, fieldset: true, isInLegend: true } }, async (page) => {
+      expect(await styleOf(page, dimmed, "opacity"), kind).toEqual(["1"])
+      await press(page, pressed)
+      expect(await events(page), kind).toEqual([["onPress", told]])
+    })
 })
 
 test("a disabled fieldset leaves only its current first legend alone", async ({ open }) => {

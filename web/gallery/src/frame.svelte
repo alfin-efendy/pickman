@@ -32,10 +32,10 @@
 
   <main>
     {#if page}
-      {#each page.examples as { name, component: Shown, given } (name)}
+      {#each page.examples as { name, component: Shown, given, live } (name)}
         <section data-example={name} aria-labelledby="{name}-name">
           <h2 id="{name}-name" style={textStyle("heading")}>{name}</h2>
-          <Shown {...given} />
+          <Shown {...given} {...live} />
         </section>
       {/each}
     {:else}

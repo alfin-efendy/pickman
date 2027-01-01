@@ -37,6 +37,7 @@ It has no arrow. It stays while the pointer is on it.
 | Corner radius | 13 |
 | Fill | `color.background` |
 | Line | `color.borderStrong` |
+| Line width | 1 |
 | Shadow | `shadow.panel` |
 | Text style | `text.captionStrong` |
 | Colour | `color.foreground` |

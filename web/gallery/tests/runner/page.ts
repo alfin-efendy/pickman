@@ -91,6 +91,7 @@ export function openStage(find: Find) {
     draw: clock.draw,
     wait: clock.wait,
     asksForFrames: clock.asksForFrames,
+    waiting: clock.waiting,
 
     /** Lets all motion end, loops aside. False: something moves for ever. */
     settle: () => clock.whileMoving(() => false),

@@ -66,6 +66,11 @@ test.describe("the sweep of text at 200% finds", () => {
       expect(await atTwice(browser, trial({ html }))).toEqual([atItsSide])
     })
 
+  test("an ellipsis in an Input Group that is in none of its two texts", async ({ browser, trial }) => {
+    const html = tight(ELLIPSIS, 'class="pm-input-group pm-input-group-frame"')
+    expect(await atTwice(browser, trial({ html }))).toEqual([atItsSide])
+  })
+
   test("a one-line text that is cut without an ellipsis, or in its height", async ({ browser, trial }) => {
     const button = 'class="pm-button pm-button-control"'
     expect(await atTwice(browser, trial({ html: tight(ONE_LINE, button) }))).toEqual([atItsSide])
@@ -400,6 +405,8 @@ test.describe("the sweep of text at 200% leaves alone", () => {
     "toggle-group-item",
     "tabs-tab",
     "badge-label",
+    "input-group-start-text",
+    "input-group-end-text",
     "dropdown-menu-row",
     "select-trigger",
   ])

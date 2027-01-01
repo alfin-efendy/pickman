@@ -92,15 +92,44 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Dropdown Menu
 
     // Field
-    // not built yet
+    Mounted {
+        name: "field",
+        mount: None,
+        example: ("with-description", crate::components::field::example::example),
+        fixtures: &[
+            ("with-input", crate::components::field::with_input::with_input),
+            ("limit", crate::components::field::limit::limit),
+            ("with-radio-group", crate::components::field::with_radio_group::with_radio_group),
+        ],
+    },
     // end of Field
 
     // Input
-    // not built yet
+    Mounted {
+        name: "input",
+        mount: Some(mount_input),
+        example: ("with-value", crate::components::input::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Input
 
     // Input Group
-    // not built yet
+    Mounted {
+        name: "input-group",
+        mount: None,
+        example: ("with-both-texts", crate::components::input_group::example::example),
+        fixtures: &[
+            ("limit", crate::components::input_group::limit::limit),
+            ("limit-invalid", crate::components::input_group::limit_invalid::limit_invalid),
+            ("limit-in-a-field", crate::components::input_group::limit_in_a_field::limit_in_a_field),
+            ("with-button", crate::components::input_group::with_button::with_button),
+            ("with-button-disabled", crate::components::input_group::with_button_disabled::with_button_disabled),
+            ("counted", crate::components::input_group::counted::counted),
+            ("counted-disabled", crate::components::input_group::counted_disabled::counted_disabled),
+            ("key", crate::components::input_group::key::key),
+        ],
+    },
     // end of Input Group
 
     // Item
@@ -123,12 +152,22 @@ pub static COMPONENTS: &[Mounted] = &[
         fixtures: &[
             ("with-checkbox", crate::components::label::with_checkbox::with_checkbox),
             ("with-radio-group", crate::components::label::with_radio_group::with_radio_group),
+            ("with-input", crate::components::label::with_input::with_input),
         ],
     },
     // end of Label
 
     // Popover
-    // not built yet
+    Mounted {
+        name: "popover",
+        mount: None,
+        example: ("bottom", crate::components::popover::example::example),
+        fixtures: &[
+            ("settings", crate::components::popover::settings::settings),
+            ("text", crate::components::popover::text::text),
+            ("rules", crate::components::popover::rules::rules),
+        ],
+    },
     // end of Popover
 
     // Radio Group
@@ -188,7 +227,13 @@ pub static COMPONENTS: &[Mounted] = &[
     // end of Tabs
 
     // Textarea
-    // not built yet
+    Mounted {
+        name: "textarea",
+        mount: Some(mount_textarea),
+        example: ("with-value", crate::components::textarea::example::example),
+        fixtures: &[
+        ],
+    },
     // end of Textarea
 
     // Toast
@@ -380,15 +425,97 @@ pub fn emit_checkbox(events: &[CheckboxEvent], emit: &mut Emit<'_>) {
 // end of Dropdown Menu
 
 // Field
-// not built yet
+use pickman_egui::Field;
+
+/// Field with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_field(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>, control: pickman_egui::shared::look::Content<'_>) {
+    let mut component = Field::new(options.needed("label", options.text("label")));
+    if let Some(description) = options.text("description") {
+        component = component.description(description);
+    }
+    if let Some(error) = options.text("error") {
+        component = component.error(error);
+    }
+    if let Some(required) = options.flag("required") {
+        component = component.required(required);
+    }
+    if let Some(disabled) = options.flag("disabled") {
+        component = component.disabled(disabled);
+    }
+    component.show(ui, control);
+}
 // end of Field
 
 // Input
-// not built yet
+use pickman_egui::{Input, InputEvent, InputKind};
+
+/// Input with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_input(ui: &mut egui::Ui, options: &mut Options, emit: &mut Emit<'_>) {
+    let mut value = options.text("value").unwrap_or_default().to_owned();
+    let mut component = Input::new(&mut value);
+    if let Some(label) = options.text("label") {
+        component = component.label(label);
+    }
+    if let Some(placeholder) = options.text("placeholder") {
+        component = component.placeholder(placeholder);
+    }
+    if let Some(kind) = options.text("kind").and_then(InputKind::named) {
+        component = component.kind(kind);
+    }
+    if let Some(mono) = options.flag("mono") {
+        component = component.mono(mono);
+    }
+    if let Some(read_only) = options.flag("readOnly") {
+        component = component.read_only(read_only);
+    }
+    if let Some(invalid) = options.flag("invalid") {
+        component = component.invalid(invalid);
+    }
+    if let Some(disabled) = options.flag("disabled") {
+        component = component.disabled(disabled);
+    }
+    let answer = component.show(ui);
+    options.set("value", value);
+    emit_input(&answer.events, emit);
+}
+
+/// Tells `emit` each event of a Input, in the words of its contract.
+pub fn emit_input(events: &[InputEvent], emit: &mut Emit<'_>) {
+    for event in events {
+        match event {
+            InputEvent::ValueChange(value) => emit("onValueChange", Some(value.clone().into())),
+            InputEvent::Submit => emit("onSubmit", None),
+        }
+    }
+}
 // end of Input
 
 // Input Group
-// not built yet
+use pickman_egui::InputGroup;
+
+/// InputGroup with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_input_group(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>, input: pickman_egui::shared::look::Content<'_>, start_buttons: Option<pickman_egui::shared::look::Content<'_>>, end_buttons: Option<pickman_egui::shared::look::Content<'_>>) {
+    let mut component = InputGroup::new();
+    if let Some(start) = options.text("start") {
+        component = component.start(start);
+    }
+    if let Some(end) = options.text("end") {
+        component = component.end(end);
+    }
+    if let Some(start_icon) = options.icon("startIcon") {
+        component = component.start_icon(start_icon);
+    }
+    if let Some(end_icon) = options.icon("endIcon") {
+        component = component.end_icon(end_icon);
+    }
+    if let Some(start_buttons) = start_buttons {
+        component = component.start_buttons(start_buttons);
+    }
+    if let Some(end_buttons) = end_buttons {
+        component = component.end_buttons(end_buttons);
+    }
+    component.show(ui, input);
+}
 // end of Input Group
 
 // Item
@@ -433,7 +560,37 @@ pub fn mount_label(ui: &mut egui::Ui, options: &mut Options, _: &mut Emit<'_>) {
 // end of Label
 
 // Popover
-// not built yet
+use pickman_egui::{Popover, PopoverAlign, PopoverEvent, PopoverSide};
+
+/// Popover with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_popover(ui: &mut egui::Ui, options: &mut Options, emit: &mut Emit<'_>, trigger: pickman_egui::shared::look::Content<'_>, content: pickman_egui::shared::look::Content<'_>) {
+    let mut open_value = options.flag("open");
+    let mut component = Popover::new(options.needed("label", options.text("label")));
+    component = component.trigger(trigger);
+    if let Some(side) = options.text("side").and_then(PopoverSide::named) {
+        component = component.side(side);
+    }
+    if let Some(align) = options.text("align").and_then(PopoverAlign::named) {
+        component = component.align(align);
+    }
+    if let Some(open) = &mut open_value {
+        component = component.open(open);
+    }
+    let answer = component.show(ui, content);
+    if let Some(open) = open_value {
+        options.set("open", open);
+    }
+    emit_popover(&answer.events, emit);
+}
+
+/// Tells `emit` each event of a Popover, in the words of its contract.
+pub fn emit_popover(events: &[PopoverEvent], emit: &mut Emit<'_>) {
+    for event in events {
+        match event {
+            PopoverEvent::OpenChange(value) => emit("onOpenChange", Some((*value).into())),
+        }
+    }
+}
 // end of Popover
 
 // Radio Group
@@ -583,7 +740,49 @@ fn read_tabs_item<'a>(fields: &Options, item_content: Option<&'a dyn Fn(&mut egu
 // end of Tabs
 
 // Textarea
-// not built yet
+use pickman_egui::{Textarea, TextareaEvent};
+
+/// Textarea with the options of a case. What the user changes stands in them afterwards.
+pub fn mount_textarea(ui: &mut egui::Ui, options: &mut Options, emit: &mut Emit<'_>) {
+    let mut value = options.text("value").unwrap_or_default().to_owned();
+    let mut component = Textarea::new(&mut value);
+    if let Some(label) = options.text("label") {
+        component = component.label(label);
+    }
+    if let Some(placeholder) = options.text("placeholder") {
+        component = component.placeholder(placeholder);
+    }
+    if let Some(mono) = options.flag("mono") {
+        component = component.mono(mono);
+    }
+    if let Some(min_rows) = options.number("minRows") {
+        component = component.min_rows(min_rows);
+    }
+    if let Some(max_rows) = options.number("maxRows") {
+        component = component.max_rows(max_rows);
+    }
+    if let Some(read_only) = options.flag("readOnly") {
+        component = component.read_only(read_only);
+    }
+    if let Some(invalid) = options.flag("invalid") {
+        component = component.invalid(invalid);
+    }
+    if let Some(disabled) = options.flag("disabled") {
+        component = component.disabled(disabled);
+    }
+    let answer = component.show(ui);
+    options.set("value", value);
+    emit_textarea(&answer.events, emit);
+}
+
+/// Tells `emit` each event of a Textarea, in the words of its contract.
+pub fn emit_textarea(events: &[TextareaEvent], emit: &mut Emit<'_>) {
+    for event in events {
+        match event {
+            TextareaEvent::ValueChange(value) => emit("onValueChange", Some(value.clone().into())),
+        }
+    }
+}
 // end of Textarea
 
 // Toast

@@ -10,15 +10,31 @@ One line of text.
 
 ### Svelte
 
-Not built yet.
+Write `import { Input } from "@pickman/svelte/input"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Input label="Name" bind:value={name} />
+```
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmInput(
+  label: 'Name',
+  value: name,
+  onValueChange: (value) => setState(() => name = value),
+);
+```
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Input;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Input::new(&mut name).label("Name").show(ui);
+```
 
 ## Parts
 
@@ -67,6 +83,7 @@ The focus line shows whenever it has the focus. With an error and the focus, the
 
 | Property | Value |
 |---|---|
+| Width | 1 |
 | Colour | `color.foreground` |
 
 ### `selection`
@@ -100,6 +117,7 @@ Only in Flutter: a panel like that of a Dropdown Menu, with its buttons in one r
 | Corner radius | `radius.panel` |
 | Fill | `color.background` |
 | Line | `color.border` |
+| Line width | 1 |
 | Shadow | `shadow.panel` |
 
 ### `toolbarItem`
@@ -146,6 +164,7 @@ Only in Flutter: "Cut", "Copy", "Paste" or "Select all". It has the values of a 
 - A screen reader announces it as `textbox`, by its `label`.
 - A screen reader announces the states invalid, required and disabled.
 - Its look changes in the states hover, active, focus, error and disabled.
+- Its press area is at least 24 by 24 (web and egui) and 48 by 48 (Flutter).
 
 | Key | What it does | Platforms |
 |---|---|---|
@@ -169,9 +188,15 @@ Only in Flutter: "Cut", "Copy", "Paste" or "Select all". It has the values of a 
 ## Differences between platforms
 
 - **web**: On devices whose main pointer is a finger, the text is 16 on a line of 24, also with `mono`, because Safari on iOS zooms the page for smaller text.
+- **web**: A browser draws its own caret, whose height it chooses. The kit gives it only the colour, and not the width of the part `caret`. Whether a field with `readOnly` shows one is up to the browser too.
+- **web**: With `onSubmit`, the Enter key of a phone's keyboard says that it is done, or that it searches with the kind `search`. Otherwise a browser may make it go on to the next field, and no Enter arrives. An `enterkeyhint` of the application wins.
 - **Flutter**: Flutter has no text field outside Material and Cupertino, so the kit builds it on `EditableText`: tap, double tap and long press, two handles, and a toolbar with "Cut", "Copy", "Paste" and "Select all". A magnifier is left out.
 - **Flutter**: The toolbar shows only what can act: "Copy" and "Select all" while `readOnly`, neither "Cut" nor "Copy" for a password, and no "Paste" with an empty clipboard.
+- **Flutter**: The handles and the toolbar need an `Overlay` above the field, which a Navigator brings, and so does `Overlay.wrap`. Without one they do not come, and a development build says so.
 - **Flutter**: On iOS the kit uses the system's own menu through `SystemContextMenu`. A read-only field gets the kit's toolbar there too, because the system has no menu for it.
+- **Flutter**: An Enter that submits puts the keyboard of a phone away. On the web the keyboard stays.
+- **Flutter**: The keyboard of a phone begins a text with a small letter. On the web the browser asks it for a capital one, where the text is prose.
+- **egui**: The caret is a little higher than its line, because egui makes it so.
 
 ## Wording
 

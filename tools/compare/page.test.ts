@@ -6,7 +6,7 @@ import { dirname, join } from "node:path"
 import { ROOT } from "../check/sandbox"
 import { SLOW } from "../check/slow"
 import { readDesign, type Design } from "../contracts/read"
-import type { Contract, Example, Gallery } from "../contracts/types"
+import type { Contract, Example, Gallery, Platform } from "../contracts/types"
 import { growsWithText } from "../generate/look/grows"
 import { readTokens } from "../generate/tokens"
 import { PLATFORMS } from "../pictures/compare"
@@ -468,7 +468,7 @@ describe("the page of the three platforms", () => {
   test("says that a window is narrow for egui at 200%, and what that makes of a Card, an Item and Tabs", () => {
     const { meant } = read(comparePage(made([])).html)
     expect(meant).toContain(
-      "Zoomed in, a window of 1200 counts as 600, and less than 640 is narrow. So in egui the padding of a Card and the gap above the panel of Tabs are 32, twice the 16 of a narrow window, and the web keeps its 24. At 200%, a Card and an Item are also wider in egui than the 720 of the web, because the column around them grows too.",
+      "Zoomed in, a window of 1200 counts as 600, and less than 640 is narrow. So in egui the padding of a Card and the gap above the panel of Tabs are 32, twice the 16 of a narrow window, and the web keeps its 24. At 200%, a Card, an Item and every text field are also wider in egui than the 720 of the web, because the column around them grows too. A Textarea is higher as well, 128 instead of 104, because egui doubles its padding.",
     )
     // The 16 and the 24 are so in the contracts, and half of 1200 is on the other side of the 640.
     const { contracts, galleries } = readDesign()
@@ -486,11 +486,11 @@ describe("the page of the three platforms", () => {
     expect(1200 / 2).toBeLessThan(compact)
 
     // The windows and the widths are so in the accepted pictures.
-    const pictureOf = (platform: "web" | "egui", name: string) =>
-      decode(
-        readFileSync(join(ROOT, PLATFORMS[platform].accepted, name.toLowerCase(), "large-text.light.png")),
-      )
-    for (const name of ["Card", "Item", "Tabs"]) {
+    const pictureOf = (platform: "web" | "egui", name: string) => {
+      const page = name.replace(/(?<=[a-z])(?=[A-Z])/g, "-").toLowerCase()
+      return decode(readFileSync(join(ROOT, PLATFORMS[platform].accepted, page, "large-text.light.png")))
+    }
+    for (const name of ["Card", "Item", "Tabs", "Input", "Textarea", "InputGroup", "Field"]) {
       const example = galleries.get(name)!.examples.find((one) => one.name === "large-text")
       expect(example, name).toMatchObject({ textScale: 2 })
       const [web, egui] = [pictureOf("web", name), pictureOf("egui", name)]
@@ -498,6 +498,7 @@ describe("the page of the three platforms", () => {
       if (name === "Tabs") continue
       expect(contentOf(web)?.width, name).toBe(720)
       expect(contentOf(egui)?.width, name).toBeGreaterThan(720)
+      if (name === "Textarea") expect([web, egui].map((one) => contentOf(one)?.height)).toEqual([104, 128])
     }
   })
 
@@ -520,11 +521,68 @@ describe("the page of the three platforms", () => {
     }
   })
 
+  test("says that Flutter puts an example at the top of its window, where a panel has more room", () => {
+    const { meant } = read(comparePage(made([])).html)
+    expect(meant).toContain(
+      "The web and egui put an example in the middle of its window and Flutter at the top, so there an open panel can have more room below it, as in higher-than-its-window of Popover.",
+    )
+    // So it is in the accepted pictures. Both examples have a window of one size on all three platforms.
+    const topOf = (platform: Platform, page: string, example: string) =>
+      contentOf(decode(readFileSync(join(ROOT, PLATFORMS[platform].accepted, page, `${example}.light.png`))))!
+        .y
+    for (const [page, example] of [
+      ["popover", "higher-than-its-window"],
+      ["input", "long-text"],
+    ] as const) {
+      const [web, flutter, egui] = (["web", "flutter", "egui"] as const).map((platform) =>
+        topOf(platform, page, example),
+      )
+      expect(egui, page).toBe(web!)
+      expect(flutter, page).toBeLessThan(web!)
+    }
+  })
+
+  test("says that the pictures of egui alone show a caret", () => {
+    const { meant } = read(comparePage(made([])).html)
+    expect(meant).toContain(
+      "A caret blinks, so the pictures of the web and of Flutter leave it out. Those of egui show it, as in focus of Input.",
+    )
+    // The caret is a column in the colour of the text, as high as no letter is.
+    const highest = (platform: Platform, page: string, example: string) => {
+      const file = join(ROOT, PLATFORMS[platform].accepted, page, `${example}.light.png`)
+      const { width, height, data } = decode(readFileSync(file))
+      const isDark = (x: number, y: number) => data[(y * width + x) * 4]! < 0x40
+      return Math.max(
+        ...Array.from({ length: width }, (_, x) => {
+          let [run, most] = [0, 0]
+          for (let y = 0; y < height; y++) most = Math.max(most, (run = isDark(x, y) ? run + 1 : 0))
+          return most
+        }),
+      )
+    }
+    for (const [page, example] of [
+      ["input", "focus"],
+      ["textarea", "focus"],
+      ["input-group", "focus"],
+    ] as const) {
+      expect(highest("egui", page, example), page).toBeGreaterThan(16)
+      expect(highest("web", page, example), page).toBeLessThan(16)
+      expect(highest("flutter", page, example), page).toBeLessThan(16)
+    }
+  })
+
   test("says that letters and small lengths differ a little, whatever the example", () => {
     const { meant } = read(comparePage(made([])).html)
     expect(meant).toContain(
-      "Each platform smooths the edges of letters in its own way, so they look a little bolder or thinner. Up to 1 px of a size comes from rounding and soft edges.",
+      "Each platform smooths the edges of letters in its own way, so they look a little bolder or thinner. Up to 1 px of a size comes from rounding and soft edges. The size of an example with an open panel, as in Popover, holds its shadow too, which ends sooner or later on each platform.",
     )
+    // On white the shadow of the web is not as wide as that of egui, although their panels are.
+    const [web, egui] = (["web", "egui"] as const).map((platform) =>
+      contentOf(
+        decode(readFileSync(join(ROOT, PLATFORMS[platform].accepted, "popover", "bottom.light.png"))),
+      ),
+    )
+    expect(egui!.width - web!.width).toBeGreaterThan(1)
   })
 
   test("lists no windows when all of them are alike or none is there", () => {

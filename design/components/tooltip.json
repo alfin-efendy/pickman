@@ -26,6 +26,7 @@
       "radius": 13,
       "fill": "{color.background}",
       "line": "{color.borderStrong}",
+      "lineWidth": 1,
       "shadow": "{shadow.panel}",
       "text": "{text.captionStrong}",
       "color": "{color.foreground}"

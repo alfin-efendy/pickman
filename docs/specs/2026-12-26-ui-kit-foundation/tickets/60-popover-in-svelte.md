@@ -2,7 +2,7 @@
 id: ui-kit-foundation/60
 type: story
 title: "Popover in Svelte"
-status: ready-for-agent
+status: done
 blocked_by: [35]
 covers: [R18, R19, R20]
 areas: [web/popover, web/shared/panel, web/behavior/presence, web/behavior/placement, web/sweeps/leaks]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/5"
 ---
 
 # 60: Popover in Svelte

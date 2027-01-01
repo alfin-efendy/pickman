@@ -10,15 +10,38 @@ Ties a label, a control, a help text and an error together.
 
 ### Svelte
 
-Not built yet.
+Write `import { Field } from "@pickman/svelte/field"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+
+```svelte
+<Field label="Name" description="Shown to the agent and in shared sessions.">
+  <Input bind:value={name} />
+</Field>
+```
 
 ### Dart
 
-Not built yet.
+Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, which stands once around the application.
+
+```dart
+PmField(
+  label: 'Name',
+  description: 'Shown to the agent and in shared sessions.',
+  control: PmInput(
+    value: name,
+    onValueChange: (value) => setState(() => name = value),
+  ),
+);
+```
 
 ### Rust
 
-Not built yet.
+Write `use pickman_egui::Field;` and use it in a context of egui that has the `Theme` of the application, given with `Theme::default().apply(ctx)`.
+
+```rust
+Field::new("Name")
+    .description("Shown to the agent and in shared sessions.")
+    .show(ui, |ui| Input::new(&mut name).show(ui));
+```
 
 ## Parts
 
@@ -63,7 +86,7 @@ In place of the description. It has the role status and is announced when it app
 | Option | Type | Default | Platforms | Notes |
 |---|---|---|---|---|
 | `label` | string | required | all | Becomes the name of the control. Checkbox, Switch and Toggle keep their own label as their name. |
-| `control` | content | required | all | Any control of the kit. |
+| `control` | content | required | all | Any control of the kit but Tabs, which switch between parts of a page and have no `disabled` of their own. |
 | `description` | string | none | all | A help text below the control. |
 | `error` | string | none | all | Takes the place of the description and makes the control invalid. |
 | `required` | boolean | `false` | all | Announced only. |

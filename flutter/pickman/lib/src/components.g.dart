@@ -39,15 +39,16 @@ export 'checkbox/checkbox.dart' show PmCheckbox;
 // end of Dropdown Menu
 
 // Field
-// not built yet
+export 'field/field.dart' show PmField;
 // end of Field
 
 // Input
-// not built yet
+export 'input/input.dart' show PmInput;
+export 'input/look.g.dart' show PmInputKind;
 // end of Input
 
 // Input Group
-// not built yet
+export 'input_group/input_group.dart' show PmInputGroup;
 // end of Input Group
 
 // Item
@@ -60,7 +61,8 @@ export 'label/label.dart' show PmLabel;
 // end of Label
 
 // Popover
-// not built yet
+export 'popover/popover.dart' show PmPopover;
+export 'popover/look.g.dart' show PmPopoverSide, PmPopoverAlign;
 // end of Popover
 
 // Radio Group
@@ -92,7 +94,7 @@ export 'tabs/look.g.dart' show PmTabsItem, PmTabsVariant;
 // end of Tabs
 
 // Textarea
-// not built yet
+export 'textarea/textarea.dart' show PmTextarea;
 // end of Textarea
 
 // Toast

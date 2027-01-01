@@ -140,6 +140,18 @@ class NamedByLabel extends StatelessWidget {
   final SemanticsProperties properties;
   final Widget child;
 
+  /// The name that the control around [context] is announced by now.
+  static String? around(BuildContext context) =>
+      switch (context.findAncestorWidgetOfExactType<NamedByLabel>()) {
+        NamedByLabel(:final control, :final properties) =>
+          textFor(control) ?? properties.label,
+        null => null,
+      };
+
+  /// The text of the Label that names the control with this focus node now.
+  static String? textFor(FocusNode? control) =>
+      control == null ? null : LabelName.of(control).text;
+
   @override
   Widget build(BuildContext context) => LabelNameBuilder(
     control: control,

@@ -3,6 +3,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pickman/pickman.dart';
@@ -138,6 +139,55 @@ void main() {
     expect(seen.at(_x, _y), _green);
   });
 
+  testWidgets('shows a text in the clipboard, which the system tells of', (
+    tester,
+  ) async {
+    final seen = await see(tester, exampleOf((_, _) => const _Pasteable()));
+    expect(seen.at(_x, _y), _blue);
+  });
+
+  group('no other answer looks like that one:', () {
+    testWidgets('another question to the system has none', (tester) async {
+      for (final ask in <Future<bool> Function()>[
+        () async =>
+            await SystemChannels.platform.invokeMethod<Object?>(
+              'Clipboard.hasSomething',
+            ) ==
+            null,
+        () async => await Clipboard.getData(Clipboard.kTextPlain) == null,
+      ]) {
+        final seen = await see(
+          tester,
+          exampleOf((_, _) => _Pasteable(ask: ask)),
+        );
+        expect(seen.at(_x, _y), _red);
+      }
+    });
+
+    for (final (answer, color) in [(null, _red), (false, _green)]) {
+      testWidgets('the system says $answer', (tester) async {
+        final messenger = tester.binding.defaultBinaryMessenger;
+        if (answer != null) {
+          messenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            (_) async => {'value': answer},
+          );
+          addTearDown(
+            () => messenger.setMockMethodCallHandler(
+              SystemChannels.platform,
+              null,
+            ),
+          );
+        }
+        await tester.pumpWidget(const _Pasteable());
+        await tester.pump();
+        await tester.pump();
+        final box = tester.widget<ColoredBox>(find.byType(ColoredBox));
+        expect(box.color, color);
+      });
+    }
+  });
+
   testWidgets('shows all motion at its end', (tester) async {
     final example = exampleOf((_, _) => const _OnItsWay());
     final seen = await see(tester, example);
@@ -257,6 +307,22 @@ void main() {
     });
   });
 
+  testWidgets('hides the caret that a text field of the kit draws', (
+    tester,
+  ) async {
+    final seen = await see(
+      tester,
+      exampleOf((_, _) => const PmTextarea(label: 'Notes'), const {
+        'do': [
+          {'focus': 'control'},
+        ],
+      }),
+    );
+    // Where the first letter would be, inside its padding.
+    const inside = Rect.fromLTWH(_edge + 8, _edge + 12, 20, 16);
+    expect(seen.colorsIn(inside), {PmColors.light.background});
+  });
+
   for (final (name, mount, steps, reason)
       in <(String, Mount, List<Json>, String)>[
         (
@@ -288,6 +354,30 @@ void main() {
       );
     });
   }
+}
+
+/// Red until the system says what the clipboard holds, green without a text and blue with one.
+class _Pasteable extends StatefulWidget {
+  const _Pasteable({this.ask = Clipboard.hasStrings});
+
+  final Future<bool> Function() ask;
+
+  @override
+  State<_Pasteable> createState() => _PasteableState();
+}
+
+class _PasteableState extends State<_Pasteable> {
+  var _color = _red;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.ask().then((has) => setState(() => _color = has ? _blue : _green));
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ColoredBox(color: _color, child: const SizedBox(width: 100, height: 48));
 }
 
 /// A red box that begins at the start of the page and goes 200 to the right, once or for ever.

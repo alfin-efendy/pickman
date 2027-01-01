@@ -4,7 +4,7 @@
 import type { Browser, BrowserContextOptions, Page } from "@playwright/test"
 
 import { alphaToByte, contrast, over, type Rgb } from "../../../svelte/src/behavior/accent"
-import { openBundle, type Rendered } from "../runner/bundle"
+import { openBundle, type Bundle, type Rendered } from "../runner/bundle"
 import { userOf } from "../runner/runner"
 import { StepFault } from "../runner/steps"
 import { openAlone, type Exhibit } from "./alone"
@@ -30,17 +30,21 @@ async function textsAtTheEnd(page: Page): Promise<Shown[]> {
   })
 }
 
+/** A server with another Svelte than the page with scripts, and the bundle that has its styles. */
+export type Server = { render: Render; bundle: Bundle }
+
 /** The texts of a page as it came from the server, on which no script runs. */
 async function textsWithoutScripts(
   browser: Browser,
-  { asked, example }: Exhibit,
+  { example }: Exhibit,
+  bundle: Bundle,
   { head, body }: Rendered,
   user: BrowserContextOptions,
 ): Promise<Shown[]> {
   const context = await browser.newContext({ ...userOf(example), ...user, javaScriptEnabled: false })
   try {
     const size = `<style>:root { font-size: ${(example.textScale ?? 1) * 100}% }</style>`
-    return await textsAtTheEnd(await openBundle(context, asked.bundle, { head: head + size, body }))
+    return await textsAtTheEnd(await openBundle(context, bundle, { head: head + size, body }))
   } finally {
     await context.close()
   }
@@ -90,30 +94,42 @@ function differences(usual: Shown[], plain: Shown[]): string[] {
 /**
  * What of an example can only be read once JavaScript runs, in light and in dark. An empty list says that
  * a page from a server shows all of its texts. It is looked at before its steps, which need a script.
+ * What only a server with the `oldest` Svelte leaves out is said so.
  */
 export async function missingWithoutScripts(
   browser: Browser,
   exhibit: Exhibit,
   render: Render,
+  oldest?: Server,
 ): Promise<string[]> {
   const { asked, example } = exhibit
-  let rendered: Rendered
-  try {
-    rendered = await render({
-      contract: asked.contract,
-      component: asked.component,
-      ...(example.fixture !== undefined && { fixture: example.fixture }),
-      ...(example.with && { options: example.with }),
-    })
-  } catch (error) {
-    return [`a server cannot render it: ${error instanceof Error ? error.message : String(error)}`]
+  const scene = {
+    contract: asked.contract,
+    component: asked.component,
+    ...(example.fixture !== undefined && { fixture: example.fixture }),
+    ...(example.with && { options: example.with }),
   }
   const faults: string[] = []
+  const pages: { rendered: Rendered; bundle: Bundle; by: string }[] = []
+  const servers = [{ render, bundle: asked.bundle, by: "" }]
+  if (oldest) servers.push({ ...oldest, by: ", with the oldest Svelte" })
+  for (const { render, bundle, by } of servers)
+    try {
+      pages.push({ rendered: await render(scene), bundle, by })
+    } catch (error) {
+      const fault = `a server cannot render it: ${error instanceof Error ? error.message : String(error)}`
+      if (!faults.includes(fault)) faults.push(fault + by)
+    }
+  if (pages.length === 0) return faults
   for (const colorScheme of ["light", "dark"] as const) {
     try {
       const usual = await openAlone(browser, exhibit, { user: { colorScheme } }, textsOn)
-      const plain = await textsWithoutScripts(browser, exhibit, rendered, { colorScheme })
-      faults.push(...differences(usual, plain).map((fault) => `${fault}, in ${colorScheme}`))
+      for (const { rendered, bundle, by } of pages) {
+        const plain = await textsWithoutScripts(browser, exhibit, bundle, rendered, { colorScheme })
+        const known = [...faults]
+        const found = differences(usual, plain).map((fault) => `${fault}, in ${colorScheme}`)
+        faults.push(...found.filter((fault) => !known.includes(fault)).map((fault) => fault + by))
+      }
     } catch (error) {
       if (!(error instanceof StepFault)) throw error
       if (!faults.includes(error.message)) faults.push(error.message)

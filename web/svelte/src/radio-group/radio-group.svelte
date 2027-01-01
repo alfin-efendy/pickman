@@ -5,13 +5,13 @@
 
   import { nextInGroup } from "../behavior/group"
   import { isForGroup, reportEntries, withoutRepeats } from "../shared/entries"
-  import { describedBy, fieldScope } from "../shared/field-scope"
+  import { describedBy, fieldScope, namedBy } from "../shared/field-scope"
   import { fieldsetAround } from "../shared/fieldset.svelte"
   import { gliding } from "../shared/glide.svelte"
   import { keepsFocus } from "../shared/keep-focus"
   import { reportUnnamed } from "../shared/named"
   import { onReset } from "../shared/reset"
-  import type { Props, Rest } from "../shared/rest"
+  import type { InAForm, Props, Rest } from "../shared/rest"
   import { tabStop } from "../shared/tab-stop.svelte"
   import Item from "./item.svelte"
   import { radioGroupDefaults, radioGroupMotion, type RadioGroupOptions } from "./look"
@@ -26,9 +26,9 @@
     disabled = radioGroupDefaults.disabled,
     name,
     ...rest
-  }: Props<RadioGroupOptions> = $props()
+  }: Props<RadioGroupOptions, InAForm> = $props()
 
-  const field = fieldScope()
+  const field = fieldScope({ takesLabel: true, isRadioGroup: true })
   const fieldset = fieldsetAround()
   /** Whether it dims itself. A Field dims all that stands in it. */
   const isDimmed = $derived((disabled || fieldset.isDisabled) && !field.disabled)
@@ -73,7 +73,7 @@
 </script>
 
 <div
-  {...rest satisfies Rest<RadioGroupOptions>}
+  {...rest satisfies Rest<RadioGroupOptions, InAForm>}
   {...describedBy(field, { ...rest, "aria-invalid": invalid || rest["aria-invalid"] })}
   id={id ?? field.id}
   role="radiogroup"
@@ -82,7 +82,7 @@
   data-state-disabled={isDimmed || undefined}
   data-state-error={isInvalid || undefined}
   aria-label={label}
-  aria-labelledby={field.label ?? rest["aria-labelledby"]}
+  aria-labelledby={namedBy(field, rest)}
   aria-disabled={isOff || undefined}
   {@attach onReset(() => (value = start))}
   {@attach fieldset.watches}
@@ -100,6 +100,7 @@
         isChosen={item === chosen}
         {isInvalid}
         {isOff}
+        isBarred={disabled || field.disabled === true}
         {stop}
         {glide}
         onChoose={() => choose(item.value)}
@@ -108,7 +109,13 @@
     {/each}
   </div>
   {#if name !== undefined && chosen}
-    <input type="hidden" {name} value={chosen.value} disabled={isOff} />
+    <input
+      type="hidden"
+      {name}
+      form={rest.form}
+      value={chosen.value}
+      disabled={disabled || field.disabled === true}
+    />
   {/if}
 </div>
 

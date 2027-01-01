@@ -1,6 +1,6 @@
 // What the tests of the controls share: an application around a control, and a look at what it draws.
 
-import 'dart:ui' show Tristate;
+import 'dart:ui' show CheckedState, SemanticsFlags, Tristate;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -172,17 +172,122 @@ Future<List<String>> reportsOf(Future<void> Function() body) async {
   return lines;
 }
 
-/// Every node that a screen reader gets, from the outside to the inside.
+/// Every node that a screen reader gets, from the outside to the inside. One that is merged into another is
+/// a part of that.
 List<SemanticsNode> allAnnounced(WidgetTester tester) {
   final nodes = <SemanticsNode>[];
   bool visit(SemanticsNode node) {
-    nodes.add(node);
+    if (!node.isMergedIntoParent) nodes.add(node);
     node.visitChildren(visit);
     return true;
   }
 
   visit(tester.binding.renderViews.single.debugSemantics!);
   return nodes;
+}
+
+/// What the engines of Flutter ask a phone to announce, frame by frame. Neither uses the role for this, and both
+/// forget a node that has left the tree. Beside that, each has rules of its own:
+///
+/// - Android sends an event when the label of a live region differs from the last that it got for that node
+///   (`didChangeLabel` in `AccessibilityBridge.java`). So it says nothing when a text that stands there becomes a live
+///   region. One that is hidden, such as a row of a list below the edge, it passes over and yet keeps the label of
+///   (`updateSemantics`). So it says that one neither then nor when it comes into view.
+/// - iOS says a live region when its node was none before, or had another label, also when it is hidden
+///   (`nodeShouldTriggerAnnouncement` in `SemanticsObject.mm`). A node that changes into something else, such as a
+///   text field, is a new one to it (`GetOrCreateObject` in `accessibility_bridge.mm`).
+class PhoneEar {
+  PhoneEar(this.tester) : _handle = tester.ensureSemantics();
+
+  final WidgetTester tester;
+  final SemanticsHandle _handle;
+  final android = <String>[];
+  final ios = <String>[];
+
+  var _android = <int, String>{};
+  var _ios = <int, ({String label, bool isLive, Object kind})>{};
+
+  /// Listens to the frame that was drawn last.
+  void listen() {
+    final all = {
+      for (final node in allAnnounced(tester)) node.id: node.getSemanticsData(),
+    };
+    _listenOnAndroid(all);
+    _listenOnIos(all);
+  }
+
+  int? _source;
+
+  /// The event carries only a node id. What TalkBack finds when it asks for that node later, if it is still live.
+  String? get liveOnRequest {
+    for (final node in allAnnounced(tester)) {
+      if (node.id != _source) continue;
+      final SemanticsData(:label, flagsCollection: flags) = node
+          .getSemanticsData();
+      if (!flags.isHidden && flags.isLiveRegion) return label;
+    }
+    return null;
+  }
+
+  void _listenOnAndroid(Map<int, SemanticsData> all) {
+    for (final MapEntry(key: id, value: data) in all.entries) {
+      final SemanticsData(:label, flagsCollection: flags) = data;
+      if (flags.isHidden || !flags.isLiveRegion || label == '') continue;
+      if (_android[id] != label) {
+        _source = id;
+        android.add(label);
+      }
+    }
+    _android = {
+      for (final MapEntry(:key, :value) in all.entries) key: value.label,
+    };
+  }
+
+  void _listenOnIos(Map<int, SemanticsData> all) {
+    final now = {
+      for (final MapEntry(key: id, value: data) in all.entries)
+        id: (
+          label: data.label,
+          isLive: data.flagsCollection.isLiveRegion,
+          kind: _kindOf(data.flagsCollection),
+        ),
+    };
+    for (final MapEntry(key: id, value: node) in now.entries) {
+      if (!node.isLive || node.label == '') continue;
+      final before = _ios[id];
+      final isNew =
+          before == null || !before.isLive || before.kind != node.kind;
+      if (isNew || before.label != node.label) ios.add(node.label);
+    }
+    _ios = now;
+  }
+
+  static Object _kindOf(SemanticsFlags flags) => (
+    flags.isTextField,
+    flags.isReadOnly,
+    flags.isChecked == CheckedState.none,
+    flags.isToggled == Tristate.none,
+    flags.hasImplicitScrolling,
+  );
+
+  Future<void> show(Widget widget) async {
+    await tester.pumpWidget(widget);
+    listen();
+  }
+
+  Future<void> elapse(int milliseconds) async {
+    await tester.pump(Duration(milliseconds: milliseconds));
+    listen();
+  }
+
+  Future<void> pass({int frames = 30}) async {
+    for (var frame = 0; frame < frames; frame++) {
+      await tester.pump(ms16);
+      listen();
+    }
+  }
+
+  void dispose() => _handle.dispose();
 }
 
 /// The one with this label.

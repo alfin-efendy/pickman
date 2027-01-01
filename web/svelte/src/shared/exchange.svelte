@@ -1,6 +1,6 @@
 <script lang="ts" module>
   // Shows one content and lets it give way to the next: the old one leaves upwards, the new one enters from
-  // below, and the width follows.
+  // below, and the width follows. With an `opacity` in both movements, each fades with its own.
   //
   //   let before = 0
   //   $effect.pre(() => {
@@ -15,8 +15,15 @@
 
   type Movement = { readonly from: number; readonly to: number; readonly transition: Transition }
 
-  /** How one of the two passes: from where to where, and with how much blur. */
-  export type Passing = { readonly y: Movement; readonly blur: Movement }
+  /**
+   * How one of the two passes: from where to where, and with how much blur. It fades where its contract says so, also
+   * under reduced motion, unless that lets it jump.
+   */
+  export type Passing = {
+    readonly y: Movement
+    readonly blur: Movement
+    readonly opacity?: Movement & { readonly reduced: string }
+  }
 
   export const widthOf = (element: HTMLElement | undefined) => element?.getBoundingClientRect().width ?? 0
 </script>
@@ -49,6 +56,8 @@
   const blur = moving(0, "place")
   const oldY = moving(0, "place")
   const oldBlur = moving(0, "place")
+  const opacity = moving(1, "look")
+  const oldOpacity = moving(1, untrack(() => leave.opacity?.reduced === "jump") ? "place" : "look")
   const width = moving(0, "place")
 
   /** The one that leaves, or has left. */
@@ -57,7 +66,11 @@
   const NEAR = 0.5
   /** The width at the end of its way. */
   let goal = $state.raw(0)
-  const leaves = $derived(oldY.value !== leave.y.to || oldBlur.value !== leave.blur.to)
+  const leaves = $derived(
+    oldY.value !== leave.y.to ||
+      oldBlur.value !== leave.blur.to ||
+      (leave.opacity !== undefined && oldOpacity.value !== leave.opacity.to),
+  )
 
   let shown = untrack(() => content)
   $effect(() => {
@@ -75,6 +88,14 @@
       y.to(enter.y.to, enter.y.transition)
       blur.jump(enter.blur.from)
       blur.to(enter.blur.to, enter.blur.transition)
+      if (leave.opacity) {
+        oldOpacity.jump(seen(opacity.value))
+        oldOpacity.to(leave.opacity.to, leave.opacity.transition)
+      }
+      if (enter.opacity) {
+        opacity.jump(enter.opacity.from)
+        opacity.to(enter.opacity.to, enter.opacity.transition)
+      }
 
       const kept = area.style.width
       area.style.width = ""
@@ -89,8 +110,10 @@
     })
   })
 
-  /** A spring goes a little further than its end, where there is no blur. */
+  /** A spring goes a little further than its end, where there is no blur and nothing to fade. */
   const blurred = (by: number) => (by > 0 ? `blur(${by}px)` : undefined)
+  const seen = (opacity: number) => Math.min(1, Math.max(0, opacity))
+  const faded = (opacity: number) => (opacity >= 1 ? undefined : seen(opacity))
   const moved = (by: number) => (by === 0 ? undefined : `translateY(${by}px)`)
 </script>
 
@@ -99,7 +122,12 @@
   class="area"
   style:width={old && width.value !== goal ? `${Math.max(0, width.value)}px` : undefined}
 >
-  <span class="content" style:transform={moved(y.value)} style:filter={blurred(blur.value)}>
+  <span
+    class="content"
+    style:transform={moved(y.value)}
+    style:filter={blurred(blur.value)}
+    style:opacity={faded(opacity.value)}
+  >
     {@render children(content, false)}
   </span>
   {#if old && leaves}
@@ -108,6 +136,7 @@
       aria-hidden="true"
       style:transform={moved(oldY.value)}
       style:filter={blurred(oldBlur.value)}
+      style:opacity={faded(oldOpacity.value)}
     >
       {@render children(old.content, true)}
     </span>

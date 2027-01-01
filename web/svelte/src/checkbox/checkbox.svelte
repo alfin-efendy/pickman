@@ -9,7 +9,7 @@
   import { fieldsetAround } from "../shared/fieldset.svelte"
   import { pressable } from "../shared/press.svelte"
   import { onReset } from "../shared/reset"
-  import type { Props, Rest } from "../shared/rest"
+  import type { InAForm, Props, Rest } from "../shared/rest"
   import { checkboxDefaults, checkboxMotion, type CheckboxOptions } from "./look"
   import Mark from "./mark.svelte"
 
@@ -27,11 +27,16 @@
     name,
     value,
     ...rest
-  }: Props<CheckboxOptions> = $props()
+  }: Props<CheckboxOptions, InAForm> = $props()
 
   const { squareScale, squareFill } = checkboxMotion
 
-  const field = fieldScope()
+  const field = fieldScope({
+    get id() {
+      return id
+    },
+    takesFor: true,
+  })
   const fieldset = fieldsetAround()
   /** Whether it dims itself. A Field dims all that stands in it. */
   const isDimmed = $derived((disabled || fieldset.isDisabled) && !field.disabled)
@@ -63,7 +68,13 @@
 
 {#snippet sent()}
   {#if name !== undefined && checked}
-    <input type="hidden" {name} value={value ?? "on"} disabled={isOff} />
+    <input
+      type="hidden"
+      {name}
+      form={rest.form}
+      value={value ?? "on"}
+      disabled={disabled || field.disabled === true}
+    />
   {/if}
 {/snippet}
 
@@ -79,7 +90,7 @@
   fades={fade(squareFill.transition)}
   row={{
     "data-part": "row",
-    ...(rest satisfies Rest<CheckboxOptions>),
+    ...(rest satisfies Rest<CheckboxOptions, InAForm>),
     class: ["pm-checkbox pm-checkbox-row checkbox", rest.class],
     "data-choice-checked": checked || undefined,
     "data-choice-mixed": mixed || undefined,
@@ -92,7 +103,8 @@
     "aria-labelledby": rest["aria-labelledby"],
     id: id ?? field.id,
     role: "checkbox",
-    disabled: isOff,
+    disabled: disabled || field.disabled === true,
+    form: rest.form,
     "aria-checked": mixed ? "mixed" : checked,
   }}
   attach={(element) => {

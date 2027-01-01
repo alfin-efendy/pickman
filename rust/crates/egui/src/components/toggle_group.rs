@@ -8,8 +8,8 @@ use pickman_behavior::group::GroupDirection;
 use crate::shared::look::States;
 use crate::shared::{
     ActiveEntries, Entry, EntryInk, EntryLook, EntryRow, FieldScope, PillTarget, PressOptions, RowEntry,
-    Surface, bring_into_view, entry_ids, faint, first_with_each_value, group_focus, keep, kept, needs_a_name,
-    part, pill, pressable, report_values, ring_in_row, scroll_row, take_room,
+    Surface, bring_into_view, entry_ids, faint, first_with_each_value, group_focus, keep, kept, name_of,
+    needs_a_name, part, pill, pressable_as, report_values, ring_in_row, scroll_row, take_room,
 };
 use crate::theme::{Theme, report};
 use look::{ToggleGroupAnswer, ToggleGroupEvent, ToggleGroupItem, ToggleGroupValue};
@@ -171,6 +171,7 @@ impl<'a> ToggleGroup<'a> {
             opacity: look::list_opacity(dims(self.disabled)),
             ..Surface::default()
         };
+        let ground = ground.dimmed_with(&mut list, field.disabled);
         ground.paint(&list, id, place);
 
         // The focus line reaches out of an item, and has to be seen with it.
@@ -188,6 +189,7 @@ impl<'a> ToggleGroup<'a> {
                 .map(place_of),
             by_key: focus.moved_to.is_some(),
         };
+        let name = name_of(self.id, self.label.as_deref(), &field);
         let presses = scroll_row(&mut list, id, active, |ui| {
             let content = take_room(ui, vec2(row.content, size.y));
             let places = row.rects(content.min, look::list_padding_y(), height);
@@ -200,7 +202,7 @@ impl<'a> ToggleGroup<'a> {
                         focus: focus.of(index),
                         ..PressOptions::new(look::press_area())
                     };
-                    pressable(ui, ids[index], *item, options)
+                    pressable_as(ui, ids[index], *item, options, name)
                 })
                 .collect();
             if let Some(pressed) = presses.iter().position(|press| press.fires) {

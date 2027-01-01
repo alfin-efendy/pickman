@@ -17,8 +17,9 @@ use crate::shown::Shown;
 use crate::window::{Text, texts, walk};
 
 /// The components whose texts are all on one line, by the names of their pages. They stand in section 1 of
-/// `docs/specs/2026-12-26-ui-kit-foundation/contracts/components.md`.
-pub const ONE_LINE: [&str; 4] = ["button", "toggle", "toggle-group", "badge"];
+/// `docs/specs/2026-12-26-ui-kit-foundation/contracts/components.md`. The texts beside the Input of an Input Group
+/// leave it half of the room.
+pub const ONE_LINE: [&str; 5] = ["button", "toggle", "toggle-group", "badge", "input-group"];
 
 /// The component whose option `maxLines` lets a text of several lines end with an ellipsis.
 pub const SEVERAL_LINES: &str = "typography";
