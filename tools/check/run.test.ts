@@ -208,6 +208,34 @@ describe("bun run check", () => {
     SLOW,
   )
 
+  // The parts run side by side, on one thread: a check must not be billed for one of another part.
+  const beside =
+    (quick: string, options: { async?: boolean } = {}) =>
+    () => {
+      const place = withChecks({
+        "tools/check/checks/10-design-quick.ts": trialCheck("design", quick, options),
+        "tools/check/checks/20-web-slow.ts": trialCheck(
+          "web",
+          "Bun.sleepSync(2000)\n  return { failures: [], notes: [] }",
+        ),
+      })
+      const ran = runCheck(place)
+      expect(secondsOf(ran.text, "20-web-slow.ts")).toBeGreaterThanOrEqual(2)
+      expect(secondsOf(ran.text, "10-design-quick.ts")).toBeLessThan(2)
+    }
+
+  test(
+    "does not count the check of another part into the seconds of a check",
+    beside("return { failures: [], notes: [] }"),
+    SLOW,
+  )
+
+  test(
+    "does not count the check of another part into the seconds of a check that waits",
+    beside("await Bun.sleep(100)\n  return { failures: [], notes: [] }", { async: true }),
+    SLOW,
+  )
+
   test(
     "a check that breaks down still gets its seconds",
     () => {

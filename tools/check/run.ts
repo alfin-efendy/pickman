@@ -1,7 +1,8 @@
 // The entrance of the check, without the process around it.
 // It finds the checks by their folder and runs one at a time, because each waits for the tool that it
-// starts. The parts take turns, and the checks of a part run in the order of their file names. The lines
-// of a part are printed under its name.
+// starts. The parts take turns, and the checks of a part run in the order of their file names. No check
+// starts before the one that runs has ended, also one that waits, so the seconds of a check are its own.
+// The lines of a part are printed under its name.
 
 import { existsSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
@@ -48,30 +49,52 @@ async function modulesOf(folder: string, only?: string): Promise<{ file: string;
 
 const count = (many: number, one: string) => `${many} ${one}${many === 1 ? "" : "s"}`
 
+/** Runs a job when the one before it has ended. A job must not throw. */
+type Turn = <T>(job: () => Promise<T>) => Promise<T>
+
+function turns(): Turn {
+  let last: Promise<unknown> = Promise.resolve()
+  return <T>(job: () => Promise<T>) => {
+    const mine = last.then(job)
+    last = mine
+    return mine
+  }
+}
+
+/** One check, with the seconds from its start to its end. */
+async function runCheck(
+  file: string,
+  module: Check,
+  input: CheckInput,
+): Promise<{ result: CheckResult; seconds: string }> {
+  let result: CheckResult
+  const started = performance.now()
+  try {
+    result = await module.run(input)
+  } catch (error) {
+    // A tool that starts and breaks down is a failure, never a part left out.
+    result = {
+      failures: [
+        { place: file, reason: `broke down: ${error instanceof Error ? error.message : String(error)}` },
+      ],
+      notes: [],
+    }
+  }
+  return { result, seconds: ((performance.now() - started) / 1000).toFixed(1) }
+}
+
 /** One part: its checks in the order of their file names, each failure under its own check. */
 async function runPart(
   part: Part,
   checks: { file: string; module: Check }[],
   input: CheckInput,
+  turn: Turn,
 ): Promise<{ lines: string[]; failures: number; notes: number }> {
   const lines: string[] = [part]
   let failures = 0
   let notes = 0
   for (const { file, module } of checks) {
-    let result: CheckResult
-    const started = performance.now()
-    try {
-      result = await module.run(input)
-    } catch (error) {
-      // A tool that starts and breaks down is a failure, never a part left out.
-      result = {
-        failures: [
-          { place: file, reason: `broke down: ${error instanceof Error ? error.message : String(error)}` },
-        ],
-        notes: [],
-      }
-    }
-    const seconds = ((performance.now() - started) / 1000).toFixed(1)
+    const { result, seconds } = await turn(() => runCheck(file, module, input))
     lines.push(`  ${result.failures.length === 0 ? "ok" : "failed"}  ${file} (${seconds} s)`)
     for (const failure of result.failures) lines.push(`    ${failure.place}: ${failure.reason}`)
     for (const note of result.notes) lines.push(`    note  ${note}`)
@@ -126,10 +149,11 @@ export async function check(options: CheckOptions = {}): Promise<CheckRun> {
   let failures = 0
   let notes = 0
   let checks = 0
+  const turn = turns()
   await Promise.all(
     parts.map(async (part) => {
       const ours = found.filter((entry) => entry.module.part === part)
-      const done = await runPart(part, ours, input)
+      const done = await runPart(part, ours, input, turn)
       // The whole block of a part is printed at once, so two parts cannot mix their lines.
       for (const line of done.lines) log(line)
       log("")
