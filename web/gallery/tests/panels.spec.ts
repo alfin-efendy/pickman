@@ -112,6 +112,9 @@ test.describe("the panel that has opened last", () => {
         stage.partCalled("control")!.append(area, wantsFocus)
         area.scrollTop = 200
       })
+      // The browser gives the new input the focus in its next frame. WebKit does so even when something else has
+      // the focus by then, so that has to be over before the focus goes on.
+      await expect.poll(() => focusedPart(page)).toBe("INPUT")
       await page.locator("[data-part=other]").focus()
       await set(page, { second: true })
       expect(await focusedPart(page)).toBe("other")
