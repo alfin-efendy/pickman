@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
 
+import { flutterPackagesCopy } from "../../quality/flutter-copy-of-a-test"
 import { testNeeding } from "../needs"
 import { pathWithout, removeSandboxes, runCheck, runCheckWith, said, sandbox, trialFlutter } from "../sandbox"
 import { fromAnalyzer } from "./32-flutter-analyze"
@@ -44,6 +45,25 @@ describe("the check with flutter analyze", () => {
       const ran = runCheck(where, "flutter")
       expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 0 })
       expect(ran.text).toMatch(/note {2}flutter\/trial\/lib\/loose\.dart.*git does not track/)
+    },
+    600_000,
+  )
+
+  testWithFlutter(
+    "a finding of flutter_lints in either package of the kit fails the check and names it",
+    () => {
+      const braceless = "int one(int value) {\n  if (value > 0)\n    return value;\n  return 1;\n}\n"
+      const ran = runCheck(
+        flutterPackagesCopy(["32-flutter-analyze.ts"], {
+          "flutter/pickman/lib/src/trial.dart": braceless,
+          "flutter/gallery/lib/trial.dart": braceless,
+        }),
+        "flutter",
+      )
+      expect(ran.code).toBe(1)
+      for (const place of ["flutter/pickman/lib/src/trial.dart", "flutter/gallery/lib/trial.dart"]) {
+        expect(ran.text).toMatch(new RegExp(`${place}:3:5: info: .*curly_braces_in_flow_control_structures`))
+      }
     },
     600_000,
   )

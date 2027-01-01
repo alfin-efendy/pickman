@@ -108,6 +108,16 @@ its file change nothing, and a copy or one of its places that somebody takes awa
 a recorded copy is a new one, and so is a recorded copy that grows or changes. It also fails when jscpd read no
 file of one of the four languages, because a wrong setting would then let every copy pass.
 
+Two gates read Dart with dart_code_linter, a development dependency of both Flutter packages, over every folder of
+Dart product code at once. `52-quality-dart-complexity.ts` fails for a function with a cyclomatic complexity above
+20, and for a file that the tool did not read. `53-quality-dart-unused.ts` fails for a file that no product code
+imports and for a declaration at the top of a file that no product code uses; a test is no such use, and what
+`pickman.dart` exports, by its `show` and `hide`, is. Such a finding is accepted by a comment with the reason:
+`// ignore: cyclomatic-complexity` above a function, `// ignore: unused-code` above a declaration, and above its
+`///` comment when it has one, and `// ignore_for_file: unused-files` in a file, whose imports then count as no
+use either. The lints of Dart are flutter_lints, named by `analysis_options.yaml` in both packages, and
+`32-flutter-analyze.ts` reads them.
+
 A finding is mended: what stands twice is written once. When that would do harm, it is accepted with a reason,
 in a comment beside the code, or in the configuration where the tool has no comment. Only the baselines of
 jscpd, which the gate writes, and of knip hold entries without one, and **a new entry in a baseline is explained in the

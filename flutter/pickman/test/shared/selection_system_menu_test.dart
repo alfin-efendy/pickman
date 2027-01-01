@@ -251,7 +251,11 @@ void _both(Make make) {
     (tester) async {
       final clip = tester.clipboard('copied');
       final nodes = [FocusNode(), FocusNode()];
-      addTearDown(() => nodes.forEach((node) => node.dispose()));
+      addTearDown(() {
+        for (final node in nodes) {
+          node.dispose();
+        }
+      });
       Widget show(int node, {required bool isExcluded}) => page(
         ExcludeFocus(
           excluding: isExcluded,

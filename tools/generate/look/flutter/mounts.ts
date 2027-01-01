@@ -316,7 +316,7 @@ function fixturesOf(contract: Contract, gallery: Gallery | undefined): string[] 
   return Object.keys(contract.fixtures ?? {}).filter((name) => scenes.some(({ fixture }) => fixture === name))
 }
 
-const pageOf = ({ name }: Contract) => `${small(name)}Page`
+const pageOf = ({ name }: Contract) => `${folderOf(name)}_page`
 
 /** The files of the gallery in which a person writes the first example and the fixtures. */
 export function pagesOf(contract: Contract, gallery: Gallery | undefined): string {

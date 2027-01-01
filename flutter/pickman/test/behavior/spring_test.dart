@@ -57,8 +57,9 @@ void main() {
         var settledMs = 0;
         for (var ms = 0; ms < 3000; ms++) {
           if ((springAt(spring, start, ms.toDouble()).position - 1).abs() >
-              0.01)
+              0.01) {
             settledMs = ms + 1;
+          }
         }
         expect(settledMs, closeTo(kase['settledMs'] as int, 1));
       });

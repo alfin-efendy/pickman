@@ -16,6 +16,8 @@ dependencies:
     path: ../pickman
 
 dev_dependencies:
+  dart_code_linter: 4.4.5
+  flutter_lints: 6.0.0
   flutter_test:
     sdk: flutter
   # The cases of a contract run here, on a device as well (17, 20). No ticket after 02 adds a

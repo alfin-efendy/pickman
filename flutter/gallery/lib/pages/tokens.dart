@@ -1,3 +1,5 @@
+// The gallery shows what stands inside the kit, which pickman.dart does not export.
+// ignore_for_file: implementation_imports
 import 'package:flutter/widgets.dart';
 import 'package:pickman/pickman.dart';
 import 'package:pickman/src/theme/shadow.dart';
@@ -272,6 +274,8 @@ Map<String, (String, TextStyle, String)> _styles(PmText text) {
   };
 }
 
+// The test of the gallery reads it, to ask for each style on the page.
+// ignore: unused-code
 /// The ten text styles, in the order of the page.
 final List<String> textStyleNames = [..._styles(PmText.base).keys];
 

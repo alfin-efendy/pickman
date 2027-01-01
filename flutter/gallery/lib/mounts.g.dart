@@ -12,23 +12,23 @@ import 'package:pickman/pickman.dart';
 // end of Alert Dialog
 
 // Badge
-import 'components/badge/example.dart' as badgePage;
-import 'components/badge/connection.dart' as badgePage;
+import 'components/badge/example.dart' as badge_page;
+import 'components/badge/connection.dart' as badge_page;
 // end of Badge
 
 // Button
-import 'components/button/example.dart' as buttonPage;
+import 'components/button/example.dart' as button_page;
 // end of Button
 
 // Card
-import 'components/card/example.dart' as cardPage;
-import 'components/card/with_content.dart' as cardPage;
-import 'components/card/with_footer.dart' as cardPage;
-import 'components/card/with_action.dart' as cardPage;
+import 'components/card/example.dart' as card_page;
+import 'components/card/with_content.dart' as card_page;
+import 'components/card/with_footer.dart' as card_page;
+import 'components/card/with_action.dart' as card_page;
 // end of Card
 
 // Checkbox
-import 'components/checkbox/example.dart' as checkboxPage;
+import 'components/checkbox/example.dart' as checkbox_page;
 // end of Checkbox
 
 // Combobox
@@ -44,50 +44,50 @@ import 'components/checkbox/example.dart' as checkboxPage;
 // end of Dropdown Menu
 
 // Field
-import 'components/field/example.dart' as fieldPage;
-import 'components/field/with_input.dart' as fieldPage;
-import 'components/field/limit.dart' as fieldPage;
-import 'components/field/with_radio_group.dart' as fieldPage;
+import 'components/field/example.dart' as field_page;
+import 'components/field/with_input.dart' as field_page;
+import 'components/field/limit.dart' as field_page;
+import 'components/field/with_radio_group.dart' as field_page;
 // end of Field
 
 // Input
-import 'components/input/example.dart' as inputPage;
+import 'components/input/example.dart' as input_page;
 // end of Input
 
 // Input Group
-import 'components/input_group/example.dart' as inputGroupPage;
-import 'components/input_group/limit.dart' as inputGroupPage;
-import 'components/input_group/limit_invalid.dart' as inputGroupPage;
-import 'components/input_group/limit_in_a_field.dart' as inputGroupPage;
-import 'components/input_group/with_button.dart' as inputGroupPage;
-import 'components/input_group/with_button_disabled.dart' as inputGroupPage;
-import 'components/input_group/counted.dart' as inputGroupPage;
-import 'components/input_group/counted_disabled.dart' as inputGroupPage;
-import 'components/input_group/key.dart' as inputGroupPage;
+import 'components/input_group/example.dart' as input_group_page;
+import 'components/input_group/limit.dart' as input_group_page;
+import 'components/input_group/limit_invalid.dart' as input_group_page;
+import 'components/input_group/limit_in_a_field.dart' as input_group_page;
+import 'components/input_group/with_button.dart' as input_group_page;
+import 'components/input_group/with_button_disabled.dart' as input_group_page;
+import 'components/input_group/counted.dart' as input_group_page;
+import 'components/input_group/counted_disabled.dart' as input_group_page;
+import 'components/input_group/key.dart' as input_group_page;
 // end of Input Group
 
 // Item
-import 'components/item/example.dart' as itemPage;
-import 'components/item/with_switch.dart' as itemPage;
-import 'components/item/with_media_and_actions.dart' as itemPage;
+import 'components/item/example.dart' as item_page;
+import 'components/item/with_switch.dart' as item_page;
+import 'components/item/with_media_and_actions.dart' as item_page;
 // end of Item
 
 // Label
-import 'components/label/example.dart' as labelPage;
-import 'components/label/with_checkbox.dart' as labelPage;
-import 'components/label/with_radio_group.dart' as labelPage;
-import 'components/label/with_input.dart' as labelPage;
+import 'components/label/example.dart' as label_page;
+import 'components/label/with_checkbox.dart' as label_page;
+import 'components/label/with_radio_group.dart' as label_page;
+import 'components/label/with_input.dart' as label_page;
 // end of Label
 
 // Popover
-import 'components/popover/example.dart' as popoverPage;
-import 'components/popover/settings.dart' as popoverPage;
-import 'components/popover/text.dart' as popoverPage;
-import 'components/popover/rules.dart' as popoverPage;
+import 'components/popover/example.dart' as popover_page;
+import 'components/popover/settings.dart' as popover_page;
+import 'components/popover/text.dart' as popover_page;
+import 'components/popover/rules.dart' as popover_page;
 // end of Popover
 
 // Radio Group
-import 'components/radio_group/example.dart' as radioGroupPage;
+import 'components/radio_group/example.dart' as radio_group_page;
 // end of Radio Group
 
 // Select
@@ -95,25 +95,25 @@ import 'components/radio_group/example.dart' as radioGroupPage;
 // end of Select
 
 // Separator
-import 'components/separator/example.dart' as separatorPage;
-import 'components/separator/in_a_row.dart' as separatorPage;
+import 'components/separator/example.dart' as separator_page;
+import 'components/separator/in_a_row.dart' as separator_page;
 // end of Separator
 
 // Spinner
-import 'components/spinner/example.dart' as spinnerPage;
+import 'components/spinner/example.dart' as spinner_page;
 // end of Spinner
 
 // Switch
-import 'components/switch/example.dart' as switchPage;
+import 'components/switch/example.dart' as switch_page;
 // end of Switch
 
 // Tabs
-import 'components/tabs/example.dart' as tabsPage;
-import 'components/tabs/settings.dart' as tabsPage;
+import 'components/tabs/example.dart' as tabs_page;
+import 'components/tabs/settings.dart' as tabs_page;
 // end of Tabs
 
 // Textarea
-import 'components/textarea/example.dart' as textareaPage;
+import 'components/textarea/example.dart' as textarea_page;
 // end of Textarea
 
 // Toast
@@ -121,11 +121,11 @@ import 'components/textarea/example.dart' as textareaPage;
 // end of Toast
 
 // Toggle
-import 'components/toggle/example.dart' as togglePage;
+import 'components/toggle/example.dart' as toggle_page;
 // end of Toggle
 
 // Toggle Group
-import 'components/toggle_group/example.dart' as toggleGroupPage;
+import 'components/toggle_group/example.dart' as toggle_group_page;
 // end of Toggle Group
 
 // Tooltip
@@ -133,7 +133,7 @@ import 'components/toggle_group/example.dart' as toggleGroupPage;
 // end of Tooltip
 
 // Typography
-import 'components/typography/example.dart' as typographyPage;
+import 'components/typography/example.dart' as typography_page;
 // end of Typography
 
 /// Takes an event of the component under test, by its name in the contract and with its value, if it
@@ -614,9 +614,9 @@ const Map<String, MountedComponent> mountedComponents = {
   // Badge
   'badge': MountedComponent(
     mount: mountBadge,
-    example: badgePage.example,
+    example: badge_page.example,
     fixtures: {
-      'connection': badgePage.connectionFixture,
+      'connection': badge_page.connectionFixture,
     },
   ),
   // end of Badge
@@ -624,17 +624,17 @@ const Map<String, MountedComponent> mountedComponents = {
   // Button
   'button': MountedComponent(
     mount: mountButton,
-    example: buttonPage.example,
+    example: button_page.example,
   ),
   // end of Button
 
   // Card
   'card': MountedComponent(
-    example: cardPage.example,
+    example: card_page.example,
     fixtures: {
-      'with-content': cardPage.withContentFixture,
-      'with-footer': cardPage.withFooterFixture,
-      'with-action': cardPage.withActionFixture,
+      'with-content': card_page.withContentFixture,
+      'with-footer': card_page.withFooterFixture,
+      'with-action': card_page.withActionFixture,
     },
   ),
   // end of Card
@@ -642,7 +642,7 @@ const Map<String, MountedComponent> mountedComponents = {
   // Checkbox
   'checkbox': MountedComponent(
     mount: mountCheckbox,
-    example: checkboxPage.example,
+    example: checkbox_page.example,
   ),
   // end of Checkbox
 
@@ -660,11 +660,11 @@ const Map<String, MountedComponent> mountedComponents = {
 
   // Field
   'field': MountedComponent(
-    example: fieldPage.example,
+    example: field_page.example,
     fixtures: {
-      'with-input': fieldPage.withInputFixture,
-      'limit': fieldPage.limitFixture,
-      'with-radio-group': fieldPage.withRadioGroupFixture,
+      'with-input': field_page.withInputFixture,
+      'limit': field_page.limitFixture,
+      'with-radio-group': field_page.withRadioGroupFixture,
     },
   ),
   // end of Field
@@ -672,22 +672,22 @@ const Map<String, MountedComponent> mountedComponents = {
   // Input
   'input': MountedComponent(
     mount: mountInput,
-    example: inputPage.example,
+    example: input_page.example,
   ),
   // end of Input
 
   // Input Group
   'input-group': MountedComponent(
-    example: inputGroupPage.example,
+    example: input_group_page.example,
     fixtures: {
-      'limit': inputGroupPage.limitFixture,
-      'limit-invalid': inputGroupPage.limitInvalidFixture,
-      'limit-in-a-field': inputGroupPage.limitInAFieldFixture,
-      'with-button': inputGroupPage.withButtonFixture,
-      'with-button-disabled': inputGroupPage.withButtonDisabledFixture,
-      'counted': inputGroupPage.countedFixture,
-      'counted-disabled': inputGroupPage.countedDisabledFixture,
-      'key': inputGroupPage.keyFixture,
+      'limit': input_group_page.limitFixture,
+      'limit-invalid': input_group_page.limitInvalidFixture,
+      'limit-in-a-field': input_group_page.limitInAFieldFixture,
+      'with-button': input_group_page.withButtonFixture,
+      'with-button-disabled': input_group_page.withButtonDisabledFixture,
+      'counted': input_group_page.countedFixture,
+      'counted-disabled': input_group_page.countedDisabledFixture,
+      'key': input_group_page.keyFixture,
     },
   ),
   // end of Input Group
@@ -695,10 +695,10 @@ const Map<String, MountedComponent> mountedComponents = {
   // Item
   'item': MountedComponent(
     mount: mountItem,
-    example: itemPage.example,
+    example: item_page.example,
     fixtures: {
-      'with-switch': itemPage.withSwitchFixture,
-      'with-media-and-actions': itemPage.withMediaAndActionsFixture,
+      'with-switch': item_page.withSwitchFixture,
+      'with-media-and-actions': item_page.withMediaAndActionsFixture,
     },
   ),
   // end of Item
@@ -706,22 +706,22 @@ const Map<String, MountedComponent> mountedComponents = {
   // Label
   'label': MountedComponent(
     mount: mountLabel,
-    example: labelPage.example,
+    example: label_page.example,
     fixtures: {
-      'with-checkbox': labelPage.withCheckboxFixture,
-      'with-radio-group': labelPage.withRadioGroupFixture,
-      'with-input': labelPage.withInputFixture,
+      'with-checkbox': label_page.withCheckboxFixture,
+      'with-radio-group': label_page.withRadioGroupFixture,
+      'with-input': label_page.withInputFixture,
     },
   ),
   // end of Label
 
   // Popover
   'popover': MountedComponent(
-    example: popoverPage.example,
+    example: popover_page.example,
     fixtures: {
-      'settings': popoverPage.settingsFixture,
-      'text': popoverPage.textFixture,
-      'rules': popoverPage.rulesFixture,
+      'settings': popover_page.settingsFixture,
+      'text': popover_page.textFixture,
+      'rules': popover_page.rulesFixture,
     },
   ),
   // end of Popover
@@ -729,7 +729,7 @@ const Map<String, MountedComponent> mountedComponents = {
   // Radio Group
   'radio-group': MountedComponent(
     mount: mountRadioGroup,
-    example: radioGroupPage.example,
+    example: radio_group_page.example,
   ),
   // end of Radio Group
 
@@ -740,9 +740,9 @@ const Map<String, MountedComponent> mountedComponents = {
   // Separator
   'separator': MountedComponent(
     mount: mountSeparator,
-    example: separatorPage.example,
+    example: separator_page.example,
     fixtures: {
-      'in-a-row': separatorPage.inARowFixture,
+      'in-a-row': separator_page.inARowFixture,
     },
   ),
   // end of Separator
@@ -750,23 +750,23 @@ const Map<String, MountedComponent> mountedComponents = {
   // Spinner
   'spinner': MountedComponent(
     mount: mountSpinner,
-    example: spinnerPage.example,
+    example: spinner_page.example,
   ),
   // end of Spinner
 
   // Switch
   'switch': MountedComponent(
     mount: mountSwitch,
-    example: switchPage.example,
+    example: switch_page.example,
   ),
   // end of Switch
 
   // Tabs
   'tabs': MountedComponent(
     mount: mountTabs,
-    example: tabsPage.example,
+    example: tabs_page.example,
     fixtures: {
-      'settings': tabsPage.settingsFixture,
+      'settings': tabs_page.settingsFixture,
     },
   ),
   // end of Tabs
@@ -774,7 +774,7 @@ const Map<String, MountedComponent> mountedComponents = {
   // Textarea
   'textarea': MountedComponent(
     mount: mountTextarea,
-    example: textareaPage.example,
+    example: textarea_page.example,
   ),
   // end of Textarea
 
@@ -785,14 +785,14 @@ const Map<String, MountedComponent> mountedComponents = {
   // Toggle
   'toggle': MountedComponent(
     mount: mountToggle,
-    example: togglePage.example,
+    example: toggle_page.example,
   ),
   // end of Toggle
 
   // Toggle Group
   'toggle-group': MountedComponent(
     mount: mountToggleGroup,
-    example: toggleGroupPage.example,
+    example: toggle_group_page.example,
   ),
   // end of Toggle Group
 
@@ -803,7 +803,7 @@ const Map<String, MountedComponent> mountedComponents = {
   // Typography
   'typography': MountedComponent(
     mount: mountTypography,
-    example: typographyPage.example,
+    example: typography_page.example,
   ),
   // end of Typography
 };
