@@ -198,8 +198,12 @@ describe("the workflows of GitHub", () => {
       expect({ file, permissions }).toEqual({ file, permissions: { contents: "read" } })
       expect(Object.values(jobs).filter((job) => "permissions" in job)).toEqual([])
     }
+    // The context `secrets`, or all of them handed on. A job may be called so.
+    const SECRET = /\bsecrets\s*[.[]|\(\s*secrets\s*\)|\bsecrets:\s*inherit|\bvars\./
+    for (const use of ["secrets.KEY", "secrets['KEY']", "toJSON(secrets)", "secrets: inherit", "vars.KEY"])
+      expect(use).toMatch(SECRET)
     for (const [file, text] of texts)
-      expect({ file, secret: /secrets\b|\bvars\./.test(text) }).toEqual({ file, secret: false })
+      expect({ file, secret: SECRET.test(text) }).toEqual({ file, secret: false })
   })
 })
 
@@ -652,6 +656,8 @@ describe("the jobs of security.yml", () => {
     expect(all.map(([name, job]) => [name, job["timeout-minutes"]])).toEqual([
       ["plan", 20],
       ["dependencies", 20],
+      ["secrets", 20],
+      ["workflows", 20],
       ["gate", 20],
     ])
     expect(security.jobs?.["gate"]?.name).toBe("Security Gate")
@@ -665,6 +671,18 @@ describe("the jobs of security.yml", () => {
         needs: "plan",
         if: `fromJSON(${needs}).jobs.${job}.run`,
       })
+  })
+
+  test("of the secrets and the workflows run every time, and wait for no other job", () => {
+    for (const job of ["secrets", "workflows"]) {
+      const { if: when, needs: before, steps = [] } = security.jobs?.[job] ?? {}
+      expect({ job, when, before, steps: steps.length > 0 }).toEqual({
+        job,
+        when: undefined,
+        before: undefined,
+        steps: true,
+      })
+    }
   })
 
   test("end in a gate that runs always, needs every other job and asks gate.ts", () => {
@@ -742,26 +760,40 @@ describe("the jobs of security.yml", () => {
     })
   })
 
+  const SCANNER = readFileSync(join(ROOT, "tools", "security", "scanner.sh"), "utf8")
+  /** The step of a job that starts a scanner with these words. */
+  const stepOf = (job: string, words: string) =>
+    scanning(job).find(({ run = "" }) => new RegExp(`^scan ${words} `, "m").test(run))
+
+  /** Runs a step whose scanner is this script, in a folder with these files. */
+  const tryStep = (step: Step | undefined, tool: string, script: string, files: Record<string, string>) => {
+    const ran = trial(`PATH="$RUNNER_TEMP/bin:$PATH"\n${step?.run ?? "exit 9"}`, {
+      [`bin/${tool}`]: `#!/bin/sh\nif [ "$1" = --version ]; then echo "${tool} of a test"; exit 0; fi\n${script}\n`,
+      "tools/security/scanner.sh": SCANNER,
+      ...files,
+    })
+    places.push(ran.where)
+    return ran
+  }
+
+  /** Runs a step whose scanner says this and ends with this code. */
+  const sayIn = (
+    step: Step | undefined,
+    tool: string,
+    says: string,
+    code = 0,
+    files: Record<string, string> = {},
+  ) => tryStep(step, tool, `cat "$RUNNER_TEMP/says"\nexit ${code}`, { says: `${says}\n`, ...files })
+
   describe("the scanners of the dependencies", () => {
-    const step = (tool: string) =>
-      scanning("dependencies").find(({ run = "" }) => new RegExp(`^scan ${tool} `, "m").test(run))
+    const step = (tool: string) => stepOf("dependencies", tool)
     const LOCKS = ["bun.lock", "flutter/gallery/pubspec.lock", "rust/Cargo.lock"]
     const read = (lock: string, count: number) =>
       `Scanned /home/runner/work/pickman/${lock} file and found ${count} packages`
     const gathered = (count: number) =>
       `[INFO] gathering crates for rust/Cargo.toml\n[INFO] gathered ${count} crates in 2ms`
 
-    /** Runs the step of a scanner that says this and ends with this code. */
-    const scan = (tool: string, says: string, code = 0) => {
-      const fake = `#!/bin/sh\nif [ "$1" = --version ]; then echo "${tool} of a test"; exit 0; fi\ncat "$RUNNER_TEMP/says"\nexit ${code}\n`
-      const ran = trial(`PATH="$RUNNER_TEMP/bin:$PATH"\n${step(tool)?.run ?? ""}`, {
-        [`bin/${tool}`]: fake,
-        says: `${says}\n`,
-        "tools/security/scanner.sh": readFileSync(join(ROOT, "tools", "security", "scanner.sh"), "utf8"),
-      })
-      places.push(ran.where)
-      return ran
-    }
+    const scan = (tool: string, says: string, code = 0) => sayIn(step(tool), tool, says, code)
 
     test("are installed from versions.json, and both run although the other one failed", () => {
       const install = scanning("dependencies").findIndex(({ id }) => id === "scanners")
@@ -824,5 +856,160 @@ describe("the jobs of security.yml", () => {
         expect(text).toEndWith(`${tool} of a test\n`)
       },
     )
+  })
+
+  describe("the scanner of the secrets", () => {
+    const files = () => stepOf("secrets", "gitleaks dir")
+    const commits = () => stepOf("secrets", "gitleaks git")
+
+    test("is installed from versions.json, and reads the commits although it found something in a file", () => {
+      const install = scanning("secrets").findIndex(({ id }) => id === "scanner")
+      expect(toldBy([scanning("secrets")[install] ?? {}])).toContain("install_scanner gitleaks")
+      expect(scanning("secrets").indexOf(files() as Step)).toBeGreaterThan(install)
+      expect(commits()?.if).toBe("${{ !cancelled() && steps.scanner.outcome == 'success' }}")
+    })
+
+    test("gets every commit, and not only the last one", () => {
+      const checkout = scanning("secrets").find(({ uses = "" }) => uses.startsWith("actions/checkout@"))
+      expect(checkout?.with).toEqual({ "persist-credentials": false, "fetch-depth": 0 })
+    })
+
+    test("tells where a secret stands and hides its value, with the one list of accepted findings", () => {
+      for (const step of [files(), commits()])
+        for (const option of ["--redact", "--verbose", "--config .gitleaks.toml"])
+          expect(toldBy([step ?? {}])).toMatch(new RegExp(`^scan gitleaks .*${option}( |$)`, "m"))
+    })
+
+    const git = "git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false"
+    const commit = (name: string) => `echo x > ${name} && ${git} add ${name} && ${git} commit -qm ${name}`
+    const merge = `git checkout -q main && ${git} merge -q --no-ff work -m merged`
+
+    /** Runs the step of the commits where a branch `work` was made so, with a Gitleaks that is this script. */
+    const inClone = (event: string, work: string[], script: string) => {
+      const made = [`git init -q -b main . && ${commit("old")} && git checkout -qb work`, ...work]
+      const run = `${made.join(" && ")}\nEVENT=${event}\n${commits()?.run ?? "exit 9"}`
+      return tryStep({ run }, "gitleaks", script, {})
+    }
+
+    /** The commits that the step gives to Gitleaks when `work` has two, and another branch has one. */
+    const given = (event: string, merged: boolean) => {
+      const elsewhere = `git checkout -qb other && ${commit("elsewhere")} && git checkout -q -`
+      const lists = `for option in "$@"; do
+  case "$option" in --log-opts=*) git log --format='read %s' $(echo "$option" | cut -d= -f2-) ;; esac
+done
+echo '4 commits scanned.'`
+      const work = [commit("one"), commit("two"), merged ? merge : "true", elsewhere]
+      const { code, out } = inClone(event, work, lists)
+      return { code, read: [...out.matchAll(/^read (.+)$/gm)].map(([, name]) => name).sort() }
+    }
+
+    withBash("reads the commits that a pull request adds", () => {
+      expect(commits()?.env).toEqual({ EVENT: "${{ github.event_name }}" })
+      expect(given("pull_request", true)).toEqual({ code: 0, read: ["merged", "one", "two"] })
+    })
+
+    withBash.each([
+      ["a push", "push", true],
+      ["the run of Saturday", "schedule", true],
+      ["a pull request that is not checked out as its merge", "pull_request", false],
+    ] as [string, string, boolean][])("reads the whole history for %s", (_, event, merged) => {
+      const whole = ["old", "one", "two", ...(merged ? ["merged"] : [])].sort()
+      expect(given(event, merged)).toEqual({ code: 0, read: whole })
+    })
+
+    withBash("passes when it names what it was given", () => {
+      expect(sayIn(files(), "gitleaks", "INF scanned ~10642209 bytes (10.64 MB) in 164ms").code).toBe(0)
+      expect(inClone("pull_request", [commit("one"), merge], "echo 'INF 1 commits scanned.'").code).toBe(0)
+    })
+
+    // Gitleaks counts only the commits that add a line.
+    withBash("passes for a pull request that only takes lines away", () => {
+      const work = [`git rm -q old && ${git} commit -qm gone`, merge]
+      const { code, text } = inClone("pull_request", work, "echo 'INF 0 commits scanned.'")
+      expect(code).toBe(0)
+      expect(text).toContain("adds a line")
+    })
+
+    withBash.each([
+      ["no byte of a file", "INF scanned ~0 bytes (0) in 1ms"],
+      ["nothing", ""],
+    ])("fails its job when it reads %s", (_, says) => {
+      const { code, text } = sayIn(files(), "gitleaks", says)
+      expect(code).toBe(1)
+      expect(text).toContain("gitleaks did not read the files")
+    })
+
+    withBash.each([
+      ["none of the commits", [commit("one"), merge], "INF 0 commits scanned."],
+      ["nothing of the commits", [commit("one"), merge], ""],
+      [
+        "a clone without a commit",
+        ["git update-ref -d HEAD", "git checkout -q --orphan none"],
+        "0 commits scanned.",
+      ],
+    ])("fails its job when it reads %s", (_, work, says) => {
+      const { code, text } = inClone("pull_request", work, `echo '${says}'`)
+      expect(code).toBe(1)
+      expect(text).toContain("gitleaks did not read a commit")
+    })
+
+    withBash("fails its job when it finds a secret", () => {
+      const found = "echo 'WRN leaks found: 1'; exit 1"
+      for (const { code, text } of [
+        tryStep(files(), "gitleaks", found, {}),
+        inClone("pull_request", [commit("one"), merge], found),
+      ]) {
+        expect(code).toBe(1)
+        expect(text).toContain("gitleaks ended with 1")
+      }
+    })
+  })
+
+  describe("the scanners of the workflows", () => {
+    const FILES = { ".github/workflows/a.yml": "", ".github/workflows/b.yaml": "" }
+    const NAMES = Object.keys(FILES)
+    const read = {
+      zizmor: (file: string) => ` INFO audit: zizmor: completed ${file}`,
+      actionlint: (file: string) => `verbose: Found total 0 errors in 5 ms for ${file}`,
+    }
+    const TOOLS = ["zizmor", "actionlint"] as const
+    const step = (tool: string) => stepOf("workflows", tool)
+
+    test("are installed from versions.json, and both run although the other one failed", () => {
+      const install = scanning("workflows").findIndex(({ id }) => id === "scanners")
+      expect(toldBy([scanning("workflows")[install] ?? {}])).toContain(
+        "install_scanner zizmor\ninstall_scanner actionlint",
+      )
+      expect(scanning("workflows").indexOf(step("zizmor") as Step)).toBeGreaterThan(install)
+      expect(step("actionlint")?.if).toBe("${{ !cancelled() && steps.scanners.outcome == 'success' }}")
+    })
+
+    withBash.each([...TOOLS])("%s passes when it names every workflow file", (tool) => {
+      const says = NAMES.map(read[tool]).join("\n")
+      const { code, text } = sayIn(step(tool), tool, says, 0, FILES)
+      expect({ code, text }).toEqual({ code: 0, text: `${says}\n` })
+    })
+
+    withBash.each(TOOLS.flatMap((tool) => NAMES.map((file) => [tool, file] as const)))(
+      "%s fails its job when it does not name %s",
+      (tool, file) => {
+        const others = NAMES.filter((name) => name !== file).map(read[tool])
+        const { code, text } = sayIn(step(tool), tool, others.join("\n"), 0, FILES)
+        expect(code).toBe(1)
+        expect(text).toContain(`${tool} did not read ${file}`)
+      },
+    )
+
+    withBash.each([...TOOLS])("%s fails its job when there is no workflow file", (tool) => {
+      const { code, text } = sayIn(step(tool), tool, "no finding")
+      expect(code).toBe(1)
+      expect(text).toContain(`${tool} did not read .github/workflows/`)
+    })
+
+    withBash.each([...TOOLS])("%s fails its job when it finds something", (tool) => {
+      const { code, text } = sayIn(step(tool), tool, NAMES.map(read[tool]).join("\n"), 14, FILES)
+      expect(code).toBe(1)
+      expect(text).toContain(`${tool} ended with 14`)
+    })
   })
 })

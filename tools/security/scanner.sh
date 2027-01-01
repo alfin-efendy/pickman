@@ -16,6 +16,9 @@ install_scanner() {
   case "$tool" in
   osv-scanner) release="https://github.com/google/osv-scanner/releases/download/v$version" ;;
   cargo-deny) release="https://github.com/EmbarkStudios/cargo-deny/releases/download/$version" ;;
+  gitleaks) release="https://github.com/gitleaks/gitleaks/releases/download/v$version" ;;
+  zizmor) release="https://github.com/zizmorcore/zizmor/releases/download/v$version" ;;
+  actionlint) release="https://github.com/rhysd/actionlint/releases/download/v$version" ;;
   *)
     echo "scanner.sh does not know where the release of $tool stands." >&2
     exit 1

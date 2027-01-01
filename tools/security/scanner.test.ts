@@ -88,6 +88,19 @@ describe("a scanner that a job installs", () => {
     })
   })
 
+  for (const [tool, file, repository] of [
+    ["gitleaks", "gitleaks_linux_x64.tar.gz", "gitleaks/gitleaks"],
+    ["zizmor", "zizmor-linux.tar.gz", "zizmorcore/zizmor"],
+    ["actionlint", "actionlint_linux_amd64.tar.gz", "rhysd/actionlint"],
+  ] as const)
+    withJq(`that is called ${tool} comes from the release of its makers`, () => {
+      expect(install(tool, file)).toMatchObject({
+        code: 0,
+        asked: `https://github.com/${repository}/releases/download/v1.2.3/${file}`,
+        started: `${tool} starts`,
+      })
+    })
+
   withJq("is not installed when it has another SHA-256 than versions.json", () => {
     const { code, text, started } = install("osv-scanner", "osv-scanner_linux_amd64", "0".repeat(64))
     expect({ code: code === 0, started }).toEqual({ code: false, started: undefined })

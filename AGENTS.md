@@ -512,6 +512,8 @@ unsafe and ends in the job "Security Gate". A push to another branch starts noth
 |---|---|
 | Plan | `tools/ci/plan.ts --workflow security`: whether the dependencies are scanned |
 | `dependencies` | OSV-Scanner for the three lock files, and cargo-deny for the licences, the sources and the yanked versions of the crates |
+| `secrets` | Gitleaks for every file, and for the commits that a pull request adds; in every other run for the whole history |
+| `workflows` | zizmor and actionlint for every workflow file |
 | Security Gate | `tools/ci/gate.ts`: every job that had to run has passed |
 
 - A pull request and a push scan the dependencies only when they change a lock file, a package manifest,
@@ -523,6 +525,11 @@ unsafe and ends in the job "Security Gate". A push to another branch starts noth
   accepted anew.
 - That file is the only list of accepted advisories, because cargo-deny fails for none. The licences that a
   crate may have stand in `rust/deny.toml`.
+- `secrets` and `workflows` run every time. The log of Gitleaks names the file, the line and the commit of a
+  secret, and never its value. A secret that a later commit takes away still fails: take it back where it was
+  given out, and take the commit out of the branch.
+- A finding of Gitleaks that is no secret is accepted in `.gitleaks.toml`, with its rule, its value, its one
+  file and a `description` that says why. `secrets.test.ts` refuses an entry that reaches further.
 - A scanner that read nothing fails its job: `tools/security/scanner.sh` asks whether it names what it was
   given. The same file downloads a scanner and compares it with the SHA-256 in `versions.json`.
 - A job that fails ends its log with the command line and the version of its tool. Any machine with that tool
