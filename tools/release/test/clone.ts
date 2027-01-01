@@ -88,6 +88,8 @@ const filesOf = (place: string) =>
 const signed = (place: string) => {
   git(place, "config", "user.name", "Trial")
   git(place, "config", "user.email", "trial@example.invalid")
+  // Else git packs the repository after a commit while it goes on, and deletes objects under a clone.
+  git(place, "config", "maintenance.auto", "false")
 }
 
 function bare(): string {
