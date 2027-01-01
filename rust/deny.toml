@@ -1,0 +1,38 @@
+# What cargo-deny refuses in the job Dependencies of .github/workflows/security.yml: a licence that is not on
+# the list, a source other than crates.io, and a yanked version.
+
+[graph]
+all-features = true
+
+[licenses]
+# A crate with a choice of licences passes when one of them is on the list.
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "ISC",
+  "OFL-1.1",
+  "Ubuntu-font-1.0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+  "0BSD",
+]
+unused-allowed-license = "allow"
+# The four crates of the kit, which are published nowhere.
+private = { ignore = true }
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+
+[advisories]
+# A yanked version is asked for here, and no advisory: OSV-Scanner reads them, so that one list of accepted
+# ones exists, osv-scanner.toml. cargo-deny has no setting against a vulnerability, so the job allows it on
+# the command line.
+yanked = "deny"
+unmaintained = "none"
+unsound = "none"

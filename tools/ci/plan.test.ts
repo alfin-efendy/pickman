@@ -4,8 +4,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { readJobs } from "./jobs"
-import { argumentsOf, plan, type Facts, type Plan } from "./plan"
+import { argumentsOf, plan, planSecurity, type Facts, type Plan, type SecurityPlan } from "./plan"
 import { TRIAL_CHECKS } from "./checks-of-a-test"
+import { gate } from "./gate"
 
 const jobs = readJobs()
 const decide = (facts: Partial<Facts>, checks = TRIAL_CHECKS): Plan =>
@@ -193,6 +194,55 @@ describe("the checks of one share of a job", () => {
   })
 })
 
+describe("the job Dependencies of security.yml", () => {
+  const runs = (facts: Partial<Facts>) =>
+    planSecurity({ event: "pull_request", private: true, ...facts }).jobs["dependencies"]!.run
+
+  test.each([
+    "bun.lock",
+    "flutter/gallery/pubspec.lock",
+    "rust/Cargo.lock",
+    "package.json",
+    "web/svelte/package.json",
+    "flutter/pickman/pubspec.yaml",
+    "rust/crates/egui/Cargo.toml",
+    "osv-scanner.toml",
+    "rust/deny.toml",
+    ".github/workflows/security.yml",
+  ])("runs for a change of %s, in a pull request and in a push", (path) => {
+    expect(runs({ changed: ["docs/a.md", path] })).toBe(true)
+    expect(runs({ event: "push", changed: [path, "docs/a.md"] })).toBe(true)
+  })
+
+  test.each([
+    "rust/crates/egui/src/lib.rs",
+    ".github/workflows/ci.yml",
+    // A name that only ends or begins like one of them.
+    "docs/package.json.md",
+    "web/my-package.json",
+    "docs/osv-scanner.toml",
+  ])("does not run for a change of %s alone", (path) => {
+    expect(runs({ changed: [path] })).toBe(false)
+    expect(runs({ event: "push", changed: [path] })).toBe(false)
+  })
+
+  test.each(["schedule", "workflow_dispatch", "merge_group"])("runs for %s, whatever changed", (event) => {
+    expect(runs({ event, changed: ["docs/a.md"] })).toBe(true)
+  })
+
+  test.each([[undefined], [[]]])("runs when the changed paths are %p", (changed) => {
+    expect(runs({ changed })).toBe(true)
+    expect(runs({ event: "push", changed })).toBe(true)
+  })
+
+  test("may be skipped only when Plan said so", () => {
+    const skipped = { plan: { result: "success" }, dependencies: { result: "skipped" } }
+    const facts = { event: "pull_request", private: true }
+    expect(gate(planSecurity({ ...facts, changed: ["docs/a.md"] }), skipped).passed).toBe(true)
+    expect(gate(planSecurity({ ...facts, changed: ["rust/Cargo.lock"] }), skipped).passed).toBe(false)
+  })
+})
+
 describe("bun tools/ci/plan.ts", () => {
   const folder = mkdtempSync(join(tmpdir(), "pickman-plan-"))
   afterAll(() => rmSync(folder, { recursive: true, force: true }))
@@ -218,6 +268,19 @@ describe("bun tools/ci/plan.ts", () => {
 
   test("selects everything without --changed", () => {
     expect(printed(...pull).join).toEqual(["web", "flutter", "rust"])
+  })
+
+  test("decides on the jobs of security.yml with --workflow security", () => {
+    const file = join(folder, "security")
+    writeFileSync(file, "web/a.ts\n")
+    const decided = (...args: string[]) =>
+      JSON.parse(run("--workflow", "security", ...args).out) as SecurityPlan
+    expect(decided(...pull, "--changed", file)).toEqual({ jobs: { dependencies: { run: false } } })
+    expect(decided(...pull)).toEqual({ jobs: { dependencies: { run: true } } })
+  })
+
+  test("ends with 2 for a workflow that it does not plan", () => {
+    expect(run("--workflow", "ios", ...pull)).toMatchObject({ code: 2, out: "" })
   })
 
   test.each([[["--private", "true"]], [["--event", "push"]], [["--event", "push", "--private", "yes"]]])(

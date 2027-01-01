@@ -1,0 +1,67 @@
+# What the jobs of security.yml do with a scanner: install it, run it, and ask whether it read what it was
+# given. A scanner that read nothing finds nothing either, and would look as if all were well. Sourced in the
+# root of the checkout, by a step with `bash -eo pipefail`:
+#
+#   . tools/security/scanner.sh
+#   install_scanner osv-scanner
+#   scan osv-scanner scan source --lockfile bun.lock
+#   has_read bun.lock 'bun\.lock file and found [1-9]'
+
+# install_scanner <tool>: the version of versions.json, on the PATH of the steps that follow.
+install_scanner() {
+  local tool="$1" version name sum release folder found
+  version="$(jq -er --arg tool "$tool" '.tools[$tool].version' versions.json)"
+  name="$(jq -er --arg tool "$tool" '.tools[$tool].files["linux-x64"].name' versions.json)"
+  sum="$(jq -er --arg tool "$tool" '.tools[$tool].files["linux-x64"].sha256' versions.json)"
+  case "$tool" in
+  osv-scanner) release="https://github.com/google/osv-scanner/releases/download/v$version" ;;
+  cargo-deny) release="https://github.com/EmbarkStudios/cargo-deny/releases/download/$version" ;;
+  *)
+    echo "scanner.sh does not know where the release of $tool stands." >&2
+    exit 1
+    ;;
+  esac
+  folder="$RUNNER_TEMP/$tool-$version"
+  mkdir -p "$folder"
+  echo "downloads $release/$name"
+  curl --fail --silent --show-error --location --retry 3 --output "$folder/$name" "$release/$name"
+  if ! echo "$sum  $folder/$name" | sha256sum --check --strict -; then
+    echo "$name is not the file that versions.json names." >&2
+    exit 1
+  fi
+  found="$folder/$name"
+  if [[ "$name" == *.tar.gz ]]; then
+    tar -xzf "$folder/$name" -C "$folder"
+    found="$(find "$folder" -type f -name "$tool" | head -n 1)"
+  fi
+  mkdir -p "$folder/bin"
+  mv "$found" "$folder/bin/$tool"
+  chmod +x "$folder/bin/$tool"
+  echo "$folder/bin" >>"$GITHUB_PATH"
+}
+
+# scan <tool> <argument…>: runs the scanner, and ends the job when it does not pass.
+scan() {
+  scanned=("$@")
+  said="$RUNNER_TEMP/$1.txt"
+  local code=0
+  "$@" 2>&1 | tee "$said" || code=$?
+  if [ "$code" -ne 0 ]; then
+    fail_scan "$1 ended with $code."
+  fi
+}
+
+# has_read <what> <pattern>: ends the job when no line of the last scan has the pattern, which says that the
+# scanner read this.
+has_read() {
+  grep -Eq -- "$2" "$said" || fail_scan "${scanned[0]} did not read $1."
+}
+
+# Ends the job with the reason and with what repeats the scan elsewhere.
+fail_scan() {
+  printf '\n%s The command line:\n\n ' "$1"
+  printf ' %q' "${scanned[@]}"
+  printf '\n\nThe version of its tool:\n\n'
+  "${scanned[0]}" --version
+  exit 1
+}

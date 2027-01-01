@@ -474,8 +474,9 @@ Cargo.toml     pickman-egui = { git = "https://github.com/alfin-efendy/pickman.g
 
 `ci.yml` runs the checks for each pull request, for `main` and when somebody starts it, in jobs that run side
 by side, and ends in the job "CI Gate". `pictures-egui.yml` runs `bun run check rust` on Windows for `main`,
-and `ios.yml` runs the cases of Flutter in an iPhone when somebody starts it. A push to another branch starts
-nothing. `tools/repository/workflows.test.ts` reads the three files.
+and `ios.yml` runs the cases of Flutter in an iPhone when somebody starts it. `security.yml` looks for what is
+unsafe and ends in the job "Security Gate". A push to another branch starts nothing.
+`tools/repository/workflows.test.ts` reads the four files.
 
 | Job | What it runs |
 |---|---|
@@ -504,6 +505,30 @@ nothing. `tools/repository/workflows.test.ts` reads the three files.
 - A job that fails ends its log with the `bun run check --only <check>` command that repeats each check that
   failed, with its share.
 - Every job that runs a check sets `PICKMAN_EVERY_TOOL=1`, so that a test whose tool is missing fails.
+
+`security.yml` runs for each pull request, for `main`, every Saturday at 01:30 UTC and when somebody starts it:
+
+| Job | What it runs |
+|---|---|
+| Plan | `tools/ci/plan.ts --workflow security`: whether the dependencies are scanned |
+| `dependencies` | OSV-Scanner for the three lock files, and cargo-deny for the licences, the sources and the yanked versions of the crates |
+| Security Gate | `tools/ci/gate.ts`: every job that had to run has passed |
+
+- A pull request and a push scan the dependencies only when they change a lock file, a package manifest,
+  `osv-scanner.toml`, `rust/deny.toml` or `security.yml`. So a new advisory blocks no change that has nothing
+  to do with it. Saturday and a run by hand always scan them.
+- A published vulnerability fails. Raise the version. Only when no mended one exists, accept it in
+  `osv-scanner.toml`: `id`, a `reason` that says why it does no harm here, and `effectiveUntil`, the date on
+  which somebody looks at it again, six months ahead. After that date it fails, and is then mended or
+  accepted anew.
+- That file is the only list of accepted advisories, because cargo-deny fails for none. The licences that a
+  crate may have stand in `rust/deny.toml`.
+- A scanner that read nothing fails its job: `tools/security/scanner.sh` asks whether it names what it was
+  given. The same file downloads a scanner and compares it with the SHA-256 in `versions.json`.
+- A job that fails ends its log with the command line and the version of its tool. Any machine with that tool
+  repeats it in the root of the repository.
+
+For all workflows:
 
 - No version stands in a workflow: a tool gets its own from `versions.json`, and an action stands there by its
   commit. Every job has a time limit, because all of them share a free allowance of $12 a month.

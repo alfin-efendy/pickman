@@ -14,7 +14,7 @@ import { dirname, join } from "node:path"
 
 import { joinRecords } from "../check/join"
 import { readChecks, readJobs, REST } from "../ci/jobs"
-import { plan } from "../ci/plan"
+import { plan, planSecurity } from "../ci/plan"
 
 const ROOT = join(import.meta.dir, "..", "..")
 const FOLDER = join(ROOT, ".github", "workflows")
@@ -61,6 +61,7 @@ const toldBy = (steps: Step[]) => steps.map(({ run = "" }) => run.replaceAll(/^\
 const shellOf = (file: string) => toldBy(stepsOf(file))
 
 const ci: Workflow = workflows.find(([name]) => name === "ci.yml")?.[1] ?? {}
+const security: Workflow = workflows.find(([name]) => name === "security.yml")?.[1] ?? {}
 const jobOf = (name: string): Job => ci.jobs?.[name] ?? {}
 const steps = (job: string): Step[] => jobOf(job).steps ?? []
 const place = (job: string, inIt: RegExp) => steps(job).findIndex(({ run = "" }) => inIt.test(run))
@@ -108,11 +109,12 @@ const evaluate = (text: string, github: Record<string, string>) =>
   })
 
 describe("the workflows of GitHub", () => {
-  test("are the three of the kit, each called as its file", () => {
+  test("are the four of the kit, each called as its file", () => {
     expect(workflows.map(([file, { name }]) => [file, name])).toEqual([
       ["ci.yml", "ci"],
       ["ios.yml", "ios"],
       ["pictures-egui.yml", "pictures-egui"],
+      ["security.yml", "security"],
     ])
   })
 
@@ -121,11 +123,23 @@ describe("the workflows of GitHub", () => {
       "ci.yml": { pull_request: null, push: { branches: ["main"] }, workflow_dispatch: null },
       "ios.yml": { workflow_dispatch: null },
       "pictures-egui.yml": { push: { branches: ["main"] } },
+      // Every Saturday at 01:30 UTC, for an advisory that is published about what main holds already.
+      "security.yml": {
+        pull_request: null,
+        push: { branches: ["main"] },
+        schedule: [{ cron: "30 1 * * 6" }],
+        workflow_dispatch: null,
+      },
     })
   })
 
   test("a newer run of a branch cancels the older one, and no run of another branch or workflow", () => {
-    const run = (workflow: string, ref: string, runId: string) => ({ workflow, ref, run_id: runId })
+    const run = (workflow: string, ref: string, runId: string) => ({
+      workflow,
+      ref,
+      run_id: runId,
+      event_name: "pull_request",
+    })
     const pull = "refs/pull/1/merge"
     expect(workflows.length).toBeGreaterThan(0)
     for (const [file, { concurrency }] of workflows) {
@@ -137,6 +151,16 @@ describe("the workflows of GitHub", () => {
       expect(group(run("check", "refs/heads/main", "2"))).not.toBe(first)
       expect(group(run("ios", pull, "2"))).not.toBe(first)
     }
+  })
+
+  test("a push to main does not cancel the scan of Saturday, which reads what the push may leave out", () => {
+    const group = (event_name: string) =>
+      evaluate(security.concurrency?.group ?? "", {
+        workflow: "security",
+        ref: "refs/heads/main",
+        event_name,
+      })
+    expect(group("schedule")).not.toBe(group("push"))
   })
 
   test("each job ends after a time limit, before it has eaten a sixth of the free allowance of a month", () => {
@@ -213,6 +237,8 @@ describe("the versions in the workflows of GitHub", () => {
     expect(asked("ci.yml")).toEqual(["bun", "rust"])
     expect(asked("pictures-egui.yml")).toEqual(["bun", "rust"])
     expect(asked("ios.yml")).toEqual(["flutter"])
+    // The scanners are asked for by scanner.sh, and Bun by setup-linux.sh.
+    expect(asked("security.yml")).toEqual(["rust"])
   })
 
   test("an action stands there by its commit, and a system by its version", () => {
@@ -614,5 +640,189 @@ describe("the Node that the image of a runner brings along", () => {
     const { code, text } = take("exit 1")
     expect(code).toBe(1)
     expect(text).toContain("Node is still on the PATH")
+  })
+})
+
+describe("the jobs of security.yml", () => {
+  const scanning = (job: string): Step[] => security.jobs?.[job]?.steps ?? []
+  const needs = "needs.plan.outputs.plan"
+
+  test("are Plan, the scans and the gate that is called Security Gate, each with 20 minutes", () => {
+    const all = Object.entries(security.jobs ?? {})
+    expect(all.map(([name, job]) => [name, job["timeout-minutes"]])).toEqual([
+      ["plan", 20],
+      ["dependencies", 20],
+      ["gate", 20],
+    ])
+    expect(security.jobs?.["gate"]?.name).toBe("Security Gate")
+  })
+
+  test("of the dependencies runs when Plan says so", () => {
+    const decided = Object.keys(planSecurity({ event: "schedule", private: true }).jobs)
+    expect(decided).toEqual(["dependencies"])
+    for (const job of decided)
+      expect(security.jobs?.[job]).toMatchObject({
+        needs: "plan",
+        if: `fromJSON(${needs}).jobs.${job}.run`,
+      })
+  })
+
+  test("end in a gate that runs always, needs every other job and asks gate.ts", () => {
+    const { gate, ...others } = security.jobs ?? {}
+    expect(gate).toMatchObject({ if: "${{ always() }}", needs: Object.keys(others) })
+    const step = scanning("gate").find(({ run = "" }) => run.includes("tools/ci/gate.ts"))
+    expect(step?.env).toEqual({ PLAN: `\${{ ${needs} }}`, RESULTS: "${{ toJSON(needs) }}" })
+    expect(step?.run).toContain('bun tools/ci/gate.ts --plan "$PLAN" --results "$RESULTS"')
+  })
+
+  describe("Plan", () => {
+    const step = () => scanning("plan").find(({ id }) => id === "plan")
+    const SHA = "0".repeat(40)
+
+    /** Runs its step for a pull request that is merged, or a push of two commits, with a Bun that only lists. */
+    const decide = (event: string, before: string) => {
+      const git = "git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false"
+      const commit = (file: string) => `echo x > ${file} && ${git} add -A && ${git} commit -qm ${file}`
+      const made = [
+        `git init -q -b main . && ${commit("old")} && FIRST="$(git rev-parse HEAD)"`,
+        ...["git checkout -qb work", commit("one"), commit("two")],
+        event === "pull_request"
+          ? `git checkout -q main && ${git} merge -q --no-ff work -m merged`
+          : "git checkout -q work",
+      ].join(" && ")
+      const bun = `bun() { echo "$@" > "$RUNNER_TEMP/asked"; while [ $# -gt 0 ]; do if [ "$1" = --changed ]; then cp "$2" "$RUNNER_TEMP/paths"; fi; shift; done; echo '{"a":1}'; }\n`
+      const ran = trial(
+        `mkdir repo && cd repo && ${made} && mkdir -p tools/pictures && cp ../linux-env.sh tools/pictures/\nBEFORE="${before}"\n${step()?.run ?? ""}`,
+        { "linux-env.sh": bun, output: "", asked: "", paths: "" },
+        { EVENT: event, PRIVATE: "true", GITHUB_OUTPUT: "../output" },
+      )
+      places.push(ran.where)
+      const read = (name: string) => readFileSync(join(ran.where, name), "utf8")
+      return {
+        code: ran.code,
+        output: read("output"),
+        narrowed: read("asked").includes("--changed"),
+        asked: read("asked")
+          .trim()
+          .replace(/ --changed .*/, ""),
+        paths: read("paths").split("\n").filter(Boolean).sort(),
+      }
+    }
+
+    test("gets the facts of the run and the whole history, and hands on what plan.ts prints", () => {
+      expect(security.jobs?.["plan"]?.outputs).toEqual({ plan: "${{ steps.plan.outputs.plan }}" })
+      expect(step()?.env).toEqual({
+        EVENT: "${{ github.event_name }}",
+        PRIVATE: "${{ github.event.repository.private }}",
+        BEFORE: "${{ github.event.before }}",
+      })
+      // A push may bring more commits than one, and the one before them is asked for its files.
+      expect(scanning("plan")[0]?.with).toMatchObject({ "fetch-depth": 0 })
+    })
+
+    withBash.each([
+      ["a pull request, also when it was pushed to again", "pull_request", "$(git rev-parse work^)"],
+      ["a push of several commits", "push", "$FIRST"],
+    ])("names every path of %s", (_, event, before) => {
+      expect(decide(event, before)).toEqual({
+        code: 0,
+        output: 'plan={"a":1}\n',
+        narrowed: true,
+        asked: `tools/ci/plan.ts --workflow security --event ${event} --private true`,
+        paths: ["one", "two"],
+      })
+    })
+
+    withBash.each([
+      ["a push whose start is not there", "push", SHA],
+      ["the run of Saturday", "schedule", ""],
+      ["a run by hand", "workflow_dispatch", ""],
+    ])("names no paths, and so selects everything, for %s", (_, event, before) => {
+      expect(decide(event, before)).toMatchObject({ code: 0, output: 'plan={"a":1}\n', narrowed: false })
+    })
+  })
+
+  describe("the scanners of the dependencies", () => {
+    const step = (tool: string) =>
+      scanning("dependencies").find(({ run = "" }) => new RegExp(`^scan ${tool} `, "m").test(run))
+    const LOCKS = ["bun.lock", "flutter/gallery/pubspec.lock", "rust/Cargo.lock"]
+    const read = (lock: string, count: number) =>
+      `Scanned /home/runner/work/pickman/${lock} file and found ${count} packages`
+    const gathered = (count: number) =>
+      `[INFO] gathering crates for rust/Cargo.toml\n[INFO] gathered ${count} crates in 2ms`
+
+    /** Runs the step of a scanner that says this and ends with this code. */
+    const scan = (tool: string, says: string, code = 0) => {
+      const fake = `#!/bin/sh\nif [ "$1" = --version ]; then echo "${tool} of a test"; exit 0; fi\ncat "$RUNNER_TEMP/says"\nexit ${code}\n`
+      const ran = trial(`PATH="$RUNNER_TEMP/bin:$PATH"\n${step(tool)?.run ?? ""}`, {
+        [`bin/${tool}`]: fake,
+        says: `${says}\n`,
+        "tools/security/scanner.sh": readFileSync(join(ROOT, "tools", "security", "scanner.sh"), "utf8"),
+      })
+      places.push(ran.where)
+      return ran
+    }
+
+    test("are installed from versions.json, and both run although the other one failed", () => {
+      const install = scanning("dependencies").findIndex(({ id }) => id === "scanners")
+      expect(toldBy([scanning("dependencies")[install] ?? {}])).toContain(
+        "install_scanner osv-scanner\ninstall_scanner cargo-deny",
+      )
+      expect(scanning("dependencies").indexOf(step("osv-scanner") as Step)).toBeGreaterThan(install)
+      expect(step("cargo-deny")?.if).toBe("${{ !cancelled() && steps.scanners.outcome == 'success' }}")
+    })
+
+    test("read the three lock files with the one list of accepted advisories", () => {
+      const told = toldBy([step("osv-scanner") ?? {}])
+      for (const lock of LOCKS) expect(told).toContain(lock)
+      expect(told).toContain("--config osv-scanner.toml")
+      // cargo-deny fails for no advisory, and for a crate of which it cannot tell whether it is yanked.
+      const denied = toldBy([step("cargo-deny") ?? {}])
+      for (const option of ["--config rust/deny.toml", "--allow vulnerability", "--deny index-failure"])
+        expect(denied).toContain(option)
+    })
+
+    withBash.each([
+      ["osv-scanner", LOCKS.map((lock) => read(lock, 1)).join("\n")],
+      ["cargo-deny", gathered(1)],
+    ])("%s passes when it names what it was given", (tool, says) => {
+      const { code, text } = scan(tool, says)
+      expect({ code, text }).toEqual({ code: 0, text: `${says}\n` })
+    })
+
+    withBash.each([
+      ...LOCKS.flatMap((lock) => {
+        const others = LOCKS.filter((other) => other !== lock).map((other) => read(other, 9))
+        return [
+          ["osv-scanner", `does not name ${lock}`, others.join("\n"), lock],
+          ["osv-scanner", `finds no package in ${lock}`, [...others, read(lock, 0)].join("\n"), lock],
+        ]
+      }),
+      ["osv-scanner", "says nothing", "", "bun.lock"],
+      ["cargo-deny", "says nothing", "", "rust/Cargo.toml"],
+      ["cargo-deny", "gathers no crate", gathered(0), "rust/Cargo.toml"],
+      [
+        "cargo-deny",
+        "reads another workspace",
+        "[INFO] gathering crates for a/Cargo.toml\n[INFO] gathered 9 crates in 2ms",
+        "rust/Cargo.toml",
+      ],
+    ] as [string, string, string, string][])("%s fails its job when it %s", (tool, _, says, missing) => {
+      const { code, text } = scan(tool, says)
+      expect(code).toBe(1)
+      expect(text).toContain(`${tool} did not read ${missing}`)
+    })
+
+    withBash.each(["osv-scanner", "cargo-deny"])(
+      "%s that fails ends with its command line and its version",
+      (tool) => {
+        const { code, text } = scan(tool, "what it found", 4)
+        expect(code).toBe(1)
+        expect(text).toStartWith("what it found\n")
+        expect(text).toContain(`${tool} ended with 4`)
+        expect(text).toMatch(new RegExp(`^  ${tool} .*--config \\S+`, "m"))
+        expect(text).toEndWith(`${tool} of a test\n`)
+      },
+    )
   })
 })

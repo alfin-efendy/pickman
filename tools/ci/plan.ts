@@ -1,10 +1,12 @@
 #!/usr/bin/env bun
-// bun tools/ci/plan.ts --event <event> --private <true|false> [--changed <file>]: which jobs a run needs,
-// with the checks and the shares of each, and which parts the join asks for records of. It prints them as
-// JSON. The file holds one changed path in each line, and both paths of a moved file. Whatever cannot be
-// found out selects everything.
+// bun tools/ci/plan.ts [--workflow <ci|security>] --event <event> --private <true|false> [--changed <file>]:
+// which jobs a run of ci.yml needs, with the checks and the shares of each, and which parts the join asks
+// for records of. With --workflow security it decides on the jobs of security.yml, which have no checks and
+// no shares. It prints JSON. The file holds one changed path in each line, and both paths of a moved file.
+// Whatever cannot be found out selects everything.
 
 import { readFileSync } from "node:fs"
+import { basename } from "node:path"
 import { parseArgs } from "node:util"
 
 import { PARTS, type Part } from "../check/types"
@@ -85,6 +87,34 @@ export function plan(facts: Facts, jobs: Jobs, checks: Known[]): Plan {
   return { jobs: decided, join: PARTS.filter((part) => written.some((check) => check.part === part)) }
 }
 
+export type SecurityPlan = { jobs: Record<string, Pick<Planned, "run">> }
+
+/** What the scanners of the dependencies read, and what decides how they read it. */
+const DEPENDENCIES = [
+  "bun.lock",
+  "flutter/gallery/pubspec.lock",
+  "rust/Cargo.lock",
+  "osv-scanner.toml",
+  "rust/deny.toml",
+  ".github/workflows/security.yml",
+]
+const MANIFESTS = ["package.json", "pubspec.yaml", "Cargo.toml"]
+
+/**
+ * Whether the dependencies are scanned. A new advisory must not block a change that has nothing to do with
+ * it, so a pull request and a push are narrowed by the paths they change.
+ */
+function scansDependencies({ event, changed }: Facts): boolean {
+  if (event !== "pull_request" && event !== "push") return true
+  if (changed === undefined || changed.length === 0) return true
+  return changed.some((path) => DEPENDENCIES.includes(path) || MANIFESTS.includes(basename(path)))
+}
+
+/** Which jobs of security.yml a run needs, of those that do not run every time. */
+export const planSecurity = (facts: Facts): SecurityPlan => ({
+  jobs: { dependencies: { run: scansDependencies(facts) } },
+})
+
 /**
  * What `bun run check` is given, once for each check, in one share of a job. A check that cannot be split
  * runs in the first share.
@@ -110,26 +140,35 @@ function changedIn(file: string | undefined): string[] | undefined {
   }
 }
 
-const USAGE = "bun tools/ci/plan.ts --event <event> --private <true|false> [--changed <file>]"
+const USAGE =
+  "bun tools/ci/plan.ts [--workflow <ci|security>] --event <event> --private <true|false> [--changed <file>]"
 
-function factsOf(args: string[]): Facts {
+function asked(args: string[]): { workflow: string; facts: Facts } {
   const options = {
+    workflow: { type: "string", default: "ci" },
     event: { type: "string" },
     private: { type: "string" },
     changed: { type: "string" },
   } as const
   const { values } = parseArgs({ args, options })
-  if (!values.event || (values.private !== "true" && values.private !== "false")) throw new Error(USAGE)
-  return { event: values.event, private: values.private === "true", changed: changedIn(values.changed) }
+  const { workflow, event } = values
+  if (!["ci", "security"].includes(workflow)) throw new Error(USAGE)
+  if (!event || (values.private !== "true" && values.private !== "false")) throw new Error(USAGE)
+  return {
+    workflow,
+    facts: { event, private: values.private === "true", changed: changedIn(values.changed) },
+  }
 }
 
 if (import.meta.main) {
-  let facts: Facts
+  let wanted: ReturnType<typeof asked>
   try {
-    facts = factsOf(process.argv.slice(2))
+    wanted = asked(process.argv.slice(2))
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     process.exit(2)
   }
-  console.log(JSON.stringify(plan(facts, readJobs(), await readChecks())))
+  const { workflow, facts } = wanted
+  const decided = workflow === "security" ? planSecurity(facts) : plan(facts, readJobs(), await readChecks())
+  console.log(JSON.stringify(decided))
 }
