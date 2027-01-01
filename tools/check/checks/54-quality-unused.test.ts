@@ -113,28 +113,27 @@ describe("something new that nothing uses fails, and is named", () => {
   test(
     "an export in each script of a component whose module script comes last, at its own line",
     () => {
-      const component = [
-        "<script>",
-        '  import { first } from "./only-first"',
-        "  first()",
-        "  export const nobodyCalls = 1",
-        "</script>",
-        "",
-        "<p>trial</p>",
-        "",
-        "<script module>",
-        '  import { second } from "./only-second"',
-        "  second()",
-        "  export const nobodyTakes = 1",
-        "</script>",
-        "",
-      ].join("\n")
       // The gallery finds every component below its `components` by its folder, so this one stands beside it.
       const folder = "web/gallery/src"
       const place = copy({
         [`${folder}/components/trial/example.svelte`]:
           '<script>\n  import Inner from "../../inner.svelte"\n</script>\n\n<Inner />\n',
-        [`${folder}/inner.svelte`]: component,
+        [`${folder}/inner.svelte`]: [
+          "<script>",
+          '  import { first } from "./only-first"',
+          "  first()",
+          "  export const nobodyCalls = 1",
+          "</script>",
+          "",
+          "<p>trial</p>",
+          "",
+          "<script module>",
+          '  import { second } from "./only-second"',
+          "  second()",
+          "  export const nobodyTakes = 1",
+          "</script>",
+          "",
+        ].join("\n"),
         [`${folder}/only-first.ts`]: "export const first = () => 1\n",
         [`${folder}/only-second.ts`]: "export const second = () => 2\n",
       })
