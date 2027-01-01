@@ -43,6 +43,17 @@ install_scanner() {
   echo "$folder/bin" >>"$GITHUB_PATH"
 }
 
+# semgrep <argument…>: the Semgrep of versions.json, which is not installed: it comes as an image, taken by its
+# digest. It reads the checkout as the user of the runner, because git in the image refuses the checkout of
+# another user, and that user needs a home it can write.
+semgrep() {
+  local image sum
+  image="$(jq -er '.tools.semgrep.files["linux-x64"].name' versions.json)" || return
+  sum="$(jq -er '.tools.semgrep.files["linux-x64"].sha256' versions.json)" || return
+  docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --volume "$PWD:/src" --workdir /src \
+    "$image@sha256:$sum" semgrep "$@"
+}
+
 # scan <tool> <argument…>: runs the scanner, and ends the job when it does not pass.
 scan() {
   scanned=("$@")

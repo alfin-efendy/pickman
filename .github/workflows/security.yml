@@ -196,9 +196,83 @@ jobs:
             has_read "$file" "Found total [0-9]+ errors in .* for $file\$"
           done
 
+  semgrep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # Every commit: Semgrep compares a pull request with its base by the history that both have.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # The licence of the rules does not let anybody pass them on, so they are loaded when it runs, and none
+      # stands in this repository. Rules that cannot be loaded end Semgrep with a code that fails the job.
+      - name: No unsafe code is new
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          . tools/security/scanner.sh
+          options=(--metrics=off --disable-version-check --config p/default --config p/typescript --config p/rust
+            # A regular expression that is made of a value is found far more often than it does harm.
+            --exclude-rule javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp)
+          # Only a pull request fails for a finding, and only for one that its base does not have. Every other
+          # run lists all of them.
+          if [ "$EVENT" != pull_request ]; then
+            scan semgrep scan "${options[@]}"
+            has_read TypeScript '^ +ts +[1-9][0-9]* +[1-9]'
+            has_read Rust '^ +rust +[1-9][0-9]* +[1-9]'
+            exit
+          fi
+          # The merge that is checked out has its base before it. The base that the event names may be behind
+          # that one, and is taken only where there is no merge.
+          if git rev-parse --quiet --verify 'HEAD^2' >/dev/null; then
+            base="$(git rev-parse 'HEAD^1')"
+          else
+            base="$BASE"
+            git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --quiet --no-tags origin "$base"
+          fi
+          scan semgrep scan "${options[@]}" --baseline-commit "$base" --error
+          has_read "its rules" 'with [1-9][0-9]* Code rules'
+          # It reads the files that changed. It leaves out folders of tests, so a change of those alone, or of
+          # no code, gives it nothing to read.
+          changed="$(git diff --name-only --diff-filter=AMR "$base" HEAD -- '*.ts' '*.rs' \
+            ':(exclude,glob)**/test/**' ':(exclude,glob)**/tests/**')"
+          if [ -n "$changed" ]; then
+            has_read "the change" '^Ran [1-9][0-9]* rules on [1-9]'
+          fi
+
+  # GitHub runs CodeQL free of charge for a public repository only, so Plan selects it once this one is. What
+  # a finding of it blocks is settled by a ruleset, which only a public repository can have.
+  codeql:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.codeql.run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # It sends what it found to the code scanning of GitHub. No other job writes anything.
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, rust, actions]
+    steps:
+      - *checkout
+
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+
   gate:
     name: Security Gate
-    needs: [plan, dependencies, secrets, workflows]
+    needs: [plan, dependencies, secrets, workflows, semgrep, codeql]
     # Also when a job failed or was cancelled: a gate that is skipped says nothing.
     if: ${{ always() }}
     runs-on: ubuntu-24.04

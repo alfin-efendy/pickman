@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs"
@@ -13,6 +14,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
 import { joinRecords } from "../check/join"
+import { readVersions } from "../check/versions"
 import { readChecks, readJobs, REST } from "../ci/jobs"
 import { plan, planSecurity } from "../ci/plan"
 
@@ -29,6 +31,8 @@ type Step = {
   with?: Record<string, unknown>
 }
 type Job = {
+  permissions?: Record<string, string>
+  "continue-on-error"?: unknown
   name?: string
   needs?: string | string[]
   if?: string
@@ -196,8 +200,11 @@ describe("the workflows of GitHub", () => {
     expect(texts.length).toBeGreaterThan(0)
     for (const [file, { permissions, jobs = {} }] of workflows) {
       expect({ file, permissions }).toEqual({ file, permissions: { contents: "read" } })
-      expect(Object.values(jobs).filter((job) => "permissions" in job)).toEqual([])
+      // CodeQL alone writes something: what it found, for the code scanning of GitHub.
+      const own = Object.entries(jobs).flatMap(([name, job]) => ("permissions" in job ? [name] : []))
+      expect({ file, own }).toEqual({ file, own: file === "security.yml" ? ["codeql"] : [] })
     }
+    expect(security.jobs?.["codeql"]?.permissions).toEqual({ contents: "read", "security-events": "write" })
     // The context `secrets`, or all of them handed on. A job may be called so.
     const SECRET = /\bsecrets\s*[.[]|\(\s*secrets\s*\)|\bsecrets:\s*inherit|\bvars\./
     for (const use of ["secrets.KEY", "secrets['KEY']", "toJSON(secrets)", "secrets: inherit", "vars.KEY"])
@@ -210,6 +217,8 @@ describe("the workflows of GitHub", () => {
 describe("the versions in the workflows of GitHub", () => {
   /** A step of an action, pinned to one commit, because a tag can be moved to another one. */
   const PINNED = /^actions\/[\w-]+(\/[\w-]+)?@[0-9a-f]{40}$/
+  /** The actions outside actions/, which the job CodeQL alone uses. */
+  const CODEQL = /^github\/codeql-action\/(init|analyze)@[0-9a-f]{40}$/
   /** The systems of GitHub. Ubuntu is the one of my-ubuntu, where the accepted pictures are made. */
   const SYSTEMS = ["ubuntu-24.04", "windows-2025", "macos-26"]
 
@@ -246,10 +255,13 @@ describe("the versions in the workflows of GitHub", () => {
   })
 
   test("an action stands there by its commit, and a system by its version", () => {
-    const steps = jobs.flatMap(([, { steps = [] }]) => steps)
-    const used = steps.flatMap(({ uses }) => (uses === undefined ? [] : [uses]))
+    const used = jobs.flatMap(([job, { steps = [] }]) =>
+      steps.flatMap(({ uses }) => (uses === undefined ? [] : [{ job, uses }])),
+    )
     expect(used.length).toBeGreaterThan(0)
-    expect(used.filter((action) => !PINNED.test(action))).toEqual([])
+    const others = used.filter(({ uses }) => !PINNED.test(uses))
+    expect(others.filter(({ uses }) => !CODEQL.test(uses))).toEqual([])
+    expect([...new Set(others.map(({ job }) => job))]).toEqual(["security.yml: codeql"])
     for (const [job, { "runs-on": system = "" }] of jobs)
       expect({ job, known: SYSTEMS.includes(system) }).toEqual({ job, known: true })
   })
@@ -658,14 +670,16 @@ describe("the jobs of security.yml", () => {
       ["dependencies", 20],
       ["secrets", 20],
       ["workflows", 20],
+      ["semgrep", 20],
+      ["codeql", 20],
       ["gate", 20],
     ])
     expect(security.jobs?.["gate"]?.name).toBe("Security Gate")
   })
 
-  test("of the dependencies runs when Plan says so", () => {
+  test("of the dependencies and of CodeQL run when Plan says so", () => {
     const decided = Object.keys(planSecurity({ event: "schedule", private: true }).jobs)
-    expect(decided).toEqual(["dependencies"])
+    expect(decided).toEqual(["dependencies", "codeql"])
     for (const job of decided)
       expect(security.jobs?.[job]).toMatchObject({
         needs: "plan",
@@ -673,8 +687,8 @@ describe("the jobs of security.yml", () => {
       })
   })
 
-  test("of the secrets and the workflows run every time, and wait for no other job", () => {
-    for (const job of ["secrets", "workflows"]) {
+  test("of the secrets, the workflows and Semgrep run every time, and wait for no other job", () => {
+    for (const job of ["secrets", "workflows", "semgrep"]) {
       const { if: when, needs: before, steps = [] } = security.jobs?.[job] ?? {}
       expect({ job, when, before, steps: steps.length > 0 }).toEqual({
         job,
@@ -962,6 +976,219 @@ echo '4 commits scanned.'`
         expect(code).toBe(1)
         expect(text).toContain("gitleaks ended with 1")
       }
+    })
+  })
+
+  describe("Semgrep", () => {
+    const step = () => scanning("semgrep").find(({ run = "" }) => /\bsemgrep scan\b/.test(run))
+    const { version, files } = readVersions(ROOT).tools["semgrep"]!
+    const image = `${files["linux-x64"]!.name}@sha256:${files["linux-x64"]!.sha256}`
+    const RULE = "javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp"
+
+    /** What Semgrep says of a whole tree, and of a change with this many files. */
+    const whole = (...languages: string[]) =>
+      [
+        "  Scanning 9 files tracked by git with 1081 Code rules:",
+        ...languages.map((language) => `  ${language}              163     384`),
+        "Ran 543 rules on 9 files: 16 findings.",
+      ].join("\n")
+    const changed = (count: number) =>
+      [
+        `  Scanning ${count} files tracked by git with 1081 Code rules:`,
+        `Ran 210 rules on ${count} files: 0 findings.`,
+      ].join("\n")
+
+    const git = "git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false"
+    const commit = (file: string) =>
+      `mkdir -p "$(dirname ${file})" && echo x >> ${file} && ${git} add -A && ${git} commit -qm next`
+    const merge = `git checkout -q main && ${git} merge -q --no-ff work -m merged`
+
+    type Trial = { says?: string; code?: number; made?: string[]; base?: string }
+    /**
+     * Runs the step in a repository with a commit `old` on main and what `made` adds on a branch `work`, with a
+     * Docker that notes what it is asked and answers as a Semgrep of a test.
+     */
+    const run = (event: string, { says = "", code = 0, made = [], base = "" }: Trial = {}) => {
+      const docker = `#!/bin/sh
+case "$*" in *" --version") echo "${version} of a test"; exit 0 ;; esac
+printf '%s\\n' "$@" >> "$RUNNER_TEMP/asked"
+cat "$RUNNER_TEMP/says"
+exit ${code}
+`
+      const setUp = [
+        "cd repo",
+        `git init -q -b main . && ${commit("old.ts")} && git checkout -qb work`,
+        ...made,
+      ].join(" && ")
+      const ran = trial(
+        `PATH="$RUNNER_TEMP/bin:$PATH"\n${setUp}\nEVENT=${event} BASE="${base}"\n${step()?.run ?? "exit 9"}`,
+        {
+          "bin/docker": docker,
+          says: `${says}\n`,
+          "repo/tools/security/scanner.sh": SCANNER,
+          "repo/versions.json": readFileSync(join(ROOT, "versions.json"), "utf8"),
+        },
+      )
+      places.push(ran.where)
+      const read = (command: string) =>
+        Bun.spawnSync(["bash", "-c", command], { cwd: join(ran.where, "repo") })
+          .stdout.toString()
+          .trim()
+      const noted = join(ran.where, "asked")
+      const asked = existsSync(noted) ? readFileSync(noted, "utf8").trim().split("\n") : []
+      return { ...ran, asked, read }
+    }
+    /** What follows `semgrep scan`. */
+    const given = (asked: string[]) => asked.slice(asked.indexOf("scan") + 1)
+    const pull = { made: [commit("one.ts"), merge], says: changed(1) }
+
+    test("gets the event, the base and every commit, which the comparison with the base needs", () => {
+      expect(step()?.env).toEqual({
+        EVENT: "${{ github.event_name }}",
+        BASE: "${{ github.event.pull_request.base.sha }}",
+      })
+      const checkout = scanning("semgrep").find(({ uses = "" }) => uses.startsWith("actions/checkout@"))
+      expect(checkout?.with).toEqual({ "persist-credentials": false, "fetch-depth": 0 })
+    })
+
+    withBash("runs from the image of versions.json, taken by its digest, as the user of the runner", () => {
+      const { code, asked, where } = run("pull_request", pull)
+      expect(code).toBe(0)
+      const at = asked.indexOf(image)
+      expect(asked.slice(at, at + 3)).toEqual([image, "semgrep", "scan"])
+      expect(asked.slice(0, at)).toContain(`${realpathSync(join(where, "repo"))}:/src`)
+      // Else git in the image refuses a checkout that belongs to another user.
+      expect(asked.slice(0, at)).toContain("--user")
+    })
+
+    withBash("loads the three packs without metrics, and leaves out the one rule", () => {
+      const options = given(run("schedule", { says: whole("ts", "rust") }).asked)
+      const after = (option: string) =>
+        options.flatMap((word, at) => (word === option ? [options[at + 1]] : []))
+      expect(after("--config")).toEqual(["p/default", "p/typescript", "p/rust"])
+      expect(after("--exclude-rule")).toEqual([RULE])
+      expect(options).toContain("--metrics=off")
+    })
+
+    test("has no rule of its own, and none of Semgrep, in the repository", () => {
+      const tracked = Bun.spawnSync(["git", "ls-files", "-z"], { cwd: ROOT }).stdout.toString().split("\0")
+      expect(tracked.length).toBeGreaterThan(100)
+      const rules = tracked.filter(
+        (path) => /(^|\/)\.?semgrep[^/]*(\/|\.ya?ml$)/i.test(path) && existsSync(join(ROOT, path)),
+      )
+      expect(rules).toEqual([])
+    })
+
+    withBash(
+      "fails a pull request only for what its base, the commit before the merge, does not have",
+      () => {
+        // The base of the event may be behind the one that is merged into.
+        const { code, asked, read } = run("pull_request", { ...pull, base: "0".repeat(40) })
+        expect(code).toBe(0)
+        expect(given(asked).slice(-3)).toEqual(["--baseline-commit", read("git rev-parse HEAD^1"), "--error"])
+      },
+    )
+
+    withBash.each(["push", "schedule", "workflow_dispatch"])(
+      "lists everything for %s and fails for none",
+      (event) => {
+        const says = whole("ts", "rust")
+        const { code, asked } = run(event, { says, made: [commit("one.ts"), merge] })
+        expect(code).toBe(0)
+        for (const option of ["--error", "--baseline-commit"]) expect(given(asked)).not.toContain(option)
+      },
+    )
+
+    /** A commit that no checkout of a branch holds, in a repository that is then the origin. */
+    const elsewhere = [
+      `git init -q --bare ../origin.git && git remote add origin ../origin.git`,
+      `git checkout -qb base main && ${commit("of-base.ts")}`,
+      `git push -q origin HEAD:base && git rev-parse HEAD > ../base`,
+      `git clone -q --single-branch --branch main "file://$PWD" ../clone`,
+      `cp -R tools versions.json ../clone && cd ../clone`,
+      `git remote set-url origin ../origin.git`,
+    ]
+
+    withBash("fetches the base of a pull request that is not in the checkout", () => {
+      const made = [...elsewhere, commit("one.ts")]
+      const { code, asked, text } = run("pull_request", { made, base: "$(cat ../base)", says: changed(1) })
+      expect({ code, text }).toMatchObject({ code: 0 })
+      expect(given(asked).at(-3)).toBe("--baseline-commit")
+      expect(given(asked).at(-2)).toMatch(/^[0-9a-f]{40}$/)
+    })
+
+    withBash("fails when the base cannot be fetched, and starts no scan", () => {
+      const { code, asked } = run("pull_request", { made: [commit("one.ts")], base: "0".repeat(40) })
+      expect(code).not.toBe(0)
+      expect(asked).toEqual([])
+    })
+
+    withBash.each([
+      ["a pull request", "pull_request"],
+      ["a push", "push"],
+    ])("fails %s when the rules cannot be loaded, and says how to repeat it", (_, event) => {
+      const { code, text } = run(event, { ...pull, says: "Failed to resolve 'semgrep.dev'", code: 2 })
+      expect(code).toBe(1)
+      expect(text).toContain("semgrep ended with 2")
+      expect(text).toMatch(/^ {2}semgrep scan .*--config p\/default /m)
+      expect(text).toEndWith(`${version} of a test\n`)
+    })
+
+    withBash("fails for a finding of a pull request", () => {
+      const { code, text } = run("pull_request", { ...pull, code: 1 })
+      expect(code).toBe(1)
+      expect(text).toContain("semgrep ended with 1")
+    })
+
+    withBash.each([
+      ["says nothing", "", "TypeScript"],
+      ["reads no TypeScript", whole("rust"), "TypeScript"],
+      ["reads no Rust", whole("ts"), "Rust"],
+    ])("fails a push when it %s", (_, says, missing) => {
+      const { code, text } = run("push", { says, made: [commit("one.ts")] })
+      expect(code).toBe(1)
+      expect(text).toContain(`semgrep did not read ${missing}`)
+    })
+
+    withBash.each([
+      ["says nothing", "", "its rules"],
+      ["reads no file of a change in TypeScript", changed(0), "the change"],
+    ])("fails a pull request when it %s", (_, says, missing) => {
+      const { code, text } = run("pull_request", { ...pull, says })
+      expect(code).toBe(1)
+      expect(text).toContain(`semgrep did not read ${missing}`)
+    })
+
+    // Semgrep leaves the folders of tests out by itself.
+    withBash.each([
+      ["only a text", commit("notes.md")],
+      ["only a test in a folder of its own", commit("rust/tests/it.rs")],
+      ["only takes a file away", `git rm -q old.ts && ${git} commit -qm gone`],
+    ])("passes a pull request that changes %s, with nothing to read", (_, work) => {
+      expect(run("pull_request", { made: [work, merge], says: changed(0) }).code).toBe(0)
+    })
+  })
+
+  describe("the job CodeQL", () => {
+    const codeql = () => security.jobs?.["codeql"] ?? {}
+
+    test("reads TypeScript, Rust and the workflows, and builds none of them", () => {
+      expect(codeql().strategy).toEqual({
+        "fail-fast": false,
+        matrix: { language: ["javascript-typescript", "rust", "actions"] },
+      })
+      const [, init, analyze, ...more] = codeql().steps ?? []
+      expect(more).toEqual([])
+      expect(init?.uses).toStartWith("github/codeql-action/init@")
+      expect(init?.with).toEqual({ languages: "${{ matrix.language }}", "build-mode": "none" })
+      // Both halves are of one release of the action.
+      expect(analyze?.uses).toBe(init?.uses?.replace("/init@", "/analyze@"))
+      expect(analyze?.with).toEqual({ category: "/language:${{ matrix.language }}" })
+    })
+
+    test("fails when the analysis breaks down", () => {
+      for (const part of [codeql(), ...(codeql().steps ?? [])])
+        expect(Object.keys(part)).not.toContain("continue-on-error")
     })
   })
 

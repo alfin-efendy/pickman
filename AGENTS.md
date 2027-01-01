@@ -510,10 +510,12 @@ unsafe and ends in the job "Security Gate". A push to another branch starts noth
 
 | Job | What it runs |
 |---|---|
-| Plan | `tools/ci/plan.ts --workflow security`: whether the dependencies are scanned |
+| Plan | `tools/ci/plan.ts --workflow security`: whether the dependencies are scanned, and whether CodeQL runs |
 | `dependencies` | OSV-Scanner for the three lock files, and cargo-deny for the licences, the sources and the yanked versions of the crates |
 | `secrets` | Gitleaks for every file, and for the commits that a pull request adds; in every other run for the whole history |
 | `workflows` | zizmor and actionlint for every workflow file |
+| `semgrep` | Semgrep for TypeScript and Rust; it has no rules for Dart or Svelte |
+| `codeql` | CodeQL for TypeScript, Rust and the workflows, once the repository is public |
 | Security Gate | `tools/ci/gate.ts`: every job that had to run has passed |
 
 - A pull request and a push scan the dependencies only when they change a lock file, a package manifest,
@@ -530,10 +532,19 @@ unsafe and ends in the job "Security Gate". A push to another branch starts noth
   given out, and take the commit out of the branch.
 - A finding of Gitleaks that is no secret is accepted in `.gitleaks.toml`, with its rule, its value, its one
   file and a `description` that says why. `secrets.test.ts` refuses an entry that reaches further.
+- `semgrep` runs every time. In a pull request it fails only for a finding that the base does not have. For
+  `main`, on Saturday and by hand it lists every finding and passes. A finding that does no harm is accepted
+  in the code: a comment `nosemgrep: <id of the rule>` on its line or the line before it, beside the reason.
+- The rules of Semgrep may not be passed on, so the repository holds none: the job loads `p/default`,
+  `p/typescript` and `p/rust` when it runs, and fails when it cannot. It leaves out
+  `detect-non-literal-regexp`. Its image comes from `versions.json`, by its digest.
+- `codeql` is skipped while the repository is private, and Security Gate accepts that only then. It alone has
+  a permission of its own, `security-events: write`, and an action outside `actions/`, `github/codeql-action`.
+  What a finding of it blocks is settled by a ruleset of the public repository.
 - A scanner that read nothing fails its job: `tools/security/scanner.sh` asks whether it names what it was
   given. The same file downloads a scanner and compares it with the SHA-256 in `versions.json`.
 - A job that fails ends its log with the command line and the version of its tool. Any machine with that tool
-  repeats it in the root of the repository.
+  repeats it in the root of the repository. `codeql` has no command line to print.
 
 For all workflows:
 

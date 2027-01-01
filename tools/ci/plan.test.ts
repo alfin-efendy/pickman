@@ -243,6 +243,29 @@ describe("the job Dependencies of security.yml", () => {
   })
 })
 
+describe("the job CodeQL of security.yml", () => {
+  const EVENTS = ["pull_request", "push", "schedule", "workflow_dispatch"]
+  const skipped = { plan: { result: "success" }, codeql: { result: "skipped" } }
+  /** The plan of a run, without the other job. */
+  const of = (event: string, hidden: boolean) => {
+    const decided = planSecurity({ event, private: hidden, changed: ["docs/a.md"] })
+    return { jobs: { codeql: decided.jobs["codeql"] } }
+  }
+
+  test.each(EVENTS)("is skipped while private, and the gate passes after %s", (event) => {
+    expect(of(event, true).jobs.codeql).toEqual({ run: false })
+    expect(gate(of(event, true), skipped).passed).toBe(true)
+  })
+
+  test.each(EVENTS)("runs once public, and the gate fails when it was skipped after %s", (event) => {
+    expect(of(event, false).jobs.codeql).toEqual({ run: true })
+    expect(gate(of(event, false), skipped)).toEqual({
+      passed: false,
+      faults: ["codeql was skipped, although Plan selected it."],
+    })
+  })
+})
+
 describe("bun tools/ci/plan.ts", () => {
   const folder = mkdtempSync(join(tmpdir(), "pickman-plan-"))
   afterAll(() => rmSync(folder, { recursive: true, force: true }))
@@ -275,8 +298,9 @@ describe("bun tools/ci/plan.ts", () => {
     writeFileSync(file, "web/a.ts\n")
     const decided = (...args: string[]) =>
       JSON.parse(run("--workflow", "security", ...args).out) as SecurityPlan
-    expect(decided(...pull, "--changed", file)).toEqual({ jobs: { dependencies: { run: false } } })
-    expect(decided(...pull)).toEqual({ jobs: { dependencies: { run: true } } })
+    const codeql = { run: false }
+    expect(decided(...pull, "--changed", file)).toEqual({ jobs: { dependencies: { run: false }, codeql } })
+    expect(decided(...pull)).toEqual({ jobs: { dependencies: { run: true }, codeql } })
   })
 
   test("ends with 2 for a workflow that it does not plan", () => {

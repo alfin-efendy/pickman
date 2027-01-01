@@ -110,9 +110,12 @@ function scansDependencies({ event, changed }: Facts): boolean {
   return changed.some((path) => DEPENDENCIES.includes(path) || MANIFESTS.includes(basename(path)))
 }
 
-/** Which jobs of security.yml a run needs, of those that do not run every time. */
+/**
+ * Which jobs of security.yml a run needs, of those that do not run every time. GitHub runs CodeQL free of
+ * charge for a public repository only.
+ */
 export const planSecurity = (facts: Facts): SecurityPlan => ({
-  jobs: { dependencies: { run: scansDependencies(facts) } },
+  jobs: { dependencies: { run: scansDependencies(facts) }, codeql: { run: !facts.private } },
 })
 
 /**
