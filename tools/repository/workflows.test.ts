@@ -1,13 +1,39 @@
-import { describe, expect, test } from "bun:test"
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { afterAll, describe, expect, test } from "bun:test"
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
+
+import { joinRecords } from "../check/join"
+import { readChecks, readJobs, REST } from "../ci/jobs"
+import { plan } from "../ci/plan"
 
 const ROOT = join(import.meta.dir, "..", "..")
 const FOLDER = join(ROOT, ".github", "workflows")
 
-type Step = { name?: string; uses?: string; if?: string; run?: string; with?: Record<string, unknown> }
+type Step = {
+  name?: string
+  id?: string
+  uses?: string
+  if?: string
+  run?: string
+  env?: Record<string, string>
+  with?: Record<string, unknown>
+}
 type Job = {
+  name?: string
+  needs?: string | string[]
+  if?: string
+  strategy?: { "fail-fast"?: boolean; matrix?: Record<string, unknown> }
+  outputs?: Record<string, string>
   "runs-on"?: string
   "timeout-minutes"?: unknown
   env?: Record<string, unknown>
@@ -18,6 +44,7 @@ type Workflow = {
   on?: Record<string, unknown>
   permissions?: unknown
   concurrency?: { group?: string; "cancel-in-progress"?: unknown }
+  env?: Record<string, unknown>
   jobs?: Record<string, Job>
 }
 
@@ -29,11 +56,44 @@ const jobs = workflows.flatMap(([file, { jobs = {} }]) =>
 )
 const stepsOf = (file: string): Step[] =>
   Object.values(workflows.find(([name]) => name === file)?.[1].jobs ?? {}).flatMap(({ steps = [] }) => steps)
-/** What the shell of a workflow is told, without the comments in it. */
-const shellOf = (file: string) =>
-  stepsOf(file)
-    .map(({ run = "" }) => run.replaceAll(/^\s*#.*$/gm, ""))
-    .join("\n")
+/** What the shell of these steps is told, without the comments in it. */
+const toldBy = (steps: Step[]) => steps.map(({ run = "" }) => run.replaceAll(/^\s*#.*$/gm, "")).join("\n")
+const shellOf = (file: string) => toldBy(stepsOf(file))
+
+const ci: Workflow = workflows.find(([name]) => name === "ci.yml")?.[1] ?? {}
+const jobOf = (name: string): Job => ci.jobs?.[name] ?? {}
+const steps = (job: string): Step[] => jobOf(job).steps ?? []
+const place = (job: string, inIt: RegExp) => steps(job).findIndex(({ run = "" }) => inIt.test(run))
+
+const checks = await readChecks()
+const jobsOfPlan = readJobs()
+/** The jobs that Plan decides on, and those among them and beside them that run a check. */
+const PLANNED = Object.keys(plan({ event: "workflow_dispatch", private: true }, jobsOfPlan, checks).jobs)
+const CHECKING = [...PLANNED, "gate"]
+/** The step of a job that runs its checks. */
+const RUNS = /bun tools\/ci\/run\.ts /
+/** The jobs that install every tool, whose disk is therefore watched. */
+const HEAVY = ["tools", "rust", "rest"]
+
+/** As GitHub starts a step with `shell: bash`, in a folder that holds these files. */
+function trial(script: string, files: Record<string, string>, env: Record<string, string> = {}) {
+  const where = mkdtempSync(join(tmpdir(), "pickman-step-"))
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(where, path)), { recursive: true })
+    writeFileSync(join(where, path), text, { mode: 0o755 })
+  }
+  const ran = Bun.spawnSync(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
+    cwd: where,
+    env: { ...(process.env as Record<string, string>), RUNNER_TEMP: where, ...env },
+  })
+  return { where, code: ran.exitCode, out: ran.stdout.toString(), text: `${ran.stdout}${ran.stderr}` }
+}
+const places: string[] = []
+afterAll(() => {
+  for (const where of places.splice(0)) rmSync(where, { recursive: true, force: true })
+})
+// The steps belong to runners with a bash of their own, and the `bash` of Windows may be the one of WSL.
+const withBash = test.skipIf(process.platform === "win32")
 
 /** What GitHub makes of `${{ github.a || github.b }}`: the first of them that holds something. */
 const evaluate = (text: string, github: Record<string, string>) =>
@@ -50,7 +110,7 @@ const evaluate = (text: string, github: Record<string, string>) =>
 describe("the workflows of GitHub", () => {
   test("are the three of the kit, each called as its file", () => {
     expect(workflows.map(([file, { name }]) => [file, name])).toEqual([
-      ["check.yml", "check"],
+      ["ci.yml", "ci"],
       ["ios.yml", "ios"],
       ["pictures-egui.yml", "pictures-egui"],
     ])
@@ -58,7 +118,7 @@ describe("the workflows of GitHub", () => {
 
   test("start for a pull request, for main and by hand, and for no push to another branch", () => {
     expect(Object.fromEntries(workflows.map(([file, { on }]) => [file, on]))).toEqual({
-      "check.yml": { pull_request: null, push: { branches: ["main"] } },
+      "ci.yml": { pull_request: null, push: { branches: ["main"] }, workflow_dispatch: null },
       "ios.yml": { workflow_dispatch: null },
       "pictures-egui.yml": { push: { branches: ["main"] } },
     })
@@ -90,20 +150,38 @@ describe("the workflows of GitHub", () => {
     }
   })
 
-  test("read the repository, write nothing and need no secret", () => {
+  test("of ci.yml, a job that runs tests may take 45 minutes, and every other 20", () => {
+    const limits = Object.fromEntries(
+      Object.entries(ci.jobs ?? {}).map(([name, job]) => [name, job["timeout-minutes"]]),
+    )
+    expect(limits).toEqual({
+      plan: 20,
+      static: 20,
+      tools: 45,
+      browser: 45,
+      flutter: 45,
+      rust: 45,
+      pictures: 45,
+      "pictures-egui": 45,
+      rest: 45,
+      gate: 20,
+    })
+  })
+
+  test("read the repository, write nothing and need no secret, so that a fork gets the same jobs", () => {
     expect(texts.length).toBeGreaterThan(0)
     for (const [file, { permissions, jobs = {} }] of workflows) {
       expect({ file, permissions }).toEqual({ file, permissions: { contents: "read" } })
       expect(Object.values(jobs).filter((job) => "permissions" in job)).toEqual([])
     }
     for (const [file, text] of texts)
-      expect({ file, secret: /secrets\b/.test(text) }).toEqual({ file, secret: false })
+      expect({ file, secret: /secrets\b|\bvars\./.test(text) }).toEqual({ file, secret: false })
   })
 })
 
 describe("the versions in the workflows of GitHub", () => {
   /** A step of an action, pinned to one commit, because a tag can be moved to another one. */
-  const PINNED = /^actions\/[\w-]+@[0-9a-f]{40}$/
+  const PINNED = /^actions\/[\w-]+(\/[\w-]+)?@[0-9a-f]{40}$/
   /** The systems of GitHub. Ubuntu is the one of my-ubuntu, where the accepted pictures are made. */
   const SYSTEMS = ["ubuntu-24.04", "windows-2025", "macos-26"]
 
@@ -126,10 +204,13 @@ describe("the versions in the workflows of GitHub", () => {
 
   test("each tool that a workflow installs is asked for by its name in versions.json", () => {
     const asked = (file: string) =>
-      [...shellOf(file).matchAll(/jq -r \.(\w+) versions\.json/g)].map(([, tool]) => tool).sort()
+      [
+        ...new Set([...shellOf(file).matchAll(/jq -r \.(\w+) versions\.json/g)].map(([, tool]) => tool)),
+      ].sort()
     // On Linux, setup-linux.sh reads the versions of Bun, Flutter and the browsers.
-    expect(shellOf("check.yml")).toContain("bash tools/pictures/setup-linux.sh")
-    expect(asked("check.yml")).toEqual(["rust"])
+    expect(shellOf("ci.yml")).toContain("bash tools/pictures/setup-linux.sh")
+    // The job on Windows installs Bun itself, as pictures-egui.yml does.
+    expect(asked("ci.yml")).toEqual(["bun", "rust"])
     expect(asked("pictures-egui.yml")).toEqual(["bun", "rust"])
     expect(asked("ios.yml")).toEqual(["flutter"])
   })
@@ -144,24 +225,321 @@ describe("the versions in the workflows of GitHub", () => {
   })
 })
 
-describe("what the workflows of GitHub run", () => {
-  test("is the check that a person runs, after a frozen install", () => {
-    for (const [file, command] of [
-      ["check.yml", "bun run check"],
-      ["pictures-egui.yml", "bun run check rust"],
-    ] as const) {
-      const lines = shellOf(file)
+describe("the jobs of ci.yml", () => {
+  test("are Plan, one for each job that Plan decides on, and the gate that is called CI Gate", () => {
+    expect(Object.keys(ci.jobs ?? {})).toEqual(["plan", ...PLANNED, "gate"])
+    expect(jobOf("gate").name).toBe("CI Gate")
+  })
+
+  test("each runs when Plan says so, side by side, in the shares that Plan gives it", () => {
+    for (const job of PLANNED) {
+      const planned = `needs.plan.outputs.plan).jobs.${job}`
+      const { needs, if: when, strategy } = jobOf(job)
+      expect({ job, needs, when, strategy }).toEqual({
+        job,
+        needs: "plan",
+        when: `fromJSON(${planned}.run`,
+        strategy: { "fail-fast": false, matrix: { share: `\${{ fromJSON(${planned}.shares }}` } },
+      })
+    }
+  })
+
+  test("get the plan from the job Plan, which plan.ts prints from the facts of the run", () => {
+    expect(jobOf("plan").outputs).toEqual({ plan: "${{ steps.plan.outputs.plan }}" })
+    const step = steps("plan").find(({ id }) => id === "plan")
+    expect(step?.env).toEqual({
+      EVENT: "${{ github.event_name }}",
+      PRIVATE: "${{ github.event.repository.private }}",
+    })
+    // The changed paths of a pull request come from the commit that merges it and the one before.
+    expect(steps("plan")[0]?.with).toMatchObject({ "fetch-depth": 2 })
+  })
+
+  /** Runs the step of Plan in a repository whose last commit holds `changes`, with a Bun that only lists. */
+  const decide = (merge: boolean) => {
+    const git = "git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false"
+    const commit = `${git} add -A && ${git} commit -qm next`
+    const made = [
+      "git init -q -b main . && mkdir web && seq 1 20 > web/a.ts",
+      commit,
+      "git checkout -qb work && git mv web/a.ts 'web/ä moved.ts' && mkdir docs && echo x > docs/b.md",
+      commit,
+      merge ? `git checkout -q main && ${git} merge -q --no-ff work -m merged` : "true",
+    ].join(" && ")
+    const step = steps("plan").find(({ id }) => id === "plan")?.run ?? ""
+    const bun = `bun() { echo "$@" > "$RUNNER_TEMP/asked"; while [ $# -gt 0 ]; do if [ "$1" = --changed ]; then cp "$2" "$RUNNER_TEMP/paths"; fi; shift; done; echo '{"a":1}'; }\n`
+    const ran = trial(
+      `mkdir repo && cd repo && ${made} && mkdir -p tools/pictures && cp ../linux-env.sh tools/pictures/\n${step}`,
+      { "linux-env.sh": bun, output: "" },
+      { EVENT: "pull_request", PRIVATE: "true", GITHUB_OUTPUT: "../output" },
+    )
+    places.push(ran.where)
+    const read = (name: string) =>
+      existsSync(join(ran.where, name)) ? readFileSync(join(ran.where, name), "utf8") : ""
+    return {
+      code: ran.code,
+      output: read("output"),
+      asked: read("asked").trim(),
+      paths: read("paths").split("\n").filter(Boolean).sort(),
+    }
+  }
+
+  withBash("Plan hands on both paths of a moved file of a pull request", () => {
+    const { code, output, asked, paths } = decide(true)
+    expect({ code, output }).toEqual({ code: 0, output: 'plan={"a":1}\n' })
+    expect(asked).toStartWith("tools/ci/plan.ts --event pull_request --private true --changed ")
+    expect(paths).toEqual(["docs/b.md", "web/a.ts", "web/ä moved.ts"])
+  })
+
+  withBash("Plan names no paths, and so selects everything, when there is no merge to read them from", () => {
+    const { code, asked } = decide(false)
+    expect({ code, asked }).toEqual({
+      code: 0,
+      asked: "tools/ci/plan.ts --event pull_request --private true",
+    })
+  })
+
+  test("of a push to main, build the Rust workspace with its tests, and run no test", () => {
+    const pushed = plan({ event: "push", private: true }, jobsOfPlan, checks)
+    const running = PLANNED.filter((job) => pushed.jobs[job]?.run)
+    expect(running).toEqual(["static", "rust"])
+    expect(pushed.jobs["rust"]?.checks).toEqual([])
+    const build = steps("rust").filter(({ if: when }) => when === "github.event_name == 'push'")
+    expect(toldBy(build)).toContain("cargo test --workspace --all-targets --no-run")
+    // No other step of ci.yml starts a test of its own.
+    const others = PLANNED.flatMap(steps).filter((step) => !build.includes(step))
+    expect(toldBy(others)).not.toMatch(/cargo test|flutter test|bun test|playwright test/)
+  })
+
+  test("that run a check take every tool as needed", () => {
+    for (const job of CHECKING) {
+      const env = { ...ci.env, ...jobOf(job).env }
+      expect({ job, every: env["PICKMAN_EVERY_TOOL"] }).toEqual({ job, every: 1 })
+    }
+  })
+
+  test("that run a check take the Node of the image away first, and hide GITHUB_ACTIONS from it", () => {
+    for (const job of CHECKING) {
+      const run = place(job, RUNS)
+      const node = place(job, /rm -f "\$node"/)
+      expect({ job, node: node > -1 && node < run }).toEqual({ job, node: true })
+      const lines = toldBy([steps(job)[run] ?? {}])
         .split("\n")
         .map((line) => line.trim())
-      expect({ file, install: lines.indexOf("bun install --frozen-lockfile") }).not.toEqual({
-        file,
-        install: -1,
-      })
-      expect(lines.indexOf(command)).toBeGreaterThan(lines.indexOf("bun install --frozen-lockfile"))
-      // With this variable Bun writes the names of the test files in another way than the check reads them.
-      const unset = lines.indexOf("unset GITHUB_ACTIONS")
-      expect({ file, unset: unset > -1 && unset < lines.indexOf(command) }).toEqual({ file, unset: true })
+      const at = (start: string) => lines.findIndex((line) => line.startsWith(start))
+      expect({ job, install: at("bun install --frozen-lockfile") > -1 }).toEqual({ job, install: true })
+      expect(at("bun tools/ci/run.ts ")).toBeGreaterThan(at("bun install --frozen-lockfile"))
+      const unset = at("unset GITHUB_ACTIONS")
+      expect({ job, unset: unset > -1 && unset < at("bun tools/ci/run.ts ") }).toEqual({ job, unset: true })
     }
+  })
+
+  test("run the checks of their own share of the plan", () => {
+    for (const job of PLANNED) {
+      const { env, run } = steps(job)[place(job, RUNS)] ?? {}
+      expect({ job, env }).toEqual({
+        job,
+        env: { PLAN: "${{ needs.plan.outputs.plan }}", SHARE: "${{ matrix.share }}" },
+      })
+      expect(run).toContain(
+        'bun tools/ci/run.ts --plan "$PLAN" --job "$GITHUB_JOB" --share "$SHARE" --repeat "$RUNNER_TEMP/repeat.txt"',
+      )
+    }
+  })
+
+  test("install the tools that their checks need, and the libraries of the browsers with them", () => {
+    const calls = Object.fromEntries(
+      Object.keys(ci.jobs ?? {}).flatMap((job) => {
+        const call = toldBy(steps(job)).match(/setup-linux\.sh(.*)/)
+        return call ? [[job, call[1]?.trim()]] : []
+      }),
+    )
+    expect(calls).toEqual({
+      plan: "bun",
+      static: "bun flutter",
+      tools: "--with-libraries",
+      browser: "--with-libraries bun browsers",
+      flutter: "bun flutter",
+      rust: "bun",
+      pictures: "--with-libraries",
+      rest: "--with-libraries",
+      gate: "bun",
+    })
+    const having = (inIt: RegExp) => Object.keys(ci.jobs ?? {}).filter((job) => place(job, inIt) > -1)
+    expect(having(/jq -r \.rust versions\.json/)).toEqual([
+      "static",
+      "tools",
+      "rust",
+      "pictures-egui",
+      "rest",
+    ])
+    expect(having(/bun tools\/quality\/install\.ts/)).toEqual(["static", "tools", "rest"])
+  })
+})
+
+describe("what a job of ci.yml leaves behind when it fails", () => {
+  test("ends its log with the command that repeats what failed", () => {
+    for (const job of CHECKING) {
+      const last = steps(job).at(-1)
+      expect({ job, when: last?.if }).toEqual({ job, when: "failure()" })
+      expect(last?.run).toContain('"$RUNNER_TEMP/repeat.txt"')
+    }
+  })
+
+  withBash("the last step prints the commands that the run left, or says that it left none", () => {
+    for (const job of CHECKING) {
+      const script = steps(job).at(-1)?.run ?? ""
+      const failed = trial(script, { "repeat.txt": "bun run check --only 24-web-browser --shard 2/2\n" })
+      const none = trial(script, {})
+      places.push(failed.where, none.where)
+      expect({ job, end: failed.out.trimEnd().split("\n").at(-1) }).toEqual({
+        job,
+        end: "bun run check --only 24-web-browser --shard 2/2",
+      })
+      expect({ job, code: none.code }).toEqual({ job, code: 0 })
+      expect(none.out).toContain("No check failed")
+    }
+  })
+
+  test("offers the new picture, the accepted one and the difference for a download", () => {
+    const drawing = PLANNED.filter(
+      (job) => job === REST || /pictures/.test(jobsOfPlan[job]?.checks?.join() ?? ""),
+    )
+    expect(drawing).toEqual(["pictures", "pictures-egui", "rest"])
+    for (const job of drawing) {
+      const offers = steps(job).findIndex(({ with: given }) => given?.["path"] === "build/pictures/")
+      expect(offers).toBeGreaterThan(place(job, RUNS))
+      expect(steps(job)[offers]).toMatchObject({
+        if: "failure()",
+        uses: expect.stringMatching(/^actions\/upload-artifact@/),
+        with: { name: "pictures-from-${{ github.job }}-${{ strategy.job-index }}", overwrite: true },
+      })
+    }
+  })
+})
+
+describe("the records of the shares", () => {
+  /** The jobs that may run a check which writes records. */
+  const writing = PLANNED.filter((job) => {
+    const taken = plan({ event: "workflow_dispatch", private: true }, jobsOfPlan, checks).jobs[job]?.checks
+    return job === REST || checks.some((check) => check.records === "writes" && taken?.includes(check.name))
+  })
+  const staging = (job: string) => steps(job).find(({ env }) => env?.["INDEX"] !== undefined)
+
+  test("are offered by every share that writes some, also when a check of it failed", () => {
+    expect(writing).toEqual(["browser", "flutter", "rust", "rest"])
+    for (const job of writing) {
+      const staged = steps(job).indexOf(staging(job) as Step)
+      expect(staged).toBeGreaterThan(place(job, RUNS))
+      expect(staging(job)).toMatchObject({
+        if: "${{ !cancelled() }}",
+        env: { INDEX: "${{ strategy.job-index }}" },
+      })
+      expect(steps(job)[staged + 1]).toMatchObject({
+        if: "${{ !cancelled() }}",
+        uses: expect.stringMatching(/^actions\/upload-artifact@/),
+        with: {
+          name: "records-${{ github.job }}-${{ strategy.job-index }}",
+          path: "build/share/",
+          "if-no-files-found": "ignore",
+          overwrite: true,
+        },
+      })
+    }
+  })
+
+  test("come together in the gate, which joins them", () => {
+    const gate = steps("gate")
+    const load = gate.findIndex(({ uses = "" }) => uses.startsWith("actions/download-artifact@"))
+    // One folder for all: with a single artifact the action would make no folder of its own for it.
+    expect(gate[load]?.with).toEqual({ pattern: "records-*", path: "build/records", "merge-multiple": true })
+    const joins = place("gate", /--join build\/records/)
+    expect(joins).toBeGreaterThan(load)
+    expect(gate[joins]).toMatchObject({
+      if: "${{ !cancelled() }}",
+      env: { PLAN: "${{ needs.plan.outputs.plan }}" },
+    })
+  })
+
+  withBash("are found by the join, whether one share wrote them or several", () => {
+    for (const shares of [1, 2]) {
+      const together = mkdtempSync(join(tmpdir(), "pickman-records-"))
+      places.push(together)
+      for (let index = 0; index < shares; index++) {
+        const written = JSON.stringify({ cases: [{ name: `case ${index}`, result: "passed" }] })
+        const ran = trial(
+          staging("browser")?.run ?? "",
+          { [`build/cases/web/part-${index}.json`]: written },
+          { GITHUB_JOB: "browser", INDEX: `${index}` },
+        )
+        places.push(ran.where)
+        expect({ code: ran.code, text: ran.text }).toEqual({ code: 0, text: "" })
+        // What the download makes of it: the content of every artifact, in one folder.
+        cpSync(join(ran.where, "build", "share"), join(together, "records"), { recursive: true })
+      }
+      joinRecords(together, join(together, "records"))
+      const found = readdirSync(join(together, "build", "cases", "web")).sort()
+      expect(found).toEqual(Array.from({ length: shares }, (_, index) => `part-${index}.json`))
+    }
+  })
+})
+
+describe("the gate of ci.yml", () => {
+  test("runs also when a job before it failed or was cancelled, and needs every other job", () => {
+    expect(jobOf("gate").if).toBe("${{ always() }}")
+    expect(jobOf("gate").needs).toEqual(["plan", ...PLANNED])
+  })
+
+  test("asks gate.ts about the plan and the results of the jobs", () => {
+    const step = steps("gate")[place("gate", /bun tools\/ci\/gate\.ts /)]
+    expect(step?.env).toEqual({ PLAN: "${{ needs.plan.outputs.plan }}", RESULTS: "${{ toJSON(needs) }}" })
+    expect(step?.run).toContain('bun tools/ci/gate.ts --plan "$PLAN" --results "$RESULTS"')
+  })
+})
+
+describe("the caches of ci.yml", () => {
+  const all = () =>
+    Object.entries(ci.jobs ?? {}).flatMap(([job]) => steps(job).map((step) => ({ job, step })))
+  const using = (action: string) => all().filter(({ step }) => step.uses?.startsWith(`actions/${action}@`))
+
+  test("are saved by a run for main alone", () => {
+    // The action that restores and saves at once would save for every branch.
+    expect(using("cache")).toEqual([])
+    const saves = using("cache/save")
+    expect(saves.length).toBeGreaterThan(0)
+    for (const { job, step } of saves)
+      expect({ job, when: step.if }).toEqual({
+        job,
+        when: expect.stringMatching(
+          /^github\.ref == 'refs\/heads\/main' && steps\.[\w-]+\.outputs\.cache-hit != 'true'$/,
+        ),
+      })
+    for (const [, workflow] of workflows.filter(([file]) => file !== "ci.yml"))
+      expect(JSON.stringify(workflow)).not.toContain("actions/cache")
+  })
+
+  test("are saved by jobs that a push to main runs, and read by their keys", () => {
+    const pushed = plan({ event: "push", private: true }, jobsOfPlan, checks)
+    const saves = using("cache/save")
+    expect(saves.map(({ job }) => job)).toEqual(["static", "rust"])
+    for (const { job } of saves) expect(pushed.jobs[job]?.run).toBe(true)
+    const what = (steps: typeof saves) => new Set(steps.map(({ step }) => JSON.stringify(step.with)))
+    expect(what(using("cache/restore"))).toEqual(what(saves))
+  })
+})
+
+describe("what the other workflows of GitHub run", () => {
+  test("is the check that a person runs, after a frozen install", () => {
+    const lines = shellOf("pictures-egui.yml")
+      .split("\n")
+      .map((line) => line.trim())
+    expect(lines.indexOf("bun install --frozen-lockfile")).toBeGreaterThan(-1)
+    expect(lines.indexOf("bun run check rust")).toBeGreaterThan(
+      lines.indexOf("bun install --frozen-lockfile"),
+    )
+    // With this variable Bun writes the names of the test files in another way than the check reads them.
+    const unset = lines.indexOf("unset GITHUB_ACTIONS")
+    expect(unset > -1 && unset < lines.indexOf("bun run check rust")).toBe(true)
   })
 
   test("is every case of Flutter on an iPhone", () => {
@@ -169,90 +547,70 @@ describe("what the workflows of GitHub run", () => {
   })
 
   test("offers the new picture, the accepted one and the difference when a run fails", () => {
-    for (const file of ["check.yml", "pictures-egui.yml"]) {
-      const steps = stepsOf(file)
-      const check = steps.findIndex(({ run = "" }) => /^bun run check/m.test(run))
-      const offers = steps.findIndex(({ uses = "" }) => uses.startsWith("actions/upload-artifact@"))
-      expect(check).toBeGreaterThan(-1)
-      expect(offers).toBeGreaterThan(check)
-      expect(steps[offers]).toMatchObject({ if: "failure()", with: { path: "build/pictures/" } })
-    }
+    const steps = stepsOf("pictures-egui.yml")
+    const check = steps.findIndex(({ run = "" }) => /^bun run check/m.test(run))
+    const offers = steps.findIndex(({ uses = "" }) => uses.startsWith("actions/upload-artifact@"))
+    expect(check).toBeGreaterThan(-1)
+    expect(offers).toBeGreaterThan(check)
+    expect(steps[offers]).toMatchObject({ if: "failure()", with: { path: "build/pictures/" } })
   })
 })
 
-describe("the disk of the check on Linux", () => {
-  const steps = () => stepsOf("check.yml")
-  const place = (inIt: RegExp) => steps().findIndex(({ run = "" }) => inIt.test(run))
-  const check = () => place(/^bun run check/m)
-
-  test("is read before the check, and after it also when it failed", () => {
-    expect(steps()[check() - 1]).toMatchObject({ run: "df -h" })
-    expect(steps().at(-1)).toMatchObject({ if: "always()", run: "df -h" })
+describe("the disk of the jobs on Linux that install the most", () => {
+  test("is read before the checks, and after them also when they failed", () => {
+    for (const job of HEAVY) {
+      expect(steps(job)[place(job, RUNS) - 1]).toMatchObject({ run: "df -h" })
+      const after = steps(job).findIndex(({ if: when, run }) => when === "always()" && run === "df -h")
+      expect(after).toBeGreaterThan(place(job, RUNS))
+    }
   })
 
   test("loses the large tools of the image that no check uses, before anything is installed", () => {
-    const taken = place(/^sudo rm -rf /m)
-    expect(taken).toBeGreaterThan(-1)
-    expect(taken).toBeLessThan(place(/setup-linux.sh/))
-    for (const folder of ["lib/android", "share/dotnet", ".ghcup", "share/swift", "CodeQL"])
-      expect(steps()[taken]?.run).toContain(folder)
+    for (const job of HEAVY) {
+      const taken = place(job, /^sudo rm -rf /m)
+      expect(taken).toBeGreaterThan(-1)
+      expect(taken).toBeLessThan(place(job, /setup-linux.sh/))
+      for (const folder of ["lib/android", "share/dotnet", ".ghcup", "share/swift", "CodeQL"])
+        expect(steps(job)[taken]?.run).toContain(folder)
+    }
   })
 
   test("holds a build of Rust without what only a debugger and the next build read", () => {
-    expect(jobs.find(([name]) => name === "check.yml: check")?.[1].env).toEqual({
-      CARGO_PROFILE_DEV_DEBUG: 0,
-      CARGO_INCREMENTAL: 0,
-    })
-  })
-})
-
-describe("the libraries that the browsers need on Linux", () => {
-  test("are asked for in the one run of the set-up, so that no browser is started without them", () => {
-    const calls = shellOf("check.yml").match(/setup-linux.sh.*/g)
-    expect(calls).toEqual(["setup-linux.sh --with-libraries"])
+    expect(ci.env).toMatchObject({ CARGO_PROFILE_DEV_DEBUG: 0, CARGO_INCREMENTAL: 0 })
   })
 })
 
 describe("the Node that the image of a runner brings along", () => {
-  /** The place of the step that takes it away, among the steps of check.yml. */
-  const step = () => stepsOf("check.yml").findIndex(({ run = "" }) => run.includes('sudo rm -f "$node"'))
+  /** The steps that take it away on Linux. */
+  const taking = () =>
+    CHECKING.filter((job) => job !== "pictures-egui").map(
+      (job) => steps(job)[place(job, /rm -f "\$node"/)]?.run ?? "",
+    )
 
-  test("is taken away before the check, because Bun would start its tools with that Node", () => {
-    const check = stepsOf("check.yml").findIndex(({ run = "" }) => /^bun run check/m.test(run))
-    expect(step()).toBeGreaterThan(-1)
-    expect(step()).toBeLessThan(check)
+  test("is taken away in the same way by every job on Linux", () => {
+    expect(new Set(taking()).size).toBe(1)
+    expect(taking()[0]).toContain('sudo rm -f "$node"')
   })
 
   /** Runs that step where linux-env.sh sets a PATH of two folders, each with a `node`, and of no other. */
   const take = (sudo: string) => {
-    const where = mkdtempSync(join(tmpdir(), "pickman-node-"))
-    try {
-      const script = (folder: string, name: string, text: string) => {
-        mkdirSync(join(where, folder), { recursive: true })
-        writeFileSync(join(where, folder, name), `${text}\n`, { mode: 0o755 })
-      }
-      for (const folder of ["first", "second"]) script(folder, "node", "#!/bin/sh")
-      script("first", "sudo", `#!/bin/sh\n${sudo}`)
-      script("tools/pictures", "linux-env.sh", `export PATH="${where}/first:${where}/second"`)
-      // As GitHub starts a step with `shell: bash`.
-      const ran = Bun.spawnSync(
-        ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", stepsOf("check.yml")[step()]?.run ?? ""],
-        { cwd: where },
-      )
-      const left = ["first", "second"].filter((folder) => existsSync(join(where, folder, "node")))
-      return { code: ran.exitCode, left, text: `${ran.stdout}${ran.stderr}` }
-    } finally {
-      rmSync(where, { recursive: true, force: true })
-    }
+    const node = "#!/bin/sh\n"
+    const ran = trial(taking()[0] ?? "", {
+      "first/node": node,
+      "second/node": node,
+      "first/sudo": `#!/bin/sh\n${sudo}\n`,
+      "tools/pictures/linux-env.sh": `export PATH="$RUNNER_TEMP/first:$RUNNER_TEMP/second"\n`,
+    })
+    places.push(ran.where)
+    const left = ["first", "second"].filter((folder) => existsSync(join(ran.where, folder, "node")))
+    return { code: ran.code, left, text: ran.text }
   }
-  // The step belongs to the runner with Linux, and the `bash` of Windows may be the one of WSL.
-  const onLinux = test.skipIf(process.platform !== "linux")
 
-  onLinux("is found in every folder of the PATH that the check gets", () => {
+  withBash("is found in every folder of the PATH that the check gets", () => {
     expect(take('PATH=/usr/bin:/bin exec "$@"')).toEqual({ code: 0, left: [], text: "" })
   })
 
-  onLinux("ends the run with a word that says so when one is left", () => {
+  withBash("ends the run with a word that says so when one is left", () => {
     const { code, text } = take("exit 1")
     expect(code).toBe(1)
     expect(text).toContain("Node is still on the PATH")

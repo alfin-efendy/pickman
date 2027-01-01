@@ -457,20 +457,49 @@ Cargo.toml     pickman-egui = { git = "https://github.com/alfin-efendy/pickman.g
 
 ## GitHub
 
-`check.yml` runs `bun run check` on Linux for each pull request and for `main`, `pictures-egui.yml` runs
-`bun run check rust` on Windows for `main`, and `ios.yml` runs the cases of Flutter in an iPhone when somebody
-starts it. A push to another branch starts nothing. `tools/repository/workflows.test.ts` reads the three files.
+`ci.yml` runs the checks for each pull request, for `main` and when somebody starts it, in jobs that run side
+by side, and ends in the job "CI Gate". `pictures-egui.yml` runs `bun run check rust` on Windows for `main`,
+and `ios.yml` runs the cases of Flutter in an iPhone when somebody starts it. A push to another branch starts
+nothing. `tools/repository/workflows.test.ts` reads the three files.
+
+| Job | What it runs |
+|---|---|
+| Plan | `tools/ci/plan.ts`: which jobs the run needs, and in how many shares |
+| `static` | the parts `design` and `quality`, and of every platform the versions, formatting, types, layers and options |
+| `tools` | `20-web-versions` and `23-web-tests` |
+| `browser` | `24-web-browser` |
+| `flutter` | `33-flutter-tests` |
+| `rust` | `42-rust-clippy` and `43-rust-tests` |
+| `pictures` | `26-web-pictures` and `35-flutter-pictures` |
+| `pictures-egui` | `45-rust-pictures`, on Windows, for pull requests once the repository is public |
+| `rest` | the checks that no job takes; only while there are any |
+| CI Gate | `tools/ci/gate.ts`: every job that had to run has passed; then the join of the records |
+
+- `tools/ci/jobs.json` gives each check its job, and each job its number of shares while the repository is
+  private and once it is public. A check that it does not name runs in `rest`.
+- A pull request that changes only `docs/specs/` runs the part `design` alone, and one that changes only one
+  of `web/`, `flutter/` or `rust/` besides runs the static checks, the tool tests and the jobs of that platform.
+  A file in a folder `contracts/` or `mockups/` of a spec selects everything, as every other change does.
+- A push to `main` runs `static` and builds the Rust workspace with its tests, and no test. It saves the
+  caches of the tools and of that build, which every other run reads and does not save.
+- A run that is started by hand runs everything. Such a run on `main` is the complete check that a release
+  waits for.
+- CI Gate is green only when every job that had to run passed and the join found every case: each share that
+  writes records offers them, and the gate runs `bun run check <parts> --join` on all of them together.
+- A job that fails ends its log with the `bun run check --only <check>` command that repeats each check that
+  failed, with its share.
+- Every job that runs a check sets `PICKMAN_EVERY_TOOL=1`, so that a test whose tool is missing fails.
 
 - No version stands in a workflow: a tool gets its own from `versions.json`, and an action stands there by its
   commit. Every job has a time limit, because all of them share a free allowance of $12 a month.
 - When a picture is new or differs, the run fails and offers `new`, `accepted` and `difference` as a
-  download, `pictures` or `pictures-egui`.
+  download: `pictures-from-<job>-<share>` from `ci.yml`, `pictures-egui` from `pictures-egui.yml`.
 - The check has to pass on Linux without Node. `tools/patches/` holds one patch for that: TypeScript asks Bun
   for something that only Node has. `bun install` puts it in place. After a new version of TypeScript, make it
   again with `bun patch typescript`: `dependencies.test.ts` fails while the two versions differ. Without the
   patch, `22-web-types.test.ts` fails too, but only on Linux and only where there is no Node.
-- Where there is a Node, Bun starts `tsc`, `svelte-check`, Prettier and Playwright with it. So `check.yml`
-  takes the one of the runner away first.
+- Where there is a Node, Bun starts `tsc`, `svelte-check`, Prettier and Playwright with it. So every job of
+  `ci.yml` that runs a check takes the one of the runner away first.
 - A workflow takes `GITHUB_ACTIONS` out of the environment of the check, because Bun then writes the names of
   the test files in another way than `23-web-tests.ts` reads them.
 - `.github/dependabot.yml` opens no pull request for a mere update while the repository is private. GitHub
