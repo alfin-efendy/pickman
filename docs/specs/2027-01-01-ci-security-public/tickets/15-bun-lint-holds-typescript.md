@@ -2,7 +2,7 @@
 id: ci-security-public/15
 type: story
 title: "Lint and complexity hold for TypeScript"
-status: ready-for-agent
+status: done
 blocked_by: [14]
 covers: [R16, R17, R19]
 areas: [quality/typescript]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 15: Lint and complexity hold for TypeScript

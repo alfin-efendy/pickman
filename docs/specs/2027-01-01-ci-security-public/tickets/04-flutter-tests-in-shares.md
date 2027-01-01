@@ -2,7 +2,7 @@
 id: ci-security-public/04
 type: story
 title: "The Flutter tests run in shares"
-status: ready-for-agent
+status: done
 blocked_by: [02]
 covers: [R3, R4]
 areas: [check/flutter-tests]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 04: The Flutter tests run in shares

@@ -2,7 +2,7 @@
 id: ci-security-public/07
 type: task
 title: "Plan and gate decide from facts"
-status: ready-for-agent
+status: done
 blocked_by: [02]
 covers: [R8, R9, R10, R11, R12]
 areas: [ci/decisions]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 07: Plan and gate decide from facts

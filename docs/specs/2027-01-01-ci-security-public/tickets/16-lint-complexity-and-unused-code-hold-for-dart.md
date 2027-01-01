@@ -2,7 +2,7 @@
 id: ci-security-public/16
 type: story
 title: "Lint, complexity and unused code hold for Dart"
-status: ready-for-agent
+status: done
 blocked_by: [14]
 covers: [R16, R17, R18, R19]
 areas: [quality/dart]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 16: Lint, complexity and unused code hold for Dart

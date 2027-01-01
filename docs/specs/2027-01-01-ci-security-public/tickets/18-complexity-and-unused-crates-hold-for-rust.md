@@ -2,7 +2,7 @@
 id: ci-security-public/18
 type: story
 title: "Complexity and unused crates hold for Rust"
-status: ready-for-agent
+status: done
 blocked_by: [14]
 covers: [R16, R18]
 areas: [quality/rust]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 18: Complexity and unused crates hold for Rust

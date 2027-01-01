@@ -2,7 +2,7 @@
 id: ci-security-public/14
 type: story
 title: "A new copy of code fails the check"
-status: ready-for-agent
+status: done
 blocked_by: [01, 06]
 covers: [R5, R15, R19]
 areas: [quality/duplicates]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 14: A new copy of code fails the check

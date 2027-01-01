@@ -2,7 +2,7 @@
 id: ci-security-public/12
 type: story
 title: "Semgrep reads the code now, and CodeQL once it is public"
-status: ready-for-agent
+status: done
 blocked_by: [11]
 covers: [R25, R26]
 areas: [workflows/code-scan]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 12: Semgrep reads the code now, and CodeQL once it is public

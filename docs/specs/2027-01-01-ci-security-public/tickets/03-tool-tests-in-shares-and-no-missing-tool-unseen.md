@@ -2,7 +2,7 @@
 id: ci-security-public/03
 type: story
 title: "The tool tests run in shares, and no missing tool goes unseen"
-status: ready-for-agent
+status: done
 blocked_by: [02]
 covers: [R3, R6]
 areas: [check/web-tests, check/needs]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 03: The tool tests run in shares, and no missing tool goes unseen

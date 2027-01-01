@@ -2,7 +2,7 @@
 id: ci-security-public/05
 type: story
 title: "The Rust tests run in shares"
-status: ready-for-agent
+status: done
 blocked_by: [02]
 covers: [R3, R4]
 areas: [check/rust-tests]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 05: The Rust tests run in shares

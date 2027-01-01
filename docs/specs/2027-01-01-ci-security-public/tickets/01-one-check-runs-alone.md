@@ -2,7 +2,7 @@
 id: ci-security-public/01
 type: story
 title: "One check runs alone, and every check says its seconds"
-status: ready-for-agent
+status: done
 blocked_by: []
 covers: [R1, R2, R5]
 areas: [check/runner]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 01: One check runs alone, and every check says its seconds

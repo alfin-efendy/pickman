@@ -2,7 +2,7 @@
 id: ci-security-public/08
 type: story
 title: "ci.yml answers each pull request with one gate"
-status: ready-for-agent
+status: done
 blocked_by: [03, 06, 07]
 covers: [R6, R7, R11, R12, R14]
 areas: [workflows/ci]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 08: ci.yml answers each pull request with one gate

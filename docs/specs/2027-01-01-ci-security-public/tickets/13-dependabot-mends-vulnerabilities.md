@@ -2,7 +2,7 @@
 id: ci-security-public/13
 type: task
 title: "Dependabot opens pull requests for vulnerabilities only"
-status: ready-for-agent
+status: done
 blocked_by: []
 covers: [R27]
 areas: [github/dependabot]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 13: Dependabot opens pull requests for vulnerabilities only

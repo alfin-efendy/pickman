@@ -2,7 +2,7 @@
 id: ci-security-public/10
 type: story
 title: "A vulnerable dependency turns Security Gate red"
-status: ready-for-agent
+status: done
 blocked_by: [06, 07, 08, 09]
 covers: [R20, R21, R22, R28]
 areas: [workflows/security]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 10: A vulnerable dependency turns Security Gate red

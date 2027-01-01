@@ -2,7 +2,7 @@
 id: ci-security-public/17
 type: story
 title: "Unused TypeScript and Svelte code fails the check"
-status: ready-for-agent
+status: done
 blocked_by: [09, 14]
 covers: [R18, R19]
 areas: [quality/unused-typescript]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 17: Unused TypeScript and Svelte code fails the check

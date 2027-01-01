@@ -2,7 +2,7 @@
 id: ci-security-public/11
 type: story
 title: "Secrets and unsafe workflows turn Security Gate red"
-status: ready-for-agent
+status: done
 blocked_by: [10]
 covers: [R23, R24]
 areas: [workflows/secrets]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 11: Secrets and unsafe workflows turn Security Gate red

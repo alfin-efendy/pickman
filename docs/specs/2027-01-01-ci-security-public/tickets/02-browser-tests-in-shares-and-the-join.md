@@ -2,7 +2,7 @@
 id: ci-security-public/02
 type: story
 title: "The browser tests run in shares, and a join proves every case"
-status: ready-for-agent
+status: done
 blocked_by: [01]
 covers: [R2, R3, R4]
 areas: [check/shares, check/web-browser]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/6"
 ---
 
 # 02: The browser tests run in shares, and a join proves every case
