@@ -1,10 +1,20 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 
 import { testNeeding } from "../needs"
-import { pathWithout, removeSandboxes, runCheck, runCheckWith, said, sandbox, trialFlutter } from "../sandbox"
-import { fromFlutterTest } from "./33-flutter-tests"
+import {
+  pathWithout,
+  removeSandboxes,
+  runCheck,
+  runCheckWith,
+  runIn,
+  said,
+  sandbox,
+  trialFlutter,
+} from "../sandbox"
+import type { Share } from "../types"
+import { flutterTest, fromFlutterTest } from "./33-flutter-tests"
 
 afterEach(removeSandboxes)
 
@@ -106,6 +116,88 @@ describe("the check for the tests of Dart", () => {
     expect(ran.code).toBe(1)
     expect(ran.text).toContain("Flutter is not on the PATH")
   }, 600_000)
+})
+
+/** A test file with these tests, each of which passes. */
+const holding = (...names: string[]) =>
+  [
+    "import 'package:flutter_test/flutter_test.dart';",
+    "",
+    "void main() {",
+    "  group('of a group', () {",
+    ...names.map((name) => `    test('${name}', () {});`),
+    "  });",
+    "}",
+    "",
+  ].join("\n")
+
+/** Every test that ran in a package, by its file and its name, as the events of the Flutter runner say. */
+function ranIn(where: string, unit: string, share?: Share): string[] {
+  const ran = runIn(join(where, "flutter", unit), flutterTest(share))
+  const said = ran.out
+    .split("\n")
+    .filter((line) => line.startsWith("{"))
+    .map((line) => JSON.parse(line))
+  const files = new Map(said.flatMap(({ suite }) => (suite ? [[suite.id, basename(suite.path)]] : [])))
+  const tests = new Map(
+    said.flatMap((event) => (event.type === "testStart" ? [[event.test.id, event.test]] : [])),
+  )
+  return said
+    .filter((event) => event.type === "testDone" && event.hidden === false)
+    .map(({ testID }) => `${unit}/${files.get(tests.get(testID).suiteID)}: ${tests.get(testID).name}`)
+    .sort()
+}
+
+describe("the shares of the tests of Dart", () => {
+  testWithFlutter(
+    "hold together every test of every package that the whole run holds, and none twice",
+    () => {
+      // A second package, which imports nothing of its own, and a file with a single test.
+      const where = place(holding("one", "two", "three", "four", "five"), {
+        "flutter/trial/test/single_test.dart": holding("alone"),
+        "flutter/other/pubspec.yaml": trialFlutter(source)["flutter/trial/pubspec.yaml"]!,
+        "flutter/other/test/other_test.dart": holding("six", "seven"),
+      })
+      const all = (share?: Share) => ["trial", "other"].flatMap((unit) => ranIn(where, unit, share)).sort()
+      const whole = all()
+      const shares = [all({ index: 1, count: 2 }), all({ index: 2, count: 2 })]
+      expect(whole).toHaveLength(8)
+      for (const share of shares) expect(share.length).toBeLessThan(whole.length)
+      expect(shares.flat().sort()).toEqual(whole)
+    },
+    600_000,
+  )
+
+  testWithFlutter(
+    "the share that holds a failing test fails with its file and its name, and the other passes",
+    () => {
+      const where = place(
+        holding("one").replace("  });\n}", "    test('two is three', () => expect(2, 3));\n  });\n}"),
+      )
+      const share = (of: string) => runCheck(where, "--only", "33-flutter-tests", "--shard", of)
+      const [first, second] = [share("1/2"), share("2/2")]
+      expect({ code: first.code, text: first.text }).toMatchObject({ code: 0 })
+      expect(second.code).toBe(1)
+      expect(second.text).toContain(
+        'flutter/trial/test/trial_test.dart: the test "of a group two is three" fails',
+      )
+    },
+    600_000,
+  )
+
+  testWithFlutter(
+    "a share that gets no test of a package passes with a note",
+    () => {
+      const where = place(passing)
+      const share = (of: string) => runCheck(where, "--only", "33-flutter-tests", "--shard", of)
+      const [first, second] = [share("1/2"), share("2/2")]
+      expect({ code: first.code, text: first.text }).toMatchObject({ code: 0 })
+      expect(first.text).not.toContain("has no test of")
+      expect({ code: second.code, text: second.text }).toMatchObject({ code: 0 })
+      expect(second.text).toContain("note  share 2 of 2 has no test of flutter/trial")
+    },
+    600_000,
+  )
 })
 
 describe("what flutter test writes of a failing test", () => {
