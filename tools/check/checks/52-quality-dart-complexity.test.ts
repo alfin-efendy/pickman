@@ -24,7 +24,9 @@ const complex = (name: string, complexity: number, mark = "") =>
 const namesakes = [
   "class Trial {",
   "  int seed = 0;",
-  complex("unused", 21).replace("int unused(int value)", "int get value").replaceAll("value ==", "seed ==")
+  complex("unused", 21)
+    .replace("int unused(int value)", "int get value")
+    .replaceAll("value ==", "seed ==")
     .replace("return value;", "return seed;"),
   "  set value(int next) => seed = next;",
   "}",
@@ -115,7 +117,9 @@ describe("the gate for the complexity of Dart, when it cannot answer", () => {
         "quality",
       )
       expect(hidden.code).toBe(1)
-      expect(hidden.text).toContain("flutter/pickman/lib/src/trial.dart:1: `hidden` has a cyclomatic complexity of 21")
+      expect(hidden.text).toContain(
+        "flutter/pickman/lib/src/trial.dart:1: `hidden` has a cyclomatic complexity of 21",
+      )
     },
     SLOW,
   )
