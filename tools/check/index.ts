@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 // bun run check [design|web|flutter|rust|quality] [--join <folder>], or bun run check --only <check>
-// [--shard <i>/<n>]: the one entrance for every check of the repository. It ends with 0 when nothing failed, with 1 and a list of failures when
-// something did, and with 2 when it was asked for something that it does not have.
+// [--shard <i>/<n>]: the one entrance for every check of the repository. It ends with 0 when nothing failed,
+// with 1 and a list of failures when something did, and with 2 when it was asked for something that it does
+// not have.
 
 import { check } from "./run"
 
