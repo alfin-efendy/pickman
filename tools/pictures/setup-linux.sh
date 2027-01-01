@@ -4,6 +4,10 @@
 #
 #   wsl -d my-ubuntu -- bash tools/pictures/setup-linux.sh
 #
+# `bash tools/pictures/setup-linux.sh [--with-libraries] [bun] [flutter] [browsers]` installs what is
+# named, and everything when nothing is named. Bun is always installed, because the other two need it.
+# The browsers come with Playwright, and `--with-libraries` is about them alone.
+#
 # It asks for no password and writes below one folder, which linux-env.sh names. What is there already
 # stays as it is, so a second run changes nothing. With `--with-libraries`, as on a runner of GitHub, it
 # also installs the libraries of the system that the browsers need, with sudo and before it asks for the
@@ -14,14 +18,22 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/linux-env.sh"
 
 with_libraries=false
-case "${1-}" in
-"") ;;
---with-libraries) with_libraries=true ;;
-*)
-  echo "setup-linux.sh knows --with-libraries, and not $1." >&2
-  exit 2
-  ;;
-esac
+named=()
+for word in "$@"; do
+  case "$word" in
+  --with-libraries) with_libraries=true ;;
+  bun | flutter | browsers) named+=("$word") ;;
+  *)
+    echo "setup-linux.sh knows --with-libraries, bun, flutter and browsers, and not $word." >&2
+    exit 2
+    ;;
+  esac
+done
+
+# Whether a tool was asked for: all of them are when none is named.
+wants() {
+  [ "${#named[@]}" -eq 0 ] || [[ " ${named[*]} " == *" $1 "* ]]
+}
 
 if [ "$(uname -m)" != x86_64 ]; then
   echo "Flutter offers its Linux version for x86_64 alone, and this is $(uname -m)." >&2
@@ -66,7 +78,7 @@ if [ ! -x "$bun_folder/bun" ]; then
   changed+=("Bun $(version bun)")
 fi
 
-if [ ! -x "$flutter_folder/bin/flutter" ]; then
+if wants flutter && [ ! -x "$flutter_folder/bin/flutter" ]; then
   releases="https://storage.googleapis.com/flutter_infra_release/releases"
   fetch "$releases/releases_linux.json" "$parts/flutter.json"
   release="$(
@@ -85,44 +97,54 @@ if [ ! -x "$flutter_folder/bin/flutter" ]; then
   changed+=("Flutter $(version flutter)")
 fi
 
-if [ ! -d "$playwright_folder" ]; then
-  mkdir "$parts/playwright"
-  echo '{ "private": true }' >"$parts/playwright/package.json"
-  (cd "$parts/playwright" && bun add --exact --silent "playwright@$(version playwright)" 9>&-)
-  mv "$parts/playwright" "$playwright_folder"
-  changed+=("Playwright $(version playwright)")
-fi
-
-if [ "$with_libraries" = true ]; then
-  echo "installs the libraries of the system that the browsers need"
-  (cd "$playwright_folder" && sudo env PATH="$bun_folder:/usr/bin:/bin" \
-    bun x playwright install-deps chromium firefox webkit 9>&-)
-fi
-
-missing="$(missing_browsers)"
-if [ -n "$missing" ]; then
-  echo "downloads the browsers of Playwright"
-  # Playwright would remove the browsers of its other versions, which another checkout may need.
-  if ! (cd "$playwright_folder" && PLAYWRIGHT_SKIP_BROWSER_GC=1 \
-    bun x playwright install chromium firefox webkit >"$parts/browsers.txt" 2>&1 9>&-); then
-    cat "$parts/browsers.txt" >&2
-    exit 1
+# Playwright, the libraries of the system and the browsers.
+install_browsers() {
+  if [ ! -d "$playwright_folder" ]; then
+    mkdir "$parts/playwright"
+    echo '{ "private": true }' >"$parts/playwright/package.json"
+    (cd "$parts/playwright" && bun add --exact --silent "playwright@$(version playwright)" 9>&-)
+    mv "$parts/playwright" "$playwright_folder"
+    changed+=("Playwright $(version playwright)")
   fi
-  still="$(missing_browsers)"
-  if [ -n "$still" ]; then
-    echo "Playwright $(version playwright) brings other browsers than versions.json asks for. Missing:" >&2
-    echo "$still" >&2
-    exit 1
+
+  if [ "$with_libraries" = true ]; then
+    echo "installs the libraries of the system that the browsers need"
+    (cd "$playwright_folder" && sudo env PATH="$bun_folder:/usr/bin:/bin" \
+      bun x playwright install-deps chromium firefox webkit 9>&-)
   fi
-  while read -r folder; do changed+=("the browser $folder"); done <<<"$missing"
+
+  missing="$(missing_browsers)"
+  if [ -n "$missing" ]; then
+    echo "downloads the browsers of Playwright"
+    # Playwright would remove the browsers of its other versions, which another checkout may need.
+    if ! (cd "$playwright_folder" && PLAYWRIGHT_SKIP_BROWSER_GC=1 \
+      bun x playwright install chromium firefox webkit >"$parts/browsers.txt" 2>&1 9>&-); then
+      cat "$parts/browsers.txt" >&2
+      exit 1
+    fi
+    still="$(missing_browsers)"
+    if [ -n "$still" ]; then
+      echo "Playwright $(version playwright) brings other browsers than versions.json asks for. Missing:" >&2
+      echo "$still" >&2
+      exit 1
+    fi
+    while read -r folder; do changed+=("the browser $folder"); done <<<"$missing"
+  fi
+}
+if wants browsers; then
+  install_browsers
 fi
 
 # Each tool is started once, because a file that stands there proves little. Flutter reports its use
 # to Google unless it is told not to; telling it again changes nothing.
-flutter --disable-analytics >/dev/null 9>&-
+if wants flutter; then
+  flutter --disable-analytics >/dev/null 9>&-
+fi
 echo "Bun $(bun --version)"
-flutter --version 9>&-
-if ! (cd "$playwright_folder" && bun -e '
+if wants flutter; then
+  flutter --version 9>&-
+fi
+if wants browsers && ! (cd "$playwright_folder" && bun -e '
     const playwright = await import("playwright")
     for (const name of ["chromium", "firefox", "webkit"]) {
       const browser = await playwright[name].launch()
@@ -138,7 +160,7 @@ if ! (cd "$playwright_folder" && bun -e '
 fi
 
 if [ "${#changed[@]}" -eq 0 ]; then
-  echo "Nothing changed: everything that versions.json asks for was installed already."
+  echo "Nothing changed: what was asked for was installed already."
 else
   printf 'Installed: %s\n' "${changed[@]}"
 fi
