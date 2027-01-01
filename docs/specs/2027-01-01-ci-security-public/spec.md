@@ -1,7 +1,7 @@
 ---
 title: "CI in parallel, with quality and security gates"
 spec_id: ci-security-public
-status: approved
+status: in-progress
 size: standard
 created: 2027-01-01
 approved: "2027-01-01 by alfin-efendy"
