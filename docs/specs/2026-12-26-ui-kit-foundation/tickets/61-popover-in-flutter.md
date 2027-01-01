@@ -2,7 +2,7 @@
 id: ui-kit-foundation/61
 type: story
 title: "Popover in Flutter"
-status: ready-for-agent
+status: done
 blocked_by: [35]
 covers: [R18, R19, R20]
 areas: [flutter/popover, flutter/shared/panel, flutter/behavior/presence, flutter/behavior/placement, flutter/sweeps/leaks]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/5"
 ---
 
 # 61: Popover in Flutter

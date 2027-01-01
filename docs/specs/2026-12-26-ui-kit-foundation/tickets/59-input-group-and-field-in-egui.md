@@ -2,7 +2,7 @@
 id: ui-kit-foundation/59
 type: story
 title: "Input Group and Field in egui"
-status: ready-for-agent
+status: done
 blocked_by: [46, 49, 56]
 covers: [R18, R19, R20]
 areas: [egui/input-group, egui/field, egui/shared/field-error]
@@ -12,7 +12,7 @@ human_gate: review
 runs: isolated
 tracker_key: ""
 tracker_url: ""
-pr: ""
+pr: "https://github.com/alfin-efendy/pickman/pull/5"
 ---
 
 # 59: Input Group and Field in egui
