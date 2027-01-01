@@ -1118,8 +1118,10 @@ exit ${code}
     })
 
     withBash("fails when the base cannot be fetched, and starts no scan", () => {
-      const { code, asked } = run("pull_request", { made: [commit("one.ts")], base: "0".repeat(40) })
+      const { code, asked, text } = run("pull_request", { made: [commit("one.ts")], base: "0".repeat(40) })
       expect(code).not.toBe(0)
+      // The repository of this trial has no origin to fetch from.
+      expect(text).toContain("'origin' does not appear to be a git repository")
       expect(asked).toEqual([])
     })
 
