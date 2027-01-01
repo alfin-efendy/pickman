@@ -28,6 +28,10 @@ const REACHED: Record<string, string[]> = {
   "web/gallery/tests/theme-trial-parts.svelte": ["move"],
 }
 
+// A script of a component: its tag and its body. A quoted value of the tag may hold `>`, as the
+// generics of a component do.
+const SCRIPT = /(<script\b(?:[^>"']|"[^"]*"|'[^']*')*>)([\s\S]*?)<\/script>/g
+
 /**
  * The scripts of a component, which knip would else read for their imports alone. Everything else is
  * blank, so that a line of a finding is the line of the file.
@@ -36,7 +40,7 @@ function svelte(source: string, path: string): string {
   const reached = REACHED[relative(ROOT, path).replaceAll("\\", "/")]
   let read = ""
   let end = 0
-  for (const script of source.matchAll(/(<script\b[^>]*>)([\s\S]*?)<\/script>/g)) {
+  for (const script of source.matchAll(SCRIPT)) {
     const [, tag, body] = script as unknown as [string, string, string]
     const start = script.index + tag.length
     read += `${source.slice(end, start).replace(/[^\n]/g, " ")}${body}`

@@ -5,12 +5,13 @@
 //   bun x knip --suppress-all
 //
 // records what stands unused now. A recorded finding that is taken away leaves an entry behind, which
-// fails nothing.
+// fails nothing. What knip finds in a file that git does not track is a note.
 
 import { join } from "node:path"
 
 import { BUN, brokeDownReason, notInstalled, start } from "../tool"
-import type { CheckInput, CheckResult, Failure } from "../types"
+import { byTracked, type Finding } from "../tracked"
+import type { CheckInput, CheckResult } from "../types"
 
 export const part = "quality"
 
@@ -40,14 +41,15 @@ function reasonFor(kind: string, name: string): string {
   return `${what}. Take it away, or accept it as "The part quality" in AGENTS.md says.`
 }
 
-function failuresOf({ file, ...kinds }: Issues): Failure[] {
+function findingsOf({ file, ...kinds }: Issues): Finding[] {
   return Object.entries(kinds).flatMap(([kind, found]) =>
     // Of a name that is exported twice, knip gives a list of its places.
     (found as (Item | Item[])[]).map((item) => {
       const all = [item].flat()
       const line = all[0]!.line
       return {
-        place: line === undefined ? file : `${file}:${line}`,
+        file,
+        ...(line === undefined ? {} : { at: String(line) }),
         reason: reasonFor(kind, all.map((one) => one.name).join(" and ")),
       }
     }),
@@ -62,11 +64,11 @@ export function run({ root }: CheckInput): CheckResult {
   const broken = { failures: [{ place: "knip", reason: brokeDownReason("knip", ran) }], notes: [] }
   // It ends with 1 for its findings.
   if (ran.code !== 0 && ran.code !== 1) return broken
-  let failures: Failure[]
+  let findings: Finding[]
   try {
-    failures = (JSON.parse(ran.out) as { issues: Issues[] }).issues.flatMap(failuresOf)
+    findings = (JSON.parse(ran.out) as { issues: Issues[] }).issues.flatMap(findingsOf)
   } catch {
     return broken
   }
-  return ran.code === 1 && failures.length === 0 ? broken : { failures, notes: [] }
+  return ran.code === 1 && findings.length === 0 ? broken : byTracked(root, findings)
 }

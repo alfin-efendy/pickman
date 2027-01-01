@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { removeSandboxes, runCheck, sandbox } from "../sandbox"
+import { removeSandboxes, ROOT, runCheck, sandbox } from "../sandbox"
 import { SLOW } from "../slow"
 import { readVersions } from "../versions"
 import { run } from "./54-quality-unused"
@@ -56,7 +56,10 @@ describe("something new that nothing uses fails, and is named", () => {
     ],
     [
       "a file",
-      (place) => writeFileSync(join(place, "tools/check/nobody.ts"), "export const alone = 1\n"),
+      (place) => {
+        writeFileSync(join(place, "tools/check/nobody.ts"), "export const alone = 1\n")
+        Bun.spawnSync(["git", "add", "tools/check/nobody.ts"], { cwd: place })
+      },
       /^tools\/check\/nobody\.ts .*file/,
     ],
     [
@@ -126,6 +129,40 @@ describe("what passes", () => {
     "the repository as it is",
     () => {
       expect(check(copy())).toEqual(clean)
+    },
+    SLOW,
+  )
+
+  test(
+    "a file that git does not track, which is a note",
+    () => {
+      const place = copy()
+      writeFileSync(join(place, "tools/scratch.ts"), "export const alone = 1\n")
+      const { failures, notes } = check(place)
+      expect(failures).toEqual([])
+      expect(notes).toHaveLength(1)
+      expect(notes[0]).toStartWith(
+        "tools/scratch.ts, in a file that git does not track: the file is used by nothing.",
+      )
+    },
+    SLOW,
+  )
+
+  test(
+    "a module that only a script with `>` in its tag imports",
+    () => {
+      const file = "web/svelte/src/shared/exchange.svelte"
+      const source = readFileSync(join(ROOT, file), "utf8")
+      const changed = source
+        .replace('generics="T">', 'generics="T extends Record<string, unknown>">')
+        .replace(/^ {2}import \{ untrack.*$/m, (line) => `${line}\n  import { helper } from "./only-here"`)
+      expect(changed).toContain('unknown>">')
+      expect(changed).toContain('from "./only-here"')
+      const place = copy({
+        [file]: changed,
+        "web/svelte/src/shared/only-here.ts": "export const helper = 1\n",
+      })
+      expect(check(place)).toEqual(clean)
     },
     SLOW,
   )
