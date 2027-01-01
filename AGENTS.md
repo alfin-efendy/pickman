@@ -150,6 +150,14 @@ jscpd, which the gate writes, and of knip hold entries without one, and **a new 
 pull request**. For a copy, `bun tools/check/checks/50-quality-duplicates.ts --update-baseline` writes the
 baseline again; never change it by hand.
 
+`54-quality-unused.ts` runs knip, and fails for a file, an export, a type or a dependency of TypeScript and Svelte
+that nothing uses. knip reads the tests too, so what only a test uses is used, and also a test can hold what is
+unused. `knip.ts` says what it reads: a folder whose files are found by their names is an entry, so a new check or
+writer needs no line there, what `@pickman/svelte` exports is public, and the files that `.gitattributes` marks as
+generated are not reported. A false alarm is settled in `knip.ts`, with its reason. The findings that were there
+before stand in `.knip-suppressions.json`, which `bun x knip --suppress-all` writes; never change it by hand. It
+records whatever stands unused at that moment, so read its diff. An entry whose finding is gone fails nothing.
+
 jscpd has to be installed, by `bun tools/quality/install.ts` as under "Commands". Without it the gate fails and
 names that command, and a test that needs it, written with `testNeeding("jscpd")`, is skipped.
 

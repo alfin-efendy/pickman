@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 
 export const ROOT = join(import.meta.dir, "..", "..")
 
@@ -31,6 +31,11 @@ export type SandboxOptions = {
   checks?: string[]
   /** A git repository, because the format checks look only at files that git tracks. */
   git?: boolean
+  /**
+   * Keep the `.test.ts` files, for a check that reads what a test uses. Such a copy runs nothing but
+   * the check it was made for.
+   */
+  tests?: boolean
   /** Reach the installed development tools of this checkout, without installing them again. */
   modules?: boolean
   /** How the name of the folder begins, for a test that wants a space in the path. */
@@ -44,11 +49,12 @@ export function removeSandboxes(): void {
   for (const place of places.splice(0)) rmSync(place, { recursive: true, force: true })
 }
 
-const copy = (from: string, to: string) => {
+const copy = (from: string, to: string, tests = false) => {
   mkdirSync(dirname(to), { recursive: true })
   cpSync(from, to, {
     recursive: true,
-    filter: (source) => !source.endsWith(".test.ts"),
+    // The links below node_modules of a package would lead back into this checkout.
+    filter: (source) => (tests ? basename(source) !== "node_modules" : !source.endsWith(".test.ts")),
   })
 }
 
@@ -70,14 +76,14 @@ export function sandbox(options: SandboxOptions = {}): string {
   }
   // The whole of tools/, because a check may read the generator, and without its tests, so that
   // `bun test` in a copy can never start `bun run check` again.
-  copy(join(ROOT, "tools"), join(place, "tools"))
+  copy(join(ROOT, "tools"), join(place, "tools"), options.tests)
   if (options.checks) {
     rmSync(join(place, "tools", "check", "checks"), { recursive: true, force: true })
     for (const name of options.checks) {
       copy(join(ROOT, "tools", "check", "checks", name), join(place, "tools", "check", "checks", name))
     }
   }
-  for (const folder of options.folders ?? []) copy(join(ROOT, folder), join(place, folder))
+  for (const folder of options.folders ?? []) copy(join(ROOT, folder), join(place, folder), options.tests)
   for (const [path, content] of Object.entries(options.write ?? {})) {
     const file = join(place, ...path.split("/"))
     mkdirSync(dirname(file), { recursive: true })
