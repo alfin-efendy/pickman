@@ -46,7 +46,7 @@ export type CheckRun = { code: number; failures: number; notes: number; checks: 
  * Every module of a folder, in the order of the file names, or only the one of that name. Tests are not
  * modules of it.
  */
-async function modulesOf(folder: string, only?: string): Promise<{ file: string; module: Check }[]> {
+export async function modulesOf(folder: string, only?: string): Promise<{ file: string; module: Check }[]> {
   const names = (existsSync(folder) ? readdirSync(folder) : [])
     .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
     .filter((name) => only === undefined || name === `${only}.ts`)
