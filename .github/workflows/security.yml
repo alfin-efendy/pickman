@@ -215,7 +215,9 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           . tools/security/scanner.sh
-          options=(--metrics=off --disable-version-check --config p/default --config p/typescript --config p/rust
+          # The output is JSON, of which scanner.sh prints no code: what is found may be a secret.
+          options=(--json --metrics=off --disable-version-check --include '*.ts' --include '*.rs'
+            --config p/default --config p/typescript --config p/rust
             # A regular expression that is made of a value is found far more often than it does harm.
             --exclude-rule javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp)
           # Only a pull request fails for a finding, and only for one that its base does not have. Every other

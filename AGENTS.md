@@ -535,6 +535,8 @@ unsafe and ends in the job "Security Gate". A push to another branch starts noth
 - `semgrep` runs every time. In a pull request it fails only for a finding that the base does not have. For
   `main`, on Saturday and by hand it lists every finding and passes. A finding that does no harm is accepted
   in the code: a comment `nosemgrep: <id of the rule>` on its line or the line before it, beside the reason.
+  It reads `*.ts` and `*.rs` only. Its log names the file, the line and the rule of a finding, and never the
+  code or the message of the rule, which may quote it: a finding may be a secret, and anybody can read the log.
 - The rules of Semgrep may not be passed on, so the repository holds none: the job loads `p/default`,
   `p/typescript` and `p/rust` when it runs, and fails when it cannot. It leaves out
   `detect-non-literal-regexp`. Its image comes from `versions.json`, by its digest.

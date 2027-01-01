@@ -1086,21 +1086,25 @@ echo '4 commits scanned.'`
         `Ran 210 rules on ${count} files: 0 findings.`,
       ].join("\n")
 
+    /** What it writes with --json, for the one who reads it on the other side of a pipe. */
+    const FOUND = { results: [] as unknown[], errors: [] as unknown[] }
+
     const git = "git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false"
     const commit = (file: string) =>
       `mkdir -p "$(dirname ${file})" && echo x >> ${file} && ${git} add -A && ${git} commit -qm next`
     const merge = `git checkout -q main && ${git} merge -q --no-ff work -m merged`
 
-    type Trial = { says?: string; code?: number; made?: string[]; base?: string }
+    type Trial = { says?: string; found?: unknown; code?: number; made?: string[]; base?: string }
     /**
      * Runs the step in a repository with a commit `old` on main and what `made` adds on a branch `work`, with a
      * Docker that notes what it is asked and answers as a Semgrep of a test.
      */
-    const run = (event: string, { says = "", code = 0, made = [], base = "" }: Trial = {}) => {
+    const run = (event: string, { says = "", found = FOUND, code = 0, made = [], base = "" }: Trial = {}) => {
       const docker = `#!/bin/sh
 case "$*" in *" --version") echo "${version} of a test"; exit 0 ;; esac
 printf '%s\\n' "$@" >> "$RUNNER_TEMP/asked"
-cat "$RUNNER_TEMP/says"
+cat "$RUNNER_TEMP/says" >&2
+cat "$RUNNER_TEMP/found"
 exit ${code}
 `
       const setUp = [
@@ -1113,6 +1117,7 @@ exit ${code}
         {
           "bin/docker": docker,
           says: `${says}\n`,
+          found: typeof found === "string" ? found : JSON.stringify(found),
           "repo/tools/security/scanner.sh": SCANNER,
           "repo/versions.json": readFileSync(join(ROOT, "versions.json"), "utf8"),
         },
@@ -1157,6 +1162,72 @@ exit ${code}
       expect(after("--exclude-rule")).toEqual([RULE])
       expect(options).toContain("--metrics=off")
     })
+
+    withJq("reads TypeScript and Rust in every run, and no other file", () => {
+      for (const [event, trial] of [
+        ["pull_request", pull],
+        ["push", { says: whole("ts", "rust") }],
+      ] as const) {
+        const options = given(run(event, trial).asked)
+        const included = options.flatMap((word, at) => (word === "--include" ? [options[at + 1]] : []))
+        expect({ event, included }).toEqual({ event, included: ["*.ts", "*.rs"] })
+      }
+    })
+
+    // The logs of a public repository are public, and some of the rules look for secrets.
+    for (const [event, trial] of [
+      ["pull_request", { ...pull, code: 1 }],
+      ["push", { says: whole("ts", "rust") }],
+    ] as const)
+      withJq(`names the file, the line and the rule of each finding for ${event}, and shows no code`, () => {
+        const value = crypto.randomUUID()
+        const at = (path: string, line: number, check_id: string) => ({
+          check_id,
+          path,
+          start: { line, col: 20 },
+          // The line stands in `lines`, and a message may quote a part of it.
+          extra: { lines: `const id = "${value}"`, message: `Detected ${value}`, severity: "ERROR" },
+        })
+        const syntax = {
+          level: "warn",
+          type: ["PartialParsing", []],
+          message: `\`${value}\` was unexpected`,
+          path: "tools/b.ts",
+        }
+        const found = {
+          results: [at("tools/a.ts", 7, "a.secret"), at("rust/b.rs", 12, "an.unsafe")],
+          errors: [syntax],
+        }
+        const { code, text } = run(event, { ...trial, found })
+        expect(code).toBe(event === "push" ? 0 : 1)
+        expect(text).toContain("\ntools/a.ts:7: a.secret\nrust/b.rs:12: an.unsafe\n")
+        expect(text).not.toContain(value)
+        expect(given(run(event, { ...trial, found }).asked)).toContain("--json")
+      })
+
+    withJq("says why it broke down, and of a file only which one it was", () => {
+      const value = crypto.randomUUID()
+      const errors = [
+        { level: "error", type: "SemgrepError", message: "Failed to download configuration HTTP 404." },
+        { level: "error", type: "Fatal error", message: `broke down at ${value}`, path: "tools/a.ts" },
+      ]
+      const { code, text } = run("push", { says: "", found: { results: [], errors }, code: 7 })
+      expect(code).toBe(1)
+      expect(text).toContain("SemgrepError: Failed to download configuration HTTP 404.\n")
+      expect(text).toContain("Fatal error: tools/a.ts\n")
+      expect(text).not.toContain(value)
+      expect(text).toContain("semgrep ended with 7")
+    })
+
+    for (const [what, found] of [
+      ["nothing", ""],
+      ["something else than its findings", "a text"],
+    ] as const)
+      withJq(`fails when Semgrep passes and writes ${what}`, () => {
+        const { code, text } = run("push", { says: whole("ts", "rust"), found })
+        expect(code).toBe(1)
+        expect(text).toMatch(/semgrep ended with [1-9]/)
+      })
 
     test("has no rule of its own, and none of Semgrep, in the repository", () => {
       const tracked = Bun.spawnSync(["git", "ls-files", "-z"], { cwd: ROOT }).stdout.toString().split("\0")

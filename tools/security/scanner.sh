@@ -46,12 +46,27 @@ install_scanner() {
 # semgrep <argument…>: the Semgrep of versions.json, which is not installed: it comes as an image, taken by its
 # digest. It reads the checkout as the user of the runner, because git in the image refuses the checkout of
 # another user, and that user needs a home it can write.
+# A scan needs --json. Of what Semgrep finds, only the file, the line and the rule are printed: in every other
+# form it also prints the line of code, or a message that quotes a part of it, and that may hold a secret.
 semgrep() {
-  local image sum
+  local image sum found code=0
   image="$(jq -er '.tools.semgrep.files["linux-x64"].name' versions.json)" || return
   sum="$(jq -er '.tools.semgrep.files["linux-x64"].sha256' versions.json)" || return
+  found="$RUNNER_TEMP/semgrep.json"
   docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --volume "$PWD:/src" --workdir /src \
-    "$image@sha256:$sum" semgrep "$@"
+    "$image@sha256:$sum" semgrep "$@" >"$found" || code=$?
+  if [ "$1" != scan ]; then
+    cat "$found"
+    return "$code"
+  fi
+  # What is wrong with a file may quote it too, so only its name is told. The last line is always there.
+  jq -er '
+    (.results[] | "\(.path):\(.start.line): \(.check_id)"),
+    (.errors[] | select(.level == "error") |
+      "\(.type | if type == "array" then .[0] else . end): \(.path // .message)"),
+    "What a rule looks for stands at https://semgrep.dev/r/<rule>."
+  ' "$found" || [ "$code" -ne 0 ] || code=1
+  return "$code"
 }
 
 # scan <tool> <argument…>: runs the scanner, and ends the job when it does not pass.
