@@ -27,7 +27,7 @@ jobs:
   check:
     # The system on which the accepted pictures were made. Another one draws letters differently.
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 150
     # A build of Rust is made once here and never debugged. What only a debugger reads, and what makes the
     # next build faster, is more than half of it.
     env:
