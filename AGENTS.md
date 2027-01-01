@@ -59,7 +59,7 @@ none or a check that cannot be split, or for a folder that is not there.
 
 `--only <check> --shard <i>/<n>` runs the share `i` of `n`, counted from 1. Each test belongs to exactly
 one share, and a share without a test passes with a note. A check that can be split exports
-`splits = true` and is given `share`; `24-web-browser` is one. A share takes away what an earlier run
+`splits = true` and is given `share`; `23-web-tests` and `24-web-browser` are two. A share takes away what an earlier run
 wrote below `build/`, as the whole check does, so whoever runs several shares in one checkout copies
 `build/cases/` and `build/sweeps/` away after each.
 
@@ -99,8 +99,10 @@ repository, and no browser, Flutter or Rust.
 - A test or a hook without a limit of its own may take 60 s, by `tools/check/limit.ts`, and a browser test
   120 s, by `playwright.config.ts`. A test that starts a slow tool passes `SLOW` from `tools/check/slow.ts`.
 - A test that calls a tool which may be missing is written with `testNeeding("flutter")` from
-  `tools/check/needs.ts`. Without the tool it shows as skipped, under a name that says which one is
-  missing.
+  `tools/check/needs.ts`, and one that needs a package below `node_modules` with `testNeedingPackage`. Without
+  it the test shows as skipped, under a name that says what is missing. With `PICKMAN_EVERY_TOOL=1` in the
+  environment it fails instead, so a machine that has to have everything sets that; any other value changes
+  nothing. A test for another system or another browser skips itself, also there.
 - The tests of a check run against a copy of the repository with one fault in it, never against
   this checkout. `tools/check/sandbox.ts` makes such a copy; it leaves `*.test.ts` out, so that
   `bun test` inside a copy can never start `bun run check` again.
@@ -149,6 +151,16 @@ baseline again; never change it by hand.
 
 jscpd has to be installed, by `bun tools/quality/install.ts` as under "Commands". Without it the gate fails and
 names that command, and a test that needs it, written with `testNeeding("jscpd")`, is skipped.
+
+For Rust, `55-quality-rust-unused.ts` runs cargo-shear over the workspace, tests included. It fails for a crate
+that a manifest names and no code uses, and for a Rust file that no module names; an empty file that a module
+names stays. It changes nothing, and it needs cargo-shear as the gate for copies needs jscpd. An accepted
+finding stands in `[package.metadata.cargo-shear]` of its manifest, with the reason in a comment. Complexity is
+Clippy's: `42-rust-clippy.ts` fails for a function with a cognitive complexity above 15, the number in
+`rust/clippy.toml`. Clippy measures no function marked `#[test]`, so the check reads the workspace a second time,
+from a copy below `rust/target/test-bodies/` in which each such mark is `#[cfg(test)]`. A test that stays above the
+limit is marked with `#[allow(clippy::cognitive_complexity)]` and the reason in a comment; the first run refuses an
+`#[expect]` there, which it never sees fulfilled.
 
 ## A component is complete
 

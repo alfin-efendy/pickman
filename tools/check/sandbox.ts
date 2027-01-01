@@ -167,6 +167,11 @@ export function runIn(place: string, command: string[], env?: Record<string, str
  * the real workspace is checked by `bun run check rust` itself.
  */
 export function trialRust(source: string, options: { test?: string } = {}): Record<string, string> {
+  // The lints of the repository, so that a copy refuses what the kit refuses.
+  const lints = readFileSync(join(ROOT, "rust", "Cargo.toml"), "utf8")
+    .split(/^(?=\[)/m)
+    .filter((table) => table.startsWith("[workspace.lints."))
+    .join("")
   return {
     "rust/Cargo.toml": [
       "[workspace]",
@@ -179,13 +184,7 @@ export function trialRust(source: string, options: { test?: string } = {}): Reco
       'rust-version = "1.95"',
       "publish = false",
       "",
-      "[workspace.lints.rust]",
-      'unsafe_code = "forbid"',
-      "",
-      "[workspace.lints.clippy]",
-      'unwrap_used = "deny"',
-      'expect_used = "deny"',
-      "",
+      lints,
     ].join("\n"),
     "rust/rustfmt.toml": readFileSync(join(ROOT, "rust", "rustfmt.toml"), "utf8"),
     "rust/clippy.toml": readFileSync(join(ROOT, "rust", "clippy.toml"), "utf8"),

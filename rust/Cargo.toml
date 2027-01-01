@@ -16,6 +16,9 @@ unsafe_code = "forbid"
 [workspace.lints.clippy]
 unwrap_used = "deny"
 expect_used = "deny"
+# From 16 on, by the limit in clippy.toml. A warning, which `bun run check` denies: the crate still
+# compiles, so the tests that build on it are read in the same run.
+cognitive_complexity = "warn"
 
 [workspace.dependencies]
 egui = "0.38"

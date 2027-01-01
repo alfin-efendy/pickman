@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
+import { testNeedingPackage } from "../check/needs"
+
 const ROOT = join(import.meta.dir, "..", "..")
 const APPROVED = "docs/specs/2026-12-26-ui-kit-foundation/contracts/DESIGN.md"
 const read = (path: string) => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "")
@@ -13,9 +15,8 @@ describe("DESIGN.md", () => {
     expect(belowFrontMatter(read("DESIGN.md"))).toBe(belowFrontMatter(read(APPROVED)))
   })
 
-  const installed = existsSync(join(ROOT, "node_modules", "@google", "design.md"))
-  test.skipIf(!installed)(
-    `the lint finds no error in it${installed ? "" : " (@google/design.md is not installed)"}`,
+  testNeedingPackage("@google/design.md")(
+    "the lint finds no error in it",
     () => {
       const ran = Bun.spawnSync([process.execPath, "x", "--bun", "@google/design.md", "lint", "DESIGN.md"], {
         cwd: ROOT,

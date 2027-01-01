@@ -1,11 +1,13 @@
 // Every test of tools/, of the Svelte package and of the web gallery, with Bun's own runner.
 // A new test file is found by the runner itself; no list names it. The browser tests below
 // web/gallery/tests are not among them: bunfig.toml leaves that folder to Playwright.
+// A share of the check is a share of the test files, as Bun deals them out.
 
 import { BUN, brokeDownReason, start } from "../tool"
-import type { CheckInput, CheckResult, Failure } from "../types"
+import type { CheckInput, CheckResult, Failure, Share } from "../types"
 
 export const part = "web"
+export const splits = true
 
 /** Where the TypeScript of this repository stands. Bun looks for its tests below them. */
 export const FOLDERS = ["tools", "web"]
@@ -40,8 +42,15 @@ function messageOf(lines: string[], end: number): string {
   return whole.length > MOST_LETTERS ? `${whole.slice(0, MOST_LETTERS).trimEnd()}…` : whole
 }
 
+/** How `bun test` is started, for the whole run or for one share of it. */
+export function bunTest(share?: Share): string[] {
+  const only = share === undefined ? [] : [`--shard=${share.index}/${share.count}`]
+  return [BUN, "test", ...FOLDERS, ...only]
+}
+
 export function run(input: CheckInput): CheckResult {
-  const ran = start([BUN, "test", ...FOLDERS], { cwd: input.root })
+  const { share } = input
+  const ran = start(bunTest(share), { cwd: input.root })
   if (ran.missing) return { failures: [{ place: "bun", reason: "Bun is not on the PATH" }], notes: [] }
 
   // Bun writes the name of a file with a colon behind it, and below it what fails in that file.
@@ -69,7 +78,12 @@ export function run(input: CheckInput): CheckResult {
     }
   }
 
-  if (ran.code === 0) return { failures, notes: [] }
+  if (ran.code === 0) {
+    // Of more shares than there are test files, some are left without one, and Bun says so.
+    const isIdle = share !== undefined && /: running 0\/\d+ test files?/.test(ran.text)
+    const note = isIdle ? [`share ${share.index} of ${share.count} has no test of TypeScript`] : []
+    return { failures, notes: note }
+  }
   if (/did not match any test files/.test(ran.text)) {
     // No test file below these folders yet: the tickets that write them are still to come.
     return { failures, notes: [`no test of TypeScript below ${FOLDERS.join(" and ")} yet`] }
