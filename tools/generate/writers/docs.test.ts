@@ -117,7 +117,8 @@ describe("the example of a page", () => {
     const said = (language: string) => example(text, language).split("\n")[0]!
     expect(said("Svelte")).toBe(
       'Write `import { Spinner } from "@pickman/svelte/spinner"` and use it inside the `<Theme>` ' +
-        "of `@pickman/svelte/theme`, which stands once at the root of the application.",
+        "of `@pickman/svelte/theme`, which stands once at the root of the application. " +
+        '`import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.',
     )
     expect(said("Dart")).toBe(
       "Write `import 'package:pickman/pickman.dart';` and use it inside `PmTheme`, " +

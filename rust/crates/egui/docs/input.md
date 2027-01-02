@@ -10,7 +10,7 @@ One line of text.
 
 ### Svelte
 
-Write `import { Input } from "@pickman/svelte/input"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+Write `import { Input } from "@pickman/svelte/input"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. `import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.
 
 ```svelte
 <Input label="Name" bind:value={name} />

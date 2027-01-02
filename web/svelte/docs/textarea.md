@@ -10,7 +10,7 @@ Several lines of text.
 
 ### Svelte
 
-Write `import { Textarea } from "@pickman/svelte/textarea"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+Write `import { Textarea } from "@pickman/svelte/textarea"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. `import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.
 
 ```svelte
 <Textarea label="Instructions for every session" bind:value={instructions} />

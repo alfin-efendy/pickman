@@ -13,7 +13,7 @@ Starts an action.
 
 ### Svelte
 
-Write `import { Button } from "@pickman/svelte/button"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+Write `import { Button } from "@pickman/svelte/button"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. `import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.
 
 ```svelte
 <Button label="Save changes" onPress={save} />

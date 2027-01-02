@@ -128,9 +128,11 @@ describe("the page of a component to come", () => {
     )
     const said = (file: string, language: string) =>
       below(below(built.pageOf(file), 2, "Example"), 3, language).split("\n")[0]
+    const fonts = '`import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.'
     expect(said("dialog", "Svelte")).toBe(
       'Write `import { Dialog, DialogTitle, DialogDescription, DialogContent, DialogActions, DialogTrigger } from "@pickman/svelte/dialog"` ' +
-        "and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.",
+        "and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. " +
+        fonts,
     )
     // The type check of the gallery holds the same line against the component.
     const [dialog] = built.contracts
@@ -138,7 +140,8 @@ describe("the page of a component to come", () => {
     // An application calls a toast. What has to stand inside the theme is the place for all of them.
     expect(said("toast", "Svelte")).toBe(
       'Write `import { toast, Toaster } from "@pickman/svelte/toast"` and put `<Toaster>` ' +
-        "inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.",
+        "inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. " +
+        fonts,
     )
     expect(said("toast", "Dart")).toBe(
       "Write `import 'package:pickman/pickman.dart';` and put `PmToaster` " +
