@@ -38,8 +38,8 @@ Your machine does not show everything:
 
 - The check compares the pictures of the web and of Flutter on Linux only, and those of egui on Windows only.
   It says in a note which pictures it left out.
-- On a Mac, some tests fail on `main` too. Most of them are browser tests in WebKit. Compare with `main`, and
-  look at the run of your pull request for the answer.
+- On a Mac, the tests of the pictures themselves do not run either, because no accepted pictures are made there.
+  Look at the run of your pull request for them.
 
 ## Open a pull request
 
