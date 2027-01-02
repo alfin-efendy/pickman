@@ -15,7 +15,7 @@ type Row = [element: string, right: AccessTree, ...wrong: AccessTree[]]
 const row = (name: string, ...elements: Row[]) =>
   test(name, async ({ run }) => {
     for (const [element, right, ...wrong] of elements) {
-      const build = element.includes("data-part") ? element : element.replace(">", ' data-part="panel">')
+      const build = element.includes("data-part") ? element : element.replace(/^<\w+/, '$& data-part="panel"')
       expect(await run(build, { access: right }), element).toEqual([])
       expect(await run(build, { accessOf: { panel: right } }), element).toEqual([])
       for (const access of wrong)

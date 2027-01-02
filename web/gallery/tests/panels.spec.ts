@@ -246,7 +246,7 @@ test.describe("a press outside", () => {
 
   /** Puts a frame there, from this page or from another one. Gives a point in it. */
   async function putFrame(page: Page, from: "this page" | "another page", into = "body") {
-    await page.route("http://other.test/**", (route) =>
+    await page.route("https://other.test/**", (route) =>
       route.fulfill({ contentType: "text/html", body: "<!doctype html><button>In there</button>" }),
     )
     await page.evaluate(
@@ -255,7 +255,7 @@ test.describe("a press outside", () => {
         frame.style.cssText = "width: 100px; height: 60px; border: 0; background: white"
         if (into === "body") frame.style.cssText += "; position: fixed; left: 0; top: 320px"
         if (from === "this page") frame.srcdoc = "<!doctype html><button>In there</button>"
-        else frame.src = "http://other.test/"
+        else frame.src = "https://other.test/"
         const isLoaded = new Promise((next) => (frame.onload = next))
         document.querySelector(into)!.append(frame)
         await isLoaded

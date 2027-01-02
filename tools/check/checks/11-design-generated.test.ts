@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { plan } from "../../generate/run"
+import { GENERATED_BY } from "../../generate/types"
 import { removeSandboxes, runCheck, sandbox } from "../sandbox"
 import { SLOW } from "../slow"
 
@@ -82,7 +83,7 @@ describe("the check for generated files", () => {
       const where = place()
       const file = join(where, ...GENERATED[2]!.split("/"))
       const text = readFileSync(file, "utf8")
-      writeFileSync(file, text.replace("\n", "\r\n"))
+      writeFileSync(file, text.replace(`${GENERATED_BY}\n`, `${GENERATED_BY}\r\n`))
       const ran = runCheck(where, "design")
       expect(ran.code).toBe(1)
       expect(ran.text).toContain(GENERATED[2]!)
