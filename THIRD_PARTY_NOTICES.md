@@ -41,11 +41,13 @@ What was read, and where it stands today, is written down in
   itself.
 - **Curves**: `cubic-bezier(0.16, 1, 0.3, 1)` for entering and leaving, and
   `cubic-bezier(0.77, 0, 0.175, 1)` for loops. The colour curve
-  `cubic-bezier(0.4, 0, 0.2, 1)` comes from Tailwind's theme, which beUI uses.
+  `cubic-bezier(0.4, 0, 0.2, 1)` comes from the theme of Tailwind CSS, which beUI uses and which has a
+  section of its own.
 - **Springs**, as stiffness / damping coefficient / mass: press 500 / 30 / 0.6,
   swap 460 / 30 / 0.55, glide 360 / 32 / 0.6 (beUI's `SPRING_LAYOUT`), pill 245 / 36 / 1.2
   (its tabs indicator), unroll 685.4 / 46.1 / 1 (its select, computed from duration and
-  bounce), panel 420 / 40 / 0.5, and sheet 380 / 40 / 0.8 (from beui-native).
+  bounce), panel 420 / 40 / 0.5, and sheet 380 / 40 / 0.8 (from beui-native,
+  which has a section of its own).
 
 ### Notice
 
@@ -286,3 +288,155 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 (https://github.com/microsoft/TypeScript) for the machines that check this repository, and quotes six
 lines around it. It reaches no user of pickman. Copyright (c) Microsoft Corporation, licensed under
 the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+## beui-native
+
+beUI for React Native is a project of its own (https://github.com/starc007/beui-native, the clone read at
+commit `2398ef9` of 2026-12-20). No code was copied. Two things were read out of it, both for the cards
+that come from the bottom of a phone:
+
+- **The spring `sheet`**, 380 / 40 / 0.8 as stiffness / damping coefficient / mass. It is the one of
+  beui-native's bottom sheet, and stands in `design/tokens/base.tokens.json`.
+- **When a drag closes a card**: after 110 px, or when it ends faster than 900 px/s.
+  beui-native's MorphingModal has these two values. Here they are `dragCloses` and `dragSpeed` in the
+  contracts of Dialog, Select and Combobox, in `design/components/`.
+
+### Notice
+
+```text
+MIT License
+
+Copyright (c) 2026 beUI and Saurabh
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Flutter
+
+`flutter create` of Flutter (https://github.com/flutter/flutter) wrote the programs that start the Flutter
+gallery: `flutter/gallery/android/`, `flutter/gallery/ios/` and `flutter/gallery/windows/`. Most of their
+files still stand as its template has them. They belong to the gallery alone and reach no user of the
+package `pickman`.
+
+### Notice
+
+```text
+Copyright 2014 The Flutter Authors. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+      copyright notice, this list of conditions and the following
+      disclaimer in the documentation and/or other materials provided
+      with the distribution.
+    * Neither the name of Google Inc. nor the names of its
+      contributors may be used to endorse or promote products derived
+      from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+The icons and launch images for iOS and Windows come from the package `flutter_template_images` 5.0.0. Its
+licence has the same text below this line:
+
+```text
+Copyright 2013 The Flutter Authors. All rights reserved.
+```
+
+## Tailwind CSS
+
+beUI is written with Tailwind CSS (https://github.com/tailwindlabs/tailwindcss, its theme read in version
+4.3.5). No code was copied. These values came here through beUI and are values of that theme. They stand in
+`design/tokens/base.tokens.json`:
+
+- **The curve of a colour**, `cubic-bezier(0.4, 0, 0.2, 1)`, which the theme gives to every transition
+  without one of its own.
+- **The shadow of a dialog**, `0 25px 50px -12px` black at 25%, which is its `--shadow-2xl`.
+- **The type**: the sizes with their line heights 12/16, 14/20, 16/24, 20/28, 30/36 and 48/48, which are its
+  `--text-xs`, `--text-sm`, `--text-base`, `--text-xl`, `--text-3xl` and `--text-5xl`, and the tracking of
+  -0.025em, which is its `--tracking-tight`.
+
+### Notice
+
+```text
+MIT License
+
+Copyright (c) Tailwind Labs, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Oklab
+
+The kit works out the colours of an accent in Oklab, the colour space of Björn Ottosson
+(https://bottosson.github.io/posts/oklab/). The constants that turn sRGB into it and back are his. They
+stand in `web/svelte/src/behavior/accent.ts`, `flutter/pickman/lib/src/behavior/accent.dart` and
+`rust/crates/behavior/src/accent.rs`.
+
+### Notice
+
+He gives his code to the public domain, and under this licence to whoever cannot use that
+(https://bottosson.github.io/misc/License.txt):
+
+```text
+Copyright (c) 2020 Björn Ottosson
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
