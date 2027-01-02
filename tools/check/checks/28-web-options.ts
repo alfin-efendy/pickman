@@ -15,8 +15,8 @@ import type { CheckInput, CheckResult } from "../types"
 
 export const part = "web"
 
-const withoutComments = (text: string) =>
-  text.replace(/<!--[^]*?-->|\/\*[^]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1")
+/** Takes out every comment in one pass, so that none begins inside another. The space before a `//` stays. */
+const withoutComments = (text: string) => text.replace(/<!--[^]*?-->|\/\*[^]*?\*\/|(^|\s)\/\/.*$/gm, "$1")
 
 export function run(input: CheckInput): CheckResult {
   const design = join(input.root, "design")
