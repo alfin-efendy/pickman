@@ -18,12 +18,14 @@ const LINUX = [
   { platform: "flutter", part: "flutter", named: "Flutter", accepted: "flutter/gallery/pictures" },
 ]
 const WINDOWS = [{ platform: "egui", part: "rust", named: "egui", accepted: "rust/gallery/pictures" }]
-const [here, elsewhere] = process.platform === "win32" ? [WINDOWS, LINUX] : [LINUX, WINDOWS]
+const ALL = [...LINUX, ...WINDOWS]
+const here = { linux: LINUX, win32: WINDOWS }[process.platform as string] ?? []
+const elsewhere = ALL.filter((one) => !here.includes(one))
 
 /** A copy in which only what a test writes makes pictures, and no gallery of the kit. */
 const place = (write: Record<string, string> = {}) => {
   const where = sandbox({ checks: CHECKS, files: [".gitignore"], write, git: true })
-  for (const { platform } of [...LINUX, ...WINDOWS]) {
+  for (const { platform } of ALL) {
     const file = `tools/pictures/${platform}.ts`
     if (!(file in write)) rmSync(join(where, file), { force: true })
   }
