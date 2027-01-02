@@ -343,15 +343,20 @@
     return () => ends.abort()
   }
 
-  /** The Tab key is down in the panel. With another key beside it, it leads out of the page. */
+  /** The Tab key is down in the panel. With Ctrl or Cmd beside it, it leads out of the page. */
   let isTabbing = false
-  const tab = ({ key, altKey, ctrlKey, metaKey }: KeyboardEvent) =>
-    void (isTabbing = key === "Tab" && !altKey && !ctrlKey && !metaKey)
+  /** Alt and Tab lead to another window, but on a Mac to the next control: in Safari only so to a link. */
+  let hasAlt = false
+  function tab({ key, altKey, ctrlKey, metaKey }: KeyboardEvent) {
+    isTabbing = key === "Tab" && !ctrlKey && !metaKey
+    hasAlt = altKey
+  }
 
   function leave({ relatedTarget }: FocusEvent) {
     if (!isTabbing || !open || layer?.contains(relatedTarget as Node | null)) return
     isTabbing = false
-    onTabOut?.()
+    // In another window, nothing on this page gets the focus.
+    if (!hasAlt || relatedTarget) onTabOut?.()
   }
 
   const instead = () => (open && panel ? firstFocus?.(panel) : null)
