@@ -10,7 +10,7 @@ const OWN = "Its own label"
 
 /** Each kind of control, and what it announces. */
 const KINDS = [
-  { kind: "switch", role: "switch" },
+  { kind: "switch", role: "checkbox" },
   { kind: "checkbox", role: "checkbox" },
   { kind: "radio-group", role: "radiogroup" },
   { kind: "toggle-group", role: "radiogroup" },
