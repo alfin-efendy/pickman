@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "suppressions": {
+    "tools/check/run.ts": {
+      "exports": {
+        "REPOSITORY_ROOT": {}
+      }
+    },
+    "tools/check/tracked.ts": {
+      "exports": {
+        "LEFT_ALONE": {}
+      }
+    },
+    "tools/check/versions.ts": {
+      "exports": {
+        "VERSIONS_FILE": {}
+      }
+    },
+    "tools/compare/rows.ts": {
+      "exports": {
+        "MODES": {}
+      },
+      "types": {
+        "Mode": {},
+        "Row": {}
+      }
+    },
+    "tools/contracts/test/trial.ts": {
+      "exports": {
+        "PLACE": {}
+      }
+    },
+    "tools/contracts/types.ts": {
+      "types": {
+        "Access": {},
+        "AccessPart": {},
+        "AccessState": {},
+        "OptionType": {},
+        "RoleValue": {},
+        "WindowSize": {}
+      }
+    },
+    "tools/fonts/read.ts": {
+      "types": {
+        "Axis": {}
+      }
+    },
+    "tools/generate/look/egui/motion.ts": {
+      "exports": {
+        "milliseconds": {}
+      }
+    },
+    "tools/generate/look/flutter/test/trial.ts": {
+      "exports": {
+        "GALLERY": {}
+      }
+    },
+    "tools/generate/look/flutter/values.ts": {
+      "exports": {
+        "kindEnum": {}
+      }
+    },
+    "tools/generate/look/svelte/css.ts": {
+      "exports": {
+        "partClass": {},
+        "rootClass": {}
+      }
+    },
+    "tools/generate/run.ts": {
+      "exports": {
+        "REPOSITORY_ROOT": {}
+      }
+    },
+    "tools/generate/tokens.ts": {
+      "exports": {
+        "ROLES": {}
+      },
+      "types": {
+        "TokenType": {},
+        "TokenValue": {}
+      }
+    },
+    "web/gallery/tests/runner/clock.ts": {
+      "exports": {
+        "moves": {}
+      }
+    },
+    "web/gallery/tests/runner/trial/trial.ts": {
+      "exports": {
+        "contract": {}
+      }
+    },
+    "web/gallery/tests/theme-trial.ts": {
+      "exports": {
+        "trial": {}
+      }
+    },
+    "web/svelte/src/behavior/presence.ts": {
+      "types": {
+        "Mover": {}
+      }
+    },
+    "web/svelte/src/shared/exchange.svelte": {
+      "types": {
+        "Passing": {}
+      }
+    },
+    "web/svelte/src/shared/panel.svelte": {
+      "types": {
+        "Closing": {},
+        "PanelMotion": {}
+      }
+    }
+  }
+}

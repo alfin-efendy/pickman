@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
-import { removeSandboxes, runCheck, sandbox } from "../sandbox"
+import { removeSandboxes, ROOT, runCheck, runIn, sandbox } from "../sandbox"
 import { SLOW } from "../slow"
+import type { Share } from "../types"
+import { bunTest } from "./23-web-tests"
 
 afterEach(removeSandboxes)
 
@@ -130,6 +135,54 @@ describe("the check for the tests of TypeScript", () => {
       const ran = runCheck(place(), "web")
       expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 0 })
       expect(ran.text).toContain("note")
+    },
+    SLOW,
+  )
+})
+
+/**
+ * Every test file that Bun reads, for the whole run or for one share. No test is run: none has the
+ * name that is asked for, and the report still names each file with its tests as skipped.
+ */
+function listed(share?: Share): string[] {
+  const folder = mkdtempSync(join(tmpdir(), "pickman-listed-"))
+  try {
+    const report = join(folder, "report.xml")
+    const none = ["-t", "no test has this name", "--reporter=junit", `--reporter-outfile=${report}`]
+    runIn(ROOT, [...bunTest(share), ...none])
+    const named = readFileSync(report, "utf8").matchAll(/<testsuite [^>]*?\bfile="([^"]+)"/g)
+    return [...new Set([...named].map((match) => match[1]!.replaceAll("\\", "/")))].sort()
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+}
+
+describe("the shares of the tests of TypeScript", () => {
+  test(
+    "hold together every test file that the whole run holds, and none twice",
+    () => {
+      const whole = listed()
+      const shares = [1, 2, 3].map((index) => listed({ index, count: 3 }))
+      expect(whole).toContain("tools/check/needs.test.ts")
+      expect(whole).toContain("web/svelte/src/behavior/spring.test.ts")
+      for (const share of shares) expect(share.length).toBeLessThan(whole.length)
+      expect(shares.flat().sort()).toEqual(whole)
+    },
+    SLOW,
+  )
+
+  test(
+    "run only the tests of their own files, and pass with a note when there is none left",
+    () => {
+      const where = place({ "tools/a.test.ts": failing, "tools/b.test.ts": passing })
+      const share = (of: string) => runCheck(where, "--only", "23-web-tests", "--shard", of)
+      const [first, second, third] = [share("1/3"), share("2/3"), share("3/3")]
+      expect({ code: first.code, text: first.text }).toMatchObject({ code: 1 })
+      expect(first.text).toContain('tools/a.test.ts: the test "two and two make five" fails')
+      expect({ code: second.code, text: second.text }).toMatchObject({ code: 0 })
+      expect(second.text).not.toContain("has no test of TypeScript")
+      expect({ code: third.code, text: third.text }).toMatchObject({ code: 0 })
+      expect(third.text).toContain("note  share 3 of 3 has no test of TypeScript")
     },
     SLOW,
   )

@@ -75,7 +75,7 @@ class SettingState extends State<Setting> {
 
 /// What stands in a Popover when a test says nothing else.
 class Controls extends StatelessWidget {
-  const Controls();
+  const Controls({super.key});
 
   @override
   Widget build(BuildContext context) => const Row(

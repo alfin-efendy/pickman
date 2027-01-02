@@ -71,6 +71,22 @@ function mask(source: string, language: Language): Masked {
     strings[index] = whole ? text : undefined
   }
 
+  /** A string in quotes, which Dart also writes with three of them and raw. */
+  const readQuoted = (quote: string) => {
+    const triple = language === "dart" && source.startsWith(quote.repeat(3), at)
+    const raw = language === "dart" && /(^|[^\w$])r$/.test(code.slice(-2))
+    readString(triple ? quote.repeat(3) : quote, {
+      raw,
+      lines: triple,
+      ...(language === "dart" && !raw ? { filled: /^\$\{/ } : {}),
+    })
+  }
+
+  const skipPattern = () => {
+    const pattern = /^\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//.exec(source.slice(at, at + 2000))
+    skipTo(at + (pattern?.[0].length ?? 1))
+  }
+
   /** Reads to the end of the file, or to the brace that ends the code inside a string. */
   const readCode = (inString: boolean) => {
     let depth = 0
@@ -81,19 +97,10 @@ function mask(source: string, language: Language): Masked {
       else if (two === "//" && language !== "css") {
         const end = source.indexOf("\n", at)
         skipTo(end === -1 ? source.length : end)
-      } else if (one === '"' || one === "'") {
-        const triple = language === "dart" && source.startsWith(one.repeat(3), at)
-        const raw = language === "dart" && /(^|[^\w$])r$/.test(code.slice(-2))
-        readString(triple ? one.repeat(3) : one, {
-          raw,
-          lines: triple,
-          ...(language === "dart" && !raw ? { filled: /^\$\{/ } : {}),
-        })
-      } else if (one === "`" && language === "ts") readString("`", { lines: true, filled: /^\$\{/ })
-      else if (one === "/" && language === "ts" && BEFORE_PATTERN.test(code.slice(-20))) {
-        const pattern = /^\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//.exec(source.slice(at, at + 2000))
-        skipTo(at + (pattern?.[0].length ?? 1))
-      } else {
+      } else if (one === '"' || one === "'") readQuoted(one)
+      else if (one === "`" && language === "ts") readString("`", { lines: true, filled: /^\$\{/ })
+      else if (one === "/" && language === "ts" && BEFORE_PATTERN.test(code.slice(-20))) skipPattern()
+      else {
         if (inString && one === "}" && depth === 0) {
           at += 1
           return

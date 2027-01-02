@@ -4,6 +4,7 @@ import { readContract, readGallery } from "../read"
 import type { Contract } from "../types"
 
 /** A value of JSON that a test may change anywhere, also where a sound contract has nothing. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Loose = any
 
 export const PLACE = "trial.json"

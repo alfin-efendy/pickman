@@ -42,8 +42,8 @@ export function trackedOfKind(root: string, endings: string[]): string[] {
   )
 }
 
-/** What a tool says is wrong at one place of one file, by its path from the root. */
-export type Finding = { file: string; at: string; reason: string }
+/** What a tool says is wrong at one place of one file, or of the whole file, by its path from the root. */
+export type Finding = { file: string; at?: string; reason: string }
 
 /** What a tool said: its findings, and as failures whatever it said of no file at all. */
 export type Reading = { findings: Finding[]; failures: Failure[] }
@@ -59,7 +59,7 @@ export function byTracked(root: string, findings: Finding[]): CheckResult {
   const failures = new Map<string, Failure>()
   const loose = new Map<string, Map<string, Failure>>()
   for (const { file, at, reason } of findings) {
-    const failure = { place: `${file}:${at}`, reason }
+    const failure = { place: at === undefined ? file : `${file}:${at}`, reason }
     const key = `${failure.place} ${reason}`
     if (ours.has(file)) failures.set(key, failure)
     else loose.set(file, (loose.get(file) ?? new Map<string, Failure>()).set(key, failure))

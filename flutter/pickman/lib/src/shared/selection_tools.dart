@@ -182,11 +182,11 @@ class SelectionToolsState extends State<SelectionTools> {
   }
 
   @override
-  void didUpdateWidget(SelectionTools before) {
-    super.didUpdateWidget(before);
-    if (!widget.hasFocus && before.hasFocus) leave();
-    if (widget.readOnly != before.readOnly ||
-        widget.isObscured != before.isObscured) {
+  void didUpdateWidget(SelectionTools oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.hasFocus && oldWidget.hasFocus) leave();
+    if (widget.readOnly != oldWidget.readOnly ||
+        widget.isObscured != oldWidget.isObscured) {
       _deeds.turns.leave();
     }
     // The menu of the system needs the keyboard too, which comes back with the next frame when a text is not

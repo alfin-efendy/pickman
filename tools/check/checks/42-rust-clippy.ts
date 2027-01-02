@@ -1,11 +1,13 @@
 // cargo clippy over the whole workspace, every target, with the lints of rust/Cargo.toml.
 // A warning is a failure here, of clippy and of the compiler: the kit denies unwrap and expect
 // outside tests, and forbids unsafe code, so nothing they say may pass unseen. What stands in a
-// file that git does not track is a note.
+// file that git does not track is a note. A second run reads the bodies of the tests, for their
+// complexity alone.
 
 import { join } from "node:path"
 
 import { placeIn } from "../place"
+import { withoutTestMarks } from "../test-bodies"
 import { brokeDownReason, missingReason, start } from "../tool"
 import type { Ran } from "../tool"
 import { byTracked } from "../tracked"
@@ -35,26 +37,41 @@ function findingsOf(ran: Ran, root: string): Finding[] {
   return findings
 }
 
+const CLIPPY = [
+  "cargo",
+  "clippy",
+  "--workspace",
+  "--all-targets",
+  "--keep-going",
+  "--message-format",
+  "short",
+]
+
+const failed = (place: string, reason: string): CheckResult => ({ failures: [{ place, reason }], notes: [] })
+
 export function run(input: CheckInput): CheckResult {
   // Cargo denies the warnings rather than the compiler (`-- -D warnings`): a crate with a warning
   // still compiles that way, so the crates that build on it are read in the same run.
-  const ran = start(
-    [
-      ...["cargo", "clippy", "--workspace", "--all-targets", "--keep-going"],
-      ...["--config", 'build.warnings="deny"', "--message-format", "short"],
-    ],
-    { cwd: join(input.root, "rust") },
-  )
-  if (ran.missing)
-    return { failures: [{ place: "cargo", reason: missingReason("cargo", input.versions.rust) }], notes: [] }
-  if (ran.code === 0) return { failures: [], notes: [] }
+  const ran = start([...CLIPPY, "--config", 'build.warnings="deny"'], { cwd: join(input.root, "rust") })
+  if (ran.missing) return failed("cargo", missingReason("cargo", input.versions.rust))
 
-  const findings = findingsOf(ran, input.root)
-  if (findings.length === 0) {
-    // Cargo gave up before it read a file, over a manifest or a build script, and says why below its
-    // first line.
-    return { failures: [{ place: "cargo clippy", reason: brokeDownReason("cargo clippy", ran) }], notes: [] }
-  }
+  const ofAll = findingsOf(ran, input.root)
+  // Cargo gave up before it read a file, over a manifest or a build script, and says why below its
+  // first line.
+  if (ran.code !== 0 && ofAll.length === 0)
+    return failed("cargo clippy", brokeDownReason("cargo clippy", ran))
+
+  // The copy holds functions that nothing calls, so only what this run says of complexity counts.
+  const copy = withoutTestMarks(input.root)
+  const bodies = start([...CLIPPY, "--target-dir", copy.target], { cwd: copy.workspace })
+  const ofTests = findingsOf(bodies, input.root).filter(({ reason }) =>
+    reason.includes("cognitive complexity"),
+  )
+  if (ran.code === 0 && bodies.code !== 0)
+    return failed("cargo clippy", brokeDownReason("cargo clippy over the bodies of the tests", bodies))
+
+  const findings = [...ofAll, ...ofTests]
+  if (findings.length === 0) return { failures: [], notes: [] }
   const { failures, notes } = byTracked(input.root, findings)
   const errors = ran.text
     .split("\n")

@@ -21,7 +21,8 @@ const { back: _back, ...withoutBack } = own
 
 // Must not compile. tsc, which `bun run check web` runs, fails when the line below does.
 // @ts-expect-error Property 'back' is missing
-export const incomplete: Words = withoutBack
+const incomplete: Words = withoutBack
+void incomplete
 
 describe("the words of the kit", () => {
   test("are the English texts of components.md", () => {

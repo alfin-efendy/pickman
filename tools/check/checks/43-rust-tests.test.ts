@@ -4,7 +4,9 @@ import { join } from "node:path"
 
 import { testNeeding } from "../needs"
 import { pathWithout, removeSandboxes, runCheck, runCheckWith, said, sandbox, trialRust } from "../sandbox"
-import { fromCargoBuild, fromCargoTest } from "./43-rust-tests"
+import { start } from "../tool"
+import type { Share } from "../types"
+import { cargoTests, fromCargoBuild, fromCargoTest, workspaceCrates } from "./43-rust-tests"
 
 afterEach(removeSandboxes)
 
@@ -165,6 +167,137 @@ describe("the check for the tests of Rust", () => {
     expect(ran.code).toBe(1)
     expect(ran.text).toContain("cargo is not on the PATH")
   }, 300_000)
+})
+
+/** Every test that Cargo lists for the whole run or for one share of it, those in the documentation too. */
+function listed(where: string, share?: Share): string[] {
+  return cargoTests(workspaceCrates(where).crates, share)
+    .flatMap((command) => {
+      const ran = start([...command, "--", "--list"], { cwd: join(where, "rust") })
+      expect({ code: ran.code, text: ran.text }).toMatchObject({ code: 0 })
+      return [...ran.out.matchAll(/^(.+): test\r?$/gm)].map((line) => line[1]!)
+    })
+    .sort()
+}
+
+const SWEEPS = [
+  "every_page_comes_to_rest",
+  "every_page_holds_at_twice_the_size",
+  "every_page_that_opens_leaves_nothing_behind",
+]
+
+/** Tests of these names, which pass. */
+const named = (...names: string[]) => names.map((name) => `#[test]\nfn ${name}() {}\n`).join("\n")
+
+/**
+ * The trial workspace with three crates: one with a unit, an integration and a doc test, one that holds the
+ * sweeps as the gallery does, and one that is a program alone, without a library.
+ */
+function threeCrates(): Record<string, string> {
+  const documented = `/// \`\`\`\n/// assert_eq!(trial::two(), 2);\n/// \`\`\`\n${source}`
+  const unit = `\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn a_unit_of_trial() {}\n}\n`
+  const base = trialRust(documented + unit, { test: passing })
+  const manifest = (name: string) => base["rust/crates/trial/Cargo.toml"]!.replace('"trial"', `"${name}"`)
+  return {
+    ...base,
+    "rust/Cargo.toml": base["rust/Cargo.toml"]!.replace(
+      '"crates/trial"',
+      '"crates/trial", "crates/gallery", "crates/tool"',
+    ),
+    "rust/crates/gallery/Cargo.toml": manifest("gallery"),
+    "rust/crates/gallery/src/lib.rs": source,
+    "rust/crates/gallery/tests/it/main.rs": named(...SWEEPS),
+    "rust/crates/tool/Cargo.toml": manifest("tool"),
+    "rust/crates/tool/src/main.rs": `fn main() {}\n\n${named("a_unit_of_the_tool")}`,
+  }
+}
+
+describe("the shares of the tests of Rust", () => {
+  testWithCargo(
+    "hold together every test that the whole run holds, none twice, and each sweep in one of them",
+    () => {
+      const where = place(threeCrates())
+      const whole = listed(where)
+      expect(whole).toEqual(
+        [
+          ...SWEEPS,
+          "a_unit_of_the_tool",
+          "crates/trial/src/lib.rs - two (line 1)",
+          "tests::a_unit_of_trial",
+          "two_is_two",
+        ].sort(),
+      )
+      const shares = [1, 2].map((index) => listed(where, { index, count: 2 }))
+      for (const share of shares) expect(share.length).toBeLessThan(whole.length)
+      expect(shares.flat().sort()).toEqual(whole)
+      // All sweeps are tests of one program, so one share holds them all.
+      expect(shares.map((share) => share.filter((name) => SWEEPS.includes(name)).length).sort()).toEqual([
+        0, 3,
+      ])
+    },
+    300_000,
+  )
+
+  const share = (where: string, of: string) => runCheck(where, "--only", "43-rust-tests", "--shard", of)
+
+  testWithCargo(
+    "the share that needs a crate that does not compile fails and names the error, and the other passes",
+    () => {
+      // By their names, "other" is dealt to the first share and "trial" to the second.
+      const where = place({
+        ...twoCrates(passing, ""),
+        "rust/crates/other/src/lib.rs": 'pub fn two() -> i32 {\n    "two"\n}\n',
+      })
+      const [first, second] = [share(where, "1/2"), share(where, "2/2")]
+      expect(first.code).toBe(1)
+      expect(first.text).toMatch(
+        /could not compile `other` .*rust\/crates\/other\/src\/lib\.rs:2:5: mismatched types/,
+      )
+      expect({ code: second.code, text: second.text }).toMatchObject({ code: 0 })
+    },
+    300_000,
+  )
+
+  testWithCargo(
+    "the share that holds a failing test fails with its crate and its file, and the other passes",
+    () => {
+      const second = failing.replace("two_is_three", "two_is_four").replaceAll("trial::", "other::")
+      const where = place(twoCrates(passing, second))
+      const [first, other] = [share(where, "1/2"), share(where, "2/2")]
+      expect(first.code).toBe(1)
+      expect(first.text).toContain(
+        "rust/crates/other/tests/it/main.rs:5:5: the test two_is_four of other fails",
+      )
+      expect({ code: other.code, text: other.text }).toMatchObject({ code: 0 })
+    },
+    300_000,
+  )
+
+  testWithCargo(
+    "a share of a program without a library passes, and one without a crate passes with a note",
+    () => {
+      const where = place(threeCrates())
+      // By their names: gallery, tool, trial. So the second of three shares holds the program alone.
+      const program = share(where, "2/3")
+      expect({ code: program.code, text: program.text }).toMatchObject({ code: 0 })
+      expect(program.text).not.toContain("has no crate")
+      const idle = share(where, "4/4")
+      expect({ code: idle.code, text: idle.text }).toMatchObject({ code: 0 })
+      expect(idle.text).toContain("note  share 4 of 4 has no crate")
+    },
+    300_000,
+  )
+
+  testWithCargo(
+    "a share of a workspace that Cargo cannot read fails and says why",
+    () => {
+      const where = place({ ...trialRust(source), "rust/Cargo.toml": "[workspace\n" })
+      const ran = share(where, "2/2")
+      expect(ran.code).toBe(1)
+      expect(ran.text).toContain("cargo metadata ended with 101")
+    },
+    300_000,
+  )
 })
 
 describe("what cargo test writes of what it cannot build", () => {

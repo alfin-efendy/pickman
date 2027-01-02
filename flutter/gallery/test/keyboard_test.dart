@@ -42,8 +42,9 @@ void main() {
       for (final GalleryExample(name: example) in page.examples) {
         final field = fieldIn(example);
         // The Input in a disabled Field does not say so itself.
-        if (example.startsWith('disabled') || field.evaluate().isEmpty)
+        if (example.startsWith('disabled') || field.evaluate().isEmpty) {
           continue;
+        }
         // As low in the window as it gets.
         await Scrollable.ensureVisible(tester.element(field), alignment: 1);
         await tester.pumpAndSettle();

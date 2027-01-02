@@ -148,36 +148,36 @@ export function eventsOf(contract: Contract): { own: string[]; carried: string[]
 
 export const listed = (names: Iterable<string>): string => [...names].join(", ") || "none"
 
+type Expected = (value: unknown, option: Option, options: Options) => string | undefined
+
+const isText = (value: unknown): value is string => typeof value === "string"
+const text: Expected = (value) => (isText(value) ? undefined : "a text")
+
+/** For each type of option, what a value that is not null has to be, or nothing when it is that. */
+const EXPECTED: Record<Option["type"], Expected> = {
+  boolean: (value) => (typeof value === "boolean" ? undefined : "true or false"),
+  number: (value) => (typeof value === "number" ? undefined : "a number"),
+  enum: (value, option) =>
+    isText(value) && option.values?.includes(value) ? undefined : `one of ${listed(option.values ?? [])}`,
+  string: text,
+  icon: text,
+  target: text,
+  entry: (value, _, options) => {
+    const several = options["multiple"]?.type === "boolean"
+    const list = Array.isArray(value) && value.every(isText)
+    return isText(value) || (several && list) ? undefined : several ? "a text or a list of texts" : "a text"
+  },
+  list: (value) => (Array.isArray(value) ? undefined : "a list"),
+  group: (value) => (isObject(value) ? undefined : "an object"),
+  event: () => "no value, because it is an event",
+  content: () => undefined,
+}
+
 /** What a value of JSON has to be for an option, or nothing when it is that. */
 function expectedFor(option: Option, value: unknown, options: Options): string | undefined {
   // null takes back what a step has set. An option that is required always has a value.
   if (value === null) return option.required === true ? "a value, because it is required" : undefined
-  const isText = typeof value === "string"
-  switch (option.type) {
-    case "boolean":
-      return typeof value === "boolean" ? undefined : "true or false"
-    case "number":
-      return typeof value === "number" ? undefined : "a number"
-    case "enum":
-      return isText && option.values?.includes(value) ? undefined : `one of ${listed(option.values ?? [])}`
-    case "string":
-    case "icon":
-    case "target":
-      return isText ? undefined : "a text"
-    case "entry": {
-      const several = options["multiple"]?.type === "boolean"
-      const list = Array.isArray(value) && value.every((one) => typeof one === "string")
-      return isText || (several && list) ? undefined : several ? "a text or a list of texts" : "a text"
-    }
-    case "list":
-      return Array.isArray(value) ? undefined : "a list"
-    case "group":
-      return isObject(value) ? undefined : "an object"
-    case "event":
-      return "no value, because it is an event"
-    case "content":
-      return undefined
-  }
+  return EXPECTED[option.type](value, option, options)
 }
 
 /** Where a value stands: its contract, the platforms that read it, and who hears what is wrong. */

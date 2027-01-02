@@ -32,10 +32,9 @@ class PanelScene {
     required this.window,
     required this.screen,
     required this.presence,
-    required StackedPanel panel,
-    required PanelFocus focus,
-  }) : _panel = panel,
-       _focus = focus;
+    required this._panel,
+    required this._focus,
+  });
 
   /// Where the trigger stands now, wherever the page has scrolled it.
   final Rect trigger;
@@ -459,8 +458,9 @@ class _PanelState extends State<Panel>
       },
     );
     panelStack.goDown(event, this, isOutside: !isWithin);
-    if (event.kind == PointerDeviceKind.mouse && _isOnGround(hit))
+    if (event.kind == PointerDeviceKind.mouse && _isOnGround(hit)) {
       _pressGround();
+    }
   }
 
   /// Whether a press meets the panel itself first, and no control in it, no Label and nothing that lies above it.

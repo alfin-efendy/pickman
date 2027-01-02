@@ -1,5 +1,11 @@
+// The behaviour layer compares texts with it on every platform. Of Flutter, only tests do so until a component
+// that searches, such as Combobox, is built.
+// ignore_for_file: unused-files
+
 import 'letters_table.dart';
 
+// For the components that search, which are to come.
+// ignore: unused-code
 /// The text in lower case and without the accents of Latin letters, as two texts are compared.
 String fold(String text) {
   final folded = StringBuffer();

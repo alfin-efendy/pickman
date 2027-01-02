@@ -333,7 +333,7 @@ describe("bun run check", () => {
     () => {
       const root = copy()
       const whole = runCheck(root)
-      expect(whole.text).toContain("no failure in 3 checks of 4 parts")
+      expect(whole.text).toContain("no failure in 3 checks of 5 parts")
       expect(whole.code).toBe(0)
       for (const platform of PLATFORMS) {
         const page = FILES.page[platform]

@@ -1,0 +1,293 @@
+# Whether what the repository holds is safe to use, and "Security Gate", which gives the one answer. Plan says
+# which jobs a run needs (tools/ci/plan.ts), and the gate asks whether each of them passed, as in ci.yml.
+#
+# A scanner that read nothing finds nothing. So each job that starts a scanner asks whether it names what it was
+# given, and ends its log with the command line and the version of its tool when it fails
+# (tools/security/scanner.sh). CodeQL is not started so, but by its own action.
+# No version of a tool stands in this folder. versions.json has them, with the SHA-256 of each scanner.
+
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Saturday at 01:30 UTC, because an advisory is also published about what main holds already.
+  schedule:
+    - cron: "30 1 * * 6"
+  workflow_dispatch:
+
+# A newer run of a branch cancels the older one. The event is part of the name, so that a push to main does
+# not cancel the run of Saturday: the push may leave out what Saturday reads.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      # Every commit: a push may bring several, and what they change is read from the commit before them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - &bun
+        name: Install Bun of versions.json
+        run: bash tools/pictures/setup-linux.sh bun
+
+      - name: Decide which jobs run
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          PRIVATE: ${{ github.event.repository.private }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          . tools/pictures/linux-env.sh
+          # A pull request is checked out as its merge. It has a commit before it too, which is another one.
+          case "$EVENT" in
+          pull_request) base='HEAD^1' merge='HEAD^2' ;;
+          push) base="$BEFORE" merge=HEAD ;;
+          *) base='' merge='' ;;
+          esac
+          # Without the paths, Plan selects everything. Both paths of a moved file count.
+          changed=()
+          if [ -n "$base" ] && git rev-parse --quiet --verify "$merge" >/dev/null &&
+            git -c core.quotePath=false diff --no-renames --name-only "$base" HEAD -- >"$RUNNER_TEMP/changed"; then
+            changed=(--changed "$RUNNER_TEMP/changed")
+          fi
+          plan="$(bun tools/ci/plan.ts --workflow security --event "$EVENT" --private "$PRIVATE" "${changed[@]}")"
+          echo "plan=$plan" >>"$GITHUB_OUTPUT"
+
+  dependencies:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.dependencies.run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install OSV-Scanner and cargo-deny of versions.json
+        id: scanners
+        run: |
+          . tools/security/scanner.sh
+          install_scanner osv-scanner
+          install_scanner cargo-deny
+          # cargo-deny asks Cargo for the crates.
+          rust="$(jq -r .rust versions.json)"
+          rustup toolchain install "$rust" --profile minimal --no-self-update
+          # It counts more than the channel of rust/rust-toolchain.toml.
+          echo "RUSTUP_TOOLCHAIN=$rust" >>"$GITHUB_ENV"
+
+      - name: No dependency has a known vulnerability
+        run: |
+          . tools/security/scanner.sh
+          locks=(bun.lock flutter/gallery/pubspec.lock rust/Cargo.lock)
+          scan osv-scanner scan source --config osv-scanner.toml "${locks[@]/#/--lockfile=}"
+          for lock in "${locks[@]}"; do
+            has_read "$lock" "/$lock file and found [1-9]"
+          done
+
+      # Also when the step before it failed, so that one run tells everything.
+      - name: Every crate has an allowed licence, comes from crates.io and is not yanked
+        if: ${{ !cancelled() && steps.scanners.outcome == 'success' }}
+        run: |
+          . tools/security/scanner.sh
+          # The check of yanked versions is a part of `advisories`. What that says of a vulnerability is allowed
+          # here, because OSV-Scanner reads the advisories. A crate that is not in the index fails, because
+          # nobody can say then whether it is yanked.
+          scan cargo-deny --log-level info --manifest-path rust/Cargo.toml --locked --config rust/deny.toml \
+            check --hide-inclusion-graph --allow vulnerability --allow notice \
+            --deny index-failure --deny index-cache-load-failure licenses sources advisories
+          has_read rust/Cargo.toml 'gathering crates for rust/Cargo\.toml'
+          has_read rust/Cargo.toml 'gathered [1-9][0-9]* crates'
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # Every commit: a secret that a later commit takes away is still in the history.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install Gitleaks of versions.json
+        id: scanner
+        run: |
+          . tools/security/scanner.sh
+          install_scanner gitleaks
+
+      # --verbose names the place of a finding, and --redact hides its value. Gitleaks colours a
+      # log too, and then also prints the text around that value, where another secret may stand in clear.
+      - name: No file holds a secret
+        run: |
+          . tools/security/scanner.sh
+          scan gitleaks dir --no-banner --no-color --redact --verbose --config .gitleaks.toml .
+          has_read "the files" 'scanned ~[1-9][0-9]* bytes'
+
+      # Also when a file holds one, so that one run tells everything.
+      - name: No commit holds a secret
+        if: ${{ !cancelled() && steps.scanner.outcome == 'success' }}
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          . tools/security/scanner.sh
+          # A pull request is checked out as its merge, and adds what its base does not have. Every other run
+          # reads the whole history, as does a pull request without that merge.
+          commits=HEAD
+          if [ "$EVENT" = pull_request ] && git rev-parse --quiet --verify 'HEAD^2' >/dev/null; then
+            commits='HEAD^1..HEAD'
+          fi
+          # git shows nothing of a merge unless it is asked for what the merge itself changed.
+          scan gitleaks git --no-banner --no-color --redact --verbose --config .gitleaks.toml \
+            --log-opts="--remerge-diff $commits" .
+          # Gitleaks counts only the commits that add a line. One that takes a file away or moves it is none.
+          added="$(git log --remerge-diff --format= --numstat "$commits" -- | awk '{ n += $1 } END { print n + 0 }')" ||
+            added=unknown
+          if [ "$added" = 0 ]; then
+            echo "No commit of $commits adds a line, so there is nothing for Gitleaks to read."
+          else
+            has_read "a commit of $commits" '[1-9][0-9]* commits scanned'
+          fi
+
+  workflows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - *checkout
+
+      - name: Install zizmor and actionlint of versions.json
+        id: scanners
+        run: |
+          . tools/security/scanner.sh
+          install_scanner zizmor
+          install_scanner actionlint
+
+      # Where there is no workflow file, the pattern itself is the name that the scanner does not say.
+      - name: No workflow is unsafe
+        run: |
+          . tools/security/scanner.sh
+          scan zizmor --offline .github/workflows
+          for file in .github/workflows/*.y*ml; do
+            has_read "$file" "completed $file\$"
+          done
+
+      - name: Every workflow is written as GitHub reads it
+        if: ${{ !cancelled() && steps.scanners.outcome == 'success' }}
+        run: |
+          . tools/security/scanner.sh
+          # Without the shellcheck and the pyflakes of the image, whose versions versions.json does not have.
+          scan actionlint -verbose -shellcheck= -pyflakes=
+          for file in .github/workflows/*.y*ml; do
+            has_read "$file" "Found total [0-9]+ errors in .* for $file\$"
+          done
+
+  semgrep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # Every commit: Semgrep compares a pull request with its base by the history that both have.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # The licence of the rules does not let anybody pass them on, so they are loaded when it runs, and none
+      # stands in this repository. Rules that cannot be loaded end Semgrep with a code that fails the job.
+      - name: No unsafe code is new
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          . tools/security/scanner.sh
+          # The output is JSON, of which scanner.sh prints no code: what is found may be a secret.
+          options=(--json --metrics=off --disable-version-check --include '*.ts' --include '*.rs'
+            --config p/default --config p/typescript --config p/rust
+            # A regular expression that is made of a value is found far more often than it does harm.
+            --exclude-rule javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp)
+          # Only a pull request fails for a finding, and only for one that its base does not have. Every other
+          # run lists all of them.
+          if [ "$EVENT" != pull_request ]; then
+            scan semgrep scan "${options[@]}"
+            has_read TypeScript '^ +ts +[1-9][0-9]* +[1-9]'
+            has_read Rust '^ +rust +[1-9][0-9]* +[1-9]'
+            exit
+          fi
+          # The merge that is checked out has its base before it. The base that the event names may be behind
+          # that one, and is taken only where there is no merge.
+          if git rev-parse --quiet --verify 'HEAD^2' >/dev/null; then
+            base="$(git rev-parse 'HEAD^1')"
+          else
+            base="$BASE"
+            git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --quiet --no-tags origin "$base"
+          fi
+          scan semgrep scan "${options[@]}" --baseline-commit "$base" --error
+          has_read "its rules" 'with [1-9][0-9]* Code rules'
+          # It reads the files that changed. It leaves out folders of tests, so a change of those alone, or of
+          # no code, gives it nothing to read.
+          changed="$(git diff --name-only --diff-filter=AMR "$base" HEAD -- '*.ts' '*.rs' \
+            ':(exclude,glob)**/test/**' ':(exclude,glob)**/tests/**')"
+          if [ -n "$changed" ]; then
+            has_read "the change" '^Ran [1-9][0-9]* rules on [1-9]'
+          fi
+
+  # GitHub runs CodeQL free of charge for a public repository only, so Plan selects it once this one is. What
+  # a finding of it blocks is settled by a ruleset, which only a public repository can have.
+  codeql:
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).jobs.codeql.run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # It sends what it found to the code scanning of GitHub. No other job writes anything.
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, rust, actions]
+    steps:
+      - *checkout
+
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+
+  gate:
+    name: Security Gate
+    needs: [plan, dependencies, secrets, workflows, semgrep, codeql]
+    # Also when a job failed or was cancelled: a gate that is skipped says nothing.
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *bun
+
+      - name: Every job that had to run has passed
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          . tools/pictures/linux-env.sh
+          bun tools/ci/gate.ts --plan "$PLAN" --results "$RESULTS"

@@ -87,6 +87,8 @@ Widget popover({bool? open, ValueChanged<bool>? onOpenChange}) => PmPopover(
 /// Is heard by whoever registers it, again and again.
 void _hear() {}
 
+// A test file, whose names nothing imports: the private type reaches nobody.
+// ignore: library_private_types_in_public_api
 Mount opening(VoidCallback Function(_OpeningState state) opened) =>
     (options, _) => _Opening(options['open'] == true, opened);
 

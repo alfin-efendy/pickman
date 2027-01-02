@@ -16,6 +16,8 @@ void report(String place, String message) {
   }
 }
 
+// Only tests call it: an application has nothing to forget.
+// ignore: unused-code
 /// Lets every place report again, so that one test does not silence the next.
 @visibleForTesting
 void forgetReports() => _reported.clear();

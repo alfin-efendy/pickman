@@ -53,6 +53,8 @@ import TextsInAForm from "./texts-in-a-form.svelte"
 import WhileHeld from "./while-held.svelte"
 import WithALabel from "./with-a-label.svelte"
 
+// `any`, because each composition has properties of its own, and no one type takes them all.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const compositions: { [name: string]: Component<any> } = {
   "a-field": AField,
   "a-group": AGroup,

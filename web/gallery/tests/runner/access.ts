@@ -7,10 +7,6 @@
 import type { CDPSession, Page } from "@playwright/test"
 
 import type { AccessTree, Contract } from "../../../../tools/contracts/types"
-import type { Stage } from "./page"
-
-/** The page of the runner puts it there. */
-declare const stage: Stage
 
 /** What a screen reader gets of one element. What it does not get at all is undefined. */
 export type Access = { [key in keyof AccessTree as key]: AccessTree[key] | undefined }

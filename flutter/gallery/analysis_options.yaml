@@ -1,0 +1,10 @@
+# What flutter analyze holds this package to, beside the types: 32-flutter-analyze.ts fails for each finding.
+# The folders that are left out are written by Flutter itself when they are missing.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - windows/**

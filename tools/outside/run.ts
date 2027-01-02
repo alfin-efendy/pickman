@@ -30,7 +30,9 @@ function run(asked: Asked, outside: string): string[] {
   try {
     rmSync(outside, { recursive: true, force: true })
   } catch (error) {
-    throw new Error(`${outside} cannot be emptied. Is one of its applications open? ${reasonOf(error)}`)
+    throw new Error(`${outside} cannot be emptied. Is one of its applications open? ${reasonOf(error)}`, {
+      cause: error,
+    })
   }
   mkdirSync(outside, { recursive: true })
   console.log(`The packages of version ${source.version}, from ${asked.version ? source.svelte : ROOT}`)

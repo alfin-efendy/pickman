@@ -29,6 +29,8 @@ function written(change: (design: string) => void = () => {}): Map<string, strin
 }
 
 /** Changes one file of the design folder as JSON. */
+// A file of the design as JSON, which a test changes at any depth.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const edit = (design: string, file: string, change: (json: { [key: string]: any }) => void) => {
   const json = JSON.parse(bytes(join(design, file)))
   change(json)

@@ -1,0 +1,23 @@
+# The advisories that OSV-Scanner lets pass in the job Dependencies of .github/workflows/security.yml. This is
+# the only list of them: cargo-deny fails for none. Each has its id, the reason, and the date on which
+# somebody looks at it again. After that date it fails.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0192"
+effectiveUntil = 2027-07-01
+reason = "ttf-parser is unmaintained, and no vulnerability of it is known. winit draws the frame of a window on Wayland with it, so a new version of winit has to replace it."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+effectiveUntil = 2027-07-01
+reason = "zvariant went into zbus 6, and no vulnerability of this version is known. AccessKit, which egui uses for screen readers on Linux, still takes zbus 5."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+effectiveUntil = 2027-07-01
+reason = "zbus_names went into zbus 6, and no vulnerability of it is known. It comes with zbus 5, which AccessKit still takes."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+effectiveUntil = 2027-07-01
+reason = "zvariant_derive went into zbus 6, and no vulnerability of it is known. It comes with zvariant, which AccessKit still takes."

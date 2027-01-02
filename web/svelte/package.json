@@ -28,6 +28,6 @@
     }
   },
   "peerDependencies": {
-    "svelte": "^5.46.4"
+    "svelte": "^5.55.7"
   }
 }

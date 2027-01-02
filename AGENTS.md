@@ -15,7 +15,10 @@ Bun is the only JavaScript runtime. Every command runs from the root of the repo
 |---|---|
 | `bun install` | installs what the checks need; nothing reaches a user of the kit |
 | `bun run generate` | turns `design/` into the generated files of every platform, and prints the path of each file that changed |
-| `bun run check [design\|web\|flutter\|rust]` | the one entrance for every check: formatting, types, layers, contracts, generated files, vectors, cases and pictures |
+| `bun run check [design\|web\|flutter\|rust\|quality]` | the one entrance for every check: formatting, types, layers, contracts, generated files, vectors, cases and pictures |
+| `bun run check --only <check>` | runs one check, named as its file in `tools/check/checks/` without `.ts` |
+| `bun run check --only <check> --shard <i>/<n>` | runs one of `n` shares of a check that can be split |
+| `bun run check [part…] --join <folder>` | puts the records of the shares together and runs the checks that read them |
 | `bun run gallery <web\|flutter\|egui> [page]` | opens a gallery at a page |
 | `bun run pictures <web\|flutter\|egui> [page]` | makes the pictures of a platform and compares them with the accepted ones |
 | `bun run compare` | one HTML page with all three platforms side by side |
@@ -37,16 +40,46 @@ Per platform: `cargo build`, `cargo clippy --workspace --all-targets` and `cargo
 `flutter/pickman` and `flutter/gallery`. Flutter is not on the PATH of every shell; add it before a
 `flutter` or `dart` command.
 
+Two tools of the gates do not come with `bun install`: jscpd and cargo-shear. `bun tools/quality/install.ts`
+installs them in the versions of the group `tools` of `versions.json`, compares each download with its
+SHA-256 and says the version of each. They stand below `~/.local/share/pickman/`, on Windows below
+`%LOCALAPPDATA%\pickman\`, and below `PICKMAN` where that is set, each in a folder of its version. A check
+finds one with `toolPath(name, versions)` of that file, so the PATH need not change.
+
 ## The check
 
-`bun run check` runs the parts `design`, `web`, `flutter` and `rust`, and lists every failure with
-its place and its reason. A missing tool is a failure too. With a part behind it, it runs that part
-only. It ends with 0 when nothing failed, with 1 and the list when something did, and with 2 when
-it was asked for something that is no part.
+`bun run check` runs the parts `design`, `web`, `flutter`, `rust` and `quality`, and lists every
+failure with its place and its reason. A missing tool is a failure too. Beside each check stand the
+seconds from its start to its end. With a part behind it, it runs that part only, and with
+`--only <check>` that one check, such as `--only 21-web-format`. A part without a check says so.
+`--only` stands alone, without a part, because a check belongs to one already. The command ends with
+0 when nothing failed, with 1 and the list when something did, and with 2 when it was asked for
+something that is no part and no check, for `--only` beside a part or `--join`, for a share that is
+none or a check that cannot be split, or for a folder that is not there.
+
+`--only <check> --shard <i>/<n>` runs the share `i` of `n`, counted from 1. Each test belongs to exactly
+one share, and a share without a test passes with a note. A check that can be split exports
+`splits = true` and is given `share`; `23-web-tests` and `24-web-browser` are two. A share takes away what an earlier run
+wrote below `build/`, as the whole check does, so whoever runs several shares in one checkout copies
+`build/cases/` and `build/sweeps/` away after each.
+
+`--join <folder>` merges those copies and runs the checks that read them, which export
+`records = "reads"`; a check that writes them exports `records = "writes"`. With parts named, it runs
+the checks of those parts only. The folder holds one folder for each share, of any name, with `cases/`
+and `sweeps/` in it as they stood below `build/`:
+
+```text
+<folder>/<share>/cases/<platform>/…
+<folder>/<share>/sweeps/<platform>/…
+```
+
+The join takes away `build/cases/` and `build/sweeps/` and writes the merged records there. A case that
+no share recorded fails, and of two results of one case the failed one counts. It needs Bun and the
+repository, and no browser, Flutter or Rust.
 
 - A check is one file in `tools/check/checks/` that exports `part` and `run()`, and is found by
-  its folder. `run()` is given `{ root, versions }` (`CheckInput` in `tools/check/types.ts`) and
-  gives `{ failures: [{ place, reason }], notes: [text] }`. A note is printed under its part and
+  its folder. `run()` is given `{ root, versions }` (`CheckInput` in `tools/check/types.ts`), with
+  `share` beside them for one share, and gives `{ failures: [{ place, reason }], notes: [text] }`. A note is printed under its part and
   changes no exit code. The checks of a part run in the order of their file names, so the numbers
   in front of their names are the order: versions first, then formatting, types and tests.
 - `versions.json` holds the exact version of every tool: Bun, Flutter with its Dart, Rust,
@@ -66,8 +99,10 @@ it was asked for something that is no part.
 - A test or a hook without a limit of its own may take 60 s, by `tools/check/limit.ts`, and a browser test
   120 s, by `playwright.config.ts`. A test that starts a slow tool passes `SLOW` from `tools/check/slow.ts`.
 - A test that calls a tool which may be missing is written with `testNeeding("flutter")` from
-  `tools/check/needs.ts`. Without the tool it shows as skipped, under a name that says which one is
-  missing.
+  `tools/check/needs.ts`, and one that needs a package below `node_modules` with `testNeedingPackage`. Without
+  it the test shows as skipped, under a name that says what is missing. With `PICKMAN_EVERY_TOOL=1` in the
+  environment it fails instead, so a machine that has to have everything sets that; any other value changes
+  nothing. A test for another system or another browser skips itself, also there.
 - The tests of a check run against a copy of the repository with one fault in it, never against
   this checkout. `tools/check/sandbox.ts` makes such a copy; it leaves `*.test.ts` out, so that
   `bun test` inside a copy can never start `bun run check` again.
@@ -80,6 +115,68 @@ it was asked for something that is no part.
 - `bun run pictures`, `bun run compare` and `bun run release` each start one file in
   `tools/commands/`, named after the command, exporting `start(args)`, which gives the exit code.
   `bun run gallery <platform>` starts `open(page, choices)` in `tools/gallery/<platform>.ts`.
+
+## The part quality
+
+The part `quality` holds the gates on how the code is written. A gate is one check in `tools/check/checks/`, from
+`50` to `59`, that exports `part = "quality"`. It reads the product code: every tracked source file except
+generated files, which `.gitattributes` marks, tests, and what stands below `docs/` and `design/`. Galleries and
+`tools/` are product code. A test is a file in a folder `test`, `tests` or `integration_test`, or one called
+`*.test.ts`, `*.spec.ts`, `*_test.dart` or `*-of-a-test.ts`. `productCode(root, endings)` in
+`tools/quality/product.ts` gives these files, and a gate asks it rather than choosing them by itself.
+
+`51-quality-typescript.ts` reads the TypeScript with `bun lint`, which comes with Bun. It fails for an error or a
+warning of its default rules in every tracked file of TypeScript or JavaScript that is not generated, tests
+included, and for a function of the product code with a cyclomatic complexity above 20. No rule that needs types
+runs, and no `.svelte` file is read. A finding is accepted by a comment above its line that switches off that one
+rule, `// eslint-disable-next-line <rule>`, with the reason above it; a comment that switches off nothing fails
+too.
+
+`50-quality-duplicates.ts` fails for a copy of at least 5 lines and 70 tokens in the product code of TypeScript,
+Svelte, Dart or Rust, and names its places. The two numbers stand in `.jscpd.json`. `.jscpd-baseline.json` names
+the copies that were there before, by what they say and at how many places: every run of 30 tokens at those
+places, without comments, as a hash. So lines added above one, a changed comment, or another name or folder of
+its file change nothing, and a copy or one of its places that somebody takes away fails nothing. A third place of
+a recorded copy is a new one, and so is a recorded copy that grows or changes. It also fails when jscpd read no
+file of one of the four languages, because a wrong setting would then let every copy pass.
+
+Two gates read Dart with dart_code_linter, a development dependency of both Flutter packages, over every folder of
+Dart product code at once. `52-quality-dart-complexity.ts` fails for a function with a cyclomatic complexity above
+20. It counts with the parts of that tool, by `tools/quality/dart-complexity.dart`, because the tool's own reports keep
+one function to a name in a file. `53-quality-dart-unused.ts` fails for a file that no product code
+imports and for a declaration at the top of a file that no product code uses; a test is no such use, and what
+`pickman.dart` exports, by its `show` and `hide`, is. Such a finding is accepted by a comment with the reason:
+`// ignore: cyclomatic-complexity` above a function, `// ignore: unused-code` above a declaration, and above its
+`///` comment when it has one, and `// ignore_for_file: unused-files` in a file, whose imports then count as no
+use either. The lints of Dart are flutter_lints, named by `analysis_options.yaml` in both packages, and
+`32-flutter-analyze.ts` reads them.
+
+A finding is mended: what stands twice is written once. When that would do harm, it is accepted with a reason,
+in a comment beside the code, or in the configuration where the tool has no comment. Only the baselines of
+jscpd, which the gate writes, and of knip hold entries without one, and **a new entry in a baseline is explained in the
+pull request**. For a copy, `bun tools/check/checks/50-quality-duplicates.ts --update-baseline` writes the
+baseline again; never change it by hand.
+
+`54-quality-unused.ts` runs knip, and fails for a file, an export, a type or a dependency of TypeScript and Svelte
+that nothing uses. knip reads the tests too, so what only a test uses is used, and also a test can hold what is
+unused. `knip.ts` says what it reads: a folder whose files are found by their names is an entry, so a new check or
+writer needs no line there, what `@pickman/svelte` exports is public, and the files that `.gitattributes` marks as
+generated are not reported. A false alarm is settled in `knip.ts`, with its reason. The findings that were there
+before stand in `.knip-suppressions.json`, which `bun x knip --suppress-all` writes; never change it by hand. It
+records whatever stands unused at that moment, so read its diff. An entry whose finding is gone fails nothing.
+
+jscpd has to be installed, by `bun tools/quality/install.ts` as under "Commands". Without it the gate fails and
+names that command, and a test that needs it, written with `testNeeding("jscpd")`, is skipped.
+
+For Rust, `55-quality-rust-unused.ts` runs cargo-shear over the workspace, tests included. It fails for a crate
+that a manifest names and no code uses, and for a Rust file that no module names; an empty file that a module
+names stays. It changes nothing, and it needs cargo-shear as the gate for copies needs jscpd. An accepted
+finding stands in `[package.metadata.cargo-shear]` of its manifest, with the reason in a comment. Complexity is
+Clippy's: `42-rust-clippy.ts` fails for a function with a cognitive complexity above 15, the number in
+`rust/clippy.toml`. Clippy measures no function marked `#[test]`, so the check reads the workspace a second time,
+from a copy below `rust/target/test-bodies/` in which each such mark is `#[cfg(test)]`. A test that stays above the
+limit is marked with `#[allow(clippy::cognitive_complexity)]` and the reason in a comment; the first run refuses an
+`#[expect]` there, which it never sees fulfilled.
 
 ## A component is complete
 
@@ -124,6 +221,7 @@ for everybody, so look at them first.
 - `wsl -d my-ubuntu -- bash tools/pictures/setup-linux.sh` installs the versions of `versions.json`
   there. Run it again when that file changes. Everything stays below `~/.local/share/pickman`, and
   `. tools/pictures/linux-env.sh` puts it on the PATH of a shell. Removing that folder removes it all.
+  Behind it, `bun`, `flutter` and `browsers` name what to install, and Bun comes with each of the other two.
 - To install a browser for Playwright on Windows, set `PLAYWRIGHT_SKIP_BROWSER_GC=1`: without it,
   Playwright removes browsers that other projects on the machine may use.
 
@@ -374,19 +472,103 @@ Cargo.toml     pickman-egui = { git = "https://github.com/alfin-efendy/pickman.g
 
 ## GitHub
 
-`check.yml` runs `bun run check` on Linux for each pull request and for `main`, `pictures-egui.yml` runs
-`bun run check rust` on Windows for `main`, and `ios.yml` runs the cases of Flutter in an iPhone when somebody
-starts it. A push to another branch starts nothing. `tools/repository/workflows.test.ts` reads the three files.
+`ci.yml` runs the checks for each pull request, for `main` and when somebody starts it, in jobs that run side
+by side, and ends in the job "CI Gate". `pictures-egui.yml` runs `bun run check rust` on Windows for `main`,
+and `ios.yml` runs the cases of Flutter in an iPhone when somebody starts it. `security.yml` looks for what is
+unsafe and ends in the job "Security Gate". A push to another branch starts nothing.
+`tools/repository/workflows.test.ts` reads the four files.
+
+| Job | What it runs |
+|---|---|
+| Plan | `tools/ci/plan.ts`: which jobs the run needs, and in how many shares |
+| `static` | the parts `design` and `quality`, and of every platform the versions, formatting, types, layers and options |
+| `tools` | `20-web-versions` and `23-web-tests` |
+| `browser` | `24-web-browser` |
+| `flutter` | `33-flutter-tests` |
+| `rust` | `42-rust-clippy` and `43-rust-tests` |
+| `pictures` | `26-web-pictures` and `35-flutter-pictures` |
+| `pictures-egui` | `45-rust-pictures`, on Windows, for pull requests once the repository is public |
+| `rest` | the checks that no job takes; only while there are any |
+| CI Gate | `tools/ci/gate.ts`: every job that had to run has passed; then the join of the records |
+
+- `tools/ci/jobs.json` gives each check its job, and each job its number of shares while the repository is
+  private and once it is public. A check that it does not name runs in `rest`.
+- A pull request that changes only `docs/specs/` runs the part `design` alone, and one that changes only one
+  of `web/`, `flutter/` or `rust/` besides runs the static checks, the tool tests and the jobs of that platform.
+  A file in a folder `contracts/` or `mockups/` of a spec selects everything, as every other change does.
+- A push to `main` runs `static` and builds the Rust workspace with its tests, and no test. It saves the
+  caches of the tools and of that build, which every other run reads and does not save.
+- A run that is started by hand runs everything. Such a run on `main` is the complete check that a release
+  waits for.
+- CI Gate is green only when every job that had to run passed and the join found every case: each share that
+  writes records offers them, and the gate runs `bun run check <parts> --join` on all of them together.
+- A job that fails ends its log with the `bun run check --only <check>` command that repeats each check that
+  failed, with its share.
+- Every job that runs a check sets `PICKMAN_EVERY_TOOL=1`, so that a test whose tool is missing fails.
+
+`security.yml` runs for each pull request, for `main`, every Saturday at 01:30 UTC and when somebody starts it:
+
+| Job | What it runs |
+|---|---|
+| Plan | `tools/ci/plan.ts --workflow security`: whether the dependencies are scanned, and whether CodeQL runs |
+| `dependencies` | OSV-Scanner for the three lock files, and cargo-deny for the licences, the sources and the yanked versions of the crates |
+| `secrets` | Gitleaks for every file, and for the commits that a pull request adds; in every other run for the whole history |
+| `workflows` | zizmor and actionlint for every workflow file |
+| `semgrep` | Semgrep for TypeScript and Rust; it has no rules for Dart or Svelte |
+| `codeql` | CodeQL for TypeScript, Rust and the workflows, once the repository is public |
+| Security Gate | `tools/ci/gate.ts`: every job that had to run has passed |
+
+- A pull request and a push scan the dependencies only when they change a lock file, a package manifest,
+  `osv-scanner.toml`, `rust/deny.toml` or `security.yml`. So a new advisory blocks no change that has nothing
+  to do with it. Saturday and a run by hand always scan them.
+- A published vulnerability fails. Raise the version. Only when no mended one exists, accept it in
+  `osv-scanner.toml`: `id`, a `reason` that says why it does no harm here, and `effectiveUntil`, the date on
+  which somebody looks at it again, six months ahead. After that date it fails, and is then mended or
+  accepted anew.
+- That file is the only list of accepted advisories, because cargo-deny fails for none. The licences that a
+  crate may have stand in `rust/deny.toml`.
+- `secrets` and `workflows` run every time. The log of Gitleaks names the file, the line and the commit of a
+  secret, and never its value. A secret that a later commit takes away still fails: take it back where it was
+  given out, and take the commit out of the branch.
+- A finding of Gitleaks that is no secret is accepted in `.gitleaks.toml`, with its rule, its value, its one
+  file and a `description` that says why. `secrets.test.ts` refuses an entry that reaches further.
+- `semgrep` runs every time. In a pull request it fails only for a finding that the base does not have. For
+  `main`, on Saturday and by hand it lists every finding and passes. A finding that does no harm is accepted
+  in the code: a comment `nosemgrep: <id of the rule>` on its line or the line before it, beside the reason.
+  It reads `*.ts` and `*.rs` only. Its log names the file, the line and the rule of a finding, and never the
+  code or the message of the rule, which may quote it: a finding may be a secret, and anybody can read the log.
+- The rules of Semgrep may not be passed on, so the repository holds none: the job loads `p/default`,
+  `p/typescript` and `p/rust` when it runs, and fails when it cannot. It leaves out
+  `detect-non-literal-regexp`. Its image comes from `versions.json`, by its digest.
+- `codeql` is skipped while the repository is private, and Security Gate accepts that only then. It alone has
+  a permission of its own, `security-events: write`, and an action outside `actions/`, `github/codeql-action`.
+  What a finding of it blocks is settled by a ruleset of the public repository.
+- A scanner that read nothing fails its job: `tools/security/scanner.sh` asks whether it names what it was
+  given. The same file downloads a scanner and compares it with the SHA-256 in `versions.json`.
+- A job that fails ends its log with the command line and the version of its tool. Any machine with that tool
+  repeats it in the root of the repository. `codeql` has no command line to print.
+
+For all workflows:
 
 - No version stands in a workflow: a tool gets its own from `versions.json`, and an action stands there by its
   commit. Every job has a time limit, because all of them share a free allowance of $12 a month.
 - When a picture is new or differs, the run fails and offers `new`, `accepted` and `difference` as a
-  download, `pictures` or `pictures-egui`.
+  download: `pictures-from-<job>-<share>` from `ci.yml`, `pictures-egui` from `pictures-egui.yml`.
 - The check has to pass on Linux without Node. `tools/patches/` holds one patch for that: TypeScript asks Bun
   for something that only Node has. `bun install` puts it in place. After a new version of TypeScript, make it
   again with `bun patch typescript`: `dependencies.test.ts` fails while the two versions differ. Without the
   patch, `22-web-types.test.ts` fails too, but only on Linux and only where there is no Node.
-- Where there is a Node, Bun starts `tsc`, `svelte-check`, Prettier and Playwright with it. So `check.yml`
-  takes the one of the runner away first.
+- Where there is a Node, Bun starts `tsc`, `svelte-check`, Prettier and Playwright with it. So every job of
+  `ci.yml` that runs a check takes the one of the runner away first.
 - A workflow takes `GITHUB_ACTIONS` out of the environment of the check, because Bun then writes the names of
   the test files in another way than `23-web-tests.ts` reads them.
+- `.github/dependabot.yml` opens no pull request for a mere update while the repository is private. GitHub
+  mends no vulnerability of a Bun package by a pull request, and raises no alert for an action that stands
+  by its commit, so both are raised by hand too. `tools/repository/dependabot.test.ts` reads the file.
+- Dependabot leaves out four packages of Bun. They are raised by hand, in `package.json` and `bun.lock` and
+  with what has to change with each:
+  - `svelte`: `svelte.newest` in `versions.json`;
+  - `svelte-oldest`: `svelte.oldest` in `versions.json`, and `peerDependencies` in `web/svelte/package.json`;
+  - `@playwright/test`: `playwright` and the revisions of `browsers` in `versions.json`. A new browser may
+    draw other pictures;
+  - `typescript`: the patch in `tools/patches/`, as above.

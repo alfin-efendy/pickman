@@ -29,6 +29,9 @@ export async function make(pages: string[], folder: string, scale: number): Prom
     // Bun refuses to start what it cannot find.
     if (!existsSync(GALLERY)) throw error
     const versions = (await Bun.file(join(ROOT, "versions.json")).json()) as { flutter: string }
+    // Without the caught error: `bun run compare` shows the last error that this process prints, and Bun
+    // would print the cause after this one.
+    // eslint-disable-next-line preserve-caught-error
     throw new Error(missingReason("Flutter", versions.flutter))
   }
   const code = await ran.exited

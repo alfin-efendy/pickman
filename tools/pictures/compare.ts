@@ -154,6 +154,7 @@ async function putInPlace(work: string, build: string): Promise<void> {
       if (turn === 25) {
         throw new Error(
           `${build} cannot be replaced; is one of its pictures open? ${error instanceof Error ? error.message : error}`,
+          { cause: error },
         )
       }
       await Bun.sleep(200)
@@ -231,15 +232,28 @@ async function makeAndCompare(
     findings.push({ picture, what: "differs", why: found.why, content })
   }
   // The other pages are not compared, but no run says that all is well beside a broken picture.
-  for (const picture of everyAccepted.filter((one) => !were.includes(one))) {
-    const old = readFileSync(join(root, accepted, picture))
-    const read = tryToRead(old)
-    if (!("why" in read)) continue
-    lay(before, picture, old)
-    const why = `the accepted picture of another page cannot be read: ${read.why}`
-    findings.push({ picture, what: "unreadable", why })
-  }
+  const others = everyAccepted.filter((one) => !were.includes(one))
+  const broken = brokenAmong(others, join(root, ...accepted.split("/")), (picture, content) =>
+    lay(before, picture, content),
+  )
+  findings.push(...broken)
   return { made: now.length, findings }
+}
+
+/** The accepted pictures of other pages, in `folder`, that cannot be read. Each is laid beside the rest. */
+function brokenAmong(
+  pictures: string[],
+  folder: string,
+  lay: (picture: string, content: Uint8Array) => void,
+): Finding[] {
+  return pictures.flatMap((picture): Finding[] => {
+    const old = readFileSync(join(folder, picture))
+    const read = tryToRead(old)
+    if (!("why" in read)) return []
+    lay(picture, old)
+    const why = `the accepted picture of another page cannot be read: ${read.why}`
+    return [{ picture, what: "unreadable", why }]
+  })
 }
 
 /** A picture, or why its file is none. */

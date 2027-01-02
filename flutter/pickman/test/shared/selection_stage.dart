@@ -59,8 +59,9 @@ extension Tools on WidgetTester {
     final all = handles;
     var near = Offset.zero & (view.physicalSize / view.devicePixelRatio);
     // Further away there is none, and a press costs some time.
-    if (all.length == 2)
+    if (all.length == 2) {
       near = near.intersect(all[isStart ? 0 : 1].inflate(40));
+    }
     Rect? reach;
     var points = 0;
     double first(double edge) => (edge / step).floor() * step + step / 2;

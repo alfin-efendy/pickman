@@ -371,8 +371,9 @@ class _EditableFieldState extends State<EditableField>
   void _disconnect(EditableTextState editable) {
     // Ask the editor that holds it, not the field that is about to replace its options.
     if (editable.widget.readOnly &&
-        defaultTargetPlatform != TargetPlatform.macOS)
+        defaultTargetPlatform != TargetPlatform.macOS) {
       return;
+    }
     TextInput.attach(editable, editable.textInputConfiguration).close();
   }
 

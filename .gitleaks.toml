@@ -1,0 +1,12 @@
+# The findings that Gitleaks lets pass in the job Secrets of .github/workflows/security.yml. Each names one
+# rule, one value in one file, and the reason. Never put a real secret here: take it back where it was given out.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The name of a key of the keyboard, which a trial of the steps presses. It stands beside the word key, as a secret would."
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^rust/gallery/tests/it/trials/steps\.rs$''']
+regexes = ['''^Shift\+ArrowLeft$''']
