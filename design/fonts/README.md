@@ -51,3 +51,5 @@ rm -r /tmp/pickman-fonts
 On Windows the folder is `Scripts` instead of `bin`. The command downloads the two archives, refuses
 one whose SHA-256 is not the one in `originals.json`, and writes the same bytes each time, so
 `git status` shows nothing afterwards. With a folder behind it, it takes the archives from there.
+
+Trial 1 of three in a row, which measures the time of the gates.
