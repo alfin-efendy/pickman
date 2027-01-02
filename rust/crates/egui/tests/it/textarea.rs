@@ -101,7 +101,11 @@ fn with_command(key: Key) -> Event {
         physical_key: None,
         pressed: true,
         repeat: false,
-        modifiers: Modifiers::CTRL | Modifiers::COMMAND,
+        modifiers: if cfg!(target_os = "macos") {
+            Modifiers::MAC_CMD | Modifiers::COMMAND
+        } else {
+            Modifiers::CTRL | Modifiers::COMMAND
+        },
     }
 }
 
@@ -131,7 +135,12 @@ fn a_pasted_text_shows_its_end_and_the_keys_bring_the_start_back() {
     let control = stage.part("control");
     assert_eq!(control.height(), 184.0);
     assert_near(row(&stage, 19).bottom(), control.bottom() - PADDING, 0.01);
-    stage.frame(0.0, vec![with_command(Key::Home)]);
+    let to_start = if cfg!(target_os = "macos") {
+        Key::ArrowUp
+    } else {
+        Key::Home
+    };
+    stage.frame(0.0, vec![with_command(to_start)]);
     assert_near(row(&stage, 0).top(), control.top() + PADDING, 0.01);
 }
 
