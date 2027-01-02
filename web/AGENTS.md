@@ -287,6 +287,8 @@ uses it.
     one frame later. A trigger that a rule makes invisible by `visibility` alone is always found that late.
   - A press into an `<iframe>` is only heard as the focus that the page loses to it. So it closes nothing when that frame
     had the focus already, and a script that gives a frame the focus closes the panel.
+  - Option and Tab on a Mac close a panel only when something else on the page gets the focus. Where nothing follows,
+    Chromium tells the same as when Alt and Tab lead to another window, and then the panel has to stay.
   - A scroll bar that lies over the content and takes no room cannot be told from the content, nor one in a closed shadow
     root in which the panel does not stand. A press there is one outside.
 - `scroll-bars.spec.ts` runs with scroll bars that take room. Playwright hides them in all other tests.

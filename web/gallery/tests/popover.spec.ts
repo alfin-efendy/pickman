@@ -1082,6 +1082,56 @@ test.describe("the focus", () => {
     })
   })
 
+  // On a Mac, Safari goes to links and buttons with Option and Tab. Chromium moves the focus with it too.
+  for (const [name, wanted] of [
+    ["Alt+Tab", "after"],
+    ["Alt+Shift+Tab", "control"],
+  ] as const)
+    test(`goes out of the panel with ${name} on a Mac, and closes it`, async ({ open, browserName }) => {
+      test.skip(
+        process.platform !== "darwin" || browserName === "firefox",
+        "no such key moves the focus here",
+      )
+      await open("a-popover", { window: WINDOW, with: {} }, async (page) => {
+        await byKey(page)
+        if (wanted === "after") {
+          await key(page, name)
+          expect(await focusedPart(page)).toBe("second")
+          expect(await events(page)).toEqual([["onPress", true]])
+        }
+        await key(page, name)
+        expect(await focusedPart(page)).toBe(wanted)
+        await settle(page)
+        expect(await focusedPart(page)).toBe(wanted)
+        expect(await isThere(page)).toBe(false)
+        expect(await events(page)).toEqual([
+          ["onPress", true],
+          ["onPress", false],
+        ])
+      })
+    })
+
+  for (const [where, isOpen] of [
+    ["elsewhere on the page", false],
+    ["to another window", true],
+  ] as const)
+    test(`${isOpen ? "leaves the panel open" : "closes the panel"} when Alt and Tab lead ${where}`, async ({
+      open,
+    }) => {
+      await open("a-popover", { window: WINDOW, with: {} }, async (page) => {
+        await byKey(page)
+        // Not every system moves the focus with these keys, so a script does what the browser would do.
+        await page.evaluate((isOpen) => {
+          const first = stage.partCalled("first") as HTMLElement
+          first.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", altKey: true, bubbles: true }))
+          if (isOpen) first.blur()
+          else (stage.partCalled("after") as HTMLElement).focus()
+        }, isOpen)
+        await settle(page)
+        expect(await isThere(page)).toBe(isOpen)
+      })
+    })
+
   test("closes the panel with Tab also where nothing follows", async ({ open }) => {
     await open("a-popover", { window: WINDOW, with: { isLast: true, inside: "text" } }, async (page) => {
       await byKey(page)
