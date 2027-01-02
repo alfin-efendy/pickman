@@ -40,3 +40,6 @@ export function curveSlopeAt(points: Cubic, share: number): number {
   const across = growth(points[0], points[2], u)
   return across > 1e-6 ? growth(points[1], points[3], u) / across : 0
 }
+
+/** A trial of the gate: nothing uses it. */
+export const unusedTrial = (share: number): number => share * 2
