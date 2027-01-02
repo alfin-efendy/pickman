@@ -59,9 +59,9 @@ none or a check that cannot be split, or for a folder that is not there.
 
 `--only <check> --shard <i>/<n>` runs the share `i` of `n`, counted from 1. Each test belongs to exactly
 one share, and a share without a test passes with a note. A check that can be split exports
-`splits = true` and is given `share`; `23-web-tests` and `24-web-browser` are two. A share takes away what an earlier run
-wrote below `build/`, as the whole check does, so whoever runs several shares in one checkout copies
-`build/cases/` and `build/sweeps/` away after each.
+`splits = true` and is given `share`. There are four: `23-web-tests`, `24-web-browser`, `33-flutter-tests` and
+`43-rust-tests`. A share takes away what an earlier run wrote below `build/`, as the whole check does, so
+whoever runs several shares in one checkout copies `build/cases/` and `build/sweeps/` away after each.
 
 `--join <folder>` merges those copies and runs the checks that read them, which export
 `records = "reads"`; a check that writes them exports `records = "writes"`. With parts named, it runs
@@ -335,8 +335,10 @@ themselves use.
 - No colour, type, spacing, radius or duration value stands in the code of a component: it
   comes from a token or from the component's contract. When one is missing, that is a question
   about the design, not a value to invent.
-- Nothing is published to a registry. Every package is marked "All rights reserved" and
-  publishing is switched off.
+- Nothing is published to a registry, and publishing is switched off in every package. The kit is
+  under the MIT licence, whose text stands in the nine `LICENSE` files. `package.json` and
+  `Cargo.toml` of a package that holds the fonts say `MIT AND OFL-1.1`, because the fonts have a
+  licence of their own.
 
 ## The point that a step strikes
 
@@ -454,7 +456,7 @@ list. It ends with 1 when that is more than the spec allows.
   3 GB. It stays, so that the applications can be opened, and the next run empties it. Pub and Cargo also keep
   what they took from a tag in their own caches.
 
-How an application writes the packages of a tag of this private repository:
+How an application writes the packages of a tag of this repository:
 
 ```text
 package.json   "@pickman/svelte": "git+ssh://git@github.com/alfin-efendy/pickman.git#svelte-v0.1.0"
@@ -462,16 +464,18 @@ pubspec.yaml   pickman: { git: { url: "https://github.com/alfin-efendy/pickman.g
 Cargo.toml     pickman-egui = { git = "https://github.com/alfin-efendy/pickman.git", tag = "v0.1.0" }
 ```
 
-- Bun needs the address with `git+ssh`. For one with `https` or `github:` it asks GitHub for an archive,
-  without the sign-in of git, and a private repository answers 404. This one it gives to git, which tries
-  https first and then ssh.
-- git has to know the user without asking. `gh auth setup-git` sees to that. Without a sign-in the command
-  ends with the reason and opens no window. An ssh that git is told to use, as in `core.sshCommand`, stays
-  the one that is used. Cargo takes the sign-in of git with `CARGO_NET_GIT_FETCH_WITH_CLI=true`, which the
-  command sets.
-- A trial tag is made by `bun run release 0.0.1-try` on the `main` of a throwaway clone. When a tag is not on
-  GitHub, `--from github` prints a line that pushes it alone and one that deletes it again. Run the first in
-  that clone. Only the user runs either.
+- Nobody needs a sign-in for them, because the repository is public. A commit of it was taken so by Bun, Pub
+  and Cargo. No tag stands on GitHub yet.
+- Bun also takes `github:alfin-efendy/pickman#…` or an address with `https`, and then asks GitHub for an
+  archive, without the sign-in of git. The address with `git+ssh` it gives to git, which tries https first and
+  then ssh. The command writes that one, which works for a private repository too.
+- Where git needs a sign-in all the same, it has to know the user without asking, as after
+  `gh auth setup-git`. Else the command ends with the reason and opens no window. An ssh that git is told to
+  use, as in `core.sshCommand`, stays the one that is used. Cargo takes the sign-in of git with
+  `CARGO_NET_GIT_FETCH_WITH_CLI=true`, which the command sets.
+- A trial tag is made by `bun run release 0.0.1-try` on the `main` of a throwaway clone. Keep it there: on
+  GitHub a ruleset lets nobody change or delete a tag `v*` or `svelte-v*`. When the tag of a version is not
+  on GitHub, `--from github` prints a line that pushes it alone. Only the user runs it.
 
 ## GitHub
 
@@ -484,18 +488,18 @@ unsafe and ends in the job "Security Gate". A push to another branch starts noth
 | Job | What it runs |
 |---|---|
 | Plan | `tools/ci/plan.ts`: which jobs the run needs, and in how many shares |
-| `static` | the parts `design` and `quality`, and of every platform the versions, formatting, types, layers and options |
+| `static` | the parts `design` and `quality`; of every platform the formatting and the layers; the types of the web and Flutter, the options of the web and Rust, and the versions of Flutter and Rust |
 | `tools` | `20-web-versions` and `23-web-tests` |
 | `browser` | `24-web-browser` |
 | `flutter` | `33-flutter-tests` |
 | `rust` | `42-rust-clippy` and `43-rust-tests` |
 | `pictures` | `26-web-pictures` and `35-flutter-pictures` |
-| `pictures-egui` | `45-rust-pictures`, on Windows, for pull requests once the repository is public |
+| `pictures-egui` | `45-rust-pictures`, on Windows, for pull requests and runs by hand, while the repository is public |
 | `rest` | the checks that no job takes; only while there are any |
 | CI Gate | `tools/ci/gate.ts`: every job that had to run has passed; then the join of the records |
 
-- `tools/ci/jobs.json` gives each check its job, and each job its number of shares while the repository is
-  private and once it is public. A check that it does not name runs in `rest`.
+- `tools/ci/jobs.json` gives each check its job. A job that is split has two numbers of shares there: one for
+  a public repository, as this one is, and one for a private one. A check that it does not name runs in `rest`.
 - A pull request that changes only `docs/specs/` runs the part `design` alone, and one that changes only one
   of `web/`, `flutter/` or `rust/` besides runs the static checks, the tool tests and the jobs of that platform.
   A file in a folder `contracts/` or `mockups/` of a spec selects everything, as every other change does.
@@ -518,7 +522,7 @@ unsafe and ends in the job "Security Gate". A push to another branch starts noth
 | `secrets` | Gitleaks for every file, and for the commits that a pull request adds; in every other run for the whole history |
 | `workflows` | zizmor and actionlint for every workflow file |
 | `semgrep` | Semgrep for TypeScript and Rust; it has no rules for Dart or Svelte |
-| `codeql` | CodeQL for TypeScript, Rust and the workflows, once the repository is public |
+| `codeql` | CodeQL for TypeScript, Rust and the workflows, while the repository is public |
 | Security Gate | `tools/ci/gate.ts`: every job that had to run has passed |
 
 - A pull request and a push scan the dependencies only when they change a lock file, a package manifest,
@@ -545,7 +549,7 @@ unsafe and ends in the job "Security Gate". A push to another branch starts noth
   `detect-non-literal-regexp`. Its image comes from `versions.json`, by its digest.
 - `codeql` is skipped while the repository is private, and Security Gate accepts that only then. It alone has
   a permission of its own, `security-events: write`, and an action outside `actions/`, `github/codeql-action`.
-  What a finding of it blocks is settled by a ruleset of the public repository.
+  A ruleset settles what a finding of it blocks: an error, and a security alert that is high or critical.
 - A scanner that read nothing fails its job: `tools/security/scanner.sh` asks whether it names what it was
   given. The same file downloads a scanner and compares it with the SHA-256 in `versions.json`.
 - A job that fails ends its log with the command line and the version of its tool. Any machine with that tool
@@ -554,7 +558,8 @@ unsafe and ends in the job "Security Gate". A push to another branch starts noth
 For all workflows:
 
 - No version stands in a workflow: a tool gets its own from `versions.json`, and an action stands there by its
-  commit. Every job has a time limit, because all of them share a free allowance of $12 a month.
+  commit. Every job has a time limit, because all repositories of the account share 20 jobs at once, and one
+  that hangs takes the place of another.
 - When a picture is new or differs, the run fails and offers `new`, `accepted` and `difference` as a
   download: `pictures-from-<job>-<share>` from `ci.yml`, `pictures-egui` from `pictures-egui.yml`.
 - The check has to pass on Linux without Node. `tools/patches/` holds one patch for that: TypeScript asks Bun
@@ -565,13 +570,16 @@ For all workflows:
   `ci.yml` that runs a check takes the one of the runner away first.
 - A workflow takes `GITHUB_ACTIONS` out of the environment of the check, because Bun then writes the names of
   the test files in another way than `23-web-tests.ts` reads them.
-- `.github/dependabot.yml` opens no pull request for a mere update while the repository is private. GitHub
-  mends no vulnerability of a Bun package by a pull request, and raises no alert for an action that stands
-  by its commit, so both are raised by hand too. `tools/repository/dependabot.test.ts` reads the file.
+- `.github/dependabot.yml` asks for new versions each Saturday, with at most 5 open pull requests for each
+  ecosystem. A new version has to be 7 days old, but a mended vulnerability does not wait. GitHub mends no
+  vulnerability of a Bun package by a pull request, and raises no alert for an action that stands by its
+  commit. So raise both by hand when Saturday is too late. `tools/repository/dependabot.test.ts` reads the file.
 - Dependabot leaves out four packages of Bun. They are raised by hand, in `package.json` and `bun.lock` and
   with what has to change with each:
   - `svelte`: `svelte.newest` in `versions.json`;
-  - `svelte-oldest`: `svelte.oldest` in `versions.json`, and `peerDependencies` in `web/svelte/package.json`;
+  - `svelte-oldest`: `svelte.oldest` in `versions.json`, `peerDependencies` in `web/svelte/package.json`, the
+    version in `README.md`, and the one that `packages.test.ts` and `dependencies.test.ts` in `tools/repository/`
+    ask for;
   - `@playwright/test`: `playwright` and the revisions of `browsers` in `versions.json`. A new browser may
     draw other pictures;
   - `typescript`: the patch in `tools/patches/`, as above.

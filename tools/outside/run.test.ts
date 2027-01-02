@@ -117,26 +117,24 @@ describe("with --from github", () => {
   const lines = (text: string) => text.split(/\r?\n/).filter((line) => line.startsWith("git push "))
 
   test(
-    "a tag that is not there comes with a line that pushes it alone, and one that deletes it",
+    "a tag that is not there comes with a line that pushes it alone, and says that it stays there",
     async () => {
       const ran = await command(["svelte-v0.0.1-try", "--from", "github"], redirected)
       expect(ran.code).toBe(1)
       expect(ran.err).toContain("the tag svelte-v0.0.1-try is not on GitHub")
-      const [push, remove, ...more] = lines(ran.err) as [string, string]
+      expect(ran.err).toContain("nobody can delete it")
+      const [push, ...more] = lines(ran.err) as [string]
       expect(more).toEqual([])
 
-      const asked = async (line: string, ...options: string[]) => {
-        // Whatever the line says, git reaches nothing but folders of this machine.
-        const onlyHere = { GIT_ALLOW_PROTOCOL: "file" }
-        const said = await run([...line.split(" "), ...options], redirected, source, onlyHere)
-        return { code: said.code, refs: said.out.match(/\S*:refs\/\S+/g) }
-      }
+      // Whatever the line says, git reaches nothing but folders of this machine.
+      const onlyHere = { GIT_ALLOW_PROTOCOL: "file" }
+      const dry = [...push.split(" "), "--dry-run", "--porcelain"]
+      const said = await run(dry, redirected, source, onlyHere)
       const tag = "refs/tags/svelte-v0.0.1-try"
-      expect(await asked(push, "--dry-run", "--porcelain")).toEqual({ code: 0, refs: [`${tag}:${tag}`] })
-      // Now for real, to the folder that stands in for GitHub, so that there is something to delete.
-      expect(await asked(push, "--porcelain")).toMatchObject({ code: 0 })
-      expect(await asked(remove, "--porcelain")).toEqual({ code: 0, refs: [`:${tag}`] })
-      expect((await run(["git", "-C", standIn, "tag"])).out).toBe("")
+      expect({ code: said.code, refs: said.out.match(/\S*:refs\/\S+/g) }).toEqual({
+        code: 0,
+        refs: [`${tag}:${tag}`],
+      })
     },
     SLOW,
   )
@@ -170,6 +168,7 @@ describe("with --from github", () => {
         expect(ran.code).toBe(1)
         expect(ran.err).toContain("git cannot read https://github.com/alfin-efendy/pickman.git")
         expect(ran.err).toContain("gh auth setup-git")
+        expect(ran.err).not.toContain("private")
         expect(lines(ran.err)).toEqual([])
       } finally {
         await server.stop(true)

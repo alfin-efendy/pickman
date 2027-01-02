@@ -1,6 +1,6 @@
 # Every case of Flutter in an iPhone of the simulator. Nothing else here can run iOS. It starts by hand
-# alone, before a release: the free allowance holds about 193 minutes of macOS a month and pays for the
-# other two workflows as well.
+# alone, before a release: `flutter test` runs the same cases for each pull request that can change Flutter,
+# and all repositories of the account share 5 jobs of macOS at once.
 
 name: ios
 

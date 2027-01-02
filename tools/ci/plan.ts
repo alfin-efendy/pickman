@@ -60,7 +60,7 @@ function onPush(name: string, job: Job, facts: Facts, checks: Known[]): Planned 
 }
 
 function onChange(name: string, job: Job, facts: Facts, checks: Known[]): Planned {
-  // Windows minutes cost twice as much, so egui draws for a pull request only once they are free.
+  // In a private repository a minute of Windows costs twice one of Linux. In a public one both are free.
   if (name === "pictures-egui" && facts.private) return OFF
   const parts = partsOf(facts)
   const everyCheck = EVERY_CODE.includes(name) && parts.includes("quality")

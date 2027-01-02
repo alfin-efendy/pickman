@@ -71,8 +71,8 @@ function tagsOnGitHub(root: string): string[] {
   const ran = git(root, "ls-remote", "--tags", "--refs", GITHUB)
   if (ran.code === 0) return [...ran.out.matchAll(/\trefs\/tags\/(\S+)/g)].map(([, tag]) => tag as string)
   throw new Error(`${brokeDownReason(`git cannot read ${GITHUB}. git ls-remote`, ran)}
-The repository is private, so git has to know who you are without asking. \`gh auth setup-git\` lets it
-use the sign-in of the GitHub command line; so does any other sign-in that git keeps for github.com.`)
+The repository is open to everybody. Where git asks for a sign-in all the same, it has to have one already:
+\`gh auth setup-git\` lets it use that of the GitHub command line, and any other that git keeps works too.`)
 }
 
 const named = (tags: string[]) =>
@@ -91,8 +91,7 @@ export function find(root: string, { version, onlySvelte, github }: Asked): Sour
     const refs = missing.map((tag) => `refs/tags/${tag}`).join(" ")
     throw new Error(`${named(missing)} not on GitHub. In a checkout that has ${tags.length === 1 ? "it" : "them"}, this pushes nothing else:
 git push ${GITHUB} ${refs}
-And this takes away again what was only a trial:
-git push ${GITHUB} --delete ${refs}`)
+Do not push a trial: a ruleset of GitHub keeps what is pushed there as the tag of a version, and nobody can delete it.`)
   }
   if (missing.length > 0) {
     throw new Error(`${named(missing)} not in this repository. \`bun run release ${version}\` makes the tags of a version, \

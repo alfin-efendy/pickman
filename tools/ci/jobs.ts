@@ -1,6 +1,6 @@
-// jobs.json: the job of each check, by its name or its part, and into how many shares a job is split while
-// the repository is private and once it is public. A job without `shares` has one. A check that no job takes
-// runs in the job rest. The checks that read records stand in no job: they belong to the join of the gate.
+// jobs.json: the job of each check, by its name or its part, and into how many shares a job is split, in a
+// private repository and in a public one. A job without `shares` has one. A check that no job takes runs in
+// the job rest. The checks that read records stand in no job: they belong to the join of the gate.
 
 import { readFileSync } from "node:fs"
 import { join } from "node:path"

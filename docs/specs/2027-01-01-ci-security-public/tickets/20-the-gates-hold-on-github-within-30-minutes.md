@@ -2,7 +2,7 @@
 id: ci-security-public/20
 type: task
 title: "The gates hold on GitHub within 30 minutes"
-status: ready-for-agent
+status: done
 blocked_by: [04, 05, 12, 15, 16, 17, 18]
 covers: [R13, SC1, SC2, SC3, SC4]
 areas: [ci/shares]

@@ -2,7 +2,7 @@
 id: ci-security-public/19
 type: task
 title: "The settings on GitHub fit the gates"
-status: ready-for-agent
+status: done
 blocked_by: [12, 13]
 covers: [R31]
 areas: [github/settings]
