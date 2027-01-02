@@ -25,6 +25,9 @@ const HERE =
     ? { platform: "egui", accepted: "rust/gallery/pictures", part: "rust", check: "45-rust-pictures.ts" }
     : { platform: "web", accepted: "web/gallery/pictures", part: "web", check: "26-web-pictures.ts" }
 
+/** Of a test that makes pictures. Those of no platform belong to a Mac, so nothing is made there. */
+const testHere = test.skipIf(process.platform === "darwin")
+
 /** The trial platform with one colour of its eight numbers changed by one. */
 const CHANGED = {
   ...TWO,
@@ -71,7 +74,7 @@ function filesOf(where: string, folder: string): string[] {
 const colorOf = (where: string, path: string) => [...decode(readFileSync(join(where, path))).data.slice(0, 3)]
 
 describe("bun run pictures", () => {
-  test(
+  testHere(
     "names each picture that is new, ends with exit code 1 and accepts nothing by itself",
     () => {
       const where = place()
@@ -83,7 +86,7 @@ describe("bun run pictures", () => {
     SLOW,
   )
 
-  test(
+  testHere(
     "after --accept the new pictures are the accepted ones, in scale 1, and the next run ends with 0",
     () => {
       const where = place()
@@ -101,7 +104,7 @@ describe("bun run pictures", () => {
     SLOW,
   )
 
-  test(
+  testHere(
     "names the one picture whose colour changed, and lays the new, the accepted and the difference down",
     () => {
       const where = place()
@@ -122,7 +125,7 @@ describe("bun run pictures", () => {
     SLOW,
   )
 
-  test(
+  testHere(
     "a picture without an example is left over, and --accept deletes it and takes the changed ones in",
     () => {
       const where = place()
@@ -141,7 +144,7 @@ describe("bun run pictures", () => {
     SLOW,
   )
 
-  test(
+  testHere(
     "with a page behind it, the pictures of the other pages stay out of it",
     () => {
       const where = place()
@@ -157,7 +160,7 @@ describe("bun run pictures", () => {
     SLOW,
   )
 
-  test(
+  testHere(
     "a page the gallery does not have is named, and is no success",
     () => {
       const ran = pictures(place(), "nowhere")
@@ -167,7 +170,7 @@ describe("bun run pictures", () => {
     SLOW,
   )
 
-  test(
+  testHere(
     "a run that breaks down leaves the accepted pictures as they were, also with --accept",
     () => {
       const where = place()
@@ -182,7 +185,7 @@ describe("bun run pictures", () => {
     SLOW,
   )
 
-  test(
+  testHere(
     "a platform that makes no picture at all fails, so --accept never empties the accepted ones",
     () => {
       const where = place()
@@ -194,7 +197,7 @@ describe("bun run pictures", () => {
     SLOW,
   )
 
-  test(
+  testHere(
     "a picture under another name than <page>/<example>.<mode>.png is refused",
     () => {
       const ran = pictures(place(trialPlatform({ "First Box": TWO["first-box"] })), "--accept")
@@ -204,7 +207,7 @@ describe("bun run pictures", () => {
     SLOW,
   )
 
-  test(
+  testHere(
     "a new picture that cannot be read is refused by its name, beside the others, and nothing is accepted",
     () => {
       const where = place()
@@ -226,7 +229,7 @@ describe("bun run pictures", () => {
     SLOW,
   )
 
-  test(
+  testHere(
     "an accepted picture that cannot be read is named, also when only another page is asked for",
     () => {
       const where = place()
@@ -257,13 +260,13 @@ describe("bun run pictures", () => {
     SLOW,
   )
 
-  test(
+  testHere(
     "a second run in the same checkout waits for the first, and both make their pictures",
     () => twoInOneCheckout(HERE.platform),
     SLOW,
   )
 
-  test(
+  testHere(
     "bun run check waits for the command in the same checkout, and then compares its own pictures",
     async () => {
       const where = copyWith(HERE.platform, trialPlatform(TWO), [HERE.check])

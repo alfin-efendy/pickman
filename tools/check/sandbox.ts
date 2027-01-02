@@ -11,6 +11,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -59,7 +60,8 @@ const copy = (from: string, to: string, tests = false) => {
 }
 
 export function sandbox(options: SandboxOptions = {}): string {
-  const place = mkdtempSync(join(tmpdir(), options.name ?? "pickman-check-"))
+  // The temporary folder of macOS is a link, and a command in the copy names the place that it leads to.
+  const place = mkdtempSync(join(realpathSync(tmpdir()), options.name ?? "pickman-check-"))
   places.push(place)
 
   // The settings of the repository, so that a tool in a copy reads what it reads here. Not

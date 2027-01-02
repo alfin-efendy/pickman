@@ -854,7 +854,8 @@ void main() {
       'finger changes nothing', (tester) async {
     await tester.pumpWidget(app(const Single(value: 'system')));
     await tester.pumpAndSettle();
-    final text = tester.getRect(find.text('Light').first);
+    // Without the edge of the letters, where a mix of two colours may look like a third one.
+    final text = tester.getRect(find.text('Light').first).deflate(5);
     await hoverOver(tester, text.center, kind: PointerDeviceKind.touch);
     await tester.pumpAndSettle();
     expect(

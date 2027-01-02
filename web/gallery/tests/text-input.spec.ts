@@ -7,7 +7,18 @@ import { alphaToByte, contrast, over, type Rgb } from "../../svelte/src/behavior
 import { pixelsOf, rgbOf } from "./controls/pixels"
 import { contracts, kitBundle } from "./runner/kit-test"
 import { withStage } from "./runner/runner"
-import { boxOf, colorOf, draw, events, expect, set, settle, styleOf, test } from "./controls/controls"
+import {
+  boxOf,
+  colorOf,
+  draw,
+  events,
+  expect,
+  LINE_END,
+  set,
+  settle,
+  styleOf,
+  test,
+} from "./controls/controls"
 
 const field = (page: Page) => page.locator('[data-part="control"]')
 
@@ -138,7 +149,7 @@ test("another text of the application during a composition is whole, and submits
 }) => {
   await open("Input", { with: { label: "Name", value: "ab" } }, async (page) => {
     await field(page).focus()
-    await page.keyboard.press("End")
+    await page.keyboard.press(LINE_END)
     const method = await inputMethod(page)
     await method.compose("か")
     await set(page, { value: "a😀" })
@@ -243,6 +254,8 @@ test("a text that is dragged to another place in the field is told", async ({ op
     await page.mouse.dblclick(left + 30, top + 20)
     await page.mouse.move(left + 30, top + 20)
     await page.mouse.down()
+    // On a Mac, Chromium drags a text only once the mouse has rested on it, and else selects.
+    await page.waitForTimeout(200)
     await page.mouse.move(left + 60, top + 20, { steps: 5 })
     await page.mouse.move(right - 20, top + 20, { steps: 5 })
     await page.mouse.up()

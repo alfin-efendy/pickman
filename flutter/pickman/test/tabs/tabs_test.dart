@@ -797,7 +797,8 @@ void main() {
         app(Settings(value: 'general', variant: variant)),
       );
       await tester.pumpAndSettle();
-      final text = tester.getRect(find.text('Model').first);
+      // Without the edge of the letters, where a mix of two colours may look like a third one.
+      final text = tester.getRect(find.text('Model').first).deflate(5);
       expect(
         (await shownBy(tester)).within(text),
         contains(light.mutedForeground),

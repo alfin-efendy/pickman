@@ -84,7 +84,8 @@
       {#if startButtons}<InputGroupStartButtons>{@render all(startButtons)}</InputGroupStartButtons>{/if}
     </InputGroup>
   </div>
-  <button type="button">Behind</button>
+  <!-- Safari passes by a button on Tab, unless it has a tabindex. -->
+  <button type="button" tabindex="0">Behind</button>
 </fieldset>
 
 <style>

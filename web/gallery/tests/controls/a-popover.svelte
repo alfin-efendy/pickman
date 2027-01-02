@@ -131,7 +131,8 @@
 
 <div {dir}>
   <Button data-part="other" label="Before" onPress={() => onOther?.("before")} />
-  <button data-part="plain" onclick={() => onOther?.("plain")}>Plain</button>
+  <!-- Safari passes by a button on Tab, unless it has a tabindex. -->
+  <button data-part="plain" tabindex="0" onclick={() => onOther?.("plain")}>Plain</button>
   {#if area === undefined}
     {@render popover()}
   {:else}

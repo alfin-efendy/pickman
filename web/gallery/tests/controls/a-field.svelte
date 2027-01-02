@@ -101,5 +101,6 @@
     <Field {label} {description} {error} {required} {disabled} {...rest}>{@render it(around)}</Field>
   </div>
   <p id="of-the-application">Also on this device.</p>
-  <button data-part="other" type="button">Elsewhere</button>
+  <!-- Safari passes by a button on Tab, unless it has a tabindex. -->
+  <button data-part="other" type="button" tabindex="0">Elsewhere</button>
 </Theme>

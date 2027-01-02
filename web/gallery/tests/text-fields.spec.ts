@@ -16,6 +16,7 @@ import {
   events,
   expect,
   FINGER,
+  LINE_END,
   middleOf,
   mouseTo,
   optionsNow,
@@ -24,6 +25,7 @@ import {
   statesOf,
   styleOf,
   test,
+  TEXT_END,
   wait,
   type Open,
 } from "./controls/controls"
@@ -356,7 +358,7 @@ for (const name of BOTH) {
     test("is that of the application, which hears of each change by the user once", async ({ open }) => {
       await open("rewritten", { with: { kind, text: "ab" } }, async (page) => {
         await field(page).focus()
-        await page.keyboard.press("End")
+        await page.keyboard.press(LINE_END)
         await type(page, "c")
         expect(await paste(page, "de")).toBe(true)
         await page.keyboard.press("Backspace")
@@ -396,7 +398,7 @@ for (const name of BOTH) {
       ] as const)
         await open("rewritten", { with: { kind, text: "a".repeat(1 + inside) } }, async (page) => {
           await field(page).focus()
-          await page.keyboard.press("End")
+          await page.keyboard.press(LINE_END)
           await set(page, { text: `a${letter}b` })
           expect(await held(page)).toEqual({ value: `a${letter}b`, from: 1, to: 1 })
           await type(page, "x")
@@ -458,7 +460,7 @@ for (const name of BOTH) {
       })
       await open("rewritten", { with: { kind, how: "digits", text: "12" } }, async (page) => {
         await field(page).focus()
-        await page.keyboard.press("End")
+        await page.keyboard.press(LINE_END)
         // The value stays as it was, so nothing tells the control that it has to go back.
         await type(page, "a")
         expect(await held(page)).toEqual({ value: "12", from: 2, to: 2 })
@@ -504,7 +506,7 @@ for (const name of BOTH) {
         expect(await isFocused(page)).toBe(true)
         // In WebKit no key moves the caret of any field that is read only, but a press does.
         if (browserName !== "webkit") {
-          await page.keyboard.press("End")
+          await page.keyboard.press(LINE_END)
           await page.keyboard.press("Shift+ArrowLeft")
           await page.keyboard.press("ArrowLeft")
           expect(await held(page)).toEqual({ value: "one two", from: 6, to: 6 })
@@ -1224,7 +1226,7 @@ test.describe("a Textarea", () => {
       await openIt(open, { value: LINES.slice(0, 6).join("\n") }, async (page) => {
         await page.addStyleTag({ content: "body { padding-top: 1500px; height: auto }" })
         await field(page).focus()
-        await page.keyboard.press("ControlOrMeta+End")
+        await page.keyboard.press(TEXT_END)
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
         const before = await page.evaluate(() => scrollY)
         expect(before).toBeGreaterThan(500)
@@ -1244,7 +1246,7 @@ test.describe("a Textarea", () => {
   test("adds a line with Enter, tells it once, and goes on with Tab", async ({ open }) => {
     await open("texts-in-a-form", {}, async (page) => {
       await field(page, "other").focus()
-      await page.keyboard.press("ControlOrMeta+End")
+      await page.keyboard.press(TEXT_END)
       await page.keyboard.press("Enter")
       await draw(page)
       expect(await events(page)).toEqual([["onPress", "one\ntwo\n"]])
@@ -1302,10 +1304,10 @@ test.describe("a form", () => {
     await open("texts-in-a-form", {}, async (page) => {
       expect(await sent(page)).toEqual(START)
       await field(page).focus()
-      await page.keyboard.press("End")
+      await page.keyboard.press(LINE_END)
       await type(page, "!")
       await field(page, "other").focus()
-      await page.keyboard.press("ControlOrMeta+End")
+      await page.keyboard.press(TEXT_END)
       await page.keyboard.press("Enter")
       await type(page, "3")
       const changed = { address: "harbour at example.com!", notes: "one\ntwo\n3" }
@@ -1327,7 +1329,7 @@ test.describe("a form", () => {
         document.querySelector("form")!.addEventListener("reset", (event) => event.preventDefault()),
       )
       await field(page).focus()
-      await page.keyboard.press("End")
+      await page.keyboard.press(LINE_END)
       await type(page, "!")
       await click(page, "reset")
       expect((await shown(page))[0]).toBe(`${START.address}!`)
@@ -1580,7 +1582,7 @@ for (const svelte of ["newest", "oldest"] as const)
       const old = page.locator("#old")
       await expect(old).toHaveValue("\nfirst\nsecond")
       await old.click()
-      await page.keyboard.press("ControlOrMeta+End")
+      await page.keyboard.press(TEXT_END)
       await page.keyboard.type("!")
       await wake()
       await expect(old).toHaveValue("\nfirst\nsecond!")
@@ -1591,7 +1593,7 @@ for (const svelte of ["newest", "oldest"] as const)
       asleep: { page, wake },
     }) => {
       await page.locator("#input").click()
-      await page.keyboard.press("End")
+      await page.keyboard.press(LINE_END)
       await page.keyboard.type(" K")
       await page.locator("#textarea").click()
       await page.keyboard.press("ControlOrMeta+a")
