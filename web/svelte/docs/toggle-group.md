@@ -12,7 +12,7 @@ A row of options that share one pill.
 
 ### Svelte
 
-Write `import { ToggleGroup } from "@pickman/svelte/toggle-group"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+Write `import { ToggleGroup } from "@pickman/svelte/toggle-group"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. `import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.
 
 ```svelte
 <ToggleGroup

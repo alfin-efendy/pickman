@@ -33,7 +33,8 @@ export const LANGUAGES: Record<Platform, Language> = {
     file: (component) => `web/gallery/src/components/${component}/example.svelte`,
     use: (contract) =>
       `${code(importOf(contract))} and ${placed(contract, `<${contract.name}er>`)} inside the ${code("<Theme>")} ` +
-      `of ${code("@pickman/svelte/theme")}, which stands once at the root of the application`,
+      `of ${code("@pickman/svelte/theme")}, which stands once at the root of the application. ` +
+      `${code('import "@pickman/svelte/fonts.css"')} beside it brings the fonts of the kit`,
   },
   flutter: {
     name: "Dart",

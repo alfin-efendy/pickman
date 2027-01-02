@@ -22,8 +22,6 @@ allow = [
   "0BSD",
 ]
 unused-allowed-license = "allow"
-# The four crates of the kit, which are published nowhere.
-private = { ignore = true }
 
 [sources]
 unknown-registry = "deny"

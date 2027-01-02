@@ -1,11 +1,11 @@
 [package]
 name = "pickman-behavior"
-description = "pickman: what decides, without drawing. All rights reserved."
+description = "pickman: what decides, without drawing."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
-license-file.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lints]

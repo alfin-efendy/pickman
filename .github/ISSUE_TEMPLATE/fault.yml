@@ -1,0 +1,62 @@
+name: Fault
+description: Something does not work as its page or its name says.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Is it a vulnerability? Please report it [in private](https://github.com/alfin-efendy/pickman/security/advisories/new), and not here.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where does it happen?
+      multiple: true
+      options:
+        - Web (Svelte)
+        - Phones (Flutter)
+        - Desktop (egui)
+        - A command or a check of this repository
+        - The documentation
+    validations:
+      required: true
+
+  - type: input
+    id: component
+    attributes:
+      label: Which component or command?
+      placeholder: Button
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it?
+      description: The steps, and the shortest code that shows it. A picture or a recording helps.
+    validations:
+      required: true
+
+  - type: textarea
+    id: happens
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+
+  - type: input
+    id: commit
+    attributes:
+      label: Which commit of pickman?
+      description: The output of `git rev-parse HEAD` in your checkout of pickman.
+    validations:
+      required: true
+
+  - type: input
+    id: system
+    attributes:
+      label: On what?
+      description: The system, and the browser or the device.
+      placeholder: Windows 11, Firefox
+    validations:
+      required: true

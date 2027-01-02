@@ -20,7 +20,10 @@ export type Versions = {
   browsers: Record<string, string>
   /** The oldest and the newest Svelte the package allows. Both are tested. */
   svelte: { oldest: string; newest: string }
-  /** The tools of the gates, by their names. Each is downloaded and compared with its SHA-256. */
+  /**
+   * The tools of the gates, by their names. The file of each is compared with its SHA-256 after the download.
+   * Semgrep is an image, and its SHA-256 is the digest by which it is taken.
+   */
   tools: Record<string, Tool>
 }
 

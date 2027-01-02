@@ -1,5 +1,5 @@
 # The pictures of egui, which belong to Windows. `bun run check rust` compares them there, beside every
-# other check of Rust. It runs for main alone, because a minute of Windows costs more than one of Linux.
+# other check of Rust. It runs for main alone: for a pull request, ci.yml has the job `pictures-egui`.
 
 name: pictures-egui
 

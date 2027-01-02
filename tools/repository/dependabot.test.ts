@@ -46,8 +46,8 @@ describe("what Dependabot is told", () => {
     )
   })
 
-  test("opens no pull request for a mere update", () => {
-    expect(each((entry) => entry["open-pull-requests-limit"])).toEqual(all(0))
+  test("has at most 5 pull requests of each open at a time", () => {
+    expect(each((entry) => entry["open-pull-requests-limit"])).toEqual(all(5))
   })
 
   // GitHub applies a cooldown to version updates only, so it holds back no mended vulnerability.

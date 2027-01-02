@@ -10,7 +10,7 @@ Text in one of the kit's styles.
 
 ### Svelte
 
-Write `import { Typography } from "@pickman/svelte/typography"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+Write `import { Typography } from "@pickman/svelte/typography"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. `import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.
 
 ```svelte
 <Typography text="The quick brown fox jumps over the lazy dog." />

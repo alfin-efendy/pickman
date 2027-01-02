@@ -1,7 +1,7 @@
 ---
 title: "pickman moves to a public repository"
 spec_id: public-repository
-status: approved
+status: superseded
 size: standard
 created: 2027-01-01
 approved: "2027-01-01 by alfin-efendy"
@@ -185,4 +185,5 @@ None.
 
 - The spec this one was taken out of: `docs/specs/2027-01-01-ci-security-public/spec.md`
 - The decision record: `docs/adr/0003-publish-from-a-new-repository-with-a-rewritten-history.md`
+- Superseded: `docs/adr/0005-open-this-repository-with-its-whole-history.md` replaces the way to the public that this spec describes. R1, R2, R3, R7 and R9 were done in the present repository. Of them, two things were still open on 2027-01-02: the description and the topics (R7), and whether Semgrep stays (R9). R4, R5 and R6 are not done.
 - Published copy: none

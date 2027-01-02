@@ -10,7 +10,7 @@ Groups what belongs together.
 
 ### Svelte
 
-Write `import { Card, CardAction, CardFooter } from "@pickman/svelte/card"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+Write `import { Card, CardAction, CardFooter } from "@pickman/svelte/card"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. `import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.
 
 ```svelte
 <Card title="Notifications" description="Sounds and messages on this device.">

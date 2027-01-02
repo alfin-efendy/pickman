@@ -2,8 +2,8 @@
   "name": "@pickman/svelte",
   "version": "0.0.0",
   "private": true,
-  "description": "pickman for the web: 26 components in Svelte, with one look, one set of names and one motion. All rights reserved.",
-  "license": "SEE LICENSE IN LICENSE",
+  "description": "pickman for the web: 26 components in Svelte, with one look, one set of names and one motion.",
+  "license": "MIT AND OFL-1.1",
   "type": "module",
   "sideEffects": [
     "**/*.css"

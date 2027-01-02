@@ -83,6 +83,7 @@ export function over(top: Rgb, surface: Rgb): Rgb {
   return mix(surface, top, top.a / 255)
 }
 
+/** Lightness, chroma and hue, with the constants of https://bottosson.github.io/posts/oklab/. */
 type Oklch = { l: number; c: number; h: number }
 
 function toOklch(color: Rgb): Oklch {

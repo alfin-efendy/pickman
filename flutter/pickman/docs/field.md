@@ -10,7 +10,7 @@ Ties a label, a control, a help text and an error together.
 
 ### Svelte
 
-Write `import { Field } from "@pickman/svelte/field"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+Write `import { Field } from "@pickman/svelte/field"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. `import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.
 
 ```svelte
 <Field label="Name" description="Shown to the agent and in shared sessions.">

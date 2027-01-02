@@ -172,13 +172,12 @@ describe("the workflows of GitHub", () => {
     expect(group("schedule")).not.toBe(group("push"))
   })
 
-  test("each job ends after a time limit, before it has eaten a sixth of the free allowance of a month", () => {
-    /** The minutes of a month that $12 pay for, when all of them go to one system. */
-    const allowance = { ubuntu: 2000, windows: 1200, macos: 193 }
+  // All repositories of the account share 20 jobs at once, and without a limit one that hangs keeps its place
+  // for 6 hours.
+  test("each job ends after a time limit of 45 minutes at most", () => {
     expect(jobs.length).toBeGreaterThan(0)
-    for (const [job, { "runs-on": system = "", "timeout-minutes": limit }] of jobs) {
-      const month = allowance[system.split("-")[0] as keyof typeof allowance]
-      const limited = typeof limit === "number" && limit > 0 && limit <= month / 6
+    for (const [job, { "timeout-minutes": limit }] of jobs) {
+      const limited = typeof limit === "number" && limit > 0 && limit <= 45
       expect({ job, limited }).toEqual({ job, limited: true })
     }
   })

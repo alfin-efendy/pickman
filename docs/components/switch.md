@@ -13,7 +13,7 @@ Turns one setting on or off at once.
 
 ### Svelte
 
-Write `import { Switch } from "@pickman/svelte/switch"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+Write `import { Switch } from "@pickman/svelte/switch"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. `import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.
 
 ```svelte
 <Switch label="Reduce motion" bind:checked={reduce} />

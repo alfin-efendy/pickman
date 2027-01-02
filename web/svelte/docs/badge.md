@@ -10,7 +10,7 @@ A short status or a category.
 
 ### Svelte
 
-Write `import { Badge } from "@pickman/svelte/badge"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+Write `import { Badge } from "@pickman/svelte/badge"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. `import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.
 
 ```svelte
 <Badge label="This project" />

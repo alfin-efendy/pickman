@@ -10,7 +10,7 @@ Shows that something takes time and cannot say how long.
 
 ### Svelte
 
-Write `import { Spinner } from "@pickman/svelte/spinner"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+Write `import { Spinner } from "@pickman/svelte/spinner"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. `import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.
 
 ```svelte
 <Spinner />

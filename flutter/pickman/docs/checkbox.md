@@ -13,7 +13,7 @@ One choice that is on, off or mixed.
 
 ### Svelte
 
-Write `import { Checkbox } from "@pickman/svelte/checkbox"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+Write `import { Checkbox } from "@pickman/svelte/checkbox"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. `import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.
 
 ```svelte
 <Checkbox label="Read files" description="Only inside the project folder." bind:checked={mayRead} />

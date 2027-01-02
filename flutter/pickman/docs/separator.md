@@ -10,7 +10,7 @@ A line between two things.
 
 ### Svelte
 
-Write `import { Separator } from "@pickman/svelte/separator"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+Write `import { Separator } from "@pickman/svelte/separator"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. `import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.
 
 ```svelte
 <Separator />

@@ -10,7 +10,7 @@ One row: a title with a description, media before it and actions after it.
 
 ### Svelte
 
-Write `import { Item, ItemMedia, ItemActions } from "@pickman/svelte/item"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+Write `import { Item, ItemMedia, ItemActions } from "@pickman/svelte/item"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. `import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.
 
 ```svelte
 <Item title="Reduce motion" description="Panels appear in place. Colours still fade.">

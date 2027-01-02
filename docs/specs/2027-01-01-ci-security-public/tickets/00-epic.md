@@ -2,7 +2,7 @@
 id: ci-security-public/00
 type: epic
 title: "CI in parallel, with quality and security gates"
-status: in-progress
+status: done
 approved: "2027-01-01 by alfin-efendy"
 approved_digest: "sha256:a2da741737816a74edc70ca9b9d73e4ea2481481fe2a50d864fa156005551cab"
 spec: docs/specs/2027-01-01-ci-security-public/spec.md

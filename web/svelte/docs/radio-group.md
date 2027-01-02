@@ -12,7 +12,7 @@ One choice of a few, all visible.
 
 ### Svelte
 
-Write `import { RadioGroup } from "@pickman/svelte/radio-group"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+Write `import { RadioGroup } from "@pickman/svelte/radio-group"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. `import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.
 
 ```svelte
 <RadioGroup

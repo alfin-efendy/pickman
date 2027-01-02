@@ -10,7 +10,7 @@ A small panel with controls that belong to its trigger.
 
 ### Svelte
 
-Write `import { Popover, PopoverTrigger, PopoverContent } from "@pickman/svelte/popover"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application.
+Write `import { Popover, PopoverTrigger, PopoverContent } from "@pickman/svelte/popover"` and use it inside the `<Theme>` of `@pickman/svelte/theme`, which stands once at the root of the application. `import "@pickman/svelte/fonts.css"` beside it brings the fonts of the kit.
 
 ```svelte
 <Popover bind:open label="Settings">

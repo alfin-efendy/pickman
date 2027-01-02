@@ -23,4 +23,4 @@ Everybody can read the private e-mail address in the commits and the notes in `d
 
 No hash and no address changes, so no clone has to move.
 
-Two things wait for a decision of the owner. The licence still says that the software is private. The spec `public-repository` still describes the way of 0003.
+The spec `public-repository` is superseded, because it describes the way of 0003. What does not depend on that way was done in this repository: the MIT licence, the notices, the documents for visitors, the settings on GitHub and CodeQL. The rest is not done: `docs/specs/` stays where it is, and no history is rewritten.

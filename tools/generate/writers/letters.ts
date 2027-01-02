@@ -1,6 +1,7 @@
 // Writes the letters that carry an accent, each with the letter below it, for the comparison of
 // texts. Dart and Rust cannot decompose a letter with their standard libraries, so the table is
-// made here, and the web reads the same one.
+// made here, and the web reads the same one. `normalize` knows the letters from the data of Unicode
+// (https://www.unicode.org), of which no file stands here.
 
 import { GENERATED_BY, type GeneratedFile } from "../types"
 

@@ -1,8 +1,8 @@
 # Whether the repository is sound: the checks of `bun run check`, spread over jobs that run side by side, and
 # "CI Gate", which gives the one answer. Plan says which jobs a run needs and in how many shares
 # (tools/ci/plan.ts and tools/ci/jobs.json); the gate asks whether each of them passed, and puts the records
-# of the shares together. The pictures of egui are drawn here once the repository is public, and for main by
-# pictures-egui.yml.
+# of the shares together. The pictures of egui are drawn here for a pull request while the repository is
+# public, and for main by pictures-egui.yml.
 #
 # A step that several jobs run stands once, with an anchor (&name), and is named again where it runs (*name).
 # No version of a tool stands in this folder. versions.json has them, and the check fails for another one.
