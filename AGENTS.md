@@ -191,6 +191,9 @@ says where each of them stands.
   platform stands in, and the examples in `design/gallery/`;
 - its page in `docs/components/` and the copy in the package.
 
+`README.md` lists the components that are "Not built yet." on a platform. Take one out of the list when the last
+platform has built it: `tools/repository/documents.test.ts` compares the list with the contracts.
+
 A platform with a reason has no code: git tracks no file in the folder of the component, nor in that of its
 example and fixtures. As soon as one is there, the contract has to say `true`. When a platform goes back to a
 reason, delete its generated look files by hand, because `bun run generate` leaves them there.
