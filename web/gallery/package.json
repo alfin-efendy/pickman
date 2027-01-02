@@ -2,8 +2,8 @@
   "name": "@pickman/gallery",
   "version": "0.0.0",
   "private": true,
-  "description": "The pickman gallery for the web. All rights reserved.",
-  "license": "SEE LICENSE IN LICENSE",
+  "description": "The pickman gallery for the web.",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "vite build"

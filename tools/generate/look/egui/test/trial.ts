@@ -60,7 +60,6 @@ export function workspace(name: string): Record<string, string> {
   return {
     "rust/Cargo.toml": manifest,
     "rust/Cargo.lock": source("rust/Cargo.lock"),
-    "rust/LICENSE": source("rust/LICENSE"),
     "rust/clippy.toml": source("rust/clippy.toml"),
     // The gallery takes egui out of eframe. The window behind it takes minutes to build.
     "rust/eframe/Cargo.toml": [

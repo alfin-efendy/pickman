@@ -10,11 +10,11 @@ const ROOT = join(import.meta.dir, "..", "..")
 const read = (path: string) => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), "utf8") : "")
 
 const PACKAGES = [
-  { name: "@pickman/svelte", manifest: "web/svelte/package.json", licence: "web/svelte/LICENSE" },
-  { name: "pickman", manifest: "flutter/pickman/pubspec.yaml", licence: "flutter/pickman/LICENSE" },
-  { name: "pickman-tokens", manifest: "rust/crates/tokens/Cargo.toml", licence: "rust/LICENSE" },
-  { name: "pickman-behavior", manifest: "rust/crates/behavior/Cargo.toml", licence: "rust/LICENSE" },
-  { name: "pickman-egui", manifest: "rust/crates/egui/Cargo.toml", licence: "rust/LICENSE" },
+  "web/svelte/package.json",
+  "flutter/pickman/pubspec.yaml",
+  "rust/crates/tokens/Cargo.toml",
+  "rust/crates/behavior/Cargo.toml",
+  "rust/crates/egui/Cargo.toml",
 ]
 
 const GALLERIES = ["web/gallery/package.json", "flutter/gallery/pubspec.yaml", "rust/gallery/Cargo.toml"]
@@ -23,9 +23,7 @@ const CRATES = ["rust/crates/tokens", "rust/crates/behavior", "rust/crates/egui"
 
 describe("the five packages and the three galleries", () => {
   test("each stands in the folder of the spec", () => {
-    const missing = [...PACKAGES.map((entry) => entry.manifest), ...GALLERIES].filter(
-      (path) => !existsSync(join(ROOT, path)),
-    )
+    const missing = [...PACKAGES, ...GALLERIES].filter((path) => !existsSync(join(ROOT, path)))
     expect(missing).toEqual([])
   })
 
@@ -41,17 +39,95 @@ describe("the five packages and the three galleries", () => {
     for (const crate of CRATES) expect(read(`${crate}/Cargo.toml`)).toContain("version.workspace = true")
   })
 
-  test("each says All rights reserved and cannot be published", () => {
-    for (const entry of PACKAGES) {
-      expect({ package: entry.name, licence: read(entry.licence).includes("All rights reserved") }).toEqual({
-        package: entry.name,
-        licence: true,
+  test("none can be published", () => {
+    for (const path of ["package.json", "web/svelte/package.json", "web/gallery/package.json"]) {
+      expect({ path, private: JSON.parse(read(path)).private }).toEqual({ path, private: true })
+    }
+    for (const folder of ["flutter/pickman", "flutter/gallery"]) {
+      expect({ folder, manifest: read(`${folder}/pubspec.yaml`) }).toEqual({
+        folder,
+        manifest: expect.stringMatching(/^publish_to: none$/m),
       })
     }
-    expect(JSON.parse(read("web/svelte/package.json")).private).toBe(true)
-    expect(read("flutter/pickman/pubspec.yaml")).toContain("publish_to: none")
     expect(read("rust/Cargo.toml")).toContain("publish = false")
     for (const crate of CRATES) expect(read(`${crate}/Cargo.toml`)).toContain("publish.workspace = true")
+  })
+})
+
+describe("the licence of the kit", () => {
+  /** The text of https://choosealicense.com/licenses/mit/, by which GitHub recognises it. */
+  const MIT = `MIT License
+
+Copyright (c) 2026 alfin-efendy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+`
+  /** The licences of the fonts stand behind it in the Flutter package, for the licence page of an application. */
+  const ownPart = (licence: string) => licence.split(`\n${"-".repeat(80)}\n`)[0]
+
+  // Each crate has one of its own, because Cargo copies a crate without the folder around it.
+  test.each([
+    "LICENSE",
+    "web/svelte/LICENSE",
+    "web/gallery/LICENSE",
+    "flutter/gallery/LICENSE",
+    "rust/LICENSE",
+    "rust/crates/tokens/LICENSE",
+    "rust/crates/behavior/LICENSE",
+    "rust/crates/egui/LICENSE",
+  ])("%s is the MIT licence and nothing else", (path) => expect(read(path)).toBe(MIT))
+
+  test("flutter/pickman/LICENSE begins with the name of the package and the MIT licence", () => {
+    expect(ownPart(read("flutter/pickman/LICENSE"))).toBe(`pickman\n\n${MIT}`)
+  })
+
+  test("is named in every manifest that has a field for it", () => {
+    const json = (path: string) => JSON.parse(read(path)).license
+    const cargo = (folder: string) =>
+      /^license(?:\.workspace)? = (.+)$/m.exec(read(`${folder}/Cargo.toml`))?.[1]
+    // Two packages hold the fonts, which are under a licence of their own.
+    const named: Record<string, string | undefined> = {
+      root: json("package.json"),
+      svelte: json("web/svelte/package.json"),
+      gallery: json("web/gallery/package.json"),
+      crates: cargo("rust"),
+      ...Object.fromEntries(CRATES.map((crate) => [crate, cargo(crate)])),
+    }
+    expect(named).toEqual({
+      root: "MIT",
+      svelte: "MIT AND OFL-1.1",
+      gallery: "MIT",
+      crates: '"MIT"',
+      "rust/crates/tokens": '"MIT AND OFL-1.1"',
+      "rust/crates/behavior": "true",
+      "rust/crates/egui": "true",
+      "rust/gallery": "true",
+    })
+    // Cargo takes one of the two, and minds both.
+    for (const folder of ["rust", ...CRATES])
+      expect(read(`${folder}/Cargo.toml`)).not.toContain("license-file")
+  })
+
+  test("is denied by no manifest, and by no property of the program for Windows", () => {
+    for (const path of [...PACKAGES, ...GALLERIES, "flutter/gallery/windows/runner/Runner.rc"]) {
+      expect({ path, denies: /all rights\s+reserved/i.test(read(path)) }).toEqual({ path, denies: false })
+    }
   })
 })
 

@@ -1,11 +1,11 @@
 [package]
 name = "pickman-gallery"
-description = "The pickman gallery for egui. All rights reserved."
+description = "The pickman gallery for egui."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
-license-file.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lints]

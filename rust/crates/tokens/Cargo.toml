@@ -1,11 +1,12 @@
 [package]
 name = "pickman-tokens"
-description = "pickman: the values of the kit, generated from design/tokens/. All rights reserved."
+description = "pickman: the values of the kit, generated from design/tokens/."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
-license-file.workspace = true
+# The fonts are under a licence of their own.
+license = "MIT AND OFL-1.1"
 publish.workspace = true
 
 [lints]

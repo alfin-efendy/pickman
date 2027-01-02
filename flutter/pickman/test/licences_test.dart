@@ -33,14 +33,12 @@ void main() {
       ],
     );
     final [pickman, inter, mono] = licences.map(_textOf).toList();
-    expect(pickman, contains('All rights reserved.'));
-    String font(String file) => _textOf(
-      LicenseEntryWithLineBreaks(
-        const [],
-        File('fonts/$file').readAsStringSync(),
-      ),
+    String file(String path) => _textOf(
+      LicenseEntryWithLineBreaks(const [], File(path).readAsStringSync()),
     );
-    expect(inter, font('Inter-LICENSE.txt'));
-    expect(mono, font('JetBrainsMono-OFL.txt'));
+    expect(pickman, startsWith('MIT License\n'));
+    expect(pickman, file('../../LICENSE'));
+    expect(inter, file('fonts/Inter-LICENSE.txt'));
+    expect(mono, file('fonts/JetBrainsMono-OFL.txt'));
   });
 }
