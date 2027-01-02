@@ -27,6 +27,18 @@ function parameterAt(points: Cubic, share: number): number {
   return (low + high) / 2
 }
 
+/** The parameter at which the curve has the x of `share`, found by halving the interval 50 times. */
+function parameterOf(points: Cubic, share: number): number {
+  let low = 0
+  let high = 1
+  for (let step = 0; step < 50; step++) {
+    const middle = (low + high) / 2
+    if (coordinate(points[0], points[2], middle) < share) low = middle
+    else high = middle
+  }
+  return (low + high) / 2
+}
+
 /** The value of a curve at a share of its duration: exactly 0 up to the start, exactly 1 from the end on. */
 export function curveAt(points: Cubic, share: number): number {
   if (share <= 0) return 0
@@ -36,7 +48,7 @@ export function curveAt(points: Cubic, share: number): number {
 
 /** How fast the value of a curve grows with the share. Where the curve stands upright, 0, not infinite. */
 export function curveSlopeAt(points: Cubic, share: number): number {
-  const u = parameterAt(points, Math.min(1, Math.max(0, share)))
+  const u = parameterOf(points, Math.min(1, Math.max(0, share)))
   const across = growth(points[0], points[2], u)
   return across > 1e-6 ? growth(points[1], points[3], u) / across : 0
 }
