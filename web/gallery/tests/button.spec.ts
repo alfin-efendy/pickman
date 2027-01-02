@@ -540,7 +540,8 @@ test.describe("a Button on a page of HTML", () => {
       await page.keyboard.press("Tab")
       expect(await focused(page)).toBe("control")
       await page.keyboard.press("Enter")
-      expect(new URL(page.url()).hash).toBe("#sessions")
+      // Playwright hears that the page has moved a moment after it hears that the key has been pressed.
+      await expect.poll(() => new URL(page.url()).hash).toBe("#sessions")
       expect(await events(page)).toEqual([["onPress"]])
     })
   })
@@ -579,13 +580,15 @@ test.describe("a Button on a page of HTML", () => {
       await page.keyboard.press("Enter")
       const { x, y } = await middleOf(page, "control")
       await page.mouse.click(x, y)
-      expect(new URL(page.url()).hash).toBe("")
+      await settle(page)
+      // The page is asked itself: right after a click, Playwright would not know yet that it has moved.
+      expect(await page.evaluate(() => location.hash)).toBe("")
       expect(await events(page)).toEqual([])
       await expect(page.getByRole("link", { name: "Save changes" })).toHaveCount(1)
       await set(page, { loading: false })
       expect(await focused(page)).toBe("control")
       await page.keyboard.press("Enter")
-      expect(new URL(page.url()).hash).toBe("#sessions")
+      await expect.poll(() => new URL(page.url()).hash).toBe("#sessions")
     })
   })
 
