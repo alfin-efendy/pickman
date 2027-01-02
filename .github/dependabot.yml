@@ -1,6 +1,6 @@
-# What Dependabot reads, each Saturday. A limit of 0 opens no pull request for a mere update while the
-# repository is private: two of them a week would use more than half of the month's minutes. A mended
-# vulnerability has a limit of its own, and no cooldown holds it back.
+# What Dependabot reads, each Saturday. It opens a pull request for a new version once that is 7 days old, with at
+# most 5 open at a time for each entry. A mended vulnerability has a limit of its own, and no cooldown holds it
+# back.
 
 version: 2
 updates:
@@ -9,7 +9,7 @@ updates:
     schedule:
       interval: weekly
       day: saturday
-    open-pull-requests-limit: 0
+    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
     groups:
@@ -29,7 +29,7 @@ updates:
     schedule:
       interval: weekly
       day: saturday
-    open-pull-requests-limit: 0
+    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
     groups:
@@ -44,7 +44,7 @@ updates:
     schedule:
       interval: weekly
       day: saturday
-    open-pull-requests-limit: 0
+    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
     groups:
@@ -57,7 +57,7 @@ updates:
     schedule:
       interval: weekly
       day: saturday
-    open-pull-requests-limit: 0
+    open-pull-requests-limit: 5
     cooldown:
       default-days: 7
     groups:
