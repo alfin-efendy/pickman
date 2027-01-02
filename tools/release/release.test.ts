@@ -260,7 +260,8 @@ export const exported = [${folders.map((_, at) => `Object.keys(of${at}).length`)
       write(
         application,
         "build.ts",
-        `const tool = (name: string) => import(Bun.resolveSync(name, ${JSON.stringify(ROOT)}))
+        `const checkout = Bun.argv[2]
+const tool = (name: string) => import(Bun.resolveSync(name, checkout))
 const { build } = await tool("vite")
 const { svelte } = await tool("@sveltejs/vite-plugin-svelte")
 const all = { root: import.meta.dir, configFile: false, logLevel: "error" }
@@ -284,7 +285,7 @@ console.log(JSON.stringify({ body: page.body, head: page.head, exported }))
     test(
       "import { Theme } from '@pickman/svelte/theme' works, on a server and in the bundle of a browser",
       () => {
-        const built = runIn(application, ["bun", "build.ts"])
+        const built = runIn(application, ["bun", "build.ts", ROOT])
         expect({ code: built.code, text: built.text }).toMatchObject({ code: 0 })
         const page = JSON.parse(lastLine(built.out) ?? "")
         expect(page.body).toContain("<p>inside the theme</p>")

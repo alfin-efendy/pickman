@@ -5,7 +5,7 @@ import { componentNamed } from "../../../contracts/names"
 import { sections } from "../../../contracts/sections"
 import type { Contract, Option, Options } from "../../../contracts/types"
 import { GENERATED_BY } from "../../types"
-import { fileOf, literal, small } from "./ts"
+import { fileOf, small } from "./ts"
 import { hasTwoForms, optionsHere, pieceOf, wayOf } from "./types"
 
 /** What `toast({ … })` is called with a small letter: the function that an application calls. */
@@ -14,6 +14,9 @@ export const isCalled = (contract: Contract) => componentNamed(contract.name)?.c
 /** A snippet of the section, for a content inside an entry. */
 const insideOf = (contract: Contract) => `${small(contract.name)}Inside`
 
+/** A name as a text of TypeScript. The schema lets only letters and digits into it, so nothing is escaped. */
+const quoted = (name: string) => `"${name}"`
+
 /** Some value of an option that is not its default, as an expression of TypeScript. */
 function valueOf(name: string, option: Option, contract: Contract, several: boolean): string {
   switch (option.type) {
@@ -21,17 +24,17 @@ function valueOf(name: string, option: Option, contract: Contract, several: bool
       return String(option.default !== true)
     case "string":
     case "target":
-      return literal(name)
+      return quoted(name)
     case "number":
       return "1"
     case "enum":
-      return literal(option.values!.findLast((value) => value !== option.default))
+      return quoted(option.values!.findLast((value) => value !== option.default)!)
     case "icon":
-      return literal("check")
+      return '"check"'
     case "content":
       return insideOf(contract)
     case "entry":
-      return literal(several ? ["one"] : "one")
+      return several ? '["one"]' : '"one"'
     case "event":
       return "() => {}"
     case "group":
@@ -41,7 +44,7 @@ function valueOf(name: string, option: Option, contract: Contract, several: bool
       if (typeof option.entries !== "object") return "[]"
       const kinds = Object.entries(option.entries)
       const entries = kinds.map(([kind, fields]) =>
-        objectOf(fields, contract, kinds.length > 1 ? [`kind: ${literal(kind)}`] : []),
+        objectOf(fields, contract, kinds.length > 1 ? [`kind: ${quoted(kind)}`] : []),
       )
       return `[${entries.join(", ")}]`
     }

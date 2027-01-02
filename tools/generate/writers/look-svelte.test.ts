@@ -315,6 +315,29 @@ describe("a component that leaves out an option of its contract", () => {
     SLOW,
   )
 
+  test.each([
+    ["of one line", "{...rest}", `// ${HELD}`],
+    ["of several lines", "{...rest}", `/*\n  ${HELD}\n  */`],
+    ["of HTML", `{...rest}></span>\n<!-- ${HELD} -->\n<span`, ""],
+  ])(
+    "fails the check when the comparison stands in a comment %s",
+    (_kind, attributes, more) => {
+      const { code, text } = check(files("size, label", "Props<SpinnerOptions>", attributes, more))
+      expect(code).toBe(1)
+      expect(text).toContain("rest satisfies Rest<SpinnerOptions>")
+    },
+    SLOW,
+  )
+
+  test(
+    "passes the check too when a comment of one line holds the start of a longer one",
+    () => {
+      const note = "// The rest is held against the contract, as in every file of src/*."
+      passes(files("size, label", "Props<SpinnerOptions>", `${HELD} title={undefined /* none */}`, note))
+    },
+    SLOW,
+  )
+
   test(
     "fails the check when what it is given has no type of the contract",
     () => {
