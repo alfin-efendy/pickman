@@ -24,9 +24,10 @@ const pressed: Build = (root, trial) => {
   return () => clearTimeout(timer)
 }
 
-/** Tells every key that it gets, with the words of the web. */
+/** Tells every key that it gets, with the words of the web. Safari passes by a button on Tab that has no tabindex. */
 const keyed: Build = (root, trial) => {
-  root.innerHTML = '<button data-part="control">Go</button><button data-part="panel">Rows</button>'
+  root.innerHTML =
+    '<button data-part="control" tabindex="0">Go</button><button data-part="panel">Rows</button>'
   root.onkeydown = (event) => trial.emit("onKey", (event.shiftKey ? "Shift+" : "") + event.key)
   root.onclick = () => trial.emit("onPress")
 }
@@ -490,7 +491,7 @@ test("the focus stands where the browser puts it, also where Tab passes by", asy
 })
 
 // Safari gives a button no focus on a click, and a panel that gives the focus back has to know it. The
-// runner says so and helps nobody along. Safari also passes by a button on Tab, which this WebKit does not.
+// runner says so and helps nobody along. On a Mac, Safari also passes by a button on Tab that has no tabindex.
 // The WebKit of Linux gives the focus as the other browsers do.
 test("where a click gives a button no focus, as in Safari, a case says so", async ({ run, browserName }) => {
   const found = await run(button, { focus: "control" }, { do: [{ press: "control" }] })

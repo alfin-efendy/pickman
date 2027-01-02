@@ -1,5 +1,6 @@
 <script lang="ts">
   // Tabs with two panels, of which an application says what stands in each.
+  // Safari passes by a button on Tab, unless it has a tabindex.
   import { Tabs } from "@pickman/svelte/tabs"
 
   type Inside = "text" | "button" | "two" | "disabled" | "inert" | "hidden"
@@ -19,8 +20,8 @@
     Nothing yet.
   {:else}
     <div inert={what === "inert"} hidden={what === "hidden"}>
-      <button data-part="{name}/first" disabled={what === "disabled"}>First</button>
-      {#if what === "two"}<button data-part="{name}/second">Second</button>{/if}
+      <button data-part="{name}/first" tabindex="0" disabled={what === "disabled"}>First</button>
+      {#if what === "two"}<button data-part="{name}/second" tabindex="0">Second</button>{/if}
     </div>
   {/if}
 {/snippet}
@@ -28,7 +29,7 @@
 {#snippet second()}{@render inside(two, "two")}{/snippet}
 
 {#snippet controls()}
-  <button data-part="reset">Before</button>
+  <button data-part="reset" tabindex="0">Before</button>
   <Tabs
     label="Panels"
     items={[
@@ -38,7 +39,7 @@
     {value}
     onValueChange={onPress}
   />
-  <button data-part="after">After</button>
+  <button data-part="after" tabindex="0">After</button>
 {/snippet}
 
 {#if modal}<dialog>{@render controls()}</dialog>{:else}{@render controls()}{/if}

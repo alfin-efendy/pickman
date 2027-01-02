@@ -3,7 +3,19 @@
 
 import type { Page } from "@playwright/test"
 
-import { boxOf, draw, events, expect, set, settle, test, wait, type Box } from "./controls/controls"
+import {
+  boxOf,
+  draw,
+  events,
+  expect,
+  LINE_END,
+  LINE_START,
+  set,
+  settle,
+  test,
+  wait,
+  type Box,
+} from "./controls/controls"
 import {
   APART,
   expectInPlace,
@@ -1089,8 +1101,8 @@ test.describe("the focus and the keys in a panel", () => {
         for (const [name, wanted] of [
           ["ArrowRight", 4],
           ["ArrowLeft", 3],
-          ["End", 6],
-          ["Home", 0],
+          [LINE_END, 6],
+          [LINE_START, 0],
         ] as const) {
           await key(page, name)
           await draw(page)
@@ -1111,6 +1123,8 @@ test.describe("the focus and the keys in a panel", () => {
     await open("a-popover", { window: WINDOW, with: given }, async (page) => {
       await openByKey(page)
       expect(await focusedPart(page)).toBe("panel")
+      // WebKit on a Mac scrolls no new panel until it has drawn it, in its own time.
+      await page.waitForTimeout(200)
       for (const [name, isOn] of [
         ["ArrowDown", true],
         ["PageDown", true],

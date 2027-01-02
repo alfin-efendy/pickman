@@ -48,7 +48,8 @@
 
 {#snippet inside()}Nothing to focus.{/snippet}
 
-<button data-part="reset">Before</button>
+<!-- Safari passes by a button on Tab, unless it has a tabindex. -->
+<button data-part="reset" tabindex="0">Before</button>
 <div style:width="{width}px" data-part="other">
   {#if kind === "tabs" || kind === "line"}
     <Tabs
@@ -67,4 +68,4 @@
     <ToggleGroup label="Group" items={entries} value={one} onValueChange={change} {...own} />
   {/if}
 </div>
-<button data-part="after">After</button>
+<button data-part="after" tabindex="0">After</button>

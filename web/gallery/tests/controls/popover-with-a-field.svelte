@@ -43,7 +43,8 @@
       {/if}
       {#if ["far apart", "input", "textarea"].includes(what.toLowerCase())}
         <div style="height: 800px"></div>
-        <button data-part="second">Second</button>
+        <!-- Safari passes by a button on Tab, unless it has a tabindex. -->
+        <button data-part="second" tabindex="0">Second</button>
       {/if}
     </PopoverContent>
   </Popover>

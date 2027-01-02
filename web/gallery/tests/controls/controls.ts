@@ -198,6 +198,12 @@ export const colorOf = (page: Page, token: string): Promise<string> =>
     return color
   }, token)
 
+/** The keys that bring the caret to the end of its line and of the text. On a Mac, End scrolls and leaves it there. */
+const isMac = process.platform === "darwin"
+export const LINE_START = isMac ? "Meta+ArrowLeft" : "Home"
+export const LINE_END = isMac ? "Meta+ArrowRight" : "End"
+export const TEXT_END = isMac ? "Meta+ArrowDown" : "Control+End"
+
 type Point = { x: number; y: number }
 
 /** A finger that goes where it is told. Only Chromium lets a test do so. */

@@ -66,6 +66,11 @@
     margin: 0;
   }
 
+  /* Safari on a Mac gives a button of the system a smallest height of its own. */
+  button {
+    appearance: none;
+  }
+
   /* As low as the control, so that something lies on each of its sides. */
   .row > :is(button, a, input, span) {
     height: 12px;

@@ -1127,6 +1127,8 @@ test.describe("the focus", () => {
     await open("a-popover", { window: WINDOW, with: { height: 1200, page: 3000 } }, async (page) => {
       await byKey(page)
       expect(await focusedPart(page)).toBe("first")
+      // WebKit on a Mac scrolls no new panel until it has drawn it, in its own time.
+      await page.waitForTimeout(200)
       const scrolled = () => page.evaluate(() => stage.partCalled("panel")!.scrollTop)
       for (const [name, isOn] of [
         ["ArrowDown", true],
