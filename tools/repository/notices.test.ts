@@ -14,6 +14,10 @@ const sectionOf = (project: string) =>
     .split(/^## /m)
     .find((part) => part.startsWith(`${project}\n`)) ?? ""
 
+/** The whole addresses in a file, each without the bracket or the full stop that a sentence puts behind it. */
+const addressesIn = (code: string): string[] =>
+  code.match(/https?:\/\/[^\s<>()[\]{}"'`]*[^\s<>()[\]{}"'`.,;:!?]/g) ?? []
+
 describe("THIRD_PARTY_NOTICES.md", () => {
   test("names beUI with its MIT notice", () => {
     const text = notices()
@@ -99,9 +103,9 @@ describe("THIRD_PARTY_NOTICES.md", () => {
         file,
         holds: true,
       })
-      expect({ file, names: code.includes("https://bottosson.github.io/posts/oklab/") }).toEqual({
+      expect({ file, addresses: addressesIn(code) }).toEqual({
         file,
-        names: true,
+        addresses: expect.arrayContaining(["https://bottosson.github.io/posts/oklab/"]),
       })
     }
     expect(section).toContain("public domain")
